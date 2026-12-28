@@ -5,20 +5,20 @@ The National Weather Service stamps with a UTC offset in each value.
 - An hourly value is the report nearest to the full hour, stamped with that hour.
 - Precipitation of the last 1, 3 or 6 hours ends at the stamp.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## observation
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | all | UTC offset in each value | mixed (instant (report): temperature, dewpoint, relativehumidity, barometricpressure, sealevelpressure; end: precipitationlasthour, precipitationlast3hours, precipitationlast6hours, the fields named LastHour, Last3Hours and Last6Hours cover the period ending at the stamp by their names) | partly |
+| data | reference time |
+| --- | --- |
+| hourly | mixed (instant (report): temperature, dewpoint, relativehumidity, barometricpressure, sealevelpressure; end: precipitationlasthour, precipitationlast3hours, precipitationlast6hours, the fields named LastHour, Last3Hours and Last6Hours cover the period ending at the stamp by their names) |
 
 <details>
 <summary>Evidence: hourly</summary>
 
 - **observation/hourly**: Library: \`timestamp\` parsed with \`%Y-%m-%dT%H:%M:%S%z\` into UTC (src/wetterdienst/provider/nws/observation/api.py); request start/end sent upstream converted to UTC with \`astimezone(utc)\` and widened by 30 minutes on both sides (api.py), window applied again afterwards, both ends inclusive. Of the endpoint's observations (a 5-minute ASOS row at each multiple of five minutes, the METAR at :51 to :54, SPECI) one is kept for each full hour (GH-2857): a METAR or SPECI over a 5-minute row, then the one nearest to the full hour it is nearest to, then the earlier; it is stamped with that full hour, not with its own minute (the METAR of 14:54 is 15:00).
 
-  In full, source time zone: UTC offset carried in each value (ISO 8601 date-time, observed '+00:00')
+  Source time zone: UTC offset carried in each value (ISO 8601 date-time, observed '+00:00'). Verified: partly.
 
   Source: OpenAPI Observation schema: "timestamp": \{"type": "string", "format": "date-time"\}; property names "maxTemperatureLast24Hours", "precipitationLastHour", "precipitationLast3Hours", "precipitationLast6Hours" (https://api.weather.gov/openapi.json); a live value reads '2026-10-10T19:45:00+00:00' (KJFK). No prose definition of the reference time found in the spec.
 

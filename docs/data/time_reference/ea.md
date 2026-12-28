@@ -5,19 +5,21 @@ The Environment Agency does not state the time zone of its stamps.
 - 15 minute values are readings. A daily value is observed to cover 09:00 of its date to 09:00 of the next day.
 - A daily value is stamped 00:00 UTC of its day.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## hydrology
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 15\_minutes | all | unverified | instant | partly |
-| daily | all | unverified | unverified (data: start, the 24 h from 09:00 D to 09:00 D+1, stamped D 00:00 UTC; the mean is dated D 09:00, the maximum and minimum at the instant of the extreme) | no |
+| data | reference time |
+| --- | --- |
+| 15\_minutes | instant |
+| daily | unverified (data: start, the 24 h from 09:00 D to 09:00 D+1, stamped D 00:00 UTC; the mean is dated D 09:00, the maximum and minimum at the instant of the extreme) |
 
 <details>
 <summary>Evidence: 15 minutes</summary>
 
 - **hydrology/15\_minutes**: Library: Zone-less \`dateTime\` parsed as UTC (src/wetterdienst/provider/ea/hydrology/api.py).
+
+  Source time zone: unverified. Verified: partly.
 
   Source: Table of the reference: "Flow 15min instantaneous m3/s" / "Level 15min instantaneous m"; "dateTime The date and time of the reading xsd:dateTime"; "When filtering on a range of date-times, to ensure accurate comparison, you should include the timezone on the timestamp that you want to compare values to." (https://environment.data.gov.uk/hydrology/doc/reference).
 
@@ -29,6 +31,8 @@ The Environment Agency does not state the time zone of its stamps.
 <summary>Evidence: daily</summary>
 
 - **hydrology/daily**: Library: Zone-less \`dateTime\` parsed as UTC; the day D is taken from the stamp 9 hours earlier and the value is stamped 00:00 UTC of D (src/wetterdienst/provider/ea/hydrology/api.py). The mean is dated D 09:00:00, the maximum and minimum at the instant of the extreme inside the 24 h from D 09:00 to D+1 09:00 (flow-max-86400, station 052d0819-2a32-47df-9b99-c243c9c8235b: 2025-06-04T03:30 is the maximum of 2025-06-03, 2025-06-05T07:00 that of 2025-06-04, 2025-06-05T13:30 that of 2025-06-05), so all of them are filed under D (the \`date\` field of a reading is the calendar date of its instant and is not used). Where the endpoint answers a day twice, with an unchecked or incomplete reading or a null beside the complete one, the one with a value is kept, then the complete one, then the one of quality Good, and of equal standing the later one.
+
+  Source time zone: unverified. Verified: no.
 
   Source: "Flow daily mean, min, max m3/s" / "Level daily min, max m" and "date The date of the reading" (https://environment.data.gov.uk/hydrology/doc/reference); no statement of the daily window or zone found.
 

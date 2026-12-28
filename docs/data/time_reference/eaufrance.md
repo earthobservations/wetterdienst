@@ -4,18 +4,20 @@ Hub'Eau's river readings are stamped in UTC, at the instant they were taken.
 
 - wetterdienst reads the last 30 days only.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## hubeau
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 5\_minutes, 6\_minutes, 10\_minutes, 15\_minutes, hourly | all | UTC | instant | yes |
+| data | reference time |
+| --- | --- |
+| 5\_minutes, 6\_minutes, 10\_minutes, 15\_minutes, hourly | instant |
 
 <details>
 <summary>Evidence: 5 minutes, 6 minutes, 10 minutes, 15 minutes, hourly</summary>
 
 - **hubeau/5\_minutes, 6\_minutes, 10\_minutes, 15\_minutes, hourly**: Library: \`date\_obs\` ('...Z') parsed with \`%Y-%m-%dT%H:%M:%SZ\` and labelled UTC (src/wetterdienst/provider/eaufrance/hubeau/api.py). The last 30 days are always fetched in UTC chunks regardless of the request (api.py).
+
+  Source time zone: UTC. Verified: yes.
 
   Source: "date\_obs": "Date d'observation hydro : date, exprimée en TU, d'occurence de la donnée." (French: hydro observation date: date, expressed in UT, of the occurrence of the datum) and date\_debut\_obs/date\_fin\_obs "(exprimée en TU)" (https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs, observations\_tr)
 

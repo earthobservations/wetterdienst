@@ -8,7 +8,7 @@ DWD's stamps are served in UTC. Where a stamp sits and which hours a day covers 
 - The clock of some older subdaily temperature terms is not shown. See the known deviations below.
 - A daily value's hours depend on the parameter and the period; the station's `Metadaten_Parameter` file states them.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## Known deviations
 
@@ -39,21 +39,21 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ### Minute values
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 1\_minute | all | UTC; MEZ before 2000 in historical/ | end (of the 1-minute interval for rain\[e\]H3; Pluvio Ott delayed ~5 min) | yes |
-| 5\_minutes | all | UTC; MEZ before 2000 in historical/ | end (of the previous 5 minutes) | yes |
-| 10\_minutes | temperature\_air | UTC; MEZ before 2000 in historical/ | mixed (instant: TT\_10, TM5\_10; RF\_10, PP\_10, TD\_10 not qualified) | yes |
-| 10\_minutes | precipitation, solar, wind, wind\_extreme, temperature\_extreme | UTC; MEZ before 2000 in historical/ | end (of the previous 10 minutes) | yes |
-| 10\_minutes | urban\_temperature\_air | UTC | instant | yes |
-| 10\_minutes | urban\_temperature\_extreme, urban\_wind\_extreme, urban\_precipitation, urban\_pressure, urban\_temperature\_soil, urban\_solar, urban\_wind | unverified | unverified | no |
+| data | reference time |
+| --- | --- |
+| 1\_minute | end (of the 1-minute interval for rain\[e\]H3; Pluvio Ott delayed ~5 min) |
+| 5\_minutes | end (of the previous 5 minutes) |
+| 10\_minutes: temperature\_air | mixed (instant: TT\_10, TM5\_10; RF\_10, PP\_10, TD\_10 not qualified) |
+| 10\_minutes: precipitation, solar, wind, wind\_extreme, temperature\_extreme | end (of the previous 10 minutes) |
+| 10\_minutes: urban\_temperature\_air | instant |
+| 10\_minutes: urban\_temperature\_extreme, urban\_wind\_extreme, urban\_precipitation, urban\_pressure, urban\_temperature\_soil, urban\_solar, urban\_wind | unverified |
 
 <details>
 <summary>Evidence: 1 minute</summary>
 
 - **observation/1\_minute**: Library: historical: MESS\_DATUM\_BEGINN/ENDE parsed as UTC and exploded to one row per minute (src/wetterdienst/provider/dwd/observation/parser.py); recent/now: MESS\_DATUM parsed as UTC (parser.py); then -1 h for the historical files whose name begins before 2000, as a whole (parser.py).
 
-  In full, source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/
+  Source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/. Verified: yes.
 
   Source: "The measurements are assigned to a time stamp in MEZ before the year 2000, and to a time stamp in UTC from the year 2000 dedicated." (historical/) and "The time stamp is given in UTC." (recent/, now/); "The meaning of the time stamp is instrument dependent. For the instrument rain\[e\]H3, the time stamp denotes the end of the measurement inverval. In case of instrument Pluvio Ott a time delay of approximately 5 minutes is introduced due to the inertia of the instrument response." -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/1\_minute/precipitation/DESCRIPTION\_obsgermany-climate-1min-rr\_en.pdf
 
@@ -64,7 +64,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/5\_minutes**: Library: Parsed '%Y%m%d%H%M' as UTC (src/wetterdienst/provider/dwd/observation/parser.py); then the parser subtracts 1 h from every stamp of a historical file whose name begins before 2000 (parser.py, `_mez_to_utc`), i.e. reads the files up to 1999 as MEZ = UTC+1 without DST and those from 2000 as UTC, whatever the year of a stamp in them (the December 1999 file holds a row stamped 200001010000, which is not a reading of that file and is dropped: it is the 00:00 UTC row made of the 23:56 to 23:59 UTC minutes the file has, checked against the 1-minute precipitation of 136 stations, and the January file holds it whole; the file has no 199912312355 row, and the 5-minute data of 22:55 to 23:55 UTC does not exist).
 
-  In full, source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/
+  Source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/. Verified: yes.
 
   Source: "The measurements are assigned to a time stamp in MEZ before the year 2000, and to a time stamp in UTC from the year 2000 dedicated." (historical/) and "The time stamp is given in UTC." (recent/, now/); "RS\_05 \[\\Sum of the precipitation height of the previous 5 minutes"; "For the instrument rain\[e\]H3, the time stamp denotes the end of the measurement inverval." -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/5\_minutes/precipitation/DESCRIPTION\_obsgermany-climate-5min-rr\_en.pdf
 
@@ -77,7 +77,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
   Checked at 01048: after the correction, NOAA ISD SYNOP of hour HH in 1992 equals library tt\_10 at HH-20min in 80% of 7319 hours, and library hourly-vs-10-minute offsets are the same in 1999 (corrected) and 2000 (UTC, uncorrected), so no 1 h step at the switch.
 
-  In full, source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/
+  Source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/. Verified: yes.
 
   Source: "The measurements are assigned to a time stamp in MEZ before the year 2000, and to a time stamp in UTC from the year 2000 dedicated." (historical/) and "The time stamp is given in UTC." (recent/, now/); "TT\_10 \[\\air temperature 2 m above ground\\,\\instant\\,\\missing\_value=-999\\\]"; de: "Die Messungen sind vor dem Jahr 2000 einem Zeitstempel in MEZ und ab dem Jahr 2000 einem Zeitstempel in UTC zugeordnet." -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/10\_minutes/air\_temperature/DESCRIPTION\_obsgermany\_climate\_10min\_air\_temperature\_en.pdf and .../BESCHREIBUNG\_obsgermany\_climate\_10min\_air\_temperature\_de.pdf
 
@@ -88,7 +88,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/10\_minutes (precipitation, solar, wind, wind\_extreme, temperature\_extreme)**: Library: Parsed '%Y%m%d%H%M' as UTC (src/wetterdienst/provider/dwd/observation/parser.py); then the parser subtracts 1 h from every stamp of a historical file whose name begins before 2000 (parser.py, `_mez_to_utc`), i.e. reads the files up to 1999 as MEZ = UTC+1 without DST and those from 2000 as UTC, whatever the year of a stamp in them (the 10-minute wind file of 1999 holds MEZ stamps up to 2000-01-01 00:50). The file of 1999 of precipitation, extreme\_temperature and extreme\_wind lists each of 199912312300 to 199912312350 twice: one row is the reading at 23:xx MEZ, the other a copy of the reading at 00:xx MEZ of 2000-01-01, which the file of 2000 holds as 199912312300 to 199912312350 UTC (of 226 stamps with two different rows, exactly one equals the row of the file of 2000; the 1-minute rain at 00:19, 00:27 and 00:46 MEZ is in the copy of the stamps 00:20, 00:30 and 00:50). The parser keeps the row that is not a copy (parser.py, `_drop_mez_copies_of_utc_rows`), which is why a request touching 22:00 UTC on that day also reads the file of 2000.
 
-  In full, source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/
+  Source time zone: UTC (recent/, now/); MEZ (UTC+1, no DST) before 2000 in historical/. Verified: yes.
 
   Source: "The measurements are assigned to a time stamp in MEZ before the year 2000, and to a time stamp in UTC from the year 2000 dedicated." (historical/) and "The time stamp is given in UTC." (recent/, now/) (same sentence in each); precipitation: "RWS\_10 \[\\Sum of the precipitation height of the previous 10 minutes" + "For the instrument rain\[e\]H3, the time stamp denotes the end of the measurement inverval"; solar: "GS\_10 \[\\sum of global radiation during the previous 10 minutes"; wind: "FF\_10 \[\\mean wind speed during the previous 10 minutes"; extreme\_wind: "FX\_10 \[\\maximum of wind speed during the previous 10 minutes"; extreme\_temperature: "TX\_10 \[\\maximum of air temperature at 2 m height during the last 10 minutes" -- `https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/{precipitation/DESCRIPTION_obsgermany-climate-10min-precipitation_en.pdf, solar/DESCRIPTION_obsgermany_climate_10min_solar_en.pdf, wind/DESCRIPTION_obsgermany_climate_10min_wind_en.pdf, extreme_wind/DESCRIPTION_obsgermany_climate_10min_extreme_wind_en.pdf, extreme_temperature/DESCRIPTION_obsgermany_climate_10min_extreme_temperature_en.pdf}`
 
@@ -99,6 +99,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/10\_minutes (urban\_temperature\_air)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py); no shift (urban data start 2015).
 
+  Source time zone: UTC. Verified: yes.
+
   Source: Metadaten\_Parameter\_zehn\_st\_min\_tu\_00399.txt: "TT\_ST\_10;momentane Lufttemperatur in 2m Hoehe;...;in UTC" (de: momentary air temperature, in UTC) -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate\_urban/10\_minutes/air\_temperature/recent/10minutenwerte\_TU\_STADT\_00399\_akt.zip (no description PDF in that directory)
 
 </details>
@@ -108,30 +110,32 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/10\_minutes (urban\_temperature\_extreme, urban\_wind\_extreme, urban\_precipitation, urban\_pressure, urban\_temperature\_soil, urban\_solar, urban\_wind)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no shift (urban data start 2015).
 
+  Source time zone: unverified. Verified: no.
+
   Source: Not read: only the urban 10-minute air\_temperature metadata was fetched (throttling); climate\_urban/10\_minutes/air\_temperature/recent/ has no description PDF.
 
 </details>
 
 ### Hourly
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | temperature\_air | MEZ (MD), shifted to UTC | unverified (observed: instant, the reading of the shifted stamp's hour) | partly |
-| hourly | temperature\_air | UTC, or plain MEZ | mixed (UTC periods: instant, the SYNOP convention that the value of hour HH is the reading at HH-10 min UTC; analog MEZ periods: not stated) | partly |
-| hourly | precipitation | UTC | mixed (end: R1, measured; RS_IND differs by period; WRTR not stated) | partly |
-| hourly | solar | unverified (observed: UTC) | mixed (end: FG\_LBERG, SD\_LBERG, ZENIT, measured: the hour ends at the stamp, the minute of MESS\_DATUM; FD\_LBERG, ATMO\_LBERG not stated; MESS\_DATUM\_WOZ not stated) | partly |
-| hourly | wind | MEZ or UTC by station and period | mixed (periods from SYNOP reports, 1967 to 1991: the 10 minute mean at the full hour; analog, MIRIAM and AMDA periods: hourly mean, position in the hour not stated; for F, measured: the hour that ends at the stamp, from 2001-04 ends 10 min before it) | partly |
-| hourly | dew\_point, moisture, pressure | UTC (sampled files) | end (measured: a reading taken at or before the stamp, from 2001-04 10 min before it; aggregation `instant`) | partly |
-| hourly | wind\_extreme | UTC (sampled files) | unverified (observed: the gust of the hour that ends 10 min before the stamp, from 2001-04) | partly |
-| hourly | wind\_synoptic | UTC (sampled files) | end (measured: FF and DD are 10 minute values that end before the stamp, from 2001-04 by 10 min) | partly |
-| hourly | cloud\_type, cloudiness, visibility, weather\_phenomena | UTC (sampled files) | unverified (observed: V_VV and V_N equal the SYNOP report of the stamp hour in 1976, 1985 and 1990; cloud_type and weather_phenomena not compared) | partly |
-| hourly | sun | WOZ (older periods) or UTC | unverified (hourly sum; window not stated; observed: from 2001-04 the hour that ends 10 min before the stamp) | partly |
-| hourly | temperature\_soil | MEZ (shifted to UTC) or as written | unverified | partly |
-| hourly | urban\_temperature\_air | UTC | end (the reading 10 min before the stamp, the 1 minute mean ending 10:50 at the stamp 11; aggregation `instant`) | yes |
-| hourly | urban\_precipitation | UTC | end (of the preceding hour) | yes |
-| hourly | urban\_pressure | UTC | end (the reading 10 min before the stamp, at the stamp 11 the value of 10:50; aggregation `instant`) | yes |
-| hourly | urban\_temperature\_soil | UTC | unverified (the sheet states a reading 10 min before the stamp; observed: 50 min after it) | partly |
-| hourly | urban\_sun, urban\_wind | unverified | unverified | no |
+| data | reference time |
+| --- | --- |
+| hourly: temperature\_air | unverified (observed: instant, the reading of the shifted stamp's hour) |
+| hourly: temperature\_air | mixed (UTC periods: instant, the SYNOP convention that the value of hour HH is the reading at HH-10 min UTC; analog MEZ periods: not stated) |
+| hourly: precipitation | mixed (end: R1, measured; RS_IND differs by period; WRTR not stated) |
+| hourly: solar | mixed (end: FG\_LBERG, SD\_LBERG, ZENIT, measured: the hour ends at the stamp, the minute of MESS\_DATUM; FD\_LBERG, ATMO\_LBERG not stated; MESS\_DATUM\_WOZ not stated) |
+| hourly: wind | mixed (periods from SYNOP reports, 1967 to 1991: the 10 minute mean at the full hour; analog, MIRIAM and AMDA periods: hourly mean, position in the hour not stated; for F, measured: the hour that ends at the stamp, from 2001-04 ends 10 min before it) |
+| hourly: dew\_point, moisture, pressure | end (measured: a reading taken at or before the stamp, from 2001-04 10 min before it; aggregation `instant`) |
+| hourly: wind\_extreme | unverified (observed: the gust of the hour that ends 10 min before the stamp, from 2001-04) |
+| hourly: wind\_synoptic | end (measured: FF and DD are 10 minute values that end before the stamp, from 2001-04 by 10 min) |
+| hourly: cloud\_type, cloudiness, visibility, weather\_phenomena | unverified (observed: V_VV and V_N equal the SYNOP report of the stamp hour in 1976, 1985 and 1990; cloud_type and weather_phenomena not compared) |
+| hourly: sun | unverified (hourly sum; window not stated; observed: from 2001-04 the hour that ends 10 min before the stamp) |
+| hourly: temperature\_soil | unverified |
+| hourly: urban\_temperature\_air | end (the reading 10 min before the stamp, the 1 minute mean ending 10:50 at the stamp 11; aggregation `instant`) |
+| hourly: urban\_precipitation | end (of the preceding hour) |
+| hourly: urban\_pressure | end (the reading 10 min before the stamp, at the stamp 11 the value of 10:50; aggregation `instant`) |
+| hourly: urban\_temperature\_soil | unverified (the sheet states a reading 10 min before the stamp; observed: 50 min after it) |
+| hourly: urban\_sun, urban\_wind | unverified |
 
 <details>
 <summary>Evidence: hourly, temperature_air</summary>
@@ -142,7 +146,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
   Checked against NOAA ISD (UTC, one year inside the period per station, the reader's output at the same UTC hour, 2026-10-16): 95.3 to 99.9 % of the values are identical in tenths of a degree at 38 of the 39 stations with a twin that reports in an MD period (5.0 to 15.7 % before the shift), e.g. 01048 (ISD 09488) 1985 96.0 % of 8727 hours (8.4 % before) and Fichtelberg 1991 99.7 % (12.2 % before); Cottbus is the exception at 50.8 % (6.6 % before); no station contradicts, and the other stations follow from the label alone. The reference time of these periods is not stated; the SYNOP sentence quoted in the next note is for the UTC periods.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter: MEZ (UTC+1, no DST) where the period says 'MEZ (MD)' (80 East German stations, up to 1991), shifted to UTC by the library (confirmed against NOAA ISD at 38 of the 39 stations with a twin, 01048 in 1985 among them; the label alone for the others; checked against the ISD files of block 10 from 1952 in [#3910](https://github.com/earthobservations/wetterdienst/issues/3910): right to the whole hour from 1962, at Potsdam from 1975-06, but 1,316 months (1952 to 1961 at 16 stations, Potsdam 1973-01 to 1975-05) have stamps in mean local time, UTC + 0.6 to 0.9 h, which the shift leaves 0.2 to 0.5 h early and which carry `zone:mez-local-mean-time` instead of `zone:mez`)
+  Source time zone: per station and period in Metadaten\_Parameter: MEZ (UTC+1, no DST) where the period says 'MEZ (MD)' (80 East German stations, up to 1991), shifted to UTC by the library (confirmed against NOAA ISD at 38 of the 39 stations with a twin, 01048 in 1985 among them; the label alone for the others; checked against the ISD files of block 10 from 1952 in [#3910](https://github.com/earthobservations/wetterdienst/issues/3910): right to the whole hour from 1962, at Potsdam from 1975-06, but 1,316 months (1952 to 1961 at 16 stations, Potsdam 1973-01 to 1975-05) have stamps in mean local time, UTC + 0.6 to 0.9 h, which the shift leaves 0.2 to 0.5 h early and which carry `zone:mez-local-mean-time` instead of `zone:mez`). Verified: partly.
 
   In full, reference time: unverified (observed: instant, the value of the shifted stamp HH equals the minute-00 ISD report of HH UTC; the SYNOP 10 min offset of the UTC periods is not stated for these periods)
 
@@ -157,7 +161,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
   Against NOAA ISD (UTC): Hamburg-Fuhlsbüttel 01975 (ISD 10147) 1990 to 1992, labelled MEZ until 1995-08-31, equals ISD at lag 0 in 99.2 % of 25679 hours and at lag -1 in 6.8 %, so its values are UTC; 27 more stations with a MEZ period match at lag 0 with 97 % or more in the year compared (Trier-Petrisberg is one, and MEZ in 1989-08, below) (Aachen, Altenstadt, Bad Marienberg, Bamberg, Bonn-Friesdorf, Bremerhaven, Cuxhaven, Deuselbach, Emden, Hannover, Ingolstadt-Manching, Karlsruhe, Kassel, Köln-Bonn, Lingen, Michelstadt, Münster-Osnabrück, Nürburg, Oldenburg, Osnabrück-Atterheide, Straubing, Stuttgart-Echterdingen, Tegel, Tholey, Trier-Petrisberg, Wasserkuppe, Zugspitze). Three match at lag -1 instead (Diepholz 1995 92.0 %, Regensburg-Oberhub 1983 87.1 %, Stötten 1983 85.3 %; the library shifts Diepholz and not the other two, below). Day by day against ISD (minute-00 reports, read 2026-10-17; a day is told apart when its mean absolute difference at one lag is under 0.25 K and at the other more than twice that plus 0.2 K) the stamps change clock inside the labelled periods, not where the label does. Diepholz 00963 (ISD 103210; label MEZ 1994-04-01 to 1996-06-01) is UTC up to the stamps of 1995-01-31 (24 of 24 hours identical at lag 0 on that day, 99 % in 1994) and MEZ from the stamp 1995-02-01 00 to 1996-05-31 (24 of 24 hours identical at lag -1 on both days, 99 to 100 % in each month between), then UTC again from 1996-06-01. A source that does not depend on ISD agrees (read 2026-10-23): the first differences of the hourly values against the mean of the 8 nearest stations within 130 km that DWD labels UTC for the whole time (Bremen, Hannover and Soltau among them) correlate best at lag 0 in each month from 1994-04 to 1995-01 and in 1996-06 and 1996-07, and at lag -1 in each of the 16 months from 1995-02 to 1996-05 (relative humidity: lag -1 beats lag 0 in 14 of the 16 months, lag 0 before and after). Over the whole MEZ span 11,374 of 11,397 hours equal ISD at lag -1 against 1,075 at lag 0; before it 729 of 735 equal it at lag 0 against 68 at lag -1, after it (to 1996-12-31) 4,668 of 4,745 against 345. The library therefore shifts the stamps of Diepholz from 1995-02-01 00 to 1996-05-31 23 by -1 h, both parameters, and flags them `zone:mez` (`MEZ_BY_COMPARISON` in download.py, only inside the period the metadata still calls plain MEZ); the stamp 1995-02-01 00 is the report of the stamp 1995-01-31 23, which the file has; the moved row is kept and the row written 1995-01-31 23 is dropped (humidity 72, it was 68 before the maintainer's decision of 2026-11-03). Regensburg 04104 (ISD 107760; label MEZ 1948-01-01 to 1994-03-31, and MEZ in alternate months of 1998 to 2004): every day told apart from 1980-01-13 to 1985-12-31 is MEZ, from 1986-01-03 to 1986-05-31 UTC, from 1986-06-01 to 1987-11-26 MEZ, from 1987-12-01 to 1988-02-12 UTC, from 1988-02-13 to 1988-03-27 mixed (MEZ, UTC, MEZ) and from 1988-03-28 to the end of ISD in 1992 UTC; before 1980 the days are not told apart, and ISD has no 1993 or 1994. Stötten 04887 (ISD 108360; label MEZ 1948 to 1994-12-31): every day told apart from 1979-09-04 to 1985-04-14 is MEZ, 1985-04-15 to 1985-07-15 mixed, and 1985-07-16 to the end of ISD in 1992 UTC. The periods that are MEZ in the values can therefore be read off neither the label nor a year per station; the library returns every plain MEZ period as written except the blocks below and those of the second source (the notes on GH-3776 below), which settle part of the months of Regensburg-Oberhub and Stötten ([#3029](https://github.com/earthobservations/wetterdienst/issues/3029)). Against the mean of the 8 nearest stations labelled UTC or plain MEZ (2026-10-23) Regensburg is at lag -1 in 1986-06 to 1987-11 and at lag 0 in 1987-12 to 1988-01 and from 1988-04 (August aside), as ISD has it, but at lag 0 in 1985-04 to 1985-08 where ISD has MEZ, and Stötten is at lag 0 in 1983 and 1984 and at lag +1 from 1985-04 to 1986-12, which fits ISD (MEZ to 1985-04-14, UTC from 1985-07-16) only if those neighbours are MEZ all the time; they are plain MEZ stations whose own clock is not known, ISD ends in 1992 (none for 1993 and 1994), and before 1980 the days are not told apart, so no list of stamps is made for them. Scan of the 160 stations with a plain MEZ period (read 2026-11-03, key-less DWD open data and NOAA ISD, minute-00 reports, a twin within 6 km): 111 have a twin, 39,827 station-months, of which 22,949 have fewer than 300 compared hours (ISD has hourly reports from 1973, mostly from 1986, and three-hourly SYNOP reports of about 60 West German stations from 1955). A month is told apart when at one lag at least 85 % of its hours equal ISD and at each other lag fewer than 30 %: 6,021 months at 81 stations are at lag 0 (UTC: 724 in 1980-84, 2,851 in 1985-89, 2,285 in 1990-94, 161 from 1995), 141 at 10 stations at lag -1 (Nürnberg 34, Regensburg 60, Stötten 20, Diepholz 16, Lübeck-Blankensee 4, Bremen 3, Frankfurt/Main 1, Trier-Petrisberg 1, Großer Arber 1, Bad Hersfeld 1) and none at lag +1; 41 months at 6 stations are between 50 and 85 % at lag -1 (among them Bad Hersfeld 18, Stötten 13, Regensburg 7). Day by day, the new blocks at lag -1 that equal ISD are whole UTC days stamped 01 to 24 (the 24 as 00 of the next day) that begin and end on a day boundary (the stamps next to them are at lag 0, or equal no ISD report): Nürnberg 03668 from the stamp 1986-01-01 01 to the stamp 1988-11-01 00, i.e. the UTC days 1986-01-01 to 1988-10-31 (at the start the moved row, -6.6 °C, the report of 00 UTC in ISD, lands on the stamp 00 of 1986-01-01, which holds -7.0 °C that equals no ISD report at any lag: inside a block of `MEZ_BY_COMPARISON` the moved row is kept and the one it lands on is dropped, by the maintainer's decision of 2026-11-03, where everywhere else the row that was not moved is kept; at Frankfurt, Trier and Bremen both rows are equal, at Diepholz the humidity of 1995-01-31 23 is 72, the moved row, where it was 68 before) (24,212 of 24,435 hours equal ISD 107630 at lag -1, 99.1 %, against 1,892 at lag 0, 7.7 %; ISD has no report of 23 UTC on 1988-10-31, so the last stamp is the 24 of the day by the pattern of the other blocks; relative humidity within 3 % in 98.9 % against 56.9 %; the days vote for lag -1 against the mean of the nearest UTC stations in 529 of 730 days of 1986 and 1987 and in 224 of 305 days of 1988-01 to 10, for lag 0 in 256 of 426 days from 1988-11 to 1989-12), Frankfurt/Main 01420 from the stamp 1990-05-01 01 to the stamp 1990-06-01 00 (734 of 743 hours, 98.8 %, against 21 at lag 0; neighbours 21 of 31 days at lag -1 against 10 at lag 0, where 57 of the 89 days of 1990-02 to 04 are at lag 0), Trier-Petrisberg 05100 from the stamp 1989-08-01 01 to the stamp 1989-09-01 00 (715 of 722 hours, 99.0 %, against 25 at lag 0; neighbours 28 of 31 days at lag -1 against 3 at lag 0). Relative humidity has the same clock (within 3 % of the ISD value computed from the temperature and the dew point at lag -1: Frankfurt 98.4 %, Trier 96.3 %, at lag 0 42.4 % and 44.5 %). The library shifts these three blocks by -1 h like Diepholz, both parameters, flagged `zone:mez` (`MEZ_BY_COMPARISON` in download.py), and a fourth, Bremen 00691 from the stamp 1990-11-01 01 to the stamp 1991-03-01 00, which is below the 98.8 to 99.1 % of the other three and was shifted by the maintainer's decision of 2026-11-03 on the other measures: 2,491 of 2,825 hours equal ISD 102240 at lag -1 (88.2 %), against 296 at lag 0 (10.5 %); mean absolute difference 0.028 K against 0.447 K, 93.5 % within 0.15 K; relative humidity within 3 % in 98.7 % (lag 0: 71.9 %); the days vote 77 of 120 for lag -1 against 30 at lag 0, where 180 of the 304 days of 1990-01 to 10 are at lag 0. One block is left as written: Lübeck-Blankensee 03086 from the stamp 1985-08-01 01 to the stamp 1986-01-01 00 (2,631 of 3,331 hours, 79.0 %, against 465 at lag 0, 14.0 %; 1985-11 only 41.8 %; the days vote 93 of 153 for lag -1 against 58 of 153 of 1985-03 to 07), by the maintainer's decision. By the mean absolute difference, over all months with at least 300 compared hours (16,878, the identity classes above included), a lag decides when its value is at most 2/3 of the others and 0.15 K below them: 10,365 months at lag 0, 924 at 41 stations at lag -1 (1973-75 at Bremen, Freiburg, Norderney, Osnabrück, Salzuflen, Lüchow; 1979-81 at Bad Hersfeld, Ingolstadt-Manching, Landsberg, Kaufbeuren; Berlin-Tempelhof 1953-63 and 1981-85, Stuttgart-Hohenheim 1951-60), 8 at lag +1, 5,581 undecided; ISD has stretches an hour off by itself (the wind of Celle and Bückeburg above), so this is not taken as the clock of the values. Against the mean of up to 8 nearest stations that are UTC (label UTC, MEZ (MD) shifted, or a plain MEZ month with at least 90 % of its hours equal at lag 0; first differences, correlation by lag; 21,229 station-months at 121 stations, 7,729 where the best lag leads by 0.05) the best lag is -1 in 2,257 of 2,544 months of 1951-72 (26 stations; the references there are the MEZ (MD) stations, which ISD can check only from 1976, when its East German files begin), 953 of 1,658 of 1973-85, 155 of 2,358 of 1986-92 and 150 of 1,169 of 1993-2004; in the months ISD told apart the check gives the same lag in 1,651 of 1,818 (90.8 %). That would make the plain MEZ label real at many West German stations before 1986, but for 1951-72 it rests on this one check and its references are few: the second source of [#3776](https://github.com/earthobservations/wetterdienst/issues/3776) (the notes below) puts 85 % of the West station-years of 1951-72 at UTC, and nothing of that check is shifted. The 38 stations of the neighbour scan (those with a month it tells apart) that have no strong lag-0 month against ISD are decided by it alone; Jena (Sternwarte) 02444 (52 of 62 months at lag -1), Mallersdorf-Pfaffenberg-Oberlindhart 03147 (57 of 68), Rottenburg-Kiebingen 04294 (37 of 53), Aulendorf-Haslach 07135 (20 of 32) and Lahr 02812 (1995-01 to 1996-03: 12 of 13; ISD 108050 agrees in 10 months by the mean absolute difference) lean to lag -1 on that check and are returned as written. In many other station-years (about 40 stations in at least one year) no ISD series agrees with the values at any lag (a different observation system), so those periods are unverified.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter: UTC (e.g. 01048 from 1991-11-19, 01975 from 1995-09-01); a plain 'MEZ' (UTC+1, no DST) period (160 stations, analog Thermohygrograph; observed against ISD: UTC in 6,021 of the months it tells apart (81 of the 111 stations with a twin), e.g. 01975 in 1990 to 1992, but MEZ in 141 months at 10 stations, at Diepholz from 1995-02-01 to 1996-05-31, at Nürnberg from 1986-01-01 to 1988-10-31, Frankfurt/Main in 1990-05, Trier-Petrisberg in 1989-08 and Bremen 1990-11 to 1991-02, which the library shifts, and at Regensburg-Oberhub and Stötten in 1983 and Lübeck-Blankensee 1985-08 to 1985-12, which the comparison with ISD alone did not settle (the months a second source confirms are shifted, below); the analog months that two methods both find in MEZ (ISD offset fit and diurnal phase, 808 station-months at 26 stations, 1955 to 1997, [#3776](https://github.com/earthobservations/wetterdienst/issues/3776)) are shifted too, flagged `zone:mez` (`zone:mez-1973-75` for the batch of 1973 to 1975)
+  Source time zone: per station and period in Metadaten\_Parameter: UTC (e.g. 01048 from 1991-11-19, 01975 from 1995-09-01); a plain 'MEZ' (UTC+1, no DST) period (160 stations, analog Thermohygrograph; observed against ISD: UTC in 6,021 of the months it tells apart (81 of the 111 stations with a twin), e.g. 01975 in 1990 to 1992, but MEZ in 141 months at 10 stations, at Diepholz from 1995-02-01 to 1996-05-31, at Nürnberg from 1986-01-01 to 1988-10-31, Frankfurt/Main in 1990-05, Trier-Petrisberg in 1989-08 and Bremen 1990-11 to 1991-02, which the library shifts, and at Regensburg-Oberhub and Stötten in 1983 and Lübeck-Blankensee 1985-08 to 1985-12, which the comparison with ISD alone did not settle (the months a second source confirms are shifted, below); the analog months that two methods both find in MEZ (ISD offset fit and diurnal phase, 808 station-months at 26 stations, 1955 to 1997, [#3776](https://github.com/earthobservations/wetterdienst/issues/3776)) are shifted too, flagged `zone:mez` (`zone:mez-1973-75` for the batch of 1973 to 1975). Verified: partly.
 
   Source: Metadaten\_Parameter\_tu\_stunde\_01048.txt: "1048;20010401;20260418;...;TT\_TU;...generiert aus SYNOP-Meldungen (nach dem 01.04.2001);Stundenwerte in UTC" (de: hourly values in UTC) and Metadaten\_Parameter\_tu\_stunde\_01975.txt: "1975;19490101;19950831;Hamburg-Fuhlsbüttel;TT\_TU;...(Thermohygrograph);Stundenwerte in MEZ" and "1975;19950901;20010401;...;Stundenwerte in UTC" -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/hourly/air\_temperature/historical/stundenwerte\_TU\_01975\_19490101\_20251231\_hist.zip; reference time from the urban sibling: "Hourly air temperature and humidity are given following the SYNOP conventions. The hour x corresponds to the measurement from 10min before, (e.g., at UTC 11, the mean value of the 1 minute interval ending UTC 10:50 is given)." -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate\_urban/hourly/air\_temperature/recent/DESCRIPTION\_obsgermany\_climate\_urban\_hourly\_tu\_recent\_en.pdf. The dataset PDF states no time zone. Data: 2025-04..2026-10 TT\_TU(HH) == TT\_10(HH-10min) in 100% of 13197 hours.
 
@@ -170,7 +174,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (precipitation)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no shift.
 
-  In full, source time zone: UTC (every period of all 1494 stations, per Metadaten\_Parameter; e.g. 01048 from 1995-09-01)
+  Source time zone: UTC (every period of all 1494 stations, per Metadaten\_Parameter; e.g. 01048 from 1995-09-01). Verified: partly.
 
   In full, reference time: mixed (end: R1, measured: the sum of the six RWS\_10 of the hour that ends 10 min before the stamp from 2001-04 and 30 min before it earlier, 98.6 % of 979,150 hours from 2001-04 to 2019 and 98.0 % of 359,566 from 2020, see the note; RS\_IND differs by period; WRTR not stated)
 
@@ -185,7 +189,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (solar)**: Library: MESS\_DATUM 'YYYYMMDDHH:MM' parsed as UTC and rounded to the nearest hour, :30 up (src/wetterdienst/provider/dwd/observation/parser.py); of two rows of a station that round to the same hour the one whose raw end is nearer the hour is kept (the earlier on a tie) and the other is dropped, and the dropped rows of the request's window are in one logged warning for each station, [#3938](https://github.com/earthobservations/wetterdienst/issues/3938); true\_local\_time\_offset kept as minutes between the two stamps (parser.py).
 
-  In full, source time zone: unverified (observed: UTC, the ZENIT of the stamp is the solar zenith angle at the stamp minus 30 minutes, see the note)
+  Source time zone: unverified (observed: UTC, the ZENIT of the stamp is the solar zenith angle at the stamp minus 30 minutes, see the note). Verified: partly.
 
   Source: "MESS\_DATUM reference date VARCHAR2 YYYYMMDDHH24:mm"; "MESS\_DATUM\_WOZ local true solar time"; "ZENIT \[\\solar zenith angle at mid of interval" -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/hourly/solar/DESCRIPTION\_obsgermany\_climate\_hourly\_solar\_en.pdf (no time zone stated).
 
@@ -198,7 +202,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (wind)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no correction for MEZ periods.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter: MEZ (368 of 453 stations carry MEZ periods) or UTC (observed: UTC also where the period says MEZ, in 2,409 of 2,523 station-years at 225 stations compared with NOAA ISD, and at Bückeburg and Celle in 1990, where NOAA ISD is an hour off, not the DWD stamps; none is shown to be MEZ in the values)
+  Source time zone: per station and period in Metadaten\_Parameter: MEZ (368 of 453 stations carry MEZ periods) or UTC (observed: UTC also where the period says MEZ, in 2,409 of 2,523 station-years at 225 stations compared with NOAA ISD, and at Bückeburg and Celle in 1990, where NOAA ISD is an hour off, not the DWD stamps; none is shown to be MEZ in the values). Verified: partly.
 
   In full, reference time: mixed (periods generated from SYNOP reports, 1967 to 1991 in the eMD archive: the 10 minute mean at the full hour, 'keine Stundenmittel'; periods from analog registrations, MIRIAM and AMDA: hourly mean, 'Stundenmittel', whose position in the hour is not stated; measured with a 10 minute series, for F: the mean of the six FF\_10 of the hour that ends at the stamp in 1991 to 2001-03 and 10 min before it from 2001-04, 96.1 % of 364,462 and 90.8 % of 981,752 hours, the analog and SYNOP periods before 1991 were not settled, see the note)
 
@@ -215,7 +219,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (dew\_point, moisture, pressure)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no MEZ period was found in the sample, so no correction is applied.
 
-  In full, source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read)
+  Source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read). Verified: partly.
 
   In full, reference time: end (measured: the value is a reading taken at or before the stamp, at the stamp minus 10 min from 2001-04 (99.96 % of 984,449 hours of TT to 2019, 100 % of 357,984 from 2020), at the stamp minus 30 min from 1994 to 2001-03 (20 to 30 min in 1991-1993; pressure minus 20 min from 1995, not one offset in 1991-1994) and the SYNOP report of the stamp hour before 1991 (NOAA ISD, 1976, 1985, 1990), so the stamp ends the hour and the value is aggregation `instant`; see the note)
 
@@ -230,7 +234,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (wind\_extreme)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no MEZ period was found in the sample, so no correction is applied.
 
-  In full, source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read)
+  Source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read). Verified: partly.
 
   In full, reference time: unverified (observed: the maximum of the six FX\_10 that end 10 min before the stamp, 99.96 % of 982,619 hours from 2001-04 to 2019 and 99.99 % of 358,492 from 2020, and about 20 min before in 1991 to 2001-03 (93.2 % of 17,282; not one offset before 1995 for FF); NOAA ISD holds the gust of the hour in 118 of 8,655 hours at Frankfurt in 1990 (115 equal) and in none of the other years compared, so nothing settles the years from 1970 to 1990; see the note)
 
@@ -245,7 +249,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (wind\_synoptic)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no MEZ period was found in the sample, so no correction is applied.
 
-  In full, source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read)
+  Source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read). Verified: partly.
 
   In full, reference time: end (measured: FF and DD are the 10 minute values of the stamp minus 10 min from 2001-04 (99.96 % of 984,041 hours of FF to 2019, 100 % of 358,795 from 2020) and of the stamp minus 20 min from 1995 to 2001-03 (not one offset in 1991-1994), and equal the report of the stamp hour in NOAA ISD where ISD holds DWD's report (1950 to 1990 at Hamburg and Frankfurt, 1966 to 1990 at Stuttgart; identical in 1950, 1955 and 1959, FF within 0.5 m/s in 95.6 % to 100 % of 2,500 to 8,800 hours in 1960 to 1990); the 10 minute mean ends before the stamp; see the note)
 
@@ -260,7 +264,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (cloud\_type, cloudiness, visibility, weather\_phenomena)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no MEZ period was found in the sample, so no correction is applied.
 
-  In full, source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read)
+  Source time zone: UTC in the sampled Metadaten\_Parameter files (every 7th station; the others were not read). Verified: partly.
 
   In full, reference time: unverified (observed: the visibility V\_VV and the cloud cover V\_N equal the NOAA ISD report of the stamp hour in 1976, 1985 and 1990, 98.6 % to 99.9 % of the hours at three stations, and are not comparable with ISD's half-hourly reports of 2015 and 2023; cloud\_type and weather\_phenomena were not compared)
 
@@ -275,7 +279,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (sun)**: Library: Parsed as written and labelled UTC (src/wetterdienst/provider/dwd/observation/parser.py); a WOZ period is not shifted, as the true solar hour of a station is no whole hour from UTC (longitude over 15 plus the equation of time: about +35 min at Aachen, +20 at Hamburg, 0 at Görlitz, plus or minus 16 min over the year), but its rows carry `zone:woz` in `quality_flags` ([#2816](https://github.com/earthobservations/wetterdienst/issues/2816)). The periods are read per station from the Metadaten\_Parameter file of the same archive (download.py), not taken from one date: of the 636 historical archives (read 2026-10-15) 140 of the 528 stations with a WOZ period have their last one end on 2001-03-31, 172 have one that runs past it, to 2006 (249,640 station days), and some change between WOZ and UTC by the month (00769 in 2004). The deviation is confirmed against the stamps of the sunshine profile, not against a second source of the duration: the midpoint of the sunshine of a June day is 12.0 to 12.15 at six stations from 6.1 E to 15.0 E in the WOZ periods (true solar noon) and follows the longitude gradient (12.15 to 12.93) in the UTC ones.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter: WOZ (local true solar time) for the older periods (528 of 636 stations; most end on 2001-03-31, those of 172 stations run on, to 2006), UTC for the SYNOP-based periods (the WOZ stamps are returned unshifted and flagged `zone:woz`, [#2816](https://github.com/earthobservations/wetterdienst/issues/2816))
+  Source time zone: per station and period in Metadaten\_Parameter: WOZ (local true solar time) for the older periods (528 of 636 stations; most end on 2001-03-31, those of 172 stations run on, to 2006), UTC for the SYNOP-based periods (the WOZ stamps are returned unshifted and flagged `zone:woz`, [#2816](https://github.com/earthobservations/wetterdienst/issues/2816)). Verified: partly.
 
   In full, reference time: unverified (hourly sum; the window is not stated; observed: the hour that ends 10 min before the stamp from 2001-04, 98.4 % of 735,774 hours to 2019 and 100 % of 249,456 from 2020, and no common window before 2001-04, see the note)
 
@@ -288,7 +292,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (temperature\_soil)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py). For a period whose source `Metadaten_Parameter` gives as the archive of the eMD ("Daten der Erdbodentemperatur aus dem Archiv des eMD": 408 period lines, 74 East German stations, up to 1991) the stamp is MEZ, the fixed UTC+1, and is shifted by -1 h to UTC, per parameter (depth), the rows carrying `zone:mez` in `quality_flags` (GH-3029, download.py `_read_mez_md_spans`, parser.py, api.py `_tidy_up_df`). The rule is the source text, as the `Zusatz-Info` of these periods is only `Stundenwerte`; the other periods (the climate terms, the SYNOP bulletin, the MIRIAM automatic stations, the Potsdam secular station) are returned as written. Evidence (read 2026-10-23, all 491 historical archives): (1) the description says the terms are MEZ ('3,4 Terminwerte:01,07,13,19 MEZ und synoptische Haupttermine:01,04,07,10,13,16,19,22 MEZ'); (2) in the eMD periods of all 74 stations (605,757 station days) the stamps are 01, 04, 07, 10, 13, 16, 19 and 22 only, never 00, 03, ..., 21, which are the synoptic main terms in UTC; the SYNOP periods of the same stations (from 2001-04-01) have all 24 hours and the subdaily files of the same stations hold the terms of those years at 00, 06, 12 and 18 UTC (01048: soil state EK\_TER, and the air temperature, which equals NOAA ISD at the same UTC hour, #2711); (3) the diurnal cycle of the soil temperature: for the 56 stations with an eMD and a SYNOP period, the time of the maximum of the 24 h harmonic (days of June to August with the four terms 01, 07, 13, 19, the mean of the four removes the harmonic's offset exactly) behind the maximum of the harmonic of the hourly air temperature of the same days (all 24 hours, UTC after the MEZ (MD) shift) is, with the stamps as written, 1.4 h larger in the eMD periods than in the SYNOP periods (UTC) at 5 cm (median of the stations; quartiles 1.1 and 1.7 h; 53 of 56 above 0.5 h, none negative), 1.2 h at 10 cm and 1.1 h at 20 cm; a stamp that is UTC would give 0, MEZ gives 1. The excess over 1 h at 5 cm is not explained (a different sensor and exposure in the eMD years is likely). No second source with soil temperature at the terms was found: NOAA ISD has none. The later period (1991-11-02 to 2004-12-31, 'Klimaterminen') has stamps at 07, 14 and 21 (01048 in 1995) for terms the description gives as 07:30, 14:30 and 21:30 MEZ, which would be 06:30, 13:30 and 20:30 UTC; that was not compared and the stamps are returned as written (unverified). The Potsdam secular station 03988 ('4 Termine: 01, 07, 13, 19 MOZ', 1949 to 2019, stamps 01, 07, 13, 19) is returned as written too: its diurnal cycle (5 cm) is 1.8 to 1.9 h behind the air temperature in 1976 to 1990 and in 2001 to 2019 alike, where the eMD periods of the other stations show 1.9 h (median) with the stamps as written and their SYNOP periods 0.6 h, so it sits where the eMD stamps do, but MOZ is local mean time at 13.1 degrees east (UTC+0.9 h) and no whole hour, so it was not shifted.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter, by the source text (it has no zone column): MEZ (UTC+1, no DST) where the source is the eMD archive (74 East German stations, up to 1991: '01,07,13,19 MEZ und synoptische Haupttermine 01,04,...,22 MEZ'; observed: stamps 01,04,...,22 only, a diurnal cycle about 1.4 h ahead of the SYNOP periods), shifted to UTC by the library; the later climate terms ('07, 14, 21 MOZ, ab 01.01.1987 um 07:30,14:30,21:30 MEZ') and the SYNOP periods (24 UTC hours) as written
+  Source time zone: per station and period in Metadaten\_Parameter, by the source text (it has no zone column): MEZ (UTC+1, no DST) where the source is the eMD archive (74 East German stations, up to 1991: '01,07,13,19 MEZ und synoptische Haupttermine 01,04,...,22 MEZ'; observed: stamps 01,04,...,22 only, a diurnal cycle about 1.4 h ahead of the SYNOP periods), shifted to UTC by the library; the later climate terms ('07, 14, 21 MOZ, ab 01.01.1987 um 07:30,14:30,21:30 MEZ') and the SYNOP periods (24 UTC hours) as written. Verified: partly.
 
   Source: Metadaten\_Parameter\_eb\_stunde\_01048.txt: "1048;19760409;19911031;Dresden-Klotzsche;V\_TE005;Temperatur im Erdboden in 5 cm Tiefe;°C;Daten der Erdbodentemperatur aus dem Archiv des eMD (EMDS) von 1951-1991 (3,4 Terminwerte:01,07,13,19 MEZ und synoptische Haupttermine:01,04,07,10,13,16,19,22 MEZ);Stundenwerte" and "1048;19911102;20041231;...;Erdbodentemperaturen an den drei Klimaterminen ( 07, 14, 21 MOZ, ab 01.01.1987 um 07:30,14:30,21:30 MEZ) ;Stundenwerte" -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/hourly/soil\_temperature/historical/stundenwerte\_EB\_01048\_19760409\_20251231\_hist.zip.
 
@@ -299,6 +303,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (urban\_temperature\_air)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no shift.
 
+  Source time zone: UTC. Verified: yes.
+
   Source: "Hourly air temperature and humidity are given following the SYNOP conventions. The hour x corresponds to the measurement from 10min before, (e.g., at UTC 11, the mean value of the 1 minute interval ending UTC 10:50 is given)." -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate\_urban/hourly/air\_temperature/recent/DESCRIPTION\_obsgermany\_climate\_urban\_hourly\_tu\_recent\_en.pdf The value is a reading taken 10 min before the stamp, so the stamp is not when it was observed: the position is `end` and the aggregation `instant` (it was declared `instant` until the maintainer's decision of 2026-11-10, GH-3134: a correction).
 
 </details>
@@ -307,6 +313,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 <summary>Evidence: hourly, urban_precipitation</summary>
 
 - **observation/hourly (urban\_precipitation)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no shift.
+
+  Source time zone: UTC. Verified: yes.
 
   Source: "Hourly precipitation is given as sum of the six 10min intervals measured in the previous hour (e.g., at UTC 11, the sum of precipitation during UTC10-UTC11 is given)." -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate\_urban/hourly/precipitation/recent/DESCRIPTION\_obsgermany\_climate\_urban\_hourly\_precipitation\_recent\_en.pdf
 
@@ -317,6 +325,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (urban\_pressure)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no shift.
 
+  Source time zone: UTC. Verified: yes.
+
   Source: "Hourly pressure at station height is given following the SYNOP conventions. The hour x corresponds to the measurement from 10min before, (e.g., at UTC 11, the value from UTC 10:50 is given)." -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate\_urban/hourly/pressure/recent/DESCRIPTION\_obsgermany\_climate\_urban\_hourly\_pressure\_recent\_en.pdf (fetched 2026-11-10). The German sheet, https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate\_urban/hourly/pressure/recent/BESCHREIBUNG\_obsgermany\_climate\_urban\_hourly\_pressure\_recent\_de.pdf, says it for all pressure values, not for the station height only: "Stündliche Druckwerte sind entsprechend den SYNOP-Konventionen abgelegt. Dabei wird der Stunde x der Messwert von 10 min vorher zugeordnet (Beispiel: unter UTC 11 ist der Wert von UTC 10:50 abgelegt)." It lists LUFTDRUCK\_STATIONSHOEHE only as a column, and the file holds LUFTDRUCK\_NN as well, so the sentence covers it. The value is a reading taken 10 min before the stamp, so the position is `end` and the aggregation `instant`, as for the air temperature. Confirmed against the 10-minute series (2026-11-10, Berlin-Alexanderplatz 00399, the network's only station; hourly 2015-08-20 to 2026-11-10, 10-minute 2015-07-01 to 2026-11-09, historical and recent files; equal within 0.05 hPa): LUFTDRUCK\_STATIONSHOEHE equals P0\_ST\_10 at the stamp minus 10 min in 93,898 of 93,898 hours (36 % at lag 0, 37 % at -20 min), LUFTDRUCK\_NN equals PP\_ST\_10 ("momentaner Luftdruck Normal Null") at the stamp minus 10 min in the same 93,898 of 93,898 hours (35 % at lag 0), every year from 2015 to 2026 at 100 %, and the air temperature, the control, equals TT\_ST\_10 at -10 min in 97,011 of 97,011 hours.
 
 </details>
@@ -325,6 +335,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 <summary>Evidence: hourly, urban_temperature_soil</summary>
 
 - **observation/hourly (urban\_temperature\_soil)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no shift.
+
+  Source time zone: UTC. Verified: partly.
 
   In full, reference time: unverified (the sheet states the 1 minute mean ending 10 min before the stamp, as for the air temperature; observed at the one station, Berlin-Alexanderplatz, the value stamped H equals the 10-minute series' value of H:50, 50 min after the stamp, see the note)
 
@@ -339,20 +351,22 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/hourly (urban\_sun, urban\_wind)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no shift.
 
+  Source time zone: unverified. Verified: no.
+
   Source: Their DESCRIPTION PDFs (climate\_urban/hourly/\<dataset\>/recent/) were not fetched (throttling).
 
 </details>
 
 ### Subdaily
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| subdaily | temperature\_air | UTC, MEZ or MOZ by period | instant (observation term, 'Terminwert'; at these stations the reading of the stamp's UTC hour) | partly |
-| subdaily | temperature\_air | UTC, MEZ or MOZ by period | instant (observation term, 'Terminwert'; the position inside the stamp hour is not stated, observed: a little before it) | partly |
-| subdaily | temperature\_air | UTC, MEZ or MOZ by period | unverified (observation term, 'Terminwert'; observed: the reading precedes the stamp hour) | partly |
-| subdaily | temperature\_air | UTC, MEZ or MOZ by period | unverified (observation term, 'Terminwert'; observed at the stations compared: no common position inside the stamp hour, from 2.6 h before it to 0.6 h after) | partly |
-| subdaily | cloudiness, moisture, pressure, soil, visibility, wind | UTC, MEZ or MOZ by period | unverified (observation term, 'Terminwerte'; no common position inside the stamp hour) | partly |
-| subdaily | wind\_extreme | UTC | end (the highest gust of the last 3 hours, FX\_911\_3, stamped 03, 09, 15, 21, or of the last 6 hours, FX\_911\_6, stamped 00, 06, 12, 18) | yes |
+| data | reference time |
+| --- | --- |
+| subdaily: temperature\_air | instant (observation term, 'Terminwert'; at these stations the reading of the stamp's UTC hour) |
+| subdaily: temperature\_air | instant (observation term, 'Terminwert'; the position inside the stamp hour is not stated, observed: a little before it) |
+| subdaily: temperature\_air | unverified (observation term, 'Terminwert'; observed: the reading precedes the stamp hour) |
+| subdaily: temperature\_air | unverified (observation term, 'Terminwert'; observed at the stations compared: no common position inside the stamp hour, from 2.6 h before it to 0.6 h after) |
+| subdaily: cloudiness, moisture, pressure, soil, visibility, wind | unverified (observation term, 'Terminwerte'; no common position inside the stamp hour) |
+| subdaily: wind\_extreme | end (the highest gust of the last 3 hours, FX\_911\_3, stamped 03, 09, 15, 21, or of the last 6 hours, FX\_911\_6, stamped 00, 06, 12, 18) |
 
 <details>
 <summary>Evidence: subdaily, temperature_air</summary>
@@ -361,7 +375,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
   Data check ([#2711](https://github.com/earthobservations/wetterdienst/issues/2711), 2026-10-16, TT\_TER and RF\_TER of the subdaily zips against NOAA ISD, the key-less S3 bucket noaa-global-hourly-pds, minute-00 reports, nearest ISD station within 4 km; the DWD stamp HH against ISD at HH+lag; a station-year is determinate at the lag where at least 85 % of the values are within 0.5 K, and 10 points more than at any other lag; a random sample of up to 10 station-years per label and era): UTC 1947-1972 6 of 6 and 1973-1990 10 of 10 at lag 0, UTC 2001+ 9 of 10; MEZ 1991-2000 9 of 10 at lag 0 (the 07/14/21 terms of 01048 for 1991-2001, labelled MEZ there, equal ISD at 07/14/21 UTC, MAE 0.02 K; the 00/06/12/18 terms of 1985, labelled UTC, equal ISD at the same UTC hour, MAE 0.004 K), MEZ 1973-1990 4 of 10 at lag 0 and none at lag -1, MEZ 1947-1972 none determinate (best lag 0 in 7 of 10), MEZ 2001+ 1 of 7 at lag 0, MEZ up to 1946 3 of 8 at lag -1 (5 indeterminate); MOZ 1947-1972 4 of 10 at lag -1 (the other 6 have lag -1 as their best), MOZ up to 1946 2 of 10 at lag -1 and 2 at lag -2, MOZ 1991-2000 (the East German periods from 1991-11-01) 1 of 2 at lag 0 (Carlsfeld 1992: 100 % within 0.5 K). Relative humidity (RF\_TER from ISD T and dew point, within 3 %, 8 station-years per cell): MEZ 1973-2000 10 of 16 determinate at lag 0 and none at another lag, MOZ 1947-1972 8 of 8 with best lag -1 but none determinate, UTC 2001+ 6 of 8 at lag 0. So at the stations of this sample the plain MEZ label of 1973 to 2000 is no whole-hour shift (a correction keyed on it would move values that are UTC already), and labels flip inside a station. The time zone audit (GH-2678, 516 station-years at 226 stations) found the same split. Second review ([#2711](https://github.com/earthobservations/wetterdienst/issues/2711), 2026-11-05). Method: the ISD twin within 4 km of the DWD station (both ISD ids where ISD renumbered the station in 1991), its minute-00 reports from the public S3 bucket; the DWD stamp is read at lag -1, 0 and +1 hours against ISD, and as an offset: delta, in hours from -3 to +1 in steps of 0.1, is where the mean absolute difference (MAE) between the DWD value and the linear interpolation of ISD's reports (at most 3 h apart) is smallest. Delta 0 is the stamp hour read as UTC, -1 the MEZ hour, -lon/15 (-0.4 to -1.0 h at 6 to 15 degrees east) the local mean time hour; a negative delta means that the reading precedes the stamp hour. 229 station-years were compared at 53 stations (2,676 station-months), and the stations are split here by what was measured, the share of their values that equal ISD's report of the stamp hour, not by what DWD publishes. In 1987 to 2001-03-31 (labelled MEZ, in the East MOZ from 1991-11), 83 station-years at 41 stations could be judged: 54 station-years at 27 stations (Bamberg 00282, Berlin-Dahlem FU 00403, Braunlage 00656, Bremen 00691, Brocken 00722, Carlsfeld 00840, Chemnitz 00853, Diepholz 00963, Dresden-Klotzsche 01048, Fichtelberg 01358, Frankfurt/Main 01420, Freiburg 01443, Garmisch-Partenkirchen 01550, Görlitz 01684, Hamburg-Fuhlsbüttel 01975, Hannover 02014, Helgoland 02115, Hohenpeißenberg 02290, Leipzig/Halle 02932, Lindenberg 03015, Magdeburg 03126, Marienberg 03166, Marnitz 03196, Nürnberg 03668, Potsdam 03987, Trier-Petrisberg 05100, Ulm 05155) and Lahr from 1995 on have at least 90 % equal values (this row), 29 station-years at 13 stations and Lahr in 1989 less than 20 % (the fourth row), and none lies in between. For the first group the stamp is the UTC hour and the value is ISD's report of that hour. West German, 41 station-years at 16 stations (472 station-months, 38,567 pairs at 07, 14 and 21 that exist at all three lags): 99 % of the values equal ISD's at lag 0 (100 % within 0.5 K, MAE 0.01 K) against 8 % at lag -1 and +1 (56 % and 54 % within 0.5 K), delta 0.0; East German stations labelled MEZ, 12 station-years at 11 stations (133 station-months, 11,413 pairs): 99 % equal at lag 0; East German periods labelled MOZ (Carlsfeld and Marnitz, 1992), 2 station-years (23 station-months, 1,806 pairs): 99 % equal. The description's '07:30, 14:30, 21:30 MEZ' (06:30, 13:30, 20:30 UTC, delta -0.5: MAE 0.28 to 0.44 K) does not describe the stamp at these stations, whose ISD twins report every hour. Whether DWD publishes an hourly air temperature for the station today does not decide which group it is in: Berlin-Dahlem FU has one from 2002 only and its terms equal ISD's in 1990 (100 %), Lahr has one from 1995 and equals ISD from 1995 on but not in 1989, while Ulm (hourly from 1948) equals it in 1990 and 1992. In this sample, and not tested beyond it, the stations of the second group (13 of 41) had no hourly series in the years compared. Against the DWD hourly air temperature of 10 stations without an ISD twin the term of stamp H equals the hourly value stamped H (1987-2000: MAE 0.00 to 0.04 K at Mannheim 05906, Gießen 01639, Konstanz 02712, Soltau 04745, Göttingen 01691, Braunschweig 00662, Kaisheim 02488 and Möhrendorf 01279, 0.08 to 0.11 K at Mallersdorf-Pfaffenberg 03147, 0.16 to 0.22 K at Altomünster-Pipinsried 00142), so the term has the clock of the hourly archive (UTC where ISD tells it, [#3029](https://github.com/earthobservations/wetterdienst/issues/3029), [#3776](https://github.com/earthobservations/wetterdienst/issues/3776)), and that is no independent check of it. The five stretches in which the hourly air temperature is MEZ in the values (Diepholz 1995-02 to 1996-05, Nürnberg 1986-01 to 1988-11, Frankfurt/Main 1990-05, Trier-Petrisberg 1989-08, Bremen 1990-11 to 1991-03; the library shifts the hourly values) are no case for the terms: inside them the terms equal ISD at lag 0 in 97 to 100 % of the pairs (about 1,010 per hour at Nürnberg, 475 at Diepholz, 118 at Bremen, 31 at Frankfurt, 30 at Trier) and at lag -1 in 0 to 14 %, so the terms are not the hourly rows and need no shift there. The East German UTC periods (00, 06, 12, 18) at the 12 stations compared (Angermünde 00164, Brocken, Chemnitz, Cottbus 00880, Dresden-Klotzsche, Fichtelberg, Görlitz, Leipzig/Halle, Lindenberg, Magdeburg, Marnitz, Potsdam 03987): 1987 to 1990, 13 station-years (156 station-months, 17,997 pairs): 100 % equal at lag 0, delta 0.0; 1973 to 1986, 23 station-years (276 station-months, 29,582 pairs): 98 % within 0.5 K (MAE 0.14 K; 59 % equal, ISD being in whole degrees in 1976) against 55 % and 58 % at lag -1 and +1, delta between -0.3 and +0.4 h at every stamp hour except Cottbus 1976 (+0.3 to +0.7) and 1984 (+1.0 at 00), whose ISD twins (0.8 to 1.5 km away) fit no lag well (best MAE 0.36 to 0.67 K); Dresden 1962 and 1970 (ISD every 3 hours): +0.2, -0.2, +0.2 and +0.1 h at 00, 06, 12 and 18. From 2001-04-01 (06, 12, 18 UTC): Lahr 2001-04 to 2002, 2 station-years (18 station-months, 1,389 pairs), and Frankfurt, Hamburg and Dresden 2003 (thinner ISD, 413 pairs): 100 % equal at lag 0, and the stamps 07, 14, 21 of Lahr 2001-01 to 03 (268 pairs) are at lag 0 too, so the change of the term hours on 2001-04-01 changes nothing in the clock. This row is limited to the stations named; for the stations of the fourth row and for stations not measured nothing follows from it, and for the periods before 1987 see the next two rows.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter (UTC, MEZ, MOZ). The 27 stations compared whose terms equal ISD's report of the stamp hour in every year compared from 1987 to 2001-03-31 (Lahr from 1995; named in the note), and the UTC periods: against NOAA ISD the stamp is the UTC hour of the reading in the periods labelled MEZ, or MOZ in the East from 1991 to 1995 (99 % of the values equal ISD's at that hour, the description's 07:30 MEZ notwithstanding), and in the UTC periods (East German 1960-1990, from 2001-04-01)
+  Source time zone: per station and period in Metadaten\_Parameter (UTC, MEZ, MOZ). The 27 stations compared whose terms equal ISD's report of the stamp hour in every year compared from 1987 to 2001-03-31 (Lahr from 1995; named in the note), and the UTC periods: against NOAA ISD the stamp is the UTC hour of the reading in the periods labelled MEZ, or MOZ in the East from 1991 to 1995 (99 % of the values equal ISD's at that hour, the description's 07:30 MEZ notwithstanding), and in the UTC periods (East German 1960-1990, from 2001-04-01). Verified: partly.
 
   Source: Metadaten\_Parameter\_tu\_termin\_01048.txt: "1048;19910101;20010331;...;TT\_TER;...(3 Termine: um 07, 14, 21 MOZ, ab 01.01.1987 07:30,14:30,21:30 MEZ)...;Terminwerte in MEZ"; "1048;19600102;19901231;...synoptischen Haupttermine (00,06,12,18 UTC)...;Terminwerte in UTC"; "1048;19340101;19450228;...(3 Termine: 07, 14, 21 MOZ und Tageswerte);Terminwerte in MOZ"; "1048;20010401;20260418;...(3 Termine 06, 12, 18 UTC ...);Terminwerte in UTC" -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/subdaily/air\_temperature/historical/terminwerte\_TU\_01048\_19340101\_20251231\_hist.zip (the subdaily directories hold no description PDF).
 
@@ -372,7 +386,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/subdaily (temperature\_air)**: Library: As in the first row of temperature\_air: parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no correction.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter. The 12 West German stations compared, periods labelled MEZ from 1947 to 1986 (the description: '07, 14, 21 MOZ'; named in the note): the reading precedes the stamp hour read as UTC by a fraction of an hour that changes with the year (median 0.1 to 0.4 h; 0.4 to 0.6 h in 1980, near local mean time, and 0.1 to 0.2 h in 1982 and 1984, near the UTC hour), no whole hour
+  Source time zone: per station and period in Metadaten\_Parameter. The 12 West German stations compared, periods labelled MEZ from 1947 to 1986 (the description: '07, 14, 21 MOZ'; named in the note): the reading precedes the stamp hour read as UTC by a fraction of an hour that changes with the year (median 0.1 to 0.4 h; 0.4 to 0.6 h in 1980, near local mean time, and 0.1 to 0.2 h in 1982 and 1984, near the UTC hour), no whole hour. Verified: partly.
 
   In full, reference time: instant (observation term, 'Terminwert'; the position inside the stamp hour is not stated, observed: a median of 0.1 to 0.4 h before it, single station-years from 1.5 h before to 0.5 h after)
 
@@ -387,7 +401,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/subdaily (temperature\_air)**: Library: As in the first row of temperature\_air: parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no correction.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter. The stations compared up to 1946 (MEZ at Hamburg, Hannover, Hohenpeißenberg; MOZ at Frankfurt/Main up to 1948-12-31, Kahler Asten and Dresden) and the East German MOZ periods of 1964 to 1966 (Brocken, Görlitz, Magdeburg): up to 1946 the reading precedes the stamp hour read as UTC by about 1 h (3-hourly ISD, one source); in 1964 to 1966 by 0.5 to 0.9 h at 14 and 21, as for local mean time (0.7 to 1.0 h), and by 1.2 h at 07
+  Source time zone: per station and period in Metadaten\_Parameter. The stations compared up to 1946 (MEZ at Hamburg, Hannover, Hohenpeißenberg; MOZ at Frankfurt/Main up to 1948-12-31, Kahler Asten and Dresden) and the East German MOZ periods of 1964 to 1966 (Brocken, Görlitz, Magdeburg): up to 1946 the reading precedes the stamp hour read as UTC by about 1 h (3-hourly ISD, one source); in 1964 to 1966 by 0.5 to 0.9 h at 14 and 21, as for local mean time (0.7 to 1.0 h), and by 1.2 h at 07. Verified: partly.
 
   Source: Metadaten\_Parameter\_tu\_termin\_01048.txt: "1048;19340101;19450228;...;TT\_TER;...;KLIDADIGI: Klimadaten nacherfasst (3 Termine: 07, 14, 21 MOZ und Tageswerte);Terminwerte in MOZ" and the Frankfurt/Main lines "1420;19350701;19481231;...;Terminwerte in MOZ", "1420;19490101;20010331;...;Terminwerte in MEZ" -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/subdaily/air\_temperature/historical/terminwerte\_TU\_01048\_19340101\_20251231\_hist.zip.
 
@@ -400,7 +414,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/subdaily (temperature\_air)**: Library: As in the first row of temperature\_air: parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), no correction.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter. The stations compared whose terms do not equal ISD's report of the stamp hour (13 stations in every year compared from 1987 to 2001-03, Lahr in 1989; at most 18 % equal; and eight stations compared only before 1987; named in the note): no clock is shown except at the secular station Potsdam 03988 (one period labelled MOZ from 1893 to 2019), which reads local mean time up to 1991-10 (0.3 to 1.0 h before the stamp hour, local mean time 0.87 h) and about 07:30, 14:30, 21:30 MEZ from 1991-11 (0.2 to 0.5 h); at the others delta scatters (+0.1 to -2.4 h at 07, +0.3 to -2.6 h at 21) and is left unsettled; stations not measured are not covered
+  Source time zone: per station and period in Metadaten\_Parameter. The stations compared whose terms do not equal ISD's report of the stamp hour (13 stations in every year compared from 1987 to 2001-03, Lahr in 1989; at most 18 % equal; and eight stations compared only before 1987; named in the note): no clock is shown except at the secular station Potsdam 03988 (one period labelled MOZ from 1893 to 2019), which reads local mean time up to 1991-10 (0.3 to 1.0 h before the stamp hour, local mean time 0.87 h) and about 07:30, 14:30, 21:30 MEZ from 1991-11 (0.2 to 0.5 h); at the others delta scatters (+0.1 to -2.4 h at 07, +0.3 to -2.6 h at 21) and is left unsettled; stations not measured are not covered. Verified: partly.
 
   Source: Metadaten\_Parameter\_tu\_termin\_03988.txt, the secular station Potsdam: one period "3988;18930101;20191231;Potsdam (Säkularstation);TT\_TER;...;Klimadaten der Säkularstation Potsdam und Hohenpeißenberg (3 ...);Terminwerte in MOZ" (the Metadaten of Neumünster 03537 label its terms MEZ from 1936 and those of Roth 04278 from 1951) -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/subdaily/air\_temperature/historical/terminwerte\_TU\_03988\_18930101\_20191231\_hist.zip.
 
@@ -413,7 +427,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/subdaily (cloudiness, moisture, pressure, soil, visibility, wind)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py), as temperature\_air.
 
-  In full, source time zone: per station and period in Metadaten\_Parameter, the same periods, hours and labels as temperature\_air (read for 01420, 01975, 02014, 01048, 00853 and 00282); the pressure of the stamp agrees with NOAA ISD's at lag 0 as the air temperature does at these six stations (Frankfurt, Hamburg, Hannover, Dresden, Chemnitz, Bamberg), whose terms equal ISD's report in 1987 to 2001-03
+  Source time zone: per station and period in Metadaten\_Parameter, the same periods, hours and labels as temperature\_air (read for 01420, 01975, 02014, 01048, 00853 and 00282); the pressure of the stamp agrees with NOAA ISD's at lag 0 as the air temperature does at these six stations (Frankfurt, Hamburg, Hannover, Dresden, Chemnitz, Bamberg), whose terms equal ISD's report in 1987 to 2001-03. Verified: partly.
 
   In full, reference time: unverified (observation term, 'Terminwerte'; the position inside the stamp hour is that of temperature\_air, which is not common to its stations; observed: the pressure of the stamp agrees with ISD's at lag 0 at the six stations, the other parameters not compared; whether the wind is a reading or a mean of the term is not stated, DWD's hourly wind of SYNOP reports is the 10 minute mean at the full hour)
 
@@ -428,7 +442,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/subdaily (wind\_extreme)**: Library: Parsed as UTC (src/wetterdienst/provider/dwd/observation/parser.py); wind\_extreme joins the FX3 and FX6 files on the parsed stamp (parser.py).
 
-  In full, source time zone: UTC ('in UTC' in every period, 1990 to 2026)
+  Source time zone: UTC ('in UTC' in every period, 1990 to 2026). Verified: yes.
 
   Source: Metadaten\_Parameter\_fx3\_termin\_01420.txt, read 2026-11-05: "1420;19900627;20010329;Frankfurt/Main;FX\_911\_3;hoechste Windspitze der letzten 3 Stunden (>12,5 m/s);m/sec;Daten aus SYNOP-Meldungen (FM 12 1981-31.03.2001);in UTC" \[highest gust of the last 3 hours\], the same line from 20010401 on, and for FX\_911\_6 "hoechste Windspitze der letzten 6 Stunden", at 01420 and 01975 -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/subdaily/extreme\_wind/historical/terminwerte\_FX3\_01420\_19900627\_20251231\_hist.zip. The stamp hours in the files are 03, 09, 15, 21 (FX3) and 00, 06, 12, 18 (FX6) in both periods (Frankfurt/Main 1990-06 to 2001-03: 154, 287, 608 and 273 values of FX3, 343, 233, 553 and 745 of FX6). Not compared with a second source ([#2711](https://github.com/earthobservations/wetterdienst/issues/2711)): ISD holds gusts only in some reports.
 
@@ -436,14 +450,14 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ### Daily
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| daily | climate\_summary | UTC or MEZ/MOZ by period | mixed (date label; start: RSK, the window 05:50 UTC D -\> 05:50 UTC D+1; instant: SHK\_TAG, 06 UTC; TXK, TNK differ by period, 00-24 UTC from 2001) | partly |
-| daily | precipitation\_more | GZ until 2001-03-31, then UTC | mixed (start: RS, from the morning term of the stamp's date to the next morning's; instant: SH_TAG, the reading of that morning; NSH_TAG, RSF unverified) | partly |
-| daily | solar | UTC | start (the UTC day of the stamp's date, as the sum of its hourly values; about 23 UTC to 23 UTC) | yes |
-| daily | temperature\_soil | MEZ, MOZ or UTC by period | unverified (the daily value is the arithmetic mean of the terms of the date, 'arithm.Mittel'; the day's boundaries are not stated) | partly |
-| daily | water\_equivalent | GZ until 2001-03-31, then UTC | unverified (the reading of the morning term of the stamp's date; observed for SH\_TAG, at the start of RS's window, see precipitation\_more; ASH\_6, WAAS\_6, WASH\_6 not compared) | partly |
-| daily | weather\_phenomena, weather\_phenomena\_more | UTC or MEZ/MOZ by period | start (the calendar day of the stamp's date, 00:00 to 24:00 in the zone of the period) | yes |
+| data | reference time |
+| --- | --- |
+| daily: climate\_summary | mixed (date label; start: RSK, the window 05:50 UTC D -\> 05:50 UTC D+1; instant: SHK\_TAG, 06 UTC; TXK, TNK differ by period, 00-24 UTC from 2001) |
+| daily: precipitation\_more | mixed (start: RS, from the morning term of the stamp's date to the next morning's; instant: SH_TAG, the reading of that morning; NSH_TAG, RSF unverified) |
+| daily: solar | start (the UTC day of the stamp's date, as the sum of its hourly values; about 23 UTC to 23 UTC) |
+| daily: temperature\_soil | unverified (the daily value is the arithmetic mean of the terms of the date, 'arithm.Mittel'; the day's boundaries are not stated) |
+| daily: water\_equivalent | unverified (the reading of the morning term of the stamp's date; observed for SH\_TAG, at the start of RS's window, see precipitation\_more; ASH\_6, WAAS\_6, WASH\_6 not compared) |
+| daily: weather\_phenomena, weather\_phenomena\_more | start (the calendar day of the stamp's date, 00:00 to 24:00 in the zone of the period) |
 
 <details>
 <summary>Evidence: daily, climate_summary</summary>
@@ -452,7 +466,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
   Data check (windows.py, 2025-04..2026-10): RSK(D) == sum of hourly R1 stamped D 07..D+1 06 in 549/549 days; TXK/TNK fit 00-24 UTC best.
 
-  In full, source time zone: mixed per parameter and period (Metadaten\_Parameter): UTC since 2001-04-01 at 01048; MEZ/MOZ windows 1991-2001 and before 1945; UTC windows 1960-1990 (GDR)
+  Source time zone: mixed per parameter and period (Metadaten\_Parameter): UTC since 2001-04-01 at 01048; MEZ/MOZ windows 1991-2001 and before 1945; UTC windows 1960-1990 (GDR). Verified: partly.
 
   Source: Metadaten\_Parameter\_klima\_tag\_01048.txt: RSK "06:00 - 06:00 FT. UTC (05:51-05:50 FT.UTC)" (2001-04-01..), "07:30 - 07:30 FT. MEZ (bis 1986 MOZ)" (1991-2001), "06:00 -06:00 FT. UTC" (1960-1990); TXK/TNK "00:00 - 24:00 UTC gemessen" (2001-04-01..), "21:30 VT. - 21:30 MEZ (bis 1986 MOZ)" (1991-2001), "18:00 VT. - 18:00 UTC" (1960-1990); SHK\_TAG "06 UTC"; FX "23:51 - 23:50 UTC"; legend "FT = Folgetag" (de: FT = following day, VT = previous day) -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/daily/kl/historical/tageswerte\_KL\_01048\_19340101\_20251231\_hist.zip. The dataset PDFs https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/daily/kl/DESCRIPTION\_obsgermany-climate-daily-kl\_en.pdf (and \_de) state no day definition.
 
@@ -465,7 +479,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/daily (precipitation\_more)**: Library: Parsed as 00:00 UTC of the date (src/wetterdienst/provider/dwd/observation/parser.py).
 
-  In full, source time zone: per parameter and period in Metadaten\_Parameter: 'GZ' (gesetzliche Zeit) until 2001-03-31 (07:00 at the East German stations up to 1990, else 07:30), UTC from 2001-04-01; RS is the climate\_summary RSK (equal on 92,469 of 92,470 days at 01048, 01420, 01975), checked there
+  Source time zone: per parameter and period in Metadaten\_Parameter: 'GZ' (gesetzliche Zeit) until 2001-03-31 (07:00 at the East German stations up to 1990, else 07:30), UTC from 2001-04-01; RS is the climate\_summary RSK (equal on 92,469 of 92,470 days at 01048, 01420, 01975), checked there. Verified: partly.
 
   In full, reference time: mixed (start: RS, the 24 h window that starts at the morning term of the stamp's date and ends at the next morning's, 'FT.' = Folgetag; instant: SH\_TAG, the reading of that morning term, observed at the start of the window; NSH\_TAG, RSF unverified (not compared))
 
@@ -480,7 +494,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/daily (solar)**: Library: Parsed as 00:00 UTC of the date (src/wetterdienst/provider/dwd/observation/parser.py).
 
-  In full, source time zone: UTC ('00:00 UTC bis 23:00 UTC' in every period, from 1996-09-01 at 01048)
+  Source time zone: UTC ('00:00 UTC bis 23:00 UTC' in every period, from 1996-09-01 at 01048). Verified: yes.
 
   In full, reference time: start (the day of the stamp's date: the sum of the 24 hourly values whose raw stamps lie on that UTC date, each closing its hour, so the day runs about 23:22 UTC of the day before to 23:22 UTC at Frankfurt/Main; the library rounds the hourly stamps)
 
@@ -495,7 +509,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/daily (temperature\_soil)**: Library: Parsed as 00:00 UTC of the date (src/wetterdienst/provider/dwd/observation/parser.py).
 
-  In full, source time zone: per period in Metadaten\_Parameter: MEZ (the terms 01, 07, 13, 19 and the synoptic main terms, 1976 to 1991 at 01048), the climate terms '07, 14, 21 MOZ, ab 01.01.1987 um 07:30,14:30,21:30 MEZ' (1991 to 2001-03), UTC (hourly SYNOP values, from 2001-04-02)
+  Source time zone: per period in Metadaten\_Parameter: MEZ (the terms 01, 07, 13, 19 and the synoptic main terms, 1976 to 1991 at 01048), the climate terms '07, 14, 21 MOZ, ab 01.01.1987 um 07:30,14:30,21:30 MEZ' (1991 to 2001-03), UTC (hourly SYNOP values, from 2001-04-02). Verified: partly.
 
   Source: Metadaten\_Parameter\_erdbo\_tag\_01048.txt (read 2026-11-05): V\_TE005M, V\_TE010M, V\_TE020M and V\_TE050M "Daten der Erdbodentemperatur aus dem Archiv des eMD (EMDS) von 1951-1991 (3,4 Terminwerte:01,07,13,19 MEZ und synoptische Haupttermine:01,04,07,10,13,16,19,22 MEZ)" (1976-04-09 to 1991-10-31), "Erdbodentemperaturen an den drei Klimaterminen ( 07, 14, 21 MOZ, ab 01.01.1987 um 07:30,14:30,21:30 MEZ)" (1991-11-07 to 2001-03-31), "Erdbodentemperaturen generiert aus dem stündlichen BOT-Teil des SYNOP-Bulletins (ab  01.04.2001). Tageswerte berechnet aus stündlichen Beobachtungen." (from 2001-04-02), Besonderheiten "arithm.Mittel" \[arithmetic mean\] -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/daily/soil\_temperature/historical/tageswerte\_EB\_01048\_19760409\_20251231\_hist.zip. Not compared with a second source ([#2711](https://github.com/earthobservations/wetterdienst/issues/2711)): ISD holds no soil temperature, and the hourly soil temperature of the eMD periods is the MEZ case that [#3029](https://github.com/earthobservations/wetterdienst/issues/3029) shifted, so its terms are no independent reference for the day. The daily value is a mean of terms and states no window; by the description of 1976 to 1991 the date is that of the MEZ day.
 
@@ -506,7 +520,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/daily (water\_equivalent)**: Library: Parsed as 00:00 UTC of the date (src/wetterdienst/provider/dwd/observation/parser.py).
 
-  In full, source time zone: per parameter and period in Metadaten\_Parameter: 'GZ' until 2001-03-31 (07:00 at the East German stations up to 1990, else 07:30), UTC from 2001-04-01 (ASH\_6, WAAS\_6, WASH\_6 from 2001-12-24: '05:50 UTC'); SH\_TAG is the snow depth of precipitation\_more
+  Source time zone: per parameter and period in Metadaten\_Parameter: 'GZ' until 2001-03-31 (07:00 at the East German stations up to 1990, else 07:30), UTC from 2001-04-01 (ASH\_6, WAAS\_6, WASH\_6 from 2001-12-24: '05:50 UTC'); SH\_TAG is the snow depth of precipitation\_more. Verified: partly.
 
   Source: Metadaten\_Parameter\_waequi\_tag\_01048.txt (read 2026-11-05): ASH\_6 "Hoehe ausgestochener Schnee", WAAS\_6 and WASH\_6 "Wasseraequivalent Gesamtschneehoehe": "NBL:07:00 GZ (bis 1990) sonst 07:30 GZ" (WASH\_6 from 1979-01-01, ASH\_6 and WAAS\_6 from 1991-02-11) and, from 2001-12-24, "05:50 UTC"; SH\_TAG "NBL:07:00 GZ (bis 1990) sonst 07:30 GZ" and "06:00 UTC" from 2001-04-01 -- inside https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/daily/water\_equiv/historical/tageswerte\_Wa\_01048\_19790101\_20210217\_hist.zip.
 
@@ -519,7 +533,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/daily (weather\_phenomena, weather\_phenomena\_more)**: Library: Parsed as 00:00 UTC of the date (src/wetterdienst/provider/dwd/observation/parser.py).
 
-  In full, source time zone: per station, parameter and period in Metadaten\_Parameter, e.g. Dresden-Klotzsche 01048 GEWITTER: UTC in 1967 to 1990 and from 2001-04-01 ('00:00 - 24:00 UTC'), MEZ (MOZ up to 1986) in 1991 to 2001-03-31 ('00:00-24:00 MEZ (bis 1986 MOZ)'); Frankfurt/Main 01420 and Hamburg-Fuhlsbüttel 01975 GEWITTER: MEZ (MOZ up to 1986) from 1949-01-01 and 1946-01-01 to 2001-03-31, UTC from 2001-04-01; weather\_phenomena\_more '00:00 - 23:59 UTC' from 2001-04-01 and 'GZ' before
+  Source time zone: per station, parameter and period in Metadaten\_Parameter, e.g. Dresden-Klotzsche 01048 GEWITTER: UTC in 1967 to 1990 and from 2001-04-01 ('00:00 - 24:00 UTC'), MEZ (MOZ up to 1986) in 1991 to 2001-03-31 ('00:00-24:00 MEZ (bis 1986 MOZ)'); Frankfurt/Main 01420 and Hamburg-Fuhlsbüttel 01975 GEWITTER: MEZ (MOZ up to 1986) from 1949-01-01 and 1946-01-01 to 2001-03-31, UTC from 2001-04-01; weather\_phenomena\_more '00:00 - 23:59 UTC' from 2001-04-01 and 'GZ' before. Verified: yes.
 
   In full, reference time: start (the calendar day of the stamp's date, 00:00 to 24:00 in the zone of the period; observed at three stations: the day of the stamp, to within what counts of days resolve)
 
@@ -531,16 +545,18 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ### Monthly and annual
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| monthly | climate\_summary | unverified (aggregates of daily values; inherits the daily windows) | start (MESS\_DATUM\_BEGINN, first day of the month) | partly |
-| monthly | climate\_indices, precipitation\_indices, precipitation\_more, weather\_phenomena | unverified | unverified | no |
-| annual | all | unverified | start (MESS\_DATUM\_BEGINN, 1 January) | partly |
+| data | reference time |
+| --- | --- |
+| monthly: climate\_summary | start (MESS\_DATUM\_BEGINN, first day of the month) |
+| monthly: climate\_indices, precipitation\_indices, precipitation\_more, weather\_phenomena | unverified |
+| annual | start (MESS\_DATUM\_BEGINN, 1 January) |
 
 <details>
 <summary>Evidence: monthly, climate_summary</summary>
 
 - **observation/monthly (climate\_summary)**: Library: MESS\_DATUM\_BEGINN renamed to timestamp, MESS\_DATUM\_ENDE dropped (src/wetterdienst/provider/dwd/observation/parser.py), parsed as 00:00 UTC of the 1st (parser.py).
+
+  Source time zone: unverified (aggregates of daily values; inherits the daily windows). Verified: partly.
 
   Source: "MESS\_DATUM\_BEGINN begin of interval NUMBER YYYYMMDD"; "MESS\_DATUM\_ENDE end of interval NUMBER YYYYMMDD" -- https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/monthly/kl/DESCRIPTION\_obsgermany-climate-monthly-kl\_en.pdf; Metadaten\_Parameter\_klima\_monat\_01048.txt: "MO\_RR;Monatssumme der Niederschlagshoehe;Summe aus Tagessummen" (de: sum of the daily sums). No zone stated.
 
@@ -551,6 +567,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/monthly (climate\_indices, precipitation\_indices, precipitation\_more, weather\_phenomena)**: Library: Same code path as climate\_summary (src/wetterdienst/provider/dwd/observation/parser.py).
 
+  Source time zone: unverified. Verified: no.
+
   Source: Their description PDFs were not fetched (throttling).
 
 </details>
@@ -560,22 +578,26 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **observation/annual**: Library: MESS\_DATUM\_BEGINN renamed to timestamp, MESS\_DATUM\_ENDE dropped (src/wetterdienst/provider/dwd/observation/parser.py), parsed as 00:00 UTC (parser.py).
 
+  Source time zone: unverified. Verified: partly.
+
   Source: No description PDF found in https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/climate/annual/kl/ or annual/kl/historical/ (listings fetched). The data file header reads "STATIONS\_ID;MESS\_DATUM\_BEGINN;MESS\_DATUM\_ENDE;QN\_4;JA\_N;..." with rows "1048;19340101;19341231" (produkt\_klima\_jahr\_19340101\_20251231\_01048.txt); the monthly PDF defines MESS\_DATUM\_BEGINN as "begin of interval". Only kl was looked at.
 
 </details>
 
 ## mosmix
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | all | UTC | instant (forecast point in time: TTT, Td, T5cm, DD, FF, PPPP, N\*, VV, ww, SnCv ...) | partly |
-| hourly | all | UTC | end (of the preceding 1/3/6/12/24 h: RR1c, RR3c, RR6c, RRhc, RRdc, RRL1c, RRS1c, RRS3c, RRad1, FX1, FX3, FXh, TX, TN, TG, SunD1, SunD3, RSunD, PEvap, WW3, W1W2, R1??, R6??, RH??, RD??, RR1?1, WW?, WW?? probabilities; snow only: Sa3, Sa6, Sah, Sad and the probabilities Sa6??, Sah??, Sad??) | partly |
-| hourly | all | UTC | unverified (SunD, large only: 'yesterday', carried at the 06 UTC step, which day boundary is not stated; TM, large only: 'during the last 24 hours', which 24 hours is unconfirmed, it fits the UTC day before the step; Rad1h: 'Global Irradiance', the window is not stated) | partly |
+| data | reference time |
+| --- | --- |
+| hourly | instant (forecast point in time: TTT, Td, T5cm, DD, FF, PPPP, N\*, VV, ww, SnCv ...) |
+| hourly | end (of the preceding 1/3/6/12/24 h: RR1c, RR3c, RR6c, RRhc, RRdc, RRL1c, RRS1c, RRS3c, RRad1, FX1, FX3, FXh, TX, TN, TG, SunD1, SunD3, RSunD, PEvap, WW3, W1W2, R1??, R6??, RH??, RD??, RR1?1, WW?, WW?? probabilities; snow only: Sa3, Sa6, Sah, Sad and the probabilities Sa6??, Sah??, Sad??) |
+| hourly | unverified (SunD, large only: 'yesterday', carried at the 06 UTC step, which day boundary is not stated; TM, large only: 'during the last 24 hours', which 24 hours is unconfirmed, it fits the UTC day before the step; Rad1h: 'Global Irradiance', the window is not stated) |
 
 <details>
 <summary>Evidence: hourly</summary>
 
 - **mosmix/hourly**: Library: TimeStep strings parsed with to\_datetime('%Y-%m-%dT%H:%M:%S%.fZ', time\_zone='UTC'), no shift (provider/dwd/mosmix/api.py; steps read in mosmix/access.py). issue: naive=UTC, aware converted to UTC then floored to the hour (api.py), MOSMIX-L floored to 03/09/15/21 (api.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: \[de\] KML-Formatbeschreibung, https://www.dwd.de/DE/leistungen/met\_verfahren\_mosmix/kml\_formatbeschreibung.pdf?\_\_blob=publicationFile&v=16: "\<dwd:IssueTime\>2017-04-10T04:00:00.000Z\</dwd:IssueTime\> \<!--Der Herstellungszeitpunkt des Produkts „Lauf“ --\>" ... "\<dwd:TimeStep\>2017-04-10T04:00:00.000Z\</dwd:TimeStep\>" ... "TimeStep: Angabe eines Vorhersagezeitpunkts." (= "statement of a forecast point in time"; the zone is given only by the ISO 8601 'Z' designator, not in words). Real file MOSMIX\_L\_LATEST\_10637.kmz (2026-10-10): "\<dwd:IssueTime\>2026-10-10T15:00:00.000Z\</dwd:IssueTime\>", "\<dwd:TimeStep\>2026-10-10T16:00:00.000Z\</dwd:TimeStep\>". Element table, https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/kml/mosmix\_elemente\_xls.xlsx?\_\_blob=publicationFile&v=7: "TTT \| Kelvin \| Temperature 2m above surface", "FF \| m/s \| Wind speed" (no averaging window stated).
 
@@ -588,6 +610,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
   Verified offline on a real file: RRdc/PEvap/RSunD carry values only at 06 UTC, TX/TN/FXh at 06 and 18 UTC; library returns them at those UTC instants.
 
+  Source time zone: UTC. Verified: partly.
+
   Source: \[de\] KML-Formatbeschreibung, https://www.dwd.de/DE/leistungen/met\_verfahren\_mosmix/kml\_formatbeschreibung.pdf?\_\_blob=publicationFile&v=16: "\<dwd:IssueTime\>2017-04-10T04:00:00.000Z\</dwd:IssueTime\> \<!--Der Herstellungszeitpunkt des Produkts „Lauf“ --\>" ... "\<dwd:TimeStep\>2017-04-10T04:00:00.000Z\</dwd:TimeStep\>" ... "TimeStep: Angabe eines Vorhersagezeitpunkts." (= "statement of a forecast point in time"; the zone is given only by the ISO 8601 'Z' designator, not in words). Real file MOSMIX\_L\_LATEST\_10637.kmz (2026-10-10): "\<dwd:IssueTime\>2026-10-10T15:00:00.000Z\</dwd:IssueTime\>", "\<dwd:TimeStep\>2026-10-10T16:00:00.000Z\</dwd:TimeStep\>". Element table https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/kml/mosmix\_elemente\_xls.xlsx?\_\_blob=publicationFile&v=7 (also https://opendata.dwd.de/weather/lib/MetElementDefinition.xml): "RR1c \| kg/m2 \| Total precipitation during the last hour consistent with significant weather", "TX \| Kelvin \| Maximum temperature - within the last 12 hours", "PEvap \| kg / m2 \| Potential evapotranspiration within the last 24 hours". The elements named in the end cell one by one (the descriptions of the library's source table): RRL1c "Total liquid precipitation during the last hour consistent with significant weather", RRS1c and RRS3c "Snow-Rain-Equivalent during the last hour" and "during the last 3 hours", RRad1 "Global irradiance within the last hour" (a percentage), WW3 "Significant Weather of the last 3 hours". The `snow` dataset (MOSMIX-SNOW): the new snow Sa3, Sa6, Sah, Sad and its probabilities Sa6??, Sah??, Sad?? are the window that ends at the stamp, SnCv the snow depth at it; MetElementDefinition.xml: "Sa3 \| m \| Accumulated new snow amount in 3 hours", "Sa605 \| % (0..100) \| Probability of > 5cm new snow amount in 6 hours", "SnCv \| m \| Snow depth". In the real file MOSMIX-SNOW\_S\_2026111419\_48.kmz (run of 2026-11-14 19 UTC, 48 steps from 20 UTC to 19 UTC two days later) Sa3, Sa6, Sah and Sad have a value at the last step (lead +48 h, 2026-11-16 19 UTC) at Z901 (and Z916, Z936, Z944 and Z946), so a window stamped at its start would run past the horizon of the run; that is the reason for `end`, as for the window elements of MOSMIX-S and MOSMIX-L. The windows are not all on the 3-hourly UTC steps (Z901 has Sa6 at 02 UTC on the 15th, and 14 of the 15 stations have Sa3 or Sad at other hours), so the stamps carry no other reading. DWD gives the length of the window and not its position, so this is a reading, which DWD has not confirmed.
 
 </details>
@@ -597,21 +621,25 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **mosmix/hourly**: Library: SunD is stamped at the 06:00 UTC TimeStep it appears at (api.py), mapped to sunshine\_duration\_yesterday; TM is stamped likewise, at the 06 UTC TimeStep it carries a value at, and Rad1h at the TimeStep of each of its hourly values, both unchanged (api.py).
 
+  Source time zone: UTC. Verified: partly.
+
   Source: https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/kml/mosmix\_elemente\_xls.xlsx?\_\_blob=publicationFile&v=7: "SunD \| s \| Yesterdays total sunshine duration \| \| x \| Sonnenscheindauer Vortag insgesamt"; searched the element table, MetElementDefinition.xml and the KML format PDF: no definition of the day boundary. Rad1h (both datasets) is only "Global Irradiance" (window not stated). TM (large) is "Mean temperature during the last 24 hours"; which 24 hours it covers is not stated and is unconfirmed: against the hourly TTT of the same file, the run of 2026-10-19 at 10 stations (100 values) fits the UTC day before the step's date (00 to 24 UTC, ending 6 hours before the step) with a mean absolute difference of 0.33 K, the 24 hours ending at the step with 0.55 K and the UTC day of the step with 1.1 K; the name `temperature_air_mean_2m_last_24h` follows the second reading (GH-3137).
 
 </details>
 
 ## dmo
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | all | UTC | instant (ttt, td, t5cm, dd, ff, pppp, n, nh, nl, nm, neff, ww) | partly |
-| hourly | all | UTC | end (of the preceding 1/3/6/12 h: rr1, rr3, rrs1c, rrs3c, fx3, rads3, radl3, tx, tn, w1w2) | partly |
+| data | reference time |
+| --- | --- |
+| hourly | instant (ttt, td, t5cm, dd, ff, pppp, n, nh, nl, nm, neff, ww) |
+| hourly | end (of the preceding 1/3/6/12 h: rr1, rr3, rrs1c, rrs3c, fx3, rads3, radl3, tx, tn, w1w2) |
 
 <details>
 <summary>Evidence: hourly</summary>
 
 - **dmo/hourly**: Library: Same KML reader as mosmix; TimeStep parsed with to\_datetime('%Y-%m-%dT%H:%M:%S.000Z', time\_zone='UTC') (provider/dwd/dmo/api.py). Run stamp DDHHMM from the file name dated as the latest real UTC date \<= now+1 d (api.py); issue naive=UTC/aware converted, floored to 00/12 UTC (api.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: \[de\] KML-Formatbeschreibung, https://www.dwd.de/DE/leistungen/met\_verfahren\_mosmix/kml\_formatbeschreibung.pdf?\_\_blob=publicationFile&v=16: "\<dwd:IssueTime\>2017-04-10T04:00:00.000Z\</dwd:IssueTime\> \<!--Der Herstellungszeitpunkt des Produkts „Lauf“ --\>" ... "\<dwd:TimeStep\>2017-04-10T04:00:00.000Z\</dwd:TimeStep\>" ... "TimeStep: Angabe eines Vorhersagezeitpunkts." (= "statement of a forecast point in time"; the zone is given only by the ISO 8601 'Z' designator, not in words). Real file MOSMIX file (2026-10-10): "\<dwd:IssueTime\>2026-10-10T15:00:00.000Z\</dwd:IssueTime\>", "\<dwd:TimeStep\>2026-10-10T16:00:00.000Z\</dwd:TimeStep\>". Real DMO file ptp\_gdmog\_10637\_078\_1\_101200.kmz: "\<dwd:IssueTime\>2026-10-10T12:00:00.000Z\</dwd:IssueTime\>", "\<dwd:TimeStep\>2026-10-10T13:00:00.000Z\</dwd:TimeStep\>" (run stamp 101200 = day 10, 12:00 UTC). No DMO-specific documentation found (the dmo/ directory holds only icon/ and icon-eu/).
 
@@ -622,22 +650,26 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **dmo/hourly**: Library: TimeStep used unchanged as UTC timestamp (dmo/api.py). Real 078 run: TX only at 18 UTC, TN only at 06 UTC, returned at those UTC instants.
 
+  Source time zone: UTC. Verified: partly.
+
   Source: https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/kml/mosmix\_elemente\_xls.xlsx?\_\_blob=publicationFile&v=7 (rows outside the MOSMIX columns) and https://opendata.dwd.de/weather/lib/MetElementDefinition.xml: "RR1 \| kg/m2 \| Total precipitation during the last hour", "RR3 \| kg/m2 \| Total precipitation during the last 3 hours", "RadS3 ... Short wave radiation balance during the last 3 hours", "TX ... Maximum temperature - within the last 12 hours". Zone as in the KML format PDF ('Z' designator), https://www.dwd.de/DE/leistungen/met\_verfahren\_mosmix/kml\_formatbeschreibung.pdf?\_\_blob=publicationFile&v=16.
 
 </details>
 
 ## road
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 15\_minutes | all | unverified | instant (airTemperature, dewpointTemperature, relativeHumidity, horizontalVisibility, roadSurfaceTemperature, roadSurfaceCondition, waterFilmThickness, precipitationType, intensityOfPrecipitation) | partly |
-| 15\_minutes | all | unverified | end (of the preceding 15 min: totalPrecipitationOrTotalWaterEquivalent) | partly |
-| 15\_minutes | all | unverified | unverified (windSpeed/windDirection documented as 10-min mean ending at the stamp, but the real file states 0 min; maximumWindGust\* period 'In minutes', missing in the real file) | no |
+| data | reference time |
+| --- | --- |
+| 15\_minutes | instant (airTemperature, dewpointTemperature, relativeHumidity, horizontalVisibility, roadSurfaceTemperature, roadSurfaceCondition, waterFilmThickness, precipitationType, intensityOfPrecipitation) |
+| 15\_minutes | end (of the preceding 15 min: totalPrecipitationOrTotalWaterEquivalent) |
+| 15\_minutes | unverified (windSpeed/windDirection documented as 10-min mean ending at the stamp, but the real file states 0 min; maximumWindGust\* period 'In minutes', missing in the real file) |
 
 <details>
 <summary>Evidence: 15 minutes</summary>
 
 - **road/15\_minutes**: Library: BUFR year/month/day/hour/minute concatenated and parsed '%Y%m%d%H%M' with time\_zone='UTC', no shift (provider/dwd/road/api.py); file index stamp '-YYMMDDhhmm-' parsed '%y%m%d%H%M' UTC (api.py) and files cut is\_between(start, end) (api.py), then rows again closed='both' (model/values.py); naive start/end = UTC (model/request.py).
+
+  Source time zone: unverified. Verified: partly.
 
   Source: \[de\] https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/bufr/bufr\_templates\_sws\_national\_pdf.pdf?\_\_blob=publicationFile&v=3: "3 01 011 0 04 001 Jahr ... 3 01 012 0 04 004 Stunde ... 0 04 005 Minute" and "Dabei ist die Datum/Zeitangabe die “Most typical time for the BUFR message content“"; https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/bufr/bufr\_templates\_sws\_international\_pdf.pdf?\_\_blob=publicationFile&v=5: "3 01 011 Year, month, day / 3 01 012 Hour, minute". Neither template states UTC (searched both for UTC/time zone). Empirical: KM file swis2-ISXD70\_DWKM\_102000-2610102000-NW---bin, HTTP Last-Modified 'Sat, 10 Oct 2026 20:00:18 GMT', BUFR time 2026-10-10 20:00 in all 253 subsets -\> consistent with UTC only (CEST would be 18:00 UTC).
 
@@ -648,6 +680,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **road/15\_minutes**: Library: Message time used unchanged as the UTC timestamp (road/api.py); the 0 04 025 time period is not read, so a longer-than-standard period (flag bit 4 of 0 02 243) would go unnoticed.
 
+  Source time zone: unverified. Verified: partly.
+
   Source: \[de\] https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/bufr/bufr\_templates\_sws\_national\_pdf.pdf?\_\_blob=publicationFile&v=3: "0 04 025 Zeitperiode (in der Regel = - 15 Minuten)" before "0 13 011 Niederschlagsmenge / Wasseräquivalent"; "Standardmäßig beträgt die Zeitperiode einer Meldung 15 Minuten." https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/bufr/bufr\_templates\_sws\_international\_pdf.pdf?\_\_blob=publicationFile&v=5: "0 04 025 Time period or displacement = –15 minutes". Real KM file: #1#timePeriod = -15 in all 253 subsets.
 
 </details>
@@ -657,21 +691,25 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **road/15\_minutes**: Library: Message time used unchanged as UTC timestamp (road/api.py); time periods not read.
 
+  Source time zone: unverified. Verified: no.
+
   Source: https://www.dwd.de/DE/leistungen/opendata/help/schluessel\_datenformate/bufr/bufr\_templates\_sws\_international\_pdf.pdf?\_\_blob=publicationFile&v=5: "0 08 021 Time significance = 2 Time averaged / 0 04 025 Time period or displacement = –10 minutes / 0 11 001 Wind direction / 0 11 002 Wind speed" and "Maximum wind gust / 0 04 025 Time period or displacement In minutes". Real KM file 2610102000: #2#timePeriod = 0 and #3#timePeriod = missing in all 253 subsets.
 
 </details>
 
 ## swsmos
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | all | UTC | instant (TL, TD, TS, RC at the forecast time) | yes |
-| hourly | all | UTC | end (of the preceding 1 h: RRL1c; 6 h: RR6, WWL6, R650) | yes |
+| data | reference time |
+| --- | --- |
+| hourly | instant (TL, TD, TS, RC at the forecast time) |
+| hourly | end (of the preceding 1 h: RRL1c; 6 h: RR6, WWL6, R650) |
 
 <details>
 <summary>Evidence: hourly</summary>
 
 - **swsmos/hourly**: Library: YYYYMMDDHHmm parsed '%Y%m%d%H%M' and labelled UTC with replace\_time\_zone('UTC'), no shift (provider/dwd/swsmos/api.py). issue naive=UTC/aware converted, floored to the hour (api.py); run file names swsmos\_\<YYYYMMDDHH0000\> read as UTC (api.py).
+
+  Source time zone: UTC. Verified: yes.
 
   Source: \[de\] https://www.dwd.de/DE/leistungen/swis\_swsmos/swis\_swsmos\_beschreibung.pdf?\_\_blob=publicationFile&v=2: "2) YYYYMMDDHHm: Datum + Vorhersagezeitpunkt \[UTC\]" (= date + forecast time \[UTC\]); "3) TL: Lufttemperatur \[°C\]", "13) TS: Temperatur der Fahrbahnoberfläche \[°C\]". Real run swsmos\_20261010190000: line 2 '202610101900', first row 'A006;...;202610102000;9.2;...', Last-Modified 19:57:01 GMT.
 
@@ -682,17 +720,19 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **swsmos/hourly**: Library: Same stamp used unchanged (swsmos/api.py), so window values carry their end.
 
+  Source time zone: UTC. Verified: yes.
+
   Source: \[de\] https://www.dwd.de/DE/leistungen/swis\_swsmos/swis\_swsmos\_beschreibung.pdf?\_\_blob=publicationFile&v=2: "2) YYYYMMDDHHm: Datum + Vorhersagezeitpunkt \[UTC\]"; "5) RRL1c: Niederschlag flüssig der letzten Stunde \[mm\]" (= liquid precipitation of the last hour); "7) RR6: Niederschlag flüssig der letzten 6 Stunden akkumuliert \[mm\]"; "11) R650: Niederschlag flüssig+fest mehr als 5mm der letzten 6 Stunden Wahrscheinlichkeit \[%\]".
 
 </details>
 
 ## poi
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | all | UTC | mixed (instant at the report time: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility, snow\_depth, weather; end for wind: wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min, the mean of the last 10 minutes before the stamp; temperature\_air\_0\_05m, temperature\_water, cloud\_height\_layer1, snow\_depth\_new not stated) | partly |
-| hourly | all | UTC | end (of the preceding 1/3/6/12/24 h: precipitation\_amount\_last\_\*, precipitation\_last\_12\_hours, maximum\_temperature\_last\_12\_hours\*, minimum\_temperature\_last\_12\_hours\*, maximum\_wind\_speed\_last\_hour, maximum\_wind\_speed\_during\_last\_6\_hours, maximum\_wind\_speed\_as\_10\_minutes\_mean\_during\_last\_hour, maximum\_of\_10\_minutes\_mean\_of\_wind\_speed\_for\_previous\_day (wind\_speed\_rolling\_mean\_max\_last\_6h, carried at 00, 06, 12 and 18 UTC), \*\_radiation\_last\_hour, total\_time\_of\_sunshine\_during\_last\_hour, evapotranspiration\_last\_24\_hours, past\_weather\_1, past\_weather\_2 at 3-hourly synoptic hours) | yes |
-| hourly | all | UTC | unverified (previous-day values, carried only in the 06:00 UTC report, except the wind maximum, which is a 6-hour maximum, see the row above; day boundary not stated) | partly |
+| data | reference time |
+| --- | --- |
+| hourly | mixed (instant at the report time: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility, snow\_depth, weather; end for wind: wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min, the mean of the last 10 minutes before the stamp; temperature\_air\_0\_05m, temperature\_water, cloud\_height\_layer1, snow\_depth\_new not stated) |
+| hourly | end (of the preceding 1/3/6/12/24 h: precipitation\_amount\_last\_\*, precipitation\_last\_12\_hours, maximum\_temperature\_last\_\*, minimum\_temperature\_last\_\*, maximum\_wind\_speed\_last\_\*, maximum\_wind\_speed\_during\_\*, maximum\_wind\_speed\_as\_\*, maximum\_of\_10\_\*, \*\_radiation\_last\_hour, total\_time\_of\_sunshine\_during\_\*, evapotranspiration\_last\_\*, past\_weather\_1, past\_weather\_2) |
+| hourly | unverified (previous-day values, carried only in the 06:00 UTC report, except the wind maximum, which is a 6-hour maximum, see the row above; day boundary not stated) |
 
 <details>
 <summary>Evidence: hourly</summary>
@@ -700,6 +740,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 - **poi/hourly**: Library: Columns 1+2 'DD.MM.YY HH:MM' parsed and labelled UTC with replace\_time\_zone('UTC'), no shift (provider/dwd/poi/api.py).
 
   Verified offline on the real file: 25 hourly rows 09.10.26 19:00 .. 10.10.26 19:00 -\> 2026-10-09 19:00 .. 2026-10-10 19:00 UTC, Datetime(us, UTC).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: File header itself (https://opendata.dwd.de/weather/weather\_reports/poi/10637-BEOB.csv (fetched 2026-10-10 ~19:40 UTC); no POI format document found on the DWD help page besides the present-weather code table): line 1 "surface observations;Parameter description;...", line 3 \[de\] "Datum;Uhrzeit (UTC);...;Temperatur (2m);..." (= date; time (UTC)). Wind: the English header names the columns "mean\_wind\_speed\_during last\_10\_min\_at\_10\_meters\_above\_ground" and "mean\_wind\_direction\_during\_last\_10 min\_at\_10\_meters\_above\_ground" (the German header says only "Windgeschwindigkeit" and "Windrichtung"), the mean over the last 10 minutes of the report, so the stamp ends their window and they are not instants. Instant nature of the other columns is not stated: the instants of the cell are an inference, from reading the columns as those of a synoptic report, where the 2 m "dry\_bulb\_temperature", the dew point, the relative humidity, the reduced pressure, the cloud cover, the visibility, the total snow depth and the present weather are values of the report time (none of the column names says a kind of value or a time). Left null, because that reading does not hold or the time is not stated: "temperature\_at\_5\_cm\_above\_ground" (the 5 cm value of a SYNOP is often the 12 hour minimum at the ground, not a reading), "sea/water\_temperature", the cloud base height and "depth\_of\_new\_snow" (no time stated; new snow is that of a period).
 
@@ -710,6 +752,10 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **poi/hourly**: Library: Report time used unchanged as UTC timestamp (poi/api.py). Real file: TX12h at 06 and 18 UTC, RR24h at 06 UTC, and the column "Maximalwind (vergangener Tag)" (`maximum_of_10_minutes_mean_of_wind_speed_for_previous_day`) at 00, 06, 12 and 18 UTC with a value equal to the maximum of the 6 hourly values of "Maximalwind (letzte Stunde)" up to the stamp, the report's own hour included (read 2026-10-15 20:29 UTC: 13 km/h at 18:00 against 13, 13, 11, 8, 7, 3 at 13:00 to 18:00; 12 km/h at 12:00 against 4, 5, 6, 9, 9, 12 at 07:00 to 12:00, where 06:00 to 11:00 would give 9; 7 and 6 at 06 and 00 likewise), so it is named wind\_speed\_rolling\_mean\_max\_last\_6h (GH-2817). The hourly column of the same kind, "Maximalwind (letzte Stunde)" (English header "maximum\_wind\_speed\_as\_10\_minutes\_mean\_during\_last\_hour"), is the maximum of the preceding hour, as "Windboen (letzte Stunde)" is, and is read as `end` by the same wording. past\_weather\_1 and past\_weather\_2 are the WMO past weather W1 and W2 (code table 4561, BUFR 0 20 004 and 0 20 005), the weather of the period that precedes the report time, so they are `end` by that definition, not by DWD's file, which gives the names only.
 
+  Source time zone: UTC. Verified: yes.
+
+  In full, reference time: end (of the preceding 1/3/6/12/24 h: precipitation\_amount\_last\_\*, precipitation\_last\_12\_hours, maximum\_temperature\_last\_12\_hours\*, minimum\_temperature\_last\_12\_hours\*, maximum\_wind\_speed\_last\_hour, maximum\_wind\_speed\_during\_last\_6\_hours, maximum\_wind\_speed\_as\_10\_minutes\_mean\_during\_last\_hour, maximum\_of\_10\_minutes\_mean\_of\_wind\_speed\_for\_previous\_day (wind\_speed\_rolling\_mean\_max\_last\_6h, carried at 00, 06, 12 and 18 UTC), \*\_radiation\_last\_hour, total\_time\_of\_sunshine\_during\_last\_hour, evapotranspiration\_last\_24\_hours, past\_weather\_1, past\_weather\_2 at 3-hourly synoptic hours)
+
   Source: https://opendata.dwd.de/weather/weather\_reports/poi/10637-BEOB.csv (fetched 2026-10-10 ~19:40 UTC), line 3 \[de\]: "Uhrzeit (UTC)", "Niederschlag (letzte Stunde)", "Niederschlag (letzte 24 Stunden)", "Maximumtemperatur (letzte 12 Stunden, 2m)", "Windboen (letzte 6 Stunden)", "Globalstrahlung (letzte Stunde)" (letzte = last).
 
 </details>
@@ -719,6 +765,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **poi/hourly**: Library: Stamped at the 06:00 UTC report row (poi/api.py) under \*\_yesterday names; real file: daily\_mean\_of\_temperature\_previous\_day only at 10.10.26 06:00 -\> 2026-10-10 06:00 UTC.
 
+  Source time zone: UTC. Verified: partly.
+
   Source: https://opendata.dwd.de/weather/weather\_reports/poi/10637-BEOB.csv (fetched 2026-10-10 ~19:40 UTC), line 3 \[de\]: "mittlere Temperatur (vergangener Tag, 2m)", "Maximumtemperatur (vergangener Tag, 2m)", "Sonnenscheindauer (vergangener Tag)", "Windboen (vergangener Tag)" (vergangener Tag = previous day).
 
   Searched the DWD opendata help page for a POI description: none besides poi\_present\_weather\_zuordnung\_pdf.pdf.
@@ -727,14 +775,16 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ## pollen
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| daily | all | unverified (the German calendar date of `last_update`; the description states no zone) | start (of the day the load is forecast for: today, tomorrow, the day after, stamped at 00:00 UTC of their date) | partly |
+| data | reference time |
+| --- | --- |
+| daily | start (of the day the load is forecast for: today, tomorrow, the day after, stamped at 00:00 UTC of their date) |
 
 <details>
 <summary>Evidence: daily</summary>
 
 - **pollen/daily**: Library: the date of `last_update` read as the day `today` is of, and the three levels of a region stamped at 00:00 UTC of that date and of the two days after it, `today`, `tomorrow` and `dayafter_to` (provider/dwd/pollen/api.py).
+
+  Source time zone: unverified (the German calendar date of `last_update`; the description states no zone). Verified: partly.
 
   Source: \[de\] https://opendata.dwd.de/climate\_environment/health/alerts/Beschreibung\_pollen\_s31fg.pdf: "Vorhergesagt werden die Pollenarten: Hasel, Erle, Esche, Birke, Gräser, Roggen, Beifuß und Ambrosia für heute, morgen und übermorgen" (= the pollen types are forecast for today, tomorrow and the day after tomorrow); "last\_update: Letzte Aktualisierung" (2017-11-27 11:00 Uhr in the example). The description states no zone and no hours of the day, so the day is read as the German date, which is an expectation and not a finding. That `last_update` is the day `today` is of rests on the live file and not on DWD's description, which has no `forecast_day` as the file of `dwd/uvi` has: the real file of 2026-11-17 has `last_update` 2026-11-17 11:00 Uhr and `next_update` 2026-11-18 11:00 Uhr, written (Last-Modified) 09:58:06 GMT, so the update is 11:00 local time of the day and the zone of `last_update` is not stated (the library reads its date and not its time; `data_updated_at` is the Last-Modified).
 
@@ -742,14 +792,16 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ## uvi
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| daily | all | unverified (the German calendar date of `forecast_day`; the description states no zone) | start (of the day the value is the highest UV index of: today, tomorrow, the day after, stamped at 00:00 UTC of their date) | partly |
+| data | reference time |
+| --- | --- |
+| daily | start (of the day the value is the highest UV index of: today, tomorrow, the day after, stamped at 00:00 UTC of their date) |
 
 <details>
 <summary>Evidence: daily</summary>
 
 - **uvi/daily**: Library: `forecast_day` read as a date, and the three values of a city stamped at 00:00 UTC of that date and of the two days after it, `today`, `tomorrow` and `dayafter_to` (provider/dwd/uvi/api.py).
+
+  Source time zone: unverified (the German calendar date of `forecast_day`; the description states no zone). Verified: partly.
 
   Source: \[de\] https://opendata.dwd.de/climate\_environment/health/alerts/Beschreibung\_uvi.pdf: "Vorhergesagt wird die maximal zu erwartete UV-Strahlung für ausgewählte Stationen, für heute, morgen und übermorgen" (= the maximum UV radiation to be expected is forecast for selected stations, for today, tomorrow and the day after tomorrow); "forecast\_day: Vorhersagetag" (2017-11-30 in the example). The description states no zone and no hours of the day, so the day is read as the German date, which is an expectation and not a finding. That `forecast_day` is the day `today` is of rests on the live file and not on DWD's description: the real file of 2026-11-17 has `forecast_day` 2026-11-17 and `last_update` 2026-11-17T07:30:00, but the description's example has `forecast_day` 2017-11-30 with `last_update` 2017-11-27T10:00:00, three days earlier, so the description alone would not tell `today` from the day of the update. `last_update` has no zone either, while the server dates the file Last-Modified 05:31:08 GMT, so its zone is not derivable (the library does not read it; `data_updated_at` is the Last-Modified).
 
@@ -757,14 +809,16 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ## phenology
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| annual | all | unverified | unverified (observed: start (of the Referenzjahr, a library choice; the phase itself is a calendar day, Eintrittsdatum, which is dropped; value = Jultag)) | no |
+| data | reference time |
+| --- | --- |
+| annual | unverified (observed: start (of the Referenzjahr, a library choice; the phase itself is a calendar day, Eintrittsdatum, which is dropped; value = Jultag)) |
 
 <details>
 <summary>Evidence: annual</summary>
 
 - **phenology/annual**: Library: timestamp = pl.datetime(Referenzjahr, 1, 1, time\_zone='UTC'), value = Jultag (provider/dwd/phenology/api.py); station end date '%d.%m.%Y' as UTC midnight (api.py).
+
+  Source time zone: unverified. Verified: no.
 
   Source: https://opendata.dwd.de/climate\_environment/CDC/observations\_germany/phenology/annual\_reporters/fruit/recent/DESCRIPTION\_obsgermany-phenology-annual\_reporters-fruit-recent\_en.pdf: "Referenzjahr \| year corresponding to phase", "Eintrittsdatum \| date of observation \| yyyymmdd", "Jultag \| date of observation \| day of the year". No time zone stated (dates only). Real PH\_Jahresmelder\_Landwirtschaft\_Kulturpflanze\_Winterweizen\_akt.txt: in 2023/2025/2026 Jultag == day-of-year of Eintrittsdatum; in 2024 Jultag == day-of-year - 1 for 3359 rows dated March-December (0 for 5 Jan/Feb rows); 2 rows (Referenzjahr 2024) have Eintrittsdatum in 2023.
 
@@ -772,14 +826,16 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ## radar
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| n/a | all | UTC | mixed (measurement time; accumulations over INT minutes: window position relative to the stamp not stated in the quoted text; RADVOR: stamp = forecast base time, valid time = stamp + VV minutes) | partly |
+| data | reference time |
+| --- | --- |
+| n/a | mixed (measurement time; accumulations over INT minutes: window position relative to the stamp not stated in the quoted text; RADVOR: stamp = forecast base time, valid time = stamp + VV minutes) |
 
 <details>
 <summary>Evidence: radar </summary>
 
 - **radar/n/a**: Library: File-name stamps (YYMMDDhhmm / YYYYMMDDhhmm\[ss\] / YYYYMM) parsed and labelled UTC (provider/dwd/radar/index.py; api.py), the run of a composite written YYYYMMDD\_HHMM and that of KONRAD3D YYYYMMDDThhmm\[ss\], its lead time not added. start/end: naive = UTC, aware converted to UTC (api.py), snapped to the product cadence, RADOLAN\_CDC to hh:50 (api.py), file index cut is\_between(start, end, closed='both') (api.py). The lead time of a forecast file (RV, WN, RS) is not added: every lead-time file of one run carries the base time.
+
+  Source time zone: UTC. Verified: partly.
 
   Source: \[de\] https://www.dwd.de/DE/leistungen/radolan/radolan\_info/radolan\_radvor\_op\_komposit\_format\_pdf.pdf?\_\_blob=publicationFile&v=26: "3I2 Zeitpunkt der Messung: Tag, Stunde und Minute (ddhhmm) in UTC" (= time of measurement ... in UTC); "Bei diesen Vorhersageprodukten wird mit der Datum-Zeit-Gruppe YYMMDDhhmm die Zeit angegeben, von dem Produkt die Vorhersage aus berechnet wird. Mit der Headerkennung VV bzw. des Dateinamensbestandteils vvv wird das Ende der vorhergesagten Zeit in Minuten nach der in der Datum-Zeit-Gruppe angegebenen Zeit definiert." (= for these forecast products the date-time group gives the time from which the forecast is computed; VV/vvv defines the end of the forecast time in minutes after it); RH: "auf eine Stunde aufsummiert" (summed over one hour), SF: "24h-aufsummiertes Endergebnis" -- start/end of the window vs the stamp not stated. KONRAD3D (Kurzdokumentation, https://www.dwd.de/DE/leistungen/radarprodukte/konrad3d\_kurzbeschreibung.pdf?\_\_blob=publicationFile): "Jedem Lauf ist eine Referenzzeit t zugeordnet, die auch im Zeitstempel im Dateinamen enthalten ist" (= each run has a reference time t, which is also the time stamp in the file name) and "Der Referenzzeitstempel von KONRAD3D bezieht sich also per Definition auf den Beginn des Radarscanzyklus" (= the reference time refers by definition to the start of the radar scan cycle).
 
@@ -787,16 +843,16 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ## alerts
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| n/a | all | Europe/Berlin, offset in every stamp | instant (sent/effective = issue time, onset = start, expires = end of the event) | yes |
+| data | reference time |
+| --- | --- |
+| n/a | instant (sent/effective = issue time, onset = start, expires = end of the event) |
 
 <details>
 <summary>Evidence: alerts </summary>
 
 - **alerts/n/a**: Library: CAP stamps parsed with datetime.fromisoformat and converted with astimezone(UTC) (provider/dwd/alerts/parser.py), so the offset decides; columns Datetime(us, UTC) (alerts/api.py). Snapshot names Z\_CAP\_C\_EDZW\_\<yyyyMMddHHmmss\> read as UTC (api.py) and the newest one \<= the requested timestamp chosen (api.py); a naive request timestamp is taken as UTC (api.py).
 
-  In full, source time zone: Europe/Berlin local time (CET/CEST) with explicit UTC offset in every stamp
+  Source time zone: Europe/Berlin local time (CET/CEST) with explicit UTC offset in every stamp. Verified: yes.
 
   Source: https://www.dwd.de/DE/leistungen/opendata/help/warnungen/cap\_dwd\_profile\_en\_pdf\_2\_1\_14.pdf?\_\_blob=publicationFile&v=3: "2.2.2.10 \<onset\> (ASSURED) Info The expected time of the beginning of the event Format \<A\> + \<B\> \<A\> Date and time (in CET/CEST) \<yyyy\>-\<MM\>-\<dd\>T\<HH\>:\<mm\>:\<ss\> \<B\> Time offset to UTC (UTC: +00:00; CET: +01:00; CEST: +02:00) Example 2010-05-18T12:24:18+02:00 (= 2010-05-18T10:24:18+00:00)"; "2.2.2.11 \<expires\> ... The expected end of the event"; "2.2.2.9 \<effective\> ... Time at which the warning was issued". Snapshot file name zone not documented (https://www.dwd.de/DE/leistungen/opendata/help/warnungen/dwd\_warnings\_products\_overview\_en\_pdf.pdf?\_\_blob=publicationFile&v=4: "Z\_CAP\_C\_EDZW\_\<yyyyMMddHHmmss\>\_PVW\_STATUS\_"); empirically UTC: Z\_CAP\_C\_EDZW\_20261010200500\_...\_DISTRICT\_DE.zip listed with mtime 10-Oct-2026 20:05:01 (server listing in GMT).
 
@@ -804,16 +860,16 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ## storm_cells
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| n/a | all | UTC | start (of the radar scan cycle, by definition: the cells are those of the scan that began at the stamp; the forecast positions of `track` are stamped reference time + 5 to 60 minutes) | partly |
+| data | reference time |
+| --- | --- |
+| n/a | start (of the radar scan cycle, by definition: the cells are those of the scan that began at the stamp; the forecast positions of `track` are stamped reference time + 5 to 60 minutes) |
 
 <details>
 <summary>Evidence: storm\_cells </summary>
 
 - **storm\_cells/n/a**: Library: the `reference_time` and `first_detection` of a cell and the `time` of every point of its `track` are ISO 8601 stamps with `Z`, read as UTC (provider/dwd/storm\_cells/parser.py); the file for a `timestamp` is the newest whose name `KONRAD3D_YYYYMMDDThhmmss.xml`, read as UTC, is at or before it (api.py); a naive request timestamp is taken as UTC; columns Datetime(us, UTC).
 
-  In full, source time zone: UTC (every stamp of the file ends in `Z`; the names of the files carry no zone)
+  Source time zone: UTC (every stamp of the file ends in `Z`; the names of the files carry no zone). Verified: partly.
 
   Source: https://www.dwd.de/EN/ourservices/radar\_products/konrad3d\_documentation.pdf?\_\_blob=publicationFile&v=3: "By definition, the KONRAD3D reference timestamp refers to the start of the radar scan cycle. However, the procedure takes ALL radar measurements from the five-minute cycle into account." and "Predictions of cell position up to +1 hour forecast time in steps of five minutes are provided." The zone is not stated in the text read: the stamps carry `Z`, which makes it `partly`.
 
@@ -821,19 +877,21 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 ## derived
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | radiation\_global | UTC | end (of the synoptic hour, window (HH-2):50..(HH-1):50 UTC, i.e. ending 10 min before the stamp) | yes |
-| hourly | sunshine\_duration | unverified (UTC stated for radiation\_global only) | end (of the synoptic hour, window (HH-2):50..(HH-1):50) | partly |
-| daily | soil | unverified | unverified | no |
-| monthly | soil | unverified | unverified | no |
-| monthly | heating\_degreedays, cooling\_degreehours\_13, cooling\_degreehours\_16, cooling\_degreehours\_18 | unverified | start (month named by the file, 'Monat yyyymm') | partly |
-| monthly | climate\_correction\_factor | unverified | start (of the 12-month window KF\_\<begin\>\_\<end\>) | partly |
+| data | reference time |
+| --- | --- |
+| hourly: radiation\_global | end (of the synoptic hour, window (HH-2):50..(HH-1):50 UTC, i.e. ending 10 min before the stamp) |
+| hourly: sunshine\_duration | end (of the synoptic hour, window (HH-2):50..(HH-1):50) |
+| daily: soil | unverified |
+| monthly: soil | unverified |
+| monthly: heating\_degreedays, cooling\_degreehours\_13, cooling\_degreehours\_16, cooling\_degreehours\_18 | start (month named by the file, 'Monat yyyymm') |
+| monthly: climate\_correction\_factor | start (of the 12-month window KF\_\<begin\>\_\<end\>) |
 
 <details>
 <summary>Evidence: hourly, radiation_global</summary>
 
 - **derived/hourly (radiation\_global)**: Library: MESS\_DATUM 'YYYYMMDDHH' + '00' parsed as UTC and rounded to the hour (a no-op) (src/wetterdienst/provider/dwd/derived/parser.py); FG and FG\_UN files joined on it (parser.py).
+
+  Source time zone: UTC. Verified: yes.
 
   Source: "The specified MESS\_DATUM describes the end of the synoptic hour for which the data apply. The synoptic hour HH:00 denotes the hour from (HH-2):50 to (HH-1):50." -- https://opendata.dwd.de/climate\_environment/CDC/derived\_germany/climate/hourly/duett/DESCRIPTION\_derived\_germany-climate-hourly-duett\_en.pdf; Metadaten\_Parameter\_fg\_duett\_18088.txt: "FG\_DUETT;stdl. Globalstrahlung (berechnet DUETT-Raster);...;in UTC". Data: FG\_DUETT(HH) vs station GS\_10 summed over the hour ending HH-10min corr 0.9924/MAE 4.6 J/cm2, ending HH 0.9899/5.9.
 
@@ -844,6 +902,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **derived/hourly (sunshine\_duration)**: Library: As radiation\_global (src/wetterdienst/provider/dwd/derived/parser.py).
 
+  Source time zone: unverified (UTC stated for radiation\_global only). Verified: partly.
+
   Source: Same DUETT PDF: "The synoptic hour HH:00 denotes the hour from (HH-2):50 to (HH-1):50." -- https://opendata.dwd.de/climate\_environment/CDC/derived\_germany/climate/hourly/duett/DESCRIPTION\_derived\_germany-climate-hourly-duett\_en.pdf
 
 </details>
@@ -852,6 +912,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 <summary>Evidence: daily, soil</summary>
 
 - **derived/daily (soil)**: Library: 'datum' parsed '%Y%m%d' as 00:00 UTC (src/wetterdienst/provider/dwd/derived/parser.py); periods/unique (src/wetterdienst/provider/dwd/derived/api.py).
+
+  Source time zone: unverified. Verified: no.
 
   Source: Silent: https://opendata.dwd.de/climate\_environment/CDC/derived\_germany/soil/daily/historical/BESCHREIBUNG\_derived\_ermany\_soil\_daily\_historical\_de\_v2.pdf ("Statistische Verarbeitung Tageswert, Zeitreihe, Tagessumme, Tagesmittel"; no zone or day definition).
 
@@ -862,6 +924,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **derived/monthly (soil)**: Library: 'monat' parsed '%Y%m' as 00:00 UTC of the 1st (src/wetterdienst/provider/dwd/derived/parser.py).
 
+  Source time zone: unverified. Verified: no.
+
   Source: Silent: https://opendata.dwd.de/climate\_environment/CDC/derived\_germany/soil/monthly/historical/DESCRIPTION\_derived\_germany-soil-monthly-historical-v2\_en.pdf
 
 </details>
@@ -871,6 +935,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 
 - **derived/monthly (heating\_degreedays, cooling\_degreehours\_13, cooling\_degreehours\_16, cooling\_degreehours\_18)**: Library: Month list = the UTC calendar months from the one the request's start falls in to the one its end falls in, each as its first day at 00:00 UTC, stepped '1mo' (src/wetterdienst/provider/dwd/derived/api.py, \_first\_day\_of\_month\_in\_utc); each value is stamped with that datetime (api.py) and the file month is its strftime('%Y%m') (api.py). The window cut (src/wetterdienst/model/values.py) keeps a month only if its stamp lies within start and end, so a start of 2025-01-01T06:30 does not return January, and a start of 2025-01-01T00:00+01:00 (2024-12-31 23:00 UTC) fetches December but returns January on.
 
+  Source time zone: unverified. Verified: partly.
+
   Source: "Monat Year and month yyyymm" -- https://opendata.dwd.de/climate\_environment/CDC/derived\_germany/techn/monthly/heating\_degreedays/hdd\_3807/recent/DESCRIPTION\_derivgermany\_techn\_monthly\_heating\_degreedays\_hdd\_3807\_recent\_en.pdf and https://opendata.dwd.de/climate\_environment/CDC/derived\_germany/techn/monthly/cooling\_degreehours/DESCRIPTION\_derivgermany\_techn\_monthly\_cooling\_degreehours\_cdh\_recent\_en.pdf; file header "#Auswertezeitraum 01-JAN-2025 bis 31-JAN-2025" (gradtage\_202501.csv). No zone stated.
 
 </details>
@@ -879,6 +945,8 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 <summary>Evidence: monthly, climate_correction_factor</summary>
 
 - **derived/monthly (climate\_correction\_factor)**: Library: As heating\_degreedays: stamped with the first day of the month at 00:00 UTC that names its file (src/wetterdienst/provider/dwd/derived/api.py); file KF\_\<start\>\_\<start+1y-1d\>.csv (api.py).
+
+  Source time zone: unverified. Verified: partly.
 
   Source: Directory listing https://opendata.dwd.de/climate\_environment/CDC/derived\_germany/techn/monthly/climate\_correction\_factor/recent/ (e.g. KF\_20250801\_20260731.csv); DESCRIPTION\_derivgermany\_techn\_monthly\_climate\_correction\_factor\_recent\_en.pdf states neither zone nor window semantics beyond 'calculation period'.
 

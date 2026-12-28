@@ -5,23 +5,25 @@ HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; 
 - Daily precipitation runs from about 06 UTC to 06 UTC, maximum and minimum temperature from 18 UTC the day before to 18 UTC.
 - The rain-gauge network (`rain`) keeps local Hungarian time: its day starts at 06:45.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## observation
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 10\_minutes | data | UTC | mixed (end: r, ta, tn, tx, sr, fs, fsd, fx, fxd, et5, et10, et20, et50, et100, tviz; instant: t, v, p, u; measured: the hourly r and ta of the stamp H are the sum and the mean of the six 10 minute values stamped H-50 to H, 8,495 of 8,495 hours at 13711 in 2026) | yes |
-| 10\_minutes | wind | UTC | end (the 10 minutes before the stamp: fs, fsd, fx, fxd; measured: the hourly f of H is the mean of the six fs stamped H-50 to H and the hourly fx their maximum, 8,495 of 8,495 hours at 36100 in 2026) | yes |
-| hourly | data | UTC | mixed (end: r, ta, tn, tx, sr, fs, fsd, f, fd, fx, fxd; instant: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz; measured: r, ta, tn, tx, f, sr and fx are over the hour (H-1 h, H] at every date, 13704, 13711, 14805, 38605; the instant values equal the 10 minute value of the stamp from 2020-12-01 00:00 UTC and that of the stamp minus 20 minutes before it) | yes |
-| daily | data | UTC | mixed (start: rau, t, v, p, p0, u, sr, f, fx, fxd, et5, et10, et20, et50, et100, tviz; end: tn, tx; the day D of the stamp is the CET day (D-1 23:00, D 23:00] UTC for the means, sums and gusts, the window of rau is D 05:40 to D+1 05:40 UTC, and the window of tn and tx is D-1 18:00 to D 18:00 UTC) | partly |
-| daily | rain | local time (HLT) | mixed (start: r, the 24 hours from 06:45 of the date; instant: rh, the snow depth at 06:45 of the date) | yes |
-| monthly | data | UTC | start (the month of the stamp, as the aggregate of its days: the first day of the month at 00:00 UTC) | partly |
+| data | reference time |
+| --- | --- |
+| 10\_minutes: data | mixed (end: r, ta, tn, tx, sr, fs, fsd, fx, fxd, et5, et10, et20, et50, et100, tviz; instant: t, v, p, u; measured: the hourly r and ta of the stamp H are the sum and the mean of the six 10 minute values stamped H-50 to H, 8,495 of 8,495 hours at 13711 in 2026) |
+| 10\_minutes: wind | end (the 10 minutes before the stamp: fs, fsd, fx, fxd; measured: the hourly f of H is the mean of the six fs stamped H-50 to H and the hourly fx their maximum, 8,495 of 8,495 hours at 36100 in 2026) |
+| hourly: data | mixed (end: r, ta, tn, tx, sr, fs, fsd, f, fd, fx, fxd; instant: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz; measured: r, ta, tn, tx, f, sr and fx are over the hour (H-1 h, H] at every date, 13704, 13711, 14805, 38605; the instant values equal the 10 minute value of the stamp from 2020-12-01 00:00 UTC and that of the stamp minus 20 minutes before it) |
+| daily: data | mixed (start: rau, t, v, p, p0, u, sr, f, fx, fxd, et5, et10, et20, et50, et100, tviz; end: tn, tx; the day D of the stamp is the CET day (D-1 23:00, D 23:00] UTC for the means, sums and gusts, the window of rau is D 05:40 to D+1 05:40 UTC, and the window of tn and tx is D-1 18:00 to D 18:00 UTC) |
+| daily: rain | mixed (start: r, the 24 hours from 06:45 of the date; instant: rh, the snow depth at 06:45 of the date) |
+| monthly: data | start (the month of the stamp, as the aggregate of its days: the first day of the month at 00:00 UTC) |
 
 <details>
 <summary>Evidence: 10 minutes, data</summary>
 
 - **observation/10\_minutes (data)**: Library: `Time` (`YYYYMMDDHHmm`) is read as UTC and not shifted, so a row is stamped with the end of the ten minutes it covers (hungaromet/observation/parser.py).
+
+  Source time zone: UTC. Verified: yes.
 
   Source: "Time mérési időpont (UTC) YYYYMMDDHHmm" \[Time: time of the measurement (UTC)\], "r tízperces csapadékösszeg" \[ten-minute precipitation total\], "ta elmúlt 10 perc átlaghőmérséklete" \[mean temperature of the last 10 minutes\], "t pillanatnyi hőmérséklet" \[instantaneous temperature\] (https://odp.met.hu/climate/observations_hungary/10_minutes/historical/Leiras_automata_10perces-HABP_10M_hist-hu.pdf, read 2026-12-21). The position of the stamp is not stated; measured on 2026-12-21 at 13711 (2026-01-01 to 2026-12-20, 8,495 hours with all six values): the hourly `r` stamped H is the sum of the six 10 minute `r` stamped H-50 to H and the hourly `ta` their mean in every hour, so a 10 minute stamp ends its interval; the stations and years of the note of the hourly data show the same. `sr` is the mean power over the ten minutes in W/m². `et5` to `et100` and `tviz` are "tízperces" values of the depth and are taken as the ten minutes before the stamp; the documentation states no statistic for them. The `Q_` columns are "fejlesztésre fenntartva" \[reserved for development\] and empty.
 
@@ -31,6 +33,8 @@ HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; 
 <summary>Evidence: 10 minutes, wind</summary>
 
 - **observation/10\_minutes (wind)**: Library: as the other 10 minute data (`Time` is UTC and is the end of the interval, hungaromet/observation/parser.py).
+
+  Source time zone: UTC. Verified: yes.
 
   Source: "tízperces átlagos szélsebesség", "tízperces maximális széllökés" \[ten-minute mean wind speed, ten-minute maximum gust\] (https://odp.met.hu/climate/observations_hungary/10_minutes_wind/historical/Leiras_automata_10perces_szel-HABP_10MWIND_hist-hu.pdf, read 2026-12-21).
 
@@ -43,6 +47,8 @@ HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; 
 
 - **observation/hourly (data)**: Library: `Time` is read as UTC and not shifted (hungaromet/observation/parser.py).
 
+  Source time zone: UTC. Verified: yes.
+
   Source: "Time mérési időpont (UTC)", "r órás csapadékösszeg" \[hourly precipitation total\], "ta elmúlt óra átlaghőmérséklete" \[mean temperature of the last hour\], "t órás pillanatnyi hőmérséklet" \[hourly instantaneous temperature\], "p órás pillanatnyi műszerszinti légnyomás" \[hourly instantaneous station pressure\] (https://odp.met.hu/climate/observations_hungary/hourly/historical/Leiras_automata_oras-HABP_1H_hist-hu.pdf, read 2026-12-21).
 
   Measured on 2026-12-21 against the 10 minute files of 13704 (2002 to 2004), 38605 (2002 to 2025), 14805 (2014 to 2025), 55502 and 46303 (2004): `r`, `ta`, `tn`, `tx`, `fx`, `f` and `sr` (0.36 times the mean of the six W/m² values) are over the hour that ends at the stamp, at every date. The instantaneous values (`t`, `p`, `u`, `v`, `fs`, `fsd`, `et5` to `et100`) equal the 10 minute value of the same stamp from the stamp 2020-12-01 00:00 UTC on and, before it, the 10 minute value stamped 20 minutes before the stamp (the last day with the shift is 2020-11-30 at 14805 and 38605); the library does not move them, so before that date an hourly instant value is the one of 20 minutes earlier than its stamp says.
@@ -53,6 +59,8 @@ HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; 
 <summary>Evidence: daily, data</summary>
 
 - **observation/daily (data)**: Library: `Time` (`YYYYMMDD`) is the date, stamped at 00:00 UTC (hungaromet/observation/parser.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: the table lists the "vonatkozási időszak (UTC)" \[period of reference (UTC)\] of the columns: "rau napi csapadékösszeg: adott nap 06 óra - következő nap 06 óra", "tn napi minimumhőmérséklet: előző nap 18 óra - adott nap 18 óra", "tx napi maximumhőmérséklet: előző nap 18 óra - adott nap 18 óra" \[rau: 06 of the day to 06 of the next day; tn, tx: 18 of the day before to 18 of the day\] (https://odp.met.hu/climate/observations_hungary/daily/historical/Leiras_automata_napi-HABP_1D_hist-hu.pdf, read 2026-12-21); the other columns state no window.
 
@@ -65,6 +73,8 @@ HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; 
 
 - **observation/daily (rain)**: Library: `Time` (`YYYYMMDD`) is the date, stamped at 00:00 UTC (hungaromet/observation/parser.py).
 
+  Source time zone: local time (HLT). Verified: yes.
+
   Source: "vonatkozási időszak (HLT)" \[period of reference (HLT, the local time)\], "r napi csapadékösszeg: adott nap 06:45 - következő nap 06:45", "rh pillanatnyi hóvastagság: adott nap 06:45" \[r: daily total from 06:45 of the day to 06:45 of the next; rh: snow depth now, at 06:45 of the day\] (https://odp.met.hu/climate/observations_hungary/daily_rain/historical/Leiras_napi_csapakekmero-HABP_1RD_hist-hu.pdf, read 2026-12-21). The window is given in local time (the documentation does not say whether it follows daylight saving time) and is kept as the date's own. `rh` is a depth in centimetres or a code (-3 patches, -2 under 0.5 cm, -1 not measurable), which is null with its text in `quality_flags`.
 
 </details>
@@ -73,6 +83,8 @@ HungaroMet stamps in UTC. 10-minute and hourly sums and means end at the stamp; 
 <summary>Evidence: monthly, data</summary>
 
 - **observation/monthly (data)**: Library: `Time` (`YYYYMM`) is read as the first day of the month at 00:00 UTC (hungaromet/observation/parser.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: "Time mérési időpont YYYYMM", "rau havi csapadékösszeg" \[monthly precipitation total\], "t havi átlaghőmérséklet" \[monthly mean temperature\] (https://odp.met.hu/climate/observations_hungary/monthly/historical/Leiras_automata_havi-HABP_1MO_hist-hu.pdf, read 2026-12-21).
 

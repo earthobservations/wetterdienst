@@ -5,20 +5,20 @@ WSV (PEGELONLINE) stamps in local German time with its offset; wetterdienst conv
 - The documentation does not say whether a value is a reading or a mean.
 - A request reaches back 31 days at most.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## pegel
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 1\_minute, 5\_minutes, 10\_minutes, 15\_minutes, hourly | all | Europe/Berlin, offset in each value | unverified (raw measurements; docs do not say instant or mean) | partly |
+| data | reference time |
+| --- | --- |
+| 1\_minute, 5\_minutes, 10\_minutes, 15\_minutes, hourly | unverified (raw measurements; docs do not say instant or mean) |
 
 <details>
 <summary>Evidence: 1 minute, 5 minutes, 10 minutes, 15 minutes, hourly</summary>
 
 - **pegel/1\_minute, 5\_minutes, 10\_minutes, 15\_minutes, hourly**: Library: \`timestamp\` parsed with \`%Y-%m-%dT%H:%M:%S%z\` into UTC, so the offset decides and the repeated autumn hour stays distinct (src/wetterdienst/provider/wsv/pegel/api.py). The measurements URL carries `start=P<n>D` (api.py), the days the request's window reaches back plus a margin of two hours, 31 at most (31 for no window), since upstream returns its default of the last 10 days unless asked for more; a window that ended before the 31 days is not downloaded.
 
-  In full, source time zone: Europe/Berlin local legal time (CET/CEST) with explicit UTC offset in each value
+  Source time zone: Europe/Berlin local legal time (CET/CEST) with explicit UTC offset in each value. Verified: partly.
 
   Source: "timestamp Alle Zeitangaben erfolgen in lokaler gesetzlicher Zeit (MEZ/MESZ mit Sommerzeitumstellung): JSON-Format: Zeitstempel werden vollqualifiziert nach ISO 8601 mit explizitem Zeitzonenoffset zu UTC kodiert. Beispiel: 2025-09-25T10:00:00+02:00" (German: all times are in local legal time (CET/CEST with DST change); JSON: timestamps fully qualified ISO 8601 with explicit offset to UTC) and "Wasserstandsrohdaten des Pegels Bonn der letzten 10 Tage (Standardzeitraum)." (raw water-level data of the last 10 days (default period)) (https://www.pegelonline.wsv.de/webservice/dokuRestapi).
 

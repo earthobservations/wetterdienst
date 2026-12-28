@@ -5,20 +5,22 @@ RMI stamps in UTC. Its documentation does not settle where a 10-minute or hourly
 - A 10-minute or hourly value is observed to end at the stamp.
 - A daily value covers the UTC day of its date.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## observation
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 10\_minutes | all | UTC | unverified (observed: end; the documentation reads as end ('over the last 10 min'), the record opens at 00:10; one open observation against it, see the note) | partly |
-| hourly | all | UTC | unverified (observed: end, the hour before the stamp) | partly |
-| daily | all | UTC | start (of the UTC day 00:00-24:00) | partly |
+| data | reference time |
+| --- | --- |
+| 10\_minutes | unverified (observed: end; the documentation reads as end ('over the last 10 min'), the record opens at 00:10; one open observation against it, see the note) |
+| hourly | unverified (observed: end, the hour before the stamp) |
+| daily | start (of the UTC day 00:00-24:00) |
 
 <details>
 <summary>Evidence: 10 minutes</summary>
 
 - **observation/10\_minutes**: Library: Bounds converted to UTC and sent as CQL 'timestamp \>= \<start\>Z AND timestamp \<= \<end\>Z' (inclusive; 'DURING X/X' is a 400) (rmi/observation/api.py); 'Z' stamps parsed and labelled UTC unchanged (api.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: No stamp/zone sentence in the 10-min record (https://opendata.meteo.be/geonetwork/srv/api/records/RMI\_DATASET\_AWS\_10MIN/formatters/xml): only "These weather stations report meteorological paramaters ... every 10 minutes." and the temporal extent "1995-01-01T00:10:00" to "now" (read 2026-10-18), which opens at 00:10, as a series of intervals ending at the stamp does The WFS stamps end in 'Z' (e.g. '2024-09-30T00:10:00Z'). Daily record: "Daily AWS data are computed from the RMI 10-min AWS observations available during the considered day from 00:00 to 24:00 UTC." (https://opendata.meteo.be/geonetwork/srv/api/records/RMI\_DATASET\_AWS\_1DAY/formatters/xml).
 
@@ -31,6 +33,8 @@ RMI stamps in UTC. Its documentation does not settle where a 10-minute or hourly
 
 - **observation/hourly**: Library: Bounds converted to UTC and sent as CQL 'timestamp \>= \<start\>Z AND timestamp \<= \<end\>Z' (inclusive; 'DURING X/X' is a 400) (rmi/observation/api.py); 'Z' stamps parsed and labelled UTC unchanged (api.py).
 
+  Source time zone: UTC. Verified: partly.
+
   Source: "Hourly AWS data are computed from the RMI 10-min AWS observations available during the 1-hour period. The hourly data correspond to the sum of the 10-min observations in case of cumulative parameters (e.g., precipitation quantity, sunshine duration) and otherwise to the average of the 10-min observations." https://opendata.meteo.be/geonetwork/srv/api/records/RMI\_DATASET\_AWS\_1HOUR/formatters/xml (no stamp position, no zone; WFS stamps end in 'Z'); the documentation (https://opendata.meteo.be/documentation/?dataset=aws, last updated 29/11/2024) defines the hourly data as 'the 10-min values from (H-1):10 to H:00', i.e. a stamp at the end (the 10-minute stamps carry the open question in their note).
 
   Data check (not documentation), 6447 Sep 30-Oct 15 2024: hourly precip at H = sum of 10-min values stamped H-50..H in 58/58 wet hours ((H, H+1h\]: 8; \[H, H+1h): 11).
@@ -41,6 +45,8 @@ RMI stamps in UTC. Its documentation does not settle where a 10-minute or hourly
 <summary>Evidence: daily</summary>
 
 - **observation/daily**: Library: Bounds converted to UTC and sent as CQL 'timestamp \>= \<start\>Z AND timestamp \<= \<end\>Z' (inclusive; 'DURING X/X' is a 400) (rmi/observation/api.py); 'Z' stamps parsed and labelled UTC unchanged (api.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: "Daily AWS data are computed from the RMI 10-min AWS observations available during the considered day from 00:00 to 24:00 UTC. The daily data correspond to the sum of the 10-min observations in case of cumulative parameters (e.g., precipitation quantity, sunshine duration) and otherwise to the average, minimum of maximum of the 10-min observations." https://opendata.meteo.be/geonetwork/srv/api/records/RMI\_DATASET\_AWS\_1DAY/formatters/xml ; daily stamps are 'D T00:00:00Z' (stamp position inferred from the day naming, not stated); the documentation (https://opendata.meteo.be/documentation/?dataset=aws, last updated 29/11/2024) defines the daily data as 'from 00:10 on day D to 00:00 on day D+1', i.e. the window of the 10-minute stamps (D 00:00, D+1 00:00].
 

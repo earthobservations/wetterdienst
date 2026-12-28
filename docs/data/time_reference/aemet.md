@@ -6,22 +6,24 @@ AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly
 - Daily precipitation runs from 07 to 07. AEMET states neither the zone nor whether the date is the first or the second day.
 - A daily, monthly or annual value is stamped at 00:00 UTC of its date, month or year.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## observation
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| hourly | all | UTC | mixed (the stamp is the end of the observation period; instant: ta, tpr, hr, pres, pres\_nmar; end (of the preceding 60 min): tamax, tamin, prec, vmax, dmax; end (the mean of the last 10 minutes before the stamp): vv, dv) | yes |
-| daily | data | unverified (prec day '07 a 07' with no zone named) | unverified (prec: day 07-07; which date 'fecha' carries not stated) | no |
-| daily | data | unverified (only the hora\* times of day are stated as UTC) | unverified (stamp is a calendar date; day boundaries not stated) | no |
-| monthly | all | unverified | unverified (stamp names a calendar month 'AAAA-X') | no |
-| annual | all | unverified | unverified (stamp names a calendar year, 'AAAA-13') | no |
+| data | reference time |
+| --- | --- |
+| hourly | mixed (the stamp is the end of the observation period; instant: ta, tpr, hr, pres, pres\_nmar; end (of the preceding 60 min): tamax, tamin, prec, vmax, dmax; end (the mean of the last 10 minutes before the stamp): vv, dv) |
+| daily: data | unverified (prec: day 07-07; which date 'fecha' carries not stated) |
+| daily: data | unverified (stamp is a calendar date; day boundaries not stated) |
+| monthly | unverified (stamp names a calendar month 'AAAA-X') |
+| annual | unverified (stamp names a calendar year, 'AAAA-13') |
 
 <details>
 <summary>Evidence: hourly</summary>
 
 - **observation/hourly**: Library: src/wetterdienst/provider/aemet/observation/api.py parses 'fint' with '%Y-%m-%dT%H:%M:%S%z' and converts to UTC; no shift. The endpoint takes no date range (api.py, rolling window); Note: the metadata gives 'fint' as 'AAAA-MM-DDTHH:MM:SS' without an offset; a stamp without one fails this format (checked: InvalidOperationError) - live format not seen, no API key.
+
+  Source time zone: UTC. Verified: yes.
 
   Source: fint: "Fecha hora final del período de observación, se trata de datos del periodo de la hora anterior a la indicada por este campo (hora UTC)" \[end date-time of the observation period; the data are of the period of the hour before the one this field gives (UTC hour)\], tipo\_datos "string (AAAA-MM-DDTHH:MM:SS)". ta: "Temperatura instantánea del aire correspondiente a la fecha dada por 'fint'". prec: "Precipitación acumulada, medida por el pluviómetro, durante los 60 minutos anteriores a la hora indicada por el período de observación 'fint'". vv: "Velocidad media del viento, media escalar de las muestras adquiridas cada 0,25 ó 1 segundo en el período de 10 minutos anterior al indicado por 'fint'". tamax: "valor máximo de los 60 valores instantáneos de 'ta' medidos en el período de 60 minutos anteriores a la hora indicada por el período de observación 'fint'". https://opendata.aemet.es/opendata/sh/55c2971b (AEMET metadatos, observacion/convencional; Spanish)
 
@@ -32,6 +34,8 @@ AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly
 
 - **observation/daily (data)**: Library: Applies to prec (precipitation\_amount). src/wetterdienst/provider/aemet/observation/api.py parses 'fecha' ('%Y-%m-%d') to 00:00 and replace\_time\_zone('UTC'): the stamp is 00:00 UTC of 'fecha', 7 h before a 07-07 window that starts on 'fecha' (or 17 h after one that ends on it).
 
+  Source time zone: unverified (prec day '07 a 07' with no zone named). Verified: no.
+
   Source: prec: "Precipitación diaria de 07 a 07" \[daily precipitation from 07 to 07\]; fecha: "fecha del dia (AAAA-MM-DD)" \[date of the day\]. The zone of '07' and whether 'fecha' is the day the window starts or ends on are not stated (the mensualesanuales metadata states its wind run as "Recorrido medio diario (de 07 a 07 UTC)", which is a different field). https://opendata.aemet.es/opendata/sh/b3aa9d28 (AEMET metadatos for climatologicos/diarios; this link is the 'metadatos' of the diarios example call in https://opendata.aemet.es/centrodedescargas/docs/FAQs170621.pdf p.26; Spanish); also searched the OpenAPI spec https://opendata.aemet.es/AEMET\_OpenData\_specification.json and the FAQ PDF for UTC/07: nothing more.
 
 </details>
@@ -40,6 +44,8 @@ AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly
 <summary>Evidence: daily, data</summary>
 
 - **observation/daily (data)**: Library: Applies to all parameters except prec (tmed, tmax, tmin, dir, velmedia, racha, presmax, presmin, hrmedia, hrmax, hrmin). src/wetterdienst/provider/aemet/observation/api.py turns 'fecha' into 00:00 UTC of that date (start of a UTC day).
+
+  Source time zone: unverified (only the hora\* times of day are stated as UTC). Verified: no.
 
   Source: fecha: "fecha del dia (AAAA-MM-DD)"; tmax: "Temperatura Máxima del día"; horatmax: "Hora y minuto de la temperatura máxima" with unidad "UTC" (same 'UTC' unidad for horatmin, horaracha, horapresmax, horapresmin, horahrmax, horahrmin, horapintmax). The day's boundaries/zone themselves are not stated. https://opendata.aemet.es/opendata/sh/b3aa9d28 (AEMET metadatos for climatologicos/diarios; this link is the 'metadatos' of the diarios example call in https://opendata.aemet.es/centrodedescargas/docs/FAQs170621.pdf p.26; Spanish)
 
@@ -50,6 +56,8 @@ AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly
 
 - **observation/monthly**: Library: src/wetterdienst/provider/aemet/observation/api.py extracts year and X from 'fecha' (^YYYY-M\{1,2\}$), keeps X != 13 and builds the 1st of month X; api.py casts to Datetime UTC (00:00 UTC, start of the month).
 
+  Source time zone: unverified. Verified: no.
+
   Source: fecha: "año y mes (AAAA-X) donde X es un número del 1 aa 13, indicando el mes y el valor 13 indica valor anual" \[year and month (AAAA-X) where X is a number from 1 to 13 giving the month, 13 meaning the annual value\]; p\_mes "Precipitación total mensual/anual"; w\_rec "Recorrido medio diario (de 07 a 07 UTC) del mes/año". No zone for the month boundaries or for the daily values summed into p\_mes. https://opendata.aemet.es/opendata/sh/997c0034 (AEMET metadatos, climatologicos/mensualesanuales; Spanish)
 
 </details>
@@ -58,6 +66,8 @@ AEMET's hourly stamps are UTC and mark the end of the period. For daily, monthly
 <summary>Evidence: annual</summary>
 
 - **observation/annual**: Library: src/wetterdienst/provider/aemet/observation/api.py keeps fecha 'YYYY-13' and builds January 1 of YYYY; api.py casts to Datetime UTC (00:00 UTC Jan 1, start of the year).
+
+  Source time zone: unverified. Verified: no.
 
   Source: fecha: "año y mes (AAAA-X) donde X es un número del 1 aa 13, indicando el mes y el valor 13 indica valor anual". No zone for the year boundaries. https://opendata.aemet.es/opendata/sh/997c0034 (AEMET metadatos, climatologicos/mensualesanuales; Spanish)
 

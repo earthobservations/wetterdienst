@@ -6,22 +6,24 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 - Observed daily windows: precipitation from 06 UTC of the date, the maximum and minimum temperature the 24 hours to 20 UTC of the date.
 - Monthly and annual stamps are built by wetterdienst as the first day of the month or year.
 
-[How to read the table and the evidence](../time_reference.md#how-to-read-the-details).
+[How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
 ## observation
 
-| resolution | datasets | source time zone | reference time | verified |
-| --- | --- | --- | --- | --- |
-| 10\_minutes | all | UTC | unverified (observed: end; T the value at the stamp) | partly |
-| hourly | all | UTC | unverified (observed: end, the hour before the stamp) | partly |
-| daily | all | UTC | unverified (observed: SRA the 24 h from 06 UTC of the stamp's date, TMA/TMI the 24 h to 20 UTC of the stamp's date) | partly |
-| monthly | all | UTC | unverified (observed: start (library-built: YEAR-MONTH-01)) | partly |
-| annual | all | UTC | unverified (observed: start (library-built: YEAR-01-01)) | partly |
+| data | reference time |
+| --- | --- |
+| 10\_minutes | unverified (observed: end; T the value at the stamp) |
+| hourly | unverified (observed: end, the hour before the stamp) |
+| daily | unverified (observed: SRA the 24 h from 06 UTC of the stamp's date, TMA/TMI the 24 h to 20 UTC of the stamp's date) |
+| monthly | unverified (observed: start (library-built: YEAR-MONTH-01)) |
+| annual | unverified (observed: start (library-built: YEAR-01-01)) |
 
 <details>
 <summary>Evidence: 10 minutes</summary>
 
 - **observation/10\_minutes**: Library: DT parsed '%Y-%m-%dT%H:%MZ' and labelled UTC unchanged (chmi/observation/parser.py); month files (\<prefix\>-\<WSI\>-\<el\>-YYYYMM.csv) chosen from start/end converted to UTC first (api.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
 
@@ -36,6 +38,8 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 
 - **observation/hourly**: Library: As 10\_minutes: DT labelled UTC unchanged (parser.py), UTC month files (api.py).
 
+  Source time zone: UTC. Verified: partly.
+
   Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
 
   Searched the PDF (all 8 pages), metadata/meta1-4.csv: nothing on whether a stamp is the start or end of its interval nor on the day definition.
@@ -48,6 +52,8 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 <summary>Evidence: daily</summary>
 
 - **observation/daily**: Library: Row picked by TIMEFUNC (AVG/06:00/20:00/00:00 per element, api.py); DT labelled UTC and truncated to 00:00 of its UTC date (parser.py), e.g. SRA '2024-10-02T06:00Z' -\> 2024-10-02 00:00 UTC.
+
+  Source time zone: UTC. Verified: partly.
 
   Source: Czech, section "Adresář now" (the historical\_csv section has no time statement): "V čase 00:02 byl 18. 6. 2024 vytvořen poslední soubor za předchozí den (17. 6. 2024) a data pro 18. 6. 2024 jsou postupně každou hodinu přepisována, v příkladu s časem 05:02 obsahují data od 00:00 do 04:50. Časy jsou v UTC." \[At 00:02 on 18.6.2024 the last file for the previous day was created and the data for 18.6.2024 are overwritten hourly; in the example at 05:02 they hold data from 00:00 to 04:50. Times are in UTC.\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The CSV stamps carry a 'Z' (e.g. 2024-10-01T00:00Z).
 
@@ -62,6 +68,8 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 
 - **observation/monthly**: Library: Row picked by TIMEFUNCTION+MDFUNCTION; timestamp built as YEAR-MONTH-01 00:00 UTC from the YEAR/MONTH columns (parser.py), i.e. the library names the month by its first day.
 
+  Source time zone: UTC. Verified: partly.
+
   Source: Czech: "Měsíční klimatologické charakteristiky (průměr, úhrn, maximum, minimum, počet charakteristických dní) odvozeny z denních klimatologických charakteristik jsou dostupná v adresáři /monthly/" \[monthly characteristics (mean, total, max, min, count of characteristic days) derived from the daily characteristics are in /monthly/\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. The file has YEAR,MONTH columns, no time stamp; a month is the set of its daily values, whose day definition is unverified (see daily).
 
 </details>
@@ -70,6 +78,8 @@ CHMI stamps in UTC. It does not state where a stamp sits in its period; the posi
 <summary>Evidence: annual</summary>
 
 - **observation/annual**: Library: Row picked by TIMEFUNCTION+MDFUNCTION; timestamp built as YEAR-01-01 00:00 UTC (parser.py).
+
+  Source time zone: UTC. Verified: partly.
 
   Source: Czech: "Roční klimatologické charakteristiky (průměr, úhrn, maximum, minimum, počet charakteristických dní) jsou dostupná v adresáři /yearly/ v adresářích po charakteristikách" \[annual characteristics ... are in /yearly/\] https://opendata.chmi.cz/meteorology/climate/Klimatologicka\_data\_popis.pdf. File has a YEAR column only; no time zone/period definition stated.
 

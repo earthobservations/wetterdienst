@@ -1351,7 +1351,7 @@ def _time_reference_page(path: Path) -> tuple[list[list[str]], list[str]]:
                 network = line[3:].strip()
             elif line.startswith("|"):
                 cells = [_unescape(cell) for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-                if cells[0] != "resolution" and not all(set(cell) <= {"-", ":"} for cell in cells):
+                if cells[0] != "data" and not all(set(cell) <= {"-", ":"} for cell in cells):
                     table.append([network, *cells])
     return table, bullets
 
@@ -1361,9 +1361,10 @@ def _time_reference_tables() -> tuple[list[tuple[str, list[str]]], dict[str, lis
 
     Returns the rows as (provider, cells) in page order, and per provider the notes, one for each row. A provider is a
     page of `time_reference/`, a `##` heading of it is the network of the tables below, and a note is a bullet that
-    begins with `- **`, with the indented paragraphs that follow it. A row that names several resolutions, separated by
-    commas, stands for one row of each, with the same note. The cells are (network, resolution, datasets, source time
-    zone, reference time, verified).
+    begins with `- **`, with the indented paragraphs that follow it. A table has the columns `data` (the resolutions,
+    separated by commas, and behind a colon the datasets, where the row is not about all of them) and `reference time`;
+    the note of a row, in the order of the rows, says `Source time zone: ....` and `Verified: ....`. The cells are
+    (network, resolution, datasets, source time zone, reference time, verified), one row for each resolution.
     """
     rows: list[tuple[str, list[str]]] = []
     notes: dict[str, list[str]] = {}
@@ -1372,9 +1373,12 @@ def _time_reference_tables() -> tuple[list[tuple[str, list[str]]], dict[str, lis
         table, bullets = _time_reference_page(path)
         assert len(table) == len(bullets), f"{provider}: {len(table)} rows but {len(bullets)} notes"
         notes[provider] = []
-        for cells, note in zip(table, bullets, strict=True):
-            for resolution in cells[1].split(", "):
-                rows.append((provider, [cells[0], resolution, *cells[2:]]))
+        for (network, data, reference), note in zip(table, bullets, strict=True):
+            resolutions, _, datasets = data.partition(": ")
+            stated = re.search(r" Source time zone: (.*?)\. Verified: (\w+)\.", note)
+            zone, verified = stated.groups() if stated else ("", "")
+            for resolution in resolutions.split(", "):
+                rows.append((provider, [network, resolution, datasets or "all", zone, reference, verified]))
                 notes[provider].append(note)
     return rows, notes
 

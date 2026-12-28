@@ -39,43 +39,50 @@ an aggregate, is its `aggregation`.
 
 ## Providers at a glance
 
+Providers state their stamps in UTC, except these, whose stamps wetterdienst converts or takes as they are:
+
+- **Local time:** DMI (daily and coarser, Danish time), ECCC (standard time, sub-daily), NRCS (UTC-8, Alaska UTC-9),
+  NWS and WSV (with an offset in each value), Météo-France overseas, DWD alerts and some older DWD data.
+- **Not stated:** the Environment Agency, IPMA and some DWD and AEMET data.
+
 "Daily" is what a value dated D covers. Follow the link for every resolution and parameter.
 
-| Provider | Source's zone | Stamp of a sub-daily value | Daily value of date D |
-| --- | --- | --- | --- |
-| [AEMET](time_reference/aemet.md) | UTC | end | precipitation 07 to 07, zone not stated |
-| [CHMI](time_reference/chmi.md) | UTC | end (observed) | precipitation from 06 UTC of D (observed) |
-| [DMI](time_reference/dmi.md) | UTC; daily Danish time | mostly start | local day; Greenland 06 to 06 UTC |
-| [DWD](time_reference/dwd.md) | UTC; older data MEZ and others | end, instant or not stated | differs by parameter and year |
-| [Environment Agency](time_reference/ea.md) | not stated | instant | 09:00 of D to 09:00 of D+1 (observed) |
-| [Eaufrance](time_reference/eaufrance.md) | UTC | instant | none served |
-| [ECCC](time_reference/eccc.md) | local standard time | instant; precipitation not stated | 06:01 UTC of D to 06:00 of D+1, or the calendar day |
-| [FMI](time_reference/fmi.md) | UTC | instant; aggregates not stated | rain 06 to 06 UTC (observed) |
-| [GeoSphere](time_reference/geosphere.md) | UTC | end (precipitation) | precipitation 06:01 UTC to 06:00 next day |
-| [HungaroMet](time_reference/hungaromet.md) | UTC | end or instant | Central European day; precipitation about 06 to 06 UTC |
-| [IMGW](time_reference/imgw.md) | UTC | none served | precipitation 06 to 06 UTC |
-| [IPMA](time_reference/ipma.md) | not stated | not stated | none served |
-| [KNMI](time_reference/knmi.md) | UTC | end | UTC day |
-| [LHMT](time_reference/lhmt.md) | UTC | instant; sums not stated | none served |
-| [Météo-France](time_reference/meteofrance.md) | UTC; overseas local time | instant or end | precipitation 06 to 06 |
-| [MeteoSwiss](time_reference/meteoswiss.md) | UTC | end | 00 to 24 UTC; precipitation 06 to 06 |
-| [MET Norway](time_reference/metno.md) | UTC | instant or not stated | mean: calendar day; precipitation: 24 h to 06 UTC of D |
-| [Met Office](time_reference/metoffice.md) | UTC | end or instant | mostly the 24 h to 09 UTC of D |
-| [NOAA](time_reference/noaa.md) | UTC; daily local | instant; precipitation end | the station's observing day |
-| [NRCS](time_reference/nrcs.md) | UTC-8, Alaska UTC-9 | instant; totals end | 00 to 24 standard time |
-| [NWS](time_reference/nws.md) | offset in each value | instant; precipitation end | none served |
-| [RMI](time_reference/rmi.md) | UTC | end (observed) | UTC day |
-| [SMHI](time_reference/smhi.md) | UTC | instant or not stated | differs by parameter |
-| [WSV](time_reference/wsv.md) | German time with offset | not stated | none served |
+| Provider | Sub-daily stamp | Daily value of D |
+| --- | --- | --- |
+| [AEMET](time_reference/aemet.md) | end | precipitation 07 to 07, zone not stated |
+| [CHMI](time_reference/chmi.md) | end (observed) | precipitation from 06 UTC of D (observed) |
+| [DMI](time_reference/dmi.md) | mostly start | local day; Greenland 06 to 06 UTC |
+| [DWD](time_reference/dwd.md) | end, instant or not stated | differs by parameter and year |
+| [Environment Agency](time_reference/ea.md) | instant | 09:00 of D to 09:00 of D+1 (observed) |
+| [Eaufrance](time_reference/eaufrance.md) | instant | none served |
+| [ECCC](time_reference/eccc.md) | instant; precipitation not stated | 06:01 UTC of D to 06:00 of D+1, or the calendar day |
+| [FMI](time_reference/fmi.md) | instant; aggregates not stated | rain 06 to 06 UTC (observed) |
+| [GeoSphere](time_reference/geosphere.md) | end (precipitation) | precipitation 06:01 UTC to 06:00 next day |
+| [HungaroMet](time_reference/hungaromet.md) | end or instant | Central European day; precipitation about 06 to 06 UTC |
+| [IMGW](time_reference/imgw.md) | none served | precipitation 06 to 06 UTC |
+| [IPMA](time_reference/ipma.md) | not stated | none served |
+| [KNMI](time_reference/knmi.md) | end | UTC day |
+| [LHMT](time_reference/lhmt.md) | instant; sums not stated | none served |
+| [Météo-France](time_reference/meteofrance.md) | instant or end | precipitation 06 to 06 |
+| [MeteoSwiss](time_reference/meteoswiss.md) | end | 00 to 24 UTC; precipitation 06 to 06 |
+| [MET Norway](time_reference/metno.md) | instant or not stated | mean: calendar day; precipitation: 24 h to 06 UTC of D |
+| [Met Office](time_reference/metoffice.md) | end or instant | mostly the 24 h to 09 UTC of D |
+| [NOAA](time_reference/noaa.md) | instant; precipitation end | the station's observing day |
+| [NRCS](time_reference/nrcs.md) | instant; totals end | 00 to 24 standard time |
+| [NWS](time_reference/nws.md) | instant; precipitation end | none served |
+| [RMI](time_reference/rmi.md) | end (observed) | UTC day |
+| [SMHI](time_reference/smhi.md) | instant or not stated | differs by parameter |
+| [WSV](time_reference/wsv.md) | not stated | none served |
 
 <details>
 <summary>How to read the details</summary>
 
 ### How to read the details
 
-Each provider page has tables with these columns, and under each table the evidence, folded.
+Each provider page has tables of the data (resolutions, and the datasets where a row is not about all of them) with
+their reference time, and under each table the evidence, folded.
 
-- **source time zone**: the zone in which the provider states its stamps.
+- **source time zone** (in the evidence): the zone in which the provider states its stamps.
 - **reference time**: where the stamp sits in the row's period (`timestamp_position`). `mixed` means that the datasets,
   parameters or periods of the row differ; the brackets say how. A row that answers for some parameters only is `mixed`.
 - For a daily stamp, `start` and `end` say that the day's window begins or ends on that date. The day is the source's
@@ -88,7 +95,7 @@ Each provider page has tables with these columns, and under each table the evide
 - **`unverified`** means the provider's documentation does not state it, or states what the data contradict (DWD urban
   hourly soil, [GH-3939](https://github.com/earthobservations/wetterdienst/issues/3939)). The cell holds no guess; an
   observation stands in brackets.
-- **verified**: `yes` if the quoted text defines both zone and reference time as shown, `partly` if it defines one of
+- **verified** (in the evidence): `yes` if the quoted text defines both zone and reference time as shown, `partly` if it defines one of
   them or one rests on the stamp's format or the field names alone, `no` if the documentation defines neither.
 - The evidence gives what the library does with the stamp and the provider's sentences the row rests on, with their
   addresses. German, French, Polish and Spanish quotations are in the original.
