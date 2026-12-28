@@ -45,8 +45,13 @@ The default units of several quantities changed in 0.183.0. The factors are for 
 `unit_targets` can bring most old units back, for example `{"fraction": "decimal"}`. Bounds in `value_limits` are in
 the new units.
 
-Some datasets were also wrong before, so the table's factor does not fit them. Among them, for values stored with a
-release before 0.150.0:
+The table's factor does not fit every dataset. Among the exceptions are:
+
+- `metno/frost` daily and monthly `sunshine_duration` stored before 0.162.0 is in hours already: leave it.
+- `ea/hydrology` river levels stored before 0.153.0, as `groundwater_level*`, are in metres already: only rename them
+  to `stage*`.
+
+Some were wrong before. For values stored with a release before 0.150.0:
 
 - `dwd/dmo` radiation was ten times too small: divide it by 10, not by 100.
 - `noaa/ghcn` hourly snow depth was ten times too large: divide it by 10.
@@ -56,11 +61,13 @@ it by 60, not by 3,600.
 
 ### Timestamps
 
-| Data | Now |
-| --- | --- |
-| `noaa/ghcn` and `eccc` daily, and `eccc` monthly | 00:00 UTC of the date |
-| `knmi` hourly | the end of the hour, so 1 hour later |
-| `dwd` hourly air and soil temperature: some older years and stations recorded in MEZ | 1 hour earlier, marked `zone:mez` |
+Only values stored before the release in the last column move.
+
+| Data | Now | Since |
+| --- | --- | --- |
+| `noaa/ghcn` and `eccc` daily, and `eccc` monthly | 00:00 UTC of the date | 0.146.0 |
+| `knmi` hourly | the end of the hour, so 1 hour later | 0.160.0 |
+| `dwd` hourly air and soil temperature: some older years and stations recorded in MEZ | 1 hour earlier, marked `zone:mez` | 0.155.0 to 0.186.0, in steps |
 
 A few other providers moved single datasets too.
 
