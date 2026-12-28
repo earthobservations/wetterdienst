@@ -213,9 +213,12 @@ class KMLReader:
         mutable = "LATEST" in url.rsplit("/", 1)[-1].upper()
         return CacheExpiry.FIVE_MINUTES if mutable else CacheExpiry.TWELVE_HOURS
 
-    def _drop(self, url: str, error: Exception) -> bool:
+    def _drop(self, url: str, error: Exception) -> None:
         """Drop the copy of a run that could not be read, at most once in the cooldown (GH-4995)."""
-        dropped = drop_unreadable_cached_file(
+        # what was parsed of it goes whether or not the copy does: another reader may have replaced the copy, and a
+        # later read would fail on the parsed run again and drop the good one
+        self._parsed.pop(url, None)
+        drop_unreadable_cached_file(
             error,
             url,
             self.settings.cache_dir,
@@ -224,10 +227,6 @@ class KMLReader:
             cache_disable=self.settings.cache_disable,
             use_certifi=self.settings.use_certifi,
         )
-        if dropped:
-            # what was parsed of it goes too: a later read would fail on it again and drop the repaired copy
-            self._parsed.pop(url, None)
-        return dropped
 
     @contextlib.contextmanager
     def naming_unreadable_run(self, url: str) -> Generator[None]:

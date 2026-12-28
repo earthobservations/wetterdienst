@@ -14,8 +14,10 @@ import gzip
 import io
 import tarfile
 import threading
+import time
 import zipfile
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
@@ -429,6 +431,63 @@ def test_radar_a_hdf5_file_that_does_not_open_is_not_served_from_the_cache_again
 def test_swsmos_a_run_with_a_bad_stamp_or_column_is_unreadable(broken: bytes) -> None:
     """A run that only a later station would fail on is told when it is read."""
     assert swsmos._read_run(broken, "https://example.invalid/run") is None  # noqa: SLF001
+
+
+def test_swsmos_a_run_with_one_stray_stamp_is_still_read() -> None:
+    """One row does not make the run of every station unreadable."""
+    rows = b"A006;202612010800;1.0\nA007;202612010800;1.0\nB999;garbled;1.0\n"
+    run = bz2.compress(b"ID;YYYYMMDDHHmm;TL\n202612010700\n" + rows)
+
+    assert swsmos._read_run(run, "https://example.invalid/run") is not None  # noqa: SLF001
+
+
+def test_readers_that_fail_on_the_same_run_together_all_read_the_good_one(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One drops the copy and the others wait for it to be gone before they read again."""
+    url = _url(server, _RUN)
+    server.bodies[_RUN] = b"no zip"
+    KMLReader(station_ids=["01001"], settings=Settings(cache_dir=tmp_path)).download(url)
+    server.bodies[_RUN] = _zip("run.kml", _KML)
+    threads = 4
+    together = threading.Barrier(threads)
+    drop_cached_file = network.drop_cached_file
+    drop = KMLReader._drop  # noqa: SLF001
+
+    def slow_drop(*args: object, **kwargs: object) -> None:
+        time.sleep(0.2)
+        drop_cached_file(*args, **kwargs)
+
+    def drop_together(reader: KMLReader, url: str, error: Exception) -> None:
+        together.wait(timeout=10)
+        drop(reader, url, error)
+
+    monkeypatch.setattr(network, "drop_cached_file", slow_drop)
+    monkeypatch.setattr(KMLReader, "_drop", drop_together)
+
+    with ThreadPoolExecutor(threads) as pool:
+        answers = list(pool.map(lambda _: _read_run(url, tmp_path), range(threads)))
+
+    assert answers == [[280.0]] * threads
+
+
+def test_a_reader_whose_drop_is_refused_forgets_its_parsed_run(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """Else it would fail on for as long as it lives, though the copy has been replaced."""
+    url = _url(server, _RUN)
+    server.bodies[_RUN] = _zip("run.kml", _KML.replace(b"280.0", b"n/a"))
+    readers = [KMLReader(station_ids=["01001"], settings=Settings(cache_dir=tmp_path)) for _ in range(2)]
+    for reader in readers:
+        reader.read(url)
+    server.bodies[_RUN] = _zip("run.kml", _KML)
+    with pytest.raises(ValueError, match="n/a"):
+        readers[0].get_station_forecast("01001")
+    readers[0].read(url)
+    with pytest.raises(ValueError, match="n/a"):
+        readers[1].get_station_forecast("01001")
+    readers[1].read(url)
+
+    assert readers[1].get_station_forecast("01001").get_column("ttt").to_list() == [280.0]
+    assert server.hits[_RUN] == 2
 
 
 def test_a_run_with_a_step_that_is_no_time_is_dropped(server: ThreadingHTTPServer, tmp_path: Path) -> None:

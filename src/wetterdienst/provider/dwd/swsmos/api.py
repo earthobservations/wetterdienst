@@ -92,10 +92,15 @@ def _read_run_csv(content: bytes, url: str) -> pl.DataFrame:
         return pl.DataFrame()
     csv = ("\n".join([lines[0], *lines[2:]])).encode()
     df = pl.read_csv(csv, separator=";", infer_schema_length=0)
-    # asked here and not where each station is collected, so that a run with a stamp that is none, or without the
-    # columns, is one that cannot be read: dropped from the cache and left for the run before it (GH-4995)
+    # asked here and not where each station is collected, so that a run without the columns, or with mostly stamps
+    # that are none, is one that cannot be read: dropped from the cache and left for the run before it (GH-4995). A
+    # stray row fails its own station only, where it is collected
     df.get_column("ID")
-    df.get_column("YYYYMMDDHHmm").str.to_datetime("%Y%m%d%H%M")
+    stamps = df.get_column("YYYYMMDDHHmm")
+    unreadable = stamps.str.to_datetime("%Y%m%d%H%M", strict=False).null_count() - stamps.null_count()
+    if unreadable * 2 > df.height:
+        msg = f"{unreadable} of {df.height} stamps are no time"
+        raise ValueError(msg)
     return df
 
 

@@ -4511,10 +4511,12 @@ def dropping_unreadable_downloads() -> Generator[None]:
 def _drop_copy(copy: _Copy, error: Exception) -> bool:
     """Drop a copy that a reader could not read, but not one that was dropped for a failure within the cooldown.
 
-    Tells whether the cooldown allowed the drop now, which a reader that keeps what it parsed of the copy goes by.
+    Tells whether the cooldown allowed the drop now.
     """
     now = time.monotonic()
     key = copy.key()
+    # held over the removal too: a thread that is refused reads the cache again at once, and must not meet the copy
+    # that is about to go
     with _unreadable_lock:
         last = _unreadable_dropped.get(key)
         if last is not None and now - last < _UNREADABLE_COOLDOWN_SECONDS:
@@ -4522,14 +4524,14 @@ def _drop_copy(copy: _Copy, error: Exception) -> bool:
         if len(_unreadable_dropped) >= _MAX_REMEMBERED_DROPS:
             _unreadable_dropped.clear()
         _unreadable_dropped[key] = now
-    drop_cached_file(
-        copy.url,
-        copy.cache_dir,
-        copy.ttl,
-        copy.client_kwargs,
-        cache_disable=copy.cache_disable,
-        use_certifi=copy.use_certifi,
-    )
+        drop_cached_file(
+            copy.url,
+            copy.cache_dir,
+            copy.ttl,
+            copy.client_kwargs,
+            cache_disable=copy.cache_disable,
+            use_certifi=copy.use_certifi,
+        )
     # no message of the error, which can hold what the file said
     log.warning(
         f"Reading {_without_url_secrets(copy.url)} failed ({type(error).__name__}): "
