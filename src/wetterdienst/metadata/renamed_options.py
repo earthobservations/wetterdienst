@@ -69,12 +69,20 @@ def _is_zero(value: object) -> bool:
         return False
 
 
-def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], str], off: str = "leave it out") -> str:
+def coverage_hint(
+    given: Mapping[str, object],
+    spell: Callable[[str, object], str],
+    off: str = "leave it out",
+    *,
+    variables: bool = False,
+) -> str:
     """Say what to write instead of `skip_empty` and `skip_threshold`, with the caller's own values.
 
     `given` holds the old names the caller used, with the value of each (a `skip_criteria` beside them is not looked
     at). `spell` writes the new option with a value as the surface does, `off` says what to do where nothing is to be
-    skipped. A `skip_threshold` without `skip_empty` had no effect.
+    skipped. A `skip_threshold` without `skip_empty` had an effect only where `WD_TS_SKIP_EMPTY` turned it on.
+    With `variables` the old names are those of `WD_TS_*` variables, where a threshold that the host did not switch
+    on was still the share of every call that gave `skip_empty=true`.
     """
     skip = given.get("skip_empty")
     threshold = given.get("skip_threshold")
@@ -82,12 +90,26 @@ def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], st
     verb = "were" if " and " in names else "was"
     if "skip_empty" not in given and (str(threshold).strip().lower() in {"none", ""} or _is_zero(threshold)):
         return f"{names} {verb} replaced by min_coverage: {off}"
+    skip_off = str(skip).strip().lower() in {"0", "off", "f", "false", "n", "no", "none", ""}
+    # as a variable, a threshold was the share of every call that turned skipping on, whatever the host left it at
+    if variables and ("skip_empty" not in given or skip_off) and threshold is not None and not _is_zero(threshold):
+        # no `skip_empty` in these words: the caller writes the variable's name over every one of them
+        for_all = (
+            f"Where WD_TS_SKIP_EMPTY turned it on for every call, write {spell('min_coverage', threshold)}, else {off}"
+            if "skip_empty" not in given
+            else f"No other call skipped anything, so {off}"
+        )
+        return (
+            f"{names} {verb} replaced by min_coverage: the threshold was the share of a call that turned skipping on "
+            f"itself, so give such a call min_coverage={threshold}. {for_all}"
+        )
     if "skip_empty" not in given:
         return (
-            f"{names} {verb} replaced by min_coverage: a threshold had no effect without skip_empty, so {off}, "
-            f"or write {spell('min_coverage', threshold)} to skip the stations below that share"
+            f"{names} {verb} replaced by min_coverage: without skip_empty a threshold had an effect only where "
+            f"WD_TS_SKIP_EMPTY turned it on. Where it did not, {off}; where it did, or to skip the stations below "
+            f"that share, write {spell('min_coverage', threshold)}"
         )
-    if str(skip).strip().lower() in {"0", "off", "f", "false", "n", "no", "none", ""}:
+    if skip_off:
         return f"{names} {verb} replaced by min_coverage, and nothing was to be skipped: {off}"
     share = SKIP_THRESHOLD_DEFAULT if threshold is None else threshold
     return f"{names} {verb} replaced by min_coverage: write {spell('min_coverage', share)}"
