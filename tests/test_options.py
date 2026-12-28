@@ -17,7 +17,7 @@ import wetterdienst
 from wetterdienst import Options
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.resolution import Resolution
-from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS
+from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS, options_from_mapping
 from wetterdienst.settings import Settings, _describe_settings_error, check_settings
 
 
@@ -90,8 +90,6 @@ CASES = [
         '{"fortnightly":1.0}',
     ),
     Case("estimate_nearby_radius", 1.0, "0.5", 0.5, [-1], "-1"),
-    Case("geo_min_gain_of_value_pairs", 0.1, "0.2", 0.2, [-0.1], "-0.1"),
-    Case("geo_num_additional_stations", 3, "5", 5, [-1], "-1"),
     Case("station_end_tolerance_days", None, "7", 7, [-1, 3661, 1.5], "-1"),
     Case(
         "plausibility",
@@ -900,3 +898,46 @@ def test_options_unit_targets_build_no_converter_when_empty(monkeypatch: pytest.
     with mock.patch("wetterdienst.options.UnitConverter") as converter:
         Options()
     converter.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ["geo_min_gain_of_value_pairs", "geo_num_additional_stations"])
+def test_a_removed_estimate_option_is_refused_with_the_reason(name: str) -> None:
+    """Given as a field, the error names it and says why it is gone."""
+    reason = "gone: how many stations an estimate reads follows from which of them have values"
+    with pytest.raises(ValidationError, match=f"{name} is {reason}"):
+        Options(**{name: 1})
+    with pytest.raises(ValidationError, match=f"{name} is {reason}"):
+        options_from_mapping({name: 1})
+
+
+@pytest.mark.parametrize("source", ["environment", "dotenv"])
+def test_the_variables_of_the_removed_estimate_options_are_ignored_with_one_warning(
+    source: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A server that still sets them starts, and is told once which to unset (GH-5191)."""
+    from wetterdienst import options as options_module  # noqa: PLC0415
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(options_module, "_REPORTED_OLD_VARIABLES", set())
+    names = ["WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "WD_TS_GEO_NUM_ADDITIONAL_STATIONS"]
+    if source == "environment":
+        for name in names:
+            monkeypatch.setenv(name, "not even a number")
+    else:
+        (tmp_path / ".env").write_text("".join(f"{name}=1\n" for name in names))
+
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
+        Options()
+        Options()
+
+    (record,) = caplog.records
+    assert record.getMessage().startswith(f"{names[0]} and {names[1]} are gone and ignored: how many stations")
+
+
+@pytest.mark.parametrize("name", ["ts_geo_min_gain_of_value_pairs", "ts_geo_num_additional_stations"])
+def test_a_removed_estimate_option_as_a_setting_is_refused_with_the_reason(name: str) -> None:
+    """The spelling of 0.139.0 says why it is gone, as `Options` does (GH-5191)."""
+    from wetterdienst import Settings  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match=f"{name} is gone: how many stations an estimate reads follows from"):
+        Settings(**{name: 3})

@@ -12,8 +12,6 @@ const DEFAULTS: DataSettings = {
   stationDistanceHomogeneous: 40,
   stationDistanceHeterogeneous: 20,
   useStationDistancePerParameter: {},
-  minGainOfValuePairs: 0.1,
-  numAdditionalStations: 3,
 }
 const PARAMETERS = ['temperature_air_mean_2m', 'precipitation_amount']
 
@@ -24,8 +22,6 @@ const SETTINGS: [keyof DataSettings, unknown, string, string[]][] = [
   ['useNearbyStationDistance', 0, '0', ['', '-1', '2km', 'Infinity']],
   ['stationDistanceHomogeneous', 10, '10', ['', '-1', '201', '10km', 'Infinity']],
   ['stationDistanceHeterogeneous', 200, '200', ['', '-1', '201', 'abc']],
-  ['minGainOfValuePairs', 0.25, '0.25', ['', '0', '-0.1', '2', 'x']],
-  ['numAdditionalStations', 0, '0', ['', '-1', '1.5', '21', 'x']],
   ['useStationDistancePerParameter', { precipitation_amount: 10, temperature_air_mean_2m: 55.5 }, 'precipitation_amount:10,temperature_air_mean_2m:55.5', ['', ':10', 'precipitation_amount', 'precipitation_amount:', 'precipitation_amount:-1', 'precipitation_amount:201', 'precipitation_amount:1:2']],
 ]
 
@@ -55,7 +51,7 @@ describe('the settings in the Explorer\'s address (GH-4842)', () => {
   })
 
   it('writes no number for a box that is cleared or a radius held as infinite', () => {
-    const settings = { ...DEFAULTS, skipThreshold: Number.NaN, numAdditionalStations: undefined as unknown as number, stationDistanceHomogeneous: Number.POSITIVE_INFINITY, useStationDistancePerParameter: { precipitation_amount: Number.NaN } }
+    const settings = { ...DEFAULTS, skipThreshold: Number.NaN, stationDistanceHomogeneous: Number.POSITIVE_INFINITY, useStationDistancePerParameter: { precipitation_amount: Number.NaN } }
     expect(settingsAddress(settings, DEFAULTS, PARAMETERS)).toEqual({})
   })
 

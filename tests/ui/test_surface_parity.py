@@ -842,7 +842,10 @@ def test_every_field_of_a_request_is_an_option_and_an_mcp_argument(model: type[B
 
     # the endpoint takes the fields, and the tool is the endpoint
     parameters = {p["name"]: p for p in restapi.app.openapi()["paths"][_versioned(endpoint)]["get"]["parameters"]}
-    assert set(parameters) == set(fields)
+    # the estimates take and ignore what is gone until 1.0, which the library does not take (GH-5191)
+    assert set(parameters) - set(core.IGNORED_ESTIMATE_PARAMETERS) == set(fields) - set(
+        core.IGNORED_ESTIMATE_PARAMETERS
+    )
     if tool is not None:
         arguments = _tools()[tool]["properties"]
         # but for the options that only the REST API needs (GH-4318): the tool is the endpoint without them
@@ -2344,8 +2347,9 @@ def test_nothing_let_go_is_told_of_on_any_surface() -> None:
 
 @pytest.mark.parametrize(
     ("estimate", "lost", "read"),
-    # an interpolation needs four stations; a summary has every day at the nearest one with a file, and stops there
-    [("interpolate", ["00002", "00001"], 6), ("summarize", ["00006", "00003"], 3)],
+    # an interpolation reads the three neighbours of the point, and no further once those left after two are lost do
+    # not surround it; a summary has every day at the nearest one with a file, and stops there
+    [("interpolate", ["00006", "00003"], 3), ("summarize", ["00006", "00003"], 3)],
 )
 def test_an_estimate_tells_a_file_let_go_once_and_not_of_each_station(
     monkeypatch: pytest.MonkeyPatch, estimate: str, lost: list[str], read: int

@@ -377,13 +377,15 @@ class DwdSwsmosValues(TimeseriesValues):
         it. Neither clear makes this re-entrant: two interleaved walks over one values object would
         tread on each other's run.
         """
-        self._run_frame_cache = None
-        self._run_issued = None
+        self._begin_or_end_walk()
         try:
             yield from super().query(**rows)
         finally:
-            self._run_frame_cache = None
-            self._run_issued = None
+            self._begin_or_end_walk()
+
+    def _forget_walk_state(self) -> None:
+        self._run_frame_cache = None
+        self._run_issued = None
 
     def _collect_station_parameter_or_dataset(
         self,

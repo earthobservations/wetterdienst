@@ -8,7 +8,8 @@ import functools
 import inspect
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypeVar, cast
@@ -402,6 +403,18 @@ def warn_skipped_listings(label: str, skipped: dict[str, list[Period]], reason: 
             f"{lead}, so the {named} stations of {label} were not looked up, and a station that only that release "
             "lists is not in the answer, which may be partial. Try again later.",
         )
+
+
+@contextmanager
+def one_memory_of_empty_directories() -> Generator[None]:
+    """Have the lookups and walks of the block share what `remembering_empty_directories` remembers (GH-5191)."""
+    remembered, dropped, listings = _REMEMBERED.set(set()), _DROPPED.set(set()), _LISTINGS.set({})
+    try:
+        yield
+    finally:
+        _LISTINGS.reset(listings)
+        _DROPPED.reset(dropped)
+        _REMEMBERED.reset(remembered)
 
 
 def remembering_empty_directories(method: _F) -> _F:

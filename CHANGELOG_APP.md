@@ -34,6 +34,19 @@ Types of changes:
   third where a summary takes a station beyond the nearest five).
   Its map loads tiles from OpenStreetMap once it is scrolled to, which the privacy policy now says.
   It replaces the two pictures of the method page (GH-5175)
+- `[Docs]` the live example of interpolation and summary has places to pick above its map
+  (Frankfurt, Hamburg, Munich, Berlin and a point in the Harz at 800 m) and a button for a point of
+  your own. Where there is no value it says why, and shows the stations within reach (GH-5191)
+
+### Changed
+
+- `[Explorer]` the explanation of the interpolation describes natural neighbour weights and three
+  surrounding stations, as backend 0.211.0 computes it (GH-5191)
+
+### Removed
+
+- `[Explorer]` the settings "Min gain of value pairs" and "Additional stations" of an estimate, which
+  the backend no longer takes. Old links that hold them open without them (GH-5191)
 
 ## [0.71.0] - 2026-12-27
 

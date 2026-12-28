@@ -50,8 +50,6 @@ const OPTION_KEYS: Record<string, { name: string, kind: Kind }> = {
   estimate_radius_smooth: { name: 'estimate_radius_smooth', kind: 'number' },
   estimate_radius_patchy: { name: 'estimate_radius_patchy', kind: 'number' },
   estimate_nearby_radius: { name: 'estimate_nearby_radius', kind: 'number' },
-  min_gain_of_value_pairs: { name: 'geo_min_gain_of_value_pairs', kind: 'number' },
-  num_additional_stations: { name: 'geo_num_additional_stations', kind: 'integer' },
 }
 
 /**
@@ -68,8 +66,6 @@ export const LIBRARY_OPTION_DEFAULTS: Readonly<Record<string, unknown>> = {
   estimate_radius_smooth: 40,
   estimate_radius_patchy: 20,
   estimate_nearby_radius: 1,
-  geo_min_gain_of_value_pairs: 0.1,
-  geo_num_additional_stations: 3,
 }
 
 /** The keys of the request itself, and what each is */
@@ -102,12 +98,12 @@ const OPERATIONS: Record<DataOperation, { path: string, keys: readonly string[],
   interpolate: {
     path: 'interpolate',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_nearby_radius', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_nearby_radius'],
   },
   summarize: {
     path: 'summarize',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
-    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'min_gain_of_value_pairs', 'num_additional_stations'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy'],
   },
   history: {
     path: 'history',
@@ -403,7 +399,7 @@ export function snippetsOf(request: DataRequest, origin: string): Snippets {
 }
 
 /**
- * The extras of the library the request needs, which `pip install` has to name: `interpolation` (scipy, shapely and utm) for an interpolation, `bufr` for DWD's road
+ * The extras of the library the request needs, which `pip install` has to name: `interpolation` (utm) for an interpolation, `bufr` for DWD's road
  * weather (`DwdRoadRequest` decodes BUFR). Read from the whole request, so that the hint holds for every request and not the first one asked.
  */
 export function extrasOf(request: DataRequest): string[] {

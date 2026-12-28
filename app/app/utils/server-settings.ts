@@ -3,7 +3,6 @@ import type { DataSettings } from '~/types/data-settings.type'
 
 // what `GET /api/interpolate` and `GET /api/summarize` take at most (the bounds of their query parameters)
 export const MAX_STATION_DISTANCE = 200
-export const MAX_ADDITIONAL_STATIONS = 20
 
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -58,10 +57,5 @@ export function serverDataSettings(server: ServerSettings): Partial<DataSettings
   const heterogeneous = radius(geo.estimate_radius_patchy)
   if (heterogeneous !== undefined)
     settings.stationDistanceHeterogeneous = heterogeneous
-  // a gain of 0 is no value a request may send, so the explorer keeps its own
-  if (finite(geo.min_gain_of_value_pairs) && geo.min_gain_of_value_pairs > 0)
-    settings.minGainOfValuePairs = geo.min_gain_of_value_pairs
-  if (finite(geo.num_additional_stations))
-    settings.numAdditionalStations = Math.min(geo.num_additional_stations, MAX_ADDITIONAL_STATIONS)
   return settings
 }

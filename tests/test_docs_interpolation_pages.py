@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from wetterdienst import Options
-from wetterdienst.core.interpolate import MAX_STATION_GROUPS, STATIONS_NEEDED
+from wetterdienst.core.interpolate import STATIONS_UNDER_A_QUOTA
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE
 from wetterdienst.options import _STATION_DISTANCE_RESOLUTION_FACTORS
 
@@ -47,16 +47,9 @@ def test_the_resolution_factors_are_those_of_the_code() -> None:
     assert seen == set(_STATION_DISTANCE_RESOLUTION_FACTORS)
 
 
-def test_the_search_is_capped_as_the_page_says() -> None:
-    """The page names the number of stations whose groups fit."""
-    stations = STATIONS_NEEDED
-    while _combinations(stations + 1) <= MAX_STATION_GROUPS:
-        stations += 1
-    assert f"the nearest {stations} stations" in METHOD
-
-
-def _combinations(stations: int) -> int:
-    return stations * (stations - 1) * (stations - 2) * (stations - 3) // 24
+def test_the_stations_read_under_a_quota_are_those_of_the_page() -> None:
+    """The page names how many stations a network with a quota weighs at most."""
+    assert f"the {STATIONS_UNDER_A_QUOTA} nearest" in METHOD
 
 
 @pytest.mark.parametrize(

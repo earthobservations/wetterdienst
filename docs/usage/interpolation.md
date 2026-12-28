@@ -12,9 +12,9 @@ the observation data of any provider.
 
 ## Which one to use
 
-- **`interpolate`** picks four stations that surround the point and blends the three whose triangle the point lies in.
-  Use it for quantities that vary smoothly, such as temperature. It needs an extra:
-  `pip install "wetterdienst[interpolation]"`.
+- **`interpolate`** blends the stations around the point, weighted by
+  [natural neighbour](interpolation/method.md#which-stations-are-used). Use it for quantities that vary smoothly, such as
+  temperature. It needs an extra: `pip install "wetterdienst[interpolation]"`.
 - **`summarize`** takes, at each timestamp, the value of the nearest station that has one. Nothing is averaged, so
   it also answers for codes, counts and dates, and at the edge of a network. It needs no extra.
 
@@ -47,11 +47,11 @@ Daily mean air temperature at 50.0° N, 8.9° E:
 
 | Station | Distance | Height | 1 Jan 2022 | Weight |
 | --- | --- | --- | --- | --- |
-| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 10 % |
-| Schaafheim-Schlierbach | 10.2 km | 155 m | 10.2 °C | 51 % |
-| Offenbach-Wetterpark | 12.9 km | 119 m | 9.9 °C | 39 % |
-| Darmstadt | 20.7 km | 162 m | 8.9 °C | 0 % |
-| **Estimate** | | | **10.1 °C** | |
+| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 25 % |
+| Schaafheim-Schlierbach | 10.2 km | 155 m | 10.2 °C | 39 % |
+| Offenbach-Wetterpark | 12.9 km | 119 m | 9.9 °C | 28 % |
+| Darmstadt | 20.7 km | 162 m | 8.9 °C | 8 % |
+| **Estimate** | | | **10.0 °C** | |
 
 Source: Deutscher Wetterdienst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -120,12 +120,12 @@ Rain and new snow are often zero. An interpolation answers **0** where the stati
 than half of the weight, so that a wet station beside a dry one does not give a drizzle that fell nowhere. A summary
 takes one station's reading, zeros included.
 
-How good is it? DWD stations were left out one at a time and estimated from the others (daily rain, 2018 to 2020, 90
+How good is it? DWD stations were left out one at a time and estimated from the others (daily rain, 2018 to 2020, 88
 stations around Berlin, in the Harz and around Garmisch):
 
-- The mean error was 0.72 mm a day: 0.38 around Berlin, 0.66 in the Harz, 1.00 around Garmisch. Taking the nearest
-  station instead gave 0.87 mm.
-- It rained on 46.0 % of the days, measured 45.2 %. Without the rule it was 49.8 %.
+- The mean error was 0.68 mm a day: 0.37 around Berlin, 0.65 in the Harz, 1.04 around Garmisch. Taking the nearest
+  station instead gave 0.85 mm.
+- It rained on 45.1 % of the days, measured 45.0 %. Without the rule it was 55.3 %.
 
 The limits: amounts are not adjusted for hills and mountains, hourly rain was not tested, and a shower between the
 stations can be missed altogether. More in [How an estimate is made](interpolation/method.md#rain-and-new-snow).
@@ -155,16 +155,13 @@ Every row names them, and the stations can differ from one timestamp to the next
 - **No rows, `parameter-not-estimated`:** the parameter is not estimated. Try `summarize`, or `values` of a station.
 - **No rows, `no-station-within-distance`:** no station is within the radius. The warning names the nearest one and
   the option to raise, or, if no station has a record in the window, says to ask for another window.
-- **Null values, `point-not-surrounded`:** no four stations surround the point, such as at a coast or the edge of a
-  network. Raise the radius, or use `summarize`.
+- **Null values, `point-not-surrounded`:** the stations in the radius do not surround the point, such as at a coast or
+  the edge of a network. Raise the radius, or use `summarize`.
 - **Missing or null with an elevation, `elevation-unknown`:** stations of unknown height were left out, and the rest
   cannot answer. If nothing is answered and a parameter has no station left, the request fails with
   `NoStationsWithElevationError`. Before 0.211.0 some of these cases gave an empty or null interpolation without an
   error or a warning.
-- **Null at some or all timestamps, no warning:** no surrounding group of four among the stations read has all its
-  readings then.
-- **Null although a station farther out has a reading:**
-  [the search stopped](interpolation/method.md#which-stations-are-used).
+- **Null at some or all timestamps, no warning:** the stations with a reading then do not surround the point.
 - **Null values or no rows otherwise:** the stations hold nothing for the window.
 
 The [details](interpolation/answers.md#empty-or-null) say more.

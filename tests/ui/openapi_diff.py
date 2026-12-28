@@ -59,6 +59,8 @@ from typing import Any
 #: and `timestamp_position` (`coverage`, `glossary`, the `metadata` block).
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
+#: why the options of an estimate that said how many stations to read are accepted as gone
+_ESTIMATE_OPTIONS_GONE = "removed before 1.0: how many stations an estimate reads follows from the data (GH-5191)"
 _RENAMED = "renamed (GH-5183): a request with an old name is still answered until 1.0.0"
 _ANSWER = "renamed (GH-5183): the answer of `settings` and `with_metadata` names the options anew"
 
@@ -121,6 +123,36 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "GET /api/v1/values: parameter skip_empty (query) was removed": _RENAMED,
     "GET /api/v1/values: parameter skip_threshold (query) was removed": _RENAMED,
     "GET /api/v1/values: parameter station_window_end_buffer (query) was removed": _RENAMED,
+    (
+        "GET /api/v1/interpolate: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/interpolate: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/summarize: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.interpolate: member min_gain_of_value_pairs was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.interpolate: member num_additional_stations was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.summarize: member min_gain_of_value_pairs was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings 200 application/json.summarize: member num_additional_stations was removed"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings: parameter min_gain_of_value_pairs (query): default changed from 0.1 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
+    (
+        "GET /api/v1/settings: parameter num_additional_stations (query): default changed from 3 to null"
+    ): _ESTIMATE_OPTIONS_GONE,
 }
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})

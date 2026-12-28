@@ -75,6 +75,8 @@ def frost(monkeypatch: pytest.MonkeyPatch) -> None:
     """Serve Oslo/Blindern, whose 06-06 UTC precipitation sum has the first date and the 18-18 UTC one all three."""
     monkeypatch.setenv("WD_AUTH__METNO_FROST", "client-id")
     monkeypatch.setenv("WD_CACHE_DISABLE", "1")
+    # one station surrounds nothing, so it answers an interpolation as a station near the point does
+    monkeypatch.setenv("WD_TS_ESTIMATE_NEARBY_RADIUS", "5")
     readings = [
         (_STAMPS[0], "PT18H", 4.0),
         (_STAMPS[0], "PT6H", 22.3),
@@ -112,10 +114,7 @@ def test_an_estimate_tells_the_dates_of_another_series_it_left_out(frost: None, 
 
     getattr(_frost_request(), estimate)(_FROST_POINT)
 
-    # one station is no four that surround the point: an interpolation tells that apart, as `point-not-surrounded`,
-    # and a summary needs no such group
-    assert [w["code"] for w in recorded_warnings()].count("point-not-surrounded") == (estimate == "interpolate")
-    (warning,) = [w for w in recorded_warnings() if w["code"] != "point-not-surrounded"]
+    (warning,) = recorded_warnings()
     assert warning["code"] == SOURCE_DATA_LEFT_OUT
     assert warning["stations"] == ["SN18700"]
     assert "Source data was left out of this estimate at 1 of the 1 stations it read." in warning["message"]
@@ -342,7 +341,7 @@ def test_an_estimate_with_nothing_left_out_has_no_summary(dwd: _Dwd, monkeypatch
     assert _summary() == []
 
 
-# --- the station the walk stops at is read and not used (GH-3848) ----------------------------------------------------
+# --- every station read is one of the estimate (GH-3848) -------------------------------------------------------------
 
 _TWELVE = [f"{number:05d}" for number in range(44, 56)]
 
@@ -392,8 +391,8 @@ def _serving_stations(
 def _twelve_stations(dwd: _Dwd, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     """List twelve stations around the point, nearest first, so that an estimate stops before the last of them.
 
-    They lie on a spiral of eight directions at growing distances: four of the nearest surround the point, which an
-    interpolation needs to be done, and a summary is done with the first.
+    They lie on a spiral of eight directions at growing distances: an interpolation reads the nearest ones, which are
+    the neighbours of the point, and a summary is done with the first.
     """
     dwd.stations = _TWELVE
     dwd.server.default = [
@@ -416,94 +415,13 @@ def _twelve_stations(dwd: _Dwd, monkeypatch: pytest.MonkeyPatch) -> None:  # noq
     )
 
 
-@pytest.mark.parametrize("cause", ["file", "rejected"])
-@pytest.mark.parametrize("estimate", ["interpolate"])
-def test_the_station_the_walk_stops_at_is_not_counted(
-    dwd: _Dwd,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-    estimate: str,
-    cause: str,
-) -> None:
-    """An interpolation reads one station more than it uses to find that it is done; what that one lost is no loss.
-
-    The warning said "at 1 of the 9 stations it read (00052)" for a summary of twelve stations in one place, of
-    which the answer was made from the first.
-    """
-    _twelve_stations(dwd, monkeypatch)
-    clean = _serving_stations(monkeypatch)
-    getattr(_dwd_request(), estimate)(_DWD_POINT)
-    last = clean[-1]
-    assert last != _TWELVE[-1], "the walk read every station: there is no station it stopped at"
-
-    _serving_stations(
-        monkeypatch, losing={last} if cause == "file" else set(), rejecting={last} if cause == "rejected" else set()
-    )
-    begin_response()
-    result = getattr(_dwd_request(), estimate)(_DWD_POINT)
-
-    taken = result.df.get_column("taken_station_id" if estimate == "summarize" else "taken_station_ids")
-    assert last not in {*taken.explode().to_list()} if estimate == "interpolate" else last not in taken.to_list()
-    assert _summary() == []
-
-
-@pytest.mark.parametrize("estimate", ["interpolate"])
-def test_a_station_passed_over_after_the_walk_was_done_is_not_counted(
-    dwd: _Dwd,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-    estimate: str,
-) -> None:
-    """The station the clean walk stops at loses its file and has no row: it is passed over, and the next one stops it.
-
-    The walk never hands such a station to the estimate, so it is not the station it breaks on, yet the answer is the
-    clean one and the station could not have changed it.
-    """
-    _twelve_stations(dwd, monkeypatch)
-    clean = _serving_stations(monkeypatch)
-    begin_response()
-    clean_df = getattr(_dwd_request(), estimate)(_DWD_POINT).df
-    last = clean[-1]
-    assert last != _TWELVE[-1], "the walk read every station: there is no station it stopped at"
-
-    read = _serving_stations(monkeypatch, losing={last}, without_rows={last})
-    begin_response()
-    df = getattr(_dwd_request(), estimate)(_DWD_POINT).df
-
-    assert read[: len(clean)] == clean
-    assert len(read) == len(clean) + 1, "the walk read one more station to stop"
-    assert df.equals(clean_df)
-    assert _summary() == []
-
-
-@pytest.mark.parametrize("estimate", ["interpolate"])
-def test_a_station_passed_over_after_the_last_used_one_is_not_counted_where_the_walk_runs_out(
-    dwd: _Dwd,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-    estimate: str,
-) -> None:
-    """Every station after the last one the answer is made of loses its file: the walk ends and none is counted."""
-    _twelve_stations(dwd, monkeypatch)
-    clean = _serving_stations(monkeypatch)
-    begin_response()
-    clean_df = getattr(_dwd_request(), estimate)(_DWD_POINT).df
-    rest = set(_TWELVE) - set(clean[:-1])
-    assert rest, "the answer is made of every station but the one it stopped at"
-
-    read = _serving_stations(monkeypatch, losing=rest, without_rows=rest)
-    begin_response()
-    df = getattr(_dwd_request(), estimate)(_DWD_POINT).df
-
-    assert sorted(read) == _TWELVE, "the walk ran out of stations"
-    assert df.equals(clean_df)
-    assert _summary() == []
-
-
 @pytest.mark.parametrize("estimate", ESTIMATES)
-def test_a_station_passed_over_before_the_walk_was_done_stays_counted(
+def test_a_station_passed_over_for_want_of_rows_stays_counted(
     dwd: _Dwd,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     estimate: str,
 ) -> None:
-    """The first station loses its file and has no row: the answer was not complete, and it may have completed it."""
+    """The first station loses its file and has no row: the answer may have been made of it, so it is told."""
     _twelve_stations(dwd, monkeypatch)
     clean = _serving_stations(monkeypatch)
     getattr(_dwd_request(), estimate)(_DWD_POINT)
@@ -515,9 +433,8 @@ def test_a_station_passed_over_before_the_walk_was_done_stays_counted(
 
     (warning,) = _summary()
     assert warning["stations"] == [first]
-    # the station an interpolation stopped at is not one of the stations read; a summary stops before one
-    used = len(read) - 1 if estimate == "interpolate" else len(read)
-    assert f"at 1 of the {used} stations it read." in warning["message"]
+    # every station read is one the answer may be made of
+    assert f"at 1 of the {len(read)} stations it read." in warning["message"]
 
 
 def test_a_summary_reads_no_station_once_every_timestamp_has_a_value(
@@ -531,54 +448,6 @@ def test_a_summary_reads_no_station_once_every_timestamp_has_a_value(
     _dwd_request().summarize(_DWD_POINT)
 
     assert read == [_TWELVE[0]]
-
-
-def test_an_interpolation_that_never_had_four_stations_around_the_point_was_never_done(
-    dwd: _Dwd,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Twelve stations at one place surround nothing: the walk reads them all, and a lost file of the last counts.
-
-    The stations of the parameter are enough, but no four of them surround the point, which the walk is not done
-    without, so a station without rows at its end was not read after the answer was complete.
-    """
-    dwd.stations = _TWELVE
-    dwd.server.default = [
-        *(f"stundenwerte_KL_{station}_19700101_20241231_hist.zip" for station in _TWELVE),
-        "KL_Beschreibung_Stationen.txt",
-    ]
-    dwd.local = Settings(cache_disable=True)
-    read = _serving_stations(monkeypatch)
-    _dwd_request().interpolate(_DWD_POINT)
-    assert sorted(read) == _TWELVE, "the walk stopped: four stations surround the point"
-    last = read[-1]
-
-    _serving_stations(monkeypatch, losing={last}, without_rows={last})
-    begin_response()
-    _dwd_request().interpolate(_DWD_POINT)
-
-    (warning,) = _summary()
-    assert warning["stations"] == [last]
-    assert "at 1 of the 12 stations it read." in warning["message"]
-
-
-def test_a_station_the_walk_used_is_counted_and_the_one_it_stopped_at_is_not(
-    dwd: _Dwd,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The first station loses a file and the answer is made from it: the count is of the stations before the last."""
-    _twelve_stations(dwd, monkeypatch)
-    clean = _serving_stations(monkeypatch)
-    _dwd_request().interpolate(_DWD_POINT)
-    first, last = clean[0], clean[-1]
-
-    _serving_stations(monkeypatch, losing={first, last})
-    begin_response()
-    _dwd_request().interpolate(_DWD_POINT)
-
-    (warning,) = _summary()
-    assert warning["stations"] == [first]
-    assert f"at 1 of the {len(clean) - 1} stations it read." in warning["message"]
 
 
 # --- values a hard plausibility check rejected are a cause too (GH-3848) ---------------------------------------------
@@ -789,70 +658,6 @@ def test_nothing_left_out_is_no_warning() -> None:
     assert recorded_warnings() == []
 
 
-def test_forget_leaves_a_station_out_of_every_cause() -> None:
-    """The station the walk stops at is out of the count, the lists and the sums, and a parameter left empty is gone."""
-    left_out = EstimateLeftOut()
-    for station in ("A", "B", "C"):
-        left_out.collected(station)
-    left_out.skipped("C", SkipCause.FAILED, whole_request=False)
-    left_out.left_out("C", _FROST_NAME, 4)
-    left_out.left_out("A", "daily/data/other", 1)
-    left_out.left_out("C", "daily/data/other", 2)
-    left_out.rejected("C", 2, {"range": 2})
-    begin_response()
-
-    left_out.forget("C")
-    left_out.warn()
-
-    (warning,) = recorded_warnings()
-    assert warning["stations"] == ["A"]
-    assert "at 1 of the 2 stations it read." in warning["message"]
-    assert "1 of daily/data/other" in warning["message"]
-    assert _FROST_NAME not in warning["message"]
-    assert "rejected" not in warning["message"]
-    assert "file the provider" not in warning["message"]
-
-
-def test_forget_of_the_only_station_of_a_cause_leaves_no_warning() -> None:
-    """Every cause of the station was the one the walk stopped at: nothing was left out of the answer."""
-    left_out = EstimateLeftOut()
-    left_out.collected("A")
-    left_out.collected("B")
-    left_out.left_out("B", _FROST_NAME, 4)
-    left_out.rejected("B", 1, {"range": 1})
-    left_out.skipped("B", SkipCause.FAILED, whole_request=False)
-    begin_response()
-
-    left_out.forget("B")
-    left_out.warn()
-
-    assert recorded_warnings() == []
-
-
-def test_forget_undoes_a_file_that_serves_every_station_only_where_that_station_let_it_go() -> None:
-    """A file all stations are read from, let go while the stop station was read, is not every station's after it."""
-    left_out = EstimateLeftOut()
-    for station in ("A", "B"):
-        left_out.collected(station)
-    left_out.skipped("B", SkipCause.FAILED, whole_request=True)
-    begin_response()
-    left_out.forget("B")
-    left_out.warn()
-    assert recorded_warnings() == []
-
-    # the station before it let the same file go: it stays every station's
-    left_out = EstimateLeftOut()
-    for station in ("A", "B"):
-        left_out.collected(station)
-    left_out.skipped("A", SkipCause.FAILED, whole_request=True)
-    left_out.skipped("B", SkipCause.FAILED, whole_request=True)
-    left_out.forget("B")
-    left_out.warn()
-    (warning,) = recorded_warnings()
-    assert warning["stations"] == ["A"]
-    assert "at 1 of the 1 stations it read." in warning["message"]
-
-
 def test_the_rejected_values_are_summed_by_check_and_a_zero_is_no_cause() -> None:
     """Several stations sum their counts, per check; a station with none rejected is not listed."""
     left_out = EstimateLeftOut()
@@ -905,13 +710,12 @@ def test_a_file_let_go_for_a_cause_that_stays_does_not_say_to_try_again_later(ca
     assert "may be back" not in message
 
 
-def test_the_causes_of_the_stations_named_are_told_and_those_of_a_forgotten_station_are_not() -> None:
-    """Each station's own cause is told, grouped as `file-skipped` groups them; a station left out takes its cause."""
+def test_the_causes_of_the_stations_named_are_told() -> None:
+    """Each station's own cause is told, grouped as `file-skipped` groups them."""
     left_out = EstimateLeftOut()
-    for station, cause in (("A", SkipCause.WITHDRAWN), ("B", SkipCause.UNPARSEABLE), ("C", SkipCause.REFUSED)):
+    for station, cause in (("A", SkipCause.WITHDRAWN), ("B", SkipCause.UNPARSEABLE)):
         left_out.collected(station)
         left_out.skipped(station, cause, whole_request=False)
-    left_out.forget("C")
     begin_response()
 
     left_out.warn()
@@ -923,7 +727,6 @@ def test_the_causes_of_the_stations_named_are_told_and_those_of_a_forgotten_stat
         "A withdrawn file may be back later, so try again; a file that would not parse mostly stays as it is, and is "
         "worth reporting to the provider." in warning["message"]
     )
-    assert "refused" not in warning["message"]
 
 
 def test_the_cause_of_a_file_every_station_is_read_from_is_told_for_all_of_them() -> None:
@@ -957,36 +760,6 @@ def test_the_estimate_and_file_skipped_say_the_same_for_the_same_cause() -> None
         assert advise_on_skip_causes(causes) in warning["message"]
 
 
-def test_forget_since_leaves_out_the_stations_read_since_the_mark_that_the_walk_was_done_for() -> None:
-    """A station read before the mark stays; of those after it, those the walk was done at are out, the rest stay."""
-    left_out = EstimateLeftOut()
-    for station in ("A", "B", "C", "D"):
-        left_out.collected(station)
-        left_out.skipped(station, SkipCause.FAILED, whole_request=False)
-    left_out.collected("E")
-    left_out.skipped("E", SkipCause.FAILED, whole_request=False)
-    begin_response()
-
-    # `mark` was taken after B: C, D and E were read since. The walk was done at D and E, not at C
-    left_out.forget_since(2, lambda station: station in {"D", "E"})
-    left_out.warn()
-
-    (warning,) = recorded_warnings()
-    assert warning["stations"] == ["A", "B", "C"]
-    assert "at 3 of the 3 stations it read." in warning["message"]
-
-
-def test_the_mark_is_the_number_of_stations_read() -> None:
-    """`mark` counts the stations read, and one forgotten is not counted."""
-    left_out = EstimateLeftOut()
-    assert left_out.mark() == 0
-    left_out.collected("A")
-    left_out.collected("B")
-    assert left_out.mark() == 2
-    left_out.forget("B")
-    assert left_out.mark() == 1
-
-
 def test_a_day_the_next_release_completes_is_told_by_its_event_not_as_today_or_as_half_a_window() -> None:
     """An estimate counts the Met Office's 1 January after the last release by its event, in a sentence of its own."""
     left_out = EstimateLeftOut()
@@ -1017,22 +790,3 @@ def test_a_day_the_next_release_completes_is_told_by_its_event_not_as_today_or_a
     ) in message
     for wrong in ("today", "this month", "Dates for which", "may still change"):
         assert wrong not in message
-
-
-def test_the_station_forgotten_by_the_estimate_does_not_count_its_values_an_event_completes() -> None:
-    """The station the walk stopped at is not the answer's: `forget` leaves its values out of the tally too."""
-    left_out = EstimateLeftOut()
-    from wetterdienst.model.parameter_rows import ParameterRows  # noqa: PLC0415
-
-    rows = ParameterRows(_dwd_request(), None, None, enabled=False, left_out=left_out)
-    for station in ("A", "B"):
-        with rows.collecting(station):
-            note_open_window("daily/temperature/temperature_air_max_2m", 1, None, returned=False, completed_by="it")
-    begin_response()
-
-    left_out.forget("B")
-    left_out.warn()
-
-    (warning,) = recorded_warnings()
-    assert warning["stations"] == ["A"]
-    assert "1 value at 1 station (A) was of a window" in warning["message"]

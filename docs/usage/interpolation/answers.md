@@ -5,9 +5,9 @@ REST API.
 
 ## Stations of each row
 
-A row names the stations of its value at that timestamp, each of which had a reading there. An interpolation names the
-four stations it picked, of which it blends the three whose triangle the point lies in; a row with one station is a
-nearby station that answered alone. A summary row always names one. A row with no value names none.
+A row names the stations its value was made from at that timestamp: those that had a reading there and went into it. In an
+interpolation, a row made from one station is a nearby station that answered alone; a summary row always names one.
+A row with no value names none.
 
 The stations of the answer are listed once per dataset, with `distance` (km) from the point and
 `elevation_difference` (m, the height of the point less the station's own, null where either is unknown):
@@ -35,17 +35,24 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   is not sure to give a value: the list does not say that station has this parameter. Where no station of the list has
   a record in the window, the warning names none and says to ask for another window. A station whose record ended
   before the window is not counted, except for ECCC, whose list cannot say.
-- **No four stations surround the point** (an interpolation only). The answer has a row per timestamp with a null
-  value, and a `point-not-surrounded` warning says how many stations gave a value. It is told where a parameter has no
-  value at any timestamp (before 0.211.0 not where a station was left out for its height).
+- **The stations do not surround the point** (an interpolation only). The answer has a row per timestamp with a null
+  value, and a `point-not-surrounded` warning says how many stations are listed within the radius and whether they, or
+  those of them that gave a value, leave the point outside; the listed ones are judged time by time, as their dates have
+  them. It is told where a parameter has no value at any timestamp
+  and the stations with a value at some timestamp, taken together, do not surround the point
+  (before 0.211.0 not where a station was left out for its height); where none of those read has a value, as with a
+  station near the point that answers alone but has none, the listed ones not read are judged. Where the listed stations
+  do not surround the point, none is read. For KNMI and AEMET only the 12 nearest listed stations are weighed: the
+  warning says so where more are listed, and advises no wider distance where 12 are listed throughout.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
   warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
   fails with `NoStationsWithElevationError` instead. This holds for any number of stations in reach: an
-  interpolation with one to three of them answers as one with four. Before 0.211.0 some of these cases gave an empty or
+  interpolation with one or two of them answers as one with three. Before 0.211.0 some of these cases gave an empty or
   null interpolation without an error or a warning.
-- **Gaps (an interpolation).** A timestamp at which no surrounding group of four of the stations read has all its
-  readings is null, and that can be every timestamp. No warning is given.
-- **The search stopped early.** See [which stations are used](method.md#which-stations-are-used).
+- **Gaps (an interpolation).** A timestamp at which the stations with a reading do not surround the point is null. No
+  warning is given where the stations with a value at some timestamp, taken together, surround the point, even if
+  every timestamp is null.
+- **A summary stopped early.** See [which stations are used](method.md#which-stations-are-used).
 - **The stations in reach hold nothing for the window.** Neither of these warnings is given. A file or value that was
   let go is told as [left out](#what-the-source-left-out).
 
@@ -104,6 +111,6 @@ same names on both. A parameter name that does not exist is a 400 and a negative
 resolution factors are not query parameters: a server scales by its own configuration.
 
 The server bounds the work of a request: a distance is at most 200 km (`estimate_radius_patchy` is scaled by the
-resolution on top), `num_additional_stations` at most 20 and `min_gain_of_value_pairs` above 0, else a 422. The
+resolution on top), else a 422. The
 stations within the widest radius are held to the server's [limit of stations](../restapi/limits.md), 100 by default,
 else a 400. The library and the command line have none of these bounds.

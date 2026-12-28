@@ -60,14 +60,13 @@ test('opens with the recorded example and asks nothing', async ({ page, baseURL 
   const asked: string[] = []
   await backend(page, baseURL!, asked)
   await open(page, PAGE)
-  await expect(value(page)).toHaveText('10.1 °C')
-  await expect(page.locator('.live-estimate-triangle')).toHaveCount(1)
+  await expect(value(page)).toHaveText('10.0 °C')
+  await expect(page.locator('.live-estimate-neighbours')).toHaveCount(1)
   await expect(page.locator('.live-estimate .live-estimate-mark')).toHaveCount(4)
   // the stations with a part in the value, and the estimate, are bold in the table
   const table = page.getByTestId('live-estimate-table')
   for (const name of ['Kahl/Main', 'Estimate'])
     await expect(table.locator('tbody th', { hasText: name })).toHaveCSS('font-weight', '700')
-  await expect(table.locator('tbody th', { hasText: 'Darmstadt' })).toHaveCSS('font-weight', '400')
   await expect(page.getByTestId('live-estimate-credit')).toContainText('Deutscher Wetterdienst')
   expect(asked).toEqual([])
 })
@@ -77,7 +76,7 @@ test('the method page opens with the summary, which changes station', async ({ p
   await backend(page, baseURL!, asked)
   await open(page, METHOD)
   await expect(page.getByTestId('live-estimate-status')).toContainText('Summary')
-  await expect(page.locator('.live-estimate-triangle')).toHaveCount(0)
+  await expect(page.locator('.live-estimate-neighbours')).toHaveCount(0)
   await expect(page.getByTestId('live-estimate-table')).toContainText('Schaafheim-Schlierbach')
   expect(asked).toEqual([])
 })
@@ -111,6 +110,55 @@ test('is used with the keyboard: the day shown, the latitude and the point from 
   await expect.poll(() => asked).toEqual(['/api/interpolate', '/api/values'])
 })
 
+test('picks a place by keyboard, moves the map there and marks it until the point is moved', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  await backend(page, baseURL!, asked)
+  await open(page, PAGE)
+  const places = page.getByRole('group', { name: 'Places' })
+  const marked = places.locator('button[aria-pressed="true"]')
+  await expect(marked).toHaveText('Frankfurt')
+
+  await places.getByRole('button', { name: 'Harz, 800 m' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(value(page)).toHaveText('11.0 °C')
+  await expect(marked).toHaveText('Harz, 800 m')
+  await expect(page.getByTestId('live-estimate-status')).toContainText('51.8° N, 10.6° E, 800 m')
+
+  await places.getByRole('button', { name: 'Frankfurt' }).focus()
+  asked.length = 0
+  await page.keyboard.press('Space')
+  await expect(value(page)).toHaveText('10.0 °C')
+  expect(asked).toEqual([])
+
+  await unfold(page)
+  await page.getByLabel('Latitude').fill('50.05')
+  await expect(marked).toHaveText('Your own point')
+})
+
+test('marks a point of one\'s own after a click on the map and after its centre, and opens at the latitude by keyboard', async ({ page, baseURL }) => {
+  await backend(page, baseURL!, [])
+  await open(page, PAGE)
+  const places = page.getByRole('group', { name: 'Places' })
+  const marked = places.locator('button[aria-pressed="true"]')
+
+  const map = page.locator('.live-estimate .leaflet-container')
+  await expect(map).toHaveCSS('cursor', 'crosshair')
+  await map.click({ position: { x: 40, y: 200 } })
+  await expect(marked).toHaveText('Your own point')
+
+  await places.getByRole('button', { name: 'Berlin' }).click()
+  await expect(marked).toHaveText('Berlin')
+
+  await places.getByRole('button', { name: 'Your own point' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Latitude')).toBeFocused()
+  await expect(marked).toHaveText('Berlin')
+  await map.focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.getByTestId('live-estimate-centre').press('Enter')
+  await expect(marked).toHaveText('Your own point')
+})
+
 test('keeps the slider on the day shown when an answer has a longer range', async ({ page, baseURL }) => {
   const within = (url: URL) => {
     const [first, last] = url.searchParams.get('timestamp')!.split('/')
@@ -139,7 +187,7 @@ test('says that a request failed, and keeps the example', async ({ page, baseURL
   await page.getByTestId('live-estimate-update').click()
   await expect(page.getByTestId('live-estimate-error')).toContainText('The server is busy.')
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
-  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(value(page)).toHaveText('10.0 °C')
 })
 
 for (const width of [320, 360]) {
@@ -147,9 +195,9 @@ for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 780 })
     await backend(page, baseURL!, [])
     await open(page, PAGE)
-    // the result comes first: the map is on the first screen of the card
+    // the result comes first: the map is on the first screen of the card, under the places and their hint
     const from = (selector: string) => example(page).evaluate((card, of) => card.querySelector(of)!.getBoundingClientRect().top - card.getBoundingClientRect().top, selector)
-    expect(await from('.live-estimate-mapbox')).toBeLessThan(300)
+    expect(await from('.live-estimate-mapbox')).toBeLessThan(400)
     await unfold(page)
     const top = async (label: string | RegExp) => (await page.getByLabel(label).boundingBox())!.y
     expect(await top('Longitude')).toBe(await top('Latitude'))
@@ -209,13 +257,13 @@ test('is read as a table without a script, and in the served Markdown', async ({
   const page = await context.newPage()
   await page.goto(`${baseURL}${PAGE}`)
   await expect(page.getByTestId('live-estimate-table')).toContainText('Kahl/Main')
-  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(value(page)).toHaveText('10.0 °C')
   await expect(settings(page)).toBeHidden()
   await expect(page.locator('.live-estimate-mapbox')).toBeHidden()
   await context.close()
 
   const markdown = await (await request.get(`${PAGE}.md`)).text()
-  expect(markdown).toContain('| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 10 % |')
+  expect(markdown).toContain('| Kahl/Main | 9.8 km | 108 m | 10.2 °C | 25 % |')
   expect(markdown).not.toContain('live-estimate')
 })
 
@@ -244,7 +292,7 @@ test('says where the map or the chart could not be loaded, and keeps the table',
   await page.route('**/_nuxt/**', route => route.abort())
   await page.locator('.live-estimate-mapbox').scrollIntoViewIfNeeded()
   await expect(example(page).getByText('could not be loaded')).toHaveCount(2)
-  await expect(value(page)).toHaveText('10.1 °C')
+  await expect(value(page)).toHaveText('10.0 °C')
 })
 
 test('hands the focus on when a Retry works', async ({ page, baseURL }) => {
@@ -313,6 +361,6 @@ test('leaves the map as the reader zoomed it when only the days change', async (
   await unfold(page)
   await page.getByLabel(/Last day/).fill('2022-01-20')
   await page.getByTestId('live-estimate-update').click()
-  await expect(value(page)).toHaveText('11.1 °C')
+  await expect(value(page)).toHaveText('11.0 °C')
   expect(await at()).toBe(zoomed)
 })

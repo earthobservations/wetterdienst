@@ -243,12 +243,14 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "deprecated-parameter",
         "parameters",
-        "The request used the old name of a parameter that was renamed, which is accepted as an alias. The message "
-        "gives the new name, the release that renamed it, and the earliest release that may remove the alias: an "
-        "alias lasts at least two minor releases and is removed only in a major release. No alias is declared "
-        "today: a name renamed before 1.0 is refused with an error that names the new one, so this warning begins "
-        "with the first rename after 1.0.",
-        "Use the new name. A REST answer carries the `Deprecation` header as well, and Python a `DeprecationWarning`.",
+        "The request used the old name of a parameter that was renamed, which is accepted as an alias, or gave a "
+        "parameter that is gone and ignored until 1.0 (`min_gain_of_value_pairs`, `num_additional_stations`). For a "
+        "rename the message gives the new name, the release that renamed it, and the earliest release that may remove "
+        "the alias: an alias lasts at least two minor releases and is removed only in a major release. No alias is "
+        "declared today: a name renamed before 1.0 is refused with an error that names the new one, so as for a rename "
+        "this warning begins with the first one after 1.0.",
+        "Use the new name, or leave the ignored parameter out. A REST answer to an old name carries the `Deprecation` "
+        "header as well, and Python a `DeprecationWarning`.",
         "Every request that names a parameter.",
         see=(("Parameter names", "usage/compatibility.md#parameter-names-units-and-timestamps"),),
     ),
@@ -538,11 +540,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "point-not-surrounded",
         "estimates",
-        "The stations of a parameter gave values and no four of them surround the point, so its rows are null. The "
-        "message says how many stations gave a value within the distance, how near the nearest is and which option "
-        "widens the distance.",
-        "Widen the distance as the message says, or use `summarize`, which needs no station around the point.",
-        "`interpolate`. Not told where four stations surround the point: the nulls are gaps of the readings then.",
+        "The stations within the distance, or those of them that gave a value, do not surround the point, so every "
+        "row of a parameter is null. The message says how many stations are listed within the distance, how near the "
+        "nearest is and, where a wider distance may help, which option widens it.",
+        "Widen the distance where the message says so, or use `summarize`, which needs no station around the point.",
+        "`interpolate`. Not told where the stations with a value at some time, taken together, surround the point: "
+        "the nulls are gaps of the readings then.",
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
     ),
     WarningCode(
@@ -569,7 +572,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "cannot answer the parameters the message names at that elevation. Where something else was answered, the "
         "rest of the result stands.",
         "Ask without `elevation`, which leaves no station out for it. For an estimate at a station, ask by its "
-        "coordinates instead. Where an interpolation has fewer than four stations in reach, that alone answers only "
+        "coordinates instead. Where an interpolation has fewer than three stations in reach, that alone answers only "
         "from a station within 1 km: widen the station distance, or use `summarize`.",
         "`interpolate` and `summarize` with an `elevation`, or at a station (`station`), which asks at the station's "
         "own elevation.",

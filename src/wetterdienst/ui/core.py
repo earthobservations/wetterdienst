@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from collections.abc import Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, LiteralString, cast
 
@@ -69,7 +70,13 @@ from wetterdienst.model.row_selection import (
 )
 from wetterdienst.model.station_ids import search_icao_id, search_wigos_id, search_wmo_id
 from wetterdienst.model.unit import UnitConverter
-from wetterdienst.options import MinCoverage, Options, StationEndToleranceDays, options_from_mapping
+from wetterdienst.options import (
+    REMOVED_ESTIMATE_OPTIONS_REASON,
+    MinCoverage,
+    Options,
+    StationEndToleranceDays,
+    options_from_mapping,
+)
 from wetterdienst.provider.dwd.kostra.metadata import ALL_DURATIONS as KOSTRA_DURATIONS
 from wetterdienst.provider.dwd.kostra.metadata import ALL_RETURN_PERIODS as KOSTRA_RETURN_PERIODS
 from wetterdienst.provider.dwd.kostra.metadata import DEFAULT_VERSION as KOSTRA_DEFAULT_VERSION
@@ -221,9 +228,6 @@ MAX_COUNT = 1_000_000
 #: times the default of a smooth parameter (40 km, `Options.estimate_radius_smooth`), ten times that
 #: of a patchy one (20 km). The Python API and the command line take any
 MAX_STATION_DISTANCE = 200.0
-#: the most additional stations a request of the REST API or MCP may ask `interpolate` and `summarize` for, beyond
-#: the four an interpolation needs: more than six times the default (3, `Options.geo_num_additional_stations`)
-MAX_ADDITIONAL_STATIONS = 20
 _RankField = Annotated[
     int | None,
     Field(
@@ -666,25 +670,6 @@ _EstimateNearbyRadiusField = Annotated[
         "Default: the server's WD_TS_ESTIMATE_NEARBY_RADIUS if set, else 1.",
     ),
 ]
-_EstimateMinGainField = Annotated[
-    float,
-    Field(
-        ge=0,
-        description="Minimum relative gain in value pairs required to add another interpolation station. "
-        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
-    ),
-]
-_EstimateExtraStationsField = Annotated[
-    int,
-    Field(
-        ge=0,
-        le=MAX_COUNT,
-        description="Number of additional nearby stations to consider for interpolation. "
-        "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
-    ),
-]
-
-
 # what the REST API and MCP take of the above: the same fields, bounded. The Python API and the command line take
 # the unbounded ones
 _REST_BOUND = (
@@ -719,25 +704,14 @@ _RestEstimateRadiusPatchyField = Annotated[
         "Default: the server's WD_TS_ESTIMATE_RADIUS_PATCHY if set, else 20." + _REST_BOUND,
     ),
 ]
-_RestEstimateMinGainField = Annotated[
-    float,
-    Field(
-        gt=0,
-        description="Minimum relative gain in value pairs required to add another interpolation station, more "
-        "than 0 on the REST API and MCP. "
-        "Default: the server's WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS if set, else 0.1.",
-    ),
-]
-_RestEstimateExtraStationsField = Annotated[
-    int,
-    Field(
-        ge=0,
-        le=MAX_ADDITIONAL_STATIONS,
-        description="Number of additional nearby stations to consider for interpolation. At most "
-        f"{MAX_ADDITIONAL_STATIONS} on the REST API and MCP, which the Python API and the CLI do not hold to. "
-        "Default: the server's WD_TS_GEO_NUM_ADDITIONAL_STATIONS if set, else 3.",
-    ),
-]
+# the two parameters that said how many stations an estimate reads are gone (GH-5191). The REST API and MCP take them
+# until 1.0, so that a client that still sends them is answered, ignore them and say so (`deprecated-parameter`)
+_IGNORED = (
+    "Ignored, and removed in 1.0: how many stations an estimate reads follows from which of them have values and from "
+    "their positions and listed dates."
+)
+_IgnoredGainField = Annotated[float | None, Field(deprecated=True, exclude=True, description=_IGNORED)]
+_IgnoredCountField = Annotated[int | None, Field(deprecated=True, exclude=True, description=_IGNORED)]
 
 
 def _read_items(value: str | list | None) -> list[str] | None:
@@ -934,15 +908,30 @@ REMOVED_REQUEST_PARAMETERS: dict[str, str] = {
     ),
 }
 
+#: the parameters of the estimates that said how many stations to read, which the REST API and MCP ignore until 1.0
+IGNORED_ESTIMATE_PARAMETERS = ("min_gain_of_value_pairs", "num_additional_stations")
+#: those of them a call of an MCP tool gave, which its schema does not take, for the route the call reaches
+IGNORED_OF_TOOL: ContextVar[tuple[str, ...]] = ContextVar("wetterdienst_ignored_of_tool", default=())
+
+
+def ignored_parameters_message(names: Sequence[str]) -> str:
+    """Tell a caller that parameters are ignored, and why."""
+    verb = "is" if len(names) == 1 else "are"
+    return (
+        f"{' and '.join(names)} {verb} ignored and removed in 1.0: how many stations an estimate reads follows from "
+        "which of them have values and from their positions and listed dates."
+    )
+
+
 _NO_SQL_ON_A_SERVER = (
     "the REST API and the MCP tools no longer filter with SQL, which ran a caller's text in DuckDB on the server: "
 )
 _KEPT_ON_THE_COMMAND_LINE = "; the command line (`{option}`) and the library (`{function}`) keep it"
 
-#: `sql` and `sql_values`, removed from the routes of a server, by the route that took them (as `OLD_NAMES_OF_ROUTE`
-#: names it), each with what that route offers instead. A route that never took one answers as for any parameter it
-#: does not know. The command line keeps both: its request models (`CliStationsRequest` and the others) have the
-#: fields
+#: parameters removed from some routes, by the route that took them (as `OLD_NAMES_OF_ROUTE` names it), each with what
+#: that route offers instead or why it is gone. A route that never took one answers as for any parameter it does not
+#: know. `sql` and `sql_values` are removed from the routes of a server: the command line keeps both, its request models
+#: (`CliStationsRequest` and the others) having the fields
 REMOVED_ON_ROUTES: dict[str, dict[str, str]] = {
     "sql": {
         route: _NO_SQL_ON_A_SERVER
@@ -961,6 +950,11 @@ REMOVED_ON_ROUTES: dict[str, dict[str, str]] = {
             + _KEPT_ON_THE_COMMAND_LINE.format(option="--sql-values", function="filtered_by_sql")
             for route in ("interpolate", "summarize")
         },
+    },
+    # taken and ignored by the models of the REST API and MCP, which have them as fields, and refused by the others
+    **{
+        name: dict.fromkeys(("interpolate", "summarize"), REMOVED_ESTIMATE_OPTIONS_REASON)
+        for name in IGNORED_ESTIMATE_PARAMETERS
     },
 }
 
@@ -1950,8 +1944,6 @@ class InterpolationRequest(_RefusesRenamedParameters):
         return _load_json(v)
 
     estimate_nearby_radius: _EstimateNearbyRadiusField = 1.0
-    min_gain_of_value_pairs: _EstimateMinGainField = 0.10
-    num_additional_stations: _EstimateExtraStationsField = 3
     format: _FormatField = "json"
 
     with_metadata: _WithMetadataSettingsField = False
@@ -2053,8 +2045,6 @@ class SummaryRequest(_RefusesRenamedParameters):
             return v
         return _load_json(v)
 
-    min_gain_of_value_pairs: _EstimateMinGainField = 0.10
-    num_additional_stations: _EstimateExtraStationsField = 3
     format: _FormatField = "json"
 
     with_metadata: _WithMetadataSettingsField = False
@@ -2077,16 +2067,15 @@ class SummaryRequest(_RefusesRenamedParameters):
 class RestInterpolationRequest(InterpolationRequest):
     """The interpolation request of the REST API and MCP: the one of the library, with its work bounded.
 
-    The distances, `num_additional_stations` and `min_gain_of_value_pairs` of a caller who is not the host's own
-    user cannot ask for an unbounded amount of work (see `MAX_STATION_DISTANCE` and `MAX_ADDITIONAL_STATIONS`),
-    and the stations in reach are counted against the limit of the server (`ui.limits`).
+    The distances of a caller who is not the host's own user cannot ask for an unbounded amount of work (see
+    `MAX_STATION_DISTANCE`), and the stations in reach are counted against the limit of the server (`ui.limits`).
     """
 
     estimate_radius: _RestEstimateRadiusField = None
     estimate_radius_smooth: _RestEstimateRadiusSmoothField = None
     estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
-    min_gain_of_value_pairs: _RestEstimateMinGainField = 0.10
-    num_additional_stations: _RestEstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _IgnoredGainField = None
+    num_additional_stations: _IgnoredCountField = None
 
 
 class RestSummaryRequest(SummaryRequest):
@@ -2095,8 +2084,8 @@ class RestSummaryRequest(SummaryRequest):
     estimate_radius: _RestEstimateRadiusField = None
     estimate_radius_smooth: _RestEstimateRadiusSmoothField = None
     estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
-    min_gain_of_value_pairs: _RestEstimateMinGainField = 0.10
-    num_additional_stations: _RestEstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _IgnoredGainField = None
+    num_additional_stations: _IgnoredCountField = None
 
 
 class CliStationsRequest(StationsRequest):
@@ -2168,9 +2157,8 @@ class SettingsRequest(_RefusesRenamedParameters):
     estimate_radius_patchy: _RestEstimateRadiusPatchyField = None
     # interpolate
     estimate_nearby_radius: _EstimateNearbyRadiusField = 1.0
-    # interpolate and summarize
-    min_gain_of_value_pairs: _RestEstimateMinGainField = 0.10
-    num_additional_stations: _RestEstimateExtraStationsField = 3
+    min_gain_of_value_pairs: _IgnoredGainField = None
+    num_additional_stations: _IgnoredCountField = None
 
     @field_validator("unit_targets", "value_limits", "estimate_radius", mode="before")
     @classmethod

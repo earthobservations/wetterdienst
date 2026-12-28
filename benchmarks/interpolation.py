@@ -12,8 +12,8 @@ from zoneinfo import ZoneInfo
 
 import polars as pl
 import utm
-from scipy import interpolate
 
+from wetterdienst.core.natural_neighbour import natural_neighbour_weights
 from wetterdienst.io.charts import FONT, altair
 from wetterdienst.io.export import render_image
 from wetterdienst.provider.dwd.observation import (
@@ -109,10 +109,13 @@ def request_weather_data(
 
 def interpolate_data(latitude: float, longitude: float, data: Data) -> None:
     """Interpolate the weather data for a given location."""
-    # function for linear interpolation within a triangle
-    f = interpolate.LinearNDInterpolator(points=list(zip(data.utm_x, data.utm_y, strict=False)), values=data.values)
     x, y, _, _ = utm.from_latlon(latitude, longitude)
-    interpolated = f(x, y)
+    # natural neighbour (Sibson) weights of the stations around the point; `None` where they do not surround it
+    weights = natural_neighbour_weights(list(zip(data.utm_x, data.utm_y, strict=True)), (x, y))
+    if weights is None:
+        msg = "the stations do not surround the point"
+        raise ValueError(msg)
+    interpolated = sum(weight * data.values[index] for index, weight in weights.items())
     print(f"{interpolated=}")
 
     # append interpolated value to the list to visualize the points later on

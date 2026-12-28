@@ -53,7 +53,7 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 | [`extreme-flagged`](../warnings.md#extreme-flagged) | the extreme is a doubtful reading |
 | [`source-data-left-out`](../warnings.md#source-data-left-out) | an estimate lacks source data |
 | [`no-station-within-distance`](../warnings.md#no-station-within-distance) | no station near enough |
-| [`point-not-surrounded`](../warnings.md#point-not-surrounded) | no four stations surround the point |
+| [`point-not-surrounded`](../warnings.md#point-not-surrounded) | the stations do not surround the point |
 | [`parameter-not-estimated`](../warnings.md#parameter-not-estimated) | an estimate does not cover it |
 | [`elevation-unknown`](../warnings.md#elevation-unknown) | stations without elevation left out |
 | [`network-failed`](../warnings.md#network-failed) | `station-ids` could not read a network |

@@ -2,17 +2,20 @@
 import type { DayView, LiveRequest, LiveStation } from '~/utils/live-estimate'
 import * as L from 'leaflet'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { hullOf } from '~/utils/live-estimate'
 import { stationMarkSvg } from '~/utils/live-estimate-marks'
 import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
 
-// The map of the live example of the documentation (GH-5175): the point, the stations, and for an interpolation the triangle the value of the
-// chosen day comes from. A click picks a point. Leaflet's own keys (arrows, + and -) move the map, and "Use the centre of the map" picks the
+// The map of the live example of the documentation (GH-5175): the point, the stations, and for an interpolation the neighbours and weights the
+// value of the chosen day comes from. A click picks a point. Leaflet's own keys (arrows, + and -) move the map, and "Use the centre of the map" picks the
 // point for a keyboard. On a touch screen a drag scrolls the page and does not move the map, which is zoomed by its buttons.
 
 const props = defineProps<{
   request: LiveRequest
   stations: LiveStation[]
   view: DayView
+  /** No day has a value: the area the stations with a reading span is drawn, so that the point is seen to lie outside */
+  reach: boolean
 }>()
 
 const emit = defineEmits<{ pick: [latitude: number, longitude: number] }>()
@@ -34,21 +37,55 @@ function describe(slot: number): string {
   return `${row.station.name}: ${props.request.mode === 'interpolation' ? 'weight ' : ''}${row.role}`
 }
 
+/** The neighbours the value of the day is blended from, as a ring around the point, and a line to each as thick as its weight */
+function drawWeights(into: L.LayerGroup, byId: Map<string, LiveStation>) {
+  const color = isDark.value ? '#9dc3ff' : '#2358a8'
+  const { latitude, longitude } = props.request
+  const neighbours = (props.view.shares ?? [])
+    .flatMap((share) => {
+      const station = byId.get(share.id)
+      return station ? [{ station, weight: share.weight }] : []
+    })
+    // in turn around the point, so that the ring does not cross itself
+    .sort((a, b) => Math.atan2(a.station.latitude - latitude, a.station.longitude - longitude) - Math.atan2(b.station.latitude - latitude, b.station.longitude - longitude))
+  if (props.reach) {
+    const corners = hullOf(props.view.rows.filter(row => row.value !== null).map(row => row.station))
+    if (corners.length) {
+      L.polygon(corners.map(station => [station.latitude, station.longitude] as [number, number]), {
+        color,
+        weight: 1.5,
+        dashArray: '6 6',
+        fillOpacity: 0.08,
+        interactive: false,
+        className: 'live-estimate-reach',
+      }).addTo(into)
+    }
+  }
+  if (neighbours.length >= 3) {
+    L.polygon(neighbours.map(({ station }) => [station.latitude, station.longitude] as [number, number]), {
+      color,
+      weight: 1,
+      fillOpacity: 0.15,
+      interactive: false,
+      className: 'live-estimate-neighbours',
+    }).addTo(into)
+  }
+  for (const { station, weight } of neighbours) {
+    L.polyline([[latitude, longitude], [station.latitude, station.longitude]], {
+      color,
+      weight: 1 + 10 * weight,
+      interactive: false,
+      className: 'live-estimate-weight',
+    }).addTo(into)
+  }
+}
+
 function draw() {
   if (!map || !layer)
     return
   layer.clearLayers()
   const byId = new Map(props.stations.map(station => [station.id, station]))
-  const corners = (props.view.triangle?.corners ?? []).map(corner => byId.get(corner.id)!).filter(Boolean)
-  if (corners.length === 3) {
-    L.polygon(corners.map(station => [station.latitude, station.longitude] as [number, number]), {
-      color: isDark.value ? '#9dc3ff' : '#2358a8',
-      weight: 2,
-      fillOpacity: 0.15,
-      interactive: false,
-      className: 'live-estimate-triangle',
-    }).addTo(layer)
-  }
+  drawWeights(layer, byId)
   props.view.rows.forEach((row, slot) => {
     // a summary's taken station is the larger one; a station with no part in the value is hollow
     const size = props.request.mode === 'summary' && row.used ? 28 : 18
@@ -70,7 +107,8 @@ function draw() {
     keyboard: false,
     title: 'The point asked for',
     interactive: false,
-    zIndexOffset: 200,
+    // below the stations, so that the cross hides none of their marks
+    zIndexOffset: -1000,
   }).addTo(layer)
 }
 
@@ -81,7 +119,8 @@ function fit() {
   const bounds = L.latLngBounds([[props.request.latitude, props.request.longitude]])
   for (const station of props.stations)
     bounds.extend([station.latitude, station.longitude])
-  map.fitBounds(bounds, { padding: [30, 30], maxZoom: 11, animate: false })
+  // with no station to frame, far enough out to show where the point lies
+  map.fitBounds(bounds, { padding: [30, 30], maxZoom: props.stations.length ? 11 : 8, animate: false })
 }
 
 onMounted(() => {
@@ -132,6 +171,17 @@ defineExpose({
   height: 100%;
   width: 100%;
   z-index: 0;
+}
+/* a click sets the point, also while the map can be dragged; a station's mark takes no click */
+.live-estimate-map.leaflet-container,
+.live-estimate-map.leaflet-grab {
+  cursor: crosshair;
+}
+.leaflet-dragging .live-estimate-map.leaflet-grab {
+  cursor: grabbing;
+}
+.live-estimate-map .live-estimate-mark.leaflet-interactive {
+  cursor: default;
 }
 /* the tiles are calmed at night, as a page's picture is */
 .dark .live-estimate-map .leaflet-tile-pane {

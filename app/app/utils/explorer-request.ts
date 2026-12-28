@@ -100,9 +100,6 @@ export function explorerQuery(input: ExplorerQueryInput): Record<string, any> {
     if (Object.keys(perParameter).length > 0)
       query.estimate_radius = JSON.stringify(perParameter)
     Object.assign(query, estimateRadii(settings))
-    // Always send interpolation settings (backend has matching defaults)
-    query.min_gain_of_value_pairs = settings.minGainOfValuePairs
-    query.num_additional_stations = settings.numAdditionalStations
     return query
   }
   if (mode === 'summary') {
@@ -117,8 +114,6 @@ export function explorerQuery(input: ExplorerQueryInput): Record<string, any> {
     if (Object.keys(perParameter).length > 0)
       query.estimate_radius = JSON.stringify(perParameter)
     Object.assign(query, estimateRadii(settings))
-    query.min_gain_of_value_pairs = settings.minGainOfValuePairs
-    query.num_additional_stations = settings.numAdditionalStations
     return query
   }
   // a `min_coverage` of 0 where no station is to be skipped, so that a server's own does not apply. A cleared box of the share is the default the box starts with

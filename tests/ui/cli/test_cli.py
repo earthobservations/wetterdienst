@@ -1033,8 +1033,6 @@ def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environmen
         "WD_TS_ESTIMATE_RADIUS_SMOOTH": "60",
         "WD_TS_ESTIMATE_RADIUS_PATCHY": "15",
         "WD_TS_ESTIMATE_NEARBY_RADIUS": "0",
-        "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS": "0.5",
-        "WD_TS_GEO_NUM_ADDITIONAL_STATIONS": "5",
     }
     options = _settings_of(monkeypatch, [command, *_POINT_ARGS], env)
     assert options.humanize is False
@@ -1042,8 +1040,6 @@ def test_cli_estimate_leaves_a_setting_no_option_was_given_for_to_the_environmen
     assert options.estimate_radius_smooth == 60
     assert options.estimate_radius_patchy == 15
     assert options.estimate_nearby_radius == 0
-    assert options.geo_min_gain_of_value_pairs == 0.5
-    assert options.geo_num_additional_stations == 5
     options = _settings_of(
         monkeypatch,
         [
@@ -1791,6 +1787,8 @@ def test_cli_usage_error_never_suggests_an_option_it_refuses(name: str) -> None:
         result = CliRunner().invoke(cli, [name, option])
         assert result.exit_code == 2, f"{name} {option}: {result.output}"
         error = result.output.split("Error:", 1)[1]
+        if option in refused and f"{option} was removed: " in error:
+            continue
         if option in refused:
             # renamed, or a name that was never an option and has what to use instead (`--limit`, GH-4411)
             match = re.search(rf"{re.escape(option)} was renamed to (--[a-z-]+)\.", error) or re.search(
@@ -1851,3 +1849,16 @@ def test_the_moved_commands_are_top_level_commands_and_about_is_none() -> None:
 
     help_text = CliRunner().invoke(cli, ["--help"]).output
     assert "about" not in help_text.split("Commands:", 1)[1]
+
+
+@pytest.mark.parametrize("command", ["interpolate", "summarize"])
+@pytest.mark.parametrize("option", ["--min-gain-of-value-pairs=0.2", "--num-additional-stations=5"])
+def test_cli_refuses_an_estimate_option_that_is_gone_with_the_reason(command: str, option: str) -> None:
+    """Refused in one sentence that says why (GH-5191)."""
+    result = CliRunner().invoke(cli, [command, option])
+
+    assert result.exit_code == 2
+    assert (
+        f"{option.split('=', maxsplit=1)[0]} was removed: how many stations an estimate reads follows from"
+        in result.output
+    )

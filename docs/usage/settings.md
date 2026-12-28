@@ -202,8 +202,7 @@ Options(value_limits={"temperature_air_mean_2m": (-30, 45)})
 These apply to `interpolate` and `summarize` only, see [Interpolation & Summary](interpolation.md). Distances are in km.
 
 The names are the same in Python, on the REST API and, written with dashes, on the command line
-(`--estimate-nearby-radius`). `geo_num_additional_stations` and `geo_min_gain_of_value_pairs` are written without
-`geo_` there (`--num-additional-stations`).
+(`--estimate-nearby-radius`).
 
 - **`estimate_radius_smooth`** · `WD_TS_ESTIMATE_RADIUS_SMOOTH` · default `40.0`
 
@@ -224,14 +223,6 @@ The names are the same in Python, on the REST API and, written with dashes, on t
 - **`estimate_nearby_radius`** · `WD_TS_ESTIMATE_NEARBY_RADIUS` · default `1.0`
 
   A station this near is taken as it is (`interpolate` only).
-
-- **`geo_num_additional_stations`** · `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` · default `3`
-
-  Stations still read after one adds too little. For a summary, only while a value is missing.
-
-- **`geo_min_gain_of_value_pairs`** · `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS` · default `0.1`
-
-  The share of new timestamps below which a station adds too little.
 
 On the command line and the REST API, the options of the first three groups belong to `values`. `interpolate` and
 `summarize` take only `humanize`, `convert_units` and `unit_targets` of them, and `stations` only

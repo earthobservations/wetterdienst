@@ -30,7 +30,6 @@ from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-pytest.importorskip("shapely")
 pytest.importorskip("utm")
 
 UTC = ZoneInfo("UTC")

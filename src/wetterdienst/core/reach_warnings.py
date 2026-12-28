@@ -35,7 +35,7 @@ from wetterdienst.util.response_warnings import (
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Callable, Collection
+    from collections.abc import Collection
 
     from wetterdienst.core.util import StationsInReach
     from wetterdienst.model.request import TimeseriesRequest
@@ -273,58 +273,74 @@ def _no_station_text(
 
 
 class SurroundedParameter(NamedTuple):
-    """What an `interpolate` took for a parameter that came back null, for `warn_point_not_surrounded`."""
+    """A parameter an `interpolate` answers null at every timestamp, for `warn_point_not_surrounded`."""
 
     resolution: str
     dataset: str
     name: str
-    #: the stations that gave a value to the parameter
-    station_ids: list[str]
-    #: their distances from the point, in km
-    distances: list[float]
+    #: the stations in reach that the station list holds for the parameter
+    listed: int
+    #: distance of the nearest of them, in km
+    nearest: float
+    #: whether they surround the point, going by the list: where they do, those that may have a value do not
+    listed_surround: bool
+    #: whether any of them gave a value
+    gave_values: bool
+    #: whether, at some timestamp, more were listed than the most that are weighed, the nearest
+    capped: bool
+    #: whether a station farther out than those listed would be weighed at no timestamp
+    full: bool
+    #: the stations listed within the distance that `listed` does not count, left out for having no elevation
+    without_elevation: int
 
 
-def warn_point_not_surrounded(
-    options: Options,
-    unanswered: Collection[SurroundedParameter],
-    surrounds: Callable[[list[str]], bool],
-) -> None:
-    """Tell, for each parameter an interpolation answers null at every timestamp, that its stations do not surround it.
+def warn_point_not_surrounded(options: Options, unanswered: Collection[SurroundedParameter]) -> None:
+    """Tell, for each parameter an interpolation answers null at every timestamp, that no stations surround the point.
 
-    `unanswered` are the parameters that took stations and came back with no value at all; `surrounds` says whether
-    four of the stations given surround the point, which then leaves the nulls to the gaps of the stations (a
-    timestamp wants all four to have a reading), which this does not tell. Parameters of a dataset with the same
-    stations and distance are one warning.
+    Parameters of a dataset with the same stations and distance are one warning.
     """
-    groups: dict[tuple[str, str, float, DistanceOption, int, float], list[str]] = {}
+    groups: dict[tuple[SurroundedParameter, float, DistanceOption], list[str]] = {}
     for parameter in unanswered:
-        if surrounds(parameter.station_ids):
-            continue
         key = (
-            parameter.resolution,
-            parameter.dataset,
+            parameter._replace(name=""),
             options.estimate_radius_for(parameter.name, parameter.resolution),
             distance_option(options, parameter.name, parameter.resolution),
-            len(parameter.distances),
-            min(parameter.distances),
         )
         groups.setdefault(key, []).append(parameter.name)
-    for (resolution, dataset, radius, option, count, nearest), names in groups.items():
-        taken = (
-            f"{count} stations within {radius:g} km gave a value"
-            if count > 1
-            else f"One station within {radius:g} km gave a value"
+    for (of_key, radius, option), names in groups.items():
+        resolution, dataset, listed, nearest = of_key.resolution, of_key.dataset, of_key.listed, of_key.nearest
+        # under a quota the judgement is of the nearest listed at each time, not of all that are counted here
+        among = "the nearest of " if of_key.capped else ""
+        stations = (
+            f"{among}the {listed} stations listed within {radius:g} km (the nearest {_km(nearest)} km away)"
+            if listed > 1
+            else f"the one station listed within {radius:g} km ({_km(nearest)} km away)"
         )
-        needs = (
-            "an interpolation needs four that surround the point"
-            if count < 4
-            else "no four of them surround the point, which an interpolation needs"
+        if not of_key.listed_surround:
+            why = f"{stations} {'do' if listed > 1 else 'does'} not surround the point at any time"
+        elif of_key.gave_values:
+            why = f"those of {stations} that gave a value do not surround the point"
+        else:
+            why = f"without those that gave no value, {stations} do not surround the point at any time"
+        notes = ""
+        if of_key.capped:
+            notes += " Of the stations listed at a time, only the nearest are weighed."
+        if (left_out := of_key.without_elevation) > 0:
+            notes += (
+                f" {left_out} more within that distance {'is' if left_out == 1 else 'are'} left out, having no "
+                "elevation to set against the one asked about."
+            )
+        # a wider distance adds stations farther out, which are not weighed where the nearest already fill the number
+        wider = (
+            "`summarize` takes"
+            if of_key.full
+            else f"A wider distance ({option.name()}) may reach stations that do; `summarize` takes"
         )
         warn_response(
             log,
             POINT_NOT_SURROUNDED,
-            f"No value could be interpolated for {', '.join(names)} of {resolution}/{dataset}: {taken} "
-            f"(the nearest {_km(nearest)} km away), and {needs}. A wider distance ({option.name()}) "
-            "may reach stations that do; `summarize` takes the nearest station's value, with none around the point.",
+            f"No value could be interpolated for {', '.join(names)} of {resolution}/{dataset}: {why}, and an "
+            f"interpolation needs three that do.{notes} {wider} the nearest station's value, with none around "
+            "the point.",
             parameter=_parameter_of(resolution, dataset, names),
         )

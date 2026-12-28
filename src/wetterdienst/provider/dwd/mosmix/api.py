@@ -206,8 +206,11 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
         """Walk the stations, looking up each run anew: a later walk of these values may find a newer one."""
-        self.kml.forget_runs()
+        self._begin_or_end_walk()
         yield from super()._walk(selection, statistics)
+
+    def _forget_walk_state(self) -> None:
+        self.kml.forget_runs()
 
     def _run_of_all_stations(self, url: str, date: dt.datetime | DwdForecastDate, *, seasonal: bool = False) -> str:
         """Look up the run of a file that holds every station, once per walk (`KMLReader.run_of`)."""

@@ -79,8 +79,8 @@ otherwise:
 
 <!-- /tabs -->
 
-The answer to the REST call, shortened to the value and to a part of `metadata`. It names four stations, 13 km away on
-average, of which three are blended:
+The answer to the REST call, shortened to the value and to a part of `metadata`. Four stations gave it, 13 km away on
+average:
 
 ```json
 {
@@ -95,7 +95,7 @@ average, of which three are blended:
       "dataset": "climate_summary",
       "parameter": "temperature_air_mean_2m",
       "timestamp": "2022-01-02T00:00:00.000000+00:00",
-      "value": 8.0461,
+      "value": 8.0344,
       "distance_mean": 13.37,
       "taken_station_ids": ["02480", "04411", "07341", "00917"]
     }
@@ -107,8 +107,9 @@ average, of which three are blended:
 
 ## How it estimates
 
-`interpolate` picks four stations that surround the point and blends the three whose triangle the point lies in. A
-station nearer than 1 km that has a reading answers alone. How far a station may be depends on the quantity:
+The value is blended from the stations that surround the point, weighted by
+[natural neighbour](../interpolation/method.md#which-stations-are-used). A station nearer than 1 km that has a reading
+answers alone. How far a station may be depends on the quantity:
 
 | Quantity | Stations up to |
 | --- | --- |
@@ -292,14 +293,13 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
   A station nearer than this many km answers alone, with its reading (brought to the `elevation`, if one is given). Example: `estimate_nearby_radius=0`
 
-- **`min_gain_of_value_pairs`** · number, above 0 · default `0.1`
+- **`min_gain_of_value_pairs`** · number · optional
 
-  Past four stations, the share of further times with four readings that a station has to add to be read as a matter
-  of course. Example: `min_gain_of_value_pairs=0.2`
+  Deprecated: ignored with a `deprecated-parameter` warning, and removed in 1.0. Leave it out. Example: `min_gain_of_value_pairs=0.2`
 
-- **`num_additional_stations`** · whole number, 0 to 20 · default `3`
+- **`num_additional_stations`** · whole number · optional
 
-  How many stations that add less than that are read all the same; more while none surround the point. Example: `num_additional_stations=5`
+  Deprecated: ignored with a `deprecated-parameter` warning, and removed in 1.0. Leave it out. Example: `num_additional_stations=5`
 
 <!-- /parameters -->
 
@@ -309,7 +309,7 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 
 | Part | When | What it holds |
 | --- | --- | --- |
-| `values` | always | one entry per parameter and timestamp: `value`, `distance_mean` (km) and `taken_station_ids`, the four stations picked for it (three are blended) or the one nearby |
+| `values` | always | one entry per parameter and timestamp: `value`, `distance_mean` (km) and `taken_station_ids`, the stations it was made from |
 | `metadata` | always | [source, licence, credit line, your request, counts and warnings](answers.md) |
 | `stations` | `with_stations=true` | the stations used, once per dataset, with `distance` (km) and `elevation_difference` (m, null where the point has no elevation) from the point |
 | `settings` | `with_metadata=true` | the settings the answer was got with |
@@ -317,8 +317,9 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
 - `station_id` of a value is made up from the point, so it names no station. Entries have no `quality_flags`: a reading
   that a [quality check](../../data/plausibility.md) rejects or flags is not used.
 - `metadata.request` has the `elevation` used (null for none) and `elevation_corrected`, the parameters brought to it.
-- A `value` can be null: no four stations with a reading surround the point. A warning says so where the stations
-  found do not surround it at all.
+- A `value` can be null: the stations with a reading then do not surround the point. A warning says so where a
+  parameter has no value at any time and the stations that have a value at some time, taken together, do not surround
+  the point either.
 - A parameter that is not interpolated has no rows, and the warning
   `parameter-not-estimated` names it. An empty `values` is a 200, not an error.
 - `format=geojson` is a [FeatureCollection](answers.md#geojson) with one feature for the point.

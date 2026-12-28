@@ -1759,7 +1759,7 @@ def _environment_variables() -> set[str]:
 # written on purpose by a page that shows a variable `Settings` ignores
 _MISSPELT_ON_PURPOSE = {"WD_CACHE_DIABLE"}
 # a setting that was removed, which a page names to say so (`removed_settings` in `settings.py`)
-_REMOVED = {"WD_RESTAPI_SQL"}
+_REMOVED = {"WD_RESTAPI_SQL", "WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS", "WD_TS_GEO_NUM_ADDITIONAL_STATIONS"}
 # read by the build of the pages (`app/modules/docs`) and the run that records the outputs of their cells
 # (`tests/test_docs_samples.py`), not by the library (GH-3419)
 _DOCS_BUILD = {"WD_DOCS_DIR", "WD_DOCS_GENERATED", "WD_DOCS_OUTPUTS", "WD_DOCS_RECORD", "WD_DOCS_STRICT"}

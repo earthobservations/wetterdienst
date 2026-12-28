@@ -3,18 +3,20 @@ import {
   dayView,
   estimateRequest,
   firstDayOf,
+  hullOf,
   liveData,
   liveExplorerAddress,
   readForm,
   readingPoints,
+  sharesOf,
   toUtm,
-  triangleOf,
   utmZone,
   valuesRequest,
+  weightText,
 } from '../../app/utils/live-estimate'
 import { colorOf, pathOf } from '../../app/utils/live-estimate-marks'
 
-// The live example of interpolation and summary (GH-5175): what it asks, and the triangle it works out from the stations' positions, which is
+// The live example of interpolation and summary (GH-5175): what it asks, and the weights it works out from the stations' positions, which is
 // held to the backend's projection (`utm.from_latlon`) and to the values the backend answered (`live-estimate-example.test.ts`).
 
 describe('utm', () => {
@@ -37,27 +39,30 @@ describe('utm', () => {
 const at = (id: string, latitude: number, longitude: number) => ({ id, latitude, longitude })
 const POINT = { latitude: 50, longitude: 9 }
 
-describe('triangleOf', () => {
-  it('takes the Delaunay triangle the point lies in, with shares that sum to 1', () => {
-    const found = triangleOf(POINT, [at('a', 50.1, 9), at('b', 49.95, 9.1), at('c', 49.95, 8.9), at('far', 50.3, 9.5)])!
-    expect(found.corners.map(c => c.id).sort()).toEqual(['a', 'b', 'c'])
-    expect(found.others).toEqual(['far'])
-    expect(found.corners.reduce((sum, c) => sum + c.weight, 0)).toBeCloseTo(1, 9)
+describe('sharesOf', () => {
+  const weights = (stations: ReturnType<typeof at>[], point = POINT) => Object.fromEntries(sharesOf(point, stations)!.map(s => [s.id, s.weight]))
+
+  // the same positions and weights as `natural_neighbour_weights` of the backend gives (`tests/core/test_natural_neighbour.py` holds that one)
+  it('gives the weights of the backend', () => {
+    const found = weights([at('a', 50.1, 9), at('b', 49.95, 9.1), at('c', 49.95, 8.9), at('d', 50.05, 9.15)])
+    for (const [id, weight] of Object.entries({ a: 0.28546875, b: 0.26806864, c: 0.37501619, d: 0.07144642 }))
+      expect(found[id]).toBeCloseTo(weight, 6)
+    expect(Object.values(found).reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 9)
   })
 
-  it('takes the inner triangle where one station lies inside the other three', () => {
-    const found = triangleOf(POINT, [at('a', 50.3, 9), at('b', 49.8, 9.4), at('c', 49.8, 8.6), at('in', 50.02, 9.02)])!
-    expect(found.corners.map(c => c.id)).toContain('in')
+  it('splits evenly among stations on a circle around the point', () => {
+    const found = weights([at('n', 50.1, 9), at('s', 49.9, 9), at('e', 50, 9.1553), at('w', 50, 8.8447)])
+    for (const weight of Object.values(found))
+      expect(weight).toBeCloseTo(0.25, 2)
   })
 
-  it('claims nothing for stations nearly on one circle, where either diagonal is as good', () => {
-    // a rectangle about the point
-    expect(triangleOf(POINT, [at('a', 50.1, 8.85), at('b', 50.1, 9.15), at('c', 49.9, 9.15), at('d', 49.9, 8.85)])).toBeNull()
+  it('gives a station that answers alone the whole weight', () => {
+    expect(weights([at('a', 50.001, 9)])).toEqual({ a: 1 })
   })
 
-  it('claims nothing for other than four stations, or a point on no triangle', () => {
-    expect(triangleOf(POINT, [at('a', 50.1, 9), at('b', 49.9, 9.1), at('c', 49.9, 8.9)])).toBeNull()
-    expect(triangleOf({ latitude: 52, longitude: 9 }, [at('a', 50.1, 9), at('b', 49.95, 9.1), at('c', 49.95, 8.9), at('d', 50.3, 9.5)])).toBeNull()
+  it('claims nothing where the stations do not surround the point', () => {
+    expect(sharesOf({ latitude: 52, longitude: 9 }, [at('a', 50.1, 9), at('b', 49.95, 9.1), at('c', 49.95, 8.9)])).toBeNull()
+    expect(sharesOf(POINT, [])).toBeNull()
   })
 })
 
@@ -178,5 +183,24 @@ describe('readingPoints', () => {
   it('marks the readings that no line would show', () => {
     expect(readingPoints([3])).toEqual([{ value: 3, symbolSize: 7 }])
     expect(readingPoints([1, 2, null, 3, null, 4])).toEqual([1, 2, null, { value: 3, symbolSize: 7 }, null, { value: 4, symbolSize: 7 }])
+  })
+})
+
+describe('a weight', () => {
+  it('of a named station is not written as 0 %', () => {
+    expect([weightText(0.254), weightText(0.004), weightText(0)]).toEqual(['25 %', '<\u00A01\u00A0%', '0 %'])
+  })
+})
+
+describe('the area stations span (GH-5191)', () => {
+  const at = (latitude: number, longitude: number) => ({ latitude, longitude })
+
+  it('has the outer ones as corners, in turn', () => {
+    expect(hullOf([at(0, 0), at(1, 1), at(0, 2), at(2, 2), at(2, 0)])).toEqual([at(0, 0), at(0, 2), at(2, 2), at(2, 0)])
+  })
+
+  it('is none for two stations or stations on a line', () => {
+    expect(hullOf([at(0, 0), at(1, 1)])).toEqual([])
+    expect(hullOf([at(0, 0), at(1, 1), at(2, 2)])).toEqual([])
   })
 })

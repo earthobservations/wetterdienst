@@ -90,8 +90,8 @@ failed request, by up to twice the client timeout.
 What is limited: the fetch-ahead's own connections, to `fetch_ahead` for a read and to 8 per host for all the reads of a
 process (`HOST_CONNECTIONS` in `model/fetch_ahead.py`). What is not: the connections of the station in hand (the
 provider's own download, which may fetch its files side by side) and those of other reads. It is off where nothing is
-cached (`cache_disable`), for one station, for a provider that does not implement the hook, and for `interpolate` and
-`summarize` (`TimeseriesValues._fetch_ahead_allowed`), which stop where the data says. `dwd/observation`,
+cached (`cache_disable`), for one station, for a provider that does not implement the hook, and for `summarize`
+(`TimeseriesValues._fetch_ahead_allowed`), which stops where the data says. `dwd/observation`,
 `dwd/derived`, `chmi`, `hungaromet/observation`, `imgw/meteorology` and `smhi/observation` implement it; `dwd/phenology`, `dwd/road` and `meteofrance` read files of
 the whole network or of a department, which the first station downloads and the others find in the cache.
 
@@ -392,7 +392,7 @@ document and the command line keep the full text.
 
 **Interpolation and summary** (`wetterdienst/core/`) are computed from a request, not by a provider.
 `TimeseriesRequest.interpolate()` and `summarize()` import `core/interpolate.py` and `core/summarize.py` on demand
-(`interpolate()` through `import_optional`, because it needs the `interpolation` extra: scipy, shapely, utm;
+(`interpolate()` through `import_optional`, because it needs the `interpolation` extra: utm;
 `summarize()` needs no extra), rank the stations around the point with
 `filter_by_distance`, read their values through the request's own values class (as a long, humanized copy of the request,
 `_for_estimating`, whatever the caller's options are) and compute one series for the point: `get_interpolated_df`
@@ -407,9 +407,9 @@ Why the radius of precipitation follows the resolution (`Options.estimate_radius
 that differs much in space does so less the longer it is accumulated. Gauge studies put the correlation length of
 precipitation at roughly 8 km over ten minutes, 27 km over three hours and 33 to 94 km over a day, the upper end for
 the stratiform rain of north-western Europe. The factor stops at 2.0 rather than following that up: past a day terrain
-binds, not correlation (`apply_interpolation` works on UTM x/y and never reads station heights), so precipitation
-reaches no farther than temperature. It stops short at the fine end because an interpolation needs four surrounding
-stations, and even DWD rarely has four rain gauges within 8 km of a point. The factors multiply whatever
+binds, not correlation (the weights are of the positions in UTM x/y alone), so precipitation
+reaches no farther than temperature. It stops short at the fine end because an interpolation needs three stations around
+the point, which 8 km seldom hold even in the DWD network. The factors multiply whatever
 `estimate_radius_patchy` is set to, with nothing clipping the product.
 
 **Export** (`wetterdienst/io/export.py`) is `ExportMixin`, shared by the stations and values results. It renders to a

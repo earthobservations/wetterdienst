@@ -312,11 +312,11 @@ def apply_station_values_per_parameter(
         if reduced is None:  # pragma: no cover - the check above turns such a station away already
             continue
         result_series_param = reduced.rename(station["station_id"])
-        contributed |= _take_station_values(param_data, result_series_param, options)
+        contributed |= _take_station_values(param_data, result_series_param)
     return contributed
 
 
-def _take_station_values(param_data: _ParameterData, series: pl.Series, options: Options) -> bool:
+def _take_station_values(param_data: _ParameterData, series: pl.Series) -> bool:
     """Take a station's readings as a column of the parameter, and say whether they were.
 
     `finished` is the rule that stood alone before GH-5169 and still says how far the walk reads while a value is
@@ -325,13 +325,7 @@ def _take_station_values(param_data: _ParameterData, series: pl.Series, options:
     columns = param_data.values.drop("timestamp")
     missing = columns.select(pl.all_horizontal(pl.all().is_null())).to_series() if columns.width else None
     fills = bool((series.is_not_null() if missing is None else missing & series.is_not_null()).any())
-    if not param_data.finished and extract_station_values(
-        param_data,
-        series,
-        min_gain_of_value_pairs=options.geo_min_gain_of_value_pairs,
-        num_additional_stations=options.geo_num_additional_stations,
-        valid_station_groups_exists=True,
-    ):
+    if not param_data.finished and extract_station_values(param_data, series):
         return True
     if fills:
         param_data.values = param_data.values.with_columns(series)

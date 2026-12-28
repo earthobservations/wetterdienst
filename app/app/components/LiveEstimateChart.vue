@@ -8,7 +8,7 @@ import { loadEcharts } from '~/utils/echarts-loader'
 import { dayText, PARAMETER_LABELS, readingPoints, valueText } from '~/utils/live-estimate'
 import { colorOf, pathOf } from '~/utils/live-estimate-marks'
 
-// The chart of the live example of the documentation (GH-5175): for an interpolation the estimate against the four stations' readings; for a
+// The chart of the live example of the documentation (GH-5175): for an interpolation the estimate against the stations' readings; for a
 // summary the value of each day marked as the station it was taken from. A click picks the day, which the range input below picks for a keyboard.
 
 const props = defineProps<{

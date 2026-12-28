@@ -277,12 +277,6 @@ ESTIMATE_CASES = {
         ("interpolate", "summarize"),
     ),
     "estimate_nearby_radius": ({"estimate_nearby_radius": 4.05}, {}, ("interpolate",)),
-    "geo_min_gain_of_value_pairs": (
-        {"geo_min_gain_of_value_pairs": 0.9, "geo_num_additional_stations": 1},
-        {"geo_num_additional_stations": 1},
-        ("interpolate",),
-    ),
-    "geo_num_additional_stations": ({"geo_num_additional_stations": 0}, {}, ("interpolate",)),
 }
 
 
@@ -294,7 +288,7 @@ def test_estimates_through_a_dict_and_through_options_are_the_same_frame(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Interpolating and summarizing give the same answer through a dict of options and through options."""
-    pytest.importorskip("shapely")
+    pytest.importorskip("utm")
     changes, baseline, changed_in = ESTIMATE_CASES[name]
     through_options, asked_options = _estimate(monkeypatch, method, options=Options(**changes))
     through_a_dict, asked_dict = _estimate(monkeypatch, method, options=changes)
@@ -358,8 +352,6 @@ CARRIED = {
     "estimate_radius": {"temperature_air_mean_2m": 60.0},
     "estimate_radius_factors": {"daily": 3.0},
     "estimate_nearby_radius": 2.0,
-    "geo_min_gain_of_value_pairs": 0.5,
-    "geo_num_additional_stations": 5,
     "station_end_tolerance_days": 7,
     "plausibility": {
         "range": "soft",

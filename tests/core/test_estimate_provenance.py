@@ -40,7 +40,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-pytest.importorskip("shapely")
 pytest.importorskip("utm")
 
 UTC = ZoneInfo("UTC")
@@ -209,7 +208,7 @@ def test_interpolate_lists_each_station_once_with_its_distance(stubbed: pl.DataF
 def test_a_nearby_station_reads_as_the_one_station_a_row_was_made_from(stubbed: pl.DataFrame) -> None:  # noqa: ARG001
     """A station within `estimate_nearby_radius` answers alone: its row has the one id and its distance.
 
-    An interpolation needs four, so one id is how a row made from a nearby station reads. Where the station has no
+    An interpolation needs three, so one id is how a row made from a nearby station reads. Where the station has no
     reading the row is made from the stations around the point, whatever its distance.
     """
     options = {"estimate_nearby_radius": 1.0}
@@ -222,12 +221,14 @@ def test_a_nearby_station_reads_as_the_one_station_a_row_was_made_from(stubbed: 
         row = rows.row(index, named=True)
         assert row["taken_station_ids"] == ["00001"]
         assert row["distance_mean"] == stations["00001"]["distance"]
-    assert {len(ids) for ids in rows.filter(pl.col("value").is_not_null()).get_column("taken_station_ids")} == {1, 4}
+    sizes = {len(ids) for ids in rows.filter(pl.col("value").is_not_null()).get_column("taken_station_ids")}
+    assert min(sizes) == 1
+    assert all(size >= 3 for size in sizes - {1})
 
-    # not asked for, every row with a value is a blend of four stations, 00001 among them where it is the nearest
+    # not asked for, every row with a value is a blend of three stations or more
     blended = _request(estimate_nearby_radius=None).interpolate((LATITUDE, LONGITUDE), elevation=ELEVATION)
     sizes = {len(ids) for ids in blended.df.filter(pl.col("value").is_not_null()).get_column("taken_station_ids")}
-    assert sizes == {4}
+    assert min(sizes) >= 3
 
 
 def test_the_elevation_correction_can_be_read_from_the_answer(stubbed: pl.DataFrame) -> None:  # noqa: ARG001
@@ -272,13 +273,13 @@ def test_a_summary_needs_no_interpolation_extra(
     stubbed: pl.DataFrame,  # noqa: ARG001
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A summary answers without scipy, shapely and utm, which interpolation alone needs (GH-5069)."""
+    """A summary answers without utm, which interpolation alone needs (GH-5069)."""
     for name in ("interpolate", "summarize"):
         # an import anew also sets the module as the package's attribute, which is put back with it
         module = importlib.import_module(f"wetterdienst.core.{name}")
         monkeypatch.setattr(wetterdienst.core, name, module)
         monkeypatch.delitem(sys.modules, f"wetterdienst.core.{name}")
-    extra = ("scipy", "shapely", "utm")
+    extra = ("utm",)
     for name in [name for name in sys.modules if name.split(".")[0] in extra] + list(extra):
         monkeypatch.setitem(sys.modules, name, None)
 
@@ -289,7 +290,7 @@ def test_a_summary_needs_no_interpolation_extra(
 
 @pytest.mark.parametrize("method", ["interpolate", "summarize"])
 def test_no_station_at_all_names_no_station(monkeypatch: pytest.MonkeyPatch, method: str) -> None:
-    """Where no station has a reading the answer has no rows and no stations, and the stations hold the columns."""
+    """Where no station has a reading the answer has no value and no stations, and the stations hold the columns."""
     stations = _stations_frame()
 
     def _all(self: DwdObservationRequest) -> StationsResult:
@@ -302,7 +303,9 @@ def test_no_station_at_all_names_no_station(monkeypatch: pytest.MonkeyPatch, met
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     result = getattr(_request(), method)((LATITUDE, LONGITUDE), elevation=ELEVATION)
 
-    assert result.df.is_empty()
+    # an interpolation has a null row for each timestamp, as the list holds stations for it
+    assert result.df.is_empty() == (method == "summarize")
+    assert result.df.get_column("value").drop_nulls().is_empty()
     assert json.loads(result.to_json(with_stations=True))["stations"] == []
     assert {"distance", "elevation_difference"} <= set(result.df_stations.columns)
     assert result.df_stations.schema["distance"] == pl.Float64

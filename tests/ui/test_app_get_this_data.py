@@ -65,8 +65,6 @@ OPTION_OF_KEY = {
     "estimate_radius_smooth": "estimate_radius_smooth",
     "estimate_radius_patchy": "estimate_radius_patchy",
     "estimate_nearby_radius": "estimate_nearby_radius",
-    "min_gain_of_value_pairs": "geo_min_gain_of_value_pairs",
-    "num_additional_stations": "geo_num_additional_stations",
 }
 
 

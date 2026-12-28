@@ -62,6 +62,13 @@ RENAMED_OPTION_PARAMETERS: dict[str, dict[str, str]] = {
 ROUTES_WITH_COVERAGE = ("values", "settings")
 
 
+def _is_zero(value: object) -> bool:
+    try:
+        return float(str(value)) == 0
+    except ValueError:
+        return False
+
+
 def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], str], off: str = "leave it out") -> str:
     """Say what to write instead of `skip_empty` and `skip_threshold`, with the caller's own values.
 
@@ -73,7 +80,7 @@ def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], st
     threshold = given.get("skip_threshold")
     names = " and ".join(name for name in COVERAGE_OPTIONS if name in given)
     verb = "were" if " and " in names else "was"
-    if "skip_empty" not in given and str(threshold).strip().lower() in {"none", ""}:
+    if "skip_empty" not in given and (str(threshold).strip().lower() in {"none", ""} or _is_zero(threshold)):
         return f"{names} {verb} replaced by min_coverage: {off}"
     if "skip_empty" not in given:
         return (

@@ -203,15 +203,15 @@ describe('the Python of the case', () => {
 
   it('has every option of an estimate that the reader changed, and none that is the library\'s own', () => {
     const interpolate = python('explorer-interpolate-all-changed')
-    for (const line of ['estimate_nearby_radius=2', 'estimate_radius={"precipitation_amount": 12}', 'estimate_radius_smooth=55', 'estimate_radius_patchy=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
+    for (const line of ['estimate_nearby_radius=2', 'estimate_radius={"precipitation_amount": 12}', 'estimate_radius_smooth=55', 'estimate_radius_patchy=25'])
       expect(interpolate).toContain(line)
     const summarize = python('explorer-summarize-all-changed')
-    for (const line of ['estimate_radius={"precipitation_amount": 12}', 'estimate_radius_smooth=55', 'estimate_radius_patchy=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
+    for (const line of ['estimate_radius={"precipitation_amount": 12}', 'estimate_radius_smooth=55', 'estimate_radius_patchy=25'])
       expect(summarize).toContain(line)
     expect(summarize).not.toContain('estimate_nearby_radius')
     // the command names the same, by its flags
     const command = cliOf(CASES.find(entry => entry.name === 'explorer-summarize-all-changed')!.request)
-    for (const flag of ['--estimate-radius=', '--estimate-radius-smooth=55', '--estimate-radius-patchy=25', '--min-gain-of-value-pairs=0.2', '--num-additional-stations=5'])
+    for (const flag of ['--estimate-radius=', '--estimate-radius-smooth=55', '--estimate-radius-patchy=25'])
       expect(command).toContain(flag)
     // a plain estimate has none of them
     expect(python('explorer-summarize')).not.toContain('Options')

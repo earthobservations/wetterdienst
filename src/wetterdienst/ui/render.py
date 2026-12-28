@@ -173,8 +173,6 @@ _STATION_DISTANCE_PATCHY_DESCRIPTION = (
 class _GeoSettings(_AppliedSettings):
     """The settings `/api/interpolate` and `/api/summarize` share."""
 
-    min_gain_of_value_pairs: _Unbounded = Field(validation_alias="geo_min_gain_of_value_pairs")
-    num_additional_stations: int = Field(validation_alias="geo_num_additional_stations")
     # set by the server alone, as are the skipping of sparse stations and the dropping of nulls
     # here: neither request has a field for them, and the stations' values are read with them
     estimate_radius_factors: dict[str, _Unbounded] = Field(

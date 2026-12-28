@@ -766,8 +766,6 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     }
     const geo = {
       ...common,
-      min_gain_of_value_pairs: 0.2,
-      num_additional_stations: 5,
       estimate_radius_factors: { hourly: 1, daily: 2 },
     }
     return {
@@ -799,8 +797,6 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     stationDistanceHomogeneous: 40,
     stationDistanceHeterogeneous: 20,
     useStationDistancePerParameter: {},
-    minGainOfValuePairs: 0.1,
-    numAdditionalStations: 3,
   }
 
   // the server's settings, by the explorer's names
@@ -814,8 +810,6 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     useNearbyStationDistance: 2.5,
     stationDistanceHomogeneous: 60,
     stationDistanceHeterogeneous: 30,
-    minGainOfValuePairs: 0.2,
-    numAdditionalStations: 5,
   }
 
   // the requests GET /api/settings got
@@ -957,8 +951,6 @@ describe('explorer Page settings from the server (GH-2359)', () => {
     ['stationDistanceHomogeneous', 10, 60, 'stationDistanceHomogeneous', '10'],
     ['stationDistanceHeterogeneous', 20, 30, 'stationDistanceHeterogeneous', '20'],
     ['useStationDistancePerParameter', { temperature_air_max_2m: 12 }, {}, 'stationDistancePerParameter', 'temperature_air_max_2m:12'],
-    ['minGainOfValuePairs', 0.5, 0.2, 'minGainOfValuePairs', '0.5'],
-    ['numAdditionalStations', 7, 5, 'numAdditionalStations', '7'],
   ])('keeps %s in the link, which reads it back, and leaves the server\'s own out', async (key, value, own, name, text) => {
     endpoints.push(registerEndpoint('/api/settings', () => serverSettings()))
     const { wrapper, vm } = await mountWithSelection(() => ({ values: [VALUE_ROW] }))
@@ -988,16 +980,16 @@ describe('explorer Page settings from the server (GH-2359)', () => {
       await held
       return serverSettings()
     }))
-    const wrapper = await mountSuspended(ExplorerPage, { route: '/explorer?provider=dwd&network=observation&stationDistanceHomogeneous=40&numAdditionalStations=99' })
+    const wrapper = await mountSuspended(ExplorerPage, { route: '/explorer?provider=dwd&network=observation&stationDistanceHomogeneous=40&useNearbyStationDistance=-1' })
     mounted.push(wrapper)
     const vm = wrapper.vm as any
     vm.dataSettings.dropNulls = false
     await vi.waitFor(() => expect(useRouter().currentRoute.value.query).toMatchObject({ dropNulls: 'false', stationDistanceHomogeneous: '40' }))
     // one out of bounds is no setting of the link
-    expect(useRouter().currentRoute.value.query).not.toHaveProperty('numAdditionalStations')
+    expect(useRouter().currentRoute.value.query).not.toHaveProperty('useNearbyStationDistance')
     release()
     await useServerSettings()
-    expect(vm.dataSettings).toMatchObject({ stationDistanceHomogeneous: 40, numAdditionalStations: 5 })
+    expect(vm.dataSettings).toMatchObject({ stationDistanceHomogeneous: 40, useNearbyStationDistance: 2.5 })
   })
 
   // a link may name no parameters, which selects the whole dataset: its radius is kept for those, and dropped for a name the backend would refuse (GH-4842)

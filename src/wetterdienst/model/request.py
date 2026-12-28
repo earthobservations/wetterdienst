@@ -1912,9 +1912,9 @@ class TimeseriesRequest:
     def interpolate(self, latlon: tuple[float, float], *, elevation: float | None = None) -> InterpolatedValuesResult:
         """Interpolate values across multiple stations.
 
-        At each timestamp it picks four stations that surround the point and blends, linearly, the three whose
-        triangle the point lies in. A station within 1 km of the point (`estimate_nearby_radius`) answers
-        alone.
+        At each timestamp it blends the natural neighbours of the point among the stations with a reading, with their
+        natural neighbour (Sibson) weights; where those stations do not surround the point, the value is null. A
+        station within 1 km of the point (`estimate_nearby_radius`) answers alone.
 
         Args:
             latlon: Latitude and longitude for the requested point.
@@ -1951,7 +1951,7 @@ class TimeseriesRequest:
         from wetterdienst.core.util import with_placement  # noqa: PLC0415
 
         _require_finite_elevation(elevation)
-        # scipy, shapely and utm are imported by the module, so a missing one surfaces from this
+        # utm is imported by the module, so a missing one surfaces from this
         interpolate = import_optional("wetterdienst.core.interpolate", "Interpolation", extra="interpolation")
         get_interpolated_df, place_in_utm = interpolate.get_interpolated_df, interpolate.place_in_utm
 

@@ -1547,15 +1547,13 @@ def test_the_worker_factory_leaves_the_level_alone_without_debug(
 
 @pytest.mark.parametrize(
     ("path", "name", "bound"),
-    [("stations", "rank", "1000000"), ("values", "rank", "1000000"), ("interpolate", "num_additional_stations", "20")],
+    [("stations", "rank", "1000000"), ("values", "rank", "1000000")],
 )
 def test_a_count_no_integer_holds_is_a_422_not_an_overflow(
     client: TestClient, path: str, name: str, bound: str
 ) -> None:
     """`rank=99999999999999999999` was a 500 `OverflowError`; a number the library cannot represent is malformed."""
     params = {**_OBSERVATION, "latitude": 50, "longitude": 10, name: "99999999999999999999"}
-    if path == "interpolate":
-        params["timestamp"] = "2020-01-01/2020-01-03"
 
     response = client.get(f"/api/v1/{path}", params=params)
 

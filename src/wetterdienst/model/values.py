@@ -8,6 +8,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Iterable
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, Literal, cast
@@ -80,7 +81,8 @@ from wetterdienst.util.url import redact_password
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Collection, Generator, Iterable, Iterator, Mapping, Sequence
+    from contextlib import AbstractContextManager
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
@@ -399,8 +401,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: the dates a provider noted while it collected the station in hand (`_note_data_updated`)
     _data_updated: list[dt.datetime] = field(default_factory=list, init=False, repr=False, compare=False)
     #: whether `query` may have the files of the next stations fetched while one is read (GH-3454); a caller that stops
-    #: the walk where the data says, not at a number it knows (interpolation, summary), sets it False
+    #: the walk where the data says, not at a number it knows (summary), sets it False
     _fetch_ahead_allowed: bool = field(default=True, init=False, repr=False, compare=False)
+    #: whether the walk is one of the rounds of `_one_walk`
+    _walk_held: bool = field(default=False, init=False, repr=False, compare=False)
     #: whether the walk leaves out the stations the window cannot have data in (`model.station_window`, GH-4426); a
     #: caller whose walk stops where the data says and is held to a limit of its own (interpolation, summary) sets it
     #: False, and skips the stations whose list begins after the window alone, as it did
@@ -640,6 +644,30 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             )
             raise RowSelectionRefusedError(msg)
         return selection
+
+    def _forget_walk_state(self) -> None:
+        """Forget what a provider keeps for the length of one walk, as a run looked up or a source that failed."""
+
+    def _walk_memory(self) -> AbstractContextManager[None]:
+        """Hold what a provider remembers in context variables for the length of one walk, where `_one_walk` asks."""
+        return nullcontext()
+
+    def _begin_or_end_walk(self) -> None:
+        """Forget the state of a walk where this one is no round of a longer one (`_one_walk`)."""
+        if not self._walk_held:
+            self._forget_walk_state()
+
+    @contextmanager
+    def _one_walk(self) -> Generator[None]:
+        """Make the walks of the block one: an estimate asks for its stations in rounds, each a `query` (GH-5191)."""
+        self._forget_walk_state()
+        self._walk_held = True
+        try:
+            with self._walk_memory():
+                yield
+        finally:
+            self._walk_held = False
+            self._forget_walk_state()
 
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Query data for all stations and parameters and return a DataFrame for each station.

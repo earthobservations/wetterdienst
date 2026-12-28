@@ -64,8 +64,6 @@
     "estimate_radius_factors",
     "estimate_radius_patchy",
     "estimate_radius_smooth",
-    "geo_min_gain_of_value_pairs",
-    "geo_num_additional_stations",
     "humanize",
     "min_coverage",
     "min_coverage_by",

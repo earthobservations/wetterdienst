@@ -42,6 +42,8 @@ from pydantic_settings import (
 
 from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, OLD_OPTIONS, RENAMED_OPTIONS
 from wetterdienst.options import (
+    REMOVED_ESTIMATE_OPTIONS,
+    REMOVED_ESTIMATE_OPTIONS_REASON,
     Options,
     _decode_nested_as_json_would,
 )
@@ -749,7 +751,12 @@ class Settings(BaseSettings):
         by name here, instead of as the settings that do not exist, so that the error says where to go.
         The environment's ``WD_TS_*`` variables are `Options`' to read and never reach this.
         """
-        removed = _removed_ts_settings(data) if isinstance(data, Mapping) else []
+        names = data if isinstance(data, Mapping) else {}
+        if gone := sorted(name for name in names if name in {f"ts_{option}" for option in REMOVED_ESTIMATE_OPTIONS}):
+            verb = "is" if len(gone) == 1 else "are"
+            msg = f"{' and '.join(gone)} {verb} gone: {REMOVED_ESTIMATE_OPTIONS_REASON}."
+            raise ValueError(msg)
+        removed = _removed_ts_settings(names)
         if removed:
             one = len(removed) == 1
             names = dict.fromkeys(

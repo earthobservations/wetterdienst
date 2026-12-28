@@ -68,8 +68,8 @@ _STATION_DISTANCE_HETEROGENEOUS = 20.0
 #: orographically driven than temperature, not less, so it does not get to reach farther.
 #:
 #: The fine end is not tightened all the way to the correlation length either: the interpolation
-#: needs four surrounding stations, and even the DWD network rarely has four rain gauges within
-#: 8 km of a point, so 15 km at `minute_10` is as tight as still answers at all.
+#: needs three stations around the point, which 8 km seldom hold even in the DWD network, so 15 km
+#: at `minute_10` is as tight as still answers.
 #:
 #: The factors are pure multipliers of whatever the heterogeneous radius says. A radius the user
 #: raises is followed rather than clipped: they have made the terrain judgement the table encodes,
@@ -152,6 +152,13 @@ def _decode_nested_as_json_would(source: PydanticBaseSettingsSource) -> Pydantic
     return source
 
 
+#: the options of release 0.139.0 that said how many stations an estimate reads, and why they are gone
+REMOVED_ESTIMATE_OPTIONS = ("geo_min_gain_of_value_pairs", "geo_num_additional_stations")
+REMOVED_ESTIMATE_OPTIONS_REASON = (
+    "how many stations an estimate reads follows from which of them have values and from their positions and listed "
+    "dates, so there is nothing left to set"
+)
+
 #: the old variables warned about, so that each is told once in a process, though options are built for every request
 _REPORTED_OLD_VARIABLES: set[str] = set()
 
@@ -177,24 +184,32 @@ def _old_variable_messages(found: Mapping[str, str | None]) -> list[str]:
 
 
 def _warn_about_old_variables(*sources: PydanticBaseSettingsSource) -> None:
-    """Warn about a `WD_TS_*` variable by a name from before 1.0, which is read no more (GH-5183).
+    """Warn about a `WD_TS_*` variable by a name from before 1.0, which is read no more (GH-5183, GH-5191).
 
     Each is named with what to set instead: it is ignored, as a variable no option reads is, but never without a word.
     `sources` are the environment and the `.env` file as they were read, which hold every variable, a field or not.
     """
     found: dict[str, str | None] = {}
+    gone: set[str] = set()
     for source in sources:
         for name, value in getattr(source, "env_vars", {}).items():
             key = name.lower()
-            if not key.startswith("wd_ts_") or key.removeprefix("wd_ts_").partition("__")[0] not in OLD_OPTIONS:
+            option = key.removeprefix("wd_ts_").partition("__")[0]
+            if not key.startswith("wd_ts_") or option not in (*OLD_OPTIONS, *REMOVED_ESTIMATE_OPTIONS):
                 continue
             # the environment is read before `.env`, and wins, as it does for an option
-            if value:
+            if value and option in REMOVED_ESTIMATE_OPTIONS:
+                gone.add(key.upper())
+            elif value:
                 found.setdefault(key, value)
-    for message in _old_variable_messages(found):
+    messages = [f"{message}. An old variable is ignored." for message in _old_variable_messages(found)]
+    if gone:
+        names, verb = " and ".join(sorted(gone)), "is" if len(gone) == 1 else "are"
+        messages.append(f"{names} {verb} gone and ignored: {REMOVED_ESTIMATE_OPTIONS_REASON}.")
+    for message in messages:
         if message not in _REPORTED_OLD_VARIABLES:
             _REPORTED_OLD_VARIABLES.add(message)
-            log.warning(f"{message}. An old variable is ignored.", extra={RESPONSE_WARNING_RECORD: "deprecated-option"})
+            log.warning(message, extra={RESPONSE_WARNING_RECORD: "deprecated-option"})
 
 
 def _build_estimate_radius(
@@ -469,14 +484,6 @@ class Options(BaseSettings):
     # this option is used to define how far away a station can be so that no interpolation is done
     # but instead the station is used directly
     estimate_nearby_radius: Annotated[float, Field(ge=0)] | None = 1.0
-    # this rather complicated option is used in the process of figuring out how many additional stations will be used
-    # the gain defines how many additional timestamps can be interpolated by adding the specific station and thus
-    # getting more timestamps with the required minimum of four values
-    # so basically this option considers the extra effort against the gain of additional interpolated timestamps
-    geo_min_gain_of_value_pairs: Annotated[float, Field(ge=0)] = 0.10
-    # this option defines how many additional stations are used in the interpolation process independent of the gain
-    # of value pairs, so if the gain is not reached anymore, there at least `num` more stations added to the list
-    geo_num_additional_stations: Annotated[int, Field(ge=0)] = 3
     # the mode of every plausibility check, `hard` (null the value, `floor`: set it to 0.0, keep the number as
     # `rejected:<check>,raw:`) or `soft` (keep the value, flag it `suspect:<check>`): the checks are the fields of
     # `Plausibility`, set from `WD_TS_PLAUSIBILITY__<CHECK>`. A check not named keeps its default (GH-3676)
@@ -521,6 +528,21 @@ class Options(BaseSettings):
             _decode_nested_as_json_would(dotenv_settings),
             file_secret_settings,
         )
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_removed_estimate_options(cls, data: object) -> object:
+        """Refuse the options that said how many stations an estimate reads, with the reason they are gone (GH-5191).
+
+        Their `WD_TS_*` variables are no fields and never reach this: they are warned about
+        (`_warn_about_old_variables`), so that they stop no server from starting.
+        """
+        given = [name for name in REMOVED_ESTIMATE_OPTIONS if isinstance(data, Mapping) and name in data]
+        if given:
+            verb = "is" if len(given) == 1 else "are"
+            msg = f"{' and '.join(given)} {verb} gone: {REMOVED_ESTIMATE_OPTIONS_REASON}."
+            raise ValueError(msg)
+        return data
 
     @model_validator(mode="before")
     @classmethod
