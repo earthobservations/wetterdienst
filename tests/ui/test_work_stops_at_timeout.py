@@ -612,19 +612,27 @@ def test_the_work_of_a_stream_that_timed_out_ends_at_the_station_in_hand(
 def test_the_walk_of_a_stream_that_timed_out_is_freed_without_a_collection(
     slow: SlowProvider, monkeypatch: pytest.MonkeyPatch, fmt: str
 ) -> None:
-    """As for a request: the stream's walk keeps nothing alive once its work has ended."""
+    """As for a request: the stream's walk keeps nothing alive once its work has ended.
+
+    The loop of the server outlives the response, as the chunk that was too late does (GH-5150): a `TestClient` outside
+    a `with` closes its loop with the response, which cancels the task that waits for that chunk, and what ends the
+    walk is then thrown away whatever the server does with it.
+
+    What the walk ends with is answered in its thread (`_next_chunk`). `_forget_failure` would free the walk too, so it
+    is taken out here; `tests/ui/test_client_that_left.py` holds it, with a station that raises.
+    """
+    monkeypatch.setattr(streaming, "_forget_failure", lambda _step: None)
     time_out_at(slow, monkeypatch, "00002", module=streaming)
     slow.outside_window(*STATIONS[2:6])
-    client = TestClient(restapi.app, raise_server_exceptions=False)
 
-    client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
-    slow.release()
+    async def run() -> None:
+        async with _async_client() as client:
+            await client.get("/api/v1/values", params=_params(STATIONS[:6], format=fmt))
+            slow.release()
+            await slow.until_ended()
+            await _until(slow.walk_is_freed, "the walk freed", 10)
 
-    async def freed() -> None:
-        await slow.until_ended()
-        await _until(slow.walk_is_freed, "the walk freed", 10)
-
-    asyncio.run(freed())
+    asyncio.run(run())
 
 
 @pytest.fixture
