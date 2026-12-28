@@ -8,7 +8,7 @@ import MapNotLoaded from '~/components/MapNotLoaded.vue'
 const props = defineProps<{
   latitude?: number
   longitude?: number
-  /** What the map shows while there is no point: the area of the dataset's stations */
+  /** What the map shows while there is no point: the box of the network's extent, or for a world-wide network the area of its stations */
   extent?: [[number, number], [number, number]]
 }>()
 const emit = defineEmits<{ pick: [latitude: number, longitude: number] }>()
