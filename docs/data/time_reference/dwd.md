@@ -2,7 +2,7 @@
 
 DWD's stamps are served in UTC. Where a stamp sits and which hours a day covers differ by product, parameter and year.
 
-- Forecasts (MOSMIX, DMO, SWSMOS): a value over a window is stamped at the window's **end**, except MOSMIX `SunD`, `TM` and `Rad1h`, whose window is not stated.
+- Forecasts (MOSMIX, DMO, SWSMOS): a value over a window is stamped at the window's **end**, except `Rad1h` (MOSMIX and DMO) and MOSMIX `SunD` and `TM`, whose window is not stated.
 - Before 2000 the 1, 5 and 10 minute files are in MEZ (UTC+1) and are shifted to UTC. Some older hourly periods in MEZ are shifted too, and flagged `zone:mez`.
 - Hourly sunshine stamps marked WOZ (local solar time) are returned unshifted and flagged `zone:woz`.
 - The clock of some older subdaily temperature terms is not shown. See the known deviations below.
@@ -460,7 +460,7 @@ A deviation that is suspected but was not reproduced, for want of credentials or
 | --- | --- |
 | daily: climate\_summary | mixed (date label; start: RSK, the window 05:50 UTC D -\> 05:50 UTC D+1; instant: SHK\_TAG, 06 UTC; TXK, TNK differ by period, 00-24 UTC from 2001) |
 | daily: precipitation\_more | mixed (start: RS, from the morning term of the stamp's date to the next morning's; instant: SH_TAG, the reading of that morning; NSH_TAG, RSF unverified) |
-| daily: solar | start (the UTC day of the stamp's date, as the sum of its hourly values; at Frankfurt/Main about 23 UTC to 23 UTC) |
+| daily: solar | start (the day of the stamp's date: the sum of the 24 hourly values whose raw stamps lie on that UTC date; at Frankfurt/Main about 23:22 UTC of the day before to 23:22 UTC) |
 | daily: temperature\_soil | unverified (the daily value is the arithmetic mean of the terms of the date, 'arithm.Mittel'; the day's boundaries are not stated) |
 | daily: water\_equivalent | unverified (the reading of the morning term of the stamp's date; observed for SH\_TAG, at the start of RS's window, see precipitation\_more; ASH\_6, WAAS\_6, WASH\_6 not compared) |
 | daily: weather\_phenomena, weather\_phenomena\_more | start (the calendar day of the stamp's date, 00:00 to 24:00 in the zone of the period; observed at three stations) |

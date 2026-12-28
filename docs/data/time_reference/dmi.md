@@ -4,7 +4,7 @@ DMI's hourly stamps are UTC and mostly mark the start of the hour. Its daily, mo
 
 - 12 and 24 hour values, the wind direction at minute 0 and the cloud cover are stamped at the end of their window or at the reading.
 - In Greenland a few hourly elements may lie up to one hour from their stamp.
-- Daily values of Greenland and the Faroe Islands run from 06:00 UTC of the date to 06:00 UTC of the next day.
+- Daily values of Greenland and the Faroe Islands run from 06:00 UTC of the date to 06:00 UTC of the next day; precipitation measured by hand at a few Greenland stations from 12:00 to 12:00 UTC.
 
 [How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
