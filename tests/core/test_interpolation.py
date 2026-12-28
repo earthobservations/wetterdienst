@@ -192,32 +192,24 @@ def test_occurrence_threshold_on_both_sides_and_at_the_share(
     assert value == pytest.approx(expected)
 
 
-@pytest.mark.parametrize(
-    ("resolution", "stations_in_ring", "wet"), [(Resolution.HOURLY, 10, 3), (Resolution.DAILY, 4, 2)]
-)
-def test_occurrence_threshold_takes_a_share_that_rounding_leaves_short(
-    resolution: Resolution, stations_in_ring: int, wet: int
-) -> None:
-    """Weights of exactly the share can add up to a hair less, which still counts."""
-    angles = [2 * math.pi * i / stations_in_ring for i in range(stations_in_ring)]
-    stations = {f"s{i}": (1000 * math.cos(a), 1000 * math.sin(a), 1.0) for i, a in enumerate(angles)}
-    start = 1 if stations_in_ring == 10 else 0
-    wet_ids = {f"s{(start + i) % stations_in_ring}" for i in range(wet)}
-    weights = Weights(stations, (0.0, 0.0), None)(tuple(stations))
-    assert weights is not None
-    share = occurrence_share(resolution, "precipitation_amount")
-    assert sum(weight for station_id, weight in weights.items() if station_id in wet_ids) < share
+@pytest.mark.parametrize(("resolution", "share"), [(Resolution.HOURLY, 0.3), (Resolution.DAILY, 0.5)])
+def test_occurrence_threshold_takes_a_share_that_rounding_leaves_short(resolution: Resolution, share: float) -> None:
+    """Weights of exactly the share can add up to a hair less, which still counts.
 
-    value, _ = _interpolate_row(
-        {station_id: 10.0 if station_id in wet_ids else 0.0 for station_id in stations},
-        stations,
+    The weights are given rather than computed: how far a sum of computed ones falls short depends on the platform.
+    """
+    short = math.nextafter(share, 0)
+    weights = {"wet": short, "dry": 1 - short}
+
+    df = apply_interpolation(
+        pl.DataFrame({"wet": [10.0], "dry": [0.0]}),
+        {"wet": (0.0, 0.0, 1.0), "dry": (1000.0, 0.0, 1.0)},
+        lambda _: weights,
         parameter="precipitation_amount",
-        utm_x=0.0,
-        utm_y=0.0,
         resolution=resolution,
     )
 
-    assert value == pytest.approx(10 * share)
+    assert df.item(0, "value") == pytest.approx(10 * share)
 
 
 @pytest.mark.parametrize(
