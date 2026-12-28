@@ -69,12 +69,20 @@ def _is_zero(value: object) -> bool:
         return False
 
 
-def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], str], off: str = "leave it out") -> str:
+def coverage_hint(
+    given: Mapping[str, object],
+    spell: Callable[[str, object], str],
+    off: str = "leave it out",
+    *,
+    variables: bool = False,
+) -> str:
     """Say what to write instead of `skip_empty` and `skip_threshold`, with the caller's own values.
 
     `given` holds the old names the caller used, with the value of each (a `skip_criteria` beside them is not looked
     at). `spell` writes the new option with a value as the surface does, `off` says what to do where nothing is to be
     skipped. A `skip_threshold` without `skip_empty` had an effect only where `WD_TS_SKIP_EMPTY` turned it on.
+    With `variables` the old names are those of `WD_TS_*` variables, where a lone threshold was also the share of
+    every call that gave `skip_empty=true`.
     """
     skip = given.get("skip_empty")
     threshold = given.get("skip_threshold")
@@ -82,6 +90,12 @@ def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], st
     verb = "were" if " and " in names else "was"
     if "skip_empty" not in given and (str(threshold).strip().lower() in {"none", ""} or _is_zero(threshold)):
         return f"{names} {verb} replaced by min_coverage: {off}"
+    if "skip_empty" not in given and variables:
+        return (
+            f"{names} {verb} replaced by min_coverage: it was the share of a call with skip_empty=true, so give such "
+            f"a call min_coverage={threshold}. Where WD_TS_SKIP_EMPTY turned it on for every call, write "
+            f"{spell('min_coverage', threshold)}, else {off}"
+        )
     if "skip_empty" not in given:
         return (
             f"{names} {verb} replaced by min_coverage: without skip_empty a threshold had an effect only where "

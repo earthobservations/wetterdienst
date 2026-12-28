@@ -78,6 +78,7 @@ def test_python_says_what_to_write_for_the_old_skip_options(given: dict, hint: s
         ("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45]}', "WD_TS_VALUE_LIMITS"),
         ("WD_TS_SKIP_CRITERIA", "max", "WD_TS_MIN_COVERAGE_BY"),
         ("WD_TS_SKIP_EMPTY", "true", "WD_TS_MIN_COVERAGE=0.95"),
+        ("WD_TS_SKIP_THRESHOLD", "0.8", "so give such a call min_coverage=0.8"),
     ],
 )
 def test_an_old_variable_is_ignored_and_told_once(
