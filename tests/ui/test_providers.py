@@ -163,8 +163,8 @@ def test_eccc_carries_the_end_use_licence_of_its_data_server() -> None:
 
     assert eccc.license is not None
     assert eccc.license.spdx_id is None
-    assert eccc.license.name == "Environment and Climate Change Canada Data Server End-use Licence"
-    assert eccc.license.url == "https://eccc-msc.github.io/open-data/licence/readme_en/"
+    assert eccc.license.name == "Environment and Climate Change Canada Data Services End-use Licence"
+    assert eccc.license.url == "https://eccc-msc.github.io/open-data/en/licence/"
     assert eccc.attribution == ECCC_ATTRIBUTION
 
 
