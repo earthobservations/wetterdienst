@@ -31,19 +31,16 @@ Types of changes:
 - **Breaking**: `describe_fields` raises `RequestError`, not `KeyError`, for an unknown resolution or
   dataset: catch that. `fields` answers it as a usage error. A period the dataset lacks is named in
   one short line, and a listed description that is gone is a `MetaFileNotFoundError` (GH-5234)
+- `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
+  answered) of a parameter no station in reach has a height for also where it had read enough
+  before reaching those stations, or they had no reading of it, instead of leaving it out without a
+  word or answering empty (GH-5179)
 
 ### Added
 
 - REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,
   with rows or without. The answer then begins before the first station, and a failure or a timeout
   on it is an `error` line instead of a status (GH-5219)
-
-### Fixed
-
-- `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
-  answered) of a parameter no station in reach has a height for also where it had read enough
-  before reaching those stations, or they had no reading of it, instead of leaving it out without a
-  word or answering empty (GH-5179)
 
 ## [0.211.0] - 2026-12-28
 
