@@ -70,6 +70,21 @@ def test_python_says_what_to_write_for_the_old_skip_options(given: dict, hint: s
         Options(**given)
 
 
+def test_a_threshold_beside_a_skip_switched_off_still_says_what_calls_need(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A call that sent `skip_empty=true` used the variable's share, whatever the host's switch said."""
+    monkeypatch.setenv("WD_TS_SKIP_EMPTY", "false")
+    monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "0.8")
+
+    with caplog.at_level(logging.WARNING):
+        Options()
+
+    (record,) = [record for record in caplog.records if "WD_TS_SKIP_THRESHOLD" in record.getMessage()]
+    assert "give such a call min_coverage=0.8" in record.getMessage()
+    assert "so remove the variable" in record.getMessage()
+
+
 @pytest.mark.parametrize(
     ("variable", "value", "told"),
     [

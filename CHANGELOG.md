@@ -23,7 +23,8 @@ Types of changes:
   named by its new title, "... Data Services End-use Licence". Its terms and the credit line are
   unchanged (GH-5225)
 - The hint given for the old `skip_threshold` without `skip_empty` said it had no effect. It had one
-  where `WD_TS_SKIP_EMPTY` was set, and the hint now says so (GH-5222)
+  where `WD_TS_SKIP_EMPTY` was set, and the hint now says so. The warning for a leftover
+  `WD_TS_SKIP_THRESHOLD` names the calls that used it as their share (GH-5222)
 
 ## [0.211.0] - 2026-12-28
 
