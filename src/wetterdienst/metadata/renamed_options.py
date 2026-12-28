@@ -74,7 +74,7 @@ def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], st
 
     `given` holds the old names the caller used, with the value of each (a `skip_criteria` beside them is not looked
     at). `spell` writes the new option with a value as the surface does, `off` says what to do where nothing is to be
-    skipped. A `skip_threshold` without `skip_empty` had no effect.
+    skipped. A `skip_threshold` without `skip_empty` had an effect only where `WD_TS_SKIP_EMPTY` turned it on.
     """
     skip = given.get("skip_empty")
     threshold = given.get("skip_threshold")
@@ -84,8 +84,9 @@ def coverage_hint(given: Mapping[str, object], spell: Callable[[str, object], st
         return f"{names} {verb} replaced by min_coverage: {off}"
     if "skip_empty" not in given:
         return (
-            f"{names} {verb} replaced by min_coverage: a threshold had no effect without skip_empty, so {off}, "
-            f"or write {spell('min_coverage', threshold)} to skip the stations below that share"
+            f"{names} {verb} replaced by min_coverage: without skip_empty a threshold had an effect only where "
+            f"WD_TS_SKIP_EMPTY turned it on. Where it did not, {off}; where it did, or to skip the stations below "
+            f"that share, write {spell('min_coverage', threshold)}"
         )
     if str(skip).strip().lower() in {"0", "off", "f", "false", "n", "no", "none", ""}:
         return f"{names} {verb} replaced by min_coverage, and nothing was to be skipped: {off}"

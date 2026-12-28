@@ -22,6 +22,8 @@ Types of changes:
   no longer exists. It is now `https://eccc-msc.github.io/open-data/en/licence/`, and the licence is
   named by its new title, "... Data Services End-use Licence". Its terms and the credit line are
   unchanged (GH-5225)
+- The hint given for the old `skip_threshold` without `skip_empty` said it had no effect. It had one
+  where `WD_TS_SKIP_EMPTY` was set, and the hint now says so (GH-5222)
 
 ## [0.211.0] - 2026-12-28
 

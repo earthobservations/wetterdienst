@@ -61,7 +61,7 @@ def test_python_refuses_an_old_name_and_names_the_new_one(old: str, new: str) ->
         ({"skip_empty": True, "skip_threshold": 0.8}, "write min_coverage=0.8"),
         ({"skip_empty": True}, "write min_coverage=0.95"),
         ({"skip_empty": False}, "leave it out"),
-        ({"skip_threshold": 0.5}, "had no effect"),
+        ({"skip_threshold": 0.5}, "only where WD_TS_SKIP_EMPTY turned it on.*write min_coverage=0.5"),
     ],
 )
 def test_python_says_what_to_write_for_the_old_skip_options(given: dict, hint: str) -> None:
