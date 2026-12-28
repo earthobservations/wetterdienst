@@ -1,0 +1,385 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""The readers no read of `dropping_unreadable_downloads` could see drop a broken cached file too (GH-4995).
+
+A local server answers a broken body until it is told otherwise and counts what it is asked for, so each test says how
+often a broken file is asked for again and that the good one that follows is read.
+"""
+
+from __future__ import annotations
+
+import bz2
+import datetime as dt
+import gzip
+import io
+import tarfile
+import threading
+import zipfile
+from collections import Counter
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
+from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
+
+import polars as pl
+import pytest
+
+from wetterdienst.exceptions import DownloadError, MetaFileFormatError
+from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.provider.dwd.mosmix.access import KMLReader
+from wetterdienst.provider.dwd.pollen import api as pollen
+from wetterdienst.provider.dwd.radar import api as radar_api
+from wetterdienst.provider.dwd.radar.api import DwdRadarValues
+from wetterdienst.provider.dwd.swsmos import api as swsmos
+from wetterdienst.provider.dwd.uvi import api as uvi
+from wetterdienst.provider.geosphere.observation import api as geosphere
+from wetterdienst.provider.imgw.meteorology import api as imgw
+from wetterdienst.provider.noaa.ghcn import api as ghcn
+from wetterdienst.settings import Settings
+from wetterdienst.util import network
+from wetterdienst.util.archive import open_zip
+from wetterdienst.util.network import download_file, dropping_unreadable_downloads
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
+
+
+class _Source(BaseHTTPRequestHandler):
+    """Serve `server.bodies` by path, and count the requests."""
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+    def do_GET(self) -> None:
+        self.server.hits[self.path] += 1  # ty: ignore[unresolved-attribute]
+        body = self.server.bodies[self.path]  # ty: ignore[unresolved-attribute]
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+@pytest.fixture
+def server() -> Iterator[ThreadingHTTPServer]:
+    """Serve on a local port; `server.bodies` is what each path answers, `server.hits` what was asked."""
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Source)
+    httpd.hits = Counter()  # ty: ignore[unresolved-attribute]
+    httpd.bodies = {}  # ty: ignore[unresolved-attribute]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield httpd
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.fixture(autouse=True)
+def _nothing_dropped() -> Iterator[None]:
+    """Let each test meet a process that has dropped nothing."""
+    network._unreadable_dropped.clear()  # noqa: SLF001
+    yield
+    network._unreadable_dropped.clear()  # noqa: SLF001
+
+
+def _cooldown_over() -> None:
+    for key in network._unreadable_dropped:  # noqa: SLF001
+        network._unreadable_dropped[key] -= network._UNREADABLE_COOLDOWN_SECONDS + 1  # noqa: SLF001
+
+
+def _url(server: ThreadingHTTPServer, path: str) -> str:
+    return f"http://127.0.0.1:{server.server_port}{path}"
+
+
+def _zip(name: str, content: bytes) -> bytes:
+    body = io.BytesIO()
+    with zipfile.ZipFile(body, "w") as archive:
+        archive.writestr(name, content)
+    return body.getvalue()
+
+
+_KML = b"""<?xml version="1.0"?>
+<kml:kml xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:dwd="https://opendata.dwd.de/weather/lib/pointforecast">
+<kml:Document><kml:ExtendedData><dwd:ProductDefinition>
+<dwd:Issuer>DWD</dwd:Issuer><dwd:ProductID>MOSMIX</dwd:ProductID><dwd:GeneratingProcess>x</dwd:GeneratingProcess>
+<dwd:IssueTime>2026-12-01T03:00:00.000Z</dwd:IssueTime>
+<dwd:ForecastTimeSteps><dwd:TimeStep>2026-12-01T04:00:00.000Z</dwd:TimeStep></dwd:ForecastTimeSteps>
+</dwd:ProductDefinition></kml:ExtendedData>
+<kml:Placemark><kml:name>01001</kml:name><kml:ExtendedData>
+<dwd:Forecast dwd:elementName="TTT"><dwd:value>280.0</dwd:value></dwd:Forecast>
+</kml:ExtendedData></kml:Placemark></kml:Document></kml:kml>
+"""
+_RUN = "/MOSMIX_L_2026120103_01001.kmz"
+
+
+def _read_run(url: str, tmp_path: Path) -> list[float]:
+    reader = KMLReader(station_ids=["01001"], settings=Settings(cache_dir=tmp_path))
+    reader.read(url)
+    return reader.get_station_forecast("01001").get_column("ttt").to_list()
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        _zip("run.kml", _KML[:700]),  # truncated XML
+        _zip("run.kml", b"<html><body>outage</body></html>"),
+        _zip("run.kml", _KML.replace(b"280.0", b"n/a")),  # fails where the text becomes a number
+        _zip("run.kml", _KML).replace(b"MOSMIX", b"MOSMIY"),  # a damaged member: its checksum is wrong
+    ],
+    ids=["truncated", "page", "value", "checksum"],
+)
+def test_a_broken_run_is_dropped_and_the_good_one_that_follows_is_read(
+    server: ThreadingHTTPServer, tmp_path: Path, broken: bytes
+) -> None:
+    """A broken run is dropped and the good one that follows is read."""
+    server.bodies[_RUN] = broken
+    with pytest.raises(Exception):  # noqa: B017, PT011
+        _read_run(_url(server, _RUN), tmp_path)
+    server.bodies[_RUN] = _zip("run.kml", _KML)
+
+    assert _read_run(_url(server, _RUN), tmp_path) == [280.0]
+    assert server.hits[_RUN] == 2
+
+
+@pytest.mark.parametrize("broken", [_zip("run.kml", _KML[:700]), b"no zip at all"], ids=["truncated", "no-zip"])
+def test_a_run_that_stays_broken_is_asked_for_once_in_the_cooldown(
+    server: ThreadingHTTPServer, tmp_path: Path, broken: bytes
+) -> None:
+    """A run that stays broken is asked for once in the cooldown."""
+    server.bodies[_RUN] = broken
+    for _ in range(5):
+        with pytest.raises(Exception):  # noqa: B017, PT011
+            _read_run(_url(server, _RUN), tmp_path)
+    # the first copy and the one that replaced it: the zip that is none is asked for again at once, the rest at the
+    # next request
+    assert server.hits[_RUN] == 2
+
+    _cooldown_over()
+    for _ in range(5):
+        with pytest.raises(Exception):  # noqa: B017, PT011
+            _read_run(_url(server, _RUN), tmp_path)
+    assert server.hits[_RUN] == 3
+
+
+def _radar(settings: Settings) -> SimpleNamespace:
+    return SimpleNamespace(
+        settings=settings,
+        _should_cache_download=DwdRadarValues._should_cache_download,  # noqa: SLF001
+        _extract_radolan_data=DwdRadarValues._extract_radolan_data,  # noqa: SLF001
+    )
+
+
+def _radar_data(url: str, tmp_path: Path) -> list[bytes]:
+    radar = _radar(Settings(cache_dir=tmp_path))
+    return [result.data.getvalue() for result in DwdRadarValues._download_generic_data(radar, url)]  # noqa: SLF001
+
+
+def _tar(name: str, content: bytes, mode: str = "w") -> bytes:
+    body = io.BytesIO()
+    with tarfile.open(fileobj=body, mode=mode) as archive:
+        info = tarfile.TarInfo(name)
+        info.size = len(content)
+        archive.addfile(info, io.BytesIO(content))
+    return body.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("path", "broken", "good"),
+    [
+        ("/a_2612010000.bz2", bz2.compress(b"data")[:-8], bz2.compress(b"data")),
+        ("/a_2612010000.gz", b"<html>outage</html>", gzip.compress(b"data")),
+        ("/a_2612010000.tar", b"<html>outage</html>", _tar("b_2612010000", b"data")),
+    ],
+    ids=["bz2", "gz", "tar"],
+)
+def test_radar_an_archive_that_does_not_unpack_is_dropped(
+    server: ThreadingHTTPServer, tmp_path: Path, path: str, broken: bytes, good: bytes
+) -> None:
+    """Radar an archive that does not unpack is dropped."""
+    server.bodies[path] = broken
+    with pytest.raises(Exception):  # noqa: B017, PT011
+        _radar_data(_url(server, path), tmp_path)
+    server.bodies[path] = good
+
+    assert _radar_data(_url(server, path), tmp_path) == [b"data"]
+    assert server.hits[path] == 2
+
+
+@pytest.mark.parametrize("broken", [b"", b"\n<!DOCTYPE html>\n<html>outage</html>"], ids=["empty", "page"])
+def test_radar_a_page_handed_to_the_caller_is_not_served_from_the_cache_again(
+    server: ThreadingHTTPServer, tmp_path: Path, broken: bytes
+) -> None:
+    """Radar a page handed to the caller is not served from the cache again."""
+    path = "/a_2612010000-buf"
+    server.bodies[path] = broken
+    assert _radar_data(_url(server, path), tmp_path) == [broken]
+    server.bodies[path] = b"BUFR data"
+
+    assert _radar_data(_url(server, path), tmp_path) == [b"BUFR data"]
+    assert _radar_data(_url(server, path), tmp_path) == [b"BUFR data"]
+    assert server.hits[path] == 2
+
+
+def test_radolan_an_archive_that_does_not_unpack_is_dropped(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """Radolan an archive that does not unpack is dropped."""
+    path = "/RW-2612.tar.gz"
+    url = _url(server, path)
+    radar = _radar(Settings(cache_dir=tmp_path))
+    window = (dt.datetime(2026, 12, 1, tzinfo=ZoneInfo("UTC")), dt.datetime(2026, 12, 2, tzinfo=ZoneInfo("UTC")))
+
+    def read() -> list[bytes]:
+        results = DwdRadarValues._download_radolan_data(radar, url, *window)  # noqa: SLF001
+        return [result.data.getvalue() for result in results]
+
+    server.bodies[path] = b"<html>outage</html>"
+    with pytest.raises(gzip.BadGzipFile):
+        read()
+    server.bodies[path] = _tar("raa01-rw_10000-2612010050-dwd---bin", b"RW", "w:gz")
+
+    assert read() == [b"RW"]
+    assert server.hits[path] == 2
+
+
+def test_an_archive_past_its_ceiling_is_dropped(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """An archive past its ceiling is dropped."""
+    path = "/big.zip"
+
+    def read() -> bytes:
+        with dropping_unreadable_downloads():
+            file = download_file(_url(server, path), tmp_path, CacheExpiry.FIVE_MINUTES)
+            return open_zip(file, limit=10).cat_file("a")
+
+    server.bodies[path] = _zip("a", b"x" * 100)
+    with pytest.raises(DownloadError, match="unpacks to more than"):
+        read()
+    server.bodies[path] = _zip("a", b"x")
+
+    assert read() == b"x"
+    assert server.hits[path] == 2
+
+
+def _redirect(monkeypatch: pytest.MonkeyPatch, module: object, url: str) -> None:
+    """Let a module ask the local server for the one file it asks for."""
+    download = module.download_file  # ty: ignore[unresolved-attribute]
+    monkeypatch.setattr(module, "download_file", lambda **kwargs: download(**{**kwargs, "url": url}))
+
+
+@pytest.mark.parametrize(
+    ("module", "values"),
+    [(pollen, pollen.DwdPollenValues), (uvi, uvi.DwdUviValues)],
+    ids=["pollen", "uvi"],
+)
+def test_a_forecast_that_is_none_is_dropped(
+    server: ThreadingHTTPServer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    module: object,
+    values: type,
+) -> None:
+    """A forecast that is none is dropped."""
+    _redirect(monkeypatch, module, _url(server, "/forecast.json"))
+    stub = SimpleNamespace(
+        _file=None, _sr=SimpleNamespace(request=SimpleNamespace(settings=Settings(cache_dir=tmp_path)))
+    )
+    server.bodies["/forecast.json"] = b"<html>outage</html>"
+
+    # the file is asked for once, and once more for the copy that was dropped; then the copy is held
+    for _ in range(4):
+        with pytest.raises(DownloadError):
+            values._read(stub)  # noqa: SLF001
+    assert server.hits["/forecast.json"] == 2
+
+
+def test_imgw_a_list_of_codes_that_names_no_station_is_dropped(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Imgw a list of codes that names no station is dropped."""
+    monkeypatch.setattr(imgw, "_STATION_LIST_URL", _url(server, "/wykaz.csv"))
+    settings = Settings(cache_dir=tmp_path)
+    codes: Callable[[], object] = lambda: imgw._station_codes(settings)  # noqa: E731, SLF001
+    server.bodies["/wykaz.csv"] = b"<html>outage</html>"
+    with pytest.raises(MetaFileFormatError):
+        codes()
+    server.bodies["/wykaz.csv"] = b'"250240010","GDA","250"\r\n'
+
+    codes()
+    assert server.hits["/wykaz.csv"] == 2
+
+
+def test_ghcnh_a_file_with_no_readable_date_is_dropped(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ghcnh a file with no readable date is dropped."""
+    _redirect(monkeypatch, ghcn, _url(server, "/station.psv"))
+    settings = Settings(cache_dir=tmp_path)
+    stub = SimpleNamespace(_sr=SimpleNamespace(request=SimpleNamespace(settings=settings)))
+    server.bodies["/station.psv"] = b"STATION|DATE\nA|garbled\n"
+
+    for _ in range(4):
+        with pytest.raises(DownloadError, match="no time of day"):
+            ghcn.NoaaGhcnValues._collect_station_parameter_for_hourly(stub, "A", None)  # noqa: SLF001
+    assert server.hits["/station.psv"] == 2
+
+
+def test_geosphere_an_incomplete_response_is_dropped(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Geosphere an incomplete response is dropped."""
+    _redirect(monkeypatch, geosphere, _url(server, "/values"))
+    settings = Settings(cache_dir=tmp_path)
+    stub = SimpleNamespace(
+        _endpoint="https://example.invalid/{station_id}{parameter}{dataset}{start_date}{end_date}",
+        _sr=SimpleNamespace(request=SimpleNamespace(settings=settings), settings=settings),
+    )
+    server.bodies["/values"] = b"<html>outage</html>"
+    day = dt.datetime(2026, 12, 1, tzinfo=ZoneInfo("UTC"))
+
+    for _ in range(4):
+        with pytest.raises(DownloadError, match="incomplete"):
+            geosphere.GeosphereObservationValues._collect_window(  # noqa: SLF001
+                stub, "1", SimpleNamespace(name_original="klima"), ["tl"], day, day
+            )
+    assert server.hits["/values"] == 2
+
+
+def test_swsmos_a_run_that_stays_broken_is_asked_for_once_in_the_cooldown(
+    server: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """Swsmos a run that stays broken is asked for once in the cooldown."""
+    path = "/swsmos.csv.bz2"
+    url = _url(server, path)
+    settings = Settings(cache_dir=tmp_path)
+    server.bodies[path] = b"no run"
+
+    for _ in range(3):
+        file = download_file(url, tmp_path, CacheExpiry.TWELVE_HOURS, settings.fsspec_client_kwargs)
+        assert file.content.read() == b"no run"
+        swsmos.DwdSwsmosValues._drop_run(url, CacheExpiry.TWELVE_HOURS, settings)  # noqa: SLF001
+    assert server.hits[path] == 2
+
+
+def test_radar_a_hdf5_file_that_does_not_open_is_not_served_from_the_cache_again(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Radar a hdf5 file that does not open is not served from the cache again."""
+    pytest.importorskip("h5py")
+    path = "/a_2612010000-hd5"
+    url = _url(server, path)
+    index = pl.DataFrame(
+        {"filename": [url], "datetime": [dt.datetime(2026, 12, 1, tzinfo=ZoneInfo("UTC"))]},
+    )
+    monkeypatch.setattr(radar_api, "create_fileindex_radar", lambda **_kwargs: index)
+    server.bodies[path] = b"\x89HDF\r\n\x1a\ncut"
+    values = DwdRadarValues(
+        parameter="hx",
+        fmt="hdf5",
+        start=dt.datetime(2026, 12, 1, tzinfo=ZoneInfo("UTC")),
+        settings=Settings(cache_dir=tmp_path),
+    )
+    values.start = values.end = index.item(0, "datetime")
+
+    for _ in range(4):
+        assert [result.data.getvalue() for result in values.query()] == [server.bodies[path]]
+    assert server.hits[path] == 2
