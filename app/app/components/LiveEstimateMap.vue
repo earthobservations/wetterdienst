@@ -10,7 +10,8 @@ import { nameZoomButtons } from '~/utils/map-zoom-names'
 
 // The map of the live example of the documentation (GH-5175) and of the Explorer's interpolation and summary (GH-5204): the point, the stations, and
 // for an interpolation the neighbours and weights the value of the chosen time comes from. A click picks a point. Leaflet's own keys (arrows, + and -) move the map, and "Use the centre of the map" picks the
-// point for a keyboard. On a touch screen a drag scrolls the page and does not move the map, which is zoomed by its buttons.
+// point for a keyboard. On a touch screen a drag scrolls the page and does not move the map, which is zoomed by its buttons, save on a map the
+// point is chosen on (`picker`).
 
 const props = defineProps<{
   /** The point asked for and the method; a map the point is chosen on may have no point yet */
