@@ -7,7 +7,7 @@ import MapNotLoaded from '~/components/MapNotLoaded.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { parameterKey, seriesOf, stationsOf, stationsRequest, takenAtAnyTime, takenOf, unnamedRequest, zeroedByRule } from '~/utils/explorer-estimate'
 import { unitLookup } from '~/utils/explorer-units'
-import { formatDate } from '~/utils/format'
+import { broughtTo, heightCorrection } from '~/utils/height-correction'
 import { stationMarkSvg } from '~/utils/live-estimate-marks'
 import { withinDeadline } from '~/utils/within-deadline'
 
@@ -23,6 +23,8 @@ const props = defineProps<{
   rows: Value[]
   /** The answer's facts of its parameters, which have the units */
   facts: readonly ParameterFact[]
+  /** What the answer says it was made at: the elevation, and the parameters whose readings were brought to it */
+  made?: object | null
   /** When the data of the answer was last updated, which for a forecast is its run */
   updated?: string | null
 }>()
@@ -105,10 +107,13 @@ function leaveDay() {
 }
 
 const point = computed(() => ({ latitude: Number(props.query.latitude), longitude: Number(props.query.longitude) }))
-const height = computed(() => {
-  const value = props.query.elevation
-  return value === undefined || value === null || value === '' ? null : Number(value)
-})
+const madeAt = computed(() => props.made as { elevation?: number | null, elevation_corrected?: readonly string[] } | null | undefined)
+const height = computed(() => madeAt.value?.elevation ?? null)
+/** The canonical name of a row's parameter, which its own is except where names are not humanized */
+function canonicalOf(of: EstimateRow): string {
+  const fact = props.query.humanize === false ? props.facts.find(known => known.dataset === of.dataset && known.name_original === of.parameter) : undefined
+  return fact?.name ?? of.parameter
+}
 
 /** What a time shows, once its stations have come */
 interface Shown { row: EstimateRow, stations: EstimateStation[], newerRun: boolean }
@@ -145,8 +150,7 @@ async function load(wait = 0) {
     return
   }
   // by the canonical name: a source's own name, which the rows carry where names are not humanized, may hold a slash no request can
-  const fact = props.query.humanize === false ? props.facts.find(known => known.dataset === of.dataset && known.name_original === of.parameter) : undefined
-  const named = fact ? { ...of, parameter: fact.name } : of
+  const named = { ...of, parameter: canonicalOf(of) }
   const { path, query } = stationsRequest(props.query, named, ids)
   const requested = JSON.stringify(query)
   const show = (answer: StationsAnswer) => shown.value = { row: of, stations: stationsOf(props.mode, point.value, of, ids, answer, `${props.query.provider}/${props.query.network}`), newerRun: isNewerRun(answer) }
@@ -223,8 +227,19 @@ const unit = computed(() => {
   return of ? unitLookup(props.facts)(of.dataset, of.parameter) ?? '' : ''
 })
 const valueText = (value: number | null) => value === null ? t('estimateMap.noValue') : `${measureText(value)} ${unit.value}`.trim()
+/** A time as the reader's language writes it: a date for daily and coarser values, with the hour and UTC for finer ones */
+function whenText(of: EstimateRow): string {
+  const daily = ['daily', 'monthly', 'annual'].includes(of.resolution)
+  return new Intl.DateTimeFormat(formatLanguage.value, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+    ...(daily ? {} : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' }),
+  }).format(new Date(of.timestamp))
+}
 const distanceText = (km: number | null) => km === null ? t('estimateMap.unknown') : `${new Intl.NumberFormat(formatLanguage.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(km)} km`
-const heightText = (metres: number | null) => metres === null ? t('estimateMap.unknown') : `${numberText(metres, { maximumFractionDigits: 0 })} m`
+const heightText = (metres: number | null) => metres === null ? t('estimateMap.unknown') : `${numberText(metres, { maximumFractionDigits: 0 })}\u00A0m`
 function weightText(weight: number) {
   const format = new Intl.NumberFormat(formatLanguage.value, { style: 'percent', maximumFractionDigits: 0 })
   // a station the answer names has a share, so a small one is not written as none
@@ -238,7 +253,19 @@ function roleText(station: EstimateStation): string {
   return station.weight === null ? t('estimateMap.unknown') : weightText(station.weight)
 }
 
-const rows = computed(() => (shown.value?.stations ?? []).map((station, slot) => ({ station, slot, name: station.name || station.id, role: roleText(station) })))
+/** Whether the answer brought the readings of the time shown to its elevation, and by what, where that can be repeated here */
+const corrected = computed(() => {
+  const of = shown.value?.row
+  return !!of && height.value !== null && !!madeAt.value?.elevation_corrected?.includes(`${of.resolution}/${of.dataset}/${canonicalOf(of)}`)
+})
+const correction = computed(() => corrected.value ? heightCorrection(canonicalOf(shown.value!.row), unit.value) : null)
+/** A station's reading as the estimate weighed it, at the answer's elevation; null where it cannot be placed there */
+function atHeight(station: EstimateStation): number | null {
+  const by = correction.value
+  return by && station.reading !== null && station.elevation !== null ? broughtTo(by, station.reading, station.elevation, height.value!) : null
+}
+
+const rows = computed(() => (shown.value?.stations ?? []).map((station, slot) => ({ station, slot, name: station.name || station.id, role: roleText(station), brought: atHeight(station) })))
 
 /** The stations the map can place, as it takes them */
 const mapStations = computed(() => (shown.value?.stations ?? []).flatMap((station): LiveStation[] => station.latitude === null || station.longitude === null
@@ -291,8 +318,16 @@ const notes = computed(() => {
     list.push(t('estimateMap.noWeights'))
   if (zeroedByRule(props.mode, at, stations))
     list.push(t('estimateMap.zeroed'))
-  if (height.value !== null)
-    list.push(t('estimateMap.atHeight', { height: numberText(height.value, { maximumFractionDigits: 0 }) }))
+  if (corrected.value) {
+    const at = heightText(height.value)
+    const by = correction.value
+    if (!by)
+      list.push(t('estimateMap.atHeightUnshown', { height: at }))
+    else if (by.kind === 'barometric')
+      list.push(t('estimateMap.atHeightPressure', { height: at }))
+    else
+      list.push(t('estimateMap.atHeightRate', { height: at, rate: `${measureText(by.perMetre * 100)} ${unit.value}` }))
+  }
   return list
 })
 
@@ -312,7 +347,7 @@ const announced = computed(() => {
     return t('estimateMap.loading')
   if (!of)
     return ''
-  return t('estimateMap.announce', { time: formatDate(of.row.timestamp), value: valueText(of.row.value), count: of.stations.filter(station => station.taken).length })
+  return t('estimateMap.announce', { time: whenText(of.row), value: valueText(of.row.value), count: of.stations.filter(station => station.taken).length })
 })
 </script>
 
@@ -356,7 +391,7 @@ const announced = computed(() => {
         <UButton icon="i-ph-caret-left" :aria-label="t('estimateMap.previous')" color="neutral" variant="outline" :disabled="index === 0" data-testid="estimate-map-previous" @click="step(-1, $event)" />
         <div class="min-w-0 grow text-center">
           <p class="text-sm font-semibold tabular-nums break-words" data-testid="estimate-map-time">
-            {{ formatDate(row.timestamp) }}
+            {{ whenText(row) }}
           </p>
           <input
             ref="slider"
@@ -366,7 +401,7 @@ const announced = computed(() => {
             :value="index"
             class="w-full accent-primary-600"
             :aria-label="t('estimateMap.time')"
-            :aria-valuetext="formatDate(row.timestamp)"
+            :aria-valuetext="whenText(row)"
             data-testid="estimate-map-slider"
             @input="choose(Number(($event.target as HTMLInputElement).value))"
           >
@@ -394,7 +429,7 @@ const announced = computed(() => {
           <div class="@container min-w-0 space-y-2">
             <table class="w-full text-sm" data-testid="estimate-map-table">
               <caption class="sr-only">
-                {{ t('estimateMap.caption', { time: formatDate(shown.row.timestamp) }) }}
+                {{ t('estimateMap.caption', { time: whenText(shown.row) }) }}
               </caption>
               <thead class="text-left text-muted">
                 <tr class="border-b border-default">
@@ -408,7 +443,10 @@ const announced = computed(() => {
                     {{ t('estimateMap.height') }}
                   </th>
                   <th scope="col" class="py-1 pe-2 font-medium">
-                    {{ t('estimateMap.value') }}
+                    {{ correction ? t('estimateMap.measured') : t('estimateMap.value') }}
+                  </th>
+                  <th v-if="correction" scope="col" class="py-1 pe-2 font-medium">
+                    {{ t('estimateMap.atColumn', { height: heightText(height) }) }}
                   </th>
                   <th scope="col" class="py-1 font-medium">
                     {{ mode === 'summary' ? t('estimateMap.inSummary') : t('estimateMap.weight') }}
@@ -431,6 +469,9 @@ const announced = computed(() => {
                   <td class="py-1 pe-2 whitespace-nowrap tabular-nums">
                     {{ valueText(item.station.reading) }}
                   </td>
+                  <td v-if="correction" class="py-1 pe-2 whitespace-nowrap tabular-nums" data-testid="estimate-map-brought">
+                    {{ valueText(item.brought) }}
+                  </td>
                   <td class="py-1 tabular-nums">
                     {{ item.role }}
                   </td>
@@ -441,6 +482,8 @@ const announced = computed(() => {
                   </th>
                   <td class="hidden @md:table-cell" />
                   <td class="hidden @md:table-cell" />
+                  <!-- the estimate is of the values at the elevation, not of those measured -->
+                  <td v-if="correction" />
                   <td class="py-1 pe-2 whitespace-nowrap tabular-nums" data-testid="estimate-map-value">
                     {{ valueText(shown.row.value) }}
                   </td>

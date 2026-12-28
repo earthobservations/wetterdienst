@@ -210,6 +210,8 @@ onMounted(() => {
   const moved = props.picker || !L.Browser.mobile
   map = L.map(root.value!, {
     scrollWheelZoom: false,
+    // a map the point is chosen on is framed to an area with no point in it, which whole zoom levels miss by up to half
+    zoomSnap: props.picker ? 0.25 : 1,
     // a double click would pick the point twice over, and zoom a map the answer then frames anew
     doubleClickZoom: false,
     dragging: moved,

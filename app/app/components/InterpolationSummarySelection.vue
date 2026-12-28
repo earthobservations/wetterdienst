@@ -119,8 +119,19 @@ function onMapPick(latitude: number, longitude: number) {
 const clickedPoint = computed(() => !!clicked.value && modelValue.value.source === 'manual' && !modelValue.value.place
   && modelValue.value.latitude === clicked.value.latitude && modelValue.value.longitude === clicked.value.longitude)
 
-// where the map looks while there is no point: the area of the stations of the dataset
+// where the map looks while there is no point: the box of the network's extent, or for a world-wide network the area of the stations listed
+const { data: providerList } = useProviders()
+const networkBox = computed((): [[number, number], [number, number]] | undefined => {
+  const { provider, network } = props.parameterSelection
+  const found = providerList.value?.providers.find(entry => entry.provider === provider)?.networks.find(entry => entry.network === network)
+  if (!found?.extent?.bbox || found.extent.scope === 'global')
+    return undefined
+  const [west, south, east, north] = found.extent.bbox as [number, number, number, number]
+  return [[south, west], [north, east]]
+})
 const extent = computed((): [[number, number], [number, number]] | undefined => {
+  if (networkBox.value)
+    return networkBox.value
   let [south, west, north, east] = [90, 180, -90, -180]
   for (const { latitude, longitude } of allStations.value) {
     if (typeof latitude === 'number' && typeof longitude === 'number') {

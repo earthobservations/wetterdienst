@@ -89,7 +89,7 @@ describe('the map of an estimate in the Explorer', () => {
     await settled(() => expect(asked).toHaveLength(2))
     expect(asked[1]!.query.timestamp).toBe(day(2))
     await get('estimate-map-previous').trigger('click')
-    await settled(() => expect(get('estimate-map-time').text()).toContain('2022-01-01'))
+    await settled(() => expect(get('estimate-map-time').text()).toContain('1 Jan 2022'))
     await new Promise(resolve => setTimeout(resolve, 500))
     expect(asked).toHaveLength(2)
   })
@@ -140,11 +140,11 @@ describe('the map of an estimate in the Explorer', () => {
       await flushPromises()
     }
     await type('2022-04-15')
-    expect(get('estimate-map-time').text()).toContain('2022-04-01')
+    expect(get('estimate-map-time').text()).toContain('1 Apr 2022')
     await type('0002-05-01')
-    expect(get('estimate-map-time').text()).toContain('2022-04-01')
+    expect(get('estimate-map-time').text()).toContain('1 Apr 2022')
     await type('2022-05-01')
-    expect(get('estimate-map-time').text()).toContain('2022-05-01')
+    expect(get('estimate-map-time').text()).toContain('1 May 2022')
   })
 
   it('says where the readings of a forecast are of a newer run than the estimate', async () => {
@@ -186,6 +186,33 @@ describe('the map of an estimate in the Explorer', () => {
     await settled(() => expect(get('estimate-map-notes').text()).toContain('for this parameter at any other time'))
     expect(get('estimate-map-notes').text()).not.toContain('surround')
     expect(asked).toEqual([])
+  })
+
+  it('shows the readings brought to the elevation beside those measured, and what was done', async () => {
+    const made = { elevation: 800, elevation_corrected: ['daily/climate_summary/temperature_air_mean_2m'] }
+    const { get, wrapper } = await mount({ made })
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(get('estimate-map-table').exists()).toBe(true))
+    expect(get('estimate-map-table').text()).toContain('At 800\u00A0m')
+    // Alpha reads 1 at 100 m: 700 m higher by 0.65 per 100 m
+    expect(wrapper.findAll('[data-testid="estimate-map-brought"]').map(cell => cell.text())).toContain('-3.55 °C')
+    expect(get('estimate-map-notes').text()).toContain('0.65 °C per 100 m')
+  })
+
+  it('has no such column or sentence for a quantity that is not corrected', async () => {
+    const { get } = await mount({ made: { elevation: 800, elevation_corrected: [] } })
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(get('estimate-map-table').exists()).toBe(true))
+    expect(get('estimate-map-table').text()).not.toContain('At 800\u00A0m')
+    expect(get('estimate-map').text()).not.toContain('brought')
+  })
+
+  it('writes an hour with its zone for values finer than daily', async () => {
+    const hourly = rows.map(row => ({ ...row, resolution: 'hourly', timestamp: row.timestamp.replace('T00', 'T04') }))
+    const { get } = await mount({ rows: hourly })
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(get('estimate-map-time').text()).toBe('1 Jan 2022, 04:00 UTC'))
+    expect(get('estimate-map-slider').attributes('aria-valuetext')).toBe('1 Jan 2022, 04:00 UTC')
   })
 
   it('forgets what it fetched when the answer changes', async () => {

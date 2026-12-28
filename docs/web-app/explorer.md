@@ -45,7 +45,7 @@ Your own selection, result and view are kept and come back when the tour ends. E
 
 **Choose on a map**, under the point's fields, opens a map: a click sets the point, and **Use the centre of the map** does so for a keyboard, after moving the map with the arrow keys and + and -. A click gives no height, so none is kept and the temperature is not corrected for height until you type one.
 
-**Show the stations used on a map**, above the table of the result, shows one time of the answer: the point, the stations its value was made of with a line to each, and their distance, height, reading (as measured) and weight; for a summary, the station whose value was taken. Choose the time with the arrows, the slider or a date, and the parameter where several were asked for. A time without a value says why and shows the stations used at other times, at most twelve. Each time shown is one request for the readings of its stations (and a second for the positions of those without a reading then, if any); nothing is requested while the map is closed.
+**Show the stations used on a map**, above the table of the result, shows one time of the answer: the point, the stations its value was made of with a line to each, and their distance, height, reading (as measured, and brought to the elevation where the answer was) and weight; for a summary, the station whose value was taken. Choose the time with the arrows, the slider or a date, and the parameter where several were asked for. A time without a value says why and shows the stations used at other times, at most twelve. Each time shown is one request for the readings of its stations (and a second for the positions of those without a reading then, if any); nothing is requested while the map is closed.
 
 ## Places
 

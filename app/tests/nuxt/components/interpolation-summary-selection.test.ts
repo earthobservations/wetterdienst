@@ -24,6 +24,7 @@ const feldberg = {
 }
 
 registerEndpoint('/api/stations', () => ({ stations: [feldberg] }))
+registerEndpoint('/api/providers', () => ({ providers: [{ provider: 'dwd', networks: [{ network: 'observation', extent: { scope: 'national', continents: ['europe'], bbox: [5.9, 47.2, 15.1, 55.1] } }] }] }))
 
 /**
  * Hold the model the way a parent does, so the component's writes come back to it.
@@ -721,6 +722,12 @@ describe('a point chosen on the map (GH-5204)', () => {
     vm.latitudeInput = '51'
     await settle()
     expect(wrapper.find('[data-testid="point-map-status"]').text()).toBe('')
+  })
+
+  it('opens on the box of the network\'s extent', async () => {
+    const { wrapper } = await selection('manual')
+    await wrapper.find('[data-testid="point-map-toggle"]').trigger('click')
+    await vi.waitFor(() => expect(wrapper.findComponent({ name: 'PointMap' }).props('extent')).toEqual([[47.2, 5.9], [55.1, 15.1]]))
   })
 
   it('opens the map only when asked to', async () => {
