@@ -71,7 +71,39 @@ No option moves these counts.
 
 Precipitation amounts, intensities and durations, and new snow, are zero when nothing fell. For these, an
 interpolation also blends "something fell" (1) or "nothing fell" (0) with the same weights, and answers 0 where that
-is below 0.5.
+is below a share:
+
+- **0.3** for values finer than daily: `1_minute` to `hourly`, `6_hours` and `subdaily`.
+- **0.5** for `daily`, `monthly` and `annual` values, and for a total of 24 hours or several days in a finer dataset
+  (a name ending in `_last_24h` or `_multiday`).
+
+A station that answers alone is taken as it is.
+
+### Why two shares
+
+Where the value is set to 0, what the wet stations recorded is dropped. Over a short time rain is often local, so this
+happens often, and a high share loses rain. Over a day it matters little.
+
+Measured by leaving out one DWD station at a time, all of Germany, December 2025 to November 2026:
+
+| Values (points) | Totals, 0.5 | Totals, 0.3 | Wet but dry, 0.5 | Wet but dry, 0.3 | Mean error, 0.5 | Mean error, 0.3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 minutes (364) | -14.0 % | -4.3 % | 21 % | 30 % | 0.0080 mm | 0.0086 mm |
+| hourly (809) | -8.4 % | -2.5 % | 12 % | 17 % | 0.0347 mm | 0.0364 mm |
+| 6 hours (1,238) | -2.8 % | -0.9 % | 9 % | 12 % | 0.157 mm | 0.160 mm |
+| daily (2,187) | -0.9 % | -0.3 % | 7 % | 9 % | 0.495 mm | 0.499 mm |
+
+"Totals" is the sum of the estimates against the sum of the readings. "Wet but dry" is the share of the values
+estimated as wet (0.01 mm at 10 minutes, else 0.1 mm) where the station recorded less.
+
+So 0.3 gives back most of the rain at short times. The price is a slightly larger error of single values, and more
+light drizzle: hours with any amount above 0 are 23 % more than measured (4 % fewer with 0.5). Daily values keep 0.5,
+where little would be gained.
+
+No share changes how low heavy rain comes out. The wettest 1 % of the hours were about 25 % too low. 1, 5 and
+15 minutes, forecasts, new snow and countries other than Germany were not measured.
+
+### Daily values
 
 Measured by leaving out one DWD station at a time (`daily/precipitation_more`, 2018 to 2020, 88 stations around
 Berlin, in the Harz and around Garmisch, 95,099 station days). Mean error in mm a day:
@@ -89,7 +121,7 @@ The totals over the period were 0.5 % higher than measured. Precipitation depend
 not adjust for it: scaling the amounts by long-term averages lowered the error by some 0.04 mm (tried with the method
 before 0.211.0), but that test used the left-out station's own average, which a point without a station does not
 have, so the real gain would be smaller
-([#5154](https://github.com/earthobservations/wetterdienst/issues/5154)). Hourly amounts were not tested.
+([#5154](https://github.com/earthobservations/wetterdienst/issues/5154)). That test was made for daily values only.
 
 ## The radius and the resolution
 
