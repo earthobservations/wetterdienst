@@ -4,21 +4,73 @@
 
 import os
 import re
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote, unquote_plus, urlparse
 
 from wetterdienst.exceptions import ExportRefusedError
 
-# targets that name a file rather than a server, and so carry no credentials; a Windows path
+# targets that name a file rather than a server, and so carry no credentials before a host; a Windows path
 # such as `file://C:/data@x.csv` would otherwise read as user `C` with a password. Matched
 # exactly: a dialect such as `sqlite+pysqlcipher` takes its passphrase from the password slot
 _PATH_SCHEMES = frozenset({"file", "duckdb", "sqlite"})
 
+# the query arguments whose value is a secret, by their decoded name in lower case: `password`, libpq's `sslpassword`,
+# ODBC's `PWD`, `access_token`, `client_secret`, `api_key` and so on. `odbc_connect` is a whole ODBC connection
+# string, password included
+_SECRET_NAME = re.compile(
+    r"password|passwd|passphrase|passcode|pwd|secret|token|credential|(account|api|access|encryption|private)[_-]?key"
+    r"|scram_(client|server)_key|pass$|^(key|odbc_connect)$"
+)
+# a query argument. `&` is what separates them; `;` and `#` are read before a name too, for an address that writes
+# them. The value runs to the next `&` that a name and `=` follow: SQLAlchemy reads a `;` or a `#` as part of it, and
+# what follows an unencoded `&` of a password names no argument. It is read ahead, not consumed, so that an argument
+# after a `;` inside another's value is found too
+_ARGUMENT = re.compile(r"(?<=[?&;#])(?P<name>[^?&;#=]*)=(?=(?P<value>(?:[^&]|&(?![\w.%+-]+=))*))")
+
+
+def _userinfo_password(rest: str) -> tuple[int, int] | None:
+    """Find the password before the host in what follows `://` (see `redact_password`)."""
+    username, colon, _ = rest.partition(":")
+    if not colon or "/" in username:
+        return None
+    start = len(username) + 1
+    host_end = min((i for i in (rest.find(c) for c in "/?#") if i != -1), default=len(rest))
+    end = max(rest.find("@", start), rest.rfind("@", start, host_end))
+    return None if end == -1 else (start, end)
+
+
+def _query_secrets(rest: str) -> list[tuple[int, int]]:
+    """Find the values of the query arguments that carry a secret in what follows `://`."""
+    return [
+        match.span("value")
+        for match in _ARGUMENT.finditer(rest)
+        if match["value"] and _SECRET_NAME.search(unquote_plus(match["name"]).strip().lower())
+    ]
+
+
+def _encoded_secret(rest: str, hidden: list[tuple[int, int]]) -> tuple[int, int] | None:
+    """Find a secret of a `duckdb://` target that only shows once it is percent-decoded.
+
+    The path of such a target and its `database` are decoded before DuckDB sees them, and MotherDuck reads a query in
+    what results, `motherduck_token=` included, however its `?`, `=` and `&` were written. Where the decoded text
+    still holds a secret with `hidden` hidden, everything from the first `?` or `%3F` is given.
+    """
+    mark = re.search(r"\?|%3f", rest, re.IGNORECASE)
+    if mark is None:
+        return None
+    for start, end in sorted(hidden, reverse=True):
+        rest = f"{rest[:start]}***{rest[end:]}"
+    decoded = unquote(rest)
+    if all(decoded[start:end] == "***" for start, end in _query_secrets(decoded)):
+        return None
+    return mark.end(), len(mark.string)  # the string as given, not as hidden
+
 
 def redact_password(url: str) -> str:
-    """Give back a connection string with its password replaced by ``***``, for a log line.
+    """Give back a connection string with its passwords replaced by ``***``, for a log line.
 
-    The password slot is where a SQL or CrateDB target carries its password and where the
-    InfluxDB 2 and 3 targets carry their API token, and the CLI logs at INFO by default, so a
+    The password slot before the host is where a SQL or CrateDB target carries its password and
+    where the InfluxDB 2 and 3 targets carry their API token, and SQLAlchemy and libpq also take
+    a password as an argument of the query (`?password=`). The CLI logs at INFO by default, so a
     target printed verbatim lands in cron mail, journald or a CI log. The username stays: it says
     which account was used and is no secret. The rest comes back as given.
 
@@ -30,19 +82,37 @@ def redact_password(url: str) -> str:
     is kept; ``urlparse`` ends it at the last ``@`` before the host part ends at a ``/``, ``?``
     or ``#``, so a password holding an ``@`` is found.
     A target with no password but a ``host:port`` followed by an ``@`` in its path or query is cut
-    at that ``@``, as SQLAlchemy reads it. Nothing here raises, so a log line naming a malformed
-    target still prints.
+    at that ``@``, as SQLAlchemy reads it.
+
+    In the query, the value of every argument whose name says it is a secret (`_SECRET_NAME`, in
+    any case, percent-encoded or not) is hidden, up to the next ``&`` that starts another
+    argument. An unencoded ``&`` with a ``name=`` after it cannot be told from one, so write it
+    ``%26``. The query of a ``duckdb://`` or ``sqlite://`` target is read the same; a ``file://``
+    target has none, and is given back as it is. Where a ``duckdb://`` target holds a secret
+    percent-encoded, everything after its first ``?`` is hidden (`_encoded_secret`). Nothing here
+    raises, so a log line naming a malformed target still prints.
     """
     scheme, separator, rest = url.partition("://")
-    username, colon, _ = rest.partition(":")
-    if not separator or scheme.lower() in _PATH_SCHEMES or not colon or "/" in username:
+    if not separator or scheme.lower() == "file":
         return url
-    start = len(username) + 1
-    host_end = min((i for i in (rest.find(c) for c in "/?#") if i != -1), default=len(rest))
-    end = max(rest.find("@", start), rest.rfind("@", start, host_end))
-    if end == -1:
+    spans = _query_secrets(rest)
+    if scheme.lower() not in _PATH_SCHEMES and (userinfo := _userinfo_password(rest)):
+        spans.append(userinfo)
+    if scheme.lower() == "duckdb" and (encoded := _encoded_secret(rest, spans)):
+        spans.append(encoded)
+    if not spans:
         return url
-    return f"{scheme}://{username}:***{rest[end:]}"
+    # the two readings can overlap, as with an `@` in a password of the query: what either hides stays hidden
+    spans.sort()
+    merged = [spans[0]]
+    for start, end in spans[1:]:
+        if start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    for start, end in reversed(merged):
+        rest = f"{rest[:start]}***{rest[end:]}"
+    return f"{scheme}://{rest}"
 
 
 # the pattern SQLAlchemy's `make_url` reads a URL with (`sqlalchemy/engine/url.py`), so that

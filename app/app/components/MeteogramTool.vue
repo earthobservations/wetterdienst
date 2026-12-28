@@ -273,8 +273,12 @@ async function onPlace(match: PlaceMatch) {
     selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 }
 
+const picker = useTemplateRef<{ choseByHand: () => void }>('picker')
+
 /** A station of the list under the place, chosen by the reader: the place stays, as the weather shown is still the one near it */
 function onPickNear(station: Station) {
+  // chosen outside the picker: its lookups that are out are dropped all the same (GH-5200)
+  picker.value?.choseByHand()
   leaveStationOutage(station)
   selectedStation.value = station
 }
@@ -695,6 +699,7 @@ defineExpose({
             </div>
           </template>
           <StationPicker
+            ref="picker"
             tool="forecast"
             :stations="stations"
             :selected="selectedStationsArray"

@@ -1583,6 +1583,131 @@ describe('what is chosen while the list of the stations is loading', () => {
   }
   const press = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
 
+  it('picks the position that arrives after the list of an address that names a station, whose panel took the button (GH-5202)', async () => {
+    const browser = mockBrowser()
+    const open = holdList()
+    const wrapper = await mountMap('/map?station=10865')
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    expect((await arrives(wrapper, open)).text()).toBe('MUENCHEN-STADT')
+    browser.fix()
+    await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('BERLIN-TEMPELHOF'))
+  })
+
+  it.each([
+    ['from the list', async (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-station-id="10865"]').trigger('click')],
+    ['on the map', async () => stage.emit('pick', { latitude: 48.16, longitude: 11.54, tolerance: 0.5 })],
+  ])('does not pick the position that arrives after a station chosen %s (GH-5202)', async (_name, choose) => {
+    const browser = mockBrowser()
+    const wrapper = await mountMap('/map')
+    await listed(wrapper)
+    await press(wrapper)
+    await vi.waitFor(() => expect(browser.asked()).toBe(true))
+    await choose(wrapper)
+    await vi.waitFor(() => expect(headingOf(wrapper).text()).toBe('MUENCHEN-STADT'))
+    browser.fix()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(headingOf(wrapper).text()).toBe('MUENCHEN-STADT')
+  })
+
+  it('drops the position of the address where the reader goes back to a bare map (GH-5202)', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map?lat=53.63&lon=9.99')
+    await useRouter().push('/map')
+    expect((await arrives(wrapper, open)).exists()).toBe(false)
+    expect(useRouter().currentRoute.value.query).toEqual({})
+    // nor is a station picked for it by the next layer, which picks again for the place of the one before
+    await chooseLayer(wrapper, 'measured')
+    await vi.waitFor(() => expect(stage.props.stations.map((entry: { station_id: string }) => entry.station_id)).toContain('01975'))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(headingOf(wrapper).exists()).toBe(false)
+  })
+
+  it('drops the position of a link on the map where the reader goes back from it, though the page had rewritten it (GH-5202)', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await useRouter().push('/map?lat=52.52&lon=13.40')
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.lat).toBeUndefined())
+    const gone = new Promise<void>((resolve) => {
+      const stop = useRouter().afterEach(() => {
+        stop()
+        resolve()
+      })
+    })
+    useRouter().back()
+    await gone
+    expect((await arrives(wrapper, open)).exists()).toBe(false)
+  })
+
+  const goBack = async () => {
+    const gone = new Promise<void>((resolve) => {
+      const stop = useRouter().afterEach(() => {
+        stop()
+        resolve()
+      })
+    })
+    useRouter().back()
+    await gone
+  }
+  const rewritten = () => vi.waitFor(() => expect(useRouter().currentRoute.value.query.lat).toBeUndefined())
+
+  it('drops it as well where the address gone back to has a text of the search', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map?q=ham')
+    await useRouter().push('/map?lat=52.52&lon=13.40')
+    await rewritten()
+    await goBack()
+    expect((await arrives(wrapper, open)).exists()).toBe(false)
+  })
+
+  it('keeps the position through a jump to the page\'s content, which is no other address', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await useRouter().push('/map?lat=52.52&lon=13.40')
+    await rewritten()
+    await useRouter().push({ query: useRouter().currentRoute.value.query, hash: '#content' })
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
+  it('keeps the position through a change of the language, which is no other address', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await useRouter().push('/map?lat=52.52&lon=13.40')
+    await rewritten()
+    // the test's router has no prefixed routes: a route of another path stands in for the one the language picker replaces it with
+    onTestFinished(useRouter().addRoute({ path: '/map-de', component: { render: () => null } }))
+    await useRouter().replace({ path: '/map-de', query: useRouter().currentRoute.value.query })
+    expect(useRouter().currentRoute.value.path).toBe('/map-de')
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
+  it('keeps it through Back from the jump to the page\'s content', async () => {
+    const open = holdList()
+    const wrapper = await mountMap('/map')
+    await useRouter().push('/map?lat=52.52&lon=13.40')
+    await rewritten()
+    await useRouter().push({ query: useRouter().currentRoute.value.query, hash: '#content' })
+    await goBack()
+    expect((await arrives(wrapper, open)).text()).toBe('BERLIN-TEMPELHOF')
+  })
+
+  it('leaves nothing to pick again where the reader goes back after a change of the layer', async () => {
+    const errors = vi.spyOn(console, 'warn')
+    onTestFinished(() => errors.mockRestore())
+    holdList()
+    ghcnListDelay = 1000
+    const wrapper = await mountMap('/map?layer=ghcn')
+    await useRouter().push('/map?lat=53.63&lon=9.99')
+    await rewritten()
+    await chooseLayer(wrapper, 'ghcn')
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.layer).toBe('ghcn'))
+    await goBack()
+    await vi.waitFor(() => expect(stage.props.stations.length).toBeGreaterThan(0), { timeout: 3000 })
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(headingOf(wrapper).exists()).toBe(false)
+    expect(errors.mock.calls.flat().filter(part => String(part).includes('watcher'))).toEqual([])
+  })
+
   it('keeps the station the address names over the position of the address before', async () => {
     const open = holdList()
     const wrapper = await mountMap('/map?lat=52.52&lon=13.40')

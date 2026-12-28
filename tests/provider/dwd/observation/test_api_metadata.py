@@ -263,8 +263,12 @@ def test_describe_fields_with_a_period_the_dataset_lacks_is_a_request_error() ->
 
 
 def test_describe_fields_in_a_language_that_is_not_offered_is_a_request_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only English and German descriptions exist: another language is the caller's mistake."""
-    _serve_listing(monkeypatch, ["DESCRIPTION_x.pdf"])
+    """Another language is the caller's mistake, refused before anything is listed (GH-4920)."""
+
+    def listed(**_kwargs: object) -> None:
+        pytest.fail("the directory was listed for a language that is refused")
+
+    monkeypatch.setattr("wetterdienst.provider.dwd.observation.api._create_file_index_for_dwd_server", listed)
 
     with pytest.raises(RequestError, match="Only language 'en' or 'de'"):
         DwdObservationRequest.describe_fields(("daily", "climate_summary"), "recent", language="fr")  # ty: ignore[invalid-argument-type]
