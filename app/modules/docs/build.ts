@@ -35,7 +35,7 @@ export const NAVIGATION_FILE = 'docs-navigation.json'
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst'
 
 /**
- * The headings a page no longer has (GH-5029), to the id of the heading that says it now: an old link to one is followed there (the page's
+ * The headings a page no longer has (GH-5029, GH-5215), to the id of the heading that says it now: an old link to one is followed there (the page's
  * `aliases`, as for the ids of Sphinx)
  */
 export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -52,6 +52,25 @@ export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, st
   'usage/quickstart.md': {
     'the-same-request-on-the-command-line': 'your-first-request',
     'the-same-request-from-the-rest-api': 'your-first-request',
+  },
+  // the long list gave way to a short page (GH-5215)
+  'usage/migrating.md': {
+    'installation': 'how-to-upgrade',
+    'the-request': 'python-api',
+    'the-results': 'python-api',
+    'settings-and-options': 'environment-variables',
+    'export-targets': 'full-guide',
+    'the-statistic-in-the-name': 'parameters-renamed',
+    'windows-gusts-and-other-quantities': 'parameters-renamed',
+    'removed': 'parameters-renamed',
+    'the-resolution': 'parameters-renamed',
+    'values-units-and-timestamps': 'what-changes-without-an-error',
+    'interpolation': 'values',
+    'units-and-meaning': 'units',
+    'quality-flags': 'values',
+    'requests': 'rest-api',
+    'answers-and-errors': 'rest-api',
+    'verified': 'full-guide',
   },
 }
 
