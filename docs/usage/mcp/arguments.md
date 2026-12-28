@@ -89,6 +89,7 @@ A tool leaves out some options, to keep the tool list small. The REST API, the c
 | Options | Why they are left out |
 | --- | --- |
 | `pretty`, `width`, `height`, `scale` | they change only how JSON or an image looks |
+| `with_progress` | a tool answers in one piece, not as a stream |
 | `html`, `png`, `jpg`, `svg`, `pdf` as `format` | a chart is not data |
 | `min_coverage`, `min_coverage_by` | models did not use them |
 | `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | one mode sets them all |
