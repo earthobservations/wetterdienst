@@ -3,6 +3,7 @@ import type StripesChart from '~/components/StripesChart.vue'
 import type { DataRequest } from '~/utils/data-request'
 import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
+import LoadingProgress from '~/components/LoadingProgress.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import TourStartButton from '~/components/TourStartButton.vue'
 import { describeFetchError } from '~/utils/api-error'
@@ -262,6 +263,7 @@ const cameraFile = computed(() => `climate_stripes_${kind.value}_${lastFetchedDa
 // The values' fetches, numbered as they start, so that only the newest, not stopped by a Reset, shows
 // what it fetched. Failed: why the newest could not fetch the values, told in the chart area
 let fetchesStarted = 0
+let fetching: AbortController | null = null
 const fetchError = ref<string | null>(null)
 // the fetch failed because the station has no record long enough, which is no failure of the request but the answer (told in words of the page's own)
 const fetchRefused = ref(false)
@@ -314,6 +316,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
     clearStripes()
   const started = ++fetchesStarted
   isLoading.value = true
+  const controller = fetching = new AbortController()
   fetchError.value = null
   fetchRefused.value = false
   fetchMirrorNote.value = ''
@@ -324,7 +327,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
   const askedStation = [selectedStation.value, ...stations.value].find(station => station?.station_id === asked.station) ?? { station_id: asked.station, name: asked.station }
 
   try {
-    const response = await fetchStripes(stripesFetch, {
+    const response = await fetchStripes((url, options) => stripesFetch(url, { ...options, signal: controller.signal }), {
       source: source.value,
       kind: kind.value,
       station: askedStation,
@@ -363,6 +366,18 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
         void fetchAndPlotStripes(shown)
     }
   }
+}
+
+/** Gives up the values under way (GH-5211): the request stops, its answer is not shown, and the form is as it was. Stripes of the same station stay. */
+const showRow = ref<HTMLElement | null>(null)
+async function cancelStripes() {
+  fetchesStarted++
+  fetching?.abort()
+  isLoading.value = false
+  refetchShownAfter = false
+  // the button that gave the load up goes with it: the focus goes to Show, which started it and can again
+  await nextTick()
+  showRow.value?.querySelector('button')?.focus()
 }
 
 /** Saves the stripes as a file: the size of the chart on the page, at a scale for a sharp raster image */
@@ -669,12 +684,17 @@ defineExpose({
 
             <USeparator />
 
-            <div class="flex flex-col sm:flex-row gap-2">
-              <UButton
-                :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!selectedStation || isLoading"
-                :loading="isLoading" class="w-full" @click="fetchAndPlotStripes()"
-              />
-              <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" :disabled="!hasPlot && !isLoading && !fetchError" @click="clearStripes" />
+            <!-- the progress is in one box with its buttons, whose gap it takes only while something is shown -->
+            <div class="flex flex-col gap-4">
+              <div ref="showRow" class="flex flex-col sm:flex-row gap-2">
+                <UButton
+                  :label="t('common.fetch')" icon="i-ph-play" color="primary" :disabled="!selectedStation || isLoading"
+                  :loading="isLoading" class="w-full" @click="fetchAndPlotStripes()"
+                />
+                <UButton :label="t('common.clear')" icon="i-ph-x" variant="outline" class="w-full" :disabled="!hasPlot && !isLoading && !fetchError" @click="clearStripes" />
+              </div>
+
+              <LoadingProgress :active="isLoading" :label="t('loadingProgress.stations', { count: 1 }, 1)" @cancel="cancelStripes" />
             </div>
           </div>
         </UCard>

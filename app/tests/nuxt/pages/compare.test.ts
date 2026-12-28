@@ -620,3 +620,33 @@ describe('the address', () => {
     expect(wrapper.findAll('[data-testid="compare-chart-svg"]')).toHaveLength(7)
   })
 })
+
+describe('a load given up (GH-5211)', () => {
+  it('stops, shows no figures and offers Retry, which asks again', async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    respond = async (query) => {
+      await held
+      return statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! })
+    }
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    // the button comes after a few seconds
+    const cancel = await vi.waitFor(() => wrapper.get('[data-testid="loading-cancel"]'), { timeout: 8000 })
+    await cancel.trigger('click')
+    await flushPromises()
+    expect(byId(wrapper, 'compare-cancelled').text()).toContain('Loading cancelled.')
+    expect(byId(wrapper, 'compare-loading').exists()).toBe(false)
+    expect(byId(wrapper, 'loading-live').text()).toBe('Loading cancelled.')
+    expect(document.activeElement).toBe(byId(wrapper, 'compare-cancelled').get('button').element)
+    release()
+    await flushPromises()
+    expect(byId(wrapper, 'compare-table').exists()).toBe(false)
+
+    await byId(wrapper, 'compare-cancelled').get('button').trigger('click')
+    await shown(wrapper)
+    expect(asked).toHaveLength(2)
+  }, 20_000)
+})
