@@ -16,6 +16,11 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- A load in the Explorer, the climate stripes or the station comparison that takes more than a few
+  seconds says how long it has taken and can be cancelled (GH-5211)
+
 ### Fixed
 
 - A lookup of a station on the start page that no answer comes to is given up after a while and
