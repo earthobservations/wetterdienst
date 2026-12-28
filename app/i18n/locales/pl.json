@@ -2451,13 +2451,15 @@
     "notUsed": "nieużyta",
     "unknown": "nieznane",
     "noValue": "brak wartości",
-    "alone": "Ta jedna stacja sama wyznacza wartość w punkcie.",
+    "noValueShown": "Brak wartości w tym terminie i żadna z pokazanych stacji nie ma wtedy odczytu.",
+    "runGone": "Jedna z użytych stacji nie ma już wartości dla tego terminu: mógł ją zastąpić nowszy przebieg prognozy. Wczytaj wynik ponownie.",
+    "alone": "Wartość pochodzi wyłącznie z tej jednej stacji.",
     "noWeights": "Nie udało się wyliczyć wag dla tego terminu na podstawie położenia stacji.",
     "newerRun": "Wartości tutaj pochodzą z nowszego przebiegu prognozy niż to oszacowanie. Wczytaj wynik ponownie, aby je porównać.",
     "zeroed": "Oszacowanie wynosi 0, choć któraś stacja coś zarejestrowała: stacje, które coś zarejestrowały, mają zbyt małą wagę.",
     "atHeight": "Odczyty są takie, jak zmierzone. Tam, gdzie wielkość zmienia się z wysokością, wartość jest sprowadzona do {height} m.",
     "noValueInterpolation": "Brak wartości w tym terminie: stacje w zasięgu z użytecznym odczytem nie otaczają punktu, więc nie ma między czym interpolować. Podsumowanie bierze zamiast tego najbliższą stację.",
-    "noValueSummary": "Brak wartości w tym terminie: żadna stacja w zasięgu nie ma wtedy użytecznego odczytu.",
+    "noValueSummary": "Brak wartości w tym terminie: żadna z odczytanych stacji nie ma wtedy użytecznego odczytu.",
     "otherStations": "Tabela pokazuje stacje użyte w innych terminach tej odpowiedzi.",
     "method": "Jak wyznaczane są wagi (po angielsku)"
   }

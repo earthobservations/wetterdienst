@@ -2451,13 +2451,15 @@
     "notUsed": "niet gebruikt",
     "unknown": "onbekend",
     "noValue": "geen waarde",
-    "alone": "Dit ene station geldt alleen voor het punt.",
+    "noValueShown": "Geen waarde op dit tijdstip, en geen van de getoonde stations heeft dan een meting.",
+    "runGone": "Een gebruikt station heeft voor dit tijdstip geen waarde meer: mogelijk heeft een nieuwere verwachtingsrun die vervangen. Laad het resultaat opnieuw.",
+    "alone": "Alleen dit ene station bepaalt de waarde.",
     "noWeights": "De gewichten van dit tijdstip konden niet uit de stationsposities worden berekend.",
     "newerRun": "De waarden hier komen uit een nieuwere verwachtingsrun dan deze schatting. Laad het resultaat opnieuw om ze te vergelijken.",
     "zeroed": "De schatting is 0, hoewel een station iets heeft gemeten: de stations waar iets is gemeten hebben te weinig gewicht.",
     "atHeight": "De metingen zijn zoals gemeten. Waar de grootheid met de hoogte verandert, wordt de waarde omgerekend naar {height} m.",
     "noValueInterpolation": "Geen waarde op dit tijdstip: de stations binnen bereik met dan een bruikbare meting omsluiten het punt niet, dus er valt niets te interpoleren. De samenvatting neemt in plaats daarvan het dichtstbijzijnde station.",
-    "noValueSummary": "Geen waarde op dit tijdstip: geen station binnen bereik heeft dan een bruikbare meting.",
+    "noValueSummary": "Geen waarde op dit tijdstip: geen van de gelezen stations heeft dan een bruikbare meting.",
     "otherStations": "De tabel toont de stations die op andere tijdstippen van dit antwoord zijn gebruikt.",
     "method": "Hoe de gewichten ontstaan (in het Engels)"
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OTHER_STATIONS, seriesOf, stationsOf, stationsRequest, takenAtAnyTime, takenOf, unnamedRequest, zeroedByRule } from '../../app/utils/explorer-estimate'
+import { OTHER_STATIONS, seriesOf, stationHeight, stationsOf, stationsRequest, takenAtAnyTime, takenOf, unnamedRequest, zeroedByRule } from '../../app/utils/explorer-estimate'
 import { sharesOf } from '../../app/utils/live-estimate'
 
 // What the Explorer's map of an interpolation or a summary works out (GH-5204)
@@ -99,5 +99,13 @@ describe('the stations of an estimate', () => {
     expect(zeroedByRule('interpolation', row(0, ['a', 'b', 'c']), taken([0, 0, 0]))).toBe(false)
     expect(zeroedByRule('interpolation', row(0, ['a', 'b', 'c']), taken([-1, 0, 1]))).toBe(false)
     expect(zeroedByRule('summary', row(0, ['a']), taken([0, 0, 1]))).toBe(false)
+  })
+})
+
+describe('a height of a station list', () => {
+  it('is none where it is a code for missing, and 0 only for the sources that mean unknown by it', () => {
+    expect(stationHeight(-999)).toBeNull()
+    expect(stationHeight(0, 'dwd/observation')).toBe(0)
+    expect(stationHeight(0, 'noaa/ghcn')).toBeNull()
   })
 })

@@ -111,8 +111,11 @@ export function unnamedRequest(query: Record<string, unknown>, row: EstimateRow,
     : null
 }
 
-/** A height a station list gives: none for no number or a missing-value code such as -999 */
-export const stationHeight = (elevation: number | null | undefined) => elevation === null || elevation === undefined || elevation < -500 || elevation > 9000 ? null : elevation
+/** The sources whose list states 0 m where it does not know the height, as the backend's `ELEVATION_ZERO_IS_UNKNOWN` names them */
+const ZERO_IS_UNKNOWN = ['noaa/ghcn']
+
+/** A height a station list gives: none for no number, a missing-value code such as -999, or the 0 of a list that states it for unknown */
+export const stationHeight = (elevation: number | null | undefined, source = '') => elevation === null || elevation === undefined || elevation < -500 || elevation > 9000 || (elevation === 0 && ZERO_IS_UNKNOWN.includes(source)) ? null : elevation
 
 export interface EstimateStation {
   id: string
@@ -136,7 +139,7 @@ export interface EstimateStation {
  * The stations of one row: those its value was made of, or where it has none the ids asked for, nearest first. `answer` is that of
  * `stationsRequest` for the same ids.
  */
-export function stationsOf(mode: LiveMode, point: { latitude: number, longitude: number }, row: EstimateRow, ids: readonly string[], answer: StationsAnswer): EstimateStation[] {
+export function stationsOf(mode: LiveMode, point: { latitude: number, longitude: number }, row: EstimateRow, ids: readonly string[], answer: StationsAnswer, source = ''): EstimateStation[] {
   const taken = new Set(takenOf(row))
   // the first row of a station, where a list has one for each dataset
   const listed = new Map([...answer.stations ?? []].reverse().map(station => [station.station_id, station]))
@@ -150,7 +153,7 @@ export function stationsOf(mode: LiveMode, point: { latitude: number, longitude:
       name: station?.name ?? '',
       latitude: station?.latitude ?? null,
       longitude: station?.longitude ?? null,
-      elevation: stationHeight(station?.elevation),
+      elevation: stationHeight(station?.elevation, source),
       // a summary's row states its own distance
       distance: mode === 'summary' && taken.has(id) ? row.distance ?? measured : measured,
       reading: readings.get(id) ?? null,

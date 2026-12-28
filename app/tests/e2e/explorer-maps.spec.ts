@@ -66,11 +66,14 @@ test('the point is set by a click on the map, and by the keyboard', async ({ pag
   await centre.press('Enter')
   await expect.poll(() => new URL(page.url()).searchParams.get('lon')).not.toBe(clicked)
   const before = new URL(page.url()).searchParams.get('lon')
-  await map.focus()
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowRight')
-  await centre.press('Enter')
-  await expect.poll(() => new URL(page.url()).searchParams.get('lon')).not.toBe(before)
+  // again until the map has got there: the keys pan it over a moment
+  await expect(async () => {
+    await map.focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await centre.press('Enter')
+    expect(new URL(page.url()).searchParams.get('lon')).not.toBe(before)
+  }).toPass()
 })
 
 test('the stations of a result are shown with their weights, asked for once the map is opened', async ({ page, baseURL }) => {

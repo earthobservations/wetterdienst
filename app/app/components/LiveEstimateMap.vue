@@ -233,7 +233,8 @@ watch(() => `${props.request.latitude} ${props.request.longitude} ${props.statio
   draw()
 })
 watch(() => JSON.stringify(props.extent), () => {
-  if (!point())
+  // a list that arrives while the reader looks for their place leaves the map where they moved it
+  if (!point() && !touched)
     fit()
 })
 watch([() => props.view, () => props.comparable, () => props.current, isDark], draw)

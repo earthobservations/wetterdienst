@@ -32,7 +32,7 @@ const LiveEstimateMap = defineAsyncComponent({ loader: () => import('~/component
 /** How long a time chosen has to stay chosen before it is asked for, in ms: a slider dragged asks for where it ends */
 const SETTLE_MS = 300
 /** The networks whose readings are of a run that the next one replaces */
-const FORECASTS = ['mosmix', 'dmo', 'swsmos']
+const FORECASTS = ['mosmix', 'dmo', 'swsmos', 'uvi']
 const METHOD = '/docs/usage/interpolation/method#which-stations-are-used'
 
 const { t } = useI18n()
@@ -61,6 +61,17 @@ const index = computed(() => {
   return Math.max(0, rowsOfKey.value.findIndex(row => row.value !== null))
 })
 const row = computed(() => rowsOfKey.value[index.value])
+const slider = useTemplateRef<HTMLInputElement>('slider')
+const notice = useTemplateRef<HTMLElement>('notice')
+/** One time back or on. A button that ends up disabled at the series' end drops the focus, which the slider takes. */
+async function step(delta: number, event: MouseEvent) {
+  const button = event.currentTarget as HTMLButtonElement
+  const focused = document.activeElement === button
+  choose(index.value + delta)
+  await nextTick()
+  if (focused && button.disabled)
+    slider.value?.focus()
+}
 function choose(at: number) {
   const next = rowsOfKey.value[Math.min(rowsOfKey.value.length - 1, Math.max(0, at))]
   if (next)
@@ -104,6 +115,7 @@ interface Shown { row: EstimateRow, stations: EstimateStation[], newerRun: boole
 const shown = shallowRef<Shown | null>(null)
 const busy = ref(false)
 const failed = ref(false)
+useFocusAfterRetry(failed, notice, slider)
 const answers = new Map<string, StationsAnswer>()
 let controller: AbortController | undefined
 let settle: ReturnType<typeof setTimeout> | undefined
@@ -132,9 +144,12 @@ async function load(wait = 0) {
     shown.value = { row: of, stations: [], newerRun: false }
     return
   }
-  const { path, query } = stationsRequest(props.query, of, ids)
+  // by the canonical name: a source's own name, which the rows carry where names are not humanized, may hold a slash no request can
+  const fact = props.query.humanize === false ? props.facts.find(known => known.dataset === of.dataset && known.name_original === of.parameter) : undefined
+  const named = fact ? { ...of, parameter: fact.name } : of
+  const { path, query } = stationsRequest(props.query, named, ids)
   const requested = JSON.stringify(query)
-  const show = (answer: StationsAnswer) => shown.value = { row: of, stations: stationsOf(props.mode, point.value, of, ids, answer), newerRun: isNewerRun(answer) }
+  const show = (answer: StationsAnswer) => shown.value = { row: of, stations: stationsOf(props.mode, point.value, of, ids, answer, `${props.query.provider}/${props.query.network}`), newerRun: isNewerRun(answer) }
   const kept = answers.get(requested)
   if (kept) {
     show(kept)
@@ -158,7 +173,7 @@ async function load(wait = 0) {
   }
   try {
     let answer = await get({ path, query })
-    const more = unnamedRequest(props.query, of, ids, answer)
+    const more = unnamedRequest(props.query, named, ids, answer)
     if (more && !own.signal.aborted) {
       const { stations = [] } = await get(more)
       answer = { ...answer, stations: [...answer.stations ?? [], ...stations] }
@@ -250,10 +265,18 @@ const notes = computed(() => {
     return []
   const list: string[] = []
   const { row: at, stations } = of
-  if (of.newerRun)
+  // the estimate's readings are gone from a forecast: the run they were of has been replaced, and the answer of no rows names no run
+  const gone = at.value !== null && FORECASTS.includes(String(props.query.network)) && stations.some(station => station.taken && station.reading === null)
+  if (gone)
+    list.push(t('estimateMap.runGone'))
+  else if (of.newerRun)
     list.push(t('estimateMap.newerRun'))
   if (at.value === null) {
-    list.push(t(props.mode === 'summary' ? 'estimateMap.noValueSummary' : 'estimateMap.noValueInterpolation'))
+    // where no station shown has a reading, nothing says that they fail to surround the point, or that the summary has one
+    const why = stations.length && stations.every(station => station.reading === null)
+      ? 'estimateMap.noValueShown'
+      : props.mode === 'summary' ? 'estimateMap.noValueSummary' : 'estimateMap.noValueInterpolation'
+    list.push(t(why))
     if (stations.length)
       list.push(t('estimateMap.otherStations'))
     return list
@@ -327,12 +350,13 @@ const announced = computed(() => {
       </div>
 
       <div class="flex items-center gap-2">
-        <UButton icon="i-ph-caret-left" :aria-label="t('estimateMap.previous')" color="neutral" variant="outline" :disabled="index === 0" data-testid="estimate-map-previous" @click="choose(index - 1)" />
+        <UButton icon="i-ph-caret-left" :aria-label="t('estimateMap.previous')" color="neutral" variant="outline" :disabled="index === 0" data-testid="estimate-map-previous" @click="step(-1, $event)" />
         <div class="min-w-0 grow text-center">
           <p class="text-sm font-semibold tabular-nums break-words" data-testid="estimate-map-time">
             {{ formatDate(row.timestamp) }}
           </p>
           <input
+            ref="slider"
             type="range"
             min="0"
             :max="rowsOfKey.length - 1"
@@ -344,13 +368,13 @@ const announced = computed(() => {
             @input="choose(Number(($event.target as HTMLInputElement).value))"
           >
         </div>
-        <UButton icon="i-ph-caret-right" :aria-label="t('estimateMap.next')" color="neutral" variant="outline" :disabled="index >= rowsOfKey.length - 1" data-testid="estimate-map-next" @click="choose(index + 1)" />
+        <UButton icon="i-ph-caret-right" :aria-label="t('estimateMap.next')" color="neutral" variant="outline" :disabled="index >= rowsOfKey.length - 1" data-testid="estimate-map-next" @click="step(1, $event)" />
       </div>
 
       <p role="status" class="sr-only">
         {{ announced }}
       </p>
-      <div v-if="failed" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-error">
+      <div v-if="failed" ref="notice" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-error">
         <span>{{ t('estimateMap.failed') }}</span>
         <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
       </div>

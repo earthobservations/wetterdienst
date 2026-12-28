@@ -2451,13 +2451,15 @@
     "notUsed": "nicht verwendet",
     "unknown": "unbekannt",
     "noValue": "kein Wert",
-    "alone": "Diese eine Station gilt allein für den Punkt.",
+    "noValueShown": "Kein Wert zu diesem Zeitpunkt, und keine der gezeigten Stationen hat dann einen Messwert.",
+    "runGone": "Eine verwendete Station hat für diesen Zeitpunkt keinen Wert mehr: Ein neuerer Vorhersagelauf hat ihn vermutlich ersetzt. Lade das Ergebnis neu.",
+    "alone": "Der Wert stammt allein von dieser einen Station.",
     "noWeights": "Die Gewichte dieses Zeitpunkts ließen sich aus den Stationspositionen nicht berechnen.",
     "newerRun": "Die Messwerte hier stammen aus einem neueren Vorhersagelauf als diese Schätzung. Lade das Ergebnis neu, um sie zu vergleichen.",
     "zeroed": "Die Schätzung ist 0, obwohl eine Station etwas gemessen hat: Die Stationen mit Messwerten über null haben zu wenig Gewicht.",
     "atHeight": "Die Messwerte sind wie gemessen. Wo sich die Größe mit der Höhe ändert, wird der Wert auf {height} m umgerechnet.",
     "noValueInterpolation": "Kein Wert zu diesem Zeitpunkt: Die Stationen in Reichweite, die dann einen brauchbaren Messwert haben, umschließen den Punkt nicht, es gibt also nichts zu interpolieren. Die Zusammenfassung nimmt stattdessen die nächste Station.",
-    "noValueSummary": "Kein Wert zu diesem Zeitpunkt: Keine Station in Reichweite hat dann einen brauchbaren Messwert.",
+    "noValueSummary": "Kein Wert zu diesem Zeitpunkt: Keine der dafür gelesenen Stationen hat dann einen brauchbaren Messwert.",
     "otherStations": "Die Tabelle zeigt die Stationen, die zu anderen Zeitpunkten dieser Antwort verwendet wurden.",
     "method": "Wie die Gewichte entstehen (auf Englisch)"
   }

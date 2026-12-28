@@ -11,6 +11,7 @@ let asked: { path: string, query: Record<string, string> }[]
 let failing = false
 let named = true
 let updated: string | undefined
+let gone = false
 const remove: (() => void)[] = []
 const mounted: { unmount: () => void }[] = []
 
@@ -26,6 +27,7 @@ beforeEach(() => {
   failing = false
   named = true
   updated = undefined
+  gone = false
   for (const path of ['/api/values', '/api/stations']) {
     remove.push(registerEndpoint(path, (event) => {
       const query = Object.fromEntries(new URL(event.node.req.url!, 'http://x').searchParams)
@@ -36,6 +38,8 @@ beforeEach(() => {
       }
       if (path === '/api/stations')
         return { stations: STATIONS }
+      if (gone)
+        return { metadata: { data_updated_at: null }, stations: [], values: [] }
       return { metadata: { data_updated_at: updated }, stations: named ? STATIONS : [], values: named ? STATIONS.map((s, i) => ({ station_id: s.station_id, timestamp: query.timestamp, value: i + 1 })) : [] }
     }))
   }
@@ -95,7 +99,7 @@ describe('the map of an estimate in the Explorer', () => {
     const { get } = await mount()
     await get('estimate-map-toggle').trigger('click')
     await get('estimate-map-slider').setValue('2')
-    await settled(() => expect(get('estimate-map-notes').text()).toContain('do not surround'))
+    await settled(() => expect(get('estimate-map-notes').text()).toContain('none of the stations shown'))
     expect(get('estimate-map-value').text()).toBe('no value')
     // the readings named no station, so they are looked up by id
     expect(asked.at(-1)!.path).toBe('/api/stations')
@@ -148,6 +152,32 @@ describe('the map of an estimate in the Explorer', () => {
     const { get } = await mount({ query: { ...query, network: 'mosmix' }, updated: '2022-01-01T06:00:00+00:00' })
     await get('estimate-map-toggle').trigger('click')
     await settled(() => expect(get('estimate-map-notes').text()).toContain('newer forecast run'))
+  })
+
+  it('says where a forecast no longer has the readings of the estimate', async () => {
+    gone = true
+    const { get } = await mount({ query: { ...query, network: 'mosmix' } })
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(get('estimate-map-notes').text()).toContain('may have replaced it'))
+  })
+
+  it('asks by the canonical name where the rows carry the source\'s own', async () => {
+    const own = rows.map(row => ({ ...row, parameter: 'evaporation/last_24_hours' }))
+    const { get } = await mount({ rows: own, query: { ...query, humanize: false }, facts: [{ dataset: 'climate_summary', name: 'evapotranspiration_last_24h', name_original: 'evaporation/last_24_hours' }] })
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(asked).toHaveLength(1))
+    expect(asked[0]!.query.parameters).toBe('daily/climate_summary/evapotranspiration_last_24h')
+  })
+
+  it('does not write over the date field while it is typed in', async () => {
+    const { get } = await mount()
+    await get('estimate-map-toggle').trigger('click')
+    const field = get('estimate-map-day').element as HTMLInputElement
+    await get('estimate-map-day').trigger('focus')
+    await get('estimate-map-next').trigger('click')
+    expect(field.value).toBe('2022-01-01')
+    await get('estimate-map-day').trigger('blur')
+    expect(field.value).toBe('2022-01-02')
   })
 
   it('forgets what it fetched when the answer changes', async () => {

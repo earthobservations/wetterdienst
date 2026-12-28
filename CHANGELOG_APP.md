@@ -19,10 +19,10 @@ Types of changes:
 ### Added
 
 - `[Explorer]` in Interpolation and Summary, **Choose on a map** sets the point by a click (with no
-  height), and **Show the stations used on a map** shows, for a time of the answer, the stations used
-  with distance, height, reading and weight. The second asks the API once or twice for each time looked at,
-  for that time's stations only; both maps load tiles from OpenStreetMap once opened, which the
-  privacy policy now says (GH-5204)
+  height), and **Show the stations used on a map** shows, for a time of the answer, the stations
+  used with distance, height, reading and weight. The second asks the API once or twice for each
+  time looked at, for that time's stations only; both maps load tiles from OpenStreetMap once
+  opened, which the privacy policy now says (GH-5204)
 
 ## [0.72.0] - 2026-12-28
 
