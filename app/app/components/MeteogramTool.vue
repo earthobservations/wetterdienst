@@ -273,6 +273,8 @@ async function onPlace(match: PlaceMatch) {
     selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 }
 
+const picker = useTemplateRef<{ choseByHand: () => void }>('picker')
+
 /** A station of the list under the place, chosen by the reader: the place stays, as the weather shown is still the one near it */
 function onPickNear(station: Station) {
   leaveStationOutage(station)
@@ -625,6 +627,8 @@ watch(() => query.value.station, (stationId) => {
     // a link from elsewhere (the header's search) names a station and no place: the place of before is not this station's
     if (!placeOfQuery(query.value) && place.value)
       void applyPlaceFromUrl()
+    // nor is a lookup of the station picker that is still out: the address is the later choice (GH-5229)
+    picker.value?.choseByHand()
     // this lookup overtakes a Retry that is under way: the notice of the Retry is not the page's any more
     stationRetryCurrent.value = false
     void restoreFromUrl()
@@ -695,6 +699,7 @@ defineExpose({
             </div>
           </template>
           <StationPicker
+            ref="picker"
             tool="forecast"
             :stations="stations"
             :selected="selectedStationsArray"

@@ -24,6 +24,14 @@ Types of changes:
   stations". This needs a backend of 0.212.0 or later; with an older one the time and Cancel stay
   (GH-5219)
 
+### Fixed
+
+- the climate stripes' Reset and a change of station, kind or source, and in the station comparison a
+  selection it already holds or cannot ask for, stop the request still under way (GH-5213)
+- a "Use my location" or saved-place lookup answered after the header search or Back named another
+  station on the Forecast page, and a position given after a station chosen under a place in the
+  comparison, no longer replace that choice (GH-5229)
+
 ## [0.72.0] - 2026-12-28
 
 ### Added
