@@ -106,17 +106,20 @@ jobs:
     # A normal Ubuntu leg takes about 25 to 40 minutes and a Windows leg up to about 50. In a run that DWD serves slowly
     # its downloads crawl in every worker at once: on 2026-12-24 and 25 at least eight pull request legs were cancelled
     # at 60 minutes with 39 to 96 % of the tests done (GH-5112). At the speed seen most of them would have ended within
-    # 90, the slowest would not. A hang in a remote test has no limit of its own and is stopped by this one.
-    # A macOS leg is slower (HDF5 and the extras are built from source on Python 3.15 there) and has 120
+    # 90, the slowest would not. One run of a remote test is held to 10 minutes, or what the test names
+    # (`tests/conftest.py`, GH-5205), so that one slow provider does not take the job's time; a run that is slow all
+    # over still ends here. A macOS leg is slower and has 120
     timeout-minutes: ${{ startsWith(matrix.os, 'macos-') && 120 || 90 }}
 
     strategy:
       # h5py and the locked pyyaml have no 3.15 wheel and are built from source (duckdb 2 has one, an abi3 wheel).
       # The windows-latest leg stays on 3.14: h5py is in the dev group that `uv sync` installs, has no cp315
       # wheel, and windows-latest has no HDF5 to build it against. Move it to 3.15 when h5py ships a cp315
-      # Windows wheel (the macOS legs install HDF5 with brew).
+      # Windows wheel (the macOS 3.15 leg installs HDF5 with brew).
       # macos-15-intel is x86_64 (Intel, macOS 15), macos-26 arm64 (Apple Silicon, macOS 26 Tahoe),
-      # macos-26-intel x86_64 (Intel, macOS 26 Tahoe)
+      # macos-26-intel x86_64 (Intel, macOS 26 Tahoe). The Intel legs stay on 3.14 (GH-5205): Homebrew has no
+      # bottles for Intel any more and compiles HDF5 and gcc for over two hours, and h5py has Intel wheels up to
+      # 3.14. 3.15 on macOS is the macos-26 leg's
       matrix: >-
         ${{ fromJSON(github.event_name == 'pull_request'
         && '{"include":[{"os":"ubuntu-latest","python-version":"3.15"}]}'
@@ -127,9 +130,9 @@ jobs:
         {"os":"ubuntu-latest","python-version":"3.14"},
         {"os":"ubuntu-latest","python-version":"3.15"},
         {"os":"windows-latest","python-version":"3.14"},
-        {"os":"macos-15-intel","python-version":"3.15"},
+        {"os":"macos-15-intel","python-version":"3.14"},
         {"os":"macos-26","python-version":"3.15"},
-        {"os":"macos-26-intel","python-version":"3.15"}]}') }}
+        {"os":"macos-26-intel","python-version":"3.14"}]}') }}
 
     continue-on-error: true
 
