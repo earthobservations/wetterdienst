@@ -649,15 +649,18 @@ class EcccObservationRequest(TimeseriesRequest):
             if isinstance(parameter, ParameterModel)
         )
         # the hourly ends that are a date (at midnight) and not the hour of the last reading: the row estimate counts
-        # their whole day (GH-5231)
-        hourly_end = _COLLECTION_DATE_COLUMNS[Resolution.HOURLY][1].lower()
-        ends = df_raw.select("station_id", "timezone", "last_date", hourly_end).collect()
-        self._local_date_ends = frozenset(
-            local_date_end_key(station_id, cast("dt.datetime", _localize(end, timezone)))
-            for column in ("last_date", hourly_end)
-            for station_id, timezone, end in ends.select("station_id", "timezone", column).iter_rows()
-            if end is not None and end.time() == dt.time()
-        )
+        # their whole day (GH-5231). Read for an hourly request alone, and of the stations listed for it, whose zone
+        # `_stamp_bounds` needs anyway: a code it does not know fails no daily or monthly request
+        if any(resolution == Resolution.HOURLY.value for resolution, _ in resolutions_and_datasets):
+            first, last = (column.lower() for column in _COLLECTION_DATE_COLUMNS[Resolution.HOURLY])
+            ends = df_raw.filter(pl.col(first).is_not_null()).select("station_id", "timezone", "last_date", last)
+            ends = ends.collect()
+            self._local_date_ends = frozenset(
+                local_date_end_key(station_id, cast("dt.datetime", _localize(end, timezone)))
+                for column in ("last_date", last)
+                for station_id, timezone, end in ends.select("station_id", "timezone", column).iter_rows()
+                if end is not None and end.time() == dt.time()
+            )
         collection_columns = [column.lower() for column in _COLLECTION_DATE_COLUMN_NAMES]
         not_carried = [*collection_columns, _HAS_MONTHLY_SUMMARY.lower()]
         data = []
