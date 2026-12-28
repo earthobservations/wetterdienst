@@ -63,8 +63,11 @@ test.describe('the explorer\'s query panel', () => {
 
   // The engine is some 5 MB (GH-4869). A production build alone names files ahead of their use, so it is CI's run of this that holds the HTML
   test('fetches the engine for the first query, and no page names it ahead of that', async ({ page, baseURL, request }) => {
-    for (const path of ['/', PATH, '/query', '/history', '/map', '/meteogram', '/radar', '/stripes', '/compare', '/kostra', '/docs'])
-      expect(await (await request.get(path)).text(), path).not.toMatch(ENGINE)
+    for (const path of ['/', PATH, '/query', '/history', '/map', '/meteogram', '/radar', '/stripes', '/compare', '/kostra', '/docs']) {
+      const answer = await request.get(path)
+      expect(answer.ok(), path).toBe(true)
+      expect(await answer.text(), path).not.toMatch(ENGINE)
+    }
 
     const asked: string[] = []
     await openPanel(page, baseURL!, asked)

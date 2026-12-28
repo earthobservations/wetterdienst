@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import type { RecordBatch, Vector } from 'apache-arrow'
 import type { Value } from '#shared/types/api'
-// The files of DuckDB-wasm's build with exception handling (every browser since 2022 has it), which Vite
-// publishes under `/_nuxt/` with the app. The build without it is another 39 MB for browsers nobody has, and the
-// one with threads needs a page that is cross-origin isolated.
 import { columnOf, ipcOf, listColumnOf } from '~/utils/arrow-columns'
 import { plainRows } from '~/utils/arrow-rows'
 import { readEngineFiles } from '~/utils/engine-files'
@@ -113,6 +110,9 @@ function initDuckDB({ again = false } = {}): Promise<void> {
 async function startDuckDB() {
   let database: any = null
   try {
+    // The files of DuckDB-wasm's build with exception handling (every browser since 2022 has it), which Vite
+    // publishes under `/_nuxt/` with the app. The build without it is another 39 MB for browsers nobody has, and the
+    // one with threads needs a page that is cross-origin isolated.
     // The addresses of the engine's files are imported here and not at the top of the component: a static import has the server's
     // page name the 5 MB module and its worker to be fetched ahead, on every first visit of the Explorer (GH-4869)
     const [duckdb, { default: workerUrl }, { default: wasmUrl }] = await Promise.all([
