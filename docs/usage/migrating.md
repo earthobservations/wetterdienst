@@ -187,8 +187,16 @@ Stations also have three new columns, `wmo_id`, `wigos_id` and `icao_id`. Select
 
 ## Parameters renamed
 
-A name now says which statistic the value is. An old name in a request is refused, and the error names the new one.
-Stored files keep the old names, so rename them there too. These are met most often:
+A name now says which statistic the value is. Most old names in a request are refused, and the error names the new
+one. Stored files keep the old names, so rename them there too.
+
+Some are **not** refused:
+
+- A name the source itself uses still works, and comes back under the new name. Examples: `wind_speed` of
+  `metno/frost` hourly and `visibility` of `nws/observation`. Check code that looks for the old name in the answer.
+- `groundwater_level` of `ea/hydrology` `15_minutes` now gives borehole loggers, not river levels. Ask for `stage`.
+
+These renames are met most often:
 
 | Data | Before | Now |
 | --- | --- | --- |
