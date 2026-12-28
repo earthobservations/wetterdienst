@@ -1,0 +1,123 @@
+import type { Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { mockBackend } from './accessibility/mock-backend'
+import { WCAG_TAGS } from './accessibility/scan'
+import { gotoWaitsForHydration } from './hydration'
+
+// The Explorer's two maps of an interpolation and a summary (GH-5204): the point is chosen on one, the stations used are shown on the other, which
+// asks for them only once it is opened. The backend is a mock, the map's tiles a pixel.
+
+gotoWaitsForHydration(test)
+
+const STATIONS = [
+  { station_id: '00001', name: 'Alpha', latitude: 50.1, longitude: 8.9, elevation: 100 },
+  { station_id: '00002', name: 'Beta', latitude: 49.95, longitude: 9.0, elevation: 200 },
+  { station_id: '00003', name: 'Gamma', latitude: 49.95, longitude: 8.8, elevation: 300 },
+]
+const day = (n: number) => `2022-01-0${n}T00:00:00+00:00`
+const rows = [1, 2, 3].map(n => ({ station_id: 'ebc1dbae', resolution: 'daily', dataset: 'climate_summary', parameter: 'temperature_air_mean_2m', timestamp: day(n), value: n + 0.5, distance_mean: 11, taken_station_ids: ['00001', '00002', '00003'], quality_flags: null }))
+
+const QUERY = 'provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_mean_2m&interpolationSource=manual'
+const RESULT = `/explorer?${QUERY}&mode=interpolation&lat=50&lon=8.9&startDate=2022-01-01&endDate=2022-01-03`
+
+async function backend(page: Page, baseURL: string) {
+  const asked: URL[] = []
+  const tiles: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('tile.openstreetmap.org'))
+      tiles.push(request.url())
+  })
+  await mockBackend(page, baseURL, {
+    interpolate: () => ({ metadata: { parameters: [{ dataset: 'climate_summary', name: 'temperature_air_mean_2m', unit_symbol: '°C' }] }, values: rows }),
+    values: (url) => {
+      asked.push(url)
+      return { stations: STATIONS, values: STATIONS.map((station, i) => ({ station_id: station.station_id, timestamp: url.searchParams.get('timestamp'), value: i + 1 })) }
+    },
+  })
+  return { asked, tiles }
+}
+
+async function show(page: Page) {
+  await page.goto(RESULT)
+  await page.locator('[data-tour="show"]').click()
+  await expect(page.getByTestId('estimate-map-toggle')).toBeVisible()
+}
+
+test('the point is set by a click on the map, and by the keyboard', async ({ page, baseURL }) => {
+  const { tiles } = await backend(page, baseURL!)
+  await page.goto(`/explorer?${QUERY}&mode=interpolation`)
+  const toggle = page.getByTestId('point-map-toggle')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(tiles).toEqual([])
+
+  await toggle.click()
+  const map = page.getByTestId('point-map').locator('.leaflet-container')
+  await expect(map).toBeVisible()
+  await map.click({ position: { x: 200, y: 100 } })
+  await expect(page).toHaveURL(/lat=-?[\d.]+&lon=-?[\d.]+/)
+  await expect(page.getByTestId('point-map-height')).toBeVisible()
+  await expect(page.getByTestId('point-map-status')).toContainText('Point set')
+  await expect(page.locator('.live-estimate-point')).toHaveCount(1)
+
+  // the arrow keys move the map, and the button picks what is in its middle
+  const before = new URL(page.url()).searchParams.get('lon')
+  await map.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.getByTestId('point-map-centre').press('Enter')
+  await expect.poll(() => new URL(page.url()).searchParams.get('lon')).not.toBe(before)
+})
+
+test('the stations of a result are shown with their weights, asked for once the map is opened', async ({ page, baseURL }) => {
+  const { asked, tiles } = await backend(page, baseURL!)
+  await show(page)
+  expect(asked).toEqual([])
+  expect(tiles).toEqual([])
+
+  await page.getByTestId('estimate-map-toggle').click()
+  const table = page.getByTestId('estimate-map-table')
+  await expect(table).toContainText('Alpha')
+  await expect(table).toContainText('%')
+  await expect(page.getByTestId('estimate-map').locator('.live-estimate-weight')).toHaveCount(3)
+  await expect(page.getByTestId('estimate-map-value')).toHaveText('1.5 °C')
+  expect(asked).toHaveLength(1)
+
+  // by the keyboard
+  await page.getByTestId('estimate-map-slider').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('estimate-map-value')).toHaveText('2.5 °C')
+  expect(asked).toHaveLength(2)
+  expect(asked[1]!.searchParams.get('timestamp')).toBe(day(2))
+
+  // a new answer leaves the map open
+  await page.locator('input[type="date"]').nth(1).fill('2022-01-02')
+  await page.locator('[data-tour="show"]').click()
+  await expect(page.getByTestId('estimate-map-table')).toContainText('Alpha')
+})
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`neither map breaks a rule of WCAG 2.2 AA in the ${scheme} theme`, async ({ page, baseURL }) => {
+    await page.addInitScript(mode => localStorage.setItem('nuxt-color-mode', mode), scheme)
+    await backend(page, baseURL!)
+    await show(page)
+    await page.getByTestId('point-map-toggle').click()
+    await page.getByTestId('estimate-map-toggle').click()
+    await expect(page.getByTestId('estimate-map-table')).toContainText('Alpha')
+    await expect(page.getByTestId('point-map').locator('.leaflet-container')).toBeVisible()
+    const found = await new AxeBuilder({ page }).include('[data-testid="point-map"]').include('[data-testid="estimate-map"]').withTags(WCAG_TAGS).exclude('.leaflet-control-attribution').analyze()
+    expect(found.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target).join()}`)).toEqual([])
+  })
+}
+
+test('at 320 px nothing is wider than the page', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await backend(page, baseURL!)
+  await show(page)
+  await page.getByTestId('point-map-toggle').click()
+  await page.getByTestId('estimate-map-toggle').click()
+  await expect(page.getByTestId('estimate-map-table')).toContainText('Alpha')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  const table = await page.getByTestId('estimate-map-table').boundingBox()
+  expect(table!.x + table!.width).toBeLessThanOrEqual(320)
+})

@@ -1,0 +1,118 @@
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
+import { setResponseStatus } from 'h3'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ExplorerEstimateMap from '../../../app/components/ExplorerEstimateMap.vue'
+
+// The map of an interpolation's result in the Explorer (GH-5204), with the REST API stubbed: nothing is asked until it is opened, then one request for
+// the stations of the time shown, one for each other time looked at, and none for a time looked at before.
+
+let asked: { path: string, query: Record<string, string> }[]
+let failing = false
+let named = true
+const remove: (() => void)[] = []
+
+const STATIONS = [
+  { station_id: 'a', name: 'Alpha', latitude: 50.1, longitude: 8.9, elevation: 100 },
+  { station_id: 'b', name: 'Beta', latitude: 49.95, longitude: 9.0, elevation: 200 },
+  { station_id: 'c', name: 'Gamma', latitude: 49.95, longitude: 8.8, elevation: 300 },
+]
+const day = (n: number) => `2022-01-0${n}T00:00:00+00:00`
+
+beforeEach(() => {
+  asked = []
+  failing = false
+  named = true
+  for (const path of ['/api/values', '/api/stations']) {
+    remove.push(registerEndpoint(path, (event) => {
+      const query = Object.fromEntries(new URL(event.node.req.url!, 'http://x').searchParams)
+      asked.push({ path, query })
+      if (failing) {
+        setResponseStatus(event, 503, 'Service Unavailable')
+        return { detail: 'busy' }
+      }
+      if (path === '/api/stations')
+        return { stations: STATIONS }
+      return { stations: named ? STATIONS : [], values: named ? STATIONS.map((s, i) => ({ station_id: s.station_id, timestamp: query.timestamp, value: i + 1 })) : [] }
+    }))
+  }
+})
+afterEach(() => remove.splice(0).forEach(off => off()))
+
+const rows = [1, 2, 3].map(n => ({ station_id: '', resolution: 'daily', dataset: 'climate_summary', parameter: 'temperature_air_mean_2m', timestamp: day(n), value: n === 3 ? null : 2, taken_station_ids: n === 3 ? [] : ['a', 'b', 'c'] }))
+const query = { provider: 'dwd', network: 'observation', latitude: 50, longitude: 8.9, humanize: true, convert_units: true }
+const facts = [{ dataset: 'climate_summary', name: 'temperature_air_mean_2m', unit_symbol: '°C' }]
+
+async function mount(props: Record<string, unknown> = {}) {
+  const wrapper = await mountSuspended(ExplorerEstimateMap, { props: { mode: 'interpolation', query, rows, facts, ...props } as never })
+  const get = (testid: string) => wrapper.find(`[data-testid="${testid}"]`)
+  return { wrapper, get }
+}
+async function settled(check: () => void) {
+  await vi.waitFor(check, { timeout: 3000 })
+  await flushPromises()
+}
+
+describe('the map of an estimate in the Explorer', () => {
+  it('asks nothing until it is opened', async () => {
+    const { get } = await mount()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(asked).toEqual([])
+    expect(get('estimate-map-toggle').attributes('aria-expanded')).toBe('false')
+  })
+
+  it('asks for the stations of the time shown, once for each time', async () => {
+    const { get } = await mount()
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(get('estimate-map-table').exists()).toBe(true))
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.query).toMatchObject({ stations: 'a,b,c', timestamp: day(1) })
+    const table = get('estimate-map-table').text()
+    expect(table).toContain('Alpha')
+    expect(table).toContain('1 °C')
+    expect(table).toMatch(/\d+\s?%/)
+    expect(get('estimate-map-value').text()).toBe('2 °C')
+
+    await get('estimate-map-next').trigger('click')
+    await settled(() => expect(asked).toHaveLength(2))
+    expect(asked[1]!.query.timestamp).toBe(day(2))
+    await get('estimate-map-previous').trigger('click')
+    await settled(() => expect(get('estimate-map-time').text()).toContain('2022-01-01'))
+    await new Promise(resolve => setTimeout(resolve, 500))
+    expect(asked).toHaveLength(2)
+  })
+
+  it('says why a time has no value and shows the stations of the other times', async () => {
+    named = false
+    const { get } = await mount()
+    await get('estimate-map-toggle').trigger('click')
+    await get('estimate-map-slider').setValue('2')
+    await settled(() => expect(get('estimate-map-notes').text()).toContain('do not surround'))
+    expect(get('estimate-map-value').text()).toBe('no value')
+    // the readings named no station, so they are looked up by id
+    expect(asked.at(-1)!.path).toBe('/api/stations')
+    expect(get('estimate-map-table').text()).toContain('Alpha')
+    expect(get('estimate-map-table').text()).toContain('not used')
+  })
+
+  it('says that the stations could not be loaded and asks again', async () => {
+    failing = true
+    const { wrapper, get } = await mount()
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    failing = false
+    await wrapper.find('[role="alert"] button').trigger('click')
+    await settled(() => expect(get('estimate-map-table').exists()).toBe(true))
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('forgets what it fetched when the answer changes', async () => {
+    const { wrapper, get } = await mount()
+    await get('estimate-map-toggle').trigger('click')
+    await settled(() => expect(asked).toHaveLength(1))
+    await wrapper.setProps({ query: { ...query, latitude: 50.01 } })
+    await settled(() => expect(asked).toHaveLength(2))
+    await new Promise(resolve => setTimeout(resolve, 500))
+    expect(asked).toHaveLength(2)
+  })
+})

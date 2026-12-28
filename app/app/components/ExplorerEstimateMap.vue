@@ -1,0 +1,399 @@
+<script setup lang="ts">
+import type { Value } from '#shared/types/api'
+import type { EstimateRow, EstimateStation, StationsAnswer } from '~/utils/explorer-estimate'
+import type { DayView, LiveMode, LiveStation, TableRow } from '~/utils/live-estimate'
+import type { ParameterFact } from '~/utils/value-details'
+import MapNotLoaded from '~/components/MapNotLoaded.vue'
+import { API_FETCH } from '~/utils/api-answer'
+import { parameterKey, seriesOf, stationsOf, stationsRequest, takenAtAnyTime, takenOf, unnamedRequest, zeroedByRule } from '~/utils/explorer-estimate'
+import { unitLookup } from '~/utils/explorer-units'
+import { formatDate } from '~/utils/format'
+import { stationMarkSvg } from '~/utils/live-estimate-marks'
+import { withinDeadline } from '~/utils/within-deadline'
+
+// The map of an interpolation's or a summary's result in the Explorer (GH-5204): at one time of the answer, the point, the stations the value was
+// made of and a table of their distance, height, reading and weight. Closed until the reader opens it, and only then is anything fetched: the map's
+// code and tiles, and one request for the stations of the time shown (`stationsRequest`), another for each other time chosen, each kept for when it
+// is chosen again. The stations are those the answer names, so a long series costs no more than the times looked at.
+
+const props = defineProps<{
+  mode: LiveMode
+  /** The query of the request the rows answer */
+  query: Record<string, unknown>
+  rows: Value[]
+  /** The answer's facts of its parameters, which have the units */
+  facts: readonly ParameterFact[]
+}>()
+
+const LiveEstimateMap = defineAsyncComponent({ loader: () => import('~/components/LiveEstimateMap.vue'), errorComponent: MapNotLoaded })
+
+/** How long a time chosen has to stay chosen before it is asked for, in ms: a slider dragged asks for where it ends */
+const SETTLE_MS = 300
+const METHOD = '/docs/usage/interpolation/method#which-stations-are-used'
+
+const { t } = useI18n()
+const formatLanguage = useFormatLanguage()
+const localePath = useAppLocalePath()
+const { parameterLabel } = useParameterLabel()
+const { isDark } = useChartTheme()
+const id = useId()
+
+const open = ref(false)
+
+const series = computed(() => seriesOf(props.rows as EstimateRow[]))
+const chosenKey = ref('')
+const key = computed(() => series.value.has(chosenKey.value) ? chosenKey.value : series.value.keys().next().value ?? '')
+const rowsOfKey = computed(() => series.value.get(key.value) ?? [])
+const parameterItems = computed(() => [...series.value].map(([value, rows]) => ({ value, label: parameterLabel(rows[0]!.parameter) })))
+
+// the time is kept as text, so that it stays where another parameter has it too
+const chosenTime = ref('')
+const index = computed(() => {
+  const at = rowsOfKey.value.findIndex(row => row.timestamp === chosenTime.value)
+  if (at >= 0)
+    return at
+  // the first time with a value, where a map shows stations
+  return Math.max(0, rowsOfKey.value.findIndex(row => row.value !== null))
+})
+const row = computed(() => rowsOfKey.value[index.value])
+function choose(at: number) {
+  const next = rowsOfKey.value[Math.min(rowsOfKey.value.length - 1, Math.max(0, at))]
+  if (next)
+    chosenTime.value = next.timestamp
+}
+/** The first time of the day typed, or the last one before it */
+function goToDay(day: string) {
+  if (!day)
+    return
+  const at = rowsOfKey.value.findIndex(candidate => candidate.timestamp.slice(0, 10) >= day)
+  choose(at < 0 ? rowsOfKey.value.length - 1 : at)
+}
+
+const point = computed(() => ({ latitude: Number(props.query.latitude), longitude: Number(props.query.longitude) }))
+const height = computed(() => {
+  const value = props.query.elevation
+  return value === undefined || value === null || value === '' ? null : Number(value)
+})
+
+/** What a time shows, once its stations have come */
+interface Shown { row: EstimateRow, stations: EstimateStation[] }
+const shown = shallowRef<Shown | null>(null)
+const busy = ref(false)
+const failed = ref(false)
+const answers = new Map<string, StationsAnswer>()
+let controller: AbortController | undefined
+let settle: ReturnType<typeof setTimeout> | undefined
+
+function stop() {
+  clearTimeout(settle)
+  controller?.abort()
+  busy.value = false
+}
+
+async function load(wait = 0) {
+  stop()
+  const of = row.value
+  if (!open.value || !of)
+    return
+  failed.value = false
+  // a time without a value shows the stations of the other times, which may have nothing to say either
+  const ids = takenOf(of).length ? takenOf(of) : takenAtAnyTime(rowsOfKey.value)
+  if (!ids.length) {
+    shown.value = { row: of, stations: [] }
+    return
+  }
+  const { path, query } = stationsRequest(props.query, of, ids)
+  const requested = JSON.stringify(query)
+  const show = (answer: StationsAnswer) => shown.value = { row: of, stations: stationsOf(props.mode, point.value, of, ids, answer) }
+  const kept = answers.get(requested)
+  if (kept) {
+    show(kept)
+    return
+  }
+  const own = controller = new AbortController()
+  busy.value = true
+  if (wait) {
+    await new Promise<void>(resolve => settle = setTimeout(resolve, wait))
+    if (own.signal.aborted)
+      return
+  }
+  // given up by the next time chosen, or by the wait
+  function get({ path, query }: { path: string, query: Record<string, unknown> }) {
+    return withinDeadline((deadline) => {
+      const either = new AbortController()
+      for (const signal of [own.signal, deadline])
+        signal.addEventListener('abort', () => either.abort(), { once: true })
+      return $fetch<StationsAnswer>(path, { query, signal: either.signal, ...API_FETCH })
+    }) as Promise<StationsAnswer>
+  }
+  try {
+    let answer = await get({ path, query })
+    const more = unnamedRequest(props.query, of, ids, answer)
+    if (more && !own.signal.aborted) {
+      const { stations = [] } = await get(more)
+      answer = { ...answer, stations: [...answer.stations ?? [], ...stations] }
+    }
+    if (own.signal.aborted)
+      return
+    answers.set(requested, answer)
+    show(answer)
+  }
+  catch {
+    if (!own.signal.aborted)
+      failed.value = true
+  }
+  finally {
+    if (controller === own)
+      busy.value = false
+  }
+}
+
+// a new answer: what was fetched for the one before is not its
+watch(() => [props.rows, JSON.stringify(props.query)], () => {
+  stop()
+  answers.clear()
+  shown.value = null
+  failed.value = false
+  chosenTime.value = ''
+  // after a wait, as the time shown may move with the new rows: one request, not one that the next gives up at once
+  void load(SETTLE_MS)
+})
+watch(open, () => void load())
+watch(row, (now, before) => {
+  if (now && before && (now.timestamp !== before.timestamp || parameterKey(now) !== parameterKey(before)))
+    void load(SETTLE_MS)
+})
+onBeforeUnmount(stop)
+
+// -------------------------------------------------------------------------------------------- what is written
+
+const numberText = (value: number, digits = 2) => new Intl.NumberFormat(formatLanguage.value, { maximumFractionDigits: digits }).format(value)
+const unit = computed(() => {
+  const of = shown.value?.row
+  return of ? unitLookup(props.facts)(of.dataset, of.parameter) ?? '' : ''
+})
+const valueText = (value: number | null) => value === null ? t('estimateMap.noValue') : `${numberText(value)} ${unit.value}`.trim()
+const distanceText = (km: number | null) => km === null ? t('estimateMap.unknown') : `${new Intl.NumberFormat(formatLanguage.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(km)} km`
+const heightText = (metres: number | null) => metres === null ? t('estimateMap.unknown') : `${numberText(metres, 0)} m`
+function weightText(weight: number) {
+  const format = new Intl.NumberFormat(formatLanguage.value, { style: 'percent', maximumFractionDigits: 0 })
+  // a station the answer names has a share, so a small one is not written as none
+  return weight < 0.005 ? `< ${format.format(0.01)}` : format.format(weight)
+}
+function roleText(station: EstimateStation): string {
+  if (!station.taken)
+    return t('estimateMap.notUsed')
+  if (props.mode === 'summary')
+    return t('estimateMap.used')
+  return station.weight === null ? t('estimateMap.unknown') : weightText(station.weight)
+}
+
+const rows = computed(() => (shown.value?.stations ?? []).map((station, slot) => ({ station, slot, name: station.name || station.id, role: roleText(station) })))
+
+/** The stations the map can place, as it takes them */
+const mapStations = computed(() => (shown.value?.stations ?? []).flatMap((station): LiveStation[] => station.latitude === null || station.longitude === null
+  ? []
+  : [{ id: station.id, name: station.name || station.id, latitude: station.latitude, longitude: station.longitude, elevation: station.elevation, distance: station.distance! }]))
+
+const view = computed((): Pick<DayView, 'rows' | 'shares'> => {
+  const stations = shown.value?.stations ?? []
+  const tableRows = mapStations.value.map((station): TableRow => {
+    const slot = stations.findIndex(other => other.id === station.id)
+    const of = stations[slot]!
+    const role = of.taken && props.mode === 'interpolation' && of.weight !== null ? t('estimateMap.weightOf', { weight: weightText(of.weight) }) : roleText(of)
+    return { station, slot, value: of.reading, role, used: of.taken, leftOut: false }
+  })
+  // the lines to the stations taken: as thick as the weight, and one width where there is none to draw by
+  const shares = stations.filter(station => station.taken).map(station => ({ id: station.id, weight: props.mode === 'summary' ? 0.2 : station.weight ?? 0.1 }))
+  return { rows: tableRows, shares }
+})
+
+/** Why there is no value, or what the value is beyond the weighted readings: only what the answer and the readings show */
+const notes = computed(() => {
+  const of = shown.value
+  if (!of)
+    return []
+  const list: string[] = []
+  const { row: at, stations } = of
+  if (at.value === null) {
+    list.push(t(props.mode === 'summary' ? 'estimateMap.noValueSummary' : 'estimateMap.noValueInterpolation'))
+    if (stations.length)
+      list.push(t('estimateMap.otherStations'))
+    return list
+  }
+  const taken = stations.filter(station => station.taken)
+  if (props.mode === 'interpolation' && taken.length === 1)
+    list.push(t('estimateMap.alone'))
+  if (props.mode === 'interpolation' && taken.some(station => station.weight === null))
+    list.push(t('estimateMap.noWeights'))
+  if (zeroedByRule(props.mode, at, stations))
+    list.push(t('estimateMap.zeroed'))
+  if (height.value !== null)
+    list.push(t('estimateMap.atHeight', { height: numberText(height.value, 0) }))
+  return list
+})
+
+const mapWords = computed(() => ({
+  map: t('estimateMap.resultMap'),
+  point: t('estimateMap.point'),
+  weight: '',
+  zoomIn: t('mapTool.zoomIn'),
+  zoomOut: t('mapTool.zoomOut'),
+}))
+const marks = (slot: number) => stationMarkSvg(slot, isDark.value, 14)
+
+/** What a screen reader hears once a time's stations are there */
+const announced = computed(() => {
+  const of = shown.value
+  if (busy.value)
+    return t('estimateMap.loading')
+  if (!of)
+    return ''
+  return t('estimateMap.announce', { time: formatDate(of.row.timestamp), value: valueText(of.row.value), count: of.stations.filter(station => station.taken).length })
+})
+</script>
+
+<template>
+  <div class="space-y-3" data-testid="estimate-map">
+    <UButton
+      :label="open ? t('estimateMap.hideStations') : t('estimateMap.showStations')"
+      icon="i-ph-map-trifold"
+      :trailing-icon="open ? 'i-ph-caret-up' : 'i-ph-caret-down'"
+      variant="subtle"
+      color="neutral"
+      block
+      size="sm"
+      :aria-expanded="open"
+      :aria-controls="open ? `${id}-panel` : undefined"
+      data-testid="estimate-map-toggle"
+      @click="open = !open"
+    />
+
+    <UCard v-if="open && row" :id="`${id}-panel`" :ui="{ body: 'space-y-3 p-3 sm:p-4' }" role="region" :aria-label="t('estimateMap.showStations')">
+      <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <UFormField v-if="parameterItems.length > 1" :label="t('estimateMap.parameter')" class="min-w-0 grow">
+          <USelect :model-value="key" :items="parameterItems" class="w-full" data-testid="estimate-map-parameter" @update:model-value="chosenKey = String($event)" />
+        </UFormField>
+        <UFormField :label="t('estimateMap.goTo')">
+          <UInput
+            type="date"
+            :model-value="row.timestamp.slice(0, 10)"
+            :min="rowsOfKey[0]?.timestamp.slice(0, 10)"
+            :max="rowsOfKey.at(-1)?.timestamp.slice(0, 10)"
+            data-testid="estimate-map-day"
+            @change="goToDay(($event.target as HTMLInputElement).value)"
+          />
+        </UFormField>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <UButton icon="i-ph-caret-left" :aria-label="t('estimateMap.previous')" color="neutral" variant="outline" :disabled="index === 0" data-testid="estimate-map-previous" @click="choose(index - 1)" />
+        <div class="min-w-0 grow text-center">
+          <p class="text-sm font-semibold tabular-nums break-words" data-testid="estimate-map-time">
+            {{ formatDate(row.timestamp) }}
+          </p>
+          <input
+            type="range"
+            min="0"
+            :max="rowsOfKey.length - 1"
+            :value="index"
+            class="w-full accent-primary-600"
+            :aria-label="t('estimateMap.time')"
+            :aria-valuetext="formatDate(row.timestamp)"
+            data-testid="estimate-map-slider"
+            @input="choose(Number(($event.target as HTMLInputElement).value))"
+          >
+        </div>
+        <UButton icon="i-ph-caret-right" :aria-label="t('estimateMap.next')" color="neutral" variant="outline" :disabled="index >= rowsOfKey.length - 1" data-testid="estimate-map-next" @click="choose(index + 1)" />
+      </div>
+
+      <p role="status" class="sr-only">
+        {{ announced }}
+      </p>
+      <div v-if="failed" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-error">
+        <span>{{ t('estimateMap.failed') }}</span>
+        <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+      </div>
+      <p v-if="busy" class="flex items-center gap-2 text-sm text-muted" aria-hidden="true">
+        <UIcon name="i-ph-circle-notch" class="motion-safe:animate-spin shrink-0" />
+        {{ t('estimateMap.loading') }}
+      </p>
+
+      <div v-if="shown" class="@container" :class="{ 'opacity-60': busy }">
+        <div class="grid gap-3 @3xl:grid-cols-2">
+          <div class="h-72 @3xl:h-full @3xl:min-h-80 overflow-hidden rounded-lg border border-default">
+            <LiveEstimateMap :request="{ mode, ...point }" :stations="mapStations" :view="view" :reach="false" :words="mapWords" read-only />
+          </div>
+          <div class="@container min-w-0 space-y-2">
+            <table class="w-full text-sm" data-testid="estimate-map-table">
+              <caption class="sr-only">
+                {{ t('estimateMap.caption', { time: formatDate(shown.row.timestamp) }) }}
+              </caption>
+              <thead class="text-left text-muted">
+                <tr class="border-b border-default">
+                  <th scope="col" class="py-1 pe-2 font-medium">
+                    {{ t('estimateMap.station') }}
+                  </th>
+                  <th scope="col" class="hidden @md:table-cell py-1 pe-2 font-medium">
+                    {{ t('estimateMap.distance') }}
+                  </th>
+                  <th scope="col" class="hidden @md:table-cell py-1 pe-2 font-medium">
+                    {{ t('estimateMap.height') }}
+                  </th>
+                  <th scope="col" class="py-1 pe-2 font-medium">
+                    {{ t('estimateMap.value') }}
+                  </th>
+                  <th scope="col" class="py-1 font-medium">
+                    {{ mode === 'summary' ? t('estimateMap.inSummary') : t('estimateMap.weight') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in rows" :key="item.station.id" class="border-b border-default align-top" :class="{ 'text-muted': !item.station.taken }">
+                  <th scope="row" class="py-1 pe-2 text-left font-normal break-words hyphens-auto">
+                    <!-- eslint-disable-next-line vue/no-v-html -- a fixed shape and colour of the app -->
+                    <span class="me-1 inline-block align-middle" v-html="marks(item.slot)" />{{ item.name }}
+                    <span class="block text-xs text-muted @md:hidden">{{ distanceText(item.station.distance) }}, {{ heightText(item.station.elevation) }}</span>
+                  </th>
+                  <td class="hidden @md:table-cell py-1 pe-2 whitespace-nowrap tabular-nums">
+                    {{ distanceText(item.station.distance) }}
+                  </td>
+                  <td class="hidden @md:table-cell py-1 pe-2 whitespace-nowrap tabular-nums">
+                    {{ heightText(item.station.elevation) }}
+                  </td>
+                  <td class="py-1 pe-2 whitespace-nowrap tabular-nums">
+                    {{ valueText(item.station.reading) }}
+                  </td>
+                  <td class="py-1 tabular-nums">
+                    {{ item.role }}
+                  </td>
+                </tr>
+                <tr class="font-semibold align-top">
+                  <th scope="row" class="py-1 pe-2 text-left">
+                    {{ mode === 'summary' ? t('explorer.modeSummary') : t('estimateMap.estimate') }}
+                  </th>
+                  <td class="hidden @md:table-cell" />
+                  <td class="hidden @md:table-cell" />
+                  <td class="py-1 pe-2 whitespace-nowrap tabular-nums" data-testid="estimate-map-value">
+                    {{ valueText(shown.row.value) }}
+                  </td>
+                  <td />
+                </tr>
+              </tbody>
+            </table>
+            <ul v-if="notes.length" class="space-y-1 text-sm text-muted" data-testid="estimate-map-notes">
+              <li v-for="note in notes" :key="note">
+                {{ note }}
+              </li>
+            </ul>
+            <p v-if="mode === 'interpolation'" class="text-sm">
+              <NuxtLink :to="localePath(METHOD)" class="underline underline-offset-2 text-primary-700 dark:text-primary-400">
+                {{ t('estimateMap.method') }}
+              </NuxtLink>
+            </p>
+          </div>
+        </div>
+      </div>
+    </UCard>
+  </div>
+</template>
