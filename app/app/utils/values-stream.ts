@@ -58,6 +58,14 @@ export function refusesProgress(error: unknown): boolean {
     && !!failed.data?.errors?.some(entry => entry.loc?.includes('with_progress'))
 }
 
+/**
+ * How long the stations before the one that ran out of time took, as a share of that one's own time, from which the
+ * JSON answer is worth asking. A stream's time limit holds for each station, the JSON answer's for all of them: that
+ * one stops between two stations a little before the limit and answers with what it has, but only where the stations
+ * read before took that long. Otherwise it waits for the slow station again and fails the same way.
+ */
+const PARTIAL_AFTER_SHARE = 0.9
+
 /** The lines of a body as it arrives */
 async function* linesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<Line> {
   const reader = body.getReader()
@@ -108,7 +116,7 @@ export interface CountedRequest {
 /**
  * The answer of `url` read as a stream with progress lines. `null` where the stream is given up for the JSON answer:
  * it has more rows than `maximum` (the estimate was too low), whose refusal by the server is the one to show, or it
- * ran out of time after a station had been read, where the JSON answer can still be had in part (`timeout-partial`).
+ * ran out of time where the JSON answer can still be had in part (`timeout-partial`).
  */
 export async function fetchCounted(
   url: string,
@@ -117,6 +125,9 @@ export async function fetchCounted(
   retried = false,
 ): Promise<Line | null> {
   let response: { headers: Headers, _data?: unknown }
+  const started = performance.now()
+  // when the last station was done
+  let counted = started
   try {
     response = await ($fetch.raw as any)(url, {
       ...options,
@@ -142,14 +153,13 @@ export async function fetchCounted(
 
   const values: Line[] = []
   let head: Line | undefined
-  let done = 0
   for await (const line of linesOf(body)) {
     if (!head) {
       head = line
     }
     else if ('progress' in line) {
-      done = line.progress.stations_done
-      onProgress({ done, total: line.progress.stations_total })
+      counted = performance.now()
+      onProgress({ done: line.progress.stations_done, total: line.progress.stations_total })
     }
     else if ('error' in line) {
       // the one more try a failed status gets, as a JSON request gets it wherever it failed; not for a wait that the
@@ -157,7 +167,7 @@ export async function fetchCounted(
       const status = line.error?.status
       if (!retried && status !== 429 && status !== 503 && RETRY_TRANSIENT.retryStatusCodes.includes(status))
         return fetchCounted(url, options, { maximum, onProgress }, true)
-      if (status === 504 && (done || values.length))
+      if (status === 504 && counted - started > PARTIAL_AFTER_SHARE * (performance.now() - counted))
         return null
       throw new StreamedError(line.error)
     }

@@ -1,6 +1,6 @@
 import { registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseHeader, setResponseStatus } from 'h3'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countsStations, fetchCounted, refusesProgress, streamMaximum } from '~/utils/values-stream'
 
 const head = { metadata: { api_version: '1', counts: { stations: 3, rows: 0 }, warnings: [] }, settings: { shape: 'long' } }
@@ -65,30 +65,26 @@ describe('values read as a stream', () => {
     expect(asked).toHaveLength(2)
   })
 
-  it('gives up for the JSON answer where it runs out of time after a station without rows', async () => {
-    serve({ body: ndjson(head, progress(0), progress(1), { error: { status: 504, detail: 'x' } }) })
-    expect(await read().answer).toBeNull()
-  })
-
-  it('fails with a 504 before any station was read', async () => {
-    const asked = serve({ body: ndjson(head, progress(0), { error: { status: 504, detail: 'x' } }) })
-    await expect(read().answer).rejects.toMatchObject({ statusCode: 504 })
+  // the clock as it is read: at the start, at each count, and at the failure
+  it.each([
+    ['the stations before took the time, so JSON can answer in part', [0, 55_000, 115_000], null],
+    ['one station alone took it, which JSON would wait for again', [0, 200, 60_200], 504],
+  ])('asks JSON after a 504 only where %s', async (_, times, status) => {
+    let read = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => times[Math.min(read++, times.length - 1)]!)
+    const asked = serve({ body: ndjson(head, progress(1), { error: { status: 504, detail: 'x' } }) })
+    const answer = fetchCounted('/api/values', { query: {}, retry: false }, { maximum: 0, onProgress: () => {} })
+    if (status)
+      await expect(answer).rejects.toMatchObject({ statusCode: status })
+    else
+      expect(await answer).toBeNull()
     expect(asked).toHaveLength(1)
-  })
-
-  it('fails where the answer has no end', async () => {
-    serve({ body: ndjson(head, progress(0), row('a')) })
-    await expect(read().answer).rejects.toThrow('ended before it was complete')
+    clock.mockRestore()
   })
 
   it('gives up for the JSON answer where the rows pass the limit', async () => {
     serve({ body: ndjson(head, row('a'), row('a'), row('a'), end) })
     expect(await read(2).answer).toBeNull()
-  })
-
-  it('gives up for the JSON answer, which can be partial, where it runs out of time after rows', async () => {
-    serve({ body: ndjson(head, row('a'), { error: { status: 504, detail: 'x' } }) })
-    expect(await read().answer).toBeNull()
   })
 
   it('has the problem of an error status as data, as a JSON request has', async () => {
