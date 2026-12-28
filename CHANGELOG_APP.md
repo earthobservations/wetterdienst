@@ -29,6 +29,18 @@ Types of changes:
   second asks the API once or twice for each time looked at, for that time's stations only; both
   maps load tiles from OpenStreetMap once opened, which the privacy policy now says (GH-5204)
 
+### Fixed
+
+- the widget's station lookup is given up after 90 seconds and offers a Retry, and the station
+  lookups of the Forecast's UV and pollen panel are given up after the same time, so that the next
+  station asks for the pollen regions again (GH-5199)
+- a position the browser gives after the reader chose a point on the Heavy-rainfall page, and a
+  "Use my location" or saved-place lookup answered after a station chosen under a place on the
+  Forecast page, no longer replace that choice (GH-5200)
+- on the map, a position that arrives after the station of the address has loaded is picked, and
+  Back to a bare `/map` drops the linked position still waiting for the list. On the start page, a
+  position the browser gives after Back, Forward or a link to another place is not used (GH-5202)
+
 ## [0.72.0] - 2026-12-28
 
 ### Added

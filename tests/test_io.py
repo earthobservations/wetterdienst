@@ -2018,6 +2018,37 @@ def test_export_duckdb_if_exists_fail(
     assert exec_info.match("Table 'testdrive' already exists in the database, aborting write due to if_exists='fail'.")
 
 
+def test_export_duckdb_logs_no_token_of_the_database(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The database is the decoded path, where a `%3F` starts a query that MotherDuck reads, token and all."""
+
+    def stop(*_args: object, **_kwargs: object) -> None:
+        # before anything connects: the log lines are written, and no database is opened
+        msg = "stop here"
+        raise MissingDependencyError(msg)
+
+    monkeypatch.setattr("wetterdienst.io.sinks.import_optional", stop)
+    caplog.set_level(logging.INFO)
+
+    with pytest.raises(MissingDependencyError):
+        _one_row().to_target("duckdb:///x.duckdb%3Fmotherduck_token=hunter2")
+
+    assert "database=x.duckdb?motherduck_token=***" in caplog.text
+    assert "hunter2" not in caplog.text
+
+
+def test_export_duckdb_refusal_for_a_missing_directory_names_no_token(tmp_path: Path) -> None:
+    """A `/` behind the token makes the text before it the directory the refusal names."""
+    target = f"duckdb:///{tmp_path}/x%3Fmotherduck_token=hunter2/y"
+
+    with pytest.raises(ExportRefusedError) as exec_info:
+        _one_row().to_target(target)
+
+    assert "motherduck_token=***" in str(exec_info.value)
+    assert "hunter2" not in str(exec_info.value)
+
+
 def test_export_duckdb_if_exists_replace(
     tmp_path: Path,
 ) -> None:

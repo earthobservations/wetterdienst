@@ -249,7 +249,8 @@ line. No setting was renamed.
 - The REST API and the command line wrote the distances with `interpolation_` or `summary_` instead of `geo_`, and
   `geo_use_nearby_station_distance` without it. All take the new name.
 - `skip_empty=true` is `min_coverage=0.95`, or the `skip_threshold` you gave. `skip_empty=false` and a
-  `skip_threshold` without `skip_empty` did nothing: leave them out.
+  `skip_threshold` without `skip_empty` did nothing: leave them out. Not so on a server that turned
+  `skip_empty` on in its environment: a threshold alone did apply there, and is now `min_coverage`.
 - Where the server sets `WD_TS_MIN_COVERAGE`, `skip_empty=false` switched it off: `min_coverage=0` does that now.
 - Python, the command line and the MCP tools refuse an old name and say what to write.
 - The REST API still takes an old name until 1.0.0, and the answer says so in a `deprecated-option` warning.
