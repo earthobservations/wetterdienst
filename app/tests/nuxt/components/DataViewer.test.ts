@@ -2937,7 +2937,7 @@ describe('dataViewer counting the stations of a load', () => {
     { progress: { stations_done: 2, stations_total: 2 } },
     { end: { counts: { stations: 1, rows: 1 }, warnings: [] } },
   ].map(line => `${JSON.stringify(line)}\n`).join('')
-  type Counting = { valuesPending: boolean, stationProgress: { done: number, total: number } | null }
+  interface Counting { stationProgress: { done: number, total: number } | null }
 
   it('asks several stations as a stream and shows its rows and its count', async () => {
     const asked: unknown[] = []
