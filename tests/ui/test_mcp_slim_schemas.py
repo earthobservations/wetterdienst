@@ -182,6 +182,7 @@ _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
         "station_end_tolerance_days",
         "value_limits",
         *(f"plausibility_{check}" for check in _UNUSED_CHECKS),
+        "with_progress",
     },
     "interpolate": {
         "pretty",
@@ -227,6 +228,7 @@ _MEANING = {
     "estimate_nearby_radius": "Use a nearby station's values directly when it is within this distance (km)",
     "min_gain_of_value_pairs": "Ignored, and removed in 1.0",
     "num_additional_stations": "Ignored, and removed in 1.0",
+    "with_progress": "With format=ndjson: also write a line",
     **{f"plausibility_{check}": f"What the check `{check}` does to " for check in _UNUSED_CHECKS},
 }
 

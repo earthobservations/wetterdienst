@@ -9,12 +9,14 @@
 1. `{"metadata": {...}}`, the `metadata` block (and, for `values` with `with_metadata`, `"settings"` beside it).
    What is not known before the first reading is the first line's best knowledge: `counts.stations` is the
    stations selected (at most `rank` of them), `counts.rows` is 0, and `warnings` are those so far.
-2. One line for each row, an item of the `values` (or `stations`) of the JSON answer.
+2. One line for each row, an item of the `values` (or `stations`) of the JSON answer. With `with_progress`, `values`
+   also writes `{"progress": {"stations_done": 3, "stations_total": 12}}` before the first station is read and after
+   each one, with rows or without (`model.values.StationsWalked`, GH-5219).
 3. `{"end": {"counts": {...}, "warnings": [...]}}`, the counts of what was sent and every warning.
    A stream that ends without it was cut short. If a failure comes after the response began, whose status can no
    longer change, the last line is `{"error": <problem>}` instead.
 
-`metadata`, `end` and `error` are the keys of the lines that are no rows; no row has one.
+`metadata`, `progress`, `end` and `error` are the keys of the lines that are no rows; no row has one.
 
 **CSV** is the CSV of the JSON-less answer, a header row and the rows, sent in chunks. The metadata is in the
 headers (`X-Wetterdienst-*`, `Link`), which are sent before any row: `X-Wetterdienst-Rows` is left out, and the
@@ -23,7 +25,9 @@ has no place to say it; the server logs it.
 A wide CSV has the columns of the request, in its order, as its header is written with the first station (GH-4432).
 
 The first station is read before the response begins, so that a request that fails on it has the status of the
-failure and not a 200. The timeout of the server holds between two chunks (`ui.middleware`).
+failure and not a 200. With progress lines the response begins before it, and a failure on it is the `error` line.
+The timeout of the server holds between two chunks (`ui.middleware`): with progress lines a chunk reads no more than
+one station.
 
 The work of a stream ends when its answer does (GH-4429): a chunk that ran into the timeout, a client that has
 gone, and a response that ends for any other reason set the `Cancellation` of the request (`util.cancellation`), and
@@ -53,6 +57,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 from starlette.responses import StreamingResponse
 
+from wetterdienst.model.values import StationsWalked
 from wetterdienst.ui.problems import current_request_id
 from wetterdienst.ui.render import ndjson_line
 from wetterdienst.util.cancellation import WorkAbandoned, current
@@ -87,7 +92,7 @@ _DONE = object()
 
 def ndjson_stream(
     head: Mapping[str, Any],
-    frames: Iterator[pl.DataFrame],
+    frames: Iterator[pl.DataFrame | StationsWalked],
     to_rows: Callable[[pl.DataFrame], list[dict[str, Any]]],
     finish: Callable[[int, int], Mapping[str, Any]],
     fail: Callable[[Exception], Mapping[str, Any]],
@@ -101,6 +106,9 @@ def ndjson_stream(
     rows, stations = 0, set()
     try:
         for frame in frames:
+            if isinstance(frame, StationsWalked):
+                yield ndjson_line({"progress": {"stations_done": frame.done, "stations_total": frame.total}})
+                continue
             batch = to_rows(frame)
             rows += len(batch)
             if "station_id" in frame.columns:
