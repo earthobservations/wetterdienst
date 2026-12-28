@@ -172,41 +172,84 @@ class _QuietFilter(logging.Filter):
         return record.levelno >= logging.ERROR or hasattr(record, RESPONSE_WARNING_RECORD)
 
 
-def _apply_log_level(*, debug: bool) -> None:
-    """Set how much the command logs: `--debug` for the package's debug lines, `--quiet` for less, else as it is.
+# `-v` is kept in the context as `--quiet` is, and read where the level is set: how often it is given
+_VERBOSE_KEY = "wetterdienst.verbose"
 
-    `--quiet` keeps the errors (`log.error`, `log.exception`), the sentence that nothing was written to the
-    `--target`, and the warnings about the answer itself, the ones that are also in the `warnings` of its
+
+def _remember_verbose(ctx: click.Context, param: click.Parameter, value: int) -> int:  # noqa: ARG001
+    ctx.meta[_VERBOSE_KEY] = value
+    return value
+
+
+class _TerminalFilter(_QuietFilter):
+    """Let a handler write warnings and errors: what stands beside the live bar in a terminal."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.levelno >= logging.WARNING or super().filter(record)
+
+
+def _apply_log_level(*, debug: bool) -> None:
+    """Set what the command writes to stderr: a live progress bar or log lines, and how many of them.
+
+    In a terminal (stderr is one) the command shows a live bar (`util.progress`) and the log handlers write warnings
+    and errors. `-v` writes the log lines instead, `-vv` or `--debug` the package's debug lines as well (any more `v`
+    changes nothing); where stderr is no terminal the lines are written with none of them. `Settings.progress` has no
+    say here.
+
+    `-q` shows no bar and keeps the errors (`log.error`, `log.exception`), the sentence that nothing was written
+    to the `--target`, and the warnings about the answer itself, the ones that are also in the `warnings` of its
     `metadata` (a file the provider let go, a station left out, readings a check rejected, a parameter without rows:
     `warn_response` marks their log records, and `log_counted_warnings` those that are only counted). It drops the
     rest: the progress (logged at INFO), the other warnings of the package and everything the libraries underneath
     write below ERROR. The levels of the root logger and of `wetterdienst` are set to INFO (`station-skipped` is
     logged there) and the handlers they have are given a filter for the rest, both for the length of the command.
-    The data on stdout, a usage error that click writes
-    itself and the exit code are untouched. With `--debug` it is a usage error, which of the two wins is not for
-    the command to guess.
+    With `-v` or `--debug` it is a usage error, which of the two wins is not for the command to guess.
+
+    The data on stdout, a usage error that click writes itself and the exit code are untouched by all of them.
     """
+    from wetterdienst.util.progress import command_line
+
     ctx = click.get_current_context()
-    if not ctx.meta.get(_QUIET_KEY, False):
-        set_logging_level(debug=debug)
-        return
-    if debug:
+    quiet = ctx.meta.get(_QUIET_KEY, False)
+    verbosity = ctx.meta.get(_VERBOSE_KEY, 0)
+    if quiet and debug:
         msg = "--quiet and --debug cannot be used together: one logs less than the default and the other more."
         raise click.UsageError(msg)
+    if quiet and verbosity:
+        msg = "--quiet and --verbose cannot be used together: one logs less than the default and the other more."
+        raise click.UsageError(msg)
+    debug = debug or verbosity >= 2
+    # the server writes its log as it did, and shows no bar
+    live = (
+        ctx.command.name != "restapi"
+        and not (quiet or verbosity or debug)
+        and sys.stderr is not None
+        and sys.stderr.isatty()
+    )
+    ctx.call_on_close(command_line(live=live))
+    if not quiet:
+        set_logging_level(debug=debug)
+    if quiet or live:
+        _filter_the_handlers(ctx, quiet=quiet)
+
+
+def _filter_the_handlers(ctx: click.Context, *, quiet: bool) -> None:
+    """Have the log handlers write less for the length of the command: what `--quiet`, or a live bar, leaves."""
     loggers = [logging.getLogger(), logging.getLogger("wetterdienst")]
     levels = [logger.level for logger in loggers]
     handlers = list({id(h): h for logger in loggers for h in logger.handlers}.values())
-    quiet = _QuietFilter()
-    for logger in loggers:
-        logger.setLevel(logging.INFO)
+    kept = _QuietFilter() if quiet else _TerminalFilter()
+    if quiet:
+        for logger in loggers:
+            logger.setLevel(logging.INFO)
     for handler in handlers:
-        handler.addFilter(quiet)
+        handler.addFilter(kept)
 
     def restore() -> None:
         for logger, level in zip(loggers, levels, strict=True):
             logger.setLevel(level)
         for handler in handlers:
-            handler.removeFilter(quiet)
+            handler.removeFilter(kept)
 
     ctx.call_on_close(restore)
 
@@ -825,19 +868,47 @@ with_estimate_stations_opt = _bool_opt(
         "GeoJSON always lists them. Default: false"
     ),
 )
-_debug_only_opt = _bool_opt("--debug", default=False, help="Log at debug level. Default: false")
+_debug_only_opt = _bool_opt("--debug", default=False, help="Log at debug level, as -vv does. Default: false")
+
+
+class _QuietOption(click.Option):
+    """`--quiet`, which takes `=true` or `=false` as every boolean option does, and `-q`, a plain flag.
+
+    Declared as one option `-q` would take what follows it as its value, so that `-qv` were no `-q` with a `-v` but a
+    `--quiet` of the value `v`.
+    """
+
+    def add_to_parser(self, parser: Any, ctx: click.Context) -> None:  # noqa: ANN401
+        super().add_to_parser(parser, ctx)
+        parser.add_option(obj=self, opts=["-q"], dest=self.name, action="store_const", const="true")
+
+
 _quiet_opt = _bool_opt(
     "--quiet",
+    dest="-q",
+    cls=_QuietOption,
     default=False,
-    help="Log errors and warnings about the answer only: no progress. Not with --debug. Default: false",
+    help="Only errors and warnings about the answer. -q takes no value. Not with -v or --debug. Default: false",
     expose_value=False,
     callback=_remember_quiet,
 )
 
 
+def _verbosity_opt(help: str) -> Callable[[_CommandT], _CommandT]:  # noqa: A002
+    return click.option("--verbose", "-v", count=True, help=help, expose_value=False, callback=_remember_verbose)
+
+
+_verbose_opt = _verbosity_opt(
+    "Write log lines instead of the live progress bar of a terminal, as where stderr is a file or a pipe. "
+    "Twice (-vv): at debug level, as --debug. Not with -q."
+)
+# the server writes its log lines anyway, and has no bar and no `-q`
+_server_verbose_opt = _verbosity_opt("Twice (-vv): log at debug level, as --debug. Once, the log is as without it.")
+
+
 def debug_opt(command: _CommandT) -> _CommandT:
-    """Give a command `--debug` and `--quiet`, the two ends of how much it logs; `restapi` has `--debug` alone."""
-    return _debug_only_opt(_quiet_opt(command))
+    """Give a command `-q`, `-v` and `--debug`, which say what it writes to stderr; `restapi` has no `-q`."""
+    return _debug_only_opt(_quiet_opt(_verbose_opt(command)))
 
 
 # the reference point `interpolate` and `summarize` estimate for: exactly one of a station or a point,
@@ -1938,13 +2009,24 @@ class _Cli(_Group):
             raise click.ClickException("\n".join(problems)) from None
 
 
+def _refuse_verbose_before_a_command(ctx: click.Context, _param: click.Parameter, value: int) -> None:
+    if value and not ctx.resilient_parsing:
+        msg = (
+            "-v (--verbose) before a command is not the version any more: -V or --version prints it, and "
+            "`wetterdienst <command> -v` writes more."
+        )
+        raise click.UsageError(msg, ctx)
+
+
 @click.group(
     "wetterdienst",
     cls=_Cli,
     help=wetterdienst_help,
     context_settings={"max_content_width": 120},
 )
-@click.version_option(__version__, "-v", "--version", message="%(version)s")
+@click.version_option(__version__, "-V", "--version", message="%(version)s")
+# `-v` was the version and is the verbosity of a command: told where it stands before one
+@click.option("-v", "--verbose", count=True, hidden=True, expose_value=False, callback=_refuse_verbose_before_a_command)
 @click.pass_context
 def cli(ctx: click.Context) -> None:
     """Command line interface for the Wetterdienst package."""
@@ -1977,6 +2059,7 @@ def info() -> None:
     "--reload", default=False, help="Reload the service when a source file changes, for development. Default: false"
 )
 @_debug_only_opt
+@_server_verbose_opt
 def restapi(
     listen: str,
     reload: bool,  # noqa: FBT001

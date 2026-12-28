@@ -16,12 +16,26 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- A live progress bar on stderr for Python scripts and notebooks, off by default:
+  `Settings(progress=True)` or `WD_PROGRESS=true`. The REST API and the MCP server show none
+  (GH-5212)
+
 ### Deprecated
 
 - REST API: the old names of the renamed options are still taken and translated, with a
   `deprecated-option` warning and a `Deprecation` header, until 1.0.0 (GH-5183)
 
 ### Changed
+
+- The oldest `tqdm` accepted is 4.66.3, up from 4.64: older releases warn as they draw a bar, or do
+  not cut it to a narrow terminal. (GH-5212)
+- **Breaking**: command line: `-v` is now the verbosity of a command, so `wetterdienst -v` no
+  longer prints the version and is a usage error. Use `-V` or `--version` (GH-5212)
+- Command line: in a terminal a command shows one progress bar, warnings and errors instead of log
+  lines. `-v` (`--verbose`) writes the log lines, `-vv` is `--debug`, `-q` is `--quiet`. Where
+  stderr is a file or a pipe nothing changes (GH-5212)
 
 - **Breaking**: options are renamed, the same in Python, the command line, REST and MCP: the
   `*station_distance*` of an estimate are `estimate_radius*`, `geo_use_nearby_station_distance` is

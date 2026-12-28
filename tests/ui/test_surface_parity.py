@@ -752,6 +752,7 @@ _CLI_ONLY = {
     "if_exists": "what --target does with data already there",
     "debug": "the log level of the command's own process; a request no longer sets that of a server (GH-3336)",
     "quiet": "the log level of the command's own process, the other end of --debug",
+    "verbose": "what the command writes to stderr, as --quiet and --debug say",
     "start": "with --end, the window as two options, read as the one `timestamp`",
     "end": "with --start, the window as two options, read as the one `timestamp`",
 }

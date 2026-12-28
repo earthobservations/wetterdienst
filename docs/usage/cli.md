@@ -85,11 +85,23 @@ Option names from before 1.0, such as `--convert_units` or `--date`, fail with a
 
 ## Logging
 
-Progress, warnings and errors are log lines on stderr. `--quiet` keeps only the errors and the warnings about
-the answer. Every command with `--debug` has it, except the server, `restapi`.
+What a command writes about its work goes to stderr, never to stdout. In a terminal it shows one progress bar that
+is gone when the command is done, and warnings and errors. Where stderr is a file or a pipe, such as a scheduled
+job, it writes log lines.
+
+| Option | In a terminal | Elsewhere |
+| --- | --- | --- |
+| `-q`, `--quiet` | errors and warnings about the answer | the same |
+| none | the progress bar, warnings, errors | log lines |
+| `-v`, `--verbose` | log lines | log lines |
+| `-vv`, `--debug` | log lines, with detail | log lines, with detail |
 
 <!-- options: coverage providers auth glossary fields stations issues history values interpolate summarize alerts storm-cells station-ids kostra statistics restapi -->
 <!-- parameters -->
+
+- **`--verbose`** · flag, once or twice · optional
+
+  `-v`: write log lines instead of the progress bar. `-vv`: the same as `--debug`. More `v` change nothing.
 
 - **`--debug`** · true or false · default `false`
 
@@ -103,13 +115,27 @@ the answer. Every command with `--debug` has it, except the server, `restapi`.
 
 - **`--quiet`** · true or false · default `false`
 
-  Show only errors, and warnings about the data you got. Not together with `--debug`.
+  `-q`: show only errors, and warnings about the data you got. Not together with `-v` or `--debug`.
 
 <!-- /parameters -->
 <!-- /options -->
 
 <details>
-<summary>What is logged, and what <code>--quiet</code> keeps</summary>
+<summary>What the progress bar counts</summary>
+
+- It says first that the station list is being read.
+- `values` and `statistics` count the stations done out of all of them, with the time left.
+- `interpolate`, `summarize` and a request by `--rank` end once they have enough, so they count the stations read and
+  give the most there could be.
+- A large MOSMIX or DMO file is counted by its bytes.
+- The server, `restapi`, shows no bar. It takes `-v` and `-vv`, and has no `-q`, because part of its log comes from
+  the web server uvicorn.
+- `-v` before the command is an error. The version is `-V` or `--version`.
+
+</details>
+
+<details>
+<summary>What is logged, and what <code>-q</code> keeps</summary>
 
 A warning about the answer says that:
 
@@ -125,16 +151,15 @@ The same lines are the `warnings` of the `metadata` block in JSON and GeoJSON, s
 
 - CSV, and most files written with `--target`, carry no `metadata` block, so a script reads these warnings on stderr.
 - Each warning that counts something, such as rejected values, is one line with its total.
-- `--quiet` also keeps `Nothing was written to --target.`, so a run that wrote nothing is not silent.
+- `-q` also keeps `Nothing was written to --target.`, so a run that wrote nothing is not silent.
 - It drops the progress, the notes (such as the cache that is enabled), the package's other warnings and what the
   libraries underneath log below an error.
 - The general message that nothing was found is dropped too; the warnings above still appear.
-- `--quiet` changes only the log. stdout, a `--target` and the exit code stay the same.
+- `-q` changes only what is written to stderr. stdout, a `--target` and the exit code stay the same.
 - A provider that cannot be reached, a missing key or extra, a usage error and a `--target` that cannot be written
   are still shown.
 
-`--quiet` and `--debug` together are a usage error. `--quiet=false` is the same as no `--quiet`. `restapi` has no
-`--quiet`, because part of its log comes from the web server uvicorn.
+`-q` with `-v` or `--debug` is a usage error. `--quiet=false` is the same as no `--quiet`.
 
 </details>
 
