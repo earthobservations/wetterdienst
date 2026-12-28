@@ -440,3 +440,153 @@ describe('the places to pick (GH-5191)', () => {
     expect(calls).toHaveLength(1)
   })
 })
+
+describe('the comparison of a station (GH-5196)', () => {
+  const at = (id: string, name: string, latitude: number, longitude: number, distance: number) =>
+    ({ station_id: id, name, latitude, longitude, elevation: 108, distance, start_timestamp: '2000-01-01T00:00:00+00:00', end_timestamp: '2026-01-01T00:00:00+00:00' })
+  // Kahl/Main of the recorded example, three stations around it and one within 1 km
+  const around = [
+    at('02480', 'Kahl/Main', 50.0643, 8.993, 0),
+    at('n', 'North', 50.15, 8.99, 9.5),
+    at('se', 'South East', 50.0, 9.1, 10),
+    at('sw', 'South West', 50.0, 8.9, 10),
+    at('near', 'Next door', 50.066, 8.993, 0.2),
+  ]
+  const answerOf = (warnings: { code: string }[] = []) => {
+    const values = { '02480': 5, 'n': 3, 'se': 3, 'sw': 3, 'near': 9 }
+    return {
+      metadata: { provider: { attribution: 'Source: Stub', license: null }, parameters: [{ unit_symbol: '°C' }], warnings },
+      stations: around,
+      values: Object.entries(values).map(([station_id, value]) => ({ station_id, timestamp: '2022-01-01T00:00:00+00:00', value })),
+    }
+  }
+  type Wrapper = Awaited<ReturnType<typeof mount>>['wrapper']
+  const nameButton = (wrapper: Wrapper, name: string) => wrapper.find(`tbody button[aria-label^="${name}:"]`)
+  async function click(wrapper: Wrapper, name: string) {
+    await nameButton(wrapper, name).trigger('click')
+    await flushPromises()
+  }
+  const roles = (wrapper: Wrapper) => Object.fromEntries(wrapper.findAll('tbody tr').map(tr => [tr.find('th').text().replace(/\d+\.\d km.*$/, '').trim(), tr.findAll('td').at(-1)!.text()]))
+
+  it('asks one request for the readings around the station, and shows it against the estimate without it', async () => {
+    const { wrapper, get } = await mount()
+    expect(wrapper.text()).toContain('Click a station')
+
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    expect(calls[0]!.path).toBe('/api/values')
+    expect(calls[0]!.query).toMatchObject({ latitude: '50.0643', longitude: '8.993', distance: '40', with_metadata: 'true', timestamp: '2022-01-01/2022-01-31' })
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+
+    expect(calls).toHaveLength(1)
+    expect(get('live-estimate-status').text()).toContain('at Kahl/Main, measured and estimated without it')
+    expect(get('live-estimate-status').text()).toContain('The estimate is 2.0 °C off on average, over the one day with both.')
+    expect(get('live-estimate-difference').text()).toContain('2.0 °C off on average')
+    expect(get('live-estimate-difference').text()).toContain('No estimate on 30 of 31 days')
+    expect(get('live-estimate-legend').text()).toContain('Measured at Kahl/Main')
+    expect(get('live-estimate-legend').text()).toContain('Estimate without it')
+    expect(roles(wrapper)).toMatchObject({ 'Kahl/Main': 'left out', 'Next door': 'left out', 'Estimate without it': '' })
+    expect(wrapper.text()).toContain('Left out as well, as it would answer for it: Next door.')
+    // the station compared is no button, and the Explorer cannot leave it out
+    expect(nameButton(wrapper, 'Kahl/Main').exists()).toBe(false)
+    expect(get('live-estimate-explorer').exists()).toBe(false)
+    expect(get('live-estimate-places').findAll('button[aria-pressed="true"]')).toHaveLength(0)
+  })
+
+  it('goes back to the point the reader had, which asks nothing', async () => {
+    const { wrapper, get } = await mount()
+    expect(get('live-estimate-back').exists()).toBe(false)
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+    // a second station keeps the way back to the point, not to the first station
+    await click(wrapper, 'North')
+    await asked(2)
+
+    expect(get('live-estimate-back').text()).toBe('Back to Frankfurt')
+    await get('live-estimate-back').trigger('click')
+    await flushPromises()
+
+    expect(calls).toHaveLength(2)
+    expect(get('live-estimate-status').text()).toContain('Recorded example. Interpolation')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
+    expect(get('live-estimate-back').exists()).toBe(false)
+    // and what was on its way changes nothing
+    calls[1]!.answer(answerOf())
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
+  })
+
+  it('works another height out without asking, and asks anew for other days', async () => {
+    const { wrapper, get, change, submit } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+
+    await change('Height', '8')
+    await submit()
+    expect(get('live-estimate-value').text()).toBe('3.7 °C')
+    expect(calls).toHaveLength(1)
+
+    await change('Last day', '2022-01-02')
+    await submit()
+    await asked(2)
+    expect(calls[1]!.path).toBe('/api/values')
+    expect(calls[1]!.query.timestamp).toBe('2022-01-01/2022-01-02')
+  })
+
+  it('ends with another point, and with the other method', async () => {
+    const { wrapper, get, change, submit, radio } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-back').exists()).toBe(true))
+
+    await change('Latitude', '50.2')
+    await submit()
+    await asked(2)
+    expect(calls[1]!.path).toBe('/api/interpolate')
+    expect(get('live-estimate-back').exists()).toBe(false)
+
+    await radio('Summary')
+    expect(wrapper.find('tbody button').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Click a station')
+  })
+
+  it('starts the other method from the point the reader had', async () => {
+    const { wrapper, get, radio } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-back').exists()).toBe(true))
+
+    await radio('Summary')
+
+    // the recorded summary, at the point left
+    expect(get('live-estimate-status').text()).toContain('Recorded example. Summary')
+    expect(calls).toHaveLength(1)
+  })
+
+  it('shows no estimate where readings are missing from the answer, and asks again on Retry', async () => {
+    const { wrapper, get } = await mount()
+    await click(wrapper, 'Kahl/Main')
+    await asked(1)
+    calls[0]!.answer(answerOf([{ code: 'file-skipped' }]))
+    await settled(() => expect(get('live-estimate-error').exists()).toBe(true))
+    expect(get('live-estimate-error').text()).toContain('Not all readings around the station could be loaded')
+    expect(get('live-estimate-value').text()).toBe('10.0 °C')
+    // the way back is there although no comparison is
+    expect(get('live-estimate-back').exists()).toBe(true)
+
+    await wrapper.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
+    await asked(2)
+    expect(calls[1]!.query).toEqual(calls[0]!.query)
+    calls[1]!.answer(answerOf())
+    await settled(() => expect(get('live-estimate-value').text()).toBe('3.0 °C'))
+    expect(get('live-estimate-error').exists()).toBe(false)
+  })
+})
