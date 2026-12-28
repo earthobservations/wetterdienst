@@ -835,6 +835,8 @@ function dropAddressPoint() {
   if (!selectedId.value) {
     anchor.value = null
     origin.value = { kind: 'unknown' }
+    // with no place there is nothing for a new list to pick again
+    reselect = false
   }
 }
 
@@ -1076,7 +1078,8 @@ const mapQuery = ({ q: _, ...rest }: Record<string, unknown>) => JSON.stringify(
 let written: string | null = null
 function replaceAddress(query: LocationQueryRaw) {
   // a write of what the address says already is no navigation and is not waited for
-  written = mapQuery(query) === mapQuery(router.currentRoute.value.query) ? null : mapQuery(query)
+  const said = JSON.stringify(query)
+  written = said === JSON.stringify(router.currentRoute.value.query) ? null : said
   void router.replace({ query }).catch(() => {})
 }
 const state = computed<MapState>(() => ({ layer: layer.value, source: source.value, stationId: selectedId.value, place: origin.value.kind === 'position' ? null : addressPlace.value }))
@@ -1128,11 +1131,11 @@ watch(() => route.query, (query, before) => {
     return
   // an address that differs in the text of the search alone says nothing new of the map: read again, it could say more than the map shows yet (a position
   // whose stations are on their way), and be written back without it
-  const own = mapQuery(query) === written
+  const own = JSON.stringify(query) === written
   written = null
   // a navigation to an address with no position (Back to a bare `/map`, also from a bare one, where the page had rewritten the one in between) drops the
-  // position that waits for the list, which the page's own writes keep (GH-5202). A change of the search's text alone is none
-  if (!own && pendingAddressPoint && !pointFromQuery(query) && (mapQuery(query) !== mapQuery(before) || query.q === before.q))
+  // position that waits for the list, which the page's own writes keep (GH-5202). A jump within the page (the skip link's `#content`) is none
+  if (!own && pendingAddressPoint && !pointFromQuery(query) && !route.hash)
     dropAddressPoint()
   if (mapQuery(query) !== mapQuery(before)) {
     takeAddress(query, before)
