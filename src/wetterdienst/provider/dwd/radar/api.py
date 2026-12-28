@@ -747,6 +747,9 @@ class DwdRadarValues:  # noqa: PLW1641
                 result = next(results, None)
             if result is None:
                 return
+            # the one file of a recent archive has no time, and an empty one unpacks without a failure
+            if not result.timestamp:
+                _drop_if_no_radar_file(result.data, file)
             if not result.timestamp:
                 # if result has no timestamp, take it from main url instead of files in archive
                 datetime_string = re.findall(r"\d{10}", url)[0]

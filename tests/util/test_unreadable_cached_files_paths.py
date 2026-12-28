@@ -242,6 +242,39 @@ def test_radolan_an_archive_that_does_not_unpack_is_dropped(server: ThreadingHTT
     assert server.hits[path] == 2
 
 
+@pytest.mark.parametrize("broken", [b"", gzip.compress(b"")], ids=["empty", "empty-gzip"])
+def test_radolan_an_empty_file_is_dropped(server: ThreadingHTTPServer, tmp_path: Path, broken: bytes) -> None:
+    """An empty body unpacks without a failure, and would be held for twelve hours."""
+    path = "/raa01-rw_10000-2612010050-dwd---bin.gz"
+    url = _url(server, path)
+    radar = _radar(Settings(cache_dir=tmp_path))
+    window = (dt.datetime(2026, 12, 1, tzinfo=ZoneInfo("UTC")), dt.datetime(2026, 12, 2, tzinfo=ZoneInfo("UTC")))
+
+    def read() -> list[bytes]:
+        results = DwdRadarValues._download_radolan_data(radar, url, *window)  # noqa: SLF001
+        return [result.data.getvalue() for result in results]
+
+    server.bodies[path] = broken
+    assert read() == [b""]
+    server.bodies[path] = gzip.compress(b"RW")
+
+    assert read() == [b"RW"]
+    assert server.hits[path] == 2
+
+
+def test_a_second_reader_of_a_broken_run_reads_the_copy_that_replaced_it(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One whose drop the cooldown refuses reads again all the same: another thread has replaced the copy."""
+    reader = KMLReader(station_ids=["01001"], settings=Settings(cache_dir=tmp_path))
+    bodies = [io.BytesIO(b"no zip"), io.BytesIO(_zip("run.kml", _KML))]
+    monkeypatch.setattr(KMLReader, "download", lambda _self, _url: bodies.pop(0))
+    monkeypatch.setattr(KMLReader, "_drop", lambda _self, _url, _error: False)
+    reader.read(_url(server, _RUN))
+
+    assert reader.get_station_forecast("01001").get_column("ttt").to_list() == [280.0]
+
+
 def test_an_archive_past_its_ceiling_is_dropped(server: ThreadingHTTPServer, tmp_path: Path) -> None:
     """An archive past its ceiling is dropped."""
     path = "/big.zip"

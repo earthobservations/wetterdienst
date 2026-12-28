@@ -261,8 +261,8 @@ failure itself, or raises a `DownloadError` for a body, calls `drop_unreadable_d
   to the caller and the file's failure here (`_UnreadableBodyError`).
 - **No loop.** A file is dropped at most once in five minutes. One that fails again right after it was fetched anew is a
   reader that cannot read a good file, or a provider that sends a bad one for a while: it stays, fails at no cost to the
-  provider, and is dropped once the five minutes are over. The two readers that ask again at once (a MOSMIX or DMO run
-  that is no zip, a SWSMOS run) do so only where the copy was dropped, under the same limit.
+  provider, and is dropped once the five minutes are over. The two readers that read again at once (a MOSMIX or DMO run
+  that is no zip, a SWSMOS run) read through the cache, so they ask the provider only where no copy is held.
 - **The cache limit.** The blob, the date kept beside it and the row of the metadata file go, so the bytes the limit
   counts fall by what the file took; nothing is counted apart from the files that are there.
 - **Cache off.** Nothing changes: with `cache_disable` or `NO_CACHE` no copy is held and none is dropped.

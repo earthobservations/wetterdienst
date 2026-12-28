@@ -325,13 +325,16 @@ class KMLReader:
             # resolving to the same immutable URL rather than to an alias, it would not.
             #
             # So the entry is dropped and the run asked for once more. A body that is still not a
-            # zip after that is upstream's, and raises. Once in the cooldown only (GH-4995): a run that
-            # stays broken would else be downloaded again, twice, by every request. Where nothing is
-            # held there is nothing to drop and nothing a second request would answer differently --
-            # and for MOSMIX-S that second request is another 36 MB
-            if not isinstance(self._filesystem_for(url), WholeFileCacheFileSystem) or not self._drop(url, error):
+            # zip after that is upstream's, and raises. The drop is made once in the cooldown only
+            # (GH-4995): a run that stays broken would else be downloaded again by every request. The
+            # run is read again either way, through the cache, which asks DWD only where no copy is
+            # held: another thread may have dropped and replaced the one this failed on. Where
+            # nothing is cached there is nothing to drop and nothing a second request would answer
+            # differently -- and for MOSMIX-S that second request is another 36 MB
+            if not isinstance(self._filesystem_for(url), WholeFileCacheFileSystem):
                 raise
-            log.warning(f"MOSMIX run {url} is not a zip; asking again")
+            self._drop(url, error)
+            log.warning(f"MOSMIX run {url} is not a zip; reading it again")
             return self._fetch(url)
 
     def _fetch(self, url: str) -> BinaryIO:

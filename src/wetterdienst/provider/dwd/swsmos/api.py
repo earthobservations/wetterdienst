@@ -246,9 +246,9 @@ class DwdSwsmosValues(TimeseriesValues):
         return file.content.read()
 
     @staticmethod
-    def _drop_run(url: str, ttl: CacheExpiry, settings: Settings) -> bool:
-        """Drop the copy of a run that could not be read, at most once in the cooldown, and say whether it was."""
-        return drop_unreadable_cached_file(
+    def _drop_run(url: str, ttl: CacheExpiry, settings: Settings) -> None:
+        """Drop the copy of a run that could not be read, at most once in the cooldown."""
+        drop_unreadable_cached_file(
             ValueError("an unreadable run"),
             url,
             settings.cache_dir,
@@ -317,19 +317,22 @@ class DwdSwsmosValues(TimeseriesValues):
             for url, ttl in candidates:
                 content = self._run_content(url, ttl, settings)
                 df = _read_run(content, url) if content is not None else None
-                if content is not None and df is None and self._drop_run(url, ttl, settings):
+                if content is not None and df is None and not settings.cache_disable:
                     # a body that cannot be read is held under its URL for as long as a good one
                     # would be, so what the cache hands back says nothing about what the server has
-                    # now. The copy is dropped and the run asked for once more, so a run DWD has
-                    # since finished writing is read now and held. The drop is made once in five
-                    # minutes (GH-4995): a run that stays broken is then read from the cache, at no
+                    # now. The copy is dropped and the run read once more, so a run DWD has since
+                    # finished writing is read now and held. The drop is made once in five minutes
+                    # (GH-4995): a run that stays broken is then read twice from the cache, at no
                     # cost to DWD, and the run before it answers. For a pinned `issue`, which has
-                    # one candidate, that is an empty answer until the next drop.
+                    # one candidate, that is an empty answer until the next drop. The second read
+                    # is made where the drop is refused too: another thread may have dropped and
+                    # replaced the copy this one failed on.
                     #
                     # Only a body that arrived and could not be read: a fetch that failed has
                     # already been retried by `download_file`, and asking a server that just
-                    # refused to serve the file is not a recovery. Nothing is dropped, and so
-                    # nothing asked again, where no copy is held (`cache_disable`).
+                    # refused to serve the file is not a recovery. Nothing is asked again where no
+                    # copy is held (`cache_disable`).
+                    self._drop_run(url, ttl, settings)
                     content = self._run_content(url, ttl, settings)
                     df = _read_run(content, url, asked_again=True) if content is not None else None
                 if df is not None:
