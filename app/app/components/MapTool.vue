@@ -506,7 +506,20 @@ const myPosition = ref<Point | null>(null)
 const locateCount = ref(0)
 /** A position that came before the list of the stations: picked as soon as the list is there */
 let pendingPosition: Point | null = null
+/** A position in the address that came before the list of the stations */
+let pendingAddressPoint: Point | null = null
+/** The position the address named, which stays its place where no station is within reach of it */
+const typedPoint = ref<Point | null>(null)
 const { position: rememberedPosition } = useMyLocation()
+/**
+ * What the reader chose since the page was opened, counted: a station or a position an address from outside names, and a click on the map or its centre. A
+ * position the browser gives only after one of these is marked, and picks nothing (GH-5143, GH-5166). Not read off what is shown, which the map's own writes reset
+ */
+let readerChoices = 0
+let choicesAtPress = 0
+function onLocate() {
+  choicesAtPress = readerChoices
+}
 // "Forget my position" takes the position off the map and out of the panel: the mark, the place it made (the station
 // stays picked, as the reader's station, with no place apart from it) and a lookup that was waiting for the list
 watch(rememberedPosition, (now) => {
@@ -533,17 +546,24 @@ function pickPosition(point: Point) {
 
 function onPosition(point: Point) {
   myPosition.value = point
+  // a station picked from the list or the map needs no count: the panel of the station takes the button, and with it the answer, out of the page
+  if (readerChoices !== choicesAtPress)
+    return
   locateCount.value++
-  if (listStatus.value === 'success')
+  if (listStatus.value === 'success') {
     pickPosition(point)
-  else
+  }
+  else {
     pendingPosition = point
+  }
 }
 
 watch(listStatus, (status) => {
   if (status === 'success' && pendingPosition) {
     const point = pendingPosition
     pendingPosition = null
+    // the address's position that waits too was asked about before the reader's own, which is picked; where that one is forgotten meanwhile, it stays
+    pendingAddressPoint = null
     pickPosition(point)
   }
 })
@@ -655,6 +675,9 @@ function pickAt(point: Point, tolerance: number, focus = false, tap = 0, disc = 
  * more), `tap` how far a station can be for a finger (none for a mouse), both measured by the map, in kilometres.
  */
 function onPick(point: Point & { tolerance: number, tap?: number, disc?: number }) {
+  // nothing is picked until the list has come (`pickAt`), so it is no choice to hold against a position
+  if (listStatus.value === 'success')
+    readerChoices++
   pickAt(point, point.tolerance, false, point.tap ?? 0, point.disc ?? 0)
 }
 
@@ -663,6 +686,9 @@ function onPick(point: Point & { tolerance: number, tap?: number, disc?: number 
  * a click with a mouse that is not on a dot would pick (no ring of a finger): the keyboard's way to a place
  */
 function pickCentre() {
+  // nothing is picked until the list has come (`pickAt`), so it is no choice to hold against a position
+  if (listStatus.value === 'success')
+    readerChoices++
   pickAt({ latitude: view.value.latitude, longitude: view.value.longitude }, SAME_PLACE_KM, true, 0, 0, { kind: 'centre' })
 }
 
@@ -749,9 +775,6 @@ const holdView = ref(false)
 // station, which may be 100 km off it. It waits for the list of stations, which a pick is made from.
 /** Moves the map to a position, once for each: the count is what tells the map there is a new one */
 const goTo = ref<(Point & { count: number }) | null>(null)
-let pendingAddressPoint: Point | null = null
-/** The position the address named, which stays its place where no station is within reach of it */
-const typedPoint = ref<Point | null>(null)
 /** The position of the address that was taken last, so that the address written after the pick (`?station=&lat=&lon=`) takes nothing and the same position typed again later is taken */
 let takenPoint: string | null = null
 function pickAddressPoint(point: Point) {
@@ -771,6 +794,8 @@ function takeAddressPoint(query: Record<string, unknown>) {
   typedPoint.value = point
   if (!point)
     return
+  // a position asked about later than the reader's own takes its place in the wait for the list
+  pendingPosition = null
   // the map moves to the position at once, whether or not the list of stations comes (a failed list shows its error and the map is where it was asked about)
   goTo.value = { ...point, count: (goTo.value?.count ?? 0) + 1 }
   if (listStatus.value === 'success')
@@ -1070,7 +1095,7 @@ watch(() => route.query, (query, before) => {
   // an address that differs in the text of the search alone says nothing new of the map: read again, it could say more than the map shows yet (a position
   // whose stations are on their way), and be written back without it
   if (mapQuery(query) !== mapQuery(before)) {
-    takeAddress(query)
+    takeAddress(query, before)
     takeAddressPoint(query)
   }
   // the search of the panel follows the text of an address from outside, none as well; the page's own writes bring back what it wrote. What the reader has
@@ -1082,10 +1107,22 @@ watch(() => route.query, (query, before) => {
     addressText = typed.trim()
   }
 })
-function takeAddress(query: Record<string, unknown>) {
+function takeAddress(query: Record<string, unknown>, before: Record<string, unknown>) {
   const named = stateFromQuery(query)
   if (queryOf(named) === queryOf(state.value))
     return
+  // whether the address names another station or position than the one before. Not so for the write of the warnings chip while the list is loading, which
+  // gets here: it keeps a station's `lat` and `lon` or a position, which nothing shown names yet. Nor is this read off `takeAddressPoint`, which takes the
+  // map's rounded write of a longer position as another one
+  if (queryOf(named) !== queryOf(stateFromQuery(before))) {
+    if (named.stationId || named.place)
+      readerChoices++
+    // a station is something else than the positions that wait for the list, which are not picked over it (GH-5143)
+    if (named.stationId) {
+      pendingAddressPoint = null
+      pendingPosition = null
+    }
+  }
   layer.value = named.layer
   source.value = named.source
   const namedKey = keyOf(named.layer, named.source)
@@ -1398,7 +1435,7 @@ defineExpose({
             <p v-if="listStatus === 'success'" class="text-sm text-muted sm:hidden" data-testid="map-count-panel">
               {{ countLabel }}
             </p>
-            <UseMyLocation @position="onPosition" />
+            <UseMyLocation @press="onLocate" @position="onPosition" />
             <UInput
               id="map-search"
               v-model="search"
