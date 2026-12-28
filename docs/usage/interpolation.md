@@ -132,7 +132,8 @@ Rain over a short time is often local, so this matters most there. Measured with
 December 2025 to November 2026, each left out and estimated from the others:
 
 - **Totals:** hourly values added up over a year came out 2.5 % lower than measured, 10-minute values 4 % lower.
-- **Single values:** of the hours estimated as wet (0.1 mm or more), 17 % were dry. Ask a station's `values` where one hour matters.
+- **Single values:** of the hours estimated as wet (0.1 mm or more), 17 % were dry. Ask a station's
+  `values` where one hour matters.
 - **Heavy rain:** the wettest 1 % of the hours came out about 25 % too low.
 - Estimated hours added up can give a little less than the estimate from daily values.
 
