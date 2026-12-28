@@ -10,7 +10,7 @@
 
 ## Which day a value covers
 
-A value is dated with the station's own observing day. NOAA states no time zone for it. Many stations read once a day, for example at 07:00, so the value can cover parts of two days.
+A value is dated with the station's own observing day. NOAA states no time zone for it, except for some mean temperatures (source `S`), which end at 24 UTC. Many stations read once a day, for example at 07:00, so the value can cover parts of two days.
 
 More in [Time zones and reference times](../../../time_reference.md#noaa).
 

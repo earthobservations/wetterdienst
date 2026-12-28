@@ -1370,6 +1370,12 @@ def test_every_daily_page_says_which_day_a_value_covers() -> None:
         )
         assert section, f"{path}: no section 'Which day a value covers'"
         assert f"](../../../time_reference.md#{provider})" in section.group(1), f"{path}: no link to the time reference"
+        # a parameter or dataset the section names is one of the page's own, not one of another resolution
+        named = set(re.findall(r"`([a-z][a-z0-9_]+)`", section.group(1)))
+        page = path.read_text(encoding="utf8")
+        own = set(re.findall(r"^\| *\{term\}`([a-z0-9_]+)`|^### ([a-z0-9_]+)$", page, flags=re.MULTILINE))
+        unknown = named - {name for pair in own for name in pair}
+        assert not unknown, f"{path}: the section names {sorted(unknown)}, which the page does not have"
 
 
 def test_time_reference_has_a_row_for_every_resolution() -> None:

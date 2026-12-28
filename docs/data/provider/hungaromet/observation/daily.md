@@ -11,9 +11,10 @@
 
 Automatic stations (`data`):
 
-- Means, sums and gusts: 23 UTC of the day before to 23 UTC of the date.
-- `precipitation_amount`: 05:40 UTC of the date to 05:40 UTC of the next day.
 - Maximum and minimum temperature: 18 UTC of the day before to 18 UTC of the date.
+- `precipitation_amount`: HungaroMet states 06 UTC of the date to 06 UTC of the next day. The data show 05:40 to 05:40.
+- Other means, sums and gusts: 23 UTC of the day before to 23 UTC of the date. HungaroMet states no hours for them; this
+  was found by comparing them with the hourly values.
 
 Rain stations (`rain`), in Hungarian local time:
 

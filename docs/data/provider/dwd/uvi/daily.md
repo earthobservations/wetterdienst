@@ -10,7 +10,8 @@
 
 ## Which day a value covers
 
-A value is the highest UV index forecast for the German calendar day of its date.
+A value is the highest UV index forecast for the day of its date. DWD states no time zone or hours; the German calendar
+day is assumed.
 
 More in [Time zones and reference times](../../../time_reference.md#dwd).
 

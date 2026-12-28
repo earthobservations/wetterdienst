@@ -17,7 +17,7 @@ A value is dated with its day. In mainland France:
 - `temperature_air_mean_2m`: 00 to 24 UTC, as observed.
 - `snow_depth`: one reading, at 06 UTC.
 
-Overseas departments use their own local time. The hours of the other values are not verified.
+Each overseas department has its own fixed offset from UTC, without daylight saving time. The hours of the other values are not verified.
 
 More in [Time zones and reference times](../../../time_reference.md#meteofrance).
 
