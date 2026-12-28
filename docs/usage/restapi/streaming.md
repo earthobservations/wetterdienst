@@ -25,6 +25,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
 | --- | --- |
 | first | `{"metadata": {...}}`, what is known before the first reading |
 | one per row | an item of `values` or `stations` of the JSON |
+| between, on request | `{"progress": {...}}`, the stations of `values` [done so far](#progress) |
 | last | `{"end": {"counts": {...}, "warnings": [...]}}` |
 
 A stream without its `end` line was cut short.
@@ -42,6 +43,29 @@ A stream without its `end` line was cut short.
 - The command line writes the same lines (`wetterdienst values --format=ndjson`), all at once.
 
 </details>
+
+## Progress
+
+A station without rows leaves no line in the stream. With `with_progress=true`, `values` also writes a line before the
+first station is read and after each one, with rows or without:
+
+```json
+{"progress": {"stations_done": 3, "stations_total": 12}}
+```
+
+`stations_total` is the stations selected. With `rank`, the server reads on until enough stations have values: both
+numbers then count the stations that have given values, out of the `rank`, and `stations_done` can end below it.
+
+The rows and the `end` line are the same as without it. Two things change:
+
+- The answer begins before the first station is read. A failure on that station is the `error` line, which holds its
+  status, instead of the status of the answer. What is refused before any station is read, such as a limit, keeps its
+  status.
+- The [timeout](limits.md#timeout) holds for each station on its own, the first included. A station that takes longer
+  ends the answer with the `error` line of a 504.
+
+It needs `format=ndjson`, and cannot be combined with `sort` or `first`, whose rows are chosen after every station is
+read. A server older than the parameter refuses it.
 
 ## CSV
 

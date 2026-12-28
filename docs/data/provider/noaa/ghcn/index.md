@@ -36,8 +36,8 @@ NOAA NCEI was sent a report of every position corrected here on 2026-11-01 and h
 reader corrects them from a table in `provider/noaa/ghcn/api.py` (`LOST_LONGITUDE_SIGN_STATIONS`,
 `LOST_LATITUDE_SIGN_STATIONS`). A row is changed only while the list still gives exactly the position the table
 recorded when the station was checked, so a list that NOAA corrects, or moves, is read as NOAA gives it, and an id the
-list uses for another station is not touched. The table stays until NOAA has fixed its lists. Each correction is listed
-in [Migrating](../../../../usage/migrating.md) with the release that made it.
+list uses for another station is not touched. The table stays until NOAA has fixed its lists. The [full migration guide](https://github.com/earthobservations/wetterdienst/blob/v0.211.0/docs/usage/migrating.md#which-rows-are-returned)
+lists the corrections up to 0.211.0 with their release, the [changelog](../../../../changelog.md) any later ones.
 
 The table is not complete. A station was found by comparing the daily with the hourly list (a latitude within 0.06
 degree and a longitude that agrees only with the sign reversed), which finds only a station that has a partner in the

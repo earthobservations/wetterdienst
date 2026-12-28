@@ -4,7 +4,7 @@ export const LIMIT_EXCEEDED_TYPE = 'urn:wetterdienst:problem:limit-exceeded'
 /**
  * What a request was refused for: `rows` (an answer of more rows than the server sends as one body)
  * or `stations` (a request that reads more stations than one may). `stream_rows`, the limit of a
- * streamed answer, is read as well, but the app asks for none, so it has no state of its own.
+ * streamed answer, is read as well, but it has no state of its own: a stream the app asked for is asked again as JSON.
  */
 export interface LimitRefusal {
   limit: 'rows' | 'stations' | 'stream_rows'

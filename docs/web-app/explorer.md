@@ -13,6 +13,8 @@ A select with a single option (the network and dataset of `wsv`) has it chosen. 
 
 ## The result
 
+A load of several stations that takes more than a few seconds also shows how many of them are read, as "3 of 12 stations". A load that takes more than a few seconds says how long it has taken and offers **Cancel**, which stops the request and leaves the selection and the result as they were.
+
 A data viewer shows the table and a chart and downloads the result as CSV, JSON or GeoJSON. Pressing **Show** brings it into view once the answer is in. While the selection differs from the one the rows were asked with, it says "Selection changed, press Show to update"; the rows, and their downloads, stay as they were.
 
 The unit of the values is in the header of `value` (or, where the parameters differ in unit, in a column `unit`; in the wide shape in each parameter's header) and on the chart's axis. A CSV has a `# Units:` line in its head (worded in the page's language), a JSON file `metadata.units`, a GeoJSON file the units of its `metadata.parameters`. Rows the query panel has rewritten get no unit.
