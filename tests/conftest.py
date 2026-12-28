@@ -271,6 +271,16 @@ def skip_if_upstream_problem(response: Any) -> None:  # noqa: ANN401
 FROST_RESOLVER_ON_MACOS = pytest.mark.resolver_fails("frost.met.no", platform="darwin")
 
 
+def _time_limit_of(item: pytest.Item) -> float:
+    """Read how long the call of a remote test may take: what its `time_limit` marker names, else the default."""
+
+    def named(seconds: float) -> float:
+        return seconds
+
+    marker = item.get_closest_marker("time_limit")
+    return named(*marker.args, **marker.kwargs) if marker else _REMOTE_TIME_LIMIT
+
+
 def _unresolved_hosts_of(item: pytest.Item) -> tuple[str, ...]:
     """Read the hosts a test's `resolver_fails` marker names, on the platform the marker is meant for.
 
@@ -351,9 +361,8 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     """
     if item.get_closest_marker("remote") is None:
         return (yield)
-    limit = item.get_closest_marker("time_limit")
     try:
-        with _fail_over_time_limit(limit.args[0] if limit else _REMOTE_TIME_LIMIT):
+        with _fail_over_time_limit(_time_limit_of(item)):
             return (yield)
     except Exception as error:
         if _rerun_will_retry(item, error):
@@ -701,7 +710,7 @@ _HANG_TIMEOUT = 300
 #: how long after that a process that did not take the interruption is ended, in seconds
 _HANG_BACKSTOP = 60
 
-#: how long one run of a `remote` test may take before it is failed, in seconds (GH-5205). A provider that serves
+#: how long the call of a `remote` test may take before it is failed, in seconds (GH-5205). A provider that serves
 #: slowly keeps a test going without ever failing it: the client's timeout bounds each silence and not the whole
 #: (GH-2258). Over 54 green jobs the slowest test without a limit of its own took 291 s and nearly all of the
 #: others under 150 s. The tests that are slow by what they ask for name theirs with `@pytest.mark.time_limit`
@@ -875,6 +884,25 @@ def _offline_test_ends(request: pytest.FixtureRequest) -> Generator[None]:
         return
     with _fail_if_hung(_HANG_TIMEOUT):
         yield
+
+
+@pytest.fixture(autouse=True)
+def _downloads_end_with_the_limit(request: pytest.FixtureRequest) -> Generator[None]:
+    """Hold each download of a remote test to the test's time limit, in place of the library's hour (GH-5205).
+
+    A test that ran into its limit leaves the threads of a download of several files behind, and a pytest process
+    that runs without workers, as the one of the `cflake` tests does, waits for them before it exits. Set by hand, for
+    the reason `_no_fetch_ahead_unless_asked_for` gives.
+    """
+    if request.node.get_closest_marker("remote") is None:
+        yield
+        return
+    from wetterdienst.util import network  # noqa: PLC0415
+
+    original = network.MAX_DOWNLOAD_SECONDS
+    network.MAX_DOWNLOAD_SECONDS = _time_limit_of(request.node)
+    yield
+    network.MAX_DOWNLOAD_SECONDS = original
 
 
 @pytest.fixture(autouse=True)

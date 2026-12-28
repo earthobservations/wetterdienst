@@ -597,7 +597,7 @@ markers = [
     "remote: Tests accessing the internet.",
     "resolver_fails: Hosts a runner's resolver fails to resolve (host, ..., platform=): a remote test skips on them.",
     "slow: Slow tests.",
-    "time_limit(seconds): How long one run of a remote test may take, instead of the default of `tests/conftest.py`.",
+    "time_limit(seconds): How long the call of a remote test may take, instead of the default of `tests/conftest.py`.",
     "sql: Tests that need DuckDB (the `sql` extra): skipped where it is not installed.",
     "explorer: All tests related to the explorer UI.",
     "cflake: Tests which are flaky under concurrency",

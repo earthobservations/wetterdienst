@@ -196,8 +196,11 @@ def test_with_a_limit_of_its_own():
 
 
 @pytest.mark.remote
+@pytest.mark.time_limit(seconds=30)
 def test_after():
-    pass
+    from wetterdienst.util import network
+
+    assert network.MAX_DOWNLOAD_SECONDS == 30
 """
 
 
