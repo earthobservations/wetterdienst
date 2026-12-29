@@ -2081,6 +2081,22 @@ html[data-dialog-viewport] .app-vv-dialog {
   margin-block-start: 0;
 }
 
+/* the parameters of a dataset (`{provider-dataset}`, GH-5029): on a phone, name and meaning are in view before the table scrolls */
+@media (max-width: 40rem) {
+  .docs-prose .docs-parameter-table :is(th, td):nth-child(1) {
+    min-width: 9rem;
+    max-width: 9rem;
+    padding-inline-end: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+  .docs-prose .docs-parameter-table td:nth-child(1) :is(a, code) {
+    white-space: normal;
+  }
+  .docs-prose .docs-parameter-table :is(th, td):nth-child(2) {
+    min-width: 12rem;
+  }
+}
+
 /* the variants of an example (`DocsTabs.vue`, GH-5029): one block, a row of tabs over what the chosen one holds. Which one is shown is
    said by the choice on <html>, the first where there is none or the block has not the chosen one. Without scripts, and on paper, all
    of them are shown, each under its label */

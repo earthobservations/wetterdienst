@@ -3,6 +3,7 @@
 """Tests for the documentation."""
 
 import re
+import sys
 import tomllib
 from collections.abc import Iterable, Iterator
 from fnmatch import fnmatchcase
@@ -14,6 +15,9 @@ import pytest
 
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.renamed_options import OLD_OPTIONS
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "docs" / "_gen"))
+import provider_pages
 
 if TYPE_CHECKING:
     from wetterdienst.model.metadata import ResolutionModel
@@ -77,7 +81,7 @@ def test_data_coverage() -> None:
         assert Path(COVERAGE / provider.name).is_dir()
         provider_readme = Path(COVERAGE / provider.name / "index.md")
         assert provider_readme.exists()
-        provider_readme_content = provider_readme.read_text(encoding="utf8")
+        provider_readme_content = provider_pages.expand(provider_readme.read_text(encoding="utf8"))
         for network in provider.glob("*"):
             if (
                 not network.is_dir()
@@ -89,7 +93,7 @@ def test_data_coverage() -> None:
             assert Path(COVERAGE / provider.name / network.name).is_dir()
             network_readme = Path(COVERAGE / provider.name / network.name / "index.md")
             assert network_readme.exists()
-            network_readme_content = network_readme.read_text(encoding="utf8")
+            network_readme_content = provider_pages.expand(network_readme.read_text(encoding="utf8"))
             # check docs consistency
             for resolution in Path(COVERAGE, provider.name, network.name).glob("*"):
                 if resolution.name == "index.md":
@@ -164,7 +168,7 @@ def _prose_lines(path: Path) -> Iterator[str]:
     inside a four-backtick block is content rather than the end of it.
     """
     fences: list[tuple[str, int, bool]] = []
-    for line in path.read_text(encoding="utf8").splitlines():
+    for line in provider_pages.expand(path.read_text(encoding="utf8")).splitlines():
         marker = re.match(r"\s*(`{3,}|~{3,}|:{3,})\s*(\S*)", line)
         # a backtick fence's info string may hold no backtick, so a line that merely *starts* with a
         # long inline code span is prose, and falls through to be yielded as such. Reading it as a fence
@@ -919,6 +923,22 @@ def _metadata_tables(path: Path) -> Iterator[dict[str, str]]:
             prop[cells[0]] = cells[1]
     if prop is not None:
         yield {"name": datasets[0] if datasets else _NO_SECTION, **prop}
+    yield from _generated_datasets(path)
+
+
+def _generated_datasets(path: Path) -> Iterator[dict[str, str]]:
+    """Give the same rows for the datasets of a generated page, read from the text its directives write."""
+    for name, argument, body in provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8")):
+        if name == "provider-dataset":
+            yield {"name": argument.rsplit("/", 1)[1], **_generated_description(name, argument, body)}
+
+
+def _generated_description(name: str, argument: str, body: str) -> dict[str, str]:
+    """Give the description a provider directive writes: the paragraph under its first, where that is no table."""
+    paragraphs = provider_pages.render(name, argument, body).split("\n\n")
+    if len(paragraphs) > 1 and not paragraphs[1].startswith(("|", "<!--")):
+        return {"description": paragraphs[1].strip()}
+    return {}
 
 
 def _documented_resolution_description(path: Path) -> str | None:
@@ -958,6 +978,9 @@ def _documented_resolution_description(path: Path) -> str | None:
             continue
         if in_table and len(cells) >= 2 and not all(set(cell) <= {"-", ":"} for cell in cells):
             prop[cells[0]] = cells[1]
+    for name, argument, body in provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8")):
+        if name == "provider-resolution":
+            prop.update(_generated_description(name, argument, body))
     return prop.get("description")
 
 
@@ -1437,7 +1460,7 @@ def test_every_daily_page_says_which_day_a_value_covers() -> None:
         assert f"](../../../time_reference/{provider}.md)" in section.group(1), f"{path}: no link to the time reference"
         # a parameter or dataset the section names is one of the page's own, not one of another resolution
         named = set(re.findall(r"`([a-z][a-z0-9_]+)`", section.group(1)))
-        page = path.read_text(encoding="utf8")
+        page = provider_pages.expand(path.read_text(encoding="utf8"))
         own = set(re.findall(r"^\| *\{term\}`([a-z0-9_]+)`|^### ([a-z0-9_]+)$", page, flags=re.MULTILINE))
         unknown = named - {name for pair in own for name in pair}
         assert not unknown, f"{path}: the section names {sorted(unknown)}, which the page does not have"
@@ -2207,4 +2230,28 @@ def test_links_to_the_published_documentation_name_a_page_and_a_heading_that_exi
             }
             if anchor not in headings:
                 wrong.append(f"{where}: {match[0]} names no heading of {page.relative_to(ROOT)}")
+    assert not wrong, "\n".join(wrong)
+
+
+def test_generated_provider_parts_are_under_their_own_headings() -> None:
+    """Test that a `{provider-dataset}` stands under the heading of its dataset, on the page of its resolution."""
+    wrong = []
+    for path in sorted(COVERAGE.glob("**/*.md")):
+        page = path.relative_to(COVERAGE).with_suffix("").as_posix()
+        heading = None
+        text = path.read_text(encoding="utf8")
+        for match in re.finditer(r"^### (\S+)$|^```\{(provider-[a-z]+)\} (\S+)$", text, flags=re.MULTILINE):
+            if match[1]:
+                heading = match[1]
+                continue
+            if match[2] == "provider-licenses":
+                continue
+            own = {
+                "provider-facts": page.removesuffix("/index"),
+                "provider-matrix": page.removesuffix("/index"),
+                "provider-resolution": page,
+                "provider-dataset": f"{page}/{heading}",
+            }[match[2]]
+            if match[3] != own:
+                wrong.append(f"{page}: {{{match[2]}}} {match[3]}, where it stands for {own}")
     assert not wrong, "\n".join(wrong)

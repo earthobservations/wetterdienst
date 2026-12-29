@@ -1,15 +1,96 @@
 # Frost
 
+```{provider-facts} metno/frost
+Register for a free client ID at [frost.met.no](https://frost.met.no/auth/requestCredentials.html), or pass `Settings(auth={"metno_frost": "<client_id>"})`.
+```
+
+## A first request
+
+The daily mean temperature of July 2024 at Oslo-Blindern (station `SN18700`), with the client ID set:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.metno.frost import MetnoFrostRequest
+
+request = MetnoFrostRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-31",
+)
+values = request.filter_by_station_id("SN18700").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=metno \
+  --network=frost \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=SN18700 \
+  --timestamp=2024-07-01/2024-07-31
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=metno" \
+  -d "network=frost" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=SN18700" \
+  -d "timestamp=2024-07-01/2024-07-31"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "metno",
+  "network": "frost",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "SN18700",
+  "timestamp": "2024-07-01/2024-07-31"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **A window is required** for values: give `start` and `end`. A window may hold at most 100,000 observations.
+- **The day** is the calendar day for the mean, 18 UTC to 18 UTC for maximum and minimum, 06 UTC to 06 UTC for precipitation: see [daily](daily.md#which-day-a-value-covers).
+- **Open periods:** a day is left out until it has closed; a month or year is returned and marked `completeness:Incomplete`.
+- **The code `-1`** of the precipitation sums is returned as `0.0` or `null` ([which](#the-code-1-of-the-precipitation-sums)).
+- **The first station list** takes about 35 s with an empty cache.
+
 ## Overview
 
 The Frost API provides access to historical and recent observations from the Norwegian
-Meteorological Institute's station network. An API client ID is required; register for
-free at [frost.met.no](https://frost.met.no/auth/requestCredentials.html).
+Meteorological Institute's station network.
+
+<details>
+<summary>Setting the client ID</summary>
 
 Set the client ID via the `WD_AUTH__METNO_FROST=<client_id>` environment variable or the
 `Settings(auth={"metno_frost": "<client_id>"})` argument.
 
+</details>
+
 ## Stations
+
+Frost's catalogue of sources, closed stations included.
+
+<details>
+<summary>What the list holds, and stations without a position or outside Norway</summary>
 
 The station list is Frost's catalogue of `SensorSystem` sources, the closed ones included: 4,179 entries on
 2026-11-07, of which 2,043 have an end (Frost's own list, asked without a `validtime`, holds the 2,234 that are valid now).
@@ -29,7 +110,14 @@ Spain). Frost serves observations for them, but mostly with short, recent series
 Three closed stations lie outside Norway's box: Torgilsbu and Myggbukta on the coast of Greenland and Nordkappbassenget in
 the Barents Sea (east of 32 E). They stay in the list with the position Frost gives.
 
+</details>
+
 ### Start and end
+
+A station's dates are those of its data.
+
+<details>
+<summary>How the dates are read, and what a search with a window leaves out</summary>
 
 The `start_timestamp` and `end_timestamp` of a station are those of its data, not Frost's `validFrom` and `validTo` of the
 source, which are not: data begins before the source's `validFrom` at one station in ten (SN99700's daily precipitation
@@ -62,13 +150,27 @@ searched, closed stations included, with their dates (the values of Frost need a
 search by station id, name and SQL looks among the whole list (the name applies the window itself). To list the stations in
 service only, keep the rows whose `end_timestamp` is null, or give the listing a `timestamp`.
 
+</details>
+
 ### Stations that cannot be reached
+
+58 stations with data are in no list of Frost's and cannot be requested.
+
+<details>
+<summary>Details</summary>
 
 58 stations that have a declared series (on 2026-11-07) are in no list of Frost's `/sources`, whatever `validtime` is
 asked: no catalogue request can name them, so they are not in the station list and `values` for one of them answers
 `unknown-station`.
 
+</details>
+
 ## Time window
+
+Every request for values needs a start and an end.
+
+<details>
+<summary>Limits, and what an empty or refused window answers</summary>
 
 Every resolution needs a window, because Frost is asked for one reference time range. The REST
 API, the CLI and MCP refuse a request for values without a start and end date (REST API: 400,
@@ -90,7 +192,14 @@ series. For 208 (station, element, resolution) pairs at 4 stations (2026-11-06, 
 data in 196 and answered 404 in 12, and the time-series form found data in none of those 12, so nothing is lost by not
 asking.
 
+</details>
+
 ## The two series of the daily and monthly precipitation sum
+
+Frost has a 06-06 UTC and an 18-18 UTC series; the 06-06 one is returned.
+
+<details>
+<summary>The two series, and why one is left out</summary>
 
 Frost keeps several series of an element at a station that differ in `timeOffset` only: "Sometimes multiple timeseries are
 available at the same station, with the only difference being the timeOffset value"
@@ -140,7 +249,14 @@ names, because the source has those values. So an answer with fewer rows than th
 as no data; see [the warning codes](../../../../usage/warnings.md#other-window-left-out). `timeoffsets=default` would
 return the 18-18 sum at those dates, under the name of the 06-06 one.
 
+</details>
+
 ### What changes
+
+Some values changed with that choice.
+
+<details>
+<summary>Counts</summary>
 
 Counted from the readings Frost had on 2026-11-07, for the stations that wetterdienst served then. Its list was Frost's
 catalogue of `SensorSystem` sources valid now (`/sources`, 2,234 stations), which left out the closed ones that Frost's
@@ -164,7 +280,12 @@ Where the two differ, the median difference is 1.6 mm for the daily sum (90th pe
 for the monthly sum (90th percentile 8.6, largest 317.3 mm). A series stored from the old reader holds the 18-18 sums at
 those stations and does not join the new one.
 
+</details>
+
 #### The dates that are left out
+
+<details>
+<summary>The dates</summary>
 
 The dates that only the 18-18 series has are not returned any more, and are told (above). They are of two kinds, which
 are counted apart because the first is complete for all years and the second is complete only for the monthly sum. The
@@ -199,7 +320,14 @@ The two largest blocks that a caller meets: SN85380 returns 06-06 sums up to 201
 2020-03, with the warning, where it returned the 18-18 sums; SN12648 has nothing from 2017-07 to 2018-05-02 and its 06-06
 sums from 2018-05-03 on.
 
+</details>
+
 ## The two series of the daily maximum and minimum temperature
+
+Only the series of the 24 hours ending 18 UTC is returned.
+
+<details>
+<summary>The two series, and why one is left out</summary>
 
 `max(air_temperature P1D)` and `min(air_temperature P1D)` have the same two series by `timeOffset` as the precipitation
 sums, and Frost's table of preferred offsets names the one to take
@@ -239,7 +367,14 @@ the precipitation, with the dates at each station, and never `parameter-without-
 2022-09-27: a request of that day returns nothing and says so, as does one of 2022-09-20 to 09-30, which returns the
 dates that have it.
 
+</details>
+
 ### What changes
+
+Some values changed with that choice.
+
+<details>
+<summary>Counts</summary>
 
 Counted from the readings Frost had on 2026-11-07, for the stations of the station list as it was then (Frost's `/sources`
 catalogue of the stations valid now, see above: a station of the time-series listing that was not in it answered
@@ -274,7 +409,14 @@ Together at least 65 dates of the maximum and 68 of the minimum are no longer re
 2,651,296 station-days that both series are valid for. No station of the list loses its series: all 683 have `PT18H`.
 The answer's warning counts both kinds for the window asked.
 
+</details>
+
 ## The two series of the daily and monthly mean temperature
+
+Only the calendar day or month is returned.
+
+<details>
+<summary>The two series, the counts and how far they differ</summary>
 
 `mean(air_temperature P1D)` and `mean(air_temperature P1M)` have two series by `timeOffset` at most stations: `PT0H`, the
 calendar day (the hourly readings stamped 00:00 to 23:00) or the calendar month, and `PT6H`, the mean from 06 UTC to 06 UTC. Frost's table of standard offsets
@@ -309,7 +451,14 @@ SN25830 on 2020-01-01: -2.2 (`PT0H`) and -3.8 (`PT6H`); on 1993-11-16 only `PT6H
 Every other element has one offset except the ones above (the monthly and annual temperature extremes `PT18H`; the daily snow
 depth, its monthly mean and the annual precipitation sum `PT6H`; the rest `PT0H`).
 
+</details>
+
 ## Windows that have not closed
+
+A daily value of an unfinished day is left out; an unfinished month or year is marked.
+
+<details>
+<summary>When a window closes, for each resolution</summary>
 
 Frost serves the value of a period that is still going on, and marks nothing: an open value has the same `qualityCode`
 as a closed one (`performanceCategory` and `exposureCategory` describe the sensor and the site), and a monthly row is
@@ -373,7 +522,14 @@ The token `completeness` is the one the Environment Agency's hydrology readings 
 incomplete data); Frost writes only `Incomplete`, never `Complete`. To keep the closed periods alone, filter
 `quality_flags` for the token; to keep the current month or year out, ask for a request window that ends before it.
 
+</details>
+
 ## The code -1 of the precipitation sums
+
+`-1` means no precipitation; what is returned depends on the resolution and the year.
+
+<details>
+<summary>Frost's table and what wetterdienst returns</summary>
 
 Frost writes the value `-1` into its precipitation sums. The element descriptions do not say what it is, but the
 [data clarifications](https://frost.met.no/dataclarifications.html), in "Explanations for some coded negative value
@@ -404,7 +560,14 @@ Only the daily sum of the 06-06 series is decided this way for the days. The mon
 10-minute and the annual sum, and every other element keep the `null` of the range check, as before: a `-1` of a
 temperature is a temperature.
 
+</details>
+
 ### The daily minus one and the weekly reader
+
+One station's `-1` before 1994 marks a day nobody read the gauge.
+
+<details>
+<summary>The counts</summary>
 
 The daily sum (`sum(precipitation_amount P1D)`, the 06-06 UTC series that is returned) has `-1` on 13,869 of its 8,940,078
 rows (0.16 %), measured on 2026-11-07 over every station of the station list that has a daily series and all years
@@ -455,7 +618,14 @@ is ([below](#checks-do-not-see-the-code)). Bjørnøya's daily precipitation
 of 1895 to 1956 had about half of its days dropped, and has them as `0.0` now. A series stored from the old reader holds
 `null` (`rejected:range,raw:-1`) for every `-1`: read it anew, and filter on `raw:-1` to find the former nulls.
 
+</details>
+
 ### Why `null` before 1982
+
+Before 1982 a 6-hourly or hourly `-1` does not reliably mean dry.
+
+<details>
+<summary>What the data show</summary>
 
 Frost states no date limit for the 6-hourly `-1`. The data do. The share of `-1` among the 6-hourly readings is 0.2 %
 in 1981 (10 of 4,030) and 53 % in 1982 (4,600 of 8,655), and what it is differs on the two sides. `dry` is the 12-hourly
@@ -477,7 +647,12 @@ hour of the holding sums alone it is 54.9 % from 1982 and 60.5 % before).
   (the dry share of its holding sums over its baseline, with 30 or more `-1`) is 1.9 points before 1982 and 31.1 from
   1982, and a null, a gap where there was a dry period, is the safe side of a `0.0` where there was none.
 
+</details>
+
 ### Evidence
+
+<details>
+<summary>The readings behind it</summary>
 
 Read from Frost on 2026-11-06 and 07. 6-hourly: every one of the 243 series Frost lists; the others: every station that
 has the element, in the windows named.
@@ -493,7 +668,14 @@ has the element, in the windows named.
 | monthly | 1,102,816 at 2,388 stations | 305 at 112 stations, all of 1884 to 1954 | not read |
 | annual | 70,022 at 2,255 stations | 0 | not read |
 
+</details>
+
 ### What does not fit
+
+In some station-years the evidence is weak; the value is returned all the same.
+
+<details>
+<summary>Which ones</summary>
 
 The evidence is the mainstream, and these are the places where it is not. They are returned as `0.0` all the same (the
 6-hourly ones, from 1982 on), and named here:
@@ -512,7 +694,14 @@ The evidence is the mainstream, and these are the places where it is not. They a
   2004, SN99754 in 2010 and 2011 and SN99990 in 2020. They are returned as `0.0` all the same.
 - **Quality 7** ("Erroneous, value is not corrected"): 2 of the 138,271 6-hourly `-1` carry it, none of the hourly ones.
 
+</details>
+
 ### Checks do not see the code
+
+A value decoded from a code is not judged by the plausibility checks.
+
+<details>
+<summary>Examples</summary>
 
 The code is kept as a `raw:` token, as snow depth's is, and a reading with a `raw:` token is not judged by the checks:
 
@@ -525,7 +714,14 @@ The code is kept as a `raw:` token, as snow depth's is, and a reading with a `ra
 
 Read the `raw:-1` token to tell the two zeros apart.
 
+</details>
+
 ## Sensors at several heights
+
+Where a station measures at several heights, the standard height is served, else the nearest other.
+
+<details>
+<summary>Heights per element, and the rule for wind speed and direction</summary>
 
 A station can measure an element at more than one height: 71 stations have had a wind speed at two or more, 32 a
 direction, and a few the temperature (7 stations hourly, 4 of them at 2 m and 10 m), the humidity (2) and the 10 minute
@@ -607,7 +803,14 @@ alone (SN12550) is as it was, and so is the wind at the 10 m of a station that h
 `daily` and `monthly` wind are unchanged at SN44300 in the sample (the 10 m series was first already), and the
 temperature of SN99990 daily has one height. The mean and the maximum of the daily wind are not a pair.
 
+</details>
+
 ## The other coded values
+
+Other negative codes of Frost are decoded too.
+
+<details>
+<summary>The codes and what is returned</summary>
 
 Frost's [data clarifications](https://frost.met.no/dataclarifications.html) list every value of this kind in "Explanations
 for some coded negative value elements": "Some elements can use negative observation values that are coded to mean a
@@ -657,7 +860,14 @@ reachable, since no parameter names them. The monthly and annual means (`mean(su
 `mean(cloud_area_fraction P1M)` and `P1Y`) leave the codes out of the mean: no mean was below 0 in 1,162 monthly snow
 depths and 11 monthly cloud covers read.
 
+</details>
+
 ## The source's own verdict (`source`)
+
+Frost's quality code `7` marks a value as erroneous; the check `source` reads it.
+
+<details>
+<summary>What the codes say, and hard or soft</summary>
 
 Every value carries Frost's `qualityCode` as the plain flag of `quality_flags`. The check `source` reads the one code that
 Frost's [data clarifications](https://frost.met.no/dataclarifications.html#quality-code) word as a verdict: `7`,
@@ -673,7 +883,11 @@ With `plausibility={"source": "hard"}` the value is null and the token is `rejec
 default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
 out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
 
+</details>
+
 ## License
+
+The data is © Norwegian Meteorological Institute (MET Norway).
 
 Data is © Norwegian Meteorological Institute (MET Norway). See
 [license terms](https://www.met.no/en/free-meteorological-data/Licensing-and-crediting).

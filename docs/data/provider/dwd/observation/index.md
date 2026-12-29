@@ -1,6 +1,88 @@
 # Observation
 
+```{provider-facts} dwd/observation
+```
+
+## A first request
+
+The highest temperature of each day of July 2024 at Dresden-Klotzsche (station `01048`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=[
+        "daily/climate_summary/temperature_air_max_2m",
+    ],
+    periods=["historical"],
+    start="2024-07-01",
+    end="2024-07-31",
+)
+values = request.filter_by_station_id("01048").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/climate_summary/temperature_air_max_2m \
+  --periods=historical \
+  --stations=01048 \
+  --timestamp=2024-07-01/2024-07-31
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_max_2m" \
+  -d "periods=historical" \
+  -d "stations=01048" \
+  -d "timestamp=2024-07-01/2024-07-31"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/climate_summary/temperature_air_max_2m",
+  "periods": "historical",
+  "stations": "01048",
+  "timestamp": "2024-07-01/2024-07-31"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Periods:** `historical` is quality controlled, `recent` not completely yet, `now` holds the latest days. Without `periods` they follow from the time window.
+- **The day** covers other hours from parameter to parameter: see [daily](daily.md#which-day-a-value-covers).
+- **Stations** differ in what they measure, and how far back: list them for the parameter you want.
+- **Checks:** values that cannot be right are removed or marked ([this network](#plausibility-checks)).
+
 ## Overview
+
+Which dataset is offered in which resolution:
+
+```{provider-matrix} dwd/observation
+```
+
+<details>
+<summary>About the DWD file server, the resolutions and the periods</summary>
 
 The big treasure of the DWD is buried under a clutter of a 
 [file server](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/).
@@ -12,7 +94,7 @@ to be that generous for all the parameters.
 Available data/parameters on the file server is sorted in different time resolutions:
 
 - **1_minute** - measured every minute
-- **5_minute** - measured every 5 minutes
+- **5_minutes** - measured every 5 minutes
 - **10_minutes** - measured every 10 minutes
 - **hourly** - measured every hour
 - **subdaily** - measured 3 times a day
@@ -34,49 +116,24 @@ database you probably won't need to stream all the historical data every day. On
 other hand this will also save you a lot of time as the size relates to the processing
 time your machine will require.
 
-The table below lists every (useful) dataset on the file server with its combinations
-of available resolutions. In general only 1-minute and 10-minute data is offered
+The table above lists every (useful) dataset on the file server with its combinations
+of available resolutions. Only the 1, 5 and 10 minute data is offered
 in the "now" period, although this may change in the future.
 
-The two dataset strings reflect on how we call a dataset e.g. "PRECIPITATION" and
-how the DWD calls the dataset e.g. "precipitation".
-
-| Dataset \ Granularity                                     | 1_minute | 5_minutes | 10_minutes | hourly | subdaily | daily | monthly | annual |
-|-----------------------------------------------------------|----------|-----------|------------|--------|----------|-------|---------|--------|
-| `PRECIPITATION = "precipitation"`                         | ✅        | ✅         | ✅          | ❌      | ❌        | ❌     | ❌       | ❌      |
-| `TEMPERATURE_AIR = "air_temperature"`                     | ❌        | ❌         | ✅          | ✅      | ✅        | ❌     | ❌       | ❌      |
-| `TEMPERATURE_EXTREME = "extreme_temperature"`             | ❌        | ❌         | ✅          | ❌      | ❌        | ❌     | ❌       | ❌      |
-| `WIND_EXTREME = "extreme_wind"`                           | ❌        | ❌         | ✅          | ❌      | ❌        | ❌     | ❌       | ❌      |
-| `SOLAR = "solar"`                                         | ❌        | ❌         | ✅          | ✅      | ❌        | ✅     | ❌       | ❌      |
-| `WIND = "wind"`                                           | ❌        | ❌         | ✅          | ✅      | ✅        | ❌     | ❌       | ❌      |
-| `CLOUD_TYPE = "cloud_type"`                               | ❌        | ❌         | ❌          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `CLOUDINESS = "cloudiness"`                               | ❌        | ❌         | ❌          | ✅      | ✅        | ❌     | ❌       | ❌      |
-| `DEW_POINT = "dew_point"`                                 | ❌        | ❌         | ❌          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `PRESSURE = "pressure"`                                   | ❌        | ❌         | ❌          | ✅      | ✅        | ❌     | ❌       | ❌      |
-| `TEMPERATURE_SOIL = "soil_temperature"`                   | ❌        | ❌         | ❌          | ✅      | ❌        | ✅     | ❌       | ❌      |
-| `SUNSHINE_DURATION = "sun"`                               | ❌        | ❌         | ❌          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `VISIBILITY = "visibility"`                               | ❌        | ❌         | ❌          | ✅      | ✅        | ❌     | ❌       | ❌      |
-| `WIND_SYNOPTIC = "wind_synop"`                            | ❌        | ❌         | ❌          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `MOISTURE = "moisture"`                                   | ❌        | ❌         | ❌          | ✅      | ✅        | ❌     | ❌       | ❌      |
-| `CLIMATE_SUMMARY = "kl"`                                  | ❌        | ❌         | ❌          | ❌      | ✅        | ✅     | ✅       | ✅      |
-| `PRECIPITATION_MORE = "more_precip"`                      | ❌        | ❌         | ❌          | ❌      | ❌        | ✅     | ✅       | ✅      |
-| `WATER_EQUIVALENT = "water_equiv"`                        | ❌        | ❌         | ❌          | ❌      | ❌        | ✅     | ❌       | ❌      |
-| `WEATHER_PHENOMENA = "weather_phenomena"`                 | ❌        | ❌         | ❌          | ❌      | ❌        | ✅     | ✅       | ✅      |
-| `URBAN_TEMPERATURE_AIR = "urban_temperature_air"`         | ❌        | ❌         | ✅          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_PRECIPITATION = "urban_precipitation"`             | ❌        | ❌         | ✅          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_PRESSURE = "urban_pressure"`                       | ❌        | ❌         | ✅          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_TEMPERATURE_SOIL = "urban_temperature_soil"`       | ❌        | ❌         | ✅          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_SUN = "urban_sun"`                                 | ❌        | ❌         | ❌          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_WIND = "urban_wind"`                               | ❌        | ❌         | ✅          | ✅      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_SOLAR = "urban_solar"`                             | ❌        | ❌         | ✅          | ❌      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_TEMPERATURE_EXTREME = "urban_temperature_extreme"` | ❌        | ❌         | ✅          | ❌      | ❌        | ❌     | ❌       | ❌      |
-| `URBAN_WIND_EXTREME = "urban_wind_extreme"`               | ❌        | ❌         | ✅          | ❌      | ❌        | ❌     | ❌       | ❌      |
+The two names of a dataset are ours (`precipitation`) and DWD's own (`precipitation`).
 
 This table and subsets of it can be printed with a function call of
 ``.discover()`` as described in the API section. Furthermore, individual
 parameters can be queried.
 
+</details>
+
 ## WMO numbers of the stations
+
+`wmo_id` is read from DWD's Stationslexikon; most stations have none.
+
+<details>
+<summary>Where it comes from and how often it is read</summary>
 
 The station descriptions on the file server carry no WMO number, so `wmo_id` is read from DWD's
 [Stationslexikon](https://www.dwd.de/DE/leistungen/klimadatendeutschland/statliste/statlex_html.html), an HTML
@@ -104,7 +161,14 @@ an addition: when the page cannot be read or is no longer the table, or no conne
 host other than the `opendata.dwd.de` the stations are listed from), the stations come back with `wmo_id` null and the
 warning `wmo-ids-unavailable`. A rate limit of the provider (a 429) is still raised, and not remembered.
 
+</details>
+
 ## WIGOS ids of the stations
+
+`wigos_id` is read from WMO's register OSCAR/Surface, for the stations whose number it lists.
+
+<details>
+<summary>How stations are matched and what happens when the register cannot be read</summary>
 
 DWD publishes no WIGOS station identifier with its stations. WMO's register
 [OSCAR/Surface](https://oscar.wmo.int/surface/) lists `0-276-<issue number>-<Stations_ID>` for stations of DWD:
@@ -136,7 +200,14 @@ not kept in the cache) or a status that fails, the stations come back with `wigo
 `dwd/derived` (the datasets with DWD station ids), `fmi/observation` and `dmi/observation` read their `wigos_id` the
 same way, with their own issuers.
 
+</details>
+
 ## Stations that the station list does not carry
+
+A few stations have data files at DWD but no line in a station description; they cannot be requested.
+
+<details>
+<summary>Which stations, and how station dates are put together</summary>
 
 The name and the position of a station come from the station description of its dataset and period
 (e.g. `KL_Tageswerte_Beschreibung_Stationen.txt`), and the stations that you can request are those that the
@@ -177,9 +248,18 @@ period or year:
 and the third `annual` dataset show nothing with this count, but their layout was not looked at further, so the list may
 not be complete. The `dwd/derived` soil stations are on [its page](../derived/index.md).
 
+</details>
+
 ## Parameter details
 
+What single parameters mean beyond their table.
+
 ### Precipitation (5 minutes)
+
+Not every column is in every period.
+
+<details>
+<summary>The columns of the 5-minute precipitation</summary>
 
 The precipitation dataset contains the following parameters:
 - rs_05
@@ -189,7 +269,14 @@ The precipitation dataset contains the following parameters:
 
 of which only `rs_05` and `rs_ind_05` are available in the `recent` and `now` period.
 
+</details>
+
 ### Cloud types
+
+The codes of the cloud type fields.
+
+<details>
+<summary>Cloud type codes</summary>
 
 | Cloud type      | Code   |
 |-----------------|--------|
@@ -207,7 +294,14 @@ of which only `rs_05` and `rs_ind_05` are available in the `recent` and `now` pe
 DWD's descriptions of the dataset name no cloud type codes and only `-999` as a missing value. The files write `-1` in the
 type fields as well, and wetterdienst returns it as null; see below.
 
+</details>
+
 ### Obscured sky
+
+`-1` in the hourly cloud fields means the sky could not be seen; it is returned as null.
+
+<details>
+<summary>What DWD's files hold and why</summary>
 
 The hourly cloud cover fields — `cloud_cover_total` (`v_n`) and `cloud_cover_layer1` to
 `cloud_cover_layer4` (`v_sN_ns`) — carry `-1` where the sky could not be seen at all, which is
@@ -231,7 +325,14 @@ It is not a type of cloud and DWD documents no such code: in the hours of statio
 2,641 have an obscured first layer beside it. Before this was read as null, these docs called it
 "Automated", which no DWD description says.
 
+</details>
+
 ### Measurement method indicators
+
+Whether a person or an instrument took a value is returned as `1` or `2`.
+
+<details>
+<summary>The parameters and the values</summary>
 
 Two DWD parameters say *how* a value was obtained rather than what was measured, and DWD writes
 them as letters in files that are otherwise numeric: `P` for a human person, `I` for an instrument.
@@ -254,7 +355,14 @@ is deliberately left unused so that "not measured" stays distinguishable from ei
 Before this decoding both parameters were declared but silently dropped, so a request for them
 returned nothing at all.
 
+</details>
+
 ### Columns that are not parameters
+
+Some columns of the files are no measurements and cannot be requested.
+
+<details>
+<summary>Which columns, and why</summary>
 
 Some columns in the files are not measurements and are not declared as parameters, so they never
 appear in a result and cannot be requested:
@@ -273,7 +381,14 @@ appear in a result and cannot be requested:
 cannot be declared and dropped at the same time -- which is how several came to be advertised while
 never returning a value.
 
+</details>
+
 ### Solar timestamps and true local time
+
+Hourly solar is stamped in true local solar time and rounded to the hour; `true_local_time_offset` keeps the difference.
+
+<details>
+<summary>How far the two are apart, with a request</summary>
 
 **hourly solar** does not stamp its records on the hour. Each one is stamped with the UTC instant
 of a whole hour of *true local solar time*, so the minutes move with the season -- 0 to 20 and 49
@@ -304,7 +419,14 @@ request = DwdObservationRequest(
 ).filter_by_station_id("00183")
 ```
 
+</details>
+
 ### Quality
+
+DWD gives each row a quality level.
+
+<details>
+<summary>What DWD says of quality, and how to read its field descriptions</summary>
 
 The DWD designates its data points with specific quality levels expressed as "quality bytes".
 
@@ -331,9 +453,16 @@ fields = DwdObservationRequest.describe_fields(
 
 or have a look at the example program [dwd_obs_climate_summary_describe_fields.py](https://github.com/earthobservations/wetterdienst/blob/main/examples/provider/dwd/observation/dwd_obs_climate_summary_describe_fields.py).
 
+</details>
+
 ### Details
 
 #### Validation and uncertainty estimate
+
+Data are provided as observed, without homogenisation.
+
+<details>
+<summary>How DWD checks the data</summary>
 
 Considerations of quality assurance are explained in Kaspar et al., 2013.
 
@@ -351,7 +480,14 @@ to investigate the records of the station history which are provided together wi
 the data. Note that in the 1990s many stations had the transition from manual to
 automated stations, entailing possible changes in certain statistical properties.
 
+</details>
+
 #### Additional information
+
+Where periods overlap, the historical value is taken before the recent and the now one.
+
+<details>
+<summary>What that means for missing values</summary>
 
 When data from both directories "historical" and "recent" are used together,
 the difference in the quality control procedure should be considered.
@@ -364,13 +500,22 @@ recent over now. That holds even where the preferred file has a missing-value ma
 another has a value: 18 readings of 50 million were such in a measurement of 2026-10 (577 station-datasets,
 mostly `hourly/solar` before 2024). The value of the other period is not filled in.
 
+</details>
+
 ### Examples
+
+DWD's quality levels differ by resolution.
 
 As an example, these sections display different means of
 quality designations related to ``daily``/``hourly`` and
 ``10_minutes`` resolutions/products.
 
 #### Daily and hourly quality
+
+The levels of daily and hourly data:
+
+<details>
+<summary>What `QN_` means</summary>
 
 The quality levels "Qualitätsniveau" (QN) given here
 apply for the respective following columns. The values
@@ -401,7 +546,14 @@ Quality level (column header: ``QN_``):
     10- ROUTINE control finished, respective corrections finished
 ```
 
+</details>
+
 #### 10 minutes quality
+
+The levels of 10-minute data:
+
+<details>
+<summary>What `QN` means</summary>
 
 The quality level "Qualitätsniveau" (QN) given here
 applies for the following columns. QN describes
@@ -425,7 +577,14 @@ Quality level (column header: ``QN``):
     3- ROUTINE automatic control and correction with QUALIMET
 ```
 
+</details>
+
 ## Plausibility checks
+
+Five [checks](../../../plausibility.md) judge values of this network: `range` and `elevation` (hard by default), `stuck`, `step` and `relations` (soft by default).
+
+<details>
+<summary>What each of them judges here</summary>
 
 Five [checks](../../../plausibility.md) judge values of this network. `range` (hard by default): the one table of
 bounds of every provider, such as a wind speed below 0 or above 115 m/s, and a station pressure outside 300 to 1100 hPa or
@@ -464,6 +623,8 @@ station whose historical file is constant and whose recent one is not is flagged
 than four times the interval ends a run. The `-999` of every dataset and the other codes of the files are no check: they
 are null with `raw:` alone. The datasets each check covers are in the [table of the plausibility
 page](../../../plausibility.md#where-each-check-runs).
+
+</details>
 
 ```{toctree}
 :hidden:

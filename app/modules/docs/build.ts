@@ -35,6 +35,17 @@ export const NAVIGATION_FILE = 'docs-navigation.json'
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst'
 
 /**
+ * The `metadata` headings of a data page whose tables are generated now (`{provider-dataset}`, GH-5029): the page's own leads to its datasets,
+ * and the one of each dataset, numbered in page order, to the dataset
+ */
+export function metadataAnchors(source: string): Record<string, string> {
+  const datasets = [...source.matchAll(/^```\{provider-dataset\} (\S+)$/gm)].map(match => match[1]!.split('/').pop()!)
+  if (!datasets.length)
+    return {}
+  return Object.fromEntries([['metadata', 'datasets'], ...datasets.map((name, index) => [`metadata-${index + 1}`, name])])
+}
+
+/**
  * The headings a page no longer has (GH-5029, GH-5215), to the id of the heading that says it now: an old link to one is followed there (the page's
  * `aliases`, as for the ids of Sphinx)
  */
@@ -189,7 +200,11 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   const counting = outputLookup(document)
 
   const generated = (name: string, argument: string): string | undefined => {
-    const file = name === 'autodoc2-object' ? join(paths.generated, 'api', `${argument}.md`) : join(paths.generated, `${name}.md`)
+    const file = name === 'autodoc2-object'
+      ? join(paths.generated, 'api', `${argument}.md`)
+      : name.startsWith('provider-') && name !== 'provider-licenses'
+        ? join(paths.generated, 'provider', `${name}--${argument.replaceAll('/', '--')}.md`)
+        : join(paths.generated, `${name}.md`)
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   }
   const include = (path: string): string | undefined => {
@@ -283,7 +298,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const title = mdc.title || entry.file.replace(/\.md$/, '').split('/').pop()!
     // (the title is a section for Sphinx as well: `usage/migrating.html#migrating-from-0-139-0`)
     const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)
-    for (const [old, id] of Object.entries(REMOVED_ANCHORS[entry.file] ?? {})) {
+    for (const [old, id] of Object.entries({ ...metadataAnchors(sources.get(entry.file)!), ...REMOVED_ANCHORS[entry.file] })) {
       if (anchors.get(entry.file)!.includes(id))
         aliases[old] = id
       else
