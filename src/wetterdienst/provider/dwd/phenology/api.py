@@ -41,6 +41,8 @@ from wetterdienst.provider.dwd.phenology.metadata import (
 from wetterdienst.util.network import download_file, list_remote_files_fsspec
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+
     from portion import Interval
 
     from wetterdienst.settings import Settings
@@ -62,6 +64,8 @@ _RECENT_YEARS = 4
 # shout ``STATIONS_ID`` and one of them writes ``REFERENZ_JAHR`` where every other file has
 # ``REFERENZJAHR``. Names are upper-cased on read and the odd one out is aliased here.
 _COLUMN_ALIASES = {"REFERENZ_JAHR": "REFERENZJAHR"}
+# the columns a value is made of; a file has the entry date and its quality beside them (GH-4997)
+_COLUMNS = ("STATIONS_ID", "REFERENZJAHR", "QUALITAETSNIVEAU", "OBJEKT_ID", "PHASE_ID", "JULTAG")
 
 
 def _first_content_line(content: bytes) -> int:
@@ -82,36 +86,47 @@ def _first_content_line(content: bytes) -> int:
     return offset
 
 
-def _read_phenology_file(content: bytes) -> pl.DataFrame:
-    """Read one phenology text file into a frame of stripped strings.
+def _station_id(column: str) -> pl.Expr:
+    """Read a station id, which a file writes unpadded, as the catalogue does: five digits."""
+    return pl.col(column).str.strip_chars().cast(pl.Int64, strict=False).cast(pl.String).str.pad_start(5, "0")
+
+
+def _read_phenology_file(content: bytes, station_ids: Collection[str] | None = None) -> pl.DataFrame:
+    """Read the columns of a phenology file that a value is made of, as strings, of the stations asked for.
 
     Everything is read as a string and cast afterwards: the columns are blank-padded to a fixed
     width, which no numeric parser accepts, and a value that is empty rather than padded has to
     become null rather than fail the whole file.
+
+    A file holds every station of the network and runs to 160 MB, so the columns and the stations are
+    chosen while it is read, a batch at a time, and no frame of the whole file is built (GH-4997).
     """
-    # sliced as bytes and transcoded once: splitting a 160 MB file into lines and joining them
-    # back together holds four copies of it at the peak, for the sake of the blank first line
-    # that only the two beet files have
     # `_first_content_line` returns the length when every line is blank, so this is empty exactly
     # when there is nothing to read -- tested without `strip()`, which would copy the whole file
     content = content[_first_content_line(content) :]
     if not content:
         return pl.DataFrame()
-    df = pl.read_csv(
-        content.decode("latin-1").encode("utf-8"),
-        separator=";",
-        infer_schema_length=0,
-        truncate_ragged_lines=True,
-    )
+    # latin-1 and UTF-8 write ASCII alike, and most files are that: only another is transcoded
+    if not content.isascii():
+        content = content.decode("latin-1").encode("utf-8")
+    frame = pl.scan_csv(content, separator=";", infer_schema_length=0, truncate_ragged_lines=True)
     columns = {}
-    for column in df.columns:
+    for column in frame.collect_schema().names():
         normalized = column.strip().upper()
         columns[column] = _COLUMN_ALIASES.get(normalized, normalized)
-    return df.rename(columns)
+    names = set(columns.values())
+    frame = frame.rename(columns)
+    # a header that lacks one of them, or names one twice, is read whole, to fail as it is
+    if len(names) < len(columns) or not names.issuperset(_COLUMNS):
+        return frame.collect()
+    frame = frame.select(_COLUMNS)
+    if station_ids is not None:
+        frame = frame.filter(_station_id("STATIONS_ID").is_in(list(station_ids)))
+    return frame.collect(engine="streaming")
 
 
-def _parse_values(content: bytes, object_id: int) -> pl.DataFrame:
-    """Parse one phenology file into tidy rows.
+def _parse_values(content: bytes, object_id: int, station_ids: Collection[str] | None = None) -> pl.DataFrame:
+    """Parse one phenology file into tidy rows, of the stations asked for.
 
     ``Jultag`` is the value and is returned as DWD writes it. DWD's description calls it the "day
     of the year", but it is that only for a date in the reference year, and in a leap year since
@@ -132,12 +147,11 @@ def _parse_values(content: bytes, object_id: int) -> pl.DataFrame:
     share 59, nor from the positive earlier-year days above, and a leap-year row that carries the
     real day of the year comes out a day late.
     """
-    df = _read_phenology_file(content)
+    df = _read_phenology_file(content, station_ids)
     if df.is_empty():
         return pl.DataFrame()
     df = df.select(
-        # station ids are written unpadded here and zero-padded to five in the catalogue
-        pl.col("STATIONS_ID").str.strip_chars().cast(pl.Int64, strict=False).alias("station_id"),
+        _station_id("STATIONS_ID").alias("station_id"),
         pl.col("REFERENZJAHR").str.strip_chars().cast(pl.Int32, strict=False).alias("year"),
         pl.col("OBJEKT_ID").str.strip_chars().cast(pl.Int32, strict=False).alias("object_id"),
         pl.col("PHASE_ID").str.strip_chars().cast(pl.Int32, strict=False).alias("phase_id"),
@@ -151,7 +165,7 @@ def _parse_values(content: bytes, object_id: int) -> pl.DataFrame:
         pl.col("phase_id").is_not_null(),
     )
     return df.select(
-        pl.col("station_id").cast(pl.String).str.pad_start(5, "0"),
+        "station_id",
         pl.col("phase_id").cast(pl.String).alias("parameter"),
         pl.datetime(pl.col("year"), 1, 1, time_zone="UTC").alias("timestamp"),
         pl.col("value"),
@@ -254,7 +268,10 @@ class DwdPhenologyValues(TimeseriesValues):
             file.raise_if_exception()
             if not isinstance(file.content, Exception):
                 self._written[key] = file.last_modified
-                df = _parse_values(file.content.read(), DWD_PHENOLOGY_OBJECT_IDS[dataset.name])
+                df = _parse_values(
+                    file.content.read(), DWD_PHENOLOGY_OBJECT_IDS[dataset.name], self._requested_station_ids()
+                )
+                # a file that is read whole, for a header that is not the expected one, holds every station
                 if not df.is_empty():
                     df = df.filter(pl.col("station_id").is_in(self._requested_station_ids()))
         self._files[key] = df
