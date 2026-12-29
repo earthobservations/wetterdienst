@@ -12328,6 +12328,11 @@
               }
             ],
             "title": "Icao Id"
+          },
+          "distance": {
+            "type": "number",
+            "title": "Distance",
+            "description": "km from the point, there only where the stations were selected by `rank` or `distance`"
           }
         },
         "additionalProperties": true,
