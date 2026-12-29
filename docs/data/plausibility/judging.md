@@ -239,7 +239,7 @@ What no check covers, and why:
 
   DWD observation holds its hourly `temperature_air` and `moisture` in two datasets, so the humidity of one is not held to the dew point of the other.
 
-- **Quantities with no bound.** No network judges its codes, the derived quantities and the gauges listed under [the table of ranges](#the-table-of-ranges): a number there stays as the source wrote it.
+- **Quantities with no bound.** No network judges its codes, the derived quantities and the distance to a river gauge ([the table of ranges](#the-table-of-ranges)): a number there stays as the source wrote it.
 
   The sources' own "erroneous" flags are judged by [`source`](#the-sources-own-verdict-source) where a provider is mapped, and are the source's own, returned as its flags, where it is not.
 
@@ -984,7 +984,7 @@ It covers the averages, extremes and sums of the hourly values of a day and of t
   Frost's own word for a verdict is `7`, "Erroneous": "very uncertain" (`5`) says how sure the control was, not that
   the value failed, where Météo-France's "douteuse" and CHMI's "Suspect" say the control doubted the value itself.
 
-- **CHMI 3 to 5**: an estimate, a value nobody checked and a missing value.
+- **CHMI 3 to 5**: an estimate, a missing value and an unknown quality.
 
 - **DMI `qcStatus`**: `manual` and `none` say whether a climatologist controlled the value.
 

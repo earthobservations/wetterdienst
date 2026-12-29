@@ -164,7 +164,7 @@ sentinel number), where the reader maps it itself. A check in `soft` mode keeps 
 
 | situation | rule | providers |
 | --- | --- | --- |
-| a missing-value sentinel (`-999`, `-9999`, `-99.0`, `-99.9`, `9999`, `99.9`, `-None`, `---`, `-`, `NA`, `NaN`) | null, `raw:<sentinel>` | DWD observation and derived, DWD mosmix, dmo, POI and swsmos, FMI, HungaroMet, IPMA, KNMI, Met Office, NOAA GHCN hourly |
+| a missing-value sentinel (`-999`, `-9999`, `-99.0`, `-99.9`, `-None`, `---`, `-`, `NA`, `NaN`) | null, `raw:<sentinel>` | DWD observation and derived, DWD mosmix, dmo, POI and swsmos, FMI, HungaroMet, IPMA, KNMI, Met Office, NOAA GHCN hourly |
 | a code in a column of snow depths (`-3`, `-2`, `-1`) | null, `raw:<code>`, never a depth of -3 cm | HungaroMet `daily/rain` |
 | the 198.15 K (-75.00 °C) a stopped sensor writes, exactly (GH-3681) | null, `raw:198.15` (kelvin, as DWD writes it) | DWD road (air and road surface temperature, seen in station group KM) |
 | a value that is missing, written as an entry without `value` and with the flag `M` | null, with the flag as the source writes it (`M,qa:P`); no sentinel is written | NRCS SNOTEL |
