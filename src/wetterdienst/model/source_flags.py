@@ -274,8 +274,8 @@ _MF_CODE = (
 )
 
 #: by network, the flags whose codes the check ``source`` reads. Every code is the provider's own, cited with the
-#: wording of its documentation; the pages of the providers and ``docs/data/plausibility.md`` give them again, and
-#: ``tests/model/test_source_flags.py`` holds the three to one another.
+#: wording of its documentation; the pages of the providers and ``docs/data/plausibility/judging.md`` give them again,
+#: and ``tests/model/test_source_flags.py`` holds the three to one another.
 SOURCE_FLAGS: dict[str, tuple[SourceFlags, ...]] = {
     # GHCN-Daily: the quality flag of a value (`QFLAG`) is blank for a value that failed no check, and any letter says
     # the value failed one; the daily CSV returns the value with the flag
