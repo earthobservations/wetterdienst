@@ -51,10 +51,12 @@ answer, a map whose values are untyped now, and, of either, a named member added
 the map (of the pattern its name matches, where the map has `patternProperties`; a default aside). The reverse, fixed
 members that are a map now, is told by the members that are gone. An object that said nothing of the values under its
 keys is no map: of a request it may not be closed (`additionalProperties: false`), and an answer of it that has fixed
-members now is none.
+members now is none. Once its values are held to something they are compared as those of a typed map are (an answer's
+`true` is not): a request is told of an enum or a required member, a request and an answer of a format.
 
 A `format` is part of the type of a member (GH-4892): `date-time` makes a generated client read a string as a date, so
-one that is added, changed or taken away is a finding, of a request and of a response.
+one that is added, changed or taken away is a finding, of a request and of a response. The one exception: a request map
+whose values take anything now is not told of the format they lost.
 
 Not compared: titles, descriptions and examples, which describe more than they promise, the defaults and bounds of an
 answer, and what an answer means. A change of meaning is in the changelog, and the contract tests of the
@@ -520,8 +522,8 @@ def _map(
 ) -> list[str]:
     """Compare what stands under any key of an object, of a map: one with a schema for `additionalProperties`.
 
-    `true`, `{}`, a schema of annotations alone and no `additionalProperties` at all say nothing of a
-    value, so such an object is no map (GH-4916).
+    `true`, `{}`, a schema of annotations alone and no `additionalProperties` at all say nothing of a value, so such an
+    object is no map: it may become one of fixed members. What its values are held to now is still compared (GH-4916).
     """
     values, new_values = old_node.get("additionalProperties"), new_node.get("additionalProperties")
     new_type = _type_of(new_node)
@@ -529,20 +531,19 @@ def _map(
     if new_type is not None and "object" not in _as_set(new_type):
         return []
     if not _says_something(old, values):
-        if not asked or values is False:
-            return []
         # a request that took any key and takes none now
-        if new_values is False:
+        if asked and values is not False and new_values is False:
             return [f"{where}: is no longer an object of any key"]
-        if values is None or not _says_something(new, new_values):
+        # a request's `true` took what `{}` takes; an answer's is left alone, as it was before GH-4916
+        before = {} if values is True and asked else values
+        if not isinstance(before, dict) or not _says_something(new, new_values):
             return []
-        # a request that took any value under its keys and holds it to something now
-        told = _schema(old, new, f"{where}{{}}", {} if values is True else values, new_values, asked=asked, seen=seen)
-        return [finding for finding in told if not finding.startswith(f"{where}{{}}: default changed from ")]
+        # values that were held to nothing and are held to something now
+        return _values(old, new, f"{where}{{}}", before, new_values, asked=asked, seen=seen)
     new_properties = new_node.get("properties", {})
     found = []
     if _says_something(new, new_values):
-        found += _schema(old, new, f"{where}{{}}", values, new_values, asked=asked, seen=seen)
+        found += _values(old, new, f"{where}{{}}", values, new_values, asked=asked, seen=seen)
     elif new_values is False or (new_properties and new_values is None):
         return [f"{where}: is no longer an object of any key"]
     elif not asked:
@@ -567,12 +568,28 @@ def _named_keys(
     # a key that has a member of its own now: whoever reads or sends the map meets it as one of the values
     for name in sorted(new_properties.keys() - old_properties.keys()):
         value = next((schema for pattern, schema in patterns.items() if re.search(pattern, name)), values)
-        # the references are left to `_schema`, whose guard ends the comparison of a recursive schema
-        told = _schema(old, new, where, value, new_properties[name], asked=asked, seen=seen)
-        # the default of a member says what stands for it where it is left out, not what a value of it may be
-        if any(not finding.startswith(f"{where}: default changed from ") for finding in told):
+        if _values(old, new, where, value, new_properties[name], asked=asked, seen=seen):
             found.append(f"{where}: member {name} is no value of the map it was added to")
     return found
+
+
+def _values(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Compare what stands under a key of a map, before and after, their defaults aside.
+
+    A default says what stands for a member that is left out, not what a value of it may be. The references are left to
+    `_schema`, whose guard ends the comparison of a recursive schema.
+    """
+    old_node, new_node = ({k: v for k, v in node.items() if k != "default"} for node in (old_node, new_node))
+    return _schema(old, new, where, old_node, new_node, asked=asked, seen=seen)
 
 
 # the keywords of a schema that hold a value to nothing, beside those of an `x-` name

@@ -1292,3 +1292,23 @@ def test_a_request_map_of_any_value_that_is_held_to_something_is_a_finding(anyth
     of_one = {"type": "object", "additionalProperties": {"type": "string", "enum": ["a"]}}
 
     assert _map_change(untyped, of_one) == ([], [f'{_ASKED}{{}}: now takes only the enum members "a"'])
+
+
+def test_a_format_of_values_that_were_of_any_type_is_a_finding_of_an_answer_and_a_request() -> None:
+    """`dict[str, JsonValue]` that is `dict[str, datetime]`: a generated client reads a date where it read a string."""
+    untyped = {"type": "object", "additionalProperties": {}}
+    dates = {"type": "object", "additionalProperties": {"type": "string", "format": "date-time"}}
+
+    assert _map_change(untyped, dates) == (
+        [f"{_ANSWER}{{}}: format changed from none to date-time"],
+        [f"{_ASKED}{{}}: format changed from none to date-time"],
+    )
+
+
+def test_a_default_beside_a_union_is_not_held_against_a_value() -> None:
+    """A named member with a default beside `str | null` values, and values that lose a default, are no findings."""
+    values = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+    of_strings = {"type": "object", "additionalProperties": values}
+
+    assert _map_change(of_strings, _with_member(of_strings, "a", {"default": 5})) == ([], [])
+    assert _map_change({"type": "object", "additionalProperties": {"default": "b"}}, of_strings)[1] == []
