@@ -19,7 +19,6 @@ import datetime as dt
 import json
 import logging
 import re
-import time
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 from zoneinfo import ZoneInfo
 
@@ -43,7 +42,12 @@ from wetterdienst.provider.dwd.storm_cells.place import check_place, is_for_box,
 from wetterdienst.settings import Settings
 from wetterdienst.util.datetime import format_timestamp, refuse_span_with_offset
 from wetterdienst.util.json_util import dumps_json, json_indent
-from wetterdienst.util.network import download_file, dropping_unreadable_downloads, list_remote_directory_fsspec
+from wetterdienst.util.network import (
+    download_file,
+    drop_cached_file,
+    dropping_unreadable_downloads,
+    list_remote_directory_fsspec,
+)
 from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, record_response_warning, warn_response
 from wetterdienst.util.url import ConnectionString, redact_password
 
@@ -558,7 +562,7 @@ class DwdStormCellsRequest:
         url, file_time = self._resolve_scan()
         self._warn_if_stale(file_time)
         log.info(f"acquiring storm cells from {url}")
-        # a scan that does not parse, again after it was fetched anew, is dropped from the cache (GH-4957)
+        # a scan that does not parse is dropped from the cache, once in the cooldown (GH-4957, GH-5248)
         with dropping_unreadable_downloads():
             scan = self._read(url)
         cells = self._keep(scan.cells)
@@ -568,8 +572,8 @@ class DwdStormCellsRequest:
             data_updated_at=scan.created_at,
         )
 
-    def _download(self, url: str, *, refetch: bool = False) -> tuple[bytes, bool]:
-        """Download a scan file, a copy held in the cache as it is, or fetched again if `refetch`.
+    def _download(self, url: str) -> tuple[bytes, bool]:
+        """Download a scan file, a copy held in the cache as it is, and say whether it was one.
 
         A file named for a time never changes once it is written, so it is kept for 12 hours.
         """
@@ -580,7 +584,6 @@ class DwdStormCellsRequest:
             client_kwargs=self.settings.fsspec_client_kwargs,
             cache_disable=self.settings.cache_disable,
             use_certifi=self.settings.use_certifi,
-            refetch_before=time.time() if refetch else None,
         )
         # A download failure (a 404 from a file that rolled off the window between the listing and this download, a
         # timeout, a 429) is raised as the error it is: a `DownloadError` naming the file, a `ProviderRateLimitError`,
@@ -595,8 +598,8 @@ class DwdStormCellsRequest:
         """Download and parse a scan file.
 
         A file that does not parse is a `MetaFileFormatError`: DWD's, not the request's. A copy from the cache that
-        does not parse (one read while DWD was still writing it) is fetched once more before it is: the cache would
-        keep it for 12 hours.
+        does not parse (one read while DWD was still writing it) is dropped and read once more before it is: the cache
+        would keep it for 12 hours.
         """
         body, from_cache = self._download(url)
         try:
@@ -604,7 +607,17 @@ class DwdStormCellsRequest:
         except MetaFileFormatError:
             if not from_cache:
                 raise
-        body, _ = self._download(url, refetch=True)
+            drop_cached_file(
+                url,
+                self.settings.cache_dir,
+                CacheExpiry.TWELVE_HOURS,
+                self.settings.fsspec_client_kwargs,
+                cache_disable=self.settings.cache_disable,
+                use_certifi=self.settings.use_certifi,
+            )
+        # through the cache, which asks DWD only where no copy is held: the drop is made once in the cooldown, so a
+        # file that stays broken is not downloaded by every request (GH-5248)
+        body, _ = self._download(url)
         return self._parse(body, url)
 
     @staticmethod

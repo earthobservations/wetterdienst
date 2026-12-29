@@ -315,12 +315,18 @@ def _raise_if_unanswered(payload: bytes | Exception) -> None:
         raise _key_rejected()
 
 
-def _drop_cached_body(file: File, settings: Settings, ttl: CacheExpiry, client_kwargs: dict) -> None:
+def _drop_cached_body(
+    file: File, settings: Settings, ttl: CacheExpiry, client_kwargs: dict, *, cooldown: bool = False
+) -> None:
     """Drop what `download_file` cached for a download whose body is no good, so that the next request asks again.
 
     AEMET reports most of its errors in the body of an HTTP 200 (`estado` 429 for the rate limit, 500
     for its own faults), which `download_file` caches for the whole `ttl` like an answer. A failure
     that arrived as an HTTP error was never cached. Used for the envelope and for the "datos" body.
+
+    AEMET's own report of a failure is dropped at once, as the failed status it stands for would not be kept at all: a
+    refused key is asked once more (GH-3022), and a lifted rate limit is seen by the next request. A body that is
+    merely no good is dropped once in the cooldown (`cooldown=True`, GH-5248).
     """
     if isinstance(file.content, Exception):
         return
@@ -331,6 +337,7 @@ def _drop_cached_body(file: File, settings: Settings, ttl: CacheExpiry, client_k
         client_kwargs,
         cache_disable=settings.cache_disable,
         use_certifi=settings.use_certifi,
+        cooldown=cooldown,
     )
 
 
@@ -346,10 +353,12 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
     the key is asked once more before it is returned, AEMET answering a 401 to a key that it accepts on
     the next request (GH-3022).
 
-    Nothing that failed stays in the cache (see `_drop_cached_body`): not an envelope that is a
-    failure, not a "datos" body that is no JSON array, and not the envelope of a "datos" link that
-    could not be fetched. The link is pre-signed and may expire, and every request within the `ttl`
-    would be handed the same one (12 hours for the station list) by the cached envelope.
+    What failed is dropped from the cache (see `_drop_cached_body`): an envelope that reports a failure, and the
+    envelope of a "datos" link that could not be fetched, every time. The link is pre-signed and may expire, and every
+    request within the `ttl` would be handed the same one (12 hours for the station list) by the cached envelope. A
+    body that is merely no good (a page that is no envelope, an envelope without a link, a "datos" body that is no JSON
+    array, with its envelope) is dropped once in the cooldown (GH-5248), but a "datos" body in which AEMET reports a
+    failure (an `estado` other than 200) every time.
     """
     client_kwargs = _client_kwargs(settings)
     file = _download_with_rate_limit_retry(url, settings, ttl, client_kwargs=client_kwargs)
@@ -366,16 +375,21 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         file = _download_with_rate_limit_retry(url, settings, ttl, client_kwargs=client_kwargs)
         envelope = _read_envelope(file)
     if isinstance(envelope, Exception):
-        _drop_cached_body(file, settings, ttl, client_kwargs)
+        # a page that is no envelope, or an object with no `estado` (a proxy's), is no report of AEMET's that the next
+        # request could find taken back
+        no_report = isinstance(envelope, _AemetBodyError) or (
+            isinstance(envelope, _AemetEnvelopeError) and envelope.status is None
+        )
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=no_report)
         return _as_outage(envelope, file.url, file.status)
     if not isinstance(envelope.get("datos"), str):
-        _drop_cached_body(file, settings, ttl, client_kwargs)
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
         return _AemetBodyError("AEMET answered with an envelope without a link to the data")
     try:
         # the link is the envelope's to name, and is fetched only on AEMET's own host (GH-3339)
         datos_url = fetchable_link(envelope["datos"], _BASE_URL)
     except DownloadError as refused:
-        _drop_cached_body(file, settings, ttl, client_kwargs)
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
         return refused
     datos_file = _download_with_rate_limit_retry(datos_url, settings, ttl)
     if isinstance(datos_file.content, Exception):
@@ -388,10 +402,11 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         return _as_outage(datos_file.content, datos_file.url, datos_file.status)
     payload = datos_file.content.read()
     if not _is_json_array(payload):
-        # a maintenance page or an error object answered with a 200: neither the body nor the link
-        # that led to it is asked again from the cache
-        _drop_cached_body(datos_file, settings, ttl, settings.fsspec_client_kwargs)
-        _drop_cached_body(file, settings, ttl, client_kwargs)
+        # a maintenance page or another body that is no array, answered with a 200: the body and the link that led to it
+        # are both dropped, once in the cooldown; where it is AEMET's report of a failure (an `estado`), every time
+        no_report = not _is_estado_report(payload)
+        _drop_cached_body(datos_file, settings, ttl, settings.fsspec_client_kwargs, cooldown=no_report)
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=no_report)
         return _AemetBodyError("AEMET answered with something other than a JSON array as the data")
     return payload
 
@@ -405,6 +420,15 @@ def _is_json_array(payload: bytes) -> bool:
         return isinstance(json.loads(payload.decode("latin-1")), list)
     except ValueError:
         return False
+
+
+def _is_estado_report(payload: bytes) -> bool:
+    """Tell whether a body is an object in which AEMET reports a failure of its own (an `estado` other than 200)."""
+    try:
+        body = json.loads(payload.decode("latin-1"))
+    except ValueError:
+        return False
+    return isinstance(body, dict) and body.get("estado") not in (None, 200)
 
 
 def _probe_aemet_credentials(settings: Settings) -> bool | None:
