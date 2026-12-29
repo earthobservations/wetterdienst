@@ -45,8 +45,7 @@ function flat(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-/** The blocks of a page in order, those of the parts it lays out (`::div`) and its folds (`<details>`)
- *  among them: a heading in one starts a section like any other */
+/** The blocks of a page in order, those of its `::div`s and `<details>` folds among them: a heading there starts a section too */
 function blocks(nodes: readonly Node[]): Node[] {
   return nodes.flatMap(node => node.type === 'element' && (node.tag === 'div' || node.tag === 'details') ? blocks(node.children ?? []) : [node])
 }
