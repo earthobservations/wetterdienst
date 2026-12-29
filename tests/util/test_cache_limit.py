@@ -2037,3 +2037,63 @@ def test_an_old_lock_does_not_shorten_the_wait_of_another_expiry_where_a_store_h
     FileDirCache(43200.0, use_listings_cache=True, listings_cache_location=root)
 
     assert opened == [{}]
+
+
+def test_a_copy_that_is_being_replaced_is_kept_however_long_the_new_one_takes(tmp_path: Path) -> None:
+    """A pass during a slow fetch leaves the old copy, which is served where the fetch then breaks (GH-4973)."""
+    asked = threading.Semaphore(0)
+    send = threading.Semaphore(0)
+    requests = []
+
+    class Slow(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            requests.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            if len(requests) == 1:
+                self.wfile.write(b"a" * 1000)
+                return
+            # one piece for each time the test asks for one, and the connection closed after the second
+            for _ in range(2):
+                asked.release()
+                send.acquire(timeout=20)
+                self.wfile.write(b"b" * 10)
+                self.wfile.flush()
+            self.close_connection = True
+
+        def log_message(self, *_args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/file"
+    try:
+        download_file(url, tmp_path, TTL, attempts=1)
+        storage = _storage(tmp_path)
+        blob = _blob_of(storage, url)
+        files = []
+        fetch = threading.Thread(
+            target=lambda: files.append(download_file(url, tmp_path, TTL, attempts=1, refetch_before=time.time() + 60)),
+            daemon=True,
+        )
+        fetch.start()
+        assert asked.acquire(timeout=20)
+        # as long ago as a fetch that has gone on for an hour
+        _age(blob, HOUR)
+        sidecar = network._sidecar_of(blob)  # noqa: SLF001
+        send.release()
+        assert asked.acquire(timeout=20)
+        deadline = time.monotonic() + 10
+        while time.time() - sidecar.stat().st_mtime > 60 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        _evict(tmp_path, 1)
+        send.release()
+        fetch.join(30)
+        assert not fetch.is_alive()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert isinstance(files[0].content, Exception)
+    assert blob.read_bytes() == b"a" * 1000
+    assert url in _rows(storage)
