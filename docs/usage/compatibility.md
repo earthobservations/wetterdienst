@@ -22,8 +22,8 @@ of their own:
 | the `metadata` block | `schema_version` of the block | a member it had changes its type or is gone, so that a stored answer can be told from one in a later shape; a new member does not move it |
 | the web app | `app/package.json`, its own [changelog](https://github.com/earthobservations/wetterdienst/blob/main/CHANGELOG_APP.md) | its own releases, see [The web app and the image](#the-web-app-and-the-image) |
 
-By semantic versioning a break of a frozen surface is a major version, an addition a minor, a fix a patch. Some breaks
-are made in a minor, see [Which release a break takes](#which-release-a-break-takes).
+From 1.0.0, by semantic versioning, a break of a frozen surface is a major version, an addition a minor, a fix a patch.
+Some breaks are made in a minor, see [Which release a break takes](#which-release-a-break-takes).
 
 ## What each surface promises
 
@@ -97,10 +97,9 @@ Nothing detects a changed value, so a reviewer has to catch a correction that is
 
 ### Which release a break takes
 
-From 1.0.0 a break of a frozen surface takes a **major** release, announced as **Breaking**, with three exceptions that
+From 1.0.0 a break of a frozen surface takes a **major** release, announced as **Breaking**, with four exceptions that
 are made in a minor release, each with a **Breaking** entry.
-
-They are a correction of data, a source that has ended, a source that restructures and a raised floor of Python.
+The four are a correction of data, a source that has ended, a source that restructures and a raised floor of Python.
 
 <details>
 <summary>The exceptions in full</summary>
@@ -300,7 +299,7 @@ same request gives the same output, and the options are the parameters of the RE
 | Frozen | Not frozen |
 | --- | --- |
 | commands, options, choices and defaults | the prose of `--help` and its examples |
-| the output: JSON, GeoJSON, NDJSON, CSV | the sentences on stderr |
+| the output: JSON, GeoJSON, NDJSON, CSV | which warnings go to stderr, and their wording |
 | the exit codes `0`, `1` and `2` | the layout of the help and of the progress bar |
 | `-q`, `NO_COLOR` and the `WD_*` variables | shell completion |
 
@@ -805,7 +804,7 @@ in 0.173.0, earlier than announced.
 is "No such command".
 
 <details>
-<summary>Removed before, and what is not yet held</summary>
+<summary>Names never reused, the one exception, and what is not yet held</summary>
 
 The name `stripes values` is **never reused** for other output, and since the climate stripes left the backend (in
 0.195.0, GH-4258: the web app draws them itself) the same holds for the whole `stripes` group of the command line, the

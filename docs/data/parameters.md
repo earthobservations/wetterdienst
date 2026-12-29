@@ -175,7 +175,7 @@ to either after that. The definitions above are the ones of the code, rendered a
 
 #### Wind
 
-Wind parameters that got a statistic or a window in their name.
+The renamed wind names.
 
 <details>
 <summary>Old and new names</summary>
@@ -267,7 +267,7 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 
 #### Humidity, pressure, cloud cover and visibility
 
-The same for humidity, pressure, cloud cover and visibility.
+The renamed names of humidity, pressure, cloud cover and visibility.
 
 <details>
 <summary>Old and new names</summary>
@@ -375,7 +375,7 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 
 #### Irradiance, soil moisture, snow depth, precipitation intensity and Beaufort
 
-The same for these five quantities.
+The renamed names of irradiance, soil moisture, snow depth, precipitation intensity and Beaufort.
 
 <details>
 <summary>Old and new names</summary>
@@ -594,12 +594,11 @@ air temperature are unchanged, and the request for the old name is refused with 
 
 #### DWD SWSMOS and DWD derived: names that did not say what the source's number is
 
-Nine names of two networks (DWD SWSMOS, DWD derived) were changed before 1.0 (0.166.0, GH-3263).
+Nine names of two networks (DWD SWSMOS, DWD derived) were changed before 1.0 (0.166.0, GH-3263). Values and units are
+unchanged, and a request for an old name is refused with the new one named.
 
 <details>
 <summary>Old and new names, and why</summary>
-
-Values and units are unchanged, and a request for an old name is refused with the new one named.
 
 - DWD's SWSMOS sheet (`swis_swsmos_beschreibung.pdf`) says "Lufttemperatur" and "Taupunkttemperatur" and states no
   height, so `_2m` was an assumption (MOSMIX's `TTT` is 2 m; SWSMOS's `TL` is not said to be). The 0.139.0 names

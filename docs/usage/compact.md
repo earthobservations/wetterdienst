@@ -1,7 +1,7 @@
 # Compact format
 
-The compact format is an answer as text: a header and tables. It holds what the JSON holds in fewer characters, for long
-series a tenth or less, for an assistant or a script that pays for every character.
+The compact format is an answer as text: a header and tables. It carries the data, units, flags, licence and warnings of
+the JSON in far fewer characters, for an assistant or a script that pays for every character.
 
 | To find | Go to |
 | --- | --- |
@@ -14,7 +14,7 @@ series a tenth or less, for an assistant or a script that pays for every charact
 | --- | --- |
 | REST API | `format=compact` |
 | Command line | `--format=compact` |
-| Python | `to_compact()` of a result |
+| Python | `to_compact()` of a result; `coverage`, `glossary` and `issues` have a function of their own |
 | MCP | nothing, it is the default; `format=json` gives the JSON |
 
 <details>
@@ -124,13 +124,8 @@ column, which is the unit's symbol (`°C`); the unit's name (`degree_celsius`, w
 `unit_targets` takes) is the `unit` column of the `parameters` table of `with_metadata`, with the `unit_symbol` beside
 it, and of `glossary`.
 
-<details>
-<summary>How to read it</summary>
-
 A blank line ends a block; the last line says how many readings the answer holds, so that a reader that stopped early
 knows it.
-
-</details>
 
 ## The grammar
 
@@ -1037,7 +1032,7 @@ asked as a table of their own.
 </details>
 
 <details>
-<summary>An example, and its header</summary>
+<summary>An example, its columns and its header</summary>
 
 ```text
 # wetterdienst-compact/1 station_ids
@@ -1366,7 +1361,7 @@ one table.
 </details>
 
 <details>
-<summary>An example</summary>
+<summary>An example, and the table</summary>
 
 ```text
 # wetterdienst-compact/1 kostra
@@ -2101,6 +2096,12 @@ and a warning that names `stations` its message does not say has them after the 
 The rest is in the text. The JSON does not say which product the runs are of (`dataset` and `lead_time` of the request
 are not in its block), nor does the text.
 
+`tests/test_compact_issues.py` and `tests/ui/test_compact_issues.py` read the text back with a reader that shares no
+code with the writer and get the JSON field by field (every run, the station, the provider line, the counts, the terms,
+the warnings); random answers with hostile text in every free field (a station id, a provider's name, a licence, a
+credit line, the processing note, a message) come back as they went in, and the route, the command line and
+`get_issues_compact` write the same bytes, the warnings of the call included.
+
 </details>
 
 <details>
@@ -2114,12 +2115,6 @@ are 1,000).
 A test holds 1,000 runs under the budget in both formats; that guards the size of a run and of the header (a longer
 header, a longer stamp), **not** the length of DWD's listing, which no test knows: a listing that grows past the budget
 makes the cut a decision (after whole runs, as the rows of `values` are).
-
-`tests/test_compact_issues.py` and `tests/ui/test_compact_issues.py` read the text back with a reader that shares no
-code with the writer and get the JSON field by field (every run, the station, the provider line, the counts, the terms,
-the warnings); random answers with hostile text in every free field (a station id, a provider's name, a licence, a
-credit line, the processing note, a message) come back as they went in, and the route, the command line and
-`get_issues_compact` write the same bytes, the warnings of the call included.
 
 </details>
 
