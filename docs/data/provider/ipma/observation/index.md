@@ -22,7 +22,7 @@ request = IpmaObservationRequest(
     ],
 )
 stations = request.filter_by_rank(latlon=(38.72, -9.14), rank=3)
-print(stations.df)
+print(stations.df.head(3))
 ```
 
 **Command line**

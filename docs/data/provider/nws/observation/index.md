@@ -22,7 +22,7 @@ request = NwsObservationRequest(
     ],
 )
 stations = request.filter_by_rank(latlon=(40.78, -73.97), rank=3)
-print(stations.df)
+print(stations.df.head(3))
 ```
 
 **Command line**
@@ -71,7 +71,7 @@ The [MCP](../../../../usage/mcp.md) tool `stations`:
 - **Only the last week:** an older window returns nothing, not an error.
 - **One report an hour** is chosen from the many ([how](#one-report-an-hour)).
 - **Station list:** it names more stations than have data.
-- **Ids** are ICAO codes, such as `KNYC`.
+- **Ids** are the METAR station ids of MADIS, mostly ICAO codes, such as `KNYC`.
 
 ## Datasets
 
@@ -180,8 +180,7 @@ there; `min_coverage` counts by the truncated hour, and a day of KDEN with its o
 of 25 hours, below its default threshold of 0.95. A missing or late METAR shows as a SPECI or a
 5-minute row in its place. Which report an hour keeps does not depend on the window of a request: the
 endpoint is asked for half an hour more on either side, and what lies outside the window is cut
-after the choice, so the edge of a window holds what a longer window holds there, within the
-500-observation cap below.
+after the choice, so the edge of a window holds what a longer window holds there.
 
 ##### Gaps of the kept observation
 
@@ -253,9 +252,8 @@ How to read the values of the kept report:
   (sec. 3.1), and the visibility its running 10-minute harmonic mean of the 1-minute values (sec.
   4.2.3), reported in statute miles and capped at 10 SM (GH-3136).
 
-The endpoint answers at most 500 observations per request, about 40 hours, and the provider does
-not read the next page, so a longer window returns the latest 40 hours only, the oldest of them
-decided on a partial hour (GH-2994).
+The endpoint answers at most 500 observations per request, about 40 hours. The provider follows
+the pages that the answer names until the window is read (GH-2994).
 
 #### The source's own verdict (`source`)
 

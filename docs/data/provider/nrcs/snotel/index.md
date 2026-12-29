@@ -72,7 +72,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 - **Values are revised:** raw, then provisional, then approved.
 - **Units** come back metric; the source writes inches and Fahrenheit.
 
-## Datasets
+## Datasets at a glance
 
 ```{provider-matrix} nrcs/snotel
 ```

@@ -22,7 +22,7 @@ request = DwdRoadRequest(
     ],
 )
 stations = request.filter_by_rank(latlon=(51.05, 13.74), rank=3)
-print(stations.df)
+print(stations.df.head(3))
 ```
 
 **Command line**

@@ -117,12 +117,12 @@ The NRCS states its terms in two places. Its entry for SNOTEL in the catalogue o
 [report generator](https://wcc.sc.egov.usda.gov/reportGenerator/) of the NWCC, and the head of every file it writes, adds a
 condition:
 
-<details>
-<summary>The terms in detail</summary>
-
 > The data you have obtained from this automated Natural Resources Conservation Service database are subject to revision
 > regardless of indicated Quality Assurance level. Data are released on condition that neither the NRCS nor the United
 > States Government may be held liable for any damages resulting from its use.
+
+<details>
+<summary>The terms in detail</summary>
 
 So the response metadata of the REST API has `license.spdx_id: null` with that licence and credits the NRCS and its
 National Water and Climate Center. The NRCS states no limit on the number of requests; the API refuses a station list

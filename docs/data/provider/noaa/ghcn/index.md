@@ -69,7 +69,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 - **Station ids** are GHCN's 11 characters, such as `USW00094728`.
 - **Hourly** returns one reading per full hour ([more](#one-reading-an-hour)).
-- **Elevation 0.0** means that GHCN knows none ([more](#elevation-0-0-is-no-elevation)).
+- **Elevation 0.0** is often written for an unknown height, and is read as unknown ([more](#elevation-0-0-is-no-elevation)).
 - **Quality:** `quality_flags` holds NCEI's verdict ([more](#the-sources-own-verdict-source)).
 
 ## Datasets
