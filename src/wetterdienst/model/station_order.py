@@ -112,20 +112,26 @@ def describe_other_matches(
     spans: dict[str, str] = {}
     if {"resolution", "start_timestamp", "end_timestamp"} <= set(df.columns):
         rows = df.filter(pl.col("station_id").is_in(shown)).select(
-            "station_id", "resolution", "start_timestamp", counted_end(now, local_date_ends)
+            "station_id",
+            "start_timestamp",
+            "end_timestamp",
+            # only to tell whether the station reports: a local date end is counted into the next day of UTC, which
+            # may be the next year
+            counted_end(now, local_date_ends).alias("counted_end"),
         )
         for (station_id,), own in rows.group_by("station_id"):
             first = cast("dt.datetime | None", own.get_column("start_timestamp").min())
             ends = own.get_column("end_timestamp")
             last = cast("dt.datetime | None", ends.max())
+            counted = cast("dt.datetime | None", own.get_column("counted_end").max())
             if first is None and last is None:
                 continue
             since = f"{first:%Y}" if first is not None else "?"
-            if ends.null_count() or last is None:
+            if ends.null_count() or last is None or counted is None:
                 # no end given, which does not say the station reports
                 spans[station_id] = f" (from {since})"
             else:
-                spans[station_id] = f" ({since}-{'now' if last >= now else f'{last:%Y}'})"
+                spans[station_id] = f" ({since}-{'now' if counted >= now else f'{last:%Y}'})"
     names = ", ".join(f"{station_id}{spans.get(station_id, '')}" for station_id in shown)
     count = len(station_ids)
     if count > len(shown):

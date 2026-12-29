@@ -195,3 +195,11 @@ def test_the_other_matches_are_named_once_in_an_answer(monkeypatch: pytest.Monke
     messages = [warning["message"] for warning in request.filter_by_name("A").values().all().warnings]
     assert len(messages) == 2
     assert sum("the name as well" in message for message in messages) == 1
+
+
+def test_a_local_date_end_keeps_the_year_the_list_states() -> None:
+    """The last day of a station west of Greenwich ends in UTC's next day, and here in its next year."""
+    end = dt.datetime(1988, 12, 31, 5, tzinfo=_UTC)
+    df = _list([("1", "A", _day(1976), end)]).with_columns(pl.lit("hourly").alias("resolution"))
+    local_date_ends = frozenset({f"1@{int(end.timestamp() * 1_000_000)}"})
+    assert "1 (1976-1988)." in describe_other_matches(df, ("1",), local_date_ends=local_date_ends)
