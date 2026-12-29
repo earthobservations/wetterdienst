@@ -366,6 +366,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libhdf5-dev pkg-config
 
+      # tests/test_docs_javascript.py runs the JavaScript samples of the documentation in node (GH-4872)
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
       - name: Install project
         run: uv sync
 
@@ -387,5 +394,7 @@ jobs:
       - name: Run the offline selection
         env:
           UV_NO_SYNC: ${{ matrix.polars && '1' || '0' }}
+          # a job that sets node up does not skip the tests that need it
+          WETTERDIENST_TESTS_REQUIRE_NODE: "1"
         run: |
           uv run poe "test:offline"
