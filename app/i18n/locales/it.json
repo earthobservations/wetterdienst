@@ -672,8 +672,8 @@
       "none": "Nessuna rete ha questo parametro.",
       "count": "{count} rete | {count} reti",
       "worldwide": "In tutto il mondo",
-      "openAt": "Apri nell'Explorer:",
-      "open": "Apri nell'Explorer {parameter}, {resolution}, di {network}",
+      "openAt": "Apri nell'Esploratore:",
+      "open": "Apri nell'Esploratore {parameter}, {resolution}, di {network}",
       "showAll": "Mostra tutte le {count}"
     }
   },
@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "La rete configurata «{network}» non è disponibile per questo fornitore.",
     "backendUnreachable": "Impossibile raggiungere il backend, quindi non è possibile elencare i fornitori.",
     "networkDataFailed": "Non è stato possibile caricare i dati di questa rete.",
-    "datasetsWith": "{parameter} è in più set di dati: {datasets}. Scegline uno."
+    "datasetsWith": "{parameter} è in più set di dati: {datasets}. Scegline uno.",
+    "datasetsWithMore": "{parameter} è in più set di dati: {datasets} e altri {count}. Scegline uno."
   },
   "stationSelection": {
     "loading": "Caricamento delle stazioni …",

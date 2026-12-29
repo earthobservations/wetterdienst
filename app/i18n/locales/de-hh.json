@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "Dat instellte Nettwark „{network}“ is för disse Anbeder nich verfögbar.",
     "backendUnreachable": "Dat Backend weer nich to recken, dorüm laat sik de Anbeder nich wiesen.",
     "networkDataFailed": "De Daten vun dit Nettwark kunnen nich laadt warrn.",
-    "datasetsWith": "{parameter} steckt in mehr Datensätz: {datasets}. Söök een ut."
+    "datasetsWith": "{parameter} steckt in mehr Datensätz: {datasets}. Söök een ut.",
+    "datasetsWithMore": "{parameter} steckt in mehr Datensätz: {datasets} un {count} annere. Söök een ut."
   },
   "stationSelection": {
     "loading": "Stationen warrt laadt …",

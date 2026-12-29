@@ -315,9 +315,13 @@ const datasetHint = computed<string>(() => {
   if (dataset.value || !wanted.value.length)
     return ''
   const holders = datasetsWith(wanted.value)
-  return holders.length > 1
-    ? t('parameterSelection.datasetsWith', { parameter: wanted.value.map(parameterLabel).join(', '), datasets: holders.map(datasetLabel).join(', ') })
-    : ''
+  if (holders.length < 2)
+    return ''
+  const parameter = wanted.value.map(parameterLabel).join(', ')
+  // a plant's phase is in dozens of datasets: the first few are named, the rest counted
+  if (holders.length <= 4)
+    return t('parameterSelection.datasetsWith', { parameter, datasets: holders.map(datasetLabel).join(', ') })
+  return t('parameterSelection.datasetsWithMore', { parameter, datasets: holders.slice(0, 3).map(datasetLabel).join(', '), count: holders.length - 3 })
 })
 
 // Initialize from query params and validate step by step
@@ -499,7 +503,10 @@ watch(dataset, async () => {
   if (isInitializing.value)
     return
   await nextTick()
-  const asked = wanted.value.filter(p => params.value.includes(p))
+  // a link's parameters, whichever run carries them (`longRunOnly`), and only the first time a dataset has them
+  const asked = wanted.value.filter(p => parametersCarriedBy(undefined).includes(p))
+  if (asked.length)
+    wanted.value = []
   parameters.value = asked.length ? asked : [...params.value]
 })
 
@@ -575,6 +582,15 @@ const activeField = computed<'provider' | 'network' | 'resolution' | 'dataset' |
   return null
 })
 
+// Whether DWD DMO's long run alone carries what is selected: a link's parameter of that run is shown with it, not dropped by the short one
+function longRunOnly(): boolean {
+  const entries = providerNetworkCoverage.value?.[resolution.value as Resolution]?.datasets[dataset.value ?? '']?.parameters ?? []
+  return parameters.value.length > 0 && parameters.value.every((name) => {
+    const carriers = entries.find((p: CoverageParameter) => p.name === name)?.lead_times
+    return !!carriers && !carriers.includes('short')
+  })
+}
+
 function emitUpdate() {
   emit('update:modelValue', {
     provider: provider.value,
@@ -582,6 +598,9 @@ function emitUpdate() {
     resolution: resolution.value,
     dataset: dataset.value,
     parameters: parameters.value,
+    // what a link asked for and no dataset is chosen for yet, which the address keeps
+    wanted: dataset.value ? [] : wanted.value,
+    longRunOnly: longRunOnly(),
     dateRequired: dateRequired.value,
     kind: networkKind.value,
   })

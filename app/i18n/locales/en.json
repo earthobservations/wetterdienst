@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "The configured network “{network}” is not available for this provider.",
     "backendUnreachable": "The backend could not be reached, so the providers cannot be listed.",
     "networkDataFailed": "The data of this network could not be loaded.",
-    "datasetsWith": "{parameter} is in several datasets: {datasets}. Choose one."
+    "datasetsWith": "{parameter} is in several datasets: {datasets}. Choose one.",
+    "datasetsWithMore": "{parameter} is in several datasets: {datasets} and {count} more. Choose one."
   },
   "stationSelection": {
     "loading": "Loading stations …",

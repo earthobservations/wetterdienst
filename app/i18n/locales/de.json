@@ -666,11 +666,11 @@
     "clearTopic": "Alle Parameter zeigen",
     "docsLink": "Glossar in der Dokumentation",
     "networks": {
-      "toggle": "Welche Netze haben ihn?",
-      "loading": "Netze werden gesucht …",
-      "failed": "Die Netze konnten nicht geladen werden.",
-      "none": "Kein Netz hat diesen Parameter.",
-      "count": "{count} Netz | {count} Netze",
+      "toggle": "Welche Netzwerke haben ihn?",
+      "loading": "Netzwerke werden gesucht …",
+      "failed": "Die Netzwerke konnten nicht geladen werden.",
+      "none": "Kein Netzwerk hat diesen Parameter.",
+      "count": "{count} Netzwerk | {count} Netzwerke",
       "worldwide": "Weltweit",
       "openAt": "Im Explorer öffnen:",
       "open": "{parameter}, {resolution}, von {network} im Explorer öffnen",
@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "Das konfigurierte Netzwerk „{network}“ ist für diesen Anbieter nicht verfügbar.",
     "backendUnreachable": "Das Backend ist nicht erreichbar, daher lassen sich die Anbieter nicht auflisten.",
     "networkDataFailed": "Die Daten dieses Netzwerks konnten nicht geladen werden.",
-    "datasetsWith": "{parameter} steckt in mehreren Datensätzen: {datasets}. Wähle einen."
+    "datasetsWith": "{parameter} steckt in mehreren Datensätzen: {datasets}. Wähle einen.",
+    "datasetsWithMore": "{parameter} steckt in mehreren Datensätzen: {datasets} und {count} weiteren. Wähle einen."
   },
   "stationSelection": {
     "loading": "Stationen werden geladen …",

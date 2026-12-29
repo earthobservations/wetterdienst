@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "La red configurada «{network}» no está disponible para este proveedor.",
     "backendUnreachable": "No se pudo contactar con el backend, así que no se pueden mostrar los proveedores.",
     "networkDataFailed": "No se pudieron cargar los datos de esta red.",
-    "datasetsWith": "{parameter} está en varios conjuntos de datos: {datasets}. Elige uno."
+    "datasetsWith": "{parameter} está en varios conjuntos de datos: {datasets}. Elige uno.",
+    "datasetsWithMore": "{parameter} está en varios conjuntos de datos: {datasets} y {count} más. Elige uno."
   },
   "stationSelection": {
     "loading": "Cargando estaciones …",

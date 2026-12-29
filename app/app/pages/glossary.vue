@@ -94,11 +94,14 @@ const opened = computed(() => typeof route.query.parameter === 'string' ? route.
 const router = useRouter()
 async function toggleNetworks(name: string, event: Event) {
   const button = event.currentTarget as HTMLElement
-  // without the hash, which the router would scroll back to
+  const top = button.getBoundingClientRect().top
+  // without the hash, which would name another entry than the address opens
   await router.replace({ query: { ...route.query, parameter: opened.value === name ? undefined : name }, hash: '' })
   await nextTick()
-  // the entry closed above this one may have taken it off the screen
-  button.scrollIntoView({ block: 'nearest' })
+  // the router scrolls to the top of a page whose anchor it drops, and an entry closed above moves this one: the button is put
+  // back where it was, after the router has scrolled and before the screen is drawn
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  window.scrollBy({ top: button.getBoundingClientRect().top - top, behavior: 'instant' })
 }
 
 // An entry the search of the header leads to (`/glossary#temperature_dew_point`, GH-3790): once the list is there the page

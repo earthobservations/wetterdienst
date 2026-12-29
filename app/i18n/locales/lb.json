@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "Dat agestallt Netzwierk „{network}“ ass fir dësen Ubidder net disponibel.",
     "backendUnreachable": "De Backend war net erreechbar, dofir kënnen d'Ubidder net ugewise ginn.",
     "networkDataFailed": "D'Date vun dësem Netzwierk konnten net geluede ginn.",
-    "datasetsWith": "{parameter} ass a méi Datesätz: {datasets}. Wiel een aus."
+    "datasetsWith": "{parameter} ass a méi Datesätz: {datasets}. Wiel een aus.",
+    "datasetsWithMore": "{parameter} ass a méi Datesätz: {datasets} an {count} weider. Wiel een aus."
   },
   "stationSelection": {
     "loading": "Statioune gi gelueden …",

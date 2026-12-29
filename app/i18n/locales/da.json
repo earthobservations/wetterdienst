@@ -672,8 +672,8 @@
       "none": "Intet netværk har denne parameter.",
       "count": "{count} netværk | {count} netværk",
       "worldwide": "Hele verden",
-      "openAt": "Åbn i Explorer:",
-      "open": "Åbn {parameter}, {resolution}, fra {network} i Explorer",
+      "openAt": "Åbn i Udforskeren:",
+      "open": "Åbn {parameter}, {resolution}, fra {network} i Udforskeren",
       "showAll": "Vis alle {count}"
     }
   },
@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "Det konfigurerede netværk “{network}” er ikke tilgængeligt for denne udbyder.",
     "backendUnreachable": "Backenden kan ikke nås, så udbyderne kan ikke vises.",
     "networkDataFailed": "Data for dette netværk kunne ikke indlæses.",
-    "datasetsWith": "{parameter} findes i flere datasæt: {datasets}. Vælg ét."
+    "datasetsWith": "{parameter} findes i flere datasæt: {datasets}. Vælg ét.",
+    "datasetsWithMore": "{parameter} findes i flere datasæt: {datasets} og {count} mere. Vælg ét."
   },
   "stationSelection": {
     "loading": "Indlæser stationer …",

@@ -672,8 +672,8 @@
       "none": "Geen enkel netwerk heeft deze parameter.",
       "count": "{count} netwerk | {count} netwerken",
       "worldwide": "Wereldwijd",
-      "openAt": "Openen in de Explorer:",
-      "open": "{parameter}, {resolution}, van {network} openen in de Explorer",
+      "openAt": "Openen in de Verkenner:",
+      "open": "{parameter}, {resolution}, van {network} openen in de Verkenner",
       "showAll": "Alle {count} tonen"
     }
   },
@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "Het geconfigureerde netwerk “{network}” is niet beschikbaar voor deze aanbieder.",
     "backendUnreachable": "De backend is niet bereikbaar, dus kunnen de aanbieders niet worden getoond.",
     "networkDataFailed": "De gegevens van dit netwerk konden niet worden geladen.",
-    "datasetsWith": "{parameter} staat in meerdere datasets: {datasets}. Kies er een."
+    "datasetsWith": "{parameter} staat in meerdere datasets: {datasets}. Kies er een.",
+    "datasetsWithMore": "{parameter} staat in meerdere datasets: {datasets} en nog {count}. Kies er een."
   },
   "stationSelection": {
     "loading": "Stations laden …",

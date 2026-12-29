@@ -98,8 +98,10 @@ function toQuery(
     q.resolution = paramSel.selection.resolution
   if (paramSel.selection.dataset)
     q.dataset = paramSel.selection.dataset
-  if (paramSel.selection.parameters.length)
-    q.parameters = paramSel.selection.parameters.join(',')
+  // those a link asked for, while the dataset they are for is still to be chosen
+  const parameters = paramSel.selection.parameters.length ? paramSel.selection.parameters : paramSel.selection.wanted ?? []
+  if (parameters.length)
+    q.parameters = parameters.join(',')
   q.mode = stationSel.mode
   // The stations, in every mode (GH-4790): the picker is on screen in the station mode only, and a link opened
   // in another mode, or a switch to it, must not lose them. Those still waiting to be restored (the picker has
@@ -480,6 +482,12 @@ watch(
     showRequired.value = false
   },
 )
+
+// after the reset above: a link of parameters that the long run alone carries (the glossary's) is read with that run
+watch(() => parameterSelectionState.value.selection.longRunOnly, (long) => {
+  if (long)
+    leadTime.value = 'long'
+})
 
 // Update URL when parameter, station selection, or data settings change
 watch(

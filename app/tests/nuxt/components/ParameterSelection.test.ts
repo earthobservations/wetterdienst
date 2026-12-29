@@ -340,17 +340,21 @@ describe('parameterSelection Component', () => {
 
 // A link of the glossary names a parameter and no dataset (GH-4875)
 describe('parameterSelection with a parameter and no dataset', () => {
-  const parameter = (name: string) => ({ name, name_original: name, unit_type: 'temperature', unit: 'degree_celsius', description: '' })
+  let leadTimes: Record<string, string[]> = {}
+  const parameter = (name: string) => ({ name, name_original: name, unit_type: 'temperature', unit: 'degree_celsius', description: '', ...(leadTimes[name] && { lead_times: leadTimes[name] }) })
   const coverage = (datasets: Record<string, string[]>) => coverageAnswer({
     daily: { description: null, datasets: Object.fromEntries(Object.entries(datasets).map(([name, parameters]) => [name, { description: null, parameters: parameters.map(parameter) }])) },
   } as ProviderNetworkCoverageResponse)
   const link = { provider: 'dwd', network: 'observation', resolution: 'daily', parameters: ['snow_depth'] }
   let datasets: Record<string, string[]> = {}
-  async function mountLink() {
+  let emitted: () => { wanted: string[], parameters: string[], longRunOnly: boolean }
+  async function mountLink(runs: Record<string, string[]> = {}) {
+    leadTimes = runs
     clearNuxtData()
     registerEndpoint('/api/coverage', () => coverage(datasets))
     registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } }))
     const wrapper = await mountReady({ modelValue: { ...link }, autoSelectSingle: true })
+    emitted = () => wrapper.emitted('update:modelValue')!.at(-1)![0] as { wanted: string[], parameters: string[], longRunOnly: boolean }
     return wrapper.vm as any
   }
 
@@ -367,9 +371,29 @@ describe('parameterSelection with a parameter and no dataset', () => {
     await vm.$nextTick()
     expect([vm.resolution, vm.dataset]).toEqual(['daily', undefined])
     expect(vm.datasetHint).toContain('several datasets')
+    // the parent is told, so that the address keeps the parameter for a reload
+    expect(emitted().wanted).toEqual(['snow_depth'])
     vm.dataset = 'water_equivalent'
     await vi.waitFor(() => expect(vm.parameters).toEqual(['snow_depth']))
     expect(vm.datasetHint).toBe('')
+    expect(emitted().wanted).toEqual([])
+    // applied once: a later choice of a dataset selects all of it, as ever
+    vm.dataset = 'kl'
+    await vi.waitFor(() => expect(vm.parameters).toEqual(['snow_depth', 'temperature_air_max_2m']))
+  })
+
+  it('counts the datasets beyond the first three', async () => {
+    datasets = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map(name => [name, ['snow_depth']]))
+    const vm = await mountLink()
+    expect(vm.datasetHint).toContain('and 3 more')
+  })
+
+  it('says of a parameter that the long run alone carries that it needs that run', async () => {
+    datasets = { kl: ['snow_depth'] }
+    const runs: Record<string, string[]> = { snow_depth: ['long'] }
+    const vm = await mountLink(runs)
+    expect(emitted().longRunOnly).toBe(true)
+    expect(vm.parameters).toEqual(['snow_depth'])
   })
 
   it('keeps it for the only dataset of a resolution too', async () => {

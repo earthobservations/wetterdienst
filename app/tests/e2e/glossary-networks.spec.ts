@@ -34,8 +34,29 @@ test('a parameter\'s networks are shown, kept in the address, and open the Explo
   await expect.poll(() => new URL(page.url()).searchParams.get('parameters')).toBe('temperature_air_mean_2m')
 })
 
+test('opening from an address with an anchor leaves the reader where they are', async ({ page }) => {
+  await page.goto('/glossary#temperature_air_mean_2m')
+  const toggle = page.locator('#temperature_air_mean_2m').getByTestId('glossary-networks-toggle')
+  await expect(toggle).toBeInViewport()
+  const top = (await toggle.boundingBox())!.y
+  await toggle.click()
+  await expect(page.locator('#temperature_air_mean_2m li').first()).toBeVisible()
+  expect(Math.abs((await toggle.boundingBox())!.y - top)).toBeLessThan(2)
+})
+
+test('a parameter of DWD DMO\'s long run arrives with that run chosen', async ({ page }) => {
+  await page.goto('/explorer?provider=dwd&network=dmo&resolution=hourly&parameters=precipitation_amount_last_3h')
+  await expect.poll(() => new URL(page.url()).searchParams.get('leadTime')).toBe('long')
+  expect(new URL(page.url()).searchParams.get('parameters')).toBe('precipitation_amount_last_3h')
+})
+
 test('where several datasets have the parameter, the Explorer asks which and keeps it', async ({ page }) => {
   await page.goto('/explorer?provider=dwd&network=observation&resolution=daily&parameters=snow_depth')
+  await expect(page.getByText(/is in several datasets/)).toBeVisible()
+  // and after a reload
+  await expect.poll(() => new URL(page.url()).searchParams.get('mode')).toBe('station')
+  expect(new URL(page.url()).searchParams.get('parameters')).toBe('snow_depth')
+  await page.reload()
   await expect(page.getByText(/is in several datasets/)).toBeVisible()
   await page.getByRole('combobox', { name: en.parameterSelection.datasetLabel }).click()
   await page.getByRole('option', { name: /water equivalent/i }).click()

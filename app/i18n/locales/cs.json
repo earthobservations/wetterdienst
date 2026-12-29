@@ -1191,7 +1191,8 @@
     "networkRestrictionUnavailable": "Nakonfigurovaná síť „{network}“ není u tohoto poskytovatele dostupná.",
     "backendUnreachable": "Backend není dostupný, proto nelze zobrazit poskytovatele.",
     "networkDataFailed": "Data této sítě se nepodařilo načíst.",
-    "datasetsWith": "{parameter} je ve více datových sadách: {datasets}. Vyber jednu."
+    "datasetsWith": "{parameter} je ve více datových sadách: {datasets}. Vyber jednu.",
+    "datasetsWithMore": "{parameter} je ve více datových sadách: {datasets} a dalších ({count}). Vyber jednu."
   },
   "stationSelection": {
     "loading": "Načítání stanic …",
