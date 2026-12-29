@@ -49,7 +49,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.pollen.metadata import POLLEN_TYPES, DwdPollenMetadata
 from wetterdienst.provider.dwd.pollen.regions import REGIONS, REGIONS_BY_ID, REGIONS_BY_KEY
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import download_file, drop_unreadable_download
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -216,11 +216,18 @@ class DwdPollenValues(TimeseriesValues):
             self._file = ()
             return self._file
         if file.is_empty:
+            # a file being rewritten: not kept for the rest of its five minutes (GH-4995)
+            drop_unreadable_download(ValueError("an empty file"), file=file)
             self._unavailable = SkipCause.MAINTENANCE
             log.warning(f"The pollen forecast {URL} is empty")
             self._file = ()
             return self._file
-        forecast = read_forecast(file.content.read())
+        try:
+            forecast = read_forecast(file.content.read())
+        except DownloadError as error:
+            # the body arrived and is no forecast: not kept for the rest of its five minutes (GH-4995)
+            drop_unreadable_download(error, file=file)
+            raise
         unknown = sorted(forecast.names[key] for key in set(forecast.regions) - set(REGIONS_BY_KEY))
         if unknown:
             log.warning(

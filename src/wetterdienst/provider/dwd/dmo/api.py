@@ -1013,7 +1013,8 @@ class DwdDmoRequest(TimeseriesRequest):
             newest = cast("str", runs.sort("timestamp").get_column("url").last())
             reader = KMLReader(station_ids=[], settings=settings)
             # the reader owns the open archive; parsing finishes before it goes out of scope
-            return _placemark_metadata(reader.fetch(newest))
+            with reader.naming_unreadable_run(newest):
+                return _placemark_metadata(reader.fetch(newest))
         except (NoInternetError, ProviderRateLimitError):
             # a limit is no reading that failed: the next request meets it too (GH-4053)
             raise
