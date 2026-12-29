@@ -366,6 +366,8 @@ def test_glossary(client: TestClient) -> None:
     assert answer["metadata"]["counts"] == {"parameters": 1}
     assert answer["metadata"]["request"]["parameter"] == "radiation_global_intensity_mean"
     assert answer["metadata"]["warnings"] == []
+    # asked for by its whole name, the entry lists who has it
+    assert answer["parameters"][0].pop("networks")
     assert answer["parameters"] == [
         {
             "name": "radiation_global_intensity_mean",

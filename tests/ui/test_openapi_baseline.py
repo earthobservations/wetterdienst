@@ -853,3 +853,485 @@ def test_a_new_member_of_another_enum_that_has_the_name_in_it_passes(name: str, 
     path = ("properties", name) if "enum" in node else ("properties", name, "properties", "mode")
 
     assert breaking_changes(baseline, _grown(baseline, *_THINGS, *path)) == []
+
+
+def _ref(name: str) -> dict[str, str]:
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
+def _union_document() -> dict[str, Any]:
+    """Build a document whose answer and request body are a union of two named objects, as a `json | geojson` one is."""
+    document = _document()
+    schemas = document["components"]["schemas"]
+    schemas["Dict"] = {
+        "type": "object",
+        "required": ["values"],
+        "properties": {"values": {"type": "array", "items": {"type": "number"}}, "unit": {"type": "string"}},
+    }
+    schemas["Features"] = {
+        "type": "object",
+        "required": ["features"],
+        "properties": {"features": {"type": "array", "items": {"type": "string"}}},
+    }
+    operation = _at(document, *_OP)
+    for content in (operation["responses"]["200"]["content"], operation["requestBody"]["content"]):
+        content["application/json"]["schema"] = {"anyOf": [_ref("Dict"), _ref("Features")]}
+    return document
+
+
+_ANSWER = "GET /api/v1/things 200 application/json"
+_ASKED = "GET /api/v1/things: request body application/json"
+
+
+def _union_changed(edit: Any) -> list[str]:  # noqa: ANN401
+    current = copy.deepcopy(_union_document())
+    edit(current["components"]["schemas"])
+    return breaking_changes(_union_document(), current)
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        pytest.param(
+            lambda s: s["Dict"]["properties"].pop("unit"),
+            [f"{_ANSWER}<Dict>: member unit was removed", f"{_ASKED}<Dict>: member unit was removed"],
+            id="member-removed",
+        ),
+        pytest.param(
+            lambda s: s["Dict"]["properties"]["values"]["items"].update(type="string"),
+            [
+                f"{_ANSWER}<Dict>.values[]: type changed from number to string",
+                f"{_ASKED}<Dict>.values[]: type changed from number to string",
+            ],
+            id="member-type",
+        ),
+        pytest.param(
+            lambda s: s["Dict"].pop("required"),
+            [f"{_ANSWER}<Dict>: member values is no longer always there"],
+            id="answer-member-may-be-missing",
+        ),
+        pytest.param(
+            lambda s: s["Features"].update(required=["features", "extra"], properties={"extra": {"type": "string"}}),
+            [
+                f"{_ANSWER}<Features>: member features was removed",
+                f"{_ASKED}<Features>: member extra became required",
+                f"{_ASKED}<Features>: member features was removed",
+            ],
+            id="the-other-alternative",
+        ),
+        # the changed `Dict` has no member `unit` and `Features` would take it as it is: the name tells it apart
+        pytest.param(
+            lambda s: (
+                s["Features"]["properties"].update(copy.deepcopy(s["Dict"]["properties"])),
+                s["Features"].update(required=["features", "values"]),
+                s["Dict"]["properties"].pop("unit"),
+            ),
+            [
+                f"{_ANSWER}<Dict>: member unit was removed",
+                f"{_ASKED}<Dict>: member unit was removed",
+                f"{_ASKED}<Features>: member values became required",
+            ],
+            id="another-alternative-has-all-the-members",
+        ),
+    ],
+)
+def test_a_change_inside_a_named_alternative_is_told_member_by_member(edit: Any, expected: list[str]) -> None:  # noqa: ANN401
+    """A change inside `values` or `stations` answers is not a swap of the alternative (GH-4913)."""
+    found = _union_changed(edit)
+    # a request that asks for less is told by the baseline rules too; no alternative is told as swapped
+    assert not [finding for finding in found if "alternatives" in finding], found
+    assert found == expected
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        pytest.param(lambda s: s["Dict"]["properties"].update(extra={"type": "string"}), id="member-added"),
+        pytest.param(lambda s: s["Dict"].update(description="the values", title="Values"), id="described"),
+        pytest.param(
+            lambda s: s["Features"]["properties"].update(more={"type": "integer"}), id="member-added-to-the-other"
+        ),
+    ],
+)
+def test_an_addition_inside_a_named_alternative_is_not_a_break(edit: Any) -> None:  # noqa: ANN401
+    """A new member of either alternative passes, in the answer and in the request."""
+    assert _union_changed(edit) == []
+
+
+def test_an_alternative_that_was_renamed_and_whose_name_another_took_is_not_a_break_of_it() -> None:
+    """The old `Dict` is offered as `Old`; the new `Dict` is one more alternative of the answer."""
+
+    def rename(document: dict[str, Any]) -> None:
+        schemas = document["components"]["schemas"]
+        schemas["Old"] = schemas["Dict"]
+        schemas["Dict"] = {"type": "object", "properties": {"other": {"type": "string"}}}
+        operation = _at(document, *_OP)
+        for content in (operation["responses"]["200"]["content"], operation["requestBody"]["content"]):
+            content["application/json"]["schema"]["anyOf"].insert(0, _ref("Old"))
+
+    current = copy.deepcopy(_union_document())
+    rename(current)
+
+    assert breaking_changes(_union_document(), current) == [
+        f"{_ANSWER}: Dict was added to the alternatives of the answer"
+    ]
+
+
+def test_an_object_that_became_a_union_is_compared_with_its_namesake() -> None:
+    """A component that is one of two alternatives now is told its changes, and the other as added."""
+    baseline = _union_document()
+    _at(baseline, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Dict")
+    current = _union_document()
+    current["components"]["schemas"]["Dict"]["properties"].pop("unit")
+
+    assert [f for f in breaking_changes(baseline, current) if f.startswith(_ANSWER)] == [
+        f"{_ANSWER}: Features was added to the alternatives of the answer",
+        f"{_ANSWER}: member unit was removed",
+    ]
+
+
+_MAP = {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Tag"}}
+_FIXED = {"type": "object", "properties": {"metadata": {"type": "string"}, "resolutions": _MAP}}
+
+
+def _map_change(before: dict[str, Any], after: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Put `before` and then `after` into the answer and into the request body and give the findings of each."""
+    findings = []
+    for content_of in (lambda o: o["responses"]["200"], lambda o: o["requestBody"]):
+        documents = []
+        for schema in (before, after):
+            document = _document()
+            content_of(_at(document, *_OP))["content"]["application/json"]["schema"] = copy.deepcopy(schema)
+            documents.append(document)
+        findings.append(breaking_changes(*documents))
+    return findings[0], findings[1]
+
+
+def test_a_map_that_became_an_object_of_fixed_members_is_a_finding() -> None:
+    """`/coverage` was keyed by resolution and is `metadata` and `resolutions`: `answer["daily"]` breaks (GH-4916)."""
+    answer, asked = _map_change(_MAP, _FIXED)
+
+    assert answer == [f"{_ANSWER}: is no longer an object of any key"]
+    assert asked == [f"{_ASKED}: is no longer an object of any key"]
+
+
+def test_an_object_of_fixed_members_that_became_a_map_is_a_finding_by_its_members() -> None:
+    """The reverse is told as the members that are gone."""
+    answer, asked = _map_change(_FIXED, _MAP)
+
+    assert answer == [f"{_ANSWER}: member metadata was removed", f"{_ANSWER}: member resolutions was removed"]
+    assert asked == [f"{_ASKED}: member metadata was removed", f"{_ASKED}: member resolutions was removed"]
+
+
+@pytest.mark.parametrize(
+    ("after", "expected_answer", "expected_asked"),
+    [
+        pytest.param(
+            {"type": "object", "additionalProperties": False},
+            ["is no longer an object of any key"],
+            ["is no longer an object of any key"],
+            id="closed",
+        ),
+        pytest.param({"type": "object"}, ["the values under its keys are no longer typed"], [], id="free"),
+        pytest.param(
+            {"type": "object", "additionalProperties": True},
+            ["the values under its keys are no longer typed"],
+            [],
+            id="open",
+        ),
+        pytest.param(
+            {**_MAP, "properties": {"metadata": {"type": "string"}}},
+            ["member metadata is no value of the map it was added to"],
+            ["member metadata is no value of the map it was added to"],
+            id="a-member-of-another-type-beside-the-keys",
+        ),
+    ],
+)
+def test_a_map_that_lost_what_it_said_of_a_key_is_a_finding(
+    after: dict[str, Any], expected_answer: list[str], expected_asked: list[str]
+) -> None:
+    """A map that is closed, untyped or has a key of another type now is another object to a client."""
+    answer, asked = _map_change(_MAP, after)
+
+    assert answer == [f"{_ANSWER}: {finding}" for finding in expected_answer]
+    assert asked == [f"{_ASKED}: {finding}" for finding in expected_asked]
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(
+            _MAP,
+            {**_MAP, "properties": {"daily": {"$ref": "#/components/schemas/Tag"}}},
+            id="a-key-of-the-map-type-is-named",
+        ),
+        pytest.param(_MAP, {**_MAP, "title": "Resolutions"}, id="described"),
+        pytest.param({"type": "object"}, _FIXED, id="a-free-object-got-members"),
+        pytest.param(
+            {"type": "object", "additionalProperties": True},
+            {"type": "object", "properties": {"a": {"type": "string"}}},
+            id="an-open-object-got-members",
+        ),
+    ],
+)
+def test_an_addition_to_an_object_that_is_no_break(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """Naming a key with the value of the map, or giving members to an object that said nothing, takes nothing away."""
+    answer, asked = _map_change(before, after)
+
+    assert answer == []
+    assert asked == []
+
+
+def test_a_change_inside_an_array_alternative_is_told_by_the_name_of_its_items() -> None:
+    """`values` is a list of long rows or of wide ones: a member that goes from one is not a swap of the list."""
+    baseline = _union_document()
+    rows = {"anyOf": [{"type": "array", "items": _ref("Dict")}, {"type": "array", "items": _ref("Features")}]}
+    _at(baseline, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = rows
+    current = copy.deepcopy(baseline)
+    current["components"]["schemas"]["Features"]["properties"]["features"]["items"] = {"type": "integer"}
+
+    assert [f for f in breaking_changes(baseline, current) if f.startswith(_ANSWER)] == [
+        f"{_ANSWER}<Features[]>[].features[]: type changed from string to integer"
+    ]
+
+
+_STRINGS = {"type": "object", "additionalProperties": {"type": "string"}}
+#: the wide rows of `values`: a map of numbers, with members and keys of a pattern that are strings
+_WIDE = {
+    "type": "object",
+    "properties": {"station_id": {"type": "string"}},
+    "patternProperties": {"_quality_flags$": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+    "additionalProperties": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+}
+
+
+def _with_member(schema: dict[str, Any], name: str, member: dict[str, Any]) -> dict[str, Any]:
+    return {**schema, "properties": {**schema.get("properties", {}), name: member}}
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(_STRINGS, _with_member(_STRINGS, "unit", {"type": "string", "default": "C"}), id="default"),
+        pytest.param(
+            {"type": "object", "additionalProperties": {"type": "string", "default": "C"}},
+            _with_member(
+                {"type": "object", "additionalProperties": {"type": "string", "default": "C"}},
+                "unit",
+                {"type": "string"},
+            ),
+            id="default-of-the-values",
+        ),
+        pytest.param(
+            _WIDE,
+            _with_member(_WIDE, "x_quality_flags", {"anyOf": [{"type": "string"}, {"type": "null"}]}),
+            id="a-key-of-the-pattern-is-named",
+        ),
+    ],
+)
+def test_a_member_beside_the_keys_that_is_a_value_of_its_key_passes(
+    before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    """The member is held to what its key held before, the pattern it matches or the map, a default aside."""
+    assert _map_change(before, after) == ([], [])
+
+
+def test_a_descriptive_column_added_to_the_wide_rows_is_a_finding() -> None:
+    """Every key of a wide row that is no member was a number, so a typed reader of the columns meets a string."""
+    answer, asked = _map_change(_WIDE, _with_member(_WIDE, "station_name", {"type": "string"}))
+
+    assert answer == [f"{_ANSWER}: member station_name is no value of the map it was added to"]
+    assert asked == [f"{_ASKED}: member station_name is no value of the map it was added to"]
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        pytest.param({"type": "object", "additionalProperties": True}, id="true"),
+        pytest.param({"type": "object", "additionalProperties": {}}, id="empty"),
+        pytest.param({"type": "object"}, id="absent"),
+    ],
+)
+def test_an_open_object_that_is_closed_is_a_finding_of_a_request(before: dict[str, Any]) -> None:
+    """A caller that sent a key of its own is refused; an answer that has no other keys is none."""
+    answer, asked = _map_change(before, {"type": "object", "additionalProperties": False})
+
+    assert answer == []
+    assert asked == [f"{_ASKED}: is no longer an object of any key"]
+
+
+def test_a_map_that_is_null_now_has_no_keys_to_speak_of() -> None:
+    """An answer that became less is no break, as for an object of fixed members."""
+    answer, _ = _map_change({**_STRINGS, "type": ["object", "null"]}, {"type": "null"})
+
+    assert answer == []
+
+
+def test_a_closed_enum_beside_objects_in_a_union_is_still_told_as_grown() -> None:
+    """Only objects and arrays are paired by name: a named enum is told by its member, whose name closes it."""
+    baseline = _union_document()
+    baseline["components"]["schemas"]["Aggregation"] = {"type": "string", "enum": ["a", "b"]}
+    union = {"anyOf": [_ref("Aggregation"), _ref("Dict"), _ref("Features")]}
+    _at(baseline, *_THINGS)["properties"]["aggregation"] = union
+    _at(baseline, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Things")
+
+    assert breaking_changes(baseline, _grown(baseline, "components", "schemas", "Aggregation")) == [
+        f'{_ANSWER}.aggregation: the closed enum gained the members "c"'
+    ]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(_ref("Node"), id="a-map-of-itself"),
+        pytest.param({"anyOf": [{"type": "string"}, _ref("Node")]}, id="a-union-with-itself"),
+    ],
+)
+def test_a_key_named_in_a_recursive_map_ends_and_passes(value: dict[str, Any]) -> None:
+    """A key of a map that holds itself may be named with the map's value, and the comparison ends."""
+    node = {"type": "object", "additionalProperties": value}
+    documents = []
+    for properties in ({}, {"child": value}):
+        document = _document()
+        document["components"]["schemas"]["Node"] = {**node, "properties": copy.deepcopy(properties)}
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Node")
+        documents.append(document)
+
+    assert breaking_changes(*documents) == []
+
+
+def test_values_that_are_only_described_are_no_types() -> None:
+    """A schema of a title alone holds a value to nothing: it is no type of a map's values."""
+    described = {"type": "object", "additionalProperties": {"title": "Anything"}}
+    fixed = {"type": "object", "properties": {"a": {"type": "string"}}}
+
+    assert _map_change(described, fixed) == ([], [])
+    assert _map_change(_STRINGS, described)[0] == [f"{_ANSWER}: the values under its keys are no longer typed"]
+
+
+@pytest.mark.parametrize(
+    ("value", "member", "findings"),
+    [
+        # a value may be a string and the named member may not: a request refuses what it took
+        pytest.param(
+            {"anyOf": [{"type": "string"}, _ref("Node")]}, _ref("Node"), ([], ["refused"]), id="narrower-member"
+        ),
+        # `child: Node | None` adds a null to what an answer's values may be
+        pytest.param(_ref("Node"), {"anyOf": [_ref("Node"), {"type": "null"}]}, (["new null"], []), id="nullable"),
+    ],
+)
+def test_a_key_named_in_a_recursive_map_unlike_its_values_ends(
+    value: dict[str, Any], member: dict[str, Any], findings: tuple[list[str], list[str]]
+) -> None:
+    """The comparison ends where the named key and the map's values are not the same schema, too."""
+    documents = []
+    for properties in ({}, {"child": member}):
+        document = _document()
+        document["components"]["schemas"]["Node"] = {
+            "type": "object",
+            "additionalProperties": value,
+            "properties": copy.deepcopy(properties),
+        }
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Node")
+        _at(document, *_OP)["requestBody"]["content"]["application/json"]["schema"] = _ref("Node")
+        documents.append(document)
+
+    found = breaking_changes(*documents)
+
+    answers, asked = findings
+    assert found == [f"{_ANSWER}: member child is no value of the map it was added to" for _ in answers] + [
+        f"{_ASKED}: member child is no value of the map it was added to" for _ in asked
+    ]
+
+
+@pytest.mark.parametrize(
+    "anything",
+    [
+        pytest.param(_ref("JsonValue"), id="reference-to-an-untyped-component"),
+        pytest.param({"anyOf": [{}, {"type": "null"}]}, id="any-or-null"),
+        pytest.param({"anyOf": [{}, {"type": "null"}], "example": 1, "x-unit": "C"}, id="annotated-any-or-null"),
+    ],
+)
+def test_a_map_of_any_value_behind_a_reference_or_a_union_is_untyped(anything: dict[str, Any]) -> None:
+    """`dict[str, JsonValue]` and `dict[str, Any | None]` hold a value to nothing, as `{}` does."""
+    untyped = {"type": "object", "additionalProperties": anything}
+    fixed = {"type": "object", "properties": {"a": {"type": "string"}}}
+    documents = []
+    for schema in (_STRINGS, untyped, fixed, {"type": "object", "additionalProperties": True}):
+        document = _document()
+        document["components"]["schemas"]["JsonValue"] = {}
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = schema
+        documents.append(document)
+    strings, map_of_anything, members, open_map = documents
+
+    assert breaking_changes(strings, map_of_anything) == [f"{_ANSWER}: the values under its keys are no longer typed"]
+    assert breaking_changes(map_of_anything, members) == []
+    assert breaking_changes(map_of_anything, open_map) == []
+
+
+def test_a_type_beside_a_union_types_the_values_of_a_map() -> None:
+    """A `type` beside alternatives of annotations alone holds a value by itself."""
+    typed = {"type": "object", "additionalProperties": {"type": "string", "anyOf": [{"title": "A"}, {"title": "B"}]}}
+
+    answers, _ = _map_change(typed, {"type": "object", "additionalProperties": True})
+
+    assert answers == [f"{_ANSWER}: the values under its keys are no longer typed"]
+
+
+@pytest.mark.parametrize(
+    "anything",
+    [
+        pytest.param(True, id="true"),
+        pytest.param({}, id="empty"),
+        pytest.param({"x-unit": "C", "default": "b"}, id="annotated"),
+    ],
+)
+def test_a_request_map_of_any_value_that_is_held_to_something_is_a_finding(anything: Any) -> None:  # noqa: ANN401
+    """A request that took any value under its keys asks more once the values are of an enum; an answer asks nothing."""
+    untyped = {"type": "object", "additionalProperties": anything}
+    of_one = {"type": "object", "additionalProperties": {"type": "string", "enum": ["a"]}}
+
+    assert _map_change(untyped, of_one) == ([], [f'{_ASKED}{{}}: now takes only the enum members "a"'])
+
+
+def test_a_format_of_values_that_were_of_any_type_is_a_finding_of_an_answer_and_a_request() -> None:
+    """`dict[str, JsonValue]` that is `dict[str, datetime]`: a generated client reads a date where it read a string."""
+    untyped = {"type": "object", "additionalProperties": {}}
+    dates = {"type": "object", "additionalProperties": {"type": "string", "format": "date-time"}}
+
+    assert _map_change(untyped, dates) == (
+        [f"{_ANSWER}{{}}: format changed from none to date-time"],
+        [f"{_ASKED}{{}}: format changed from none to date-time"],
+    )
+
+
+def test_a_default_beside_a_union_is_not_held_against_a_value() -> None:
+    """A named member with a default beside `str | null` values, and values that lose a default, are no findings."""
+    values = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+    of_strings = {"type": "object", "additionalProperties": values}
+
+    assert _map_change(of_strings, _with_member(of_strings, "a", {"default": 5})) == ([], [])
+    assert _map_change({"type": "object", "additionalProperties": {"default": "b"}}, of_strings)[1] == []
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        pytest.param({"type": "object", "additionalProperties": True}, id="map"),
+        pytest.param({"type": "string"}, id="string"),
+        pytest.param({"type": "array", "items": _ref("Settings")}, id="list"),
+    ],
+)
+def test_a_field_titled_like_a_component_is_not_taken_for_it(rest: dict[str, Any]) -> None:
+    """`settings: Settings | str` that is `settings: str` is a narrowed answer, though pydantic titles it `Settings`."""
+    documents = []
+    for settings in ({"anyOf": [_ref("Settings"), rest]}, rest):
+        document = _document()
+        document["components"]["schemas"]["Settings"] = {"type": "object", "properties": {"x": {"type": "string"}}}
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = {
+            "type": "object",
+            "properties": {"settings": {**copy.deepcopy(settings), "title": "Settings"}},
+        }
+        documents.append(document)
+
+    assert breaking_changes(*documents) == []

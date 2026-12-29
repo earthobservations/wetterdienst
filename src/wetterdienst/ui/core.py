@@ -13,7 +13,7 @@ import time
 from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, LiteralString, cast
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, LiteralString, NotRequired, cast
 
 import polars as pl
 from pydantic import (
@@ -51,7 +51,7 @@ from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, RENAMED_OPTI
 from wetterdienst.metadata.unit_type import UnitType  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.model.group_statistics import MAX_MISSING, parse_statistics
 from wetterdienst.model.limits import LIMITS_DESCRIPTION_REST, Limit, with_aliases_resolved, with_normal_names
-from wetterdienst.model.metadata import parse_parameters, whole_datasets_kept
+from wetterdienst.model.metadata import parse_parameters, unknown_parameter_hint, whole_datasets_kept
 from wetterdienst.model.plausibility import CHECKS, Mode, default_mode, forecast_note, hard_means
 from wetterdienst.model.request import (
     DEFAULT_NAME_RANK,
@@ -84,7 +84,8 @@ from wetterdienst.provider.dwd.kostra.metadata import VERSIONS as KOSTRA_VERSION
 from wetterdienst.util.datetime import format_timestamp, parse_date_window, timestamp_parts
 from wetterdienst.util.geo import LATITUDE_MAX, LATITUDE_MIN, LONGITUDE_MAX, LONGITUDE_MIN
 from wetterdienst.util.logging import get_one_line_logger
-from wetterdienst.util.ui import read_list
+from wetterdienst.util.response_warnings import warn_response
+from wetterdienst.util.ui import read_list, shown_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -3030,6 +3031,15 @@ def get_auth(api: type[TimeseriesRequest] | StandaloneRequest, provider: str, ne
     return AuthAnswer(provider=provider, network=network, auth=requires_auth, configured=configured, valid=valid)
 
 
+class GlossaryNetwork(TypedDict):
+    """A network that has a parameter."""
+
+    provider: str
+    network: str
+    #: the resolutions whose datasets hold the parameter
+    resolutions: list[str]
+
+
 class GlossaryEntry(TypedDict):
     """One canonical parameter: what it measures and which unit it is returned in.
 
@@ -3054,6 +3064,48 @@ class GlossaryEntry(TypedDict):
             "states it (`instant`).",
         ),
     ]
+    networks: NotRequired[
+        Annotated[
+            list[GlossaryNetwork],
+            Field(description="The networks that have it, on the entry `parameter` names in full."),
+        ]
+    ]
+
+
+def _networks_with(parameter: str) -> list[GlossaryNetwork]:
+    """Give the networks whose metadata has `parameter`, by provider and network, each with its resolutions.
+
+    Read from the metadata of every network: nothing is downloaded. A network that cannot be imported is left out and
+    told as a warning, as `providers` does.
+    """
+    from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+
+    networks: list[GlossaryNetwork] = []
+    for provider, names in sorted(Wetterdienst.registry.items()):
+        for network in sorted(names):
+            if Wetterdienst.is_standalone(provider, network):
+                continue
+            try:
+                metadata = Wetterdienst.resolve(provider, network).metadata
+            except ImportError as e:
+                # the module alone: the text of an `ImportError` names a path of the server (GH-3086)
+                log.info(f"{provider}/{network} cannot be imported: {e}")
+                missing = f": the module '{e.name}' is missing" if isinstance(e, ModuleNotFoundError) and e.name else ""
+                warn_response(
+                    log,
+                    "network-not-importable",
+                    f"{provider}/{network} is left out of the networks of '{parameter}', it cannot be imported on this "
+                    f"server{missing}",
+                )
+                continue
+            resolutions = [
+                resolution.name
+                for resolution in metadata
+                if any(found.name == parameter for dataset in resolution for found in dataset)
+            ]
+            if resolutions:
+                networks.append(GlossaryNetwork(provider=provider, network=network, resolutions=resolutions))
+    return networks
 
 
 def get_glossary(
@@ -3078,6 +3130,11 @@ def get_glossary(
     short-circuit to a single entry: `humidity_relative` is both a parameter and the prefix of
     `humidity_relative_max` and `humidity_relative_min`, and hiding those would be the more
     surprising behaviour. Use `limit` to bound the result instead.
+
+    The entry whose name is the whole of `parameter` also lists its `networks`, the answer to "who has it": read from
+    the metadata of every network, which imports them, so the first such call of a process takes a moment
+    longer. `limit` keeps that entry.
+    A `parameter` that no name holds gives no entry and the warning `unknown-parameter`, with a hint.
 
     The unit reported is the one a values request returns with unit conversion on (the default), so the
     `unit_targets` option is honoured -- reporting the built-in default while `values` hands back Fahrenheit would
@@ -3117,8 +3174,23 @@ def get_glossary(
                 aggregation=canonical.aggregation,
             ),
         )
-        if limit is not None and len(entries) >= limit:
-            break
+    if limit is not None:
+        # a limit below 1, which only a Python caller can give, has always answered one entry
+        limit = max(limit, 1)
+        # the entry named in full stays, in place of the last: a name that only holds the text may stand before it
+        named = [entry for entry in entries[limit:] if entry["name"] in needles]
+        entries = [*entries[: limit - len(named)], *named]
+    for entry in entries:
+        if entry["name"] in needles:
+            entry["networks"] = _networks_with(entry["name"])
+    names = [canonical.name for canonical in PARAMETER_TABLE if not canonical.quality_flag]
+    if needle and not any(n in name for name in names for n in needles):
+        # a long text is matched by its start, which is longer than any name, and shown as messages show a caller's
+        warn_response(
+            log,
+            "unknown-parameter",
+            f"No parameter has '{shown_text(needle)}' in its name.{unknown_parameter_hint(needle[:100], names)}",
+        )
     return entries
 
 

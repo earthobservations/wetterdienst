@@ -602,6 +602,8 @@ def test_cli_glossary() -> None:
     assert answer["metadata"]["counts"] == {"parameters": 1}
     assert answer["metadata"]["warnings"] == []
     entries = answer["parameters"]
+    # asked for by its whole name, the entry lists who has it
+    assert entries[0].pop("networks")
     assert entries == [
         {
             "name": "radiation_global_intensity_mean",
@@ -638,7 +640,9 @@ def test_cli_glossary_no_match(caplog: pytest.LogCaptureFixture) -> None:
     answer = json.loads(result.output)
     assert answer["parameters"] == []
     assert answer["metadata"]["counts"] == {"parameters": 0}
-    assert "No parameter matches the given filters." in caplog.text
+    # said once, with the hint, as the `unknown-parameter` warning of the answer
+    assert "No parameter has 'not_a_parameter' in its name." in caplog.text
+    assert "No parameter matches the given filters." not in caplog.text
 
 
 def test_cli_glossary_unknown_unit_type() -> None:

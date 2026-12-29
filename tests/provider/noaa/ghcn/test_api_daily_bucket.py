@@ -169,7 +169,7 @@ def test_the_file_of_a_station_is_ncei_s_and_kept_for_12_hours(monkeypatch: pyte
     assert call["attempts"] == 1
     timeout = call["client_kwargs"]["timeout"]
     assert isinstance(timeout, ClientTimeout)
-    assert (timeout.sock_connect, timeout.sock_read) == (api.NCEI_TIMEOUT_SECONDS, api.NCEI_TIMEOUT_SECONDS)
+    assert (timeout.connect, timeout.sock_connect, timeout.sock_read) == (api.NCEI_TIMEOUT_SECONDS,) * 3
     assert df.get_column("value").to_list() == pytest.approx([25.9, 24.5])
     assert SOURCE_FALLBACK not in _codes()
 
