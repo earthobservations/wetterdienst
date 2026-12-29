@@ -89,7 +89,7 @@ The argument `if_exists` supports the following modes:
 - `fail`: Raise an error if the table/file already exists.
 - `replace`: Drop the table/file before inserting new values.
 - `append`: Insert new values to the existing table (not supported by files).
-- `skip`: Do nothing if the table/file already exists.
+- `skip`: Write nothing if the table/file already exists, and log a warning that says so (`--quiet` leaves it out).
 
 `replace` is the default on a result — `StationsResult`, `ValuesResult`, anything carrying a frame.
 `TimeseriesValues.to_target`, the batch form above, defaults to `fail` instead and then writes
@@ -122,8 +122,25 @@ see [Scheduling](scheduling.md):
 ```bash
 wetterdienst values --provider=dwd --network=observation \
     --parameters=daily/kl/temperature_air_mean_2m --periods=recent --stations=01048 \
+    --target="duckdb:////var/lib/wetterdienst/obs.duckdb?table=weather" --if-exists=replace
+```
+
+`--periods=recent` returns the whole recent period on every run, for DWD about the last 18 months. So `replace` it.
+With `append` the table would get the same rows again each night. Writing only what is new is not built yet
+([GH-4798](https://github.com/earthobservations/wetterdienst/issues/4798)).
+
+To keep a growing table, append a window of dates that does not overlap the last run. Here, one day that is two days old
+(GNU `date`):
+
+```bash
+wetterdienst values --provider=dwd --network=observation \
+    --parameters=daily/kl/temperature_air_mean_2m --timestamp="$(date -u -d '2 days ago' +%F)" --stations=01048 \
     --target="duckdb:////var/lib/wetterdienst/obs.duckdb?table=weather" --if-exists=append
 ```
+
+Run it exactly once a day: a day that is missed has to be fetched by hand, and a second run on the same day appends it
+twice. A day that is published later than that is missed too, and a later correction of a day is not picked up. A
+systemd unit runs no shell for the `$(...)`, and a crontab reads `%` as a separator, so put the command in a script there.
 
 A `duckdb://` target is a path. The slash after `duckdb://` ends the host, so `duckdb:///obs.duckdb` is the relative
 file `obs.duckdb` and `duckdb:////var/lib/obs.duckdb` an absolute one; without that slash everything after

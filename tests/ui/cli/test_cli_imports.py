@@ -292,7 +292,7 @@ def test_a_name_set_before_the_first_use_is_honoured(monkeypatch: pytest.MonkeyP
     [
         pytest.param([], id="import"),
         pytest.param(["--version"], id="version"),
-        pytest.param(["-v"], id="version-short"),
+        pytest.param(["-V"], id="version-short"),
         pytest.param(["--help"], id="help"),
         pytest.param(["values", "--help"], id="values-help"),
         pytest.param(["stations", "--help"], id="stations-help"),

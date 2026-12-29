@@ -43,6 +43,7 @@ from wetterdienst.model.plausibility import leave_out_suspect
 from wetterdienst.model.schema import SUMMARIZED_SCHEMA, select_schema
 from wetterdienst.util.logging import TqdmToLogger
 from wetterdienst.util.polars_util import without_negative_zero
+from wetterdienst.util.progress import progress_bar
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.request import TimeseriesRequest
     from wetterdienst.model.result import StationsResult
     from wetterdienst.options import Options
+    from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
 
@@ -202,31 +204,35 @@ def request_stations(
 
     walk = SummaryWalk(stations_ranked, stations_by_id, counts, param_dict, grid=grid, elevation=elevation)
     values._passes_over = walk.passes_over  # noqa: SLF001
-    for result in tqdm(
-        values.query(),
-        total=len(stations_by_id),
-        desc="querying stations for summary",
-        unit="station",
-        file=tqdm_out,
+    # it ends once the stations read give what is asked for, so how many that is is not known beforehand
+    with values._showing_progress(  # noqa: SLF001
+        progress_bar(cast("Settings", request.settings), "summarize", at_most=len(stations_by_id))
     ):
-        station = stations_by_id[result.df.get_column("station_id")[0]]
-        # a value a soft check flags suspect is left out, whatever the mode of the request (GH-3676)
-        result_df = leave_out_suspect(result.df)
-        if result_df.drop_nulls("value").is_empty():
-            continue
-        if apply_station_values_per_parameter(
-            result_df,
-            stations_ranked,
-            param_dict,
-            station,
-            elevation,
-            dropped_for_elevation=dropped_for_elevation,
+        for result in tqdm(
+            values.query(),
+            total=len(stations_by_id),
+            desc="querying stations for summary",
+            unit="station",
+            file=tqdm_out,
         ):
-            if data_updated is not None and result.data_updated_at is not None:
-                data_updated[station["station_id"]] = result.data_updated_at
-            stations_dict[station["station_id"]] = (station["longitude"], station["latitude"], station["distance"])
-            if placements is not None:
-                placements[station["station_id"]] = place_station(station, elevation)
+            station = stations_by_id[result.df.get_column("station_id")[0]]
+            # a value a soft check flags suspect is left out, whatever the mode of the request (GH-3676)
+            result_df = leave_out_suspect(result.df)
+            if result_df.drop_nulls("value").is_empty():
+                continue
+            if apply_station_values_per_parameter(
+                result_df,
+                stations_ranked,
+                param_dict,
+                station,
+                elevation,
+                dropped_for_elevation=dropped_for_elevation,
+            ):
+                if data_updated is not None and result.data_updated_at is not None:
+                    data_updated[station["station_id"]] = result.data_updated_at
+                stations_dict[station["station_id"]] = (station["longitude"], station["latitude"], station["distance"])
+                if placements is not None:
+                    placements[station["station_id"]] = place_station(station, elevation)
     left_out.warn()
     # the walk may stop before the stations of a parameter the ranking shows no station in reach has a height for, and
     # turns none of them away itself: noted from the ranking, so that it is told as well (GH-5179)

@@ -29,6 +29,7 @@ from wetterdienst.util.archive import open_zip
 from wetterdienst.util.io import read_in_chunks
 from wetterdienst.util.logging import TqdmToLogger
 from wetterdienst.util.network import DownloadRefusedError, File, NetworkFilesystemManager, _failed_file
+from wetterdienst.util.progress import progress_bar
 from wetterdienst.util.xml import iterparse_xml
 
 if TYPE_CHECKING:
@@ -40,6 +41,7 @@ if TYPE_CHECKING:
 
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import HTTPFileSystem
+    from wetterdienst.util.progress import ProgressBar
 
 log = logging.getLogger(__name__)
 
@@ -129,6 +131,8 @@ class KMLReader:
 
         """
         self.station_ids = station_ids
+        # for the live bar of a download (`util.progress`)
+        self._settings = settings
         # the runs looked up for the walk in hand (`run_of`)
         self._runs: dict[Hashable, str] = {}
         self._requested = frozenset(station_ids)
@@ -216,7 +220,15 @@ class KMLReader:
         failed: File | None = None
         buffer = BytesIO()
         try:
-            buffer = self._read(dwdfs, url)
+            with progress_bar(
+                self._settings,
+                url.rsplit("/", 1)[-1],
+                stations=False,
+                unit="B",
+                unit_scale=True,
+                unit_divisor=1024,
+            ) as live:
+                buffer = self._read(dwdfs, url, live)
         except Exception as e:
             # the place this reader meets the network, through fsspec and not `download_file`: told by the same
             # function, so that a failure is the same error whichever of them met it (GH-2640, GH-3120)
@@ -229,9 +241,11 @@ class KMLReader:
         return buffer
 
     @staticmethod
-    def _read(dwdfs: HTTPFileSystem | WholeFileCacheFileSystem, url: str) -> BytesIO:
-        """Open a run and read it whole, showing how far it is."""
-        response = dwdfs.open(url, block_size=0)
+    def _read(dwdfs: HTTPFileSystem | WholeFileCacheFileSystem, url: str, live: ProgressBar | None = None) -> BytesIO:
+        """Read a run, counted on the live bar and in the log."""
+        # a cache fetches the whole run as it is opened, and counts it then; a stream is counted as it is read
+        cached = isinstance(dwdfs, WholeFileCacheFileSystem)
+        response = dwdfs.open(url, block_size=0, **({"progress": live} if cached and live and live.shown else {}))
         # the size only sizes the progress bar
         total = _local_size(response)
         if total is None:
@@ -247,6 +261,10 @@ class KMLReader:
 
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
 
+        counted = None if cached else live
+        if counted:
+            counted.set_total(total)
+
         with tqdm(
             desc=url,
             total=total,
@@ -258,6 +276,8 @@ class KMLReader:
             for data in read_in_chunks(response, chunk_size=1024):
                 size = buffer.write(data)
                 bar.update(size)
+                if counted:
+                    counted.update(size)
                 if buffer.tell() > network.MAX_DOWNLOAD_BYTES:
                     msg = "the file is larger than a download is held to"
                     raise DownloadRefusedError(msg)

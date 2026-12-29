@@ -12,7 +12,6 @@ import sys
 import zipfile
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
-from http import HTTPStatus
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, get_args
 
@@ -40,6 +39,7 @@ from wetterdienst.ui.core import (
     resolve_network,
 )
 from wetterdienst.ui.mcp import _TOOL_NAMES
+from wetterdienst.ui.problems import status_phrase
 from wetterdienst.ui.response_metadata import metadata_to_dict, response_metadata
 from wetterdienst.ui.restapi import REQUEST_EXAMPLES
 from wetterdienst.util.datetime import TIMESTAMP_FORMS
@@ -8586,7 +8586,7 @@ def _is_a_problem(response: object, status: int, detail: str | None = None) -> d
     assert body["instance"] == f"urn:wetterdienst:request:{body['request_id']}"
     assert response.headers["X-Request-ID"] == body["request_id"]
     assert body["status"] == status
-    assert body["title"] == HTTPStatus(status).phrase
+    assert body["title"] == status_phrase(status)
     # always text, so a client reading `detail` still gets a sentence
     assert isinstance(body["detail"], str)
     if detail is not None:
