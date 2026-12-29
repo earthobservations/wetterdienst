@@ -78,7 +78,8 @@ def record_order(
         return {}
     now = now or dt.datetime.now(dt.UTC)
     lag = min(LIST_END_LAG_BY_RESOLUTION.get(resolution, LIST_END_LAG) for resolution in df["resolution"].unique())
-    up_to_today = end is not None and end + lag >= now
+    # `now - lag` rather than `end + lag`, which overflows for an end near the year 9999
+    up_to_today = end is not None and end >= now - lag
     records = (
         df.select("station_id", "resolution", "start_timestamp", counted_end(now, local_date_ends))
         .group_by("station_id")

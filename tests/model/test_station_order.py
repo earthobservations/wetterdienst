@@ -83,7 +83,9 @@ _KOELN = [
 
 
 @pytest.mark.parametrize(("rows", "reporting"), [(_STUTTGART, "04931"), (_KOELN, "02667")])
-@pytest.mark.parametrize("end", [_day(2026, 12, 31), _day(2030), _day(2026, 12, 29), _day(2026, 12, 23)], ids=str)
+@pytest.mark.parametrize(
+    "end", [_day(2026, 12, 31), _day(2030), _day(9999, 12, 31), _day(2026, 12, 29), _day(2026, 12, 23)], ids=str
+)
 def test_a_window_up_to_today_takes_the_station_that_still_reports(
     rows: list[tuple[str, str, dt.datetime, dt.datetime]], reporting: str, end: dt.datetime
 ) -> None:
@@ -95,6 +97,19 @@ def test_a_window_wholly_in_the_past_takes_the_station_that_covers_more_of_it() 
     """Beyond the lag the window is past, and the record that has stopped may cover more of it."""
     assert _ordered(_list(_STUTTGART), _day(1900), _day(2026, 12, 1))[0] == "04933"
     assert _ordered(_list(_STUTTGART), _day(1900), _day(1970))[0] == "04933"
+
+
+@pytest.mark.parametrize(
+    ("resolutions", "first"),
+    [(["monthly"], "04931"), (["annual"], "04931"), (["daily"], "04933"), (["daily", "monthly"], "04933")],
+)
+def test_how_far_back_a_window_still_reaches_up_to_today_depends_on_the_finest_resolution(
+    resolutions: list[str], first: str
+) -> None:
+    """A window ending a month ago is up to today for monthly and annual data, not where daily data are asked for."""
+    df = _list(_STUTTGART)
+    df = pl.concat([df.with_columns(resolution=pl.lit(resolution)) for resolution in resolutions])
+    assert _ordered(df, _day(1900), _day(2026, 11, 30))[0] == first
 
 
 @pytest.mark.parametrize("window", [(_day(2026), _day(2026, 12, 31)), (_day(2026, 12), _day(2026, 12, 31))])
