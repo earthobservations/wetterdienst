@@ -419,8 +419,8 @@ def _cuts(dataset: DatasetModel, start: dt.datetime | None, end: dt.datetime | N
     its first reading, so the whole years are read; and where they cannot tell it either, every row.
 
     `step` judges a reading against the last one before it that is no spike, and is given the two days of
-    `_NEIGHBOURS` to find it: a series that alternates by more than its limit for weeks up to a window is judged
-    against the first reading of the cut instead.
+    `_NEIGHBOURS` to find it: where a series alternates by more than its limit for longer than that up to a window,
+    the flags of its first readings can differ from the whole record's.
     """
     everything = _Cut(None, None, None)
     if start is None or end is None:
