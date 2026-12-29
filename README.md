@@ -299,7 +299,7 @@ More in [examples](https://github.com/earthobservations/wetterdienst/tree/main/e
 | [MeteoSwiss](https://www.meteoswiss.admin.ch/)                                                 | 🇨🇭 Switzerland | observations                                                          |
 | [met.no](https://www.met.no/)                                                                  | 🇳🇴 Norway      | Frost observations (API key)                                          |
 | [NOAA](https://www.ncei.noaa.gov/)                                                             | 🌍 worldwide   | GHCN daily and hourly, stations across the globe                      |
-| [NRCS](https://www.nrcs.usda.gov/wps/portal/wcc/home/snowClimateMonitoring/snowpack/snotel/)   | 🇺🇸 USA         | SNOTEL snow and climate stations                                      |
+| [NRCS](https://www.nrcs.usda.gov/programs-initiatives/sswsf-snow-survey-and-water-supply-forecasting-program)   | 🇺🇸 USA         | SNOTEL snow and climate stations                                      |
 | [NWS](https://www.weather.gov/)                                                                | 🇺🇸 USA         | observations                                                          |
 | [RMI](https://www.meteo.be/)                                                                   | 🇧🇪 Belgium     | observations                                                          |
 | [SMHI](https://www.smhi.se/)                                                                   | 🇸🇪 Sweden      | observations                                                          |
