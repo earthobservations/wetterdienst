@@ -9,11 +9,11 @@
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/radar/map-narrow-light.webp" width="780" height="1154">
-<img src="/shots/radar/map-wide-light.webp" alt="The radar over Germany on the map, with showers in the north and the south, and the time of the picture at the top" width="1100" height="886" loading="lazy" :zoom="false">
+<img src="/shots/radar/map-wide-light.webp" alt="The radar over Germany on the map, with showers in the north and the south, and the time of the picture at the top" width="1100" height="858" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
 <source media="(max-width: 640px)" srcset="/shots/radar/map-narrow-dark.webp" width="780" height="1154">
-<img src="/shots/radar/map-wide-dark.webp" alt="The radar over Germany on the map, with showers in the north and the south, and the time of the picture at the top" width="1100" height="886" loading="lazy" :zoom="false">
+<img src="/shots/radar/map-wide-dark.webp" alt="The radar over Germany on the map, with showers in the north and the south, and the time of the picture at the top" width="1100" height="858" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The radar over Germany, as it stood on 29 December 2026 at 20:50 UTC. Radar data: Deutscher Wetterdienst. Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</figcaption>
 </figure>
@@ -30,10 +30,10 @@ The loop starts by itself once its pictures are loaded, unless your system asks 
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<img src="/shots/radar/player-light.webp" alt="The play button, the two arrows, the time bar and the legend of the colours" width="378" height="297" loading="lazy" :zoom="false">
+<img src="/shots/radar/player-light.webp" alt="The play button, the two arrows, the time bar and the legend of the colours" width="378" height="251" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<img src="/shots/radar/player-dark.webp" alt="The play button, the two arrows, the time bar and the legend of the colours" width="378" height="297" loading="lazy" :zoom="false">
+<img src="/shots/radar/player-dark.webp" alt="The play button, the two arrows, the time bar and the legend of the colours" width="378" height="251" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The player and the legend. Data: Deutscher Wetterdienst.</figcaption>
 </figure>

@@ -39,16 +39,33 @@ eachScreen(({ theme, screen, viewport }) => {
 
     await expectLevel(stage, screen === 'wide' ? 6 : 5)
 
-    // the top picture: the header, the map and, on a wide screen, the player under it
+    // the top picture: the header, the map and, on a wide screen, the player under it. The loop is at rest, as the page
+    // was opened asking for less motion, so it shows the same frame in every run
     const player = page.getByTestId('radar-player')
-    // a phone's picture ends with the map: the player under it is cut by the bar of the tools
-    const end = screen === 'wide' ? await bottomOf(player) + 8 : await bottomOf(stage.locator('.leaflet-container').first())
+    // a wide screen's picture ends above the line that says the loop did not start, which most readers never see; a
+    // phone's ends with the map, as the player under it is cut by the bar of the tools
+    const end = screen === 'wide' ? await bottomOf(page.getByTestId('radar-track-key')) + 8 : await bottomOf(stage.locator('.leaflet-container').first())
     await shot(page, 'radar', `map-${screen}-${theme}`, { x: 0, y: 0, width: viewport.width, height: end })
 
     lastMap()
 
     if (screen === 'narrow') {
       await page.setViewportSize({ width: viewport.width, height: 1800 })
+      await rendered(page, backend)
+      // Most readers never see the line about a system that asks for less motion, so the setting goes for the picture of
+      // the player, which starts the loop: it is paused and stepped back to the newest measured frame
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.getByTestId('radar-player').getByRole('button', { name: 'Pause', exact: true }).click()
+      const time = page.getByTestId('radar-time')
+      const newest = new Date(RECORDED.now).toISOString().slice(11, 16)
+      for (let step = 0; step < RECORDED.frames.frames.length; step++) {
+        const shown = (await time.textContent())!.trim().slice(0, 5)
+        if (shown === newest)
+          break
+        await page.getByTestId(shown < newest ? 'radar-step-forward' : 'radar-step-back').click()
+      }
+      await expect(time).toContainText(newest)
+      await expect(page.getByTestId('radar-reduced-motion')).toHaveCount(0)
       await rendered(page, backend)
       const legend = page.getByTestId('radar-legend')
       await under(player, 80)
