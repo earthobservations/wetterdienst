@@ -362,7 +362,8 @@ const savedGroup = computed<PaletteGroup[]>(() => {
     id: `saved-${entry.id}`,
     label: entry.name,
     mark: t('savedPlaces.starred'),
-    description: savedPlaceLine(entry, entry.id === defaultId.value, t),
+    // a renamed entry says what it is: its own name leads the line, as the town or station of that name is not listed beside it
+    description: [originOf(entry) !== entry.name ? originOf(entry) : null, savedPlaceLine(entry, entry.id === defaultId.value, t)].filter(Boolean).join(' · '),
     icon: 'i-ph-star-fill',
     ...(placeMode.value ? { run: () => emit('saved', entry) } : { to: savedPlaceLink(entry) }),
   }))

@@ -758,16 +758,17 @@ describe('the place dialog (GH-5325)', () => {
     expect(named().filter(name => name!.startsWith('Saved place'))).toEqual([])
   })
 
-  it('lists a saved station and a saved town once, once the search has answered', async () => {
+  it('lists a saved station once, once the search has answered, a renamed one with its own name', async () => {
     const list = useSavedPlaces()
-    list.save({ ...hamburgEntry, id: undefined, name: 'Andechs', station: { provider: 'dwd', network: 'observation', id: '00125' } } as never)
+    list.save({ ...hamburgEntry, id: undefined, name: 'Mum', origin: 'Andechs-Rothenfeld', station: { provider: 'dwd', network: 'observation', id: '00125' } } as never)
     const { wrapper } = await mountAsk()
     await openDialog(wrapper)
     await type('andechs')
     // the stations of the backend (the stub answers the station of Andechs) are asked for after a pause
     await vi.waitFor(() => expect(asked('stations').some(request => request.query.get('name') === 'andechs')).toBe(true))
     await flushPromises()
-    expect(named()).toEqual(['Saved place, Andechs'])
+    expect(named()).toEqual(['Saved place, Mum'])
+    expect(items()[0]!.textContent).toContain('Andechs-Rothenfeld · Station of dwd/observation')
   })
 
   it('finds them by the reader\'s name and the place\'s own, without accents and with the umlaut written out', async () => {
@@ -806,6 +807,19 @@ describe('the place dialog (GH-5325)', () => {
     await vi.waitFor(() => expect(document.body.querySelector('[role="combobox"]')).not.toBeNull())
     expect(items()).toHaveLength(0)
     expect(document.body.querySelector('[data-testid="palette-manage-saved"]')).toBeNull()
+  })
+
+  it('takes back what the panel said of the default when the dialog makes another the default', async () => {
+    const { wrapper, list } = await mountAsk('/', [toelzWithStation, hamburgEntry])
+    await openDialog(wrapper)
+    document.body.querySelector<HTMLElement>('[data-testid="palette-manage-saved"]')!.click()
+    const status = () => wrapper.find('[data-testid="saved-places-status"]').text()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
+    await wrapper.findAll('[data-saved-action="default"]')[1]!.trigger('click')
+    expect(status()).toBe('Hamburg-Fuhlsbüttel is now the default.')
+    list.setDefault(list.places.value[0]!.id)
+    await flushPromises()
+    expect(status()).toBe('')
   })
 
   it('opens the panel from "Manage", once the dialog is gone', async () => {

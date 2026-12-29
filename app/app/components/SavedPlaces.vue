@@ -4,7 +4,7 @@ import type { SavedPlace } from '~/utils/saved-places'
 import { SAVED_PLACE_NAME_MAX, SAVED_PLACES_MAX, savedPlaceLine } from '~/utils/saved-places'
 
 // The reader's saved places (GH-4618) as a dropdown over the choice of a place or station, in the station picker of the tools
-// that have one and in "Ask the weather": the list of towns and stations the reader kept (`useSavedPlaces`, at most ten, in the
+// that have one: the list of towns and stations the reader kept (`useSavedPlaces`, at most ten, in the
 // browser only) to choose from, and a panel to rename, reorder, make the default and remove entries (a removal with Undo). It
 // only chooses and manages (GH-4793): a place is kept with the Save control beside the name of what is shown (`SavePlace`), and
 // the dropdown is not there while the list is empty. What choosing an entry does is the page's (`choose`): a station of the
@@ -108,10 +108,20 @@ async function moveEntry(entry: SavedPlace, step: -1 | 1) {
     focusRow(entry.id, step === -1 ? 'down' : 'up')
 }
 
+/** The entry the status has named the default: what it says is taken back when another becomes it elsewhere (the place dialog, another tab) */
+let saidDefault: string | null = null
+watch(defaultId, (id) => {
+  if (saidDefault && id !== saidDefault) {
+    saidDefault = null
+    status.value = ''
+  }
+})
+
 function makeDefault(entry: SavedPlace) {
   // the default already: nothing changes, so nothing is announced
   if (entry.id === defaultId.value)
     return
+  saidDefault = entry.id
   setDefault(entry.id)
   status.value = t('savedPlaces.nowDefault', { name: entry.name })
 }

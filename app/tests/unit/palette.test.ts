@@ -278,5 +278,8 @@ describe('a saved place as a match (GH-5325)', () => {
     expect(scoreOfSaved(['Oma in Bad Tölz'], 'toelz')).toBe(2)
     expect(scoreOfSaved(['Work', 'Köln'], 'koeln')).toBe(4)
     expect(scoreOfSaved(['Kulmbach'], 'ulm')).toBeNull()
+    expect(scoreOfSaved(['Bad Kulmbach'], 'bad ulm')).toBeNull()
+    for (const [name, text] of [['Leipzig/Halle', 'halle'], ['Münster/Osnabrück', 'osnabrueck'], ['St. Peter-Ording', 'peter-ording'], ['Flughafen Köln-Bonn', 'koln-bonn'], ['L\'Aquila', 'aquila']] as const)
+      expect(scoreOfSaved([name], text), name).toBe(2)
   })
 })

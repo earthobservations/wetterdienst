@@ -21,7 +21,7 @@ import { withinDeadline } from '~/utils/within-deadline'
 // Ask the weather (GH-3518): the questions people bring to a weather service, as suggestions on the home page, each
 // answered here from live data (components/AnswerPanel.vue) and leading into the tool that holds that data, filled in.
 // All about one place, a DWD station, which the reader can change (the place button opens a search of stations, which lists the
-// places they saved (GH-4618, GH-5325) and leads to managing them (`SavedPlaces`; the default one is where the page starts, where the link names none).
+// places they saved (GH-4618, GH-5325) and leads to managing them in `SavedPlaces`; the default one is where the page starts, where the link names none).
 // Each question is one definition (utils/ask/chip.ts, the registry in utils/ask/registry.ts): nothing here is about one
 // of them.
 //

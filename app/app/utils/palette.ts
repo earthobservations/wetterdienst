@@ -188,7 +188,7 @@ export function filterGroups(groups: PaletteGroup[], query: string): PaletteGrou
 // ------------------------------------------------------------------------------------------------ the groups (GH-3790)
 
 /**
- * The order of the groups, which follows what a reader most likely means: a point they typed, then the places OpenStreetMap has for a name, then stations (the three networks whose
+ * The order of the groups, which follows what a reader most likely means: a point they typed, then their saved places, then the places OpenStreetMap has for a name, then stations (the three networks whose
  * lists are matched by name, then the stations of every network that carry an id typed in; the offer of that search for four letters, which are as
  * often a word, is after the words), then the
  * pages (which a name finds: `glossary` is the Glossary before any text that says the word), then the words of the app and,
@@ -234,16 +234,29 @@ export function orderGroups(groups: PaletteGroup[]): PaletteGroup[] {
 }
 
 /**
- * How well a saved place answers a text, by the names it has (the reader's and the town's or station's own): null unless a word of one of them starts
- * with the text, so that `ulm` is no match of `Kulmbach` and Enter never takes a saved place for the middle of its name; 4 where a name is the text
+ * How well a saved place answers a text, by the names it has (the reader's and the town's or station's own): null unless each word of the text starts a
+ * word of one of them (after a space, a hyphen, a slash, an apostrophe), so that `ulm` is no match of `Kulmbach` and Enter never takes a saved place
+ * for the middle of its name; 4 where a name is the text, 3 where it starts with it, 2 else
  */
 export function scoreOfSaved(names: readonly string[], query: string): number | null {
-  const scores = names.map((label) => {
-    const item = { id: label, label }
-    return isName(item, query) ? 4 : scoreOf(item, query) ?? 0
-  })
-  const best = Math.max(0, ...scores)
-  return best >= 2 ? best : null
+  let best: number | null = null
+  for (const name of names) {
+    for (const folded of [fold, foldSpelled]) {
+      const whole = oneSpaced(folded(query))
+      const label = oneSpaced(folded(name))
+      const startsAWord = (word: string) => {
+        for (let at = label.indexOf(word); at !== -1; at = label.indexOf(word, at + 1)) {
+          if (at === 0 || !/[\p{L}\p{N}]/u.test(label[at - 1]!))
+            return true
+        }
+        return false
+      }
+      if (!whole || !whole.split(' ').every(startsAWord))
+        continue
+      best = Math.max(best ?? 0, label === whole ? 4 : label.startsWith(whole) ? 3 : 2)
+    }
+  }
+  return best
 }
 
 /** How many results each group of the words of the app shows before its "more" */
