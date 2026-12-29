@@ -453,7 +453,7 @@ def _ghcnh_columns(content: BytesIO, parameters: Collection[str]) -> list[str] |
             wanted.add(speed)
     if "precipitation" in parameters:
         wanted.add("precipitation_Report_Type")
-    header = pl.read_csv(content, separator="|", has_header=True, n_rows=0).columns
+    header = pl.read_csv(content, separator="|", has_header=True, n_rows=0, infer_schema=False).columns
     content.seek(0)
     body = content.getvalue()
     # one line at a time, which `BytesIO` reads off the bytes it was given: a count of the whole body would let a line
