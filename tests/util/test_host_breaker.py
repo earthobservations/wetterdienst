@@ -390,3 +390,15 @@ def test_parallel_downloads_wait_for_the_try_of_a_host_that_is_up_again(
         clock[0] += PAUSE_SECONDS
         files = download_files([f"{base}/{n}" for n in range(8)], tmp_path, ttl=CacheExpiry.NO_CACHE)
     assert [file.status for file in files] == [200] * 8
+
+
+def test_a_try_that_takes_long_is_not_waited_for(clock: list[float]) -> None:
+    """A silent host does not cost every file of a request the wait."""
+    _fail(KEY, clock, "timeout")
+    _fail(KEY, clock, "timeout")
+    clock[0] += PAUSE_SECONDS
+    assert host_breaker.admit(KEY)[1]
+    assert host_breaker.trying(KEY)
+    clock[0] += 3
+    assert not host_breaker.trying(KEY)
+    assert host_breaker.admit(KEY) == ("timeout", None)

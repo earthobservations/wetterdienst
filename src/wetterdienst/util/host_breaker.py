@@ -106,10 +106,14 @@ class HostBreaker:
             return None, host.probe
 
     def trying(self, key: Key) -> bool:
-        """Tell whether a try of a half open host is under way, whose result is worth waiting for."""
+        """Tell whether a try of a half open host is under way, whose result is worth waiting for.
+
+        One that has been under way for `PROBE_WAIT_SECONDS` is not: the host is likely still not there, and a request
+        would pay that wait for each file.
+        """
         with self._lock:
             host = self._hosts.get(key)
-            return host is not None and host.probe is not None and self._now() - host.probe_since < _FORGET_SECONDS
+            return host is not None and host.probe is not None and self._now() - host.probe_since < PROBE_WAIT_SECONDS
 
     def started(self) -> float:
         """Give the time a connection is begun at, which `failed` takes."""

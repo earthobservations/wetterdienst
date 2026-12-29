@@ -359,8 +359,9 @@ too long gets a 504. `0` switches a limit off. See
 
   After two failed connections (refused, or not accepted within the client timeout) begun a second or more apart, a
   provider's host is not asked for 30 seconds: requests that need it fail at once, with the 503 or 504 they would have
-  had. Then one connection tries it again, and the others wait up to 2 seconds for it. An answer with any status, a 429 or a slow one does not count. The REST API
-  and the MCP tools only; the library and the command line always ask.
+  had. Then one connection tries it again, and the others wait for it during its first 2 seconds. An answer with any
+  status, a 429 or a slow one does not count. The REST API and the MCP tools only; the library and the command line
+  always ask.
 
 - **`restapi_timeout`** · `WD_RESTAPI_TIMEOUT` · default `60.0`
 
