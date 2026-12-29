@@ -513,3 +513,49 @@ def test_a_reader_that_is_used_again_does_not_keep_the_dropped_run(server: Threa
 
     assert reader.get_station_forecast("01001").get_column("ttt").to_list() == [280.0]
     assert server.hits[_RUN] == 2
+
+
+# --- the cooldown is the drop's own (GH-5248) -----------------------------------------------------------------------
+
+
+def _fetch(url: str, cache: Path) -> bytes:
+    file = download_file(url, cache_dir=cache, ttl=CacheExpiry.TWELVE_HOURS)
+    file.raise_if_exception()
+    return file.content.read()  # ty: ignore[unresolved-attribute]
+
+
+def test_every_caller_of_a_drop_is_held_to_the_cooldown(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A provider that goes on sending a bad body is asked for it once more in the cooldown, not by every call."""
+    server.bodies["/table"] = b"page"
+    url = _url(server, "/table")
+
+    def _read_and_drop() -> bool:
+        _fetch(url, tmp_path)
+        return network.drop_cached_file(url, tmp_path, CacheExpiry.TWELVE_HOURS)
+
+    assert [_read_and_drop() for _ in range(4)] == [True, False, False, False]
+    assert server.hits["/table"] == 2
+    _cooldown_over()
+    assert [_read_and_drop() for _ in range(3)] == [True, False, False]
+    assert server.hits["/table"] == 3
+
+
+def test_a_failure_the_provider_reports_is_dropped_every_time(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """`cooldown=False`: such an answer is kept no more than a failed status is."""
+    server.bodies["/envelope"] = b"estado 429"
+    url = _url(server, "/envelope")
+
+    for _ in range(3):
+        _fetch(url, tmp_path)
+        assert network.drop_cached_file(url, tmp_path, CacheExpiry.TWELVE_HOURS, cooldown=False)
+
+    assert server.hits["/envelope"] == 3
+
+
+@pytest.mark.parametrize("options", [{"cache_disable": True}, {"ttl": CacheExpiry.NO_CACHE}], ids=["off", "no-cache"])
+def test_a_drop_where_nothing_is_cached_holds_nothing_back(tmp_path: Path, options: dict) -> None:
+    """Nothing was held, so nothing is remembered of it."""
+    arguments = {"ttl": CacheExpiry.TWELVE_HOURS, **options}
+
+    assert not network.drop_cached_file("http://127.0.0.1:9/x", tmp_path, **arguments)
+    assert network._unreadable_dropped == {}  # noqa: SLF001

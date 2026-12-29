@@ -29,7 +29,6 @@ from __future__ import annotations
 import io
 import logging
 import math
-import time
 import zipfile
 import zlib
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -357,7 +356,7 @@ class DwdKostraRequest:
             file.raise_if_exception()
         return files
 
-    def _download_one(self, url: str, *, refetch: bool = False) -> File:
+    def _download_one(self, url: str) -> File:
         return download_file(
             url=url,
             cache_dir=self.settings.cache_dir,
@@ -365,7 +364,6 @@ class DwdKostraRequest:
             client_kwargs=self.settings.fsspec_client_kwargs,
             cache_disable=self.settings.cache_disable,
             use_certifi=self.settings.use_certifi,
-            refetch_before=time.time() if refetch else None,
         )
 
     def _row_of(self, duration: int, file: File, cell: Cell) -> list[str]:
@@ -373,7 +371,8 @@ class DwdKostraRequest:
 
         A file that does not read as a table is a `MetaFileFormatError`: DWD's, not the request's, and the copy of it
         the cache made is dropped, so that the next request asks DWD again and not the cache for a week. A copy that was
-        kept by a request before (a page of an outage answered with a 200) is fetched once more before it is refused.
+        kept by a request before (a page of an outage answered with a 200) is read once more before it is refused. The
+        copy is dropped once in the cooldown, so a table that stays broken is not downloaded by every request (GH-5248).
         """
         try:
             return _read_row(file, cell, self.declaration)
@@ -381,7 +380,8 @@ class DwdKostraRequest:
             self._drop(file.url)
             if not file.from_cache:
                 raise
-        refetched = self._download_one(self.declaration.table_url(duration), refetch=True)
+        # through the cache, which asks DWD only where no copy is held
+        refetched = self._download_one(self.declaration.table_url(duration))
         refetched.raise_if_exception()
         try:
             return _read_row(refetched, cell, self.declaration)
