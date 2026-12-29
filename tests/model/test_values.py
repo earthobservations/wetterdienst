@@ -2513,7 +2513,8 @@ def test_the_readings_a_station_has_are_matched_to_a_parameter_in_the_providers_
     """The readings counted before `drop_nulls` are found for a parameter the provider writes in its own casing.
 
     As for the frame (a reader may report `w` where its metadata declares `W`): the rows of `TT_TER` are those of
-    `tt_ter`, or     the share would be taken of the rows left, which are all non-null (GH-3578).
+    `tt_ter`, or the
+    share would be taken of the rows left, which are all non-null (GH-3578).
     """
     request = DwdObservationRequest(parameters=[("subdaily", "temperature_air", "temperature_air_2m")])
     values = DwdObservationValues(
