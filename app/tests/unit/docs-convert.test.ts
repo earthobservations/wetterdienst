@@ -295,6 +295,9 @@ describe('convertMyst', () => {
     expect(part(':end-before: ## Example\n')).toBe('lead')
     expect(part(':start-after: ## Example\n:end-before: ## Questions\n')).toBe('example')
     expect(part(':start-after: ## Questions\n')).toBe('questions')
+    // a reworded file must not bring the whole of it onto the page unnoticed
+    const lost = convertMyst('```{include} ../a.md\n:start-after: ## Gone\n:end-before: ## Away\n```\n', { ...base, file: 'index.md', include })
+    expect(lost.problems).toEqual(['index.md: {include} finds no "## Gone" for :start-after:', 'index.md: {include} finds no "## Away" for :end-before:'])
   })
 
   it('reads the links of an included file from the folder `docs/` with `:relative-docs:`', () => {

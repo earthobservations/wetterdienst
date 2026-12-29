@@ -305,7 +305,7 @@ function firstSections(text: string, n: number): string {
 }
 
 /** The text of a file from the marker the app starts at (`<!-- docs-app-start -->`), else from the options of the directive: `:start-after:`, `:end-before:`, `:start-line:` (counted from 0, as MyST does), `:relative-docs:` */
-function included(text: string, block: Block): string {
+function included(text: string, block: Block, file: string, problems: string[]): string {
   const appStart = text.indexOf(APP_START)
   if (appStart >= 0) {
     text = text.slice(appStart + APP_START.length)
@@ -316,11 +316,18 @@ function included(text: string, block: Block): string {
       const at = text.indexOf(after)
       if (at >= 0)
         text = text.slice(at + after.length)
+      else
+        problems.push(`${file}: {include} finds no "${after}" for :start-after:`)
     }
   }
   const before = option(block, 'end-before')
-  if (before && text.includes(before))
-    text = text.slice(0, text.indexOf(before))
+  if (before) {
+    const at = text.indexOf(before)
+    if (at >= 0)
+      text = text.slice(0, at)
+    else
+      problems.push(`${file}: {include} finds no "${before}" for :end-before:`)
+  }
   const startLine = option(block, 'start-line')
   if (startLine)
     text = text.split('\n').slice(Number(startLine)).join('\n')
@@ -836,7 +843,7 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
           problems.push(`${opts.file}: {include} ${path} cannot be read`)
           continue
         }
-        let body = included(raw, block)
+        let body = included(raw, block, opts.file, problems)
         if (opts.includeSections)
           body = firstSections(body, opts.includeSections)
         // the text is read as part of this page: its links are relative to it (`:relative-docs:` has made the README's so)

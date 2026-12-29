@@ -79,6 +79,12 @@ describe('the sections of a page', () => {
     expect(sectionsIn(body).sections[0]!.text).toBe('name · required The description.')
   })
 
+  it('are found inside a fold as well', async () => {
+    const body = await parseBody('## Questions\n\n<details>\n<summary>Units</summary>\n\n### Does it convert units?\n\nIt does.\n\n</details>\n')
+    const { sections } = sectionsIn(body)
+    expect(sections.map(section => [section.heading, section.text])).toEqual([['Questions', 'Units'], ['Does it convert units?', 'It does.']])
+  })
+
   it('stop at 600 characters of text', async () => {
     const body = await parseBody(`## Long\n\n${Array.from({ length: 80 }, (_, at) => `Paragraph ${at} of some words.`).join('\n\n')}\n`)
     expect(sectionsIn(body).sections[0]!.text.length).toBeLessThanOrEqual(600)
