@@ -481,6 +481,13 @@ watch(
   },
 )
 
+// A removed network the link named stays in the address while the reader is told of it (GH-5282), so that a reload or Back tells it again, and does not take the
+// address for one of the provider alone and choose the network that is left
+function removedAddress() {
+  const [provider, network] = parameterSelectionRef.value?.removedAsked?.split('/') ?? []
+  return provider ? { provider, ...(network ? { network } : {}) } : {}
+}
+
 // Update URL when parameter, station selection, or data settings change
 watch(
   [
@@ -504,6 +511,7 @@ watch(
     () => dataSettings.value.stationDistanceHeterogeneous,
     () => dataSettings.value.useStationDistancePerParameter,
     selectedLeadTime,
+    () => parameterSelectionRef.value?.removedAsked,
   ],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
@@ -512,6 +520,7 @@ watch(
     : router.replace({
         query: {
           ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
+          ...removedAddress(),
           ...dataSettingsToQuery(dataSettings.value),
           ...settingsAddress(dataSettings.value, startingSettings.value, radiiUnchecked ? Object.keys(dataSettings.value.useStationDistancePerParameter) : parameterSelectionState.value.selection.parameters, isPinned),
           // a range cleared stays so in a link: with none, the page would start one (GH-3457)

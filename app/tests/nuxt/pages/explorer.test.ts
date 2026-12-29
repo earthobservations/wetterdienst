@@ -1965,6 +1965,19 @@ describe('explorer Page before any input (GH-4868)', () => {
   const dates = (wrapper: any) => wrapper.findAll('input[type="date"]').map((field: any) => field.element.value)
   const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
 
+  // GH-5282
+  it('keeps a removed network in the address while it tells of it, so that a second visit tells it again', async () => {
+    endpoints.push(registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage()))
+    endpoints.push(registerEndpoint('/api/providers', () => networksAnswer({ imgw: { meteorology: {} } })))
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=imgw&network=hydrology' })
+    mounted.push(wrapper)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(true), { timeout: 5000 })
+    // the page has written its address
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.mode).toBe('station'))
+    expect(useRouter().currentRoute.value.query).toMatchObject({ provider: 'imgw', network: 'hydrology' })
+    expect((wrapper.findComponent(ExplorerPage).vm as any).parameterSelectionState.selection.network).toBeUndefined()
+  })
+
   it('chooses the options that are the only ones, starts with the last days and hands Show\'s result the focus', async () => {
     register()
     const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: '/explorer?provider=wsv' })

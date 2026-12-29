@@ -511,14 +511,20 @@ watch([providerItems, networkItems, resolutions, datasets, provider, network, re
     dataset.value = only(datasets.value)
 }, { flush: 'post' })
 
-// the notice of a removed network goes once a network is chosen, and does not come back
+// the notice of a removed network goes once a network or another provider is chosen, and does not come back
 watch(network, (chosen) => {
   if (chosen)
+    removedAsked.value = undefined
+})
+watch(provider, (chosen) => {
+  if (!isInitializing.value && chosen !== removedAsked.value?.split('/')[0])
     removedAsked.value = undefined
 })
 
 // what could not be loaded, in the words of the notice above the fields (for the tour, GH-5035)
 defineExpose({
+  // for the address of the page, which keeps naming it while the notice stands
+  removedAsked,
   // the selection has been checked against what the network has, and holds parameters
   settled: computed(() => !isInitializing.value && !coveragePending.value && parameters.value.length > 0),
   failure: computed(() => {
@@ -616,7 +622,7 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
       />
       <RemovedNetworkNotice v-if="removedAsked" :name="removedAsked" />
       <UFormField :label="t('parameterSelection.providerLabel')">
-        <USelect v-model="provider" :items="providerItems" :placeholder="t('parameterSelection.selectProvider')" :disabled="!!restrictProvider || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'provider' }" @update:model-value="removedAsked = undefined" />
+        <USelect v-model="provider" :items="providerItems" :placeholder="t('parameterSelection.selectProvider')" :disabled="!!restrictProvider || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'provider' }" />
       </UFormField>
       <UFormField :label="t('parameterSelection.networkLabel')">
         <USelect v-model="network" :items="networkItems" :placeholder="t('parameterSelection.selectNetwork')" :disabled="!provider || !!restrictNetwork || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'network' }" />
