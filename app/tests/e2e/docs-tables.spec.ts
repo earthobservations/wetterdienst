@@ -7,7 +7,9 @@ import { gotoWaitsForHydration } from './hydration'
 
 gotoWaitsForHydration(test)
 
-const PAGE = '/docs/data/provider/dwd/observation'
+// a page with its tables written by hand, wide ones both open and folded: these tests run on a build without the generated
+// pages (`poe docs:generate`), where the parameter tables of the provider pages are not there
+const PAGE = '/docs/usage/restapi/choose-the-rows'
 
 /** For every table of the page that is shown (a closed block's is measured when it is opened): whether its box scrolls, and whether it is a named stop of the keyboard */
 function boxes(page: Page) {

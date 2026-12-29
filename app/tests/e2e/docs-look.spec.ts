@@ -219,7 +219,8 @@ test('shows the title a link names, below the table of contents of a narrow wind
 })
 
 test('underlines a link whose words are code', async ({ page }) => {
-  await page.goto('/docs/data/provider/dwd/observation/hourly')
+  // a table written by hand: a build without the generated pages has no parameter table
+  await page.goto('/docs/usage/restapi/partial-answers')
   const link = page.locator('.docs-prose td a:has(> code)').first()
   await expect(link).toHaveCSS('text-decoration-line', 'underline')
 })
