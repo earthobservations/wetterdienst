@@ -132,7 +132,8 @@ jobs:
     # at 60 minutes with 39 to 96 % of the tests done (GH-5112). At the speed seen most of them would have ended within
     # 90, the slowest would not. Except on Windows, the call of a remote test is held to 10 minutes, or what the test
     # names (`tests/conftest.py`, GH-5205), so that one slow provider takes less of the job's time; a run that is slow
-    # all over still ends here. A macOS leg is slower and has 120
+    # all over still ends here. A macOS leg is slower and has 120. A runner that DWD serves far too slowly ends at
+    # its start (`scripts/check_dwd_speed.py`, GH-5285)
     timeout-minutes: ${{ startsWith(matrix.os, 'macos-') && 120 || 90 }}
 
     strategy:

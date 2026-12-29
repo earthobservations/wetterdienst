@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Say at the start of a remote CI job whether this machine gets data from DWD fast enough to test (GH-5285).
 
-Some GitHub runners are served by opendata.dwd.de at a hundredth of the usual speed. The remote tests then run into
+Some GitHub runners are served by opendata.dwd.de at a small fraction of the usual speed. The remote tests then run into
 their 600 s limit one after the other, and the job is cancelled at its own limit, after 90 minutes and without a
 summary. This reads the start of a large file, and ends the job where that is too slow.
 
@@ -27,9 +27,10 @@ URL = "https://opendata.dwd.de/weather/local_forecasts/mos/MOSMIX_S/all_stations
 SIZE = 8_000_000
 #: how long a measurement reads at most, in seconds
 SECONDS = 25.0
-#: below this many bytes a second the job is ended. A usual runner gets MOSMIX_S (41 MB) read and parsed in under
-#: 4 s, so more than 10 MB/s; the runners of GH-5285 took 400 to 600 s for it, about 0.1 MB/s
-FLOOR = 1_000_000.0
+#: below this many bytes a second the job is ended. In the job logs the test that reads and parses MOSMIX_S (41 MB)
+#: takes 3 to 5 s on a usual runner (about 10 MB/s) and 6 to 10 minutes on those of GH-5285 (about 0.1 MB/s). Runners
+#: between, at 0.3 to 1 MB/s, have finished most of the suite within the job's limit and are let through
+FLOOR = 300_000.0
 #: how long the server may be silent, in seconds
 TIMEOUT = 15.0
 

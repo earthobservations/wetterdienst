@@ -2,6 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Tests for the check a remote CI job starts with (GH-5285), against a local server."""
 
+import contextlib
 import importlib.util
 import threading
 from collections.abc import Callable, Generator
@@ -62,17 +63,18 @@ def test_a_server_that_sends_too_slowly_ends_the_job(
     """Measured twice, and the summary says that nothing was tested."""
     over = threading.Event()
 
-    def stalls(handler: BaseHTTPRequestHandler) -> None:
+    def drips(handler: BaseHTTPRequestHandler) -> None:
         _head(handler, speed.SIZE)
-        handler.wfile.write(b"x" * 1000)
-        handler.wfile.flush()
-        over.wait(30)
+        with contextlib.suppress(OSError):
+            while not over.wait(0.02):
+                handler.wfile.write(b"x" * 1000)
+                handler.wfile.flush()
 
     summary = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    with _server(stalls) as url:
+    with _server(drips) as url:
         try:
-            assert speed.main(["--url", url, "--seconds", "0.5", "--floor", "1000000"]) == 1
+            assert speed.main(["--url", url, "--seconds", "0.5"]) == 1
         finally:
             over.set()
     output = capsys.readouterr().out
@@ -100,8 +102,9 @@ def test_a_transfer_that_ends_early_says_nothing_about_the_speed() -> None:
         assert speed.measure(url) is None
 
 
-def test_the_workflow_runs_the_check_and_sets_the_deadline() -> None:
-    """Both remote jobs, with the deadline before the job's limit."""
-    workflow = (Path(__file__).parent.parent / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
-    assert workflow.count("uv run --no-project python scripts/check_dwd_speed.py") == 2
-    assert workflow.count("export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))") == 2
+@pytest.mark.parametrize(("name", "checks", "deadlines"), [("tests.yml", 2, 2), ("coverage.yml", 1, 2)])
+def test_the_workflows_run_the_check_and_set_the_deadline(name: str, checks: int, deadlines: int) -> None:
+    """Every job that runs the remote tests, with the deadline before the job's limit."""
+    workflow = (Path(__file__).parent.parent / ".github" / "workflows" / name).read_text(encoding="utf-8")
+    assert workflow.count("uv run --no-project python scripts/check_dwd_speed.py") == checks
+    assert workflow.count("export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))") == deadlines
