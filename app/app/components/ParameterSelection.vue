@@ -498,7 +498,8 @@ function only<T>(items: T[]): T | undefined {
 // there until the new network's have come. Nor while a restore from the link waits for its Retry: the coverage is in before the restore goes on, and a choice
 // made then is told the parent as a new selection, which empties the place and the dates of the link
 watch([providerItems, networkItems, resolutions, datasets, provider, network, resolution, dataset, isInitializing, networkCoveragePending], () => {
-  if (!props.autoSelectSingle || isInitializing.value || restoreAfterRetry)
+  // nor where the link names a removed network: the reader is told so, and chooses, and is not moved to another one without a word (GH-5282)
+  if (!props.autoSelectSingle || isInitializing.value || restoreAfterRetry || removedAsked.value)
     return
   if (!provider.value)
     provider.value = only(providerItems.value)
@@ -509,6 +510,12 @@ watch([providerItems, networkItems, resolutions, datasets, provider, network, re
   else if (!networkCoveragePending.value && !dataset.value)
     dataset.value = only(datasets.value)
 }, { flush: 'post' })
+
+// the notice of a removed network goes once a network is chosen, and does not come back
+watch(network, (chosen) => {
+  if (chosen)
+    removedAsked.value = undefined
+})
 
 // what could not be loaded, in the words of the notice above the fields (for the tour, GH-5035)
 defineExpose({
@@ -607,10 +614,9 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
         :title="t('parameterSelection.networkRestrictionUnavailable', { network: restrictNetwork })"
         icon="i-ph-warning-circle"
       />
-      <!-- until the reader chooses a network -->
-      <RemovedNetworkNotice v-if="removedAsked && !network" :name="removedAsked" />
+      <RemovedNetworkNotice v-if="removedAsked" :name="removedAsked" />
       <UFormField :label="t('parameterSelection.providerLabel')">
-        <USelect v-model="provider" :items="providerItems" :placeholder="t('parameterSelection.selectProvider')" :disabled="!!restrictProvider || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'provider' }" />
+        <USelect v-model="provider" :items="providerItems" :placeholder="t('parameterSelection.selectProvider')" :disabled="!!restrictProvider || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'provider' }" @update:model-value="removedAsked = undefined" />
       </UFormField>
       <UFormField :label="t('parameterSelection.networkLabel')">
         <USelect v-model="network" :items="networkItems" :placeholder="t('parameterSelection.selectNetwork')" :disabled="!provider || !!restrictNetwork || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'network' }" />

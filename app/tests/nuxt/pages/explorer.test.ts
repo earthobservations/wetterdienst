@@ -1954,7 +1954,7 @@ describe('explorer Page before any input (GH-4868)', () => {
     endpoints.splice(0).forEach(remove => remove())
   })
 
-  // a network that requires dates, with one network, one resolution and one dataset, and a station without a record of when it began: `wsv`
+  // a network that requires dates, with one network, one resolution and one dataset, and a station without a record of when it began: `wsv`, as a backend before 0.212.0 lists it
   function register() {
     endpoints.push(registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage()))
     endpoints.push(registerEndpoint('/api/providers', () => networksAnswer({ wsv: { pegel: { date_required: true } } })))

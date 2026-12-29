@@ -335,7 +335,7 @@
     "maintainerRole": "Erfinner un Maintainer",
     "maintainerAge": "{age} Johr oold",
     "maintainerText2": "He bedrifft ok de apenbare Instanz ünner wetterdienst.eobs.org, de disse App, de API un den MCP-Endpunkt ümsüss bereitstellt.",
-    "maintainerBio": "Benjamin hett Wetterdienst erfunnen un entwickelt dat bet vundaag wieter. He hett 2020 in Dresden sienen MSc in Hydrologie maakt un arbeit siet dat as Data Engineer – de Hydrologie is em bleven: Blangen dat Wedder deckt de Bibliotheek ok Waterstänn un Afloop af.",
+    "maintainerBio": "Benjamin hett Wetterdienst erfunnen un entwickelt dat bet vundaag wieter. He hett 2020 in Dresden sienen MSc in Hydrologie maakt un arbeit siet dat as Data Engineer.",
     "coAuthorRole": "Co-Maintainer",
     "coAuthorBio": "Andreas is siet Juni 2020 bi Wetterdienst dorbi un kümmert sik üm dat, wat een Bibliotheek an't Leven höllt, nich üm dat, wat man süht: Continuous Integration, Paketeren, de Radar-Tests un de Dokumentatschoon. Doröver ut boot he Open-Source-Warktüüg för Daten, dorünner Kotori un PatZilla, un is as Co-Autor vun Wetterdienst nöömt.",
     "contributorsText": "Noch väl mehr hebbt över de Johren Adapters, Funkschonen un Korrekturen bidragen.",

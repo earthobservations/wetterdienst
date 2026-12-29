@@ -1,11 +1,10 @@
 // The unit types a reader can choose a unit for, and the units offered for each: the one list that the settings
 // page (`/settings`) offers rows from and the requests of the tools send their `unit_targets` from (GH-3878). A
-// curated subset of what the backend UnitConverter can convert to: 18 of its 28 types have a row here, and the
+// curated subset of what the backend UnitConverter can convert to: 15 of its 23 types have a row here, and the
 // length ones carry all six of their units. Adding a unit or a type is a product decision, not a gap to be closed by
-// copying the backend. Left out on purpose: mass_per_volume, degree_hour, volume and length_tiny are convertible
+// copying the backend. Left out on purpose: mass_per_volume, degree_hour and length_tiny are among the convertible
 // types with no row, and precipitation_intensity leaves out millimeter_per_second, which the backend refuses as a
-// target (it is what BUFR publishes a rain rate in, not a unit to read one in). concentration lists the two per-litre
-// units and not the two per-cubic-metre spellings of them.
+// target (it is what BUFR publishes a rain rate in, not a unit to read one in).
 // Each `default` is the backend's own default target for that type (`UnitConverter.targets`): what a request
 // that names no unit for the type gets, and what the settings start from. tests/unit/unit-targets.test.ts holds them to the
 // settings' defaults, and, through tests/unit/unit-target-defaults.json, tests/model/test_app_unit_target_defaults.py
@@ -18,7 +17,6 @@ export interface UnitTargetType {
   label: string
   units: readonly string[]
   default: string
-  /** Which block of the settings page the type is in. */
 }
 
 export const UNIT_TARGET_TYPES: readonly UnitTargetType[] = [

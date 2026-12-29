@@ -33,6 +33,15 @@ describe('settings schema', () => {
     expect(result.friendlyLabels).toBe(false)
   })
 
+  // GH-5282
+  it('drops the units of the removed quantities from stored settings and keeps the other choices', () => {
+    const stored = {
+      ...structuredClone(SETTINGS_DEFAULTS),
+      units: { ...SETTINGS_DEFAULTS.units, temperature: 'degree_fahrenheit', concentration: 'milligram_per_liter', conductivity: 'siemens_per_meter', volume_per_time: 'liter_per_second' },
+    }
+    expect(coerceSettings(stored).units).toEqual({ ...SETTINGS_DEFAULTS.units, temperature: 'degree_fahrenheit' })
+  })
+
   it('drops invalid individual fields back to defaults', () => {
     const corrupted = {
       ...structuredClone(SETTINGS_DEFAULTS),

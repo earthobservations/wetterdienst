@@ -1,4 +1,5 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
@@ -132,6 +133,24 @@ describe('parameterSelection Component', () => {
     const notice = wrapper.find('[data-testid="removed-network"]')
     expect(notice.text()).toContain(`${named} is no longer offered`)
     expect(notice.find('a').attributes('href')).toBe('/docs/data/overview#river-data')
+  })
+
+  // as the Explorer mounts it
+  it('does not move the link of a removed network to the network that is left, and the notice does not come back', async () => {
+    registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage())
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} }, imgw: { meteorology: {} } }))
+
+    const wrapper = await mountReady({ modelValue: { provider: 'imgw', network: 'hydrology' }, autoSelectSingle: true })
+    await flushPromises()
+
+    expect((wrapper.vm as any).network).toBeUndefined()
+    expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(true)
+    ;(wrapper.vm as any).network = 'meteorology'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(false)
+    ;(wrapper.vm as any).provider = 'dwd'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(false)
   })
 
   it('says nothing of a removed network where an older backend still lists it, or for a name that never was', async () => {
