@@ -24,15 +24,20 @@ describe('the pictures of the Explorer\'s page', () => {
 
   it('are light and dark, wide and narrow', () => {
     const names = stated.map(match => match[1]!)
-    for (const name of ['result', 'data', 'take']) {
+    for (const name of ['result', 'map', 'take']) {
       for (const variant of ['wide-light', 'wide-dark', 'narrow-light', 'narrow-dark'])
         expect(names).toContain(`/shots/explorer/${name}-${variant}.webp`)
     }
+    // the choice of the data is shown small, the same on every screen
+    expect(names).toContain('/shots/explorer/data-light.webp')
+    expect(names).toContain('/shots/explorer/data-dark.webp')
   })
 
   it.each(stated.map(match => [match[1]!, Number(match[2]), Number(match[3])]))('%s is there, at the size the page states, and small', (src, width, height) => {
     const bytes = readFileSync(at(`public${src}`))
-    expect(size(bytes)).toEqual([width, height])
+    // the narrow layout is taken at two pixels a point, and the data card is shown at its size in points
+    const scale = src.includes('/data-') ? 2 : 1
+    expect(size(bytes)).toEqual([width * scale, height * scale])
     expect(bytes.length).toBeLessThan(100 * 1024)
   })
 })
