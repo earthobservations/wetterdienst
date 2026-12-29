@@ -69,7 +69,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 ## What to watch for
 
-- **Periods:** `historical` is quality controlled, `recent` not completely yet, `now` holds the latest days. Without `periods` they follow from the time window.
+- **Periods:** `historical` is quality controlled, `recent` not completely yet, `now` holds the latest days of the 1, 5 and 10 minute data. Without `periods` they follow from the time window.
 - **The day** covers other hours from parameter to parameter: see [daily](daily.md#which-day-a-value-covers).
 - **Stations** differ in what they measure, and how far back: list them for the parameter you want.
 - **Checks:** values that cannot be right are removed or marked ([this network](#plausibility-checks)).
@@ -120,7 +120,7 @@ The table above lists every (useful) dataset on the file server with its combina
 of available resolutions. Only the 1, 5 and 10 minute data is offered
 in the "now" period, although this may change in the future.
 
-The two names of a dataset are ours (`precipitation`) and DWD's own (`precipitation`).
+A dataset has a name of ours (`climate_summary`) and one of DWD's (`kl`).
 
 This table and subsets of it can be printed with a function call of
 ``.discover()`` as described in the API section. Furthermore, individual
@@ -329,7 +329,7 @@ It is not a type of cloud and DWD documents no such code: in the hours of statio
 
 ### Measurement method indicators
 
-Whether a person or an instrument took a value is returned as `1` or `2`.
+For total cloud cover and visibility, whether a person or an instrument took the value is returned as `1` or `2`.
 
 <details>
 <summary>The parameters and the values</summary>
@@ -385,7 +385,7 @@ never returning a value.
 
 ### Solar timestamps and true local time
 
-Hourly solar is stamped in true local solar time and rounded to the hour; `true_local_time_offset` keeps the difference.
+Hourly solar timestamps are UTC, rounded to the nearest hour; `true_local_time_offset` says how far true local solar time runs ahead of them.
 
 <details>
 <summary>How far the two are apart, with a request</summary>
@@ -423,7 +423,7 @@ request = DwdObservationRequest(
 
 ### Quality
 
-DWD gives each row a quality level.
+DWD gives each row one or more quality levels.
 
 <details>
 <summary>What DWD says of quality, and how to read its field descriptions</summary>

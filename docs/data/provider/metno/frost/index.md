@@ -1,12 +1,12 @@
 # Frost
 
 ```{provider-facts} metno/frost
-Register for a free client ID at [frost.met.no](https://frost.met.no/auth/requestCredentials.html), or pass `Settings(auth={"metno_frost": "<client_id>"})`.
+Or pass `Settings(auth={"metno_frost": "<client_id>"})`. Register for a free client ID at [frost.met.no](https://frost.met.no/auth/requestCredentials.html).
 ```
 
 ## A first request
 
-The daily mean temperature of July 2024 at Oslo-Blindern (station `SN18700`), with the client ID set:
+The daily mean temperature of July 2024 at Oslo-Blindern (station `SN18700`). Python and the command line need your client ID; over REST and MCP the server needs it:
 
 <!-- tabs -->
 
@@ -66,7 +66,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 ## What to watch for
 
-- **A window is required** for values: give `start` and `end`. A window may hold at most 100,000 observations.
+- **A window is required** for values: give `start` and `end`. One request to Frost holds at most 100,000 observations, counted over all parameters of the dataset.
 - **The day** is the calendar day for the mean, 18 UTC to 18 UTC for maximum and minimum, 06 UTC to 06 UTC for precipitation: see [daily](daily.md#which-day-a-value-covers).
 - **Open periods:** a day is left out until it has closed; a month or year is returned and marked `completeness:Incomplete`.
 - **The code `-1`** of the precipitation sums is returned as `0.0` or `null` ([which](#the-code-1-of-the-precipitation-sums)).
@@ -114,7 +114,7 @@ the Barents Sea (east of 32 E). They stay in the list with the position Frost gi
 
 ### Start and end
 
-A station's dates are those of its data.
+A station's dates are those of its data, where Frost lists a series for it.
 
 <details>
 <summary>How the dates are read, and what a search with a window leaves out</summary>
@@ -526,7 +526,7 @@ incomplete data); Frost writes only `Incomplete`, never `Complete`. To keep the 
 
 ## The code -1 of the precipitation sums
 
-`-1` means no precipitation; what is returned depends on the resolution and the year.
+Frost documents `-1` as no precipitation. It is returned as `0.0`, or as null where the data do not bear that out (before 1982 for 6-hourly and hourly, and one daily station).
 
 <details>
 <summary>Frost's table and what wetterdienst returns</summary>
@@ -718,7 +718,7 @@ Read the `raw:-1` token to tell the two zeros apart.
 
 ## Sensors at several heights
 
-Where a station measures at several heights, the standard height is served, else the nearest other.
+Where a station measures at several heights, the standard height is served, else the nearest other. Wind speed and direction are taken from one height together, which may not be the standard one.
 
 <details>
 <summary>Heights per element, and the rule for wind speed and direction</summary>
@@ -807,7 +807,7 @@ temperature of SN99990 daily has one height. The mean and the maximum of the dai
 
 ## The other coded values
 
-Other negative codes of Frost are decoded too.
+Frost's other documented codes are decoded too.
 
 <details>
 <summary>The codes and what is returned</summary>

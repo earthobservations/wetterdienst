@@ -36,6 +36,14 @@ if TYPE_CHECKING:
 
 DOCS = Path(__file__).resolve().parents[1]
 
+#: the field of `Auth` (`settings.py`) that holds the key of each network that needs one: `WD_AUTH__<FIELD>`
+AUTH_FIELDS = {
+    "aemet/observation": "aemet",
+    "knmi/observation": "knmi_edr",
+    "metno/frost": "metno_frost",
+    "metoffice/observation": "ceda",
+}
+
 DIRECTIVE = re.compile(
     r"^```\{(provider-(?:facts|matrix|resolution|dataset))\} ([a-z0-9_/]+)\n(.*?)^```$", re.MULTILINE | re.DOTALL
 )
@@ -63,10 +71,17 @@ def facts(argument: str, body: str) -> str:
     """Write the key facts of a network."""
     provider, network = argument.split("/")
     metadata = _metadata(provider, network)
-    extent = metadata.extent
-    where = f"{metadata.country} ({extent.scope} network)" if extent else metadata.country
+    scope = metadata.extent.scope if metadata.extent else None
+    if scope == "national":
+        where = f"{metadata.country} (national network)"
+    else:
+        # the metadata's country is the operator's: it says nothing about where a wider network has its stations
+        where = f"{scope or 'unstated'} network, operated from {metadata.country}"
     if metadata.auth:
-        key = f"needed, set as `WD_AUTH__{provider.upper()}_{network.upper()}`"
+        if argument not in AUTH_FIELDS:
+            msg = f"{{provider-facts}} {argument}: needs a key, and `AUTH_FIELDS` names no setting for it"
+            raise RuntimeError(msg)
+        key = f"needed, set as `WD_AUTH__{AUTH_FIELDS[argument].upper()}`"
         if body.strip():
             key += f". {' '.join(body.split())}"
     else:
@@ -88,25 +103,34 @@ def facts(argument: str, body: str) -> str:
         ("Credit line", metadata.attribution or "none stated"),
         ("In a request", f'`provider="{provider}"`, `network="{network}"`'),
         ("Resolutions", resolutions),
-        ("First and last data", "per station, in the station list (`start_timestamp`, `end_timestamp`)"),
     ]
     return "\n".join(f"- **{label}:** {value}" for label, value in rows) + "\n"
+
+
+def _link(provider: str, network: str, resolution: str, dataset: str) -> str:
+    """Link a resolution's page, at the dataset's heading where the page has one."""
+    page = _page(provider, network, resolution)
+    if not page.exists():
+        return resolution
+    anchor = f"#{dataset}" if re.search(rf"^### {dataset}$", page.read_text(encoding="utf8"), re.MULTILINE) else ""
+    return f"[{resolution}]({resolution}.md{anchor})"
 
 
 def matrix(argument: str, body: str) -> str:  # noqa: ARG001
     """Write which dataset is offered in which resolution."""
     provider, network = argument.split("/")
     metadata = _metadata(provider, network)
-    datasets: dict[str, tuple[str, list[str]]] = {}
+    # per dataset, the source's names (it may differ from resolution to resolution) and the resolutions
+    datasets: dict[str, tuple[dict[str, None], list[str]]] = {}
     for resolution in metadata:
         for dataset in resolution:
-            datasets.setdefault(dataset.name, (dataset.name_original, []))[1].append(resolution.name)
+            originals, resolutions = datasets.setdefault(dataset.name, ({}, []))
+            originals[dataset.name_original] = None
+            resolutions.append(resolution.name)
     lines = ["| dataset | resolutions | original name |", "| --- | --- | --- |"]
-    for name, (original, resolutions) in datasets.items():
-        links = ", ".join(
-            f"[{r}]({r}.md#{name})" if _page(provider, network, r).exists() else r for r in resolutions
-        )
-        lines.append(f"| `{name}` | {links} | {_cell(original)} |")
+    for name, (originals, resolutions) in datasets.items():
+        links = ", ".join(_link(provider, network, r, name) for r in resolutions)
+        lines.append(f"| `{name}` | {links} | {_cell(', '.join(originals))} |")
     return "\n".join(lines) + "\n"
 
 
@@ -138,6 +162,9 @@ def _bounds(body: str, dataset: DatasetModel, argument: str) -> dict[str, str]:
         if not line.strip():
             continue
         name, _, value = line.partition(":")
+        if name.strip() in bounds:
+            msg = f"{{provider-dataset}} {argument}: bounds of {name.strip()!r} are given twice"
+            raise RuntimeError(msg)
         bounds[name.strip()] = value.strip()
     unknown = sorted(set(bounds) - {p.name for p in dataset.parameters})
     if unknown:

@@ -1890,7 +1890,8 @@ def test_docs_name_only_environment_variables_that_exist() -> None:
     for path in _prose_files():
         # the migration page names the old variables beside the new ones
         former = {f"WD_TS_{option}".upper() for option in OLD_OPTIONS} if path.name == "migrating.md" else set()
-        for token in set(re.findall(r"(?<![A-Za-z0-9_])WD_[A-Z0-9_]+", path.read_text(encoding="utf8"))):
+        text = provider_pages.expand(path.read_text(encoding="utf8"))
+        for token in set(re.findall(r"(?<![A-Za-z0-9_])WD_[A-Z0-9_]+", text)):
             name = token if token.startswith("WD_AUTH__") else token.split("__")[0]
             if name in former:
                 continue
@@ -2255,3 +2256,18 @@ def test_generated_provider_parts_are_under_their_own_headings() -> None:
             if match[3] != own:
                 wrong.append(f"{page}: {{{match[2]}}} {match[3]}, where it stands for {own}")
     assert not wrong, "\n".join(wrong)
+
+
+def test_provider_facts_name_the_setting_of_every_network_that_needs_a_key() -> None:
+    """Test that the generated key facts name a setting that exists for every network with a key, and no other."""
+    from wetterdienst import Wetterdienst  # noqa: PLC0415
+    from wetterdienst.settings import Auth  # noqa: PLC0415
+
+    needs_key = {
+        f"{provider}/{network}"
+        for provider, networks in Wetterdienst.registry.items()
+        for network in networks
+        if not Wetterdienst.is_standalone(provider, network) and Wetterdienst.resolve(provider, network).metadata.auth
+    }
+    assert set(provider_pages.AUTH_FIELDS) == needs_key
+    assert set(provider_pages.AUTH_FIELDS.values()) <= set(Auth.model_fields)
