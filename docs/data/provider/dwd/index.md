@@ -10,7 +10,7 @@ The German Weather Service (DWD) publishes measurements, forecasts and warnings 
 | API key | not needed |
 | Licence | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Credit line | Source: Deutscher Wetterdienst |
-| In a request | `provider="dwd"` and a `network` |
+| In a request | `provider="dwd"` and a `network`; radar, alerts, storm cells and KOSTRA have requests of their own |
 
 <!-- /facts -->
 
@@ -60,7 +60,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
 
 **MCP**
 
-The [MCP](../../../../usage/mcp.md) tool `values`:
+The [MCP](../../../usage/mcp.md) tool `values`:
 
 ```json
 {
@@ -76,7 +76,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 ## What to watch for
 
-- **The network** decides the kind of data: pick it in the table below.
+- **The network** decides the kind of data: pick it in the table below. Its page shows how to ask it.
 - **Stations** differ from network to network, and so do their ids.
 - **Date of an answer:** what `data_updated_at` means differs too ([update date](#update-date)).
 

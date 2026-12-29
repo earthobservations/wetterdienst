@@ -17,7 +17,7 @@ DWD's weather radar: composites over Germany with a short forecast, and the prod
 
 ## A first request
 
-The files of the 5-minute precipitation composite of the last half hour, run by run. The command line's `radar` command lists the radar sites.
+The files of the 5-minute precipitation composite of half an hour, starting an hour ago, run by run. The command line's `radar` command lists the radar sites.
 
 ```python
 import datetime as dt
@@ -26,8 +26,8 @@ from wetterdienst.provider.dwd.radar import DwdRadarParameter, DwdRadarValues
 
 request = DwdRadarValues(
     parameter=DwdRadarParameter.RV_REFLECTIVITY,
-    start=dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=30),
-    end=dt.timedelta(minutes=5),
+    start=dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1),
+    end=dt.timedelta(minutes=30),
 )
 for result in request.query():
     print(result.timestamp, result.filename)

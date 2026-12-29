@@ -81,7 +81,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 </details>
 
 <details>
-<summary>The network, its data model and reading `Jultag`</summary>
+<summary>The network, its data model and reading <code>Jultag</code></summary>
 
 #### Overview
 
@@ -174,7 +174,7 @@ winter wheat and winter rape (annual reporters), hazel (both reporter groups) an
 ## Periods and licence
 
 <details>
-<summary>What `historical` and `recent` hold, and DWD's terms</summary>
+<summary>What <code>historical</code> and <code>recent</code> hold, and DWD's terms</summary>
 
 #### Periods
 
