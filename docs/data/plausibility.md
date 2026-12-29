@@ -468,7 +468,7 @@ The 10-minute counts rest on measured runs, read on 2026-11-03 in 91 million 10-
 
 ### What `stuck` does not judge
 
-Not judged: relative humidity, wind direction, calms and dry spells, the extremes and amounts of short intervals, other resolutions than 10 minutes, hourly and daily, forecasts and derived quantities.
+Not judged, among others: relative humidity, wind direction, calms and dry spells, the extremes and amounts of short intervals, other resolutions than 10 minutes, hourly and daily, forecasts and derived quantities.
 
 <details>
 <summary>Why, one by one</summary>
@@ -627,7 +627,7 @@ the reader hands the core, **before** the window of the request is cut ([the cav
 
 ### What `step` does not judge
 
-Not judged: relative humidity, gusts, soil temperature, wind direction, radiation and amounts, other resolutions than 10 minutes, hourly and daily, forecasts and derived quantities.
+Not judged, among others: relative humidity, gusts, soil temperature, wind direction, radiation and amounts, other resolutions than 10 minutes, hourly and daily, forecasts and derived quantities.
 
 <details>
 <summary>What each limit would have flagged</summary>
@@ -785,7 +785,7 @@ A reading that `consistency` has judged bad, soft or hard, is no partner of a re
 
 ### What `relations` does not judge
 
-Not judged: a relation across two files, or one that the source's own definition does not make hold.
+Not judged, among others: a relation across two files, or one that the source's own definition does not make hold.
 
 <details>
 <summary>Which relations are left out, and why</summary>
@@ -1080,7 +1080,7 @@ the providers, and a test of each provider's reader pins its codes on a row of t
 <details>
 <summary>Which codes count, the default, and the count behind a DMI value</summary>
 
-It is soft by default, as `stuck`, `step` and `relations` are, here because the verdict is the source's and not the library's: it is no number outside what a sensor can produce, and a source's own scale (a code that says a value was corrected, a value not controlled) is not for the library to read as a rejection: it is never in the map, and nulling what the source flagged is for you to ask.
+The check `source` is soft by default, as `stuck`, `step` and `relations` are, here because the verdict is the source's and not the library's: it is no number outside what a sensor can produce, and a source's own scale (a code that says a value was corrected, a value not controlled) is not for the library to read as a rejection: it is never in the map, and nulling what the source flagged is for you to ask.
 
 A forecast network is judged soft in `source` as in every check but `floor` and `limits`; none of the forecast networks (DWD MOSMIX, DMO and SWSMOS) has a flag of its own that marks a value, so the check judges nothing there.
 

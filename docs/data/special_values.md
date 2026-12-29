@@ -198,12 +198,13 @@ null there, and one debug line per frame says how many: that count is the floor 
 **Range**
 
 - The one table of ranges is `wetterdienst.model.plausibility_ranges`, the same for every provider.
-- It finds, for example, at DMI and RMI (4021 °C, a rain beyond the records), a relative humidity below 1 % (an exact 0.0 of DWD's urban
-  10-minute data, 0.1 of DWD road), and at
-  DWD observation (a wind speed below 0 or above 115 m/s; `pressure_air_site` outside 300 to 1100 hPa,
-  `pressure_air_sea_level` outside 850 to 1100 hPa).
-- Météo-France synop (`pres`, `pmer`, the temperatures and the dew point, and `rr1` to `rr24` beyond the records) and
-  Geosphere (a `-1` of rain outside the daily code).
+- Examples of what it finds:
+  - at DMI and RMI: 4021 °C, a rain beyond the records;
+  - a relative humidity below 1 % (an exact 0.0 of DWD's urban 10-minute data, 0.1 of DWD road);
+  - at DWD observation: a wind speed below 0 or above 115 m/s; `pressure_air_site` outside 300 to 1100 hPa,
+    `pressure_air_sea_level` outside 850 to 1100 hPa;
+  - at Météo-France synop: `pres`, `pmer`, the temperatures and the dew point, and `rr1` to `rr24` beyond the records;
+  - at Geosphere: a `-1` of rain outside the daily code.
 
 **Elevation**
 

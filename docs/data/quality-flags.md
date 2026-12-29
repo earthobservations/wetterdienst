@@ -5,7 +5,7 @@ holding the flags its source publishes for it, and what wetterdienst itself foun
 
 - The meaning of a code differs from provider to provider, so a code from one says nothing about one from another;
   none is a scale of better and worse unless the table says so.
-- It is null where the source gives none, which is the case for every provider not listed below (the `suspect:`,
+- The column is null where the source gives no flag, which is the case for every provider not listed below (the `suspect:`,
   `rejected:` and `raw:` tokens apart).
 - Interpolated and summarized results have no such column, as they are made of several stations' readings.
 
@@ -500,7 +500,7 @@ A text with `rejected:<check>` before it is a number a [plausibility check](plau
 | Met Office observation | `9` in the hourly `cloud_cover_total`, the sky is obscured (null) |
 | MET Norway Frost | `-1` in `snow_depth`, no snow (0.0) |
 | MET Norway Frost | `-1` in the 6-hourly `precipitation_amount`, no precipitation (0.0 from 1982 on, null before it: the year is ours), and in the hourly one (the same, our reading: Frost's table lists the sum over an undefined period) |
-| MET Norway Frost | `-1` in the daily one, no precipitation (0.0 in every year, as Frost states; null for SN81930 up to 1993, a weekly reader whose `-1` is a day nobody read, GH-3820) |
+| MET Norway Frost | `-1` in the daily `precipitation_amount`, no precipitation (0.0 in every year, as Frost states; null for SN81930 up to 1993, a weekly reader whose `-1` is a day nobody read, GH-3820) |
 | MET Norway Frost | `-3` and `9` in `cloud_cover_total`, not estimated (null) |
 | MET Norway Frost | `-3` in `snow_depth`, not possible to measure (null) |
 | MET Norway Frost | `-3` in `wind_direction_mean_last_10min`, no unique direction when winds are weak (null) |
@@ -509,7 +509,7 @@ A text with `rejected:<check>` before it is a number a [plausibility check](plau
 | Météo-France observation | a temperature below 0 C at a station of Guadeloupe, Martinique, Guyane, Mayotte, Wallis-et-Futuna, French Polynesia or the Îles Éparses, such as the `-20.0` of a Martinique hour, and the hourly `U` of an hour whose `TD` is such a dew point, the same hygrometer (null) |
 | Météo-France observation | `9` in the hourly cloud cover, the sky is invisible (null) |
 | Météo-France observation | `999` in the wind directions `DD` (hourly) and `DXI` (daily) and `400` in `DXI`, no direction (null) |
-| Météo-France observation | `0` in them beside an `FF` or `FXI` of 0, a calm (null) |
+| Météo-France observation | `0` in the wind directions `DD` and `DXI` beside an `FF` or `FXI` of 0, a calm (null) |
 | Météo-France observation | any text that is no number (null) |
 | Météo-France synop | a temperature or dew point below 0 C at a station of Guadeloupe, Martinique, Guyane, Mayotte, Wallis-et-Futuna, French Polynesia or the Îles Éparses, and the `u` of a row whose `td` is such a dew point, the same hygrometer (null) |
 | Météo-France synop | a pressure, temperature, dew point or amount of rain beyond the records, such as the `369.15` K of a temperature or the `11170` Pa of a station pressure (null) |
