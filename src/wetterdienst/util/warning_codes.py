@@ -625,7 +625,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "lists",
         "No parameter of the glossary holds the text of `parameter` in its name, so the answer has no entry. The "
         "message names the closest ones.",
-        "Ask with a name the message offers, or without `parameter` for every name.",
+        "Ask with a name the message offers, or with a shorter part of the name.",
         "`glossary`.",
         see=(("Look up a parameter", "usage/restapi/glossary.md"),),
     ),

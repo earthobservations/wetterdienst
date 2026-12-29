@@ -995,7 +995,8 @@ def unknown_parameter_hint(item: str, names: Iterable[str]) -> str:
     The hint and the closest names, as the message of a parameter a request does not find has them.
     """
     suggestion, listed = _hint_and_names("parameters", item, [_CanonicalName(name, name) for name in names])
-    return f"{suggestion}{listed}".replace("`coverage` lists them all", "`glossary` without `parameter` lists them all")
+    # `coverage` lists a network's names, and this refusal is of no network
+    return f"{suggestion}{listed}".replace("; `coverage` lists them all", "")
 
 
 def is_quality_flag(parameter: ParameterModel) -> bool:

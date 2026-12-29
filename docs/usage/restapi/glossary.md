@@ -129,7 +129,7 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 
 - **`limit`** · whole number, 1 or more · optional
 
-  At most this many entries. Example: `limit=2`
+  At most this many entries; the one `parameter` names in full is kept among them. Example: `limit=2`
 
 - **`format`** · one of `json`, `compact` · default `json`
 

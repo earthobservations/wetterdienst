@@ -85,7 +85,7 @@ from wetterdienst.util.datetime import format_timestamp, parse_date_window, time
 from wetterdienst.util.geo import LATITUDE_MAX, LATITUDE_MIN, LONGITUDE_MAX, LONGITUDE_MIN
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.response_warnings import warn_response
-from wetterdienst.util.ui import read_list
+from wetterdienst.util.ui import read_list, shown_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -3130,7 +3130,8 @@ def get_glossary(
     surprising behaviour. Use `limit` to bound the result instead.
 
     The entry whose name is the whole of `parameter` also lists its `networks`, the answer to "who has it": read from
-    the metadata of every network, which imports them, so the first such call of a process takes a second or two.
+    the metadata of every network, which imports them, so the first such call of a process takes a moment
+    longer. `limit` keeps that entry.
     A `parameter` that no name holds gives no entry and the warning `unknown-parameter`, with a hint.
 
     The unit reported is the one a values request returns with unit conversion on (the default), so the
@@ -3171,19 +3172,20 @@ def get_glossary(
                 aggregation=canonical.aggregation,
             ),
         )
-        if limit is not None and len(entries) >= limit:
-            break
+    if limit is not None and len(entries) > limit:
+        # the entry named in full stays, in place of the last: a name that only holds the text may stand before it
+        named = [entry for entry in entries[limit:] if entry["name"] in needles]
+        entries = [*entries[: limit - len(named)], *named]
     for entry in entries:
         if entry["name"] in needles:
             entry["networks"] = _networks_with(entry["name"])
     names = [canonical.name for canonical in PARAMETER_TABLE if not canonical.quality_flag]
     if needle and not any(n in name for name in names for n in needles):
-        # the start of a long text says which name it was, and no more is echoed
-        shown = needle[:60]
+        # a long text is matched by its start, which is longer than any name, and shown as messages show a caller's
         warn_response(
             log,
             "unknown-parameter",
-            f"No parameter has '{shown}' in its name.{unknown_parameter_hint(shown, names)}",
+            f"No parameter has '{shown_text(needle)}' in its name.{unknown_parameter_hint(needle[:100], names)}",
         )
     return entries
 

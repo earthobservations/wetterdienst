@@ -1073,7 +1073,7 @@ no network and no stub.) The text is 28 to 54 % smaller than the JSON in every r
 
 A tool's `glossary` answer is cut to [the budget](mcp.md#the-size-of-an-answer) in both formats, after whole entries (the
 first of the table, in its order), and is whole where it fits, with no room kept for the note of a cut of it. The whole
-table is over 40,000 characters in either format: a tool returns the first 256 of 656 entries as text and the first 169
+table is over 40,000 characters in either format: a tool returns the first 255 of 660 entries as text and the first 169
 as JSON. The note is the warning `answer-truncated` of the header (`# warning answer-truncated: ...`) and of the
 `warnings` of the `metadata` block of the JSON (GH-4890). It says how
 many of how many entries are returned and how to get the rest: for a JSON answer whose request is whole as text

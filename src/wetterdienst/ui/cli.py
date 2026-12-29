@@ -2295,7 +2295,7 @@ def glossary(
     Settings()
     entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit)
 
-    if not entries and not recorded_warnings():
+    if not entries and not any(warning["code"] == "unknown-parameter" for warning in recorded_warnings()):
         # an empty list is an answer, as `/api/glossary`'s 200 is, and no failure (GH-2635); a name no parameter has
         # was told with its hint
         log.warning("No parameter matches the given filters.")

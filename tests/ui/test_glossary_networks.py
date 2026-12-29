@@ -72,6 +72,27 @@ def test_a_network_that_splits_a_parameter_over_resolutions_is_told_once_with_ea
     }
 
 
+@pytest.mark.parametrize("limit", [1, 3])
+def test_limit_keeps_the_entry_named_in_full(limit: int) -> None:
+    """Names that only hold the text stand before `snow_depth` in the table, and do not push it out."""
+    entries = get_glossary(parameter="snow_depth", limit=limit)
+
+    assert len(entries) == limit
+    assert entries[-1]["name"] == "snow_depth"
+    assert entries[-1]["networks"]
+
+
+def test_a_long_or_breaking_name_is_shown_as_messages_show_one() -> None:
+    """Cut with an ellipsis and no control character, so that the hint does not repeat what looks like the name."""
+    longest = max((entry["name"] for entry in get_glossary()), key=len)
+
+    (warning,) = _rest(parameter=longest + "x\n\x1b")["metadata"]["warnings"]
+
+    assert "\u2026' in its name." in warning["message"]
+    assert "\n" not in warning["message"]
+    assert "\x1b" not in warning["message"]
+
+
 @pytest.mark.parametrize("params", [{}, {"parameter": "radiation"}, {"unit_type": "temperature"}, {"limit": 3}])
 def test_no_entry_lists_networks_unless_one_is_named_in_full(params: dict[str, Any]) -> None:
     """The full vocabulary and a search by a part of a name are as they were."""
@@ -127,8 +148,8 @@ def test_a_name_no_parameter_has_is_told_with_a_hint() -> None:
     (warning,) = answer["metadata"]["warnings"]
     assert warning["code"] == "unknown-parameter"
     assert "Did you mean 'snow_depth'?" in warning["message"]
+    # no network was asked about, so `coverage`, which lists one network's names, is not named
     assert "`coverage`" not in warning["message"]
-    assert "`glossary` without `parameter` lists them all" in warning["message"]
 
 
 def test_the_command_line_tells_the_unknown_name_once(caplog: pytest.LogCaptureFixture) -> None:
