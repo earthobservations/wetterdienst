@@ -520,7 +520,7 @@ def _map(
 ) -> list[str]:
     """Compare what stands under any key of an object, of a map: one with a schema for `additionalProperties`.
 
-    `true`, `{}`, a schema of a title or a description alone and no `additionalProperties` at all say nothing of a
+    `true`, `{}`, a schema of annotations alone and no `additionalProperties` at all say nothing of a
     value, so such an object is no map (GH-4916).
     """
     values, new_values = old_node.get("additionalProperties"), new_node.get("additionalProperties")
@@ -529,10 +529,16 @@ def _map(
     if new_type is not None and "object" not in _as_set(new_type):
         return []
     if not _says_something(old, values):
+        if not asked or values is False:
+            return []
         # a request that took any key and takes none now
-        if asked and values is not False and new_values is False:
+        if new_values is False:
             return [f"{where}: is no longer an object of any key"]
-        return []
+        if values is None or not _says_something(new, new_values):
+            return []
+        # a request that took any value under its keys and holds it to something now
+        told = _schema(old, new, f"{where}{{}}", {} if values is True else values, new_values, asked=asked, seen=seen)
+        return [finding for finding in told if not finding.startswith(f"{where}{{}}: default changed from ")]
     new_properties = new_node.get("properties", {})
     found = []
     if _says_something(new, new_values):

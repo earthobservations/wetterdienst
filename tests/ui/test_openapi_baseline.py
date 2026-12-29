@@ -1276,3 +1276,19 @@ def test_a_type_beside_a_union_types_the_values_of_a_map() -> None:
     answers, _ = _map_change(typed, {"type": "object", "additionalProperties": True})
 
     assert answers == [f"{_ANSWER}: the values under its keys are no longer typed"]
+
+
+@pytest.mark.parametrize(
+    "anything",
+    [
+        pytest.param(True, id="true"),
+        pytest.param({}, id="empty"),
+        pytest.param({"x-unit": "C", "default": "b"}, id="annotated"),
+    ],
+)
+def test_a_request_map_of_any_value_that_is_held_to_something_is_a_finding(anything: Any) -> None:  # noqa: ANN401
+    """A request that took any value under its keys asks more once the values are of an enum; an answer asks nothing."""
+    untyped = {"type": "object", "additionalProperties": anything}
+    of_one = {"type": "object", "additionalProperties": {"type": "string", "enum": ["a"]}}
+
+    assert _map_change(untyped, of_one) == ([], [f'{_ASKED}{{}}: now takes only the enum members "a"'])
