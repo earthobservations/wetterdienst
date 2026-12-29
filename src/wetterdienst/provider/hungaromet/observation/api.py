@@ -20,11 +20,14 @@ values are.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import logging
 import re
+import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
+from io import BytesIO
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 import polars as pl
@@ -42,6 +45,7 @@ from wetterdienst.provider.hungaromet.observation.metadata import HungaroMetObse
 from wetterdienst.provider.hungaromet.observation.parser import UnreadableArchiveError, parse_stations, parse_values
 from wetterdienst.util.network import download_file, drop_cached_file, forget_remote_listing, list_remote_files_fsspec
 from wetterdienst.util.response_warnings import FILE_SKIPPED, SkipCause, note_skipped_download, warn_response
+from wetterdienst.util.row_claim import claim_rows
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -303,6 +307,21 @@ def _judged_differently(
     ]
 
 
+def _claim_whole_archives(archives: list[tuple[Period, _Archive, bytes]]) -> None:
+    """Hold the rows budget of the REST API for every row of the archives, before they are read again (GH-4997).
+
+    Only this read is large, and only for some parameters, which the data tell: measured, a 10 minute record of 19
+    years, 290 MB unpacked, about 500 MB over idle, where the first read holds under 100 MB and is not counted. The
+    reservation is raised without waiting, so that two requests that raise cannot wait for each other.
+    """
+    unpacked = 0
+    for _, _, content in archives:
+        with contextlib.suppress(zipfile.BadZipFile), zipfile.ZipFile(BytesIO(content)) as archive:
+            unpacked += sum(info.file_size for info in archive.infolist())
+    if (rows := unpacked // 500) >= 100_000:
+        claim_rows(rows)
+
+
 class HungaroMetObservationValues(TimeseriesValues):
     """Values class for the HungaroMet observation network."""
 
@@ -448,6 +467,8 @@ class HungaroMetObservationValues(TimeseriesValues):
             columns = _judged_differently(rows, dataset, window, years)
             if not columns:
                 break
+            if cut.start is None and cut.end is None:
+                _claim_whole_archives(archives)
             # read again for these alone, the others are settled
             rows = rows.filter(~pl.col("parameter").is_in(columns))
             frames, archives = self._parse(archives, dataset, columns, cut)
