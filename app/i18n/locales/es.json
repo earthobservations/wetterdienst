@@ -674,7 +674,8 @@
       "summary": "{count} red. Elige una resolución para abrirla en el Explorador. | {count} redes. Elige una resolución para abrir una en el Explorador.",
       "worldwide": "Todo el mundo",
       "open": "Abrir en el Explorador {parameter}, {resolution}, de {network}",
-      "showAll": "Mostrar las {count}"
+      "showAll": "Mostrar las {count}",
+      "noKey": "Una red sin botones necesita credenciales que este servidor no tiene."
     }
   },
   "measurement": {

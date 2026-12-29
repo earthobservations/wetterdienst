@@ -265,5 +265,10 @@ describe('glossary Page, search and descriptions (GH-4875)', () => {
     await vi.waitFor(() => expect(names(wrapper)).toEqual(['temperature_air_mean_2m', 'temperature_air_mean_2m_last_24h']))
     expect(wrapper.find('#temperature_air_mean_2m code').text()).toBe('temperature_air_mean')
     expect(wrapper.text()).not.toContain('`')
+    // the name written otherwise than as it is: with spaces, and the label in other letters
+    for (const term of ['Temperature air mean 2m', 'MEAN AIR TEMPERATURE (2 M)']) {
+      ;(wrapper.vm as any).search = term
+      await vi.waitFor(() => expect(names(wrapper)[0]).toBe('temperature_air_mean_2m'))
+    }
   })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GlossaryEntry, GlossaryResponse } from '#shared/types/api'
 import { isTopic, measurementPath, parameterPatterns, topicLabelKey, topicOfParameter } from '~/utils/measurement'
-import { matchesQuery } from '~/utils/search-index'
+import { matchesQuery, tokenize } from '~/utils/search-index'
 import { CATALOGUE_TIMEOUT_MS, gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t } = useI18n()
@@ -88,8 +88,10 @@ const entries = computed<GlossaryEntry[]>(() => {
   // the API returns them ordered by raw id, which bears no relation to the order of the labels on
   // screen once those are translated
   // the parameter searched for by its whole name or label comes first, not wherever the alphabet has it
-  const wanted = term.toLowerCase()
-  const isNamed = (entry: GlossaryEntry) => entry.name === wanted || parameterLabel(entry.name).toLowerCase() === wanted
+  // compared as the filter reads them, so that accents, spaces and underscores count for nothing
+  const key = (text: string) => tokenize(text).join(' ')
+  const wanted = key(term)
+  const isNamed = (entry: GlossaryEntry) => !!wanted && (key(entry.name) === wanted || key(parameterLabel(entry.name)) === wanted)
   return matching.sort((a, b) => Number(isNamed(b)) - Number(isNamed(a)) || collator.value.compare(parameterLabel(a.name), parameterLabel(b.name)))
 })
 // The parameter whose networks are shown, one at a time (GH-4875): `?parameter=` keeps it in the address, to be shared

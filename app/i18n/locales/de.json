@@ -674,7 +674,8 @@
       "summary": "{count} Netzwerk. Wähle eine Auflösung, um es im Explorer zu öffnen. | {count} Netzwerke. Wähle eine Auflösung, um eines im Explorer zu öffnen.",
       "worldwide": "Weltweit",
       "open": "{parameter}, {resolution}, von {network} im Explorer öffnen",
-      "showAll": "Alle {count} anzeigen"
+      "showAll": "Alle {count} anzeigen",
+      "noKey": "Ein Netzwerk ohne Knöpfe braucht Zugangsdaten, die dieser Server nicht hat."
     }
   },
   "measurement": {

@@ -674,7 +674,8 @@
       "summary": "{count} netværk. Vælg en opløsning for at åbne det i Udforskeren. | {count} netværk. Vælg en opløsning for at åbne et i Udforskeren.",
       "worldwide": "Hele verden",
       "open": "Åbn {parameter}, {resolution}, fra {network} i Udforskeren",
-      "showAll": "Vis alle {count}"
+      "showAll": "Vis alle {count}",
+      "noKey": "Et netværk uden knapper kræver adgangsoplysninger, som denne server ikke har."
     }
   },
   "measurement": {

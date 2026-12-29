@@ -128,10 +128,12 @@ async function showAll() {
             </div>
             <p v-else class="text-gray-600 dark:text-gray-400 sm:text-right">
               {{ network.resolutions.map(resolutionLabel).join(', ') }}
-              <span v-if="network.about.auth && !network.about.configured" class="sr-only">{{ t('providers.needsCredentials') }}</span>
             </p>
           </li>
         </ul>
+        <p v-if="shown.some(network => !explorerOffers(network.about))" class="mt-2 text-xs text-gray-600 dark:text-gray-400">
+          {{ t('glossary.networks.noKey') }}
+        </p>
         <UButton
           v-if="shown.length < networks.length"
           class="mt-2"

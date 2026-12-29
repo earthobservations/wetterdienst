@@ -674,7 +674,8 @@
       "summary": "{count} Netzwierk. Wiel eng Opléisung, fir et am Explorer opzemaachen. | {count} Netzwierker. Wiel eng Opléisung, fir eent am Explorer opzemaachen.",
       "worldwide": "Weltwäit",
       "open": "{parameter}, {resolution}, vun {network} am Explorer opmaachen",
-      "showAll": "All {count} weisen"
+      "showAll": "All {count} weisen",
+      "noKey": "En Netzwierk ouni Knäpp brauch Zougangsdaten, déi dëse Server net huet."
     }
   },
   "measurement": {

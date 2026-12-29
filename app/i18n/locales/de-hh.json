@@ -674,7 +674,8 @@
       "summary": "{count} Nettwark. Söök en Oplösung ut, denn geiht dat in'n Explorer op. | {count} Nettwarken. Söök en Oplösung ut, denn geiht een in'n Explorer op.",
       "worldwide": "Op de ganze Welt",
       "open": "{parameter}, {resolution}, vun {network} in'n Explorer apenmaken",
-      "showAll": "All {count} wiesen"
+      "showAll": "All {count} wiesen",
+      "noKey": "En Nettwark ahn Knööp bruukt Togangsdaten, de düsse Server nich hett."
     }
   },
   "measurement": {

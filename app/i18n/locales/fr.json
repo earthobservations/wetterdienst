@@ -674,7 +674,8 @@
       "summary": "{count} réseau. Choisis une résolution pour l'ouvrir dans l'Explorateur. | {count} réseaux. Choisis une résolution pour en ouvrir un dans l'Explorateur.",
       "worldwide": "Monde entier",
       "open": "Ouvrir {parameter}, {resolution}, de {network} dans l'Explorateur",
-      "showAll": "Afficher les {count}"
+      "showAll": "Afficher les {count}",
+      "noKey": "Un réseau sans boutons demande des identifiants que ce serveur n'a pas."
     }
   },
   "measurement": {

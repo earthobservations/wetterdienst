@@ -674,7 +674,8 @@
       "summary": "{count} netwerk. Kies een resolutie om het in de Verkenner te openen. | {count} netwerken. Kies een resolutie om er een in de Verkenner te openen.",
       "worldwide": "Wereldwijd",
       "open": "{parameter}, {resolution}, van {network} openen in de Verkenner",
-      "showAll": "Alle {count} tonen"
+      "showAll": "Alle {count} tonen",
+      "noKey": "Een netwerk zonder knoppen vraagt inloggegevens die deze server niet heeft."
     }
   },
   "measurement": {

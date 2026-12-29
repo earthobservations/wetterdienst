@@ -51,7 +51,7 @@ describe('the networks of a parameter on the glossary (GH-4875)', () => {
     // a badge and a code only where they tell something
     expect(wrapper.text()).not.toContain('Measurements')
     expect(wrapper.find('code').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Needs credentials that this server does not have')
+    expect(wrapper.text()).toContain('A network without buttons needs a key that this server does not have.')
   })
 
   it('names the network where a provider has two of them, and the kind where it is no measurement', async () => {

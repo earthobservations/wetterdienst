@@ -674,7 +674,8 @@
       "summary": "{count} network. Pick a resolution to open it in the Explorer. | {count} networks. Pick a resolution to open it in the Explorer.",
       "worldwide": "Worldwide",
       "open": "Open {parameter}, {resolution}, of {network} in the Explorer",
-      "showAll": "Show all {count}"
+      "showAll": "Show all {count}",
+      "noKey": "A network without buttons needs a key that this server does not have."
     }
   },
   "measurement": {
