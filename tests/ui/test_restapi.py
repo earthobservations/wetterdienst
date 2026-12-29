@@ -2755,6 +2755,7 @@ def _selection(**attributes: object) -> SimpleNamespace:
         _rank=None,
         parameters=[],
         options=SimpleNamespace(tidy=True),
+        request=SimpleNamespace(_reads_whole_files=False),
         start=None,
         end=None,
         **attributes,

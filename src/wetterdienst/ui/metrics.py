@@ -417,7 +417,7 @@ class MetricsMiddleware:
         context = self._request_context()
         if context is None:
             return 0, 0, 0
-        return context.in_flight, context.budget.waiting, context.budget.held
+        return context.in_flight, context.budget.queued, context.budget.held
 
     def _request_context(self) -> RequestContextMiddleware | None:
         app: Any = self.app

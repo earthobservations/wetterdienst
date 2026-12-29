@@ -79,6 +79,7 @@ from wetterdienst.util.response_warnings import (
     records_warnings,
     warn_response,
 )
+from wetterdienst.util.row_claim import done_reading, start_reading
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
@@ -824,6 +825,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if len(group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.parameters))) > 1:
             sort_columns = ["resolution", "dataset", *sort_columns]
         for position, ((station_id,), df_station_meta) in enumerate(self._counted(groups, bar)):
+            # what the last station's files took to read is free, whatever became of it: before anything is handed on,
+            # which a client may take its time over
+            done_reading()
             if self._tells_stations_walked:
                 yield self._stations_walked(position, stations_collected, len(groups))
             if stations_collected == self._sr._rank:  # noqa: SLF001
@@ -904,6 +908,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 df, search = df.head(0), None
             else:
                 df, search = self._choose_rows(selection, searched, df)
+            # before the rows are handed on: what a client takes its time over holds no file any more
+            done_reading()
             yield ValuesResult(
                 stations=self._sr,
                 df=df,
@@ -912,8 +918,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 warnings=list(self._sr.warnings),
             )
         else:
+            done_reading()
             if self._tells_stations_walked:
                 yield self._stations_walked(len(groups), stations_collected, len(groups))
+        done_reading()
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)
         check_cancelled()
@@ -1481,6 +1489,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             df = self._process_dataset(station_id, dataset, parameters)
             if not df.is_empty():
                 data.append(df)
+        if data:
+            # held again where the files of a later dataset gave it back and brought none (`util.row_claim`)
+            start_reading()
         return pl.concat(data) if data else pl.DataFrame(schema=LONG_SCHEMA)
 
     def _process_dataset(  # noqa: C901
@@ -1524,6 +1535,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 # DataFrame of width 0"), and it contributes no rows
                 data.append(self._shape(df, station_id, dataset, keep_source_text=judged))
             df = pl.concat(data) if data else pl.DataFrame(schema=LONG_SCHEMA)
+        if not df.is_empty():
+            # held again where a download since the last parse gave it back, of a file that is not there say: what was
+            # read of the station is concatenated and judged now (`util.row_claim`)
+            start_reading()
         if df.is_empty():
             # the empty frame of `LONG_SCHEMA`, as `shape_provider_frame` makes it of any provider frame without rows
             return df.drop(SOURCE_TEXT, strict=False)
