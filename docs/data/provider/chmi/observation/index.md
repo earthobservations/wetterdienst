@@ -55,8 +55,8 @@ for them in any resolution (checked 2026-10-29), so they are left out of the sta
 
 ## Wind
 
-CHMI states little about its wind elements, so the following is read from the files (Praha-Ruzyně, Brno-Tuřany and
-Cheb, August 2025):
+CHMI documents none of this. Its files give an element a short name and a unit and no more, so what follows about the
+meaning of the elements was read from the data (Praha-Ruzyně, Brno-Tuřany and Cheb, August 2025):
 
 - A 10-minute value is of the ten minutes that end at its timestamp. The gust's time, `Casmax`, fits the daily one only
   that way.
