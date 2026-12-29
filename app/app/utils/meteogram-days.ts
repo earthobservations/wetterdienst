@@ -7,7 +7,7 @@ import type { MeteogramUnits } from './meteogram-units'
 import type { WeatherKind } from './weather-kind'
 import type { Sky } from './weather-symbols'
 import { DateTime } from 'luxon'
-import { formatDayMonth, formatNumber, weekdayShort } from './format'
+import { formatDayMonth, formatHour, formatNumber, weekdayShort } from './format'
 import { classifyPrecip, METEOGRAM_SERIES, wetBulbApprox } from './meteogram'
 import { HOUR_MS } from './meteogram-geometry'
 import { planPrecipitation, precipitationOver } from './meteogram-precipitation'
@@ -15,7 +15,7 @@ import { findFirstAvailable } from './meteogram-series'
 import { withUnit } from './units'
 import { skyOfCloudCover, weatherCodeToKind } from './weather-kind'
 
-/** A day the run reaches fewer hours of than this is marked partial, with the hours it has */
+/** A day the run reaches fewer hours of than this is marked partial, with where the forecast starts or ends in it */
 const PARTIAL_BELOW_HOURS = 20
 
 export interface MeteogramDay {
@@ -47,11 +47,19 @@ export interface MeteogramDay {
   precipMissingHours: number
   isToday: boolean
   /**
-   * The hours of the day the forecast reaches, where it is less than 20 of them: the first day starts at the first hour after the
+   * Where the forecast starts and ends in a day it reaches fewer than 20 hours of: the first day starts at the first hour after the
    * run's issue, the last ends with the run (the minimum, maximum and rain are those of the hours it has). Null for a day it has 20 or
    * more hours of.
    */
-  partialHours: number | null
+  partial: PartialDay | null
+}
+
+/** The moments (ms) a day is cut at, each null where the forecast reaches that end of the day */
+export interface PartialDay {
+  /** the run's first hour, where it is after the day's midnight */
+  from: number | null
+  /** the end of the run's last hour, where it is before the midnight the day ends at */
+  until: number | null
 }
 
 /** How bad a WMO present-weather code is, for choosing the one a day is told by (0 for the codes that name no weather) */
@@ -229,15 +237,40 @@ export function meteogramDays(series: SeriesMap, { zone, today: todayISO, units,
     const precipLabel = dayPrecip !== null && units.canon('precipitation', dayPrecip) >= 0.1 ? `${precipMark}${withUnit(formatNumber(dayPrecip, locale, 1), units.unitOf('precipitation'))}` : null
     const isToday = dt.hasSame(today, 'day')
     // A day the run does not reach all of, at its start (the first hour of the run is the one after its issue) or its end: its
-    // minimum, maximum and rain are those of the hours the run reaches, so the row says how many they are, and is not read as a day's own
+    // minimum, maximum and rain are those of the hours the run reaches, so the row says from and until when, and is not read as a day's own
     // A day with 20 or more of its hours is not marked: the note is for a stub of a day, not for four hours missing at an end (GH-4175)
-    let partialHours: number | null = null
-    if (startUTC < minTime || maxTime + HOUR_MS < endUTC) {
-      const hours = Math.max(1, Math.round((Math.min(endUTC, maxTime + HOUR_MS) - Math.max(startUTC, minTime)) / HOUR_MS))
-      partialHours = hours < PARTIAL_BELOW_HOURS ? hours : null
+    let partial: PartialDay | null = null
+    const from = startUTC < minTime ? minTime : null
+    const until = maxTime + HOUR_MS < endUTC ? maxTime + HOUR_MS : null
+    if (from !== null || until !== null) {
+      const hours = Math.round(((until ?? endUTC) - (from ?? startUTC)) / HOUR_MS)
+      partial = hours < PARTIAL_BELOW_HOURS ? { from, until } : null
     }
-    out.push({ date: dt, kind, sky, precipitationMm: dayPrecip === null ? null : units.canon('precipitation', dayPrecip), precipitationPeakMm: over?.peak == null ? null : units.canon('precipitation', over.peak), weekday: weekdayShort(dt, language), dayMonth: formatDayMonth(dt, language), tempLabel, precipLabel, precipBlockHours, precipMissingHours, isToday, partialHours })
+    out.push({ date: dt, kind, sky, precipitationMm: dayPrecip === null ? null : units.canon('precipitation', dayPrecip), precipitationPeakMm: over?.peak == null ? null : units.canon('precipitation', over.peak), weekday: weekdayShort(dt, language), dayMonth: formatDayMonth(dt, language), tempLabel, precipLabel, precipBlockHours, precipMissingHours, isToday, partial })
     dt = dt.plus({ days: 1 })
   }
   return out
+}
+
+export interface PartialDayContext {
+  t: (key: string, params?: Record<string, unknown>) => string
+  /** the language tag dates are written in */
+  language: string
+  /** the station's time zone, which the day is a day of and the times are written in */
+  zone: string
+}
+
+/**
+ * What a partial day's note says: "from 05:00", "until 18:00" or "05:00–18:00", in the station's time zone, as the card's date, the
+ * chart and the table are (GH-4912). `spoken` is what a screen reader is given in place of a range, whose dash it need not read; null
+ * where the text says it in words already.
+ */
+export function partialDayNote({ from, until }: PartialDay, { t, language, zone }: PartialDayContext): { text: string, spoken: string | null } {
+  const time = (ms: number) => formatHour(ms, language, zone)
+  if (from !== null && until !== null) {
+    const range = { from: time(from), until: time(until) }
+    // a range of two times is written alike in every language; its words are for a screen reader
+    return { text: `${range.from}–${range.until}`, spoken: t('meteogram.chart.dayFromUntilSpoken', range) }
+  }
+  return { text: from !== null ? t('meteogram.chart.dayFrom', { time: time(from) }) : t('meteogram.chart.dayUntil', { time: time(until!) }), spoken: null }
 }

@@ -77,11 +77,11 @@ describe('the compact view of a run with a dry hourly tail', () => {
     expect([icon(8), icon(9), icon(6)]).toEqual(['rain', 'rain', 'partlyCloudy'])
   })
 
-  it('says of the first day, which the run starts in after its midnight, and of the last, which it ends in, how many hours they have', async () => {
+  it('says of the first day, which the run starts in after its midnight, and of the last, which it ends in, where the forecast starts or ends', async () => {
     const wrapper = await compact()
     const all = cards(wrapper)
-    expect(all[0]!.find('[data-testid="partial-day"]').text()).toBe('partial, 19 h')
-    expect(all.at(-1)!.find('[data-testid="partial-day"]').text()).toBe('partial, 12 h')
+    expect(all[0]!.find('[data-testid="partial-day"]').text()).toBe('from 05:00')
+    expect(all.at(-1)!.find('[data-testid="partial-day"]').text()).toBe('until 12:00')
     expect(wrapper.findAll('[data-testid="partial-day"]')).toHaveLength(2)
   })
 
@@ -104,7 +104,7 @@ describe('the map\'s day rows of the same run', () => {
     expect(late.text()).toContain('Wed')
     expect(late.find('[data-testid="row-precip"]').text()).toContain('≈1.2 mm')
     expect(late.find('[data-testid="row-precip"]').text()).toContain('approximately, from 12 h totals')
-    expect(rows[0]!.find('[data-testid="partial-day"]').text()).toBe('partial, 19 h')
-    expect(rows.at(-1)!.find('[data-testid="partial-day"]').text()).toBe('partial, 12 h')
+    expect(rows[0]!.find('[data-testid="partial-day"]').text()).toBe('from 05:00')
+    expect(rows.at(-1)!.find('[data-testid="partial-day"]').text()).toBe('until 12:00')
   })
 })

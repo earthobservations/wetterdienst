@@ -40,8 +40,8 @@ test('shows the rain of the late days in the compact view, marked as made of 12 
   await expect(cards.nth(1).getByTestId('day-precip')).toContainText('6.8 mm')
   await expect(cards.nth(1).getByTestId('day-precip')).not.toContainText('≈')
   // the first day starts after its midnight, the last ends with the run
-  await expect(cards.first().getByTestId('partial-day')).toHaveText('partial, 19 h')
-  await expect(cards.last().getByTestId('partial-day')).toHaveText('partial, 12 h')
+  await expect(cards.first().getByTestId('partial-day')).toHaveText('from 05:00')
+  await expect(cards.last().getByTestId('partial-day')).toHaveText('until 12:00')
   expect(backend.unanswered).toEqual([])
 })
 

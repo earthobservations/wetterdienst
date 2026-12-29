@@ -824,3 +824,56 @@ describe('widget Page, a station lookup that nothing answers', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('Station not found'))
   })
 })
+
+// The loading line is there from the first moment, and the values are given up as the station's lookup is (GH-5230)
+describe('widget Page, waiting', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows the loading line while the station is looked up', async () => {
+    let answer!: () => void
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    onTestFinished(registerEndpoint('/api/stations', async () => {
+      await held
+      return { stations: [] }
+    }))
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=00001' })
+    onTestFinished(() => wrapper.unmount())
+    expect(wrapper.find('main').text()).toMatch(/^Loading forecast\s?…$/)
+    answer()
+    await vi.waitFor(() => expect(wrapper.find('main').text()).toContain('Station not found'))
+    expect(wrapper.find('main').text()).not.toContain('Loading forecast')
+  })
+
+  it('shows none without a station', async () => {
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget' })
+    onTestFinished(() => wrapper.unmount())
+    expect((wrapper.vm as any).pending).toBe(false)
+  })
+
+  it('tells values that nothing answers as a failed request with a Retry, which asks again', async () => {
+    onTestFinished(registerEndpoint('/api/stations', () => ({
+      stations: [{ station_id: '01001', name: 'Jan Mayen', latitude: 70.9, longitude: -8.7 }],
+    })))
+    const signals: AbortSignal[] = []
+    // a fetch that does not heed its signal: the wait ends all the same
+    globalThis.fetch = vi.fn().mockImplementation((_input, init) => {
+      signals.push(init.signal)
+      return signals.length === 1 ? new Promise(() => {}) : Promise.resolve(new Response(JSON.stringify({ values: [] }), { status: 200 }))
+    })
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001' })
+    onTestFinished(() => wrapper.unmount())
+    await vi.waitFor(() => expect(signals).toHaveLength(1))
+    expect(wrapper.find('main').text()).toMatch(/^Loading forecast\s?…$/)
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS + 1000)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"] [role="alert"]').text()).toBe('Request failed'))
+    expect(signals[0]!.aborted).toBe(true)
+    await wrapper.find('[data-testid="widget-retry"]').trigger('click')
+    await vi.waitFor(() => expect(signals).toHaveLength(2))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="widget-failure"]').exists()).toBe(false))
+  })
+})
