@@ -1556,7 +1556,8 @@ class TimeseriesRequest:
                 words first (matching at any threshold below 1), then the stations found by another name of their place
                 (see `threshold`), then the similar names. Among equal matches the station whose listed record
                 covers more of the request's window comes first (where it has one), then one that still reports,
-                then the longer record, then the closer whole name, then `station_id`.
+                then the longer record, then the closer whole name, then `station_id`. For a window that reaches up to
+                today a station that still reports comes before what is covered.
             threshold: Threshold for the fuzzy search, by keyword. The name and the station names are compared
                 without regard to case and diacritics, an umlaut written out counting as the umlaut:
                 "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`). At any threshold below 1,
@@ -1606,7 +1607,8 @@ class TimeseriesRequest:
         # The rule reorders and admits, never lifts the limit: only the best `rank` stations are kept, however
         # many names of a big catalogue hold a short query. Equal scores are common (WRatio gives 90 to any name
         # that holds a short query), so they are broken by the records the list states (`record_order`: the window
-        # covered, a station that reports, the longer record, GH-4874), then by the closer whole name
+        # covered, a station that reports -- that first for a window up to today --, the longer record, GH-4874), then
+        # by the closer whole name
         # (`fuzz.ratio`: "Saarland" finds "Rheinland-Pfalz und Saarland: Saarland" before "Rheinland-Pfalz und
         # Saarland: Rhein, Pfalz, Nahe und Mosel", GH-4207). A tie on all is ordered by station_id, which does not
         # depend on how the provider sorts its list. (GH-3025)

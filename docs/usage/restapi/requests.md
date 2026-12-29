@@ -92,6 +92,10 @@ or a usage error. [The OpenAPI document](versioning.md#the-openapi-document) sta
   3. the longer record;
   4. the closer whole name (the nearer station, for another name of a place), then the station id.
 
+  Where the window reaches up to today (it ends today, later, or no further back than that lag, the shortest of the
+  resolutions asked for), steps 1 and 2 change places: `timestamp=1900/2026` takes the station that still reports, not
+  one with a longer record that has stopped.
+
   A station list without dates is ordered by the last step alone.
 - Where the station read holds no values of a parameter, the first `parameter-without-rows` warning (or
   `station-skipped`, with `min_coverage`) names up to five of the other equally good matches with the years of their

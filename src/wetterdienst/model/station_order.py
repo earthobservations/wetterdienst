@@ -61,11 +61,14 @@ def record_order(
     *,
     local_date_ends: frozenset[str] = frozenset(),
     now: dt.datetime | None = None,
-) -> dict[str, tuple[int, bool, int]]:
+) -> dict[str, tuple[int, int, int]]:
     """Give each station of a list the key it is preferred by among equally good matches, the smaller the better.
 
     In this order: how much of the window (`start` to `end`, where the request has one) the listed record covers,
-    then whether the station still reports, then the length of the record. A station has a row per dataset; its record
+    then whether the station still reports, then the length of the record. For a window that reaches up to today (its
+    `end` is today, later, or no further back than the list-end lag, the shortest of the resolutions listed) whether
+    the station still reports comes first, so that a long record that has stopped does not win over the one that
+    goes on. A station has a row per dataset; its record
     runs from the earliest of their starts to the latest of their ends. An end the list does not state is that of a
     station still reporting, a start it does not state counts as no length, and neither cuts into the window. A list
     without the columns gives no keys, and one without any date the same key to every station: both keep the order
@@ -74,6 +77,8 @@ def record_order(
     if df.is_empty() or not {"station_id", "resolution", "start_timestamp", "end_timestamp"} <= set(df.columns):
         return {}
     now = now or dt.datetime.now(dt.UTC)
+    lag = min(LIST_END_LAG_BY_RESOLUTION.get(resolution, LIST_END_LAG) for resolution in df["resolution"].unique())
+    up_to_today = end is not None and end + lag >= now
     records = (
         df.select("station_id", "resolution", "start_timestamp", counted_end(now, local_date_ends))
         .group_by("station_id")
@@ -93,7 +98,9 @@ def record_order(
             # negative where the record ends before the window: the further off, the worse
             covered = min(end, end if reporting else last) - max(start, first or start)
         length = (now if reporting else last) - first if first is not None else dt.timedelta(0)
-        order[station_id] = (-(covered // dt.timedelta(microseconds=1)), not reporting, -length.days)
+        cover = -(covered // dt.timedelta(microseconds=1))
+        first_two = (int(not reporting), cover) if up_to_today else (cover, int(not reporting))
+        order[station_id] = (*first_two, -length.days)
     return order
 
 

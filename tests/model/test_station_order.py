@@ -63,12 +63,38 @@ def test_a_station_that_reports_comes_first_then_the_longer_record() -> None:
     assert _ordered(_list(_RECORDS)) == ["3", "2", "1", "4"]
 
 
-def test_with_a_window_the_record_that_covers_more_of_it_comes_first() -> None:
+def test_with_a_window_in_the_past_the_record_that_covers_more_of_it_comes_first() -> None:
     """The cover of the window decides before whether a station reports."""
     df = _list(_RECORDS)
-    assert _ordered(df, _day(1900), _day(2026, 12, 31)) == ["1", "3", "2", "4"]
+    assert _ordered(df, _day(1900), _day(2000)) == ["1", "4", "3", "2"]
     # a window each of the reporting ones covers whole is decided by the length
     assert _ordered(df, _day(2020), _day(2020, 12, 31))[:2] == ["3", "2"]
+
+
+# DWD's records: the one that stopped covers more of 1900 to 2026 than the one that reports
+_STUTTGART = [
+    ("04933", "Stuttgart-Hohenheim", _day(1900), _day(1977, 12, 31)),
+    ("04931", "Stuttgart-Echterdingen", _day(1953), _day(2026, 12, 27)),
+]
+_KOELN = [
+    ("02968", "Köln-Stammheim", _day(1945), _day(2024, 12, 31)),
+    ("02667", "Köln/Bonn", _day(1957), _day(2026, 12, 27)),
+]
+
+
+@pytest.mark.parametrize(("rows", "reporting"), [(_STUTTGART, "04931"), (_KOELN, "02667")])
+@pytest.mark.parametrize("end", [_day(2026, 12, 31), _day(2030), _day(2026, 12, 29), _day(2026, 12, 23)], ids=str)
+def test_a_window_up_to_today_takes_the_station_that_still_reports(
+    rows: list[tuple[str, str, dt.datetime, dt.datetime]], reporting: str, end: dt.datetime
+) -> None:
+    """The year's end, a later one, today, and a day within the lag of the list's ends."""
+    assert _ordered(_list(rows), _day(1900), end)[0] == reporting
+
+
+def test_a_window_wholly_in_the_past_takes_the_station_that_covers_more_of_it() -> None:
+    """Beyond the lag the window is past, and the record that has stopped may cover more of it."""
+    assert _ordered(_list(_STUTTGART), _day(1900), _day(2026, 12, 1))[0] == "04933"
+    assert _ordered(_list(_STUTTGART), _day(1900), _day(1970))[0] == "04933"
 
 
 @pytest.mark.parametrize("window", [(_day(2026), _day(2026, 12, 31)), (_day(2026, 12), _day(2026, 12, 31))])
