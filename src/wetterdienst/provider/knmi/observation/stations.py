@@ -191,17 +191,19 @@ def _last_months(
     return months
 
 
-def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[str, dt.datetime]:
+def _last_data(
+    settings: Settings, wsis: list[str], now: dt.datetime, refused: dict[str, int]
+) -> dict[str, dt.datetime]:
     """Read when the data of closed stations ends: the end of the last day with a value (see the module).
 
     The last monthly value of each station names the month the values stop in, and the daily values from then to a
     year after (366 days) name the last day. A station without a monthly value, or one the API has no data for (a 404),
     has no end that is known; one without a daily value after its last monthly one ends with that.
 
-    A station whose dates the API refuses when asked for alone has no end either, which a warning says. Where that is
-    most of the closed stations, it is not the stations, and the list is a `DownloadError` (GH-5313).
+    A station whose dates the API refuses when asked for alone has no end either, and is put into `refused` with the
+    status (`warn_undated` says so). Where that is most of the closed stations, it is not the stations, and the list is
+    a `DownloadError` (GH-5313).
     """
-    refused: dict[str, int] = {}
 
     def refuse(station: str, status: int, url: str) -> None:
         refused[station] = status
@@ -228,20 +230,21 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
         elif file.status != HTTPStatus.NOT_FOUND:
             refuse(station, file.status, url)
             del ends[station]
-    if refused:
-        stations = sorted(refused)
-        statuses = ", ".join(str(status) for status in sorted(set(refused.values())))
-        warn_response(
-            log,
-            FILE_SKIPPED,
-            f"KNMI's EDR API refused the request for the dates of closed stations (status {statuses}): "
-            f"{', '.join(stations)}. They are listed without an end_timestamp, as if still open",
-            stations=stations,
-        )
     return ends
 
 
-def read_stations(settings: Settings, now: dt.datetime) -> pl.DataFrame:
+def warn_undated(station_id: str, status: int) -> None:
+    """Say that the API refused the request for a station's dates, so that its end is not known."""
+    warn_response(
+        log,
+        FILE_SKIPPED,
+        f"KNMI's EDR API refused the request for the dates of the station {station_id} (status {status}), which is "
+        "listed without an end_timestamp, as if still open",
+        stations=[station_id],
+    )
+
+
+def read_stations(settings: Settings, now: dt.datetime, refused: dict[str, int] | None = None) -> pl.DataFrame:
     """Read the stations of KNMI's network, one row each, with `end_timestamp` for those that have closed.
 
     `end_timestamp` is the end of the last day with a value, and empty for a station that is open, which is still
@@ -273,7 +276,7 @@ def read_stations(settings: Settings, now: dt.datetime) -> pl.DataFrame:
     today = floor(now, Resolution.DAILY).strftime(_STAMP_FORMAT)
     open_now = _listing(f"{url}?datetime={today}/{today}", settings)
     closed = sorted({f["id"] for f in features} - {f["id"] for f in open_now["features"]})
-    ends = _last_data(settings, closed, now) if closed else {}
+    ends = _last_data(settings, closed, now, {} if refused is None else refused) if closed else {}
     end = (
         pl.col("station_id").replace_strict(ends, default=None, return_dtype=pl.Datetime("us", "UTC"))
         if ends

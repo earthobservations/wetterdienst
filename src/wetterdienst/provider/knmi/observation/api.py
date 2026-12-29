@@ -28,17 +28,17 @@ from wetterdienst.provider.knmi.observation import edr
 from wetterdienst.provider.knmi.observation.grid import CALENDAR_RESOLUTIONS, floor
 from wetterdienst.provider.knmi.observation.metadata import KnmiObservationMetadata
 from wetterdienst.provider.knmi.observation.parser import knmi_readings, without_rows_before_the_variable
-from wetterdienst.provider.knmi.observation.stations import read_stations
+from wetterdienst.provider.knmi.observation.stations import read_stations, warn_undated
 from wetterdienst.settings import Settings
 from wetterdienst.util.network import cached_copy_is_held, download_file
-from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, records_warnings
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from typing_extensions import Unpack
 
-    from wetterdienst.model.result import ValuesResult
+    from wetterdienst.model.result import StationsResult, ValuesResult
     from wetterdienst.model.row_selection import RowOptions
 
 log = logging.getLogger(__name__)
@@ -266,6 +266,9 @@ class KnmiObservationValues(TimeseriesValues):
             dataset = parameter_or_dataset.dataset
         else:
             return pl.DataFrame()
+        request = cast("KnmiObservationRequest", self._sr.request)
+        if (status := request._refused_dates.get(station_id)) is not None:  # noqa: SLF001
+            warn_undated(station_id, status)
         settings = cast("Settings", self._sr.request.settings)
         start_date = self._sr.start
         end_date = self._sr.end
@@ -412,6 +415,8 @@ class KnmiObservationRequest(TimeseriesRequest):
                     "the EDR API refuses it. " + msg
                 )
             raise CredentialMissingError(msg)
+        #: the stations whose dates the API refused in the last read of the list, with the status
+        self._refused_dates: dict[str, int] = {}
         # When the whole request targets the daily resolution, snap start down to the day: a daily value is stamped
         # with its date, so a query beginning mid-day should include that day, and flooring start here (the one
         # filter the framework shares across resolutions) keeps the stamp on the date AND the day in range. The
@@ -427,6 +432,22 @@ class KnmiObservationRequest(TimeseriesRequest):
         for resolution in (Resolution.DAILY, *CALENDAR_RESOLUTIONS):
             if self.start and resolutions == {resolution}:
                 self.start = floor(cast("dt.datetime", self.start), resolution)
+
+    @records_warnings()
+    def all(self) -> StationsResult:
+        """Get all stations, with a warning for each whose dates the API refused (GH-5313).
+
+        A selection of them does not warn (`_stations_to_select_among`): a values request says it where it reads such a
+        station, and not for one that nobody asked for. So a filtered station list does not say it.
+        """
+        result = super().all()
+        for station_id, status in self._refused_dates.items():
+            warn_undated(station_id, status)
+        return result
+
+    def _stations_to_select_among(self) -> pl.DataFrame:
+        """Build the stations to select among: those `all()` lists, without its warnings of refused dates."""
+        return super().all().df
 
     def _all(self) -> pl.LazyFrame:
         """Enumerate stations per requested resolution, from the list of the stations of KNMI's EDR API.
@@ -445,7 +466,8 @@ class KnmiObservationRequest(TimeseriesRequest):
         )
         if not requested:
             return pl.LazyFrame()
-        stations = read_stations(settings, _now())
+        self._refused_dates = {}
+        stations = read_stations(settings, _now(), self._refused_dates)
         data = [
             _stations_of(stations, resolution).with_columns(
                 pl.lit(resolution_name, dtype=pl.String).alias("resolution"),

@@ -377,16 +377,47 @@ def test_dates_that_are_refused_for_two_of_three_closed_stations_are_a_download_
         _stations(tmp_path, "daily")
 
 
-def test_values_are_answered_with_the_warning_where_a_station_is_refused(closed: EdrStub, tmp_path: Path) -> None:
-    """The refusal of one station's dates leaves the values of another alone (GH-5313)."""
-    closed.statuses.extend([None, None, 400, None, 400])
+#: the two lists, the monthly values of the three closed stations at once, then each alone: 06210, the second, refused
+_REFUSES_06210 = [None, None, 400, None, 400]
+
+
+@pytest.mark.parametrize(
+    ("station", "first", "last", "warned"),
+    [
+        ("06206", dt.datetime(2020, 8, 2, tzinfo=UTC), dt.datetime(2020, 8, 20, tzinfo=UTC), []),
+        ("06210", dt.datetime(2016, 5, 1, tzinfo=UTC), dt.datetime(2016, 5, 3, tzinfo=UTC), [["06210"]]),
+    ],
+)
+def test_values_warn_of_refused_dates_only_where_the_station_is_asked_for(
+    closed: EdrStub, tmp_path: Path, station: str, first: dt.datetime, last: dt.datetime, warned: list[list[str]]
+) -> None:
+    """The refusal of one station's dates says nothing of the values of another (GH-5313)."""
+    closed.statuses.extend(_REFUSES_06210)
+    result = _request(tmp_path, "daily", start=first, end=last).filter_by_station_id(station).values().all()
+    assert not result.df.is_empty()
+    assert [warning["stations"] for warning in result.warnings if warning["code"] == "file-skipped"] == warned
+
+
+def test_a_rank_search_that_does_not_read_the_refused_station_does_not_warn(closed: EdrStub, tmp_path: Path) -> None:
+    """The ranked list holds every station, the walk reads the nearest one with data only (GH-5313)."""
+    closed.statuses.extend(_REFUSES_06210)
     request = _request(
         tmp_path, "daily", start=dt.datetime(2020, 8, 2, tzinfo=UTC), end=dt.datetime(2020, 8, 20, tzinfo=UTC)
     )
-    result = request.filter_by_station_id("06206").values().all()
-    assert not result.df.is_empty()
-    (warning,) = [warning for warning in result.warnings if warning["code"] == "file-skipped"]
-    assert warning["stations"] == ["06210"]
+    *_, longitude, latitude = catalogue.LOCATIONS["06206"]
+    ranked = request.filter_by_rank((latitude, longitude), rank=1)
+    result = ranked.values().all()
+    assert "06210" in ranked.df.get_column("station_id")
+    assert result.df.get_column("station_id").unique().to_list() == ["06206"]
+    assert not [warning for warning in result.warnings if warning["code"] == "file-skipped"]
+
+
+def test_a_filtered_station_list_does_not_warn_of_refused_dates(closed: EdrStub, tmp_path: Path) -> None:
+    """Only the full list names such a station (GH-5313): a filter is what a values request selects with."""
+    closed.statuses.extend(_REFUSES_06210)
+    result = _request(tmp_path, "daily").filter_by_station_id("06210")
+    assert result.df.get_column("end_timestamp").to_list() == [None]
+    assert result.warnings == []
 
 
 @pytest.mark.parametrize("status", [400, 413, 422])

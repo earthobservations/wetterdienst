@@ -151,7 +151,8 @@ and one for the daily values of each (8 on 2026-11-12), for every resolution, ke
   read are a `DownloadError` (502 over REST): the answer would otherwise list closed stations as open. So is a refusal
   of the dates of most closed stations.
 - A closed station whose dates are refused (400, 413 or 422) when asked for alone stays in the list without an end, and
-  the warning `file-skipped` names it. A 404 for a station's values means that the API has none, and leaves its end
+  the warning `file-skipped` names it in the full station list and in values read
+  from it, not in a filtered station list. A 404 for a station's values means that the API has none, and leaves its end
   empty.
 - The list of a resolution is the list without the stations its dataset cannot hold: the four fog stations
   (Assendelft `06233`, Muiden `06236`, Nieuw-Vennep `06237` and Nieuwkoop `06238`, compared by `type` stripped and in lower
