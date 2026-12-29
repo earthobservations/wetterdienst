@@ -887,8 +887,6 @@ out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-s
 
 ## License
 
-The data is © Norwegian Meteorological Institute (MET Norway).
-
 Data is © Norwegian Meteorological Institute (MET Norway). See
 [license terms](https://www.met.no/en/free-meteorological-data/Licensing-and-crediting).
 

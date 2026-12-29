@@ -101,12 +101,12 @@ def matrix(argument: str, body: str) -> str:  # noqa: ARG001
     for resolution in metadata:
         for dataset in resolution:
             datasets.setdefault(dataset.name, (dataset.name_original, []))[1].append(resolution.name)
-    lines = ["| dataset | original name | resolutions |", "| --- | --- | --- |"]
+    lines = ["| dataset | resolutions | original name |", "| --- | --- | --- |"]
     for name, (original, resolutions) in datasets.items():
         links = ", ".join(
             f"[{r}]({r}.md#{name})" if _page(provider, network, r).exists() else r for r in resolutions
         )
-        lines.append(f"| `{name}` | {_cell(original)} | {links} |")
+        lines.append(f"| `{name}` | {links} | {_cell(original)} |")
     return "\n".join(lines) + "\n"
 
 
@@ -120,15 +120,14 @@ def resolution(argument: str, body: str) -> str:  # noqa: ARG001
     model = _resolution(provider, network, name)
     datasets = list(model)
     count = "1 dataset" if len(datasets) == 1 else f"{len(datasets)} datasets"
-    out = [
-        f'{count} of `provider="{provider}"`, `network="{network}"` at the resolution `{model.name}` '
-        f"(the source's name: `{model.name_original}`). Ask for one as `{model.name}/<dataset>`."
-    ]
+    out = [f"{count}. Ask for one as `{model.name}/<dataset>`."]
     if model.description:
         out.append(model.description)
-    table = ["| dataset | request name | parameters |", "| --- | --- | --- |"]
-    table += [f"| [{d.name}](#{d.name}) | `{model.name}/{d.name}` | {len(d.parameters)} |" for d in datasets]
+    table = ["| dataset to ask for | parameters |", "| --- | --- |"]
+    table += [f"| [`{model.name}/{d.name}`](#{d.name}) | {len(d.parameters)} |" for d in datasets]
     out.append("\n".join(table))
+    if model.name_original != model.name:
+        out.append(f"The source calls this resolution `{model.name_original}`.")
     return "\n\n".join(out) + "\n"
 
 
