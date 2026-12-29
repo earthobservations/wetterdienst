@@ -138,3 +138,12 @@ def test_a_column_named_twice_fails() -> None:
     body = _RECENT.replace(b"Eintrittsdatum_QB", b"Eintrittsdatum")
     with pytest.raises(pl.exceptions.DuplicateError):
         phenology_api._parse_values(body, 113, ["07521"])  # noqa: SLF001
+
+
+def test_stray_quotes_in_a_column_that_is_not_kept_still_fail() -> None:
+    """A read of some columns would take the rows between two of them for one field, and lose them."""
+    lines = _file(*((7521, year, 10, 113, 5, 20000105, 1, 5) for year in range(2000, 2005))).split(b"\n")
+    for number in (2, 4):
+        lines[number] = lines[number].replace(b"eor", b'"eor')
+    with pytest.raises(pl.exceptions.ComputeError):
+        phenology_api._parse_values(b"\n".join(lines), 113, ["07521"])  # noqa: SLF001

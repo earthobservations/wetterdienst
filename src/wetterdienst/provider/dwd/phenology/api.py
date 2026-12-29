@@ -115,11 +115,12 @@ def _read_phenology_file(content: bytes, station_ids: Collection[str] | None = N
         normalized = column.strip().upper()
         columns[column] = _COLUMN_ALIASES.get(normalized, normalized)
     names = set(columns.values())
-    frame = frame.rename(columns)
-    # a header that lacks one of them, or names one twice, is read whole, to fail as it is
-    if len(names) < len(columns) or not names.issuperset(_COLUMNS):
-        return frame.collect()
-    frame = frame.select(_COLUMNS)
+    # read whole, to be read or to fail as it is: a header that lacks one of them or names one twice, and a body with a
+    # quote, where a read of some columns joins the rows between two stray ones without a word
+    if len(names) < len(columns) or not names.issuperset(_COLUMNS) or b'"' in content:
+        df = pl.read_csv(content, separator=";", infer_schema_length=0, truncate_ragged_lines=True)
+        return df.rename(columns)
+    frame = frame.rename(columns).select(_COLUMNS)
     if station_ids is not None:
         frame = frame.filter(_station_id("STATIONS_ID").is_in(list(station_ids)))
     return frame.collect(engine="streaming")
@@ -271,7 +272,7 @@ class DwdPhenologyValues(TimeseriesValues):
                 df = _parse_values(
                     file.content.read(), DWD_PHENOLOGY_OBJECT_IDS[dataset.name], self._requested_station_ids()
                 )
-                # a file that is read whole, for a header that is not the expected one, holds every station
+                # a file that is read whole (`_read_phenology_file`) holds every station
                 if not df.is_empty():
                     df = df.filter(pl.col("station_id").is_in(self._requested_station_ids()))
         self._files[key] = df
