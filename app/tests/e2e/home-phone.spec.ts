@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // GH-4876: on a phone the questions come before the tools, two tiles to a row, and what is read and tabbed through is what is seen; a
 // computer keeps the tools beside the sentence. Both are in the page, and CSS shows one of them.
+gotoWaitsForHydration(test)
+
 test.describe('the home page on a phone', () => {
   test.use({ viewport: { width: 320, height: 700 }, hasTouch: true })
 
