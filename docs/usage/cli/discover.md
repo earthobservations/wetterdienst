@@ -101,6 +101,12 @@ it has no `unit_source`.
 wetterdienst glossary --parameter=radiation --limit=3 --format=compact
 ```
 
+A whole name also lists the networks that have it. Who measures snow depth?
+
+```bash
+wetterdienst glossary --parameter=snow_depth
+```
+
 <!-- options: glossary -->
 <!-- parameters -->
 

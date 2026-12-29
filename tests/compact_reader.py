@@ -1884,15 +1884,17 @@ def glossary(parsed: Parsed) -> dict[str, Any]:
     Gives `warnings` as `(code, text)` (none where the line says `warnings: none`), `rows` (the end line) and `entries`:
     for each row of the table `parameters` the keys of the JSON, a key that is an attribute of the table being the same
     in every row and one that is neither a column nor an attribute null in every row. Every key is text: a bare cell
-    that reads as a number or a bool is a text that was written wrong.
+    that reads as a number or a bool is a text that was written wrong. The table `networks` is the `networks` of the
+    entry its attribute `parameter` names, the resolutions joined by `|`.
     """
     if parsed.tool != "glossary":
         msg = f"not an answer of glossary: {parsed.tool!r}"
         raise FormatError(msg)
     warnings = _glossary_warnings(parsed)
     tables = [t for t in parsed.tables if t.heading == "parameters"]
-    if len(tables) != len(parsed.tables) or len(tables) > 1:
-        msg = "an answer of glossary has one table, `parameters`, or none"
+    networks = [t for t in parsed.tables if t.heading == "networks"]
+    if len(tables) + len(networks) != len(parsed.tables) or len(tables) > 1 or len(networks) > 1:
+        msg = "an answer of glossary has a table `parameters` and at most one `networks`, or neither"
         raise FormatError(msg)
     entries: list[dict[str, Any]] = []
     for table in tables:
@@ -1903,6 +1905,16 @@ def glossary(parsed: Parsed) -> dict[str, Any]:
         _refuse_bare_numbers(table)
         entries = [
             {key: record[key] if key in record else attributes.get(key) for key in _GLOSSARY_KEYS}
+            for record in _records(table)
+        ]
+    for table in networks:
+        (named,) = [entry for entry in entries if entry["name"] == dict(table.attributes)["parameter"]]
+        named["networks"] = [
+            {
+                "provider": record["provider"],
+                "network": record["network"],
+                "resolutions": record["resolutions"].split("|"),
+            }
             for record in _records(table)
         ]
     return {"warnings": warnings, "rows": int(parsed.end.removeprefix("rows=")), "entries": entries}
