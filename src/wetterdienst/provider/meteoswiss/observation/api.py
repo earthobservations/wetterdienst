@@ -348,7 +348,8 @@ class MeteoswissObservationRequest(TimeseriesRequest):
         The `historical` files hold a decade each and those that overlap the window are downloaded, `recent` and `now`
         with them. Measured, peak over idle: a decade for one parameter of one day 310 to 375 MB, for the dataset about
         550 MB, and for one parameter of 1,500 days about 490 MB, of 3,000 days about 690 MB: the rows of the window
-        come on top. The files of the coarser resolutions stay under about 100 MB.
+        come on top. The files of the coarser resolutions stay under about 100 MB, unless every row of hourly files is
+        read again, which the reader claims then.
         """
         start, end = window
         rows = 0.0
