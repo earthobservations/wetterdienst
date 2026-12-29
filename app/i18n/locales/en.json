@@ -671,8 +671,8 @@
       "failed": "The networks could not be loaded.",
       "none": "No network has this parameter.",
       "count": "{count} network | {count} networks",
+      "summary": "{count} network. Pick a resolution to open it in the Explorer. | {count} networks. Pick a resolution to open it in the Explorer.",
       "worldwide": "Worldwide",
-      "openAt": "Open in the Explorer:",
       "open": "Open {parameter}, {resolution}, of {network} in the Explorer",
       "showAll": "Show all {count}"
     }

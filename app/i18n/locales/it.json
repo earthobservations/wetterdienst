@@ -671,8 +671,8 @@
       "failed": "Impossibile caricare le reti.",
       "none": "Nessuna rete ha questo parametro.",
       "count": "{count} rete | {count} reti",
+      "summary": "{count} rete. Scegli una risoluzione per aprirla nell'Esploratore. | {count} reti. Scegli una risoluzione per aprirne una nell'Esploratore.",
       "worldwide": "In tutto il mondo",
-      "openAt": "Apri nell'Esploratore:",
       "open": "Apri nell'Esploratore {parameter}, {resolution}, di {network}",
       "showAll": "Mostra tutte le {count}"
     }

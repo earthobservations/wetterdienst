@@ -671,8 +671,8 @@
       "failed": "Nie udało się wczytać sieci.",
       "none": "Żadna sieć nie ma tego parametru.",
       "count": "{count} sieć | {count} sieci | {count} sieci",
+      "summary": "{count} sieć. Wybierz rozdzielczość, aby otworzyć ją w Eksploratorze. | {count} sieci. Wybierz rozdzielczość, aby otworzyć sieć w Eksploratorze. | {count} sieci. Wybierz rozdzielczość, aby otworzyć sieć w Eksploratorze.",
       "worldwide": "Cały świat",
-      "openAt": "Otwórz w Eksploratorze:",
       "open": "Otwórz w Eksploratorze: {parameter}, {resolution}, {network}",
       "showAll": "Pokaż wszystkie ({count})"
     }

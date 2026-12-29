@@ -250,3 +250,20 @@ describe('glossary Page, the networks of a parameter (GH-4875)', () => {
     expect(wrapper.findAll('[data-testid="glossary-networks"]')).toHaveLength(1)
   })
 })
+
+describe('glossary Page, search and descriptions (GH-4875)', () => {
+  const entry = (name: string, description = '') => ({ name, unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description })
+  const names = (wrapper: Awaited<ReturnType<typeof mountGlossary>>) => wrapper.findAll('[tabindex="-1"]').map(found => found.attributes('id'))
+
+  it('puts the parameter searched for by its whole name first, and writes a name in backticks as code', async () => {
+    clearNuxtData()
+    served = [entry('temperature_air_mean_2m_last_24h'), entry('temperature_air_mean_2m', 'Unlike `temperature_air_mean`, at 2 m.')]
+    onTestFinished(() => clearNuxtData())
+    const wrapper = await mountGlossary()
+    onTestFinished(() => wrapper.unmount())
+    ;(wrapper.vm as any).search = 'temperature_air_mean_2m'
+    await vi.waitFor(() => expect(names(wrapper)).toEqual(['temperature_air_mean_2m', 'temperature_air_mean_2m_last_24h']))
+    expect(wrapper.find('#temperature_air_mean_2m code').text()).toBe('temperature_air_mean')
+    expect(wrapper.text()).not.toContain('`')
+  })
+})

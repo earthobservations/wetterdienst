@@ -671,8 +671,8 @@
       "failed": "D'Netzwierker konnten net geluede ginn.",
       "none": "Keen Netzwierk huet dëse Parameter.",
       "count": "{count} Netzwierk | {count} Netzwierker",
+      "summary": "{count} Netzwierk. Wiel eng Opléisung, fir et am Explorer opzemaachen. | {count} Netzwierker. Wiel eng Opléisung, fir eent am Explorer opzemaachen.",
       "worldwide": "Weltwäit",
-      "openAt": "Am Explorer opmaachen:",
       "open": "{parameter}, {resolution}, vun {network} am Explorer opmaachen",
       "showAll": "All {count} weisen"
     }

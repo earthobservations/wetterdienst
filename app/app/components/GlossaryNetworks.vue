@@ -48,6 +48,12 @@ const notice = useTemplateRef<HTMLElement>('notice')
 const root = useTemplateRef<HTMLElement>('root')
 useFocusAfterRetry(failed, notice, () => root.value)
 
+// a provider with several of the networks has each told apart by its code
+const repeated = computed(() => {
+  const providers = (networks.value ?? []).map(network => network.provider)
+  return new Set(providers.filter((provider, index) => providers.indexOf(provider) !== index))
+})
+
 const all = ref(false)
 const shown = computed(() => {
   const list = networks.value ?? []
@@ -88,50 +94,42 @@ async function showAll() {
       </p>
       <template v-else>
         <p role="status" class="text-sm font-medium">
-          {{ t('glossary.networks.count', { count: networks.length }, networks.length) }}
+          {{ t(networks.some(network => explorerOffers(network.about)) ? 'glossary.networks.summary' : 'glossary.networks.count', { count: networks.length }, networks.length) }}
         </p>
-        <ul ref="list" class="mt-2 space-y-2">
+        <ul ref="list" class="mt-2 divide-y divide-default border-y border-default">
           <li
             v-for="network in shown"
             :key="`${network.provider}/${network.network}`"
             tabindex="-1"
-            class="rounded-lg border border-default p-3 text-sm space-y-2"
+            class="flex flex-col gap-1.5 py-2 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
           >
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <span class="font-medium">{{ network.country || t('providers.multinational') }}</span>
               <span aria-hidden="true">·</span>
               <NuxtLink :to="localePath(`/providers/${network.provider}`)" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
                 {{ network.name }}
               </NuxtLink>
-              <code class="text-xs break-all">{{ network.network }}</code>
-              <UBadge :label="networkKindLabel(network.about.kind)" color="neutral" variant="subtle" />
+              <code v-if="repeated.has(network.provider)" class="text-xs break-all">{{ network.network }}</code>
+              <UBadge v-if="network.about.kind !== 'observation'" :label="networkKindLabel(network.about.kind)" color="neutral" variant="subtle" />
               <UBadge v-if="network.about.extent?.scope === 'global'" :label="t('glossary.networks.worldwide')" color="neutral" variant="outline" icon="i-ph-globe" />
               <UBadge v-if="network.about.auth" :label="t('providers.keyRequired')" color="neutral" variant="outline" icon="i-ph-key" />
             </div>
-            <template v-if="explorerOffers(network.about)">
-              <p class="text-xs text-gray-600 dark:text-gray-400">
-                {{ t('glossary.networks.openAt') }}
-              </p>
-              <div class="flex flex-wrap gap-2">
-                <UButton
-                  v-for="resolution in network.resolutions"
-                  :key="resolution"
-                  :to="localePath(explorerParameterAddress(network.provider, network.network, resolution, parameter))"
-                  :aria-label="t('glossary.networks.open', { resolution: resolutionLabel(resolution), network: `${network.name} ${network.network}`, parameter: parameterLabel(parameter) })"
-                  :label="resolutionLabel(resolution)"
-                  trailing-icon="i-ph-arrow-right"
-                  color="neutral"
-                  variant="outline"
-                  size="sm"
-                />
-              </div>
-            </template>
-            <template v-else>
-              <p>{{ network.resolutions.map(resolutionLabel).join(', ') }}</p>
-              <p v-if="network.about.auth && !network.about.configured" class="text-xs text-gray-600 dark:text-gray-400">
-                {{ t('providers.needsCredentials') }}
-              </p>
-            </template>
+            <div v-if="explorerOffers(network.about)" class="flex flex-wrap gap-2 sm:justify-end">
+              <UButton
+                v-for="resolution in network.resolutions"
+                :key="resolution"
+                :to="localePath(explorerParameterAddress(network.provider, network.network, resolution, parameter))"
+                :aria-label="t('glossary.networks.open', { resolution: resolutionLabel(resolution), network: `${network.name} ${network.network}`, parameter: parameterLabel(parameter) })"
+                :label="resolutionLabel(resolution)"
+                color="neutral"
+                variant="outline"
+                size="sm"
+              />
+            </div>
+            <p v-else class="text-gray-600 dark:text-gray-400 sm:text-right">
+              {{ network.resolutions.map(resolutionLabel).join(', ') }}
+              <span v-if="network.about.auth && !network.about.configured" class="sr-only">{{ t('providers.needsCredentials') }}</span>
+            </p>
           </li>
         </ul>
         <UButton

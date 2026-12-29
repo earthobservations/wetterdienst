@@ -671,8 +671,8 @@
       "failed": "Netværkene kunne ikke indlæses.",
       "none": "Intet netværk har denne parameter.",
       "count": "{count} netværk | {count} netværk",
+      "summary": "{count} netværk. Vælg en opløsning for at åbne det i Udforskeren. | {count} netværk. Vælg en opløsning for at åbne et i Udforskeren.",
       "worldwide": "Hele verden",
-      "openAt": "Åbn i Udforskeren:",
       "open": "Åbn {parameter}, {resolution}, fra {network} i Udforskeren",
       "showAll": "Vis alle {count}"
     }

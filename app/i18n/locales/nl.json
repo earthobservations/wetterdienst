@@ -671,8 +671,8 @@
       "failed": "De netwerken konden niet worden geladen.",
       "none": "Geen enkel netwerk heeft deze parameter.",
       "count": "{count} netwerk | {count} netwerken",
+      "summary": "{count} netwerk. Kies een resolutie om het in de Verkenner te openen. | {count} netwerken. Kies een resolutie om er een in de Verkenner te openen.",
       "worldwide": "Wereldwijd",
-      "openAt": "Openen in de Verkenner:",
       "open": "{parameter}, {resolution}, van {network} openen in de Verkenner",
       "showAll": "Alle {count} tonen"
     }

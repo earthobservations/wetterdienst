@@ -18,7 +18,7 @@ registerEndpoint('/api/glossary', (event) => {
   }
   return glossaryAnswer([{ name: 'snow_depth', unit_type: 'length_short', unit: 'centimeter', unit_symbol: 'cm', description: '', ...(networks && { networks }) }])
 })
-registerEndpoint('/api/providers', () => networksAnswer(Object.fromEntries(codes.map(code => [code, { observation: code === 'aemet' ? { auth: true, configured: false } : {} }]))))
+registerEndpoint('/api/providers', () => networksAnswer(Object.fromEntries(codes.map(code => [code, { observation: code === 'aemet' ? { auth: true, configured: false } : {}, ...(code === 'dwd' ? { mosmix: { kind: 'forecast' as const } } : {}) }]))))
 
 const mounted: Array<{ unmount: () => void }> = []
 async function mount() {
@@ -46,8 +46,20 @@ describe('the networks of a parameter on the glossary (GH-4875)', () => {
       '/explorer?provider=dwd&network=observation&resolution=daily&parameters=snow_depth',
       '/explorer?provider=dwd&network=observation&resolution=hourly&parameters=snow_depth',
     ])
+    expect(wrapper.text()).toContain('2 networks. Pick a resolution to open it in the Explorer.')
     expect(wrapper.text()).toContain('Credentials required')
+    // a badge and a code only where they tell something
+    expect(wrapper.text()).not.toContain('Measurements')
+    expect(wrapper.find('code').exists()).toBe(false)
     expect(wrapper.text()).toContain('Needs credentials that this server does not have')
+  })
+
+  it('names the network where a provider has two of them, and the kind where it is no measurement', async () => {
+    networks = [network('dwd'), network('dwd', 'mosmix'), network('noaa')]
+    const wrapper = await mount()
+    await vi.waitFor(() => expect(wrapper.findAll('li')).toHaveLength(3))
+    expect(wrapper.findAll('code').map(code => code.text()).sort()).toEqual(['mosmix', 'observation'])
+    expect(wrapper.text()).toContain('Forecasts')
   })
 
   it('shows five of seven, and the rest on a press', async () => {

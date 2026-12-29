@@ -671,8 +671,8 @@
       "failed": "De Nettwarken kunnen nich laadt warrn.",
       "none": "Keen Nettwark hett dissen Parameter.",
       "count": "{count} Nettwark | {count} Nettwarken",
+      "summary": "{count} Nettwark. Söök en Oplösung ut, denn geiht dat in'n Explorer op. | {count} Nettwarken. Söök en Oplösung ut, denn geiht een in'n Explorer op.",
       "worldwide": "Op de ganze Welt",
-      "openAt": "In'n Explorer apenmaken:",
       "open": "{parameter}, {resolution}, vun {network} in'n Explorer apenmaken",
       "showAll": "All {count} wiesen"
     }

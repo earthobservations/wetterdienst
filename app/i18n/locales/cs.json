@@ -671,8 +671,8 @@
       "failed": "Sítě se nepodařilo načíst.",
       "none": "Tento parametr nemá žádná síť.",
       "count": "{count} síť | {count} sítě | {count} sítí",
+      "summary": "{count} síť. Vyber rozlišení a otevře se v Průzkumníku. | {count} sítě. Vyber rozlišení a síť se otevře v Průzkumníku. | {count} sítí. Vyber rozlišení a síť se otevře v Průzkumníku.",
       "worldwide": "Celosvětově",
-      "openAt": "Otevřít v Průzkumníku:",
       "open": "Otevřít v Průzkumníku: {parameter}, {resolution}, {network}",
       "showAll": "Zobrazit všechny ({count})"
     }

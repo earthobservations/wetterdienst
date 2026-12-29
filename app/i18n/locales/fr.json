@@ -671,8 +671,8 @@
       "failed": "Les réseaux n'ont pas pu être chargés.",
       "none": "Aucun réseau n'a ce paramètre.",
       "count": "{count} réseau | {count} réseaux",
+      "summary": "{count} réseau. Choisis une résolution pour l'ouvrir dans l'Explorateur. | {count} réseaux. Choisis une résolution pour en ouvrir un dans l'Explorateur.",
       "worldwide": "Monde entier",
-      "openAt": "Ouvrir dans l'Explorateur :",
       "open": "Ouvrir {parameter}, {resolution}, de {network} dans l'Explorateur",
       "showAll": "Afficher les {count}"
     }

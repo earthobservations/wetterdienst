@@ -671,8 +671,8 @@
       "failed": "No se han podido cargar las redes.",
       "none": "Ninguna red tiene este parámetro.",
       "count": "{count} red | {count} redes",
+      "summary": "{count} red. Elige una resolución para abrirla en el Explorador. | {count} redes. Elige una resolución para abrir una en el Explorador.",
       "worldwide": "Todo el mundo",
-      "openAt": "Abrir en el Explorador:",
       "open": "Abrir en el Explorador {parameter}, {resolution}, de {network}",
       "showAll": "Mostrar las {count}"
     }

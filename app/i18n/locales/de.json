@@ -671,8 +671,8 @@
       "failed": "Die Netzwerke konnten nicht geladen werden.",
       "none": "Kein Netzwerk hat diesen Parameter.",
       "count": "{count} Netzwerk | {count} Netzwerke",
+      "summary": "{count} Netzwerk. Wähle eine Auflösung, um es im Explorer zu öffnen. | {count} Netzwerke. Wähle eine Auflösung, um eines im Explorer zu öffnen.",
       "worldwide": "Weltweit",
-      "openAt": "Im Explorer öffnen:",
       "open": "{parameter}, {resolution}, von {network} im Explorer öffnen",
       "showAll": "Alle {count} anzeigen"
     }
