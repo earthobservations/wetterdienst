@@ -914,7 +914,8 @@ def runs_read_alike(
         to = plan.parameters[name].to_canonical
         readings = (
             series.select("timestamp", (value if to is None else to(value)).alias("_v"))
-            .filter(pl.col("_v").is_not_null() & pl.col("_v").is_not_nan())
+            # as the core reads them: what is no finite number is no reading, and does not end a run
+            .filter(pl.col("_v").is_not_null() & pl.col("_v").is_finite())
             .sort("timestamp", maintain_order=True)
             .with_columns(_v=pl.col("_v").round(DECIMALS), _year=pl.col("timestamp").dt.year())
             .with_columns(_change=pl.col("_v").ne(pl.col("_v").shift()).fill_null(value=True))
