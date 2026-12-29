@@ -195,6 +195,17 @@ def open_zip(file: File, *, limit: int | None = None) -> ZipFileSystem:
     return zfs
 
 
+def tar_is_finished(content: IO[bytes], archive: tarfile.TarFile) -> bool:
+    """Say whether an uncompressed tar, whose members have all been listed, ends as a finished one does (GH-5248).
+
+    Where the members end, the next header would begin: a finished archive has two blocks of zeros there, one cut
+    between two members has nothing, and reads as an archive of fewer.
+    """
+    content.seek(archive.offset)
+    end = bytes(2 * tarfile.BLOCKSIZE)
+    return content.read(len(end)) == end
+
+
 def open_tar(
     content: IO[bytes], *, url: str, limit: int | None = None, compression: str | None = None, whole: bool = False
 ) -> TarFileSystem:
@@ -211,10 +222,6 @@ def open_tar(
     if any(member.islnk() or member.issym() for member in members):
         raise _UnreadableBodyError(_without_url_secrets(url), "the archive holds links, which are not read")
     _check_total([member.size for member in members if member.isfile()], url=url, limit=limit)
-    if whole:
-        # where the members end, the next header would begin: two blocks of zeros for an archive that was finished
-        content.seek(tfs.tar.offset)
-        end = bytes(2 * tarfile.BLOCKSIZE)
-        if content.read(len(end)) != end:
-            raise _UnreadableBodyError(_without_url_secrets(url), "the archive is cut short, its end is missing")
+    if whole and not tar_is_finished(content, tfs.tar):
+        raise _UnreadableBodyError(_without_url_secrets(url), "the archive is cut short, its end is missing")
     return tfs
