@@ -98,6 +98,8 @@ skipped directory is told on its own.
 - `dwd/swsmos` tells the cause of the newest run it could not read: a 404 is a withdrawn run, a zero-byte 200 an empty
   body, an unparseable body an unreadable one, a directory with files and no run a file the reader cannot use, an empty
   or missing one an empty directory.
+- `knmi/observation` tells a closed station whose dates the API refused: its values are not affected, but it is listed
+  without an `end_timestamp`, as if still open.
 - `dwd/pollen` and `dwd/uvi` tell a region or place the file does not hold as a file with no forecast of the station,
   which a retry does not change.
 

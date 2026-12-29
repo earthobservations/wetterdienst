@@ -21,11 +21,18 @@ import pytest
 
 from tests.provider.knmi.observation import catalogue
 from tests.provider.knmi.observation.edr_stub import EdrStub, World
-from wetterdienst.exceptions import CredentialRejectedError, DownloadError
+from wetterdienst.exceptions import (
+    CredentialRejectedError,
+    DownloadError,
+    NoInternetError,
+    ProviderRateLimitError,
+)
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.knmi.observation import api, edr
+from wetterdienst.provider.knmi.observation import stations as stations_module
 from wetterdienst.provider.knmi.observation.api import KnmiObservationRequest
 from wetterdienst.settings import Settings
+from wetterdienst.util.network import File
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -350,11 +357,69 @@ def test_dates_of_a_closed_station_that_cannot_be_read_are_a_download_error(clos
         _stations(tmp_path, "daily")
 
 
-@pytest.mark.parametrize("status", [400, 413])
-def test_dates_of_a_closed_station_that_are_refused_are_a_download_error(
+@pytest.mark.parametrize("status", [400, 413, 422])
+def test_dates_that_are_refused_for_most_closed_stations_are_a_download_error(
     closed: EdrStub, tmp_path: Path, status: int
 ) -> None:
-    """Only a 404 says that the API has no data for a station: anything else would list closed ones as open."""
+    """Then it is not the station, and the list would answer closed ones as open (GH-5313)."""
     closed.always = status
-    with pytest.raises(DownloadError):
+    with pytest.raises(DownloadError, match="most of the closed stations"):
+        _stations(tmp_path, "daily")
+
+
+@pytest.mark.parametrize("status", [400, 413, 422])
+@pytest.mark.parametrize("refused_at", ["monthly", "daily"])
+def test_a_closed_station_whose_dates_are_refused_is_listed_without_its_end(
+    closed: EdrStub, tmp_path: Path, status: int, refused_at: str
+) -> None:
+    """One station's refusal does not take the list down; a warning says whose end is missing (GH-5313)."""
+    ends = dict(_request(tmp_path / "whole", "daily").all().df.select("station_id", "end_timestamp").iter_rows())
+    closed.requests.clear()
+    stations = list(catalogue.ENDS)
+    # the lists of all and of the open stations, then the monthly values of the three closed stations
+    if refused_at == "monthly":
+        # their one request, then each alone: the second is refused
+        closed.statuses.extend([None, None, status, None, status])
+    else:
+        # their one request, then the daily values of each: the second is refused
+        closed.statuses.extend([None, None, None, None, status])
+    result = _request(tmp_path, "daily").all()
+    given = dict(result.df.select("station_id", "end_timestamp").iter_rows())
+    refused = [station for station in stations if given[station] is None]
+    assert len(refused) == 1
+    assert given == ends | {refused[0]: None}
+    (warning,) = result.warnings
+    assert warning["code"] == "file-skipped"
+    assert warning["stations"] == refused
+    assert f"status {status}" in warning["message"]
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [(429, ProviderRateLimitError), (500, DownloadError), (503, DownloadError)],
+)
+@pytest.mark.parametrize("before", [2, 3])
+def test_a_failure_for_the_dates_of_a_closed_station_fails_the_list(
+    closed: EdrStub, tmp_path: Path, status: int, error: type[Exception], before: int
+) -> None:
+    """Only a refusal of a station is let go: a quota or a server error fails monthly and daily values alike."""
+    closed.statuses.extend([None] * before + [status] * 20)
+    with pytest.raises(error):
+        _stations(tmp_path, "daily")
+
+
+@pytest.mark.usefixtures("closed")
+def test_no_connection_for_the_dates_of_a_closed_station_fails_the_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As a server error does."""
+    fetch = stations_module.fetch
+
+    def fetch_without_data(url: str, *args: object) -> File:
+        if "/locations/" not in url:
+            return fetch(url, *args)
+        return File(url=url, content=NoInternetError("no connection"), status=0)
+
+    monkeypatch.setattr(stations_module, "fetch", fetch_without_data)
+    with pytest.raises(NoInternetError):
         _stations(tmp_path, "daily")

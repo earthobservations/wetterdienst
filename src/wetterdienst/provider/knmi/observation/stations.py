@@ -31,6 +31,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
+from collections import deque
 from http import HTTPStatus
 from typing import TYPE_CHECKING, cast
 
@@ -56,12 +58,16 @@ from wetterdienst.provider.knmi.observation.grid import advance, floor
 from wetterdienst.provider.knmi.observation.metadata import KnmiObservationMetadata
 from wetterdienst.provider.knmi.observation.parser import public_station_id
 from wetterdienst.util.network import _without_url_secrets, drop_cached_file, drop_unreadable_download
+from wetterdienst.util.response_warnings import FILE_SKIPPED, warn_response
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from io import BytesIO
 
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
+
+log = logging.getLogger(__name__)
 
 #: How long the list of the stations and the list of those that are open are kept: a station that is opened or closed is
 #: in them within half a day
@@ -147,18 +153,40 @@ def _parameters(resolution: str) -> list[str]:
     return [parameter.name_original for dataset in KnmiObservationMetadata[resolution] for parameter in dataset]
 
 
-def _fetch_dates(url: str, settings: Settings) -> File | None:
-    """Ask for values that date a station, None for a 404: the API has no data for it, so its end is not known.
+def _fetch_dates(url: str, settings: Settings) -> File:
+    """Ask for values that date stations.
 
-    Any other failure raises (GH-5313), a 400 or 413 included: the list would answer a closed station as open.
+    Returns the answer, a 404 (the API has no data) or a refusal (400, 413, 422) for the caller to tell apart. Any
+    other failure raises (`raise_if_unanswered`).
     """
     file = fetch(url, settings, _ENDS_EXPIRY)
     raise_if_unanswered(file)
-    if not isinstance(file.content, Exception):
-        return file
-    if file.status != HTTPStatus.NOT_FOUND:
-        file.raise_if_exception()
-    return None
+    return file
+
+
+def _last_months(
+    settings: Settings, wsis: list[str], now: dt.datetime, refuse: Callable[[str, int, str], None]
+) -> dict[str, dt.datetime]:
+    """Read the month the monthly values of closed stations stop in, the first step of `_last_data`."""
+    monthly = _parameters("monthly")
+    chunk = Chunk(FIRST_STAMP[Resolution.MONTHLY], to_stamp(floor(now, Resolution.MONTHLY), Resolution.MONTHLY))
+    size = stations_per_request(chunk, Resolution.MONTHLY, len(monthly))
+    months: dict[str, dt.datetime] = {}
+    groups = deque(wsis[start : start + size] for start in range(0, len(wsis), size))
+    while groups:
+        group = groups.popleft()
+        url = request_url(COLLECTION_BY_RESOLUTION[Resolution.MONTHLY], group, monthly, chunk, Resolution.MONTHLY)
+        file = _fetch_dates(url, settings)
+        if not isinstance(file.content, Exception):
+            months.update(_last_stamps(file, url))
+        elif file.status == HTTPStatus.NOT_FOUND:
+            continue
+        elif len(group) > 1:
+            # a refusal names no station: each is asked for alone
+            groups.extend([wsi] for wsi in group)
+        else:
+            refuse(public_station_id(group[0]), file.status, url)
+    return months
 
 
 def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[str, dt.datetime]:
@@ -167,18 +195,19 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
     The last monthly value of each station names the month the values stop in, and the daily values from then to a
     year after (366 days) name the last day. A station without a monthly value, or one the API has no data for (a 404),
     has no end that is known; one without a daily value after its last monthly one ends with that.
+
+    A station whose dates the API refuses when asked for alone has no end either, which a warning says. Where that is
+    most of the closed stations, it is not the stations, and the list is a `DownloadError` (GH-5313).
     """
-    monthly = _parameters("monthly")
-    chunk = Chunk(FIRST_STAMP[Resolution.MONTHLY], to_stamp(floor(now, Resolution.MONTHLY), Resolution.MONTHLY))
-    size = stations_per_request(chunk, Resolution.MONTHLY, len(monthly))
-    months: dict[str, dt.datetime] = {}
-    for start in range(0, len(wsis), size):
-        url = request_url(
-            COLLECTION_BY_RESOLUTION[Resolution.MONTHLY], wsis[start : start + size], monthly, chunk, Resolution.MONTHLY
-        )
-        file = _fetch_dates(url, settings)
-        if file is not None:
-            months.update(_last_stamps(file, url))
+    refused: dict[str, int] = {}
+
+    def refuse(station: str, status: int, url: str) -> None:
+        refused[station] = status
+        if 2 * len(refused) > len(wsis):
+            msg = f"KNMI's EDR API answered {status} for the dates of most of the closed stations"
+            raise DownloadError(_without_url_secrets(url), msg)
+
+    months = _last_months(settings, wsis, now, refuse)
     daily = _parameters("daily")
     ended = to_stamp(floor(now, Resolution.DAILY), Resolution.DAILY)
     ends = dict(months)
@@ -192,8 +221,21 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
             COLLECTION_BY_RESOLUTION[Resolution.DAILY], [by_wsi[station]], daily, Chunk(month, last), Resolution.DAILY
         )
         file = _fetch_dates(url, settings)
-        if file is not None:
+        if not isinstance(file.content, Exception):
             ends[station] = max(month, _last_stamps(file, url).get(station, month))
+        elif file.status != HTTPStatus.NOT_FOUND:
+            refuse(station, file.status, url)
+            del ends[station]
+    if refused:
+        stations = sorted(refused)
+        statuses = ", ".join(str(status) for status in sorted(set(refused.values())))
+        warn_response(
+            log,
+            FILE_SKIPPED,
+            f"KNMI's EDR API refused the request for the dates of closed stations (status {statuses}): "
+            f"{', '.join(stations)}. They are listed without an end_timestamp, as if still open",
+            stations=stations,
+        )
     return ends
 
 
@@ -201,14 +243,14 @@ def read_stations(settings: Settings, now: dt.datetime) -> pl.DataFrame:
     """Read the stations of KNMI's network, one row each, with `end_timestamp` for those that have closed.
 
     `end_timestamp` is the end of the last day with a value, and empty for a station that is open, which is still
-    reporting, and for a closed one that has no value. `start_timestamp` is empty: the start of a station in KNMI's
-    catalogue is not that of its data (Schiphol's data begins in 1951 and its station in 1990, 15 of the 77 stations
-    are such), so none is stated.
+    reporting, and for a closed one that has no value or whose dates the API refuses (with a warning).
+    `start_timestamp` is empty: the start of a station in KNMI's catalogue is not that of its data (Schiphol's data
+    begins in 1951 and its station in 1990, 15 of the 77 stations are such), so none is stated.
 
     Raises:
         CredentialRejectedError: the key is refused. ProviderRateLimitError: its quota is used up.
         NoInternetError, DownloadError: no answer, or no list of stations, of all or of those that are open, or
-            no dates of a closed station in it (GH-5312, GH-5313).
+            no dates of the closed stations: an unreadable body, or most of them refused (GH-5312, GH-5313).
 
     """
     url = f"{edr.EDR_BASE_URL}/collections/{COLLECTION_BY_RESOLUTION[Resolution.DAILY]}/locations"
