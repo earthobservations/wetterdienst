@@ -514,9 +514,12 @@ function onTown(match: PlaceMatch) {
 const manager = useSavedPlacesManager()
 let manageNext = false
 // a dialog opened again before it had left has no "Manage" pending: its next close is that of its own choice
+const savedPanel = useTemplateRef('savedPanel')
 watch(placeOpen, (open) => {
-  if (open)
-    manageNext = false
+  if (!open)
+    return
+  manageNext = false
+  savedPanel.value?.clearStatus()
 })
 function onManage() {
   manageNext = true
@@ -693,7 +696,7 @@ const stationLine = computed(() => {
       {{ townPending ? '' : stationLine }}
     </p>
 
-    <SavedPlaces panel-only @closed="placeButton?.focus()" />
+    <SavedPlaces ref="savedPanel" panel-only @closed="placeButton?.focus()" />
 
     <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @press="onLocate" @position="onLocated" />
 

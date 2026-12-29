@@ -33,6 +33,12 @@ const manager = useSavedPlacesManager()
 
 const status = ref('')
 const manageOpen = ref(false)
+// what was said of an edit is over when the reader goes on to choose a place elsewhere: "Ask the weather" says so (GH-5330)
+defineExpose({
+  clearStatus: () => {
+    status.value = ''
+  },
+})
 const panelId = useId()
 const manageButton = ref<{ $el: HTMLElement } | null>(null)
 const root = ref<HTMLElement | null>(null)

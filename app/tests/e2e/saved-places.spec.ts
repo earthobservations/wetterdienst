@@ -241,3 +241,33 @@ test.describe('Ask the weather', () => {
     await expect(page).toHaveURL(/\/map\?lat=45\.3833&lon=-75\.7167/)
   })
 })
+
+// GH-5330: a tab on a page that does not use the list hears nothing of what another tab saves
+test.describe('two tabs', () => {
+  const goTo = (page: Page, path: string) => page.evaluate(to => (document.querySelector('#__nuxt') as any).__vue_app__.config.globalProperties.$router.push(to), path)
+  const save = async (page: Page) => {
+    await page.getByTestId('save-place').click()
+    await expect(page.getByTestId('save-place')).toHaveText('Saved')
+  }
+
+  test('keeps what the other tab saved while this one was on a page without the list, and shows it', async ({ context, page, baseURL }) => {
+    await backend(page, baseURL!)
+    // the first tab reads the list, then goes where nothing uses it
+    await page.goto('/meteogram?station=10384')
+    await expect(page.getByTestId('save-place')).toHaveText('Save place')
+    await goTo(page, '/glossary')
+    await expect(page).toHaveURL(/glossary/)
+    await expect(page.getByTestId('save-place')).toHaveCount(0)
+
+    const other = await context.newPage()
+    await backend(other, baseURL!)
+    await other.goto('/meteogram?station=10147')
+    await save(other)
+
+    await goTo(page, '/meteogram?station=10384')
+    await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (1)')
+    await save(page)
+    expect((await keptPlaces(page)).map(entry => entry.name)).toHaveLength(2)
+    await expect(other.getByTestId('saved-places-button')).toHaveText('Saved places (2)')
+  })
+})
