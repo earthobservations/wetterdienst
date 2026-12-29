@@ -28,6 +28,7 @@ import pytest
 
 from wetterdienst.exceptions import DownloadError, MetaFileFormatError
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.provider.aemet.observation import api as aemet
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
 from wetterdienst.provider.dwd.pollen import api as pollen
 from wetterdienst.provider.dwd.radar import api as radar_api
@@ -559,3 +560,22 @@ def test_a_drop_where_nothing_is_cached_holds_nothing_back(tmp_path: Path, optio
 
     assert not network.drop_cached_file("http://127.0.0.1:9/x", tmp_path, **arguments)
     assert network._unreadable_dropped == {}  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("body", "downloads"),
+    # a page is no word of AEMET's, and is held like any other; its own report of a failure is not
+    [(b"<html>maintenance</html>", 2), (b'{"estado": 200}', 2), (b'{"estado": 429, "descripcion": "wait"}', 5)],
+    ids=["page", "no-link", "rate-limit"],
+)
+def test_an_aemet_envelope_that_is_merely_no_good_is_held_to_the_cooldown(
+    server: ThreadingHTTPServer, tmp_path: Path, body: bytes, downloads: int
+) -> None:
+    """A maintenance page or an envelope without a link is not downloaded by every request (GH-5248)."""
+    server.bodies["/envelope"] = body
+    settings = Settings(cache_dir=tmp_path, auth={"aemet": "key"})
+
+    for _ in range(5):
+        assert isinstance(aemet._fetch_datos(_url(server, "/envelope"), settings, CacheExpiry.TWELVE_HOURS), Exception)  # noqa: SLF001
+
+    assert server.hits["/envelope"] == downloads

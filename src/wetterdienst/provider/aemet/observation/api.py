@@ -353,10 +353,11 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
     the key is asked once more before it is returned, AEMET answering a 401 to a key that it accepts on
     the next request (GH-3022).
 
-    Nothing that failed stays in the cache (see `_drop_cached_body`): not an envelope that is a
-    failure, not a "datos" body that is no JSON array, and not the envelope of a "datos" link that
-    could not be fetched. The link is pre-signed and may expire, and every request within the `ttl`
-    would be handed the same one (12 hours for the station list) by the cached envelope.
+    What failed is dropped from the cache (see `_drop_cached_body`): an envelope that reports a failure, and the
+    envelope of a "datos" link that could not be fetched, every time. The link is pre-signed and may expire, and every
+    request within the `ttl` would be handed the same one (12 hours for the station list) by the cached envelope. A
+    body that is merely no good (a page that is no envelope, an envelope without a link, a "datos" body that is no JSON
+    array, with its envelope) is dropped once in the cooldown (GH-5248).
     """
     client_kwargs = _client_kwargs(settings)
     file = _download_with_rate_limit_retry(url, settings, ttl, client_kwargs=client_kwargs)
@@ -373,16 +374,17 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         file = _download_with_rate_limit_retry(url, settings, ttl, client_kwargs=client_kwargs)
         envelope = _read_envelope(file)
     if isinstance(envelope, Exception):
-        _drop_cached_body(file, settings, ttl, client_kwargs)
+        # a page that is no envelope says nothing AEMET would take back with the next request
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=isinstance(envelope, _AemetBodyError))
         return _as_outage(envelope, file.url, file.status)
     if not isinstance(envelope.get("datos"), str):
-        _drop_cached_body(file, settings, ttl, client_kwargs)
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
         return _AemetBodyError("AEMET answered with an envelope without a link to the data")
     try:
         # the link is the envelope's to name, and is fetched only on AEMET's own host (GH-3339)
         datos_url = fetchable_link(envelope["datos"], _BASE_URL)
     except DownloadError as refused:
-        _drop_cached_body(file, settings, ttl, client_kwargs)
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
         return refused
     datos_file = _download_with_rate_limit_retry(datos_url, settings, ttl)
     if isinstance(datos_file.content, Exception):

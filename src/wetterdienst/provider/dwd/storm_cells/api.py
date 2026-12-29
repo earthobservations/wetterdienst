@@ -562,7 +562,7 @@ class DwdStormCellsRequest:
         url, file_time = self._resolve_scan()
         self._warn_if_stale(file_time)
         log.info(f"acquiring storm cells from {url}")
-        # a scan that does not parse, again after it was fetched anew, is dropped from the cache (GH-4957)
+        # a scan that does not parse is dropped from the cache, once in the cooldown (GH-4957, GH-5248)
         with dropping_unreadable_downloads():
             scan = self._read(url)
         cells = self._keep(scan.cells)
