@@ -77,6 +77,7 @@ from wetterdienst.model.station_ids import (
     search_wigos_id,
     search_wmo_id,
 )
+from wetterdienst.model.station_order import record_order
 from wetterdienst.model.unit import UnitConverter
 from wetterdienst.model.util import create_station_id_from_string
 from wetterdienst.options import resolve_options
@@ -86,9 +87,9 @@ from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.extras import import_optional
 from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
-from wetterdienst.util.names import match_names, names_holding
+from wetterdienst.util.names import names_holding, rank_names
 from wetterdienst.util.network import dropping_unreadable_downloads
-from wetterdienst.util.place_names import match_place_names
+from wetterdienst.util.place_names import rank_place_names
 from wetterdienst.util.progress import progress_status
 from wetterdienst.util.python import to_list
 from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, records_warnings, warn_response
@@ -1553,8 +1554,9 @@ class TimeseriesRequest:
                 match however many datasets (rows) it has, and two stations that share a name are two.
                 The rows come back best match first: a name that holds the whole query as a run of whole
                 words first (matching at any threshold below 1), then the stations found by another name of their place
-                (see `threshold`), then the similar names; among the own names equal scores the closer whole name
-                first, a tie on both ordered by `station_id`.
+                (see `threshold`), then the similar names. Among equal matches the station whose listed record
+                covers more of the request's window comes first (where it has one), then one that still reports,
+                then the longer record, then the closer whole name, then `station_id`.
             threshold: Threshold for the fuzzy search, by keyword. The name and the station names are compared
                 without regard to case and diacritics, an umlaut written out counting as the umlaut:
                 "koeln", "Koln" and "Köln" all find "Köln" (`wetterdienst.util.names`). At any threshold below 1,
@@ -1580,6 +1582,69 @@ class TimeseriesRequest:
 
         """
         return self._filter_by_name(name, rank, threshold)
+
+    def _stations_matching_name(
+        self, name: str, df_all: pl.DataFrame, threshold: float
+    ) -> tuple[list[str], dict[str, tuple]]:
+        """Give the ids of the stations of `df_all` a name matches, best first, and the tier of each.
+
+        Stations of one tier match the name equally well.
+        """
+        # WRatio (rapidfuzz's weighted composite of ratio/partial/token-sort/token-set with
+        # length-ratio guards) so a short place query matches longer station names: "Kiel" ->
+        # "Kiel-Holtenau"/"Kiel-Kronshagen". The previous token_sort_ratio scored by full-string
+        # similarity and thus penalised the length gap ("Kiel" vs "Kiel-Holtenau" ~47%), so a bare
+        # city name fell below the threshold and returned nothing. The query and the names are folded
+        # first, so that "koeln", "Koln" and "Koeln" find "Köln" (`wetterdienst.util.names`).
+        #
+        # The unit of `rank` is the station, not the row: a station has a row for every dataset asked
+        # for, and several stations may share a name. So the names are scored per station (once for
+        # each name a station goes by), the best `rank` stations are taken, and their rows come back
+        # best match first. A name that holds the whole query as a run of whole words comes before every
+        # name that does not, and reaches any threshold below 1 ("Tiefland Sachsen-Anhalt" finds "Sachsen-Anhalt:
+        # Tiefland Sachsen-Anhalt", not "Sachsen: Tiefland Sachsen"; "Bayern" all four parts of Bayern), GH-4215.
+        # The rule reorders and admits, never lifts the limit: only the best `rank` stations are kept, however
+        # many names of a big catalogue hold a short query. Equal scores are common (WRatio gives 90 to any name
+        # that holds a short query), so they are broken by the records the list states (`record_order`: the window
+        # covered, a station that reports, the longer record, GH-4874), then by the closer whole name
+        # (`fuzz.ratio`: "Saarland" finds "Rheinland-Pfalz und Saarland: Saarland" before "Rheinland-Pfalz und
+        # Saarland: Rhein, Pfalz, Nahe und Mosel", GH-4207). A tie on all is ordered by station_id, which does not
+        # depend on how the provider sorts its list. (GH-3025)
+        candidates = (
+            df_all.select("station_id", "name").unique(maintain_order=True).sort("station_id", maintain_order=True)
+        )
+        names = candidates.get_column("name").to_list()
+        station_ids = candidates.get_column("station_id").to_list()
+        # (`start` and `end` are datetimes once the request is built, as above)
+        order = record_order(
+            df_all,
+            cast("dt.datetime | None", self.start),
+            cast("dt.datetime | None", self.end),
+            local_date_ends=self._local_date_ends,
+        )
+        matches = rank_names(
+            name, names, threshold, preference=[order.get(station_id, ()) for station_id in station_ids]
+        )
+        # each station with the tier of its best match, best station first
+        tiers: dict[str, tuple] = {}
+        for index, _, tier in matches:
+            tiers.setdefault(station_ids[index], ("name", *tier))
+        found = list(tiers)
+        # a place that is also called that ("Munich" for "München", "Warsaw" for "Warschau", GH-5106): its stations
+        # come after those whose own name holds the query as words and before those whose name is only similar
+        # ("Cologne" gives Köln before Boulogne). A threshold of 1 asks for the exact name
+        if threshold < 1:
+            by_place = rank_place_names(
+                name, df_all.select("station_id", "name", "latitude", "longitude"), preference=order
+            )
+            if by_place:
+                holding = names_holding(name, [names[index] for index, _, _ in matches])
+                whole = [station_ids[index] for at, (index, _, _) in enumerate(matches) if at in holding]
+                for station_id, tier in by_place:
+                    if station_id not in whole:
+                        tiers[station_id] = ("place", *tier)
+                found = list(dict.fromkeys([*whole, *(station_id for station_id, _ in by_place), *found]))
+        return found, tiers
 
     @records_warnings()
     def _filter_by_name(
@@ -1626,42 +1691,10 @@ class TimeseriesRequest:
         # (`start` and `end` are datetimes once the request is built: `_convert_timestamps`)
         df_all = self._limit_to_window(self._stations_to_select_among() if df_all is None else df_all)
 
-        # WRatio (rapidfuzz's weighted composite of ratio/partial/token-sort/token-set with
-        # length-ratio guards) so a short place query matches longer station names: "Kiel" ->
-        # "Kiel-Holtenau"/"Kiel-Kronshagen". The previous token_sort_ratio scored by full-string
-        # similarity and thus penalised the length gap ("Kiel" vs "Kiel-Holtenau" ~47%), so a bare
-        # city name fell below the threshold and returned nothing. The query and the names are folded
-        # first, so that "koeln", "Koln" and "Koeln" find "Köln" (`wetterdienst.util.names`).
-        #
-        # The unit of `rank` is the station, not the row: a station has a row for every dataset asked
-        # for, and several stations may share a name. So the names are scored per station (once for
-        # each name a station goes by), the best `rank` stations are taken, and their rows come back
-        # best match first. A name that holds the whole query as a run of whole words comes before every
-        # name that does not, and reaches any threshold below 1 ("Tiefland Sachsen-Anhalt" finds "Sachsen-Anhalt:
-        # Tiefland Sachsen-Anhalt", not "Sachsen: Tiefland Sachsen"; "Bayern" all four parts of Bayern), GH-4215.
-        # The rule reorders and admits, never lifts the limit: only the best `rank` stations are kept, however
-        # many names of a big catalogue hold a short query. Equal scores are common (WRatio gives 90 to any name
-        # that holds a short query), so `match_names` breaks them by the closer whole name (`fuzz.ratio`:
-        # "Saarland" finds "Rheinland-Pfalz und Saarland: Saarland" before "Rheinland-Pfalz und Saarland: Rhein,
-        # Pfalz, Nahe und Mosel"), GH-4207. A tie on both is ordered by station_id, which does not depend on how
-        # the provider sorts its list. (GH-3025)
-        candidates = (
-            df_all.select("station_id", "name").unique(maintain_order=True).sort("station_id", maintain_order=True)
-        )
-        names = candidates.get_column("name").to_list()
-        matches = match_names(name, names, threshold)
-        station_ids = candidates.get_column("station_id")
-        found = list(dict.fromkeys(station_ids[index] for index, _ in matches))
-        # a place that is also called that ("Munich" for "München", "Warsaw" for "Warschau", GH-5106): its stations
-        # come after those whose own name holds the query as words and before those whose name is only similar
-        # ("Cologne" gives Köln before Boulogne). A threshold of 1 asks for the exact name
-        if threshold < 1:
-            by_place = match_place_names(name, df_all.select("station_id", "name", "latitude", "longitude"))
-            if by_place:
-                holding = names_holding(name, [names[index] for index, _ in matches])
-                whole = [station_ids[index] for at, (index, _) in enumerate(matches) if at in holding]
-                found = list(dict.fromkeys([*whole, *by_place, *found]))
+        found, tiers = self._stations_matching_name(name, df_all, threshold)
         selected = found[:rank]
+        # the stations that match as well as the best one and are not selected, which a warning of an empty answer names
+        equal = tuple(station_id for station_id in found[len(selected) :] if tiers[station_id] == tiers[found[0]])
 
         if selected:
             position = pl.DataFrame({"station_id": selected, "_match": range(len(selected))})
@@ -1685,6 +1718,7 @@ class TimeseriesRequest:
             _rank=rank,
             # the stations the name matched, of which the best `rank` are kept (GH-4472)
             _matched=len(found),
+            _equal_matches=equal,
         )
 
     def filter_by_rank(self, latlon: tuple[float, float], rank: int) -> StationsResult:

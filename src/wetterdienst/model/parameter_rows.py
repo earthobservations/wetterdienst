@@ -196,6 +196,7 @@ class ParameterRows:
         late: Sequence[str] = (),
         nulls_dropped: bool = True,
         left_out: EstimateLeftOut | None = None,
+        other_matches: str = "",
     ) -> None:
         """Hold the request's parameters and the window of the walk; `enabled` False reads nothing and says nothing.
 
@@ -204,9 +205,11 @@ class ParameterRows:
         after the window (GH-4522), which `station-without-rows` names with that reason, apart from the ones read;
         `nulls_dropped` is whether the answer leaves rows without a value out
         (`drop_nulls` in the long shape), which a station named in it may have been emptied by. `left_out` is the
-        tally of an estimate, told what each station collected lets go, whether `enabled` or not.
+        tally of an estimate, told what each station collected lets go, whether `enabled` or not. `other_matches` is
+        the sentence that names the stations a name matched as well as the one read (`describe_other_matches`).
         """
         self._request = request
+        self._other_matches = other_matches
         self._enabled = enabled
         self._start = start
         self._end = end
@@ -734,7 +737,7 @@ class ParameterRows:
                 f"{' or '.join(hints).capitalize()}." if hints else "Leave it out, or try another station or window."
             )
             message = f"The source has no values for {subject} at {where}{window}{narrow}. {advice}"
-        warn_response(log, PARAMETER_WITHOUT_ROWS, message, parameter=parameter, stations=listed)
+        warn_response(log, PARAMETER_WITHOUT_ROWS, message + self._other_matches, parameter=parameter, stations=listed)
 
 
 #: what a window of a resolution is called in the warning of an estimate, by the resolution of the parameter

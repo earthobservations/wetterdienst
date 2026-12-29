@@ -1,0 +1,164 @@
+# Copyright (C) 2018-2026, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""Equally good matches of a name are ordered by the records of the station list (GH-4874)."""
+
+from __future__ import annotations
+
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+import polars as pl
+import pytest
+
+from wetterdienst import Settings
+from wetterdienst.model.station_order import describe_other_matches, record_order
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation.api import DwdObservationValues
+
+_UTC = ZoneInfo("UTC")
+NOW = dt.datetime(2026, 12, 29, 12, tzinfo=_UTC)
+
+
+def _day(year: int, month: int = 1, day: int = 1) -> dt.datetime:
+    return dt.datetime(year, month, day, tzinfo=_UTC)
+
+
+def _list(rows: list[tuple[str, str, dt.datetime | None, dt.datetime | None]]) -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "resolution": ["daily"] * len(rows),
+            "dataset": ["climate_summary"] * len(rows),
+            "station_id": [row[0] for row in rows],
+            "name": [row[1] for row in rows],
+            "start_timestamp": [row[2] for row in rows],
+            "end_timestamp": [row[3] for row in rows],
+            "latitude": [50.0] * len(rows),
+            "longitude": [8.6] * len(rows),
+            "elevation": [100.0] * len(rows),
+            "region": ["Hessen"] * len(rows),
+        },
+        schema_overrides={
+            "start_timestamp": pl.Datetime(time_zone="UTC"),
+            "end_timestamp": pl.Datetime(time_zone="UTC"),
+        },
+    )
+
+
+def _ordered(df: pl.DataFrame, start: dt.datetime | None = None, end: dt.datetime | None = None) -> list[str]:
+    order = record_order(df, start, end, now=NOW)
+    return sorted(df.get_column("station_id").unique(maintain_order=True), key=lambda station: order[station])
+
+
+# 1: closed, long; 2: reporting, short; 3: reporting (its list end lags by two days), longer than 2; 4: closed, short
+_RECORDS = [
+    ("1", "Frankfurt", _day(1850), _day(1980)),
+    ("2", "Frankfurt-Ost", _day(2010), _day(2026, 12, 29)),
+    ("3", "Frankfurt-Süd", _day(1990), _day(2026, 12, 27)),
+    ("4", "Frankfurt-Nord", _day(1976), _day(1988)),
+]
+
+
+def test_a_station_that_reports_comes_first_then_the_longer_record() -> None:
+    """A station still reporting, the longer record first, comes before any that stopped."""
+    assert _ordered(_list(_RECORDS)) == ["3", "2", "1", "4"]
+
+
+def test_with_a_window_the_record_that_covers_more_of_it_comes_first() -> None:
+    """The cover of the window decides before whether a station reports."""
+    df = _list(_RECORDS)
+    assert _ordered(df, _day(1900), _day(2026, 12, 31)) == ["1", "3", "2", "4"]
+    # a window each of the reporting ones covers whole is decided by the length
+    assert _ordered(df, _day(2020), _day(2020, 12, 31))[:2] == ["3", "2"]
+
+
+@pytest.mark.parametrize(
+    ("resolution", "end", "reporting"),
+    [("daily", _day(2026, 12, 1), False), ("monthly", _day(2026, 11, 1), True), ("annual", _day(2025, 12, 31), True)],
+)
+def test_how_long_a_list_end_may_lag_depends_on_the_resolution(
+    resolution: str,
+    end: dt.datetime,
+    reporting: bool,  # noqa: FBT001
+) -> None:
+    """A list end counts as reporting within the lag the row estimate allows it."""
+    df = _list([("1", "A", _day(2000), end)]).with_columns(pl.lit(resolution).alias("resolution"))
+    assert record_order(df, None, None, now=NOW)["1"][1] is not reporting
+
+
+def test_a_list_without_dates_gives_every_station_the_same_key() -> None:
+    """Such a list keeps the order of the names."""
+    df = _list([("1", "A", None, None), ("2", "B", None, None)])
+    assert len(set(record_order(df, None, None, now=NOW).values())) == 1
+    assert record_order(df.drop("end_timestamp"), None, None) == {}
+
+
+def test_the_other_matches_are_named_with_their_years_and_capped() -> None:
+    """At most five are named, and how many there are is said."""
+    df = _list([(str(number), "A", _day(1976), _day(1988)) for number in range(8)])
+    assert describe_other_matches(df, ()) == ""
+    assert describe_other_matches(df, ("0",)) == (
+        " 1 other station matches the name as well: 0 (1976-1988). Ask for it by id (`stations`)."
+    )
+    assert describe_other_matches(df, tuple(str(number) for number in range(8))).startswith(
+        " 8 other stations match the name as well: 0 (1976-1988), 1 (1976-1988), 2 (1976-1988), 3 (1976-1988), "
+        "4 (1976-1988), and 3 more. "
+    )
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, df: pl.DataFrame) -> None:
+    monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: df.lazy())
+
+
+def test_a_name_selects_the_station_that_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The station that stopped in 1988 has the lower id and is not chosen."""
+    _serve(
+        monkeypatch,
+        _list(
+            [
+                ("01415", "Frankfurt (07W)", _day(1976), _day(1988)),
+                ("01420", "Frankfurt/Main", _day(1949), None),
+            ]
+        ),
+    )
+    request = DwdObservationRequest(parameters=("daily", "climate_summary"), settings=Settings())
+    assert request.filter_by_name("Frankfurt").df.get_column("station_id").to_list() == ["01420"]
+
+
+def test_a_place_of_another_name_selects_the_station_that_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The order holds for a station found by another name of its place."""
+    df = _list([("1", "München-Riem", _day(1940), _day(1992)), ("2", "München-Stadt", _day(1954), None)]).with_columns(
+        latitude=pl.lit(48.14), longitude=pl.lit(11.58)
+    )
+    _serve(monkeypatch, df)
+    request = DwdObservationRequest(parameters=("daily", "climate_summary"), settings=Settings())
+    assert request.filter_by_name("Munich").df.get_column("station_id").to_list() == ["2"]
+
+
+def test_a_station_without_the_parameter_names_the_other_matches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The warning names what to ask instead, where there is another match."""
+    _serve(
+        monkeypatch,
+        _list(
+            [
+                ("01415", "Frankfurt (07W)", _day(1976), _day(1988)),
+                ("01420", "Frankfurt/Main", _day(1949), None),
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        DwdObservationValues, "_collect_station_parameter_or_dataset", lambda *_args, **_kwargs: pl.DataFrame()
+    )
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_max_2m",
+        start="2020-05-01",
+        end="2020-05-03",
+        settings=Settings(),
+    )
+    result = request.filter_by_name("Frankfurt", rank=1).values().all()
+    # the closed station is outside the window and no match; without one it is named
+    assert [warning["code"] for warning in result.warnings] == ["parameter-without-rows"]
+    assert "the name as well" not in result.warnings[0]["message"]
+
+    whole = DwdObservationRequest(parameters="daily/climate_summary/temperature_air_max_2m", settings=Settings())
+    result = whole.filter_by_name("Frankfurt").values().all()
+    assert "1 other station matches the name as well: 01415 (1976-1988)." in result.warnings[0]["message"]

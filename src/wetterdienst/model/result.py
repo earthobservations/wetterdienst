@@ -589,6 +589,9 @@ class StationsResult(_EqualByFields, ExportMixin):
     #: how many stations the selection found before a `rank` (or a cut of the answer) left `df` with fewer: what a
     #: stations answer reports as `counts.stations_matched`. None where nothing was cut, so that `df` is the count
     _matched: int | None = None
+    #: the stations a name matched as well as the best one and left out of `df`, best first: what a warning of an empty
+    #: answer names (GH-4874)
+    _equal_matches: tuple[str, ...] = ()
     #: what the call that made this result said: the stations a request left out, a file the provider let go, a window
     #: it did not close. Each with a stable `code` and a `message`, as in the `warnings` of the REST API's `metadata`
     #: block, but only those of this call, also where a response had told more before; what is told while the request
