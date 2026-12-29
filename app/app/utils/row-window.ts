@@ -37,7 +37,7 @@ export const DEFAULT_ROW_LIMITS: Readonly<RowLimits> = { max_rows: 500_000, max_
 
 /**
  * How long before now the end in a station list may lie and the station still be counted as
- * reporting, as the server counts it (`_LIST_END_LAG` of `ui/limits.py`): a list's end lags the data.
+ * reporting, as the server counts it (`LIST_END_LAG` of `model/station_order.py`): a list's end lags the data.
  */
 const LIST_END_LAG = 7 * DAY
 const LIST_END_LAGS: Partial<Record<Resolution, number>> = { monthly: 62 * DAY, annual: 732 * DAY }
@@ -129,7 +129,7 @@ function mayBeLocalMidnight(instant: number): boolean {
 
 /**
  * The instant up to which the rows of a station are counted, from the end its list states, as the
- * server counts it (`_counted_end`): a date (an end at midnight UTC, or for hourly data of a list of
+ * server counts it (`counted_end`): a date (an end at midnight UTC, or for hourly data of a list of
  * local dates one that can be the local midnight) to the end of its day, and one no more than the lag
  * of the resolution before now to now, or to the end of its day where that is later.
  */

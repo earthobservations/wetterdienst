@@ -269,7 +269,16 @@ def test_the_fields_of_the_results_are_the_ones_the_library_promises() -> None:
     """What each of the five results holds, in the order it is declared (a constructor takes them by keyword)."""
     fields = {cls.__name__: [field.name for field in dataclasses.fields(cls)] for cls in _RESULTS}
     assert fields == {
-        "StationsResult": ["df", "request", "_df_all", "_stations_filter", "_rank", "_matched", "warnings"],
+        "StationsResult": [
+            "df",
+            "request",
+            "_df_all",
+            "_stations_filter",
+            "_rank",
+            "_matched",
+            "_equal_matches",
+            "warnings",
+        ],
         "ValuesResult": ["df", "stations", "data_updated_at", "warnings", "search"],
         "InterpolatedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],
         "SummarizedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],

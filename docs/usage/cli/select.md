@@ -145,7 +145,8 @@ The [rules for names, ids and regions](../restapi/requests.md#which-stations) ar
 - **`--rank`** · whole number · optional
 
   The N stations nearest to the point (`values` and `statistics` count only those that have values), or the N best
-  matches of `--name`, best first.
+  matches of `--name`, best first. Of equally good matches, one that still reports comes before one that stopped
+  ([how names are ordered](../restapi/requests.md#names)).
 
   Commands: `stations`, `values`, `statistics`.
 

@@ -18,11 +18,15 @@ from __future__ import annotations
 import math
 from functools import cache
 from importlib.resources import files
+from typing import TYPE_CHECKING
 
 import polars as pl
 from rapidfuzz import utils as fuzz_utils
 
 from wetterdienst.util.names import fold_name
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 PLACES_FILE = "place_names.csv.gz"
 #: how far a station may stand from the place it is named for; the airport of a city is often 30 to 40 km out
@@ -62,20 +66,41 @@ def _distance_km(latitude: float, longitude: float, other_latitude: float, other
     return _KM_PER_DEGREE * math.hypot(x, other_latitude - latitude)
 
 
-def match_place_names(query: str, stations: pl.DataFrame) -> list[str]:
+def match_place_names(
+    query: str,
+    stations: pl.DataFrame,
+    *,
+    preference: Mapping[str, tuple[int, ...]] | None = None,
+) -> list[str]:
     """Return the ids of the stations the query finds by another name of their place, the best first.
 
     Args:
         query: The name asked for, in any spelling `fold_name` reads.
         stations: The columns ``station_id``, ``name``, ``latitude`` and ``longitude``.
+        preference: A key for each station, the smaller the better, that orders stations of an equal match.
 
     Returns:
-        The station ids: those of the larger place first, of one place those named just as it is, then the nearer.
+        The station ids: those of the larger place first, of one place those named just as it is, then by
+        ``preference``, then the nearer.
 
     """
+    return [station_id for station_id, _ in rank_place_names(query, stations, preference=preference)]
+
+
+def rank_place_names(
+    query: str,
+    stations: pl.DataFrame,
+    *,
+    preference: Mapping[str, tuple[int, ...]] | None = None,
+) -> list[tuple[str, tuple[int, bool]]]:
+    """Give what `match_place_names` gives, each with its tier: stations of one tier match the query equally well.
+
+    The tier is the population of the place (negated) and whether the station's name is more than the place's.
+    """
+    preference = preference or {}
     places, index = _places()
     found = sorted({place for form in _forms(query) for place in index.get(form, ())})
-    matches: dict[str, tuple[int, float, float, str]] = {}
+    matches: dict[str, tuple[int, bool, tuple[int, ...], float, str]] = {}
     for place in found:
         latitude, longitude, population, spellings = places[place]
         reach_north = REACH_KM / _KM_PER_DEGREE
@@ -99,7 +124,7 @@ def match_place_names(query: str, stations: pl.DataFrame) -> list[str]:
             if distance > REACH_KM:
                 continue
             # the station named as the place is, before one of a longer name, then the nearest
-            key = (-population, names.isdisjoint(forms), distance, station_id)
+            key = (-population, names.isdisjoint(forms), preference.get(station_id, ()), distance, station_id)
             if station_id not in matches or key < matches[station_id]:
                 matches[station_id] = key
-    return sorted(matches, key=matches.__getitem__)
+    return [(station_id, matches[station_id][:2]) for station_id in sorted(matches, key=matches.__getitem__)]

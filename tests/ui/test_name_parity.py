@@ -151,18 +151,18 @@ def _every_interface(kind: str, **query: str) -> dict[str, list[str]]:
 @pytest.mark.parametrize(
     ("kind", "query", "expected"),
     [
-        # the exact name first, the stations that merely hold it after, ties by station_id
-        ("stations", {"name": "Kiel", "rank": "5"}, [CLOSED, OPEN, KRONSHAGEN]),
-        # no window, no filter: the station that closed ties with the open one and is first by its id
-        ("values", {"name": "Kiel"}, [CLOSED]),
-        ("values", {"name": "Kiel", "rank": "2"}, [CLOSED, OPEN]),
-        ("values", {"name": "Kiel", "rank": "3"}, [CLOSED, OPEN, KRONSHAGEN]),
+        # the exact name first, the stations that merely hold it after; of the two of that name the open one first
+        ("stations", {"name": "Kiel", "rank": "5"}, [OPEN, CLOSED, KRONSHAGEN]),
+        # no window, no filter: the station that closed is a candidate, behind the open one (GH-4874)
+        ("values", {"name": "Kiel"}, [OPEN]),
+        ("values", {"name": "Kiel", "rank": "2"}, [OPEN, CLOSED]),
+        ("values", {"name": "Kiel", "rank": "3"}, [OPEN, CLOSED, KRONSHAGEN]),
     ],
 )
 def test_a_name_without_a_window_selects_the_best_matches_in_the_same_order_everywhere(
     kind: str, query: dict[str, str], expected: list[str]
 ) -> None:
-    """Without a window every station is a candidate, in the order of the score and then of the id."""
+    """Without a window every station is a candidate, in the order of the score and then of the record."""
     answers = _every_interface(kind, **query)
 
     assert answers == dict.fromkeys(answers, expected)

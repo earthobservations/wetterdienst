@@ -83,8 +83,24 @@ or a usage error. [The OpenAPI document](versioning.md#the-openapi-document) sta
   `Niedersachsen`) matches at any threshold below 1 and comes first.
 - Then, below a threshold of 1, the stations found by [another name of their place](../python-api/select.md#by-name) (`Munich` for
   München, `Cologne` for Köln).
-- Then the names that are only similar, the best match first; equal scores, the closer whole name first, then the order
-  of the station ids.
+- Then the names that are only similar, the best match first.
+- Equally good matches (the same score; for another name of a place, the same place and both or neither named exactly
+  as it) are ordered by the records the station list states:
+  1. with a `timestamp`, the record that covers more of the window;
+  2. a station that still reports, counted as the [row estimate](limits.md) counts it (its list end is at most a week
+     old, two months for monthly data, two years for annual);
+  3. the longer record;
+  4. the closer whole name (the nearer station, for another name of a place), then the station id.
+
+  Where the window reaches up to today (it ends today, later, or no further back than that lag, the shortest of the
+  resolutions asked for), steps 1 and 2 change places: `timestamp=1900/2026` takes the station that still reports, not
+  one with a longer record that has stopped.
+
+  A station list without dates is ordered by the last step alone.
+- Where the station read holds no values of a parameter, the first `parameter-without-rows` warning (or
+  `station-skipped`, with `min_coverage`) names up to five of the other equally good matches with the years of their
+  records; `from 1950` is a record the list states no end for. A window that holds no date of a monthly or annual value
+  names none, as no station would have one.
 - With a `timestamp` the name is matched among the stations that have a record in that window, so the best match is not
   a station that closed before it while one of the same name is open. A window that no station of the name covers is an
   empty result. `filter_by_name` does the same with the `start` and `end` of its request.

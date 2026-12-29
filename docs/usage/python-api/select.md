@@ -71,8 +71,10 @@ Without a window all stations are searched.
 
 - A station is one match however many datasets it has, and two stations that share a name are two.
 - A name that holds the query as whole words comes first: `Bayern` finds all four parts of Bayern. Such a match
-  passes any `threshold` below 1. Ties go to the closer whole name, then the lower `station_id`.
+  passes any `threshold` below 1.
 - Next come stations found by another name of the place, then similar names.
+- Among equally good matches ([how they are ordered](../restapi/requests.md#names)), the record in the station list
+  decides: `Frankfurt` is the station that reports today, not one that stopped decades ago.
 - Another name counts only for a station within 50 km of the place whose own name holds one of the place's names,
   and the query has to be a whole name of the place. `threshold=1` leaves other names out.
 - The names are from [GeoNames](https://www.geonames.org) (CC BY 4.0): places of 1,000 people or more, in English,

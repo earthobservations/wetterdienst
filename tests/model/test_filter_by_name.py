@@ -225,11 +225,12 @@ def test_a_name_is_matched_among_the_stations_with_a_record_in_the_window_of_the
     parameters = ("daily", "climate_summary")
 
     without = DwdObservationRequest(parameters=parameters, settings=Settings())
+    # of equal scores, a station whose record states no end comes before the one that closed (GH-4874)
     assert without.filter_by_name("Dusseldorf", rank=10).df.get_column("station_id").to_list() == [
         "00001",
         "00003",
-        "00002",
         "00004",
+        "00002",
     ]
 
     windowed = DwdObservationRequest(parameters=parameters, start="2020-05-01", end="2020-05-03", settings=Settings())

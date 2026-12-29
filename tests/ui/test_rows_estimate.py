@@ -22,6 +22,7 @@ from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import count_readings
 from wetterdienst.model.request import local_date_end_key
 from wetterdienst.model.result import StationsFilter
+from wetterdienst.model.station_order import counted_end
 from wetterdienst.provider.dwd.dmo import DwdDmoRequest
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -34,7 +35,6 @@ from wetterdienst.settings import RESTAPI_MAX_ROWS_IN_FLIGHT
 from wetterdienst.ui import restapi
 from wetterdienst.ui.limits import (
     READ_CELL_WEIGHT,
-    _counted_end,
     _station_ids_read,
     check_rows,
     estimate_largest_station_rows_read,
@@ -780,7 +780,7 @@ def test_the_end_rows_are_counted_to(resolution: str, end: dt.datetime | None, c
         schema={"end_timestamp": pl.Datetime("us", "UTC"), "resolution": pl.String},
     )
 
-    assert df.select(_counted_end(dt.datetime(2026, 12, 28, 12, tzinfo=_UTC))).item() == counted
+    assert df.select(counted_end(dt.datetime(2026, 12, 28, 12, tzinfo=_UTC))).item() == counted
 
 
 def test_the_files_of_the_station_past_one_that_may_have_closed_are_counted() -> None:
