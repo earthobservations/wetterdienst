@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Any, Literal, NotRequired, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, NamedTuple, NotRequired, TypeVar, cast
 
 from pydantic import (
     BaseModel,
@@ -980,6 +980,22 @@ def unknown_name_message(
     suggestion, names = _hint_and_names(kind, item, models, budget=budget, elsewhere=elsewhere)
     noun = "Resolution" if kind == "resolutions" else "Dataset"
     return f"{noun} '{item}' not found in {where}.{suggestion}{names}"
+
+
+class _CanonicalName(NamedTuple):
+    """A canonical parameter's name as the matcher reads a model: a name that no network's metadata qualifies."""
+
+    name: str
+    name_original: str
+
+
+def unknown_parameter_hint(item: str, names: Iterable[str]) -> str:
+    """Write what follows the refusal of a parameter's name that none of the canonical `names` has.
+
+    The hint and the closest names, as the message of a parameter a request does not find has them.
+    """
+    suggestion, listed = _hint_and_names("parameters", item, [_CanonicalName(name, name) for name in names])
+    return f"{suggestion}{listed}".replace("`coverage` lists them all", "`glossary` without `parameter` lists them all")
 
 
 def is_quality_flag(parameter: ParameterModel) -> bool:

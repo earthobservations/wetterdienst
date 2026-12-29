@@ -621,12 +621,22 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         see=(("Find a station by id", "usage/station_ids.md"),),
     ),
     WarningCode(
+        "unknown-parameter",
+        "lists",
+        "No parameter of the glossary holds the text of `parameter` in its name, so the answer has no entry. The "
+        "message names the closest ones.",
+        "Ask with a name the message offers, or without `parameter` for every name.",
+        "`glossary`.",
+        see=(("Look up a parameter", "usage/restapi/glossary.md"),),
+    ),
+    WarningCode(
         "network-not-importable",
         "lists",
-        "A network of `providers` cannot be imported on this server, so it is left out of the list. The message "
+        "A network cannot be imported on this server, so it is left out of the list of `providers` or of a parameter's "
+        "`networks` in `glossary`. The message "
         "names the module that is missing where one is.",
         "Install the extra the network needs. Nothing else is affected.",
-        "`providers`.",
+        "`providers`, `glossary`.",
     ),
     WarningCode(
         "wmo-ids-unavailable",

@@ -2281,6 +2281,9 @@ def glossary(
     `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...), null for
     a plain name; `coverage` has the one of each parameter of a network.
 
+    The entry whose name is the whole of --parameter also lists its `networks` (provider, network and resolutions):
+    `wetterdienst glossary --parameter=snow_depth` says who measures snow depth.
+
     With --format=compact the same data is a text: a header and a table of the parameters, a row for each.
     """
     from wetterdienst import Settings
@@ -2292,8 +2295,9 @@ def glossary(
     Settings()
     entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit)
 
-    if not entries:
-        # an empty list is an answer, as `/api/glossary`'s 200 is, and no failure (GH-2635)
+    if not entries and not recorded_warnings():
+        # an empty list is an answer, as `/api/glossary`'s 200 is, and no failure (GH-2635); a name no parameter has
+        # was told with its hint
         log.warning("No parameter matches the given filters.")
 
     if fmt.lower() == "compact":

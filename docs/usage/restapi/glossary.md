@@ -1,10 +1,10 @@
 # Look up a parameter
 
-See what a parameter measures and which unit it comes back in.
+See what a parameter measures, which unit it comes back in, and which networks have it.
 
 `GET /api/v1/glossary`, and `/api/glossary` is [the same route](versioning.md).
 
-[`coverage`](coverage.md) says what a provider offers. The glossary says what a name means, for all providers.
+[`coverage`](coverage.md) says what a network offers. The glossary says what a name means, and who has it.
 
 <!-- example -->
 
@@ -85,6 +85,33 @@ The answer to the REST call, shortened to a part of `metadata`:
 
 <!-- /example -->
 
+## Who has it?
+
+Ask for one parameter by its whole name. Who measures snow depth?
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/glossary" \
+  -d "parameter=snow_depth"
+```
+
+Its entry lists the `networks`, shortened here to two of them:
+
+```json
+{
+  "name": "snow_depth",
+  "networks": [
+    {"provider": "dwd", "network": "observation", "resolutions": ["daily"]},
+    {"provider": "meteoswiss", "network": "observation", "resolutions": ["10_minutes", "hourly", "daily"]}
+  ]
+}
+```
+
+- Each network is listed once, with every resolution at which it has the parameter.
+- The other entries, such as `snow_depth_new` and `snow_depth_max`, are found by the text and have no `networks`: ask for each by
+  its whole name.
+- [`providers`](providers.md) says where each network is, and [`stations`](stations.md) lists its stations.
+- From the command line: `wetterdienst glossary --parameter=snow_depth`. An assistant asks the `glossary` tool the same way.
+
 ## Parameters
 
 All are optional. Without any, the answer lists every parameter. Quality flags are not parameters and are not listed.
@@ -93,7 +120,8 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 
 - **`parameter`** · text · optional
 
-  Only the parameters whose name contains this text, in any case. Example: `parameter=radiation`
+  Only the parameters whose name contains this text, in any case. A whole name also lists its `networks`. Where no
+  name contains it, the answer is empty with an `unknown-parameter` warning. Example: `parameter=radiation`
 
 - **`unit_type`** · one of `angle`, `concentration`, `conductivity`, `degree_day`, `degree_hour`, `dimensionless`, `duration`, `energy_per_area`, `fraction`, `length_day`, `length_long`, `length_medium`, `length_short`, `length_tiny`, `mass_per_volume`, `power_per_area`, `precipitation`, `precipitation_intensity`, `pressure`, `significant_weather`, `speed`, `temperature`, `temperature_difference`, `time`, `turbidity`, `volume`, `volume_per_time`, `wind_scale` · optional
 
@@ -117,6 +145,7 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 | `unit_type`, `unit`, `unit_symbol` | the quantity and the unit its values come back in |
 | `description` | what it measures |
 | `aggregation` | the statistic the name states (`mean`, `max`, `sum`, ...), null for a plain name |
+| `networks` | only on the entry `parameter` names in full: `provider`, `network`, `resolutions` |
 
 - The unit follows the server's `WD_TS_UNIT_TARGETS`.
 - A server with `WD_TS_CONVERT_UNITS=false` answers values in the source's unit instead: [`coverage`](coverage.md) gives
@@ -131,7 +160,7 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 <details>
 <summary>Compact text and the MCP tool</summary>
 
-`compact` is a quarter to three fifths smaller than the JSON, with the same cache headers and an `ETag` of its own. The
+`compact` is a quarter to over half smaller than the JSON, with the same cache headers and an `ETag` of its own. The
 MCP tool cuts an answer that is too long after whole entries; the route never cuts.
 Only the Python functions `get_glossary` and `get_glossary_compact` take `unit_targets` (as `options=`); the route, the
 tool and the command do not. Up to 0.205.0 the answer was the bare list, with no `metadata`.
