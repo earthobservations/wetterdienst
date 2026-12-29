@@ -5149,15 +5149,17 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
     "AemetObservationMetadata": {
         ("hourly", "data"): "Recent hourly observations of a weather station, updated continuously.",
         ("daily", "data"): "Daily climatological values of a weather station.",
-        ("monthly", "data"): "Monthly averages of a station's climatological data.",
-        ("annual", "data"): "Yearly averages of a station's climatological data.",
+        ("monthly", "data"): "Monthly climatological values of a station: means, totals and extremes.",
+        ("annual", "data"): "Yearly climatological values of a station: means, totals and extremes.",
     },
     "ChmiObservationMetadata": {
         ("10_minutes", "data"): "Ten-minute data of all automated meteorological stations, from 2018 on.",
         ("hourly", "data"): "Hourly data of all automated meteorological stations, from 2018 on.",
         ("daily", "data"): "Daily and observation-time data of a station over its whole period of measurement.",
-        ("monthly", "data"): "Monthly means, totals, maxima, minima and day counts, derived from the daily values.",
-        ("annual", "data"): "Yearly means, totals, maxima, minima and day counts of the station's climate.",
+        ("monthly", "data"): (
+            "Monthly precipitation totals and means of the daily mean, maximum and minimum temperature."
+        ),
+        ("annual", "data"): "Yearly precipitation totals and means of the daily mean, maximum and minimum temperature.",
     },
     "DmiObservationMetadata": {
         ("hourly", "data"): (
@@ -5245,25 +5247,21 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
             "automatic stations."
         ),
         ("monthly", "data"): (
-            "Temperature, precipitation, wind, pressure, snow, humidity, sunshine and radiation at SwissMetNet "
+            "Temperature, precipitation, wind, pressure, humidity, sunshine and radiation at SwissMetNet "
             "automatic stations."
         ),
         ("annual", "data"): (
-            "Temperature, precipitation, wind, pressure, snow, humidity, sunshine and radiation at SwissMetNet "
+            "Temperature, precipitation, wind, pressure, humidity, sunshine and radiation at SwissMetNet "
             "automatic stations."
         ),
     },
     "MetOfficeObservationMetadata": {
         ("daily", "rain"): "Rainfall and precipitation amounts over 24 hours.",
-        ("daily", "temperature"): (
-            "Maximum and minimum air, grass and concrete slab temperatures over periods of up to 24 hours."
-        ),
-        ("daily", "weather"): (
-            "Daily sunshine duration, concrete state, snow depth, fresh snow and days of snow, hail, thunder and gale."
-        ),
-        ("hourly", "rain"): "Rainfall amount and duration during the hour or hours ending at the stated time.",
-        ("hourly", "weather"): "Hourly wind, cloud, visibility, temperature, concrete state and sunshine duration.",
-        ("hourly", "wind"): "Mean wind speed and direction, and the maximum gust, over one or more hours.",
+        ("daily", "temperature"): "Maximum and minimum air temperature and minimum grass temperature over 24 hours.",
+        ("daily", "weather"): "Daily sunshine duration, snow depth and fresh snow.",
+        ("hourly", "rain"): "Rainfall amount and duration during the hour ending at the stated time.",
+        ("hourly", "weather"): "Hourly wind, cloud, visibility, pressure, temperature, humidity, snow and sunshine.",
+        ("hourly", "wind"): "Mean wind speed and direction, and the maximum gust, over one hour.",
         ("hourly", "radiation"): (
             "Solar irradiance received during the hour: global, and at some sites also diffuse and direct."
         ),
