@@ -1249,6 +1249,7 @@ def test_a_key_named_in_a_recursive_map_unlike_its_values_ends(
     [
         pytest.param(_ref("JsonValue"), id="reference-to-an-untyped-component"),
         pytest.param({"anyOf": [{}, {"type": "null"}]}, id="any-or-null"),
+        pytest.param({"anyOf": [{}, {"type": "null"}], "example": 1, "x-unit": "C"}, id="annotated-any-or-null"),
     ],
 )
 def test_a_map_of_any_value_behind_a_reference_or_a_union_is_untyped(anything: dict[str, Any]) -> None:

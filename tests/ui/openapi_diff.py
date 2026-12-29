@@ -569,6 +569,12 @@ def _named_keys(
     return found
 
 
+# the keywords of a schema that hold a value to nothing, beside those of an `x-` name
+_ANNOTATIONS = frozenset(
+    {"title", "description", "examples", "example", "default", "deprecated", "readOnly", "writeOnly", "$comment"}
+)
+
+
 def _says_something(document: _Document, values: Any) -> bool:  # noqa: ANN401
     """Say whether an `additionalProperties` holds a value to anything: a schema of more than annotations.
 
@@ -578,7 +584,7 @@ def _says_something(document: _Document, values: Any) -> bool:  # noqa: ANN401
     if not isinstance(values, dict):
         return False
     node = document.resolve(values)
-    keywords = node.keys() - {"title", "description", "examples"}
+    keywords = {key for key in node.keys() - _ANNOTATIONS if not key.startswith("x-")}
     # a keyword beside the union (a `type`, an `enum`) holds a value by itself
     if keywords in ({"anyOf"}, {"oneOf"}):
         return all(_says_something(document, alternative) for alternative in node[next(iter(keywords))])
