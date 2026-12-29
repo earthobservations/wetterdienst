@@ -572,15 +572,17 @@ def _named_keys(
 def _says_something(document: _Document, values: Any) -> bool:  # noqa: ANN401
     """Say whether an `additionalProperties` holds a value to anything: a schema of more than annotations.
 
-    A reference is followed (pydantic writes `JsonValue` as a component `{}`), and a union holds a value to something
-    only if each of its alternatives does.
+    A reference is followed (pydantic writes `JsonValue` as a component `{}`), and a union with no keyword beside it
+    holds a value to something only if each of its alternatives does.
     """
     if not isinstance(values, dict):
         return False
     node = document.resolve(values)
-    if alternatives := node.get("anyOf") or node.get("oneOf"):
-        return all(_says_something(document, alternative) for alternative in alternatives)
-    return bool(node.keys() - {"title", "description", "examples"})
+    keywords = node.keys() - {"title", "description", "examples"}
+    # a keyword beside the union (a `type`, an `enum`) holds a value by itself
+    if keywords in ({"anyOf"}, {"oneOf"}):
+        return all(_says_something(document, alternative) for alternative in node[next(iter(keywords))])
+    return bool(keywords)
 
 
 def _default(where: str, old_node: dict[str, Any], new_node: dict[str, Any]) -> list[str]:

@@ -1266,3 +1266,12 @@ def test_a_map_of_any_value_behind_a_reference_or_a_union_is_untyped(anything: d
     assert breaking_changes(strings, map_of_anything) == [f"{_ANSWER}: the values under its keys are no longer typed"]
     assert breaking_changes(map_of_anything, members) == []
     assert breaking_changes(map_of_anything, open_map) == []
+
+
+def test_a_type_beside_a_union_types_the_values_of_a_map() -> None:
+    """A `type` beside alternatives of annotations alone holds a value by itself."""
+    typed = {"type": "object", "additionalProperties": {"type": "string", "anyOf": [{"title": "A"}, {"title": "B"}]}}
+
+    answers, _ = _map_change(typed, {"type": "object", "additionalProperties": True})
+
+    assert answers == [f"{_ANSWER}: the values under its keys are no longer typed"]
