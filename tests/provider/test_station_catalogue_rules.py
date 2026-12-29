@@ -164,8 +164,11 @@ def test_the_country_is_only_held_against_a_catalogue_that_has_one() -> None:
 
 def test_a_country_of_several_boxes_holds_a_station_to_any_of_them() -> None:
     """France with its overseas departments is several boxes (GH-3468): in one is inside, the sea between is not."""
-    france = COUNTRY_BBOX["eaufrance/hubeau"]
-    assert len(france) > 1
+    france = (
+        (41.0, 51.1, -5.5, 10.0),  # metropolitan France
+        (14.3, 16.6, -61.9, -60.7),  # Guadeloupe and Martinique
+        (-13.1, -12.5, 44.9, 45.4),  # Mayotte
+    )
 
     def rules(latitude: float, longitude: float) -> set[str]:
         return _rules_of(_station(latitude=latitude, longitude=longitude), bbox=france)
@@ -175,7 +178,7 @@ def test_a_country_of_several_boxes_holds_a_station_to_any_of_them() -> None:
     assert rules(51.2, 2.54) == {"coordinates_outside_country"}  # beyond the Channel coast, in Belgium
     assert rules(16.19, -61.66) == set()  # Guadeloupe
     assert rules(-12.80, 45.21) == set()  # Mayotte
-    assert rules(35.11, 0.84) == {"coordinates_outside_country"}  # the Blavet as the referential lists it
+    assert rules(35.11, 0.84) == {"coordinates_outside_country"}  # in Algeria
     assert rules(4.10, 49.99) == {"coordinates_outside_country"}  # Anor, swapped
     assert rules(0.0, -30.0) == {"coordinates_outside_country"}
     # a swapped position is told as one, by any of the boxes

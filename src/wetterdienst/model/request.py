@@ -8,9 +8,7 @@ import copy
 import datetime as dt
 import math
 from abc import abstractmethod
-from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Self, cast
 from zoneinfo import ZoneInfo
@@ -421,34 +419,6 @@ def shape_stations_frame(
         else:
             expressions.append(pl.col(column).cast(target))
     return df.select(expressions)
-
-
-# set while `all()` builds the list that a filter selects among: that list is not an answer, so it tells nothing
-_SELECTING: ContextVar[bool] = ContextVar("wetterdienst_selecting", default=False)
-#: set (`answer_cut_to_window`) while the stations of an answer that is cut to the window of the request are selected:
-#: by the user interfaces for a stations listing (`ui.core.limit_stations_to_window`) and the values of the stations
-#: (`ui.core.get_stations`), and by `interpolate` and `summarize` while they rank theirs. A warning about a station
-#: that the answer would have in it, or have to leave out of a search by place, is then told only for the stations
-#: that survive the cut (`TimeseriesRequest._within_answer_window`); outside it, as in a library `all()` or filter,
-#: nothing is cut to a window
-ANSWER_WINDOW: ContextVar[bool] = ContextVar("wetterdienst_answer_window", default=False)
-
-
-@contextmanager
-def answer_cut_to_window() -> Generator[None]:
-    """Say, while the stations of an answer are selected, that the answer is cut to the window of the request.
-
-    Stations a provider lists without a position are warned about where the answer holds them or a search by place had
-    to leave them out (`TimeseriesRequest._warn_unplaced`); for an answer cut to the window, only the stations that
-    survive the cut count. A stations listing, the values of stations and an interpolation or a summary are cut
-    that way: the user interfaces select their stations in this context (`ui.core.get_stations`), and
-    `interpolate` and `summarize` rank theirs in it.
-    """
-    token = ANSWER_WINDOW.set(True)
-    try:
-        yield
-    finally:
-        ANSWER_WINDOW.reset(token)
 
 
 def local_date_end_key(station_id: str, end: dt.datetime) -> str:
@@ -1123,9 +1093,9 @@ class TimeseriesRequest:
               fills the column with null. A station with no position is listed, but no distance filter can reach it;
               a ``start_timestamp`` left out says nothing about when the station began, which the values step reads
               as "may have data in the window".
-            - any column of the request's own `_base_columns` (the provider adds them there, as WSV does its river
-              kilometre): kept as it is handed. A column that `_base_columns` does not list is dropped (a debug
-              line names it), and the provider tests fail for it (GH-2019).
+            - any column of the request's own `_base_columns` (the provider adds them there): kept as it is handed. A
+              column that `_base_columns` does not list is dropped (a debug line names it), and the provider tests
+              fail for it (GH-2019).
 
             What a provider need not do, because `shape_stations_frame` does it: cast the columns of
             `STATIONS_SCHEMA` to their dtypes (a text that is no number in ``latitude``, ``longitude`` or
@@ -1135,27 +1105,6 @@ class TimeseriesRequest:
             fill a column it has not got, drop one it should not hand over, and answer a station-less catalogue with
             the right empty frame: a frame without a row, a bare ``pl.DataFrame()`` included, is the empty stations
             frame.
-
-        """
-
-    def _warn_unplaced(self, df: pl.DataFrame, *, named: bool) -> None:
-        """Tell, with `warn_response`, which of the stations a provider lists without a position it got wrong.
-
-        A provider whose source writes a position that cannot be (and cannot be corrected) hands the station on
-        without one, and overrides this to say so (`eaufrance/hubeau`, the code ``position-unplaced``). The core calls
-        it where the warning concerns the answer: with the stations an answer holds (`all()`, `filter_by_station_id`,
-        `filter_by_name`, `filter_by_sql`), and with all the request's stations for a search by place
-        (`filter_by_rank`, `filter_by_distance`, `filter_by_bbox`, and so `interpolate` and `summarize`), which can
-        never answer with a station that has no position. The list a filter selects among
-        (`_stations_to_select_among`) tells nothing. An override tells only the stations it lists without a position
-        that are among those of `df`; this one tells nothing, and costs nothing.
-
-        Args:
-            df: the stations of the answer, or all of the request's stations for a search by place
-            named: the caller named the stations (by id, name or SQL): they are told whatever the window of the answer
-                does to them. Otherwise, for the whole list and a search by place, an override cuts `df` to the
-                window of the answer first (`_within_answer_window`), as only the stations that survive it would be in
-                the answer
 
         """
 
@@ -1211,16 +1160,6 @@ class TimeseriesRequest:
             f"The stations of {what} have no position, so a search by place finds none; find them {way}.",
         )
 
-    def _within_answer_window(self, df: pl.DataFrame) -> pl.DataFrame:
-        """Cut the stations to those that would be in the answer when it is cut to the window of the request.
-
-        Only while the answer is cut to the window (`ANSWER_WINDOW`: a stations listing, the values of stations, an
-        estimate); a library `all()` or filter cuts nothing to it, so `df` is returned as it is there.
-        """
-        if not ANSWER_WINDOW.get():
-            return df
-        return self._limit_to_window(df)
-
     def _limit_to_window(self, df: pl.DataFrame) -> pl.DataFrame:
         """Cut the stations to the window of the request, by `limit_to_window` with what the network's list states.
 
@@ -1265,8 +1204,6 @@ class TimeseriesRequest:
         df = add_resolution_and_dataset(df, self._requested_datasets, provider=type(self).__name__)
         df = shape_stations_frame(df, columns=self._base_columns, provider=type(self).__name__)
 
-        if not _SELECTING.get():
-            self._warn_unplaced(df, named=False)
         return StationsResult(
             request=self,
             df=df,
@@ -1298,16 +1235,8 @@ class TimeseriesRequest:
         return {directory: gap.reason for directory, gap in self._lookup_gaps().items() if gap.may_list(station_id)}
 
     def _stations_to_select_among(self) -> pl.DataFrame:
-        """Build the stations of the request that a filter or an estimate selects among.
-
-        The same list as `all()`, which tells a caller what it holds: this one is not the answer, so it tells nothing
-        (`_SELECTING`) and the filter tells what concerns its own answer.
-        """
-        token = _SELECTING.set(True)
-        try:
-            return self.all().df
-        finally:
-            _SELECTING.reset(token)
+        """Build the stations of the request that a filter or an estimate selects among: those `all()` lists."""
+        return self.all().df
 
     def _stations_to_estimate_among(self, kind: Literal["interpolation", "summary"]) -> pl.DataFrame:
         """Build the stations `interpolate` or `summarize` selects among, none where it covers no parameter asked for.
@@ -1386,8 +1315,6 @@ class TimeseriesRequest:
                 f"No station with station_id {', '.join(map(str, unknown))} for the requested parameters and "
                 f"periods of {type(self).__name__}.",
             )
-
-        self._warn_unplaced(df_station_id, named=True)
 
         return StationsResult(
             request=self,
@@ -1482,8 +1409,6 @@ class TimeseriesRequest:
                 f"periods of {type(self).__name__}.",
             )
 
-        self._warn_unplaced(df_found, named=True)
-
         return StationsResult(
             request=self,
             df=df_found,
@@ -1568,10 +1493,6 @@ class TimeseriesRequest:
             raise
 
         df_found = df.filter(stripped.is_in(regions))
-
-        # the stations of a region are not named by the caller, as those of a bounding box are not: only the ones that
-        # survive the window of the answer are told when a position is wrong
-        self._warn_unplaced(df_found, named=False)
 
         return StationsResult(
             request=self,
@@ -1754,7 +1675,6 @@ class TimeseriesRequest:
 
         if df.is_empty():
             log.info(f"No weather stations were found for name {name}")
-        self._warn_unplaced(df, named=True)
 
         return StationsResult(
             request=self,
@@ -1846,9 +1766,6 @@ class TimeseriesRequest:
         located = df.filter(pl.col("distance").is_not_null()).sort(by=["distance", "station_id"], maintain_order=True)
         if located.is_empty() and not df.is_empty():
             log.info("None of the stations has a position to be ranked by")
-        # a search by place can never answer with a station that has no position: the ones the source got wrong
-        # are told, among all of the stations it searched
-        self._warn_unplaced(df_all, named=False)
         self._warn_no_positions()
         df = located
         return StationsResult(
@@ -1972,8 +1889,6 @@ class TimeseriesRequest:
 
         if df.is_empty():
             log.info(f"No weather stations were found for bbox {left}/{bottom}/{top}/{right}")
-        # as `filter_by_rank` does: a station with no position is in no box
-        self._warn_unplaced(df_all, named=False)
         self._warn_no_positions()
 
         return StationsResult(request=self, df=df, _df_all=df_all, _stations_filter=StationsFilter.BY_BBOX)
@@ -1999,7 +1914,6 @@ class TimeseriesRequest:
         df = filter_by_sql(df_all, sql)
         if df.is_empty():
             log.info(f"No stations were found for sql {sql}")
-        self._warn_unplaced(df, named=True)
         return StationsResult(request=self, df=df, _df_all=df_all, _stations_filter=StationsFilter.BY_SQL)
 
     @records_warnings()
@@ -2070,16 +1984,15 @@ class TimeseriesRequest:
             df_all = self._stations_to_estimate_among("interpolation")
         data_updated: dict[str, dt.datetime] = {}
         placements: dict[str, StationPlacement] = {}
-        with answer_cut_to_window():
-            interpolated = get_interpolated_df(
-                self._for_estimating(),
-                lat,
-                lon,
-                elevation,
-                df_all=df_all,
-                data_updated=data_updated,
-                placements=placements,
-            )
+        interpolated = get_interpolated_df(
+            self._for_estimating(),
+            lat,
+            lon,
+            elevation,
+            df_all=df_all,
+            data_updated=data_updated,
+            placements=placements,
+        )
         df_interpolated = self._as_asked(interpolated)
         # the elevation belongs in the name: two elevations at one point are two different
         # answers, and sharing an id would merge them wherever the id is what identifies a series
@@ -2218,16 +2131,15 @@ class TimeseriesRequest:
             df_all = self._stations_to_estimate_among("summary")
         data_updated: dict[str, dt.datetime] = {}
         placements: dict[str, StationPlacement] = {}
-        with answer_cut_to_window():
-            summarized = get_summarized_df(
-                self._for_estimating(),
-                lat,
-                lon,
-                elevation,
-                df_all=df_all,
-                data_updated=data_updated,
-                placements=placements,
-            )
+        summarized = get_summarized_df(
+            self._for_estimating(),
+            lat,
+            lon,
+            elevation,
+            df_all=df_all,
+            data_updated=data_updated,
+            placements=placements,
+        )
         summarized_values = self._as_asked(summarized)
         # the elevation belongs in the name: two elevations at one point are two different
         # answers, and sharing an id would merge them wherever the id is what identifies a series

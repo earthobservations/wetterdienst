@@ -510,10 +510,10 @@ def test_a_dict_of_options_warns_of_a_radius_for_a_parameter_never_interpolated(
 ) -> None:
     """The warning of `Options` for a radius that is never read is given for a dict naming it too."""
     with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
-        _request(options={"estimate_radius": {"stage": 5.0}})
+        _request(options={"estimate_radius": {"wind_direction": 5.0}})
     messages = [record.getMessage() for record in caplog.records if record.name == "wetterdienst.options"]
     assert len(messages) == 1
-    assert "['stage'], which are never interpolated or summarized" in messages[0]
+    assert "['wind_direction'], which are never interpolated or summarized" in messages[0]
 
 
 def test_a_dict_of_options_notes_a_wide_shape_once(caplog: pytest.LogCaptureFixture) -> None:

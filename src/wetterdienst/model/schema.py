@@ -37,7 +37,7 @@ TIMESTAMP_DTYPE = pl.Datetime(time_unit="us", time_zone="UTC")
 IDENTITY_COLUMNS = ("station_id", "resolution", "dataset", "parameter")
 
 #: what a request's stations are described by (``StationsResult.df``). A provider may add columns of
-#: its own, such as WSV's ``gauge_zero``, among or after these; these columns keep their dtypes and their
+#: its own, such as ECCC's ``climate_id``, among or after these; these columns keep their dtypes and their
 #: order relative to each other. ``wmo_id``, ``wigos_id`` and ``icao_id`` are the identifiers a station may
 #: have besides its ``station_id``, null where the provider has none, each in one notation
 #: (`wetterdienst.model.station_ids`) and searchable on every surface (GH-4070).

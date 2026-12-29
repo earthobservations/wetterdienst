@@ -1030,7 +1030,7 @@ def estimate_text(
 # -------------------------------------------------------------------------------------------------------- stations
 
 #: the columns of a station row of the JSON that the listing writes first, in this order; the provider's own columns
-#: (`river`, `climate_id`, `gauge_zero`, ...) follow, and `distance` of a search by place last
+#: (`river`, `climate_id`, ...) follow, and `distance` of a search by place last
 _LISTING_COLUMNS = (
     "provider",
     "network",

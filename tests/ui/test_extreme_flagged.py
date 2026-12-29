@@ -2,8 +2,8 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """An extreme that is a flagged reading is told as `extreme-flagged` on every surface (GH-4574).
 
-The Thames at Kingston (`flagged_extremes_stub`): the lowest daily flow is -135 m3/s, flagged `Good,completeness:
-Incomplete`, the third lowest is an `Estimated` 0.04 and the second a clean 0.02. A request that puts the first at the
+A station's daily minimum temperature (`flagged_extremes_stub`): the lowest is -5 °C, marked as of a period that had
+not ended, the third lowest is an estimated 0.04 and the second a clean 0.02. A request that puts the first at the
 top names it; one that puts the clean one at the top does not; and one whose rows hold the estimated one names that.
 """
 
@@ -22,6 +22,8 @@ from fastapi.testclient import TestClient
 from tests.ui.flagged_extremes_stub import (
     CLEAN_LOW_DAY,
     ESTIMATED_DAY,
+    ESTIMATED_FLAGS,
+    INCOMPLETE_FLAGS,
     LOW_DAY,
     PARAMETERS,
     STATION,
@@ -29,13 +31,19 @@ from tests.ui.flagged_extremes_stub import (
     serve,
 )
 from wetterdienst import Settings
-from wetterdienst.provider.ea.hydrology import EAHydrologyRequest
+from wetterdienst.provider.chmi.observation import ChmiObservationRequest
 from wetterdienst.ui.cli import cli
 from wetterdienst.ui.restapi import app
 from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, begin_response, recorded_warnings
 
 _CODE = "extreme-flagged"
-_BASE = {"provider": "ea", "network": "hydrology", "parameters": PARAMETERS, "timestamp": WINDOW, "stations": STATION}
+_BASE = {
+    "provider": "chmi",
+    "network": "observation",
+    "parameters": PARAMETERS,
+    "timestamp": WINDOW,
+    "stations": STATION,
+}
 
 
 @pytest.fixture(autouse=True)
@@ -60,25 +68,28 @@ def _rest(**params: Any) -> dict[str, Any]:  # noqa: ANN401
 
 def _library(**rows: Any) -> tuple[Any, list[dict[str, Any]]]:  # noqa: ANN401
     begin_response()
-    request = EAHydrologyRequest(
-        parameters=[("daily", "data", "discharge_min")], start="1999-05-10", end="1999-05-24", settings=Settings()
+    request = ChmiObservationRequest(
+        parameters=[("daily", "data", "temperature_air_min_2m")],
+        start="1999-05-10",
+        end="1999-05-24",
+        settings=Settings(),
     ).filter_by_station_id(STATION)
     result = request.values().all(**rows)
     return result, _told([dict(w) for w in recorded_warnings()])
 
 
 def test_the_lowest_row_that_is_flagged_incomplete_is_named_with_its_value_and_flag() -> None:
-    """The case of task U7: `sort=value&first=1` puts the -135 at the top, and the warning names it."""
+    """The case of task U7: `sort=value&first=1` puts the -5 at the top, and the warning names it."""
     answer = _rest(sort="value", first=1)
-    assert [(_day(v), v["value"]) for v in answer["values"]] == [(LOW_DAY, -135.0)]
+    assert [(_day(v), v["value"]) for v in answer["values"]] == [(LOW_DAY, -5.0)]
     (warning,) = _told(answer["metadata"]["warnings"])
     message = warning["message"]
     assert f"station {STATION} at {LOW_DAY}" in message
-    assert "daily/data/discharge_min" in message
-    assert "-135" in message
-    assert "`Good,completeness:Incomplete`" in message
+    assert "daily/data/temperature_air_min_2m" in message
+    assert "-5" in message
+    assert f"`{INCOMPLETE_FLAGS}`" in message
     assert "(incomplete)" in message
-    assert warning["parameter"] == "daily/data/discharge_min"
+    assert warning["parameter"] == "daily/data/temperature_air_min_2m"
     assert warning["stations"] == [STATION]
 
 
@@ -91,7 +102,7 @@ def test_the_highest_and_the_clean_lowest_row_are_not_named() -> None:
 
 
 def test_a_flagged_row_that_is_not_the_top_one_is_named_when_first_keeps_it() -> None:
-    """Leave the -135 out: the clean 0.02 is the top row and the `Estimated` 0.04 the second, which `first=2` keeps."""
+    """Leave the -5 out: the clean 0.02 is the top row and the estimated 0.04 the second, which `first=2` keeps."""
     kept = {"filter": "value>=0", "sort": "value"}
     one = _rest(**kept, first=1)
     assert [_day(v) for v in one["values"]] == [CLEAN_LOW_DAY]
@@ -100,7 +111,7 @@ def test_a_flagged_row_that_is_not_the_top_one_is_named_when_first_keeps_it() ->
     assert [_day(v) for v in two["values"]] == [CLEAN_LOW_DAY, ESTIMATED_DAY]
     (warning,) = _told(two["metadata"]["warnings"])
     assert f"at {ESTIMATED_DAY}" in warning["message"]
-    assert "`Estimated,completeness:Complete`" in warning["message"]
+    assert f"`{ESTIMATED_FLAGS}`" in warning["message"]
     assert "(estimated)" in warning["message"]
     assert CLEAN_LOW_DAY not in warning["message"]
     assert warning["message"].startswith("1 of the rows the options chose is flagged")
@@ -130,8 +141,8 @@ def test_the_command_line_logs_it_and_the_json_carries_it(caplog: pytest.LogCapt
             cli,
             [
                 "values",
-                "--provider=ea",
-                "--network=hydrology",
+                "--provider=chmi",
+                "--network=observation",
                 f"--parameters={PARAMETERS}",
                 f"--timestamp={WINDOW}",
                 f"--stations={STATION}",
@@ -141,7 +152,7 @@ def test_the_command_line_logs_it_and_the_json_carries_it(caplog: pytest.LogCapt
         )
     assert result.exit_code == 0, result.output
     (warning,) = _told(json.loads(result.stdout)["metadata"]["warnings"])
-    assert "`Good,completeness:Incomplete`" in warning["message"]
+    assert f"`{INCOMPLETE_FLAGS}`" in warning["message"]
     logged = [r for r in caplog.records if getattr(r, RESPONSE_WARNING_RECORD, None) == _CODE]
     assert len(logged) == 1
 
@@ -173,7 +184,7 @@ def test_the_library_records_it_for_the_answer_being_served_and_logs_it(caplog: 
     """A caller of the library reads it in the log; where an answer is being built it is recorded as well."""
     with caplog.at_level(logging.WARNING):
         result, recorded = _library(sort="value", first=1)
-    assert result.df.get_column("value").to_list() == [-135.0]
+    assert result.df.get_column("value").to_list() == [-5.0]
     assert [w["code"] for w in recorded] == [_CODE]
     assert [r.getMessage() for r in caplog.records if getattr(r, RESPONSE_WARNING_RECORD, None) == _CODE] == [
         recorded[0]["message"]
@@ -185,7 +196,7 @@ def test_choosing_the_rows_of_a_result_tells_it_too() -> None:
     result, _ = _library()
     begin_response()
     chosen = result.selected_rows(sort="value", first=1)
-    assert chosen.df.get_column("value").to_list() == [-135.0]
+    assert chosen.df.get_column("value").to_list() == [-5.0]
     (warning,) = _told([dict(w) for w in recorded_warnings()])
     assert f"at {LOW_DAY}" in warning["message"]
 
@@ -207,7 +218,7 @@ def test_the_tool_answers_in_the_compact_format_by_default_and_the_warning_is_in
     text = answer.get("result", answer)
     line = next(line for line in text.splitlines() if line.startswith(f"# warning {_CODE}:"))
     assert f"station {STATION} at {LOW_DAY}" in line
-    assert "`Good,completeness:Incomplete`" in line
+    assert f"`{INCOMPLETE_FLAGS}`" in line
 
 
 # statistics: the `min` and `max` of the groups
@@ -220,17 +231,17 @@ def _statistics(**params: Any) -> dict[str, Any]:  # noqa: ANN401
 
 
 def test_a_group_whose_minimum_is_a_flagged_reading_is_named_with_its_date_value_and_flag() -> None:
-    """The year 1999 has its minimum at the -135 of the 17th: the warning names the group, the date and the flag."""
+    """The year 1999 has its minimum at the -5 of the 17th: the warning names the group, the date and the flag."""
     answer = _statistics(aggregate="min,max", by="year")
     (group,) = answer["series"][0]["groups"]
-    assert (group["min"], group["min_at"], group["max"]) == (-135.0, f"{LOW_DAY}T00:00:00.000000+00:00", 1.2)
+    assert (group["min"], group["min_at"], group["max"]) == (-5.0, f"{LOW_DAY}T00:00:00.000000+00:00", 1.2)
     (warning,) = _told(answer["metadata"]["warnings"])
     message = warning["message"]
     assert message.startswith("1 of the extremes of the groups is flagged")
-    assert f"station {STATION}, year 1999 (daily/data/discharge_min): min -135 at {LOW_DAY}" in message
-    assert "`Good,completeness:Incomplete`" in message
+    assert f"station {STATION}, year 1999 (daily/data/temperature_air_min_2m): min -5 at {LOW_DAY}" in message
+    assert f"`{INCOMPLETE_FLAGS}`" in message
     assert "max" not in message.split("flagged as doubtful")[1].split("`quality_flags`:")[1]
-    assert warning["parameter"] == "daily/data/discharge_min"
+    assert warning["parameter"] == "daily/data/temperature_air_min_2m"
     assert warning["stations"] == [STATION]
 
 
@@ -240,7 +251,7 @@ def test_the_warning_is_independent_of_the_completeness_of_the_group() -> None:
     (group,) = answer["series"][0]["groups"]
     assert group["complete"] is False
     assert group["mean"] is None
-    assert group["min"] == -135.0
+    assert group["min"] == -5.0
     codes = {w["code"] for w in answer["metadata"]["warnings"]}
     assert {"incomplete-groups", _CODE} <= codes
 
@@ -252,7 +263,7 @@ def test_a_clean_extreme_or_an_aggregate_without_extremes_is_not_named() -> None
 
 
 def test_a_flagged_group_that_is_not_the_top_one_is_named_when_the_answer_holds_it() -> None:
-    """By day, with the -135 left out: the minimum of the second group of the answer is the `Estimated` 0.04."""
+    """By day, with the -5 left out: the minimum of the second group of the answer is the estimated 0.04."""
     kept = {"aggregate": "min", "by": "day", "filter": "value>=0", "sort": "min"}
     one = _statistics(**kept, first=1)
     assert [g["min"] for g in one["series"][0]["groups"]] == [0.02]
@@ -273,8 +284,8 @@ def test_statistics_over_the_command_line_the_tool_and_python_name_the_group_too
         cli,
         [
             "statistics",
-            "--provider=ea",
-            "--network=hydrology",
+            "--provider=chmi",
+            "--network=observation",
             f"--parameters={PARAMETERS}",
             f"--timestamp={WINDOW}",
             f"--stations={STATION}",
@@ -284,7 +295,7 @@ def test_statistics_over_the_command_line_the_tool_and_python_name_the_group_too
     )
     assert result.exit_code == 0, result.output
     (warning,) = _told(json.loads(result.stdout)["metadata"]["warnings"])
-    assert f"min -135 at {LOW_DAY}" in warning["message"]
+    assert f"min -5 at {LOW_DAY}" in warning["message"]
     pytest.importorskip("fastmcp")
     from fastmcp import Client  # noqa: PLC0415
 
@@ -302,24 +313,30 @@ def test_statistics_over_the_command_line_the_tool_and_python_name_the_group_too
     assert not tool.is_error, tool
     answer = tool.structured_content
     (told,) = _told(answer.get("result", answer)["metadata"]["warnings"])
-    assert f"min -135 at {LOW_DAY}" in told["message"]
+    assert f"min -5 at {LOW_DAY}" in told["message"]
     begin_response()
     caplog.clear()
     with caplog.at_level(logging.WARNING):
-        request = EAHydrologyRequest(
-            parameters=[("daily", "data", "discharge_min")], start="1999-05-10", end="1999-05-24", settings=Settings()
+        request = ChmiObservationRequest(
+            parameters=[("daily", "data", "temperature_air_min_2m")],
+            start="1999-05-10",
+            end="1999-05-24",
+            settings=Settings(),
         ).filter_by_station_id(STATION)
         request.values().statistics("min", by="year")
     (recorded,) = _told([dict(w) for w in recorded_warnings()])
-    assert f"min -135 at {LOW_DAY}" in recorded["message"]
+    assert f"min -5 at {LOW_DAY}" in recorded["message"]
     assert len([r for r in caplog.records if getattr(r, RESPONSE_WARNING_RECORD, None) == _CODE]) == 1
 
 
 def test_the_flags_the_groups_carry_are_no_column_of_the_answer() -> None:
     """The flags of the reading a `min` is attained at are kept to tell it, and are not part of the answer."""
     begin_response()
-    request = EAHydrologyRequest(
-        parameters=[("daily", "data", "discharge_min")], start="1999-05-10", end="1999-05-24", settings=Settings()
+    request = ChmiObservationRequest(
+        parameters=[("daily", "data", "temperature_air_min_2m")],
+        start="1999-05-10",
+        end="1999-05-24",
+        settings=Settings(),
     ).filter_by_station_id(STATION)
     result = request.values().statistics("min,max", by="year")
     assert result.df.columns == [
@@ -345,13 +362,13 @@ def test_the_flags_the_groups_carry_are_no_column_of_the_answer() -> None:
 
 @pytest.mark.parametrize("shape", ["long", "wide"])
 def test_a_sort_by_a_parameters_name_looks_at_that_parameters_reading_in_either_shape(shape: str) -> None:
-    """`sort=discharge_min` puts the timestamp of the -135 first; the wide shape has the flags beside the column."""
-    answer = _rest(sort="discharge_min", first=1, shape=shape)
+    """`sort=<name>` puts the timestamp of the -5 first; the wide shape has the flags beside the column."""
+    answer = _rest(sort="temperature_air_min_2m", first=1, shape=shape)
     (warning,) = _told(answer["metadata"]["warnings"])
     assert f"station {STATION} at {LOW_DAY}" in warning["message"]
-    assert "`Good,completeness:Incomplete`" in warning["message"]
-    assert warning["parameter"] == "daily/data/discharge_min"
-    clean = _rest(sort="-discharge_min", first=1, shape=shape)
+    assert f"`{INCOMPLETE_FLAGS}`" in warning["message"]
+    assert warning["parameter"] == "daily/data/temperature_air_min_2m"
+    clean = _rest(sort="-temperature_air_min_2m", first=1, shape=shape)
     assert not _told(clean["metadata"]["warnings"])
 
 
@@ -366,11 +383,11 @@ def test_a_sort_by_a_parameters_name_looks_at_that_parameters_reading_in_either_
         pytest.param("day,value", id="day"),
         pytest.param("hour,value", id="hour"),
         pytest.param("year,value", id="year, which the default group (the station) does not hold"),
-        pytest.param("timestamp,discharge_min", id="a name after a time"),
+        pytest.param("timestamp,temperature_air_min_2m", id="a name after a time"),
     ],
 )
 def test_a_time_key_before_the_value_key_makes_the_first_rows_no_extremes(sort: str) -> None:
-    """`sort=timestamp,value&first=3` is the three earliest days: the -135 or the `Estimated` one is no extreme."""
+    """`sort=timestamp,value&first=3` is the three earliest days: the -5 or the estimated one is no extreme."""
     for first in (3, 10):
         answer = _rest(sort=sort, first=first)
         assert not _told(answer["metadata"]["warnings"]), (sort, first)
@@ -383,7 +400,7 @@ def test_a_time_key_before_the_value_key_makes_the_first_rows_no_extremes(sort: 
     [
         pytest.param("station_id,value", {}, id="the station, which the default group holds"),
         pytest.param("year,value", {"by": "station_id,year"}, id="the year, which by holds"),
-        pytest.param("year,discharge_min", {"by": "station_id,year"}, id="a name after a column of by"),
+        pytest.param("year,temperature_air_min_2m", {"by": "station_id,year"}, id="a name after a column of by"),
     ],
 )
 def test_a_key_the_group_holds_before_the_value_key_leaves_the_value_the_order(
@@ -399,7 +416,7 @@ def test_a_key_the_group_holds_before_the_value_key_leaves_the_value_the_order(
 
 
 @pytest.mark.parametrize("shape", ["long", "wide"])
-@pytest.mark.parametrize("sort", ["value", "discharge_min"])
+@pytest.mark.parametrize("sort", ["value", "temperature_air_min_2m"])
 def test_the_filter_the_warning_advises_is_one_the_request_accepts_and_leaves_the_reading_out(
     sort: str, shape: str
 ) -> None:
@@ -418,7 +435,7 @@ def test_the_filter_the_warning_advises_is_one_the_request_accepts_and_leaves_th
 def test_a_filter_on_value_beside_a_parameters_name_is_what_the_advice_must_not_be() -> None:
     """The reason the advice names the key: `value` beside a name in one selection is refused."""
     refused = TestClient(app).get(
-        "/api/values", params={**_BASE, "sort": "discharge_min", "first": 1, "filter": "value>=0"}
+        "/api/values", params={**_BASE, "sort": "temperature_air_min_2m", "first": 1, "filter": "value>=0"}
     )
     assert refused.status_code == 400
 

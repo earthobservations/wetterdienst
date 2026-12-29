@@ -89,10 +89,6 @@ _CEILINGS = (
         r"^/oa/global-historical-climatology-network/hourly/access/by-station/",
         3 * 1024**3,
     ),
-    # a month of 15-minute readings of one measure is 0.65 MB of JSON, and the endpoint answers a whole window in one
-    # body: a year is 7.8 MB (Thorverton flow, 2020), the record from 1956 about 0.5 GB (extrapolated from a year, not
-    # downloaded); 1 GiB is twice that
-    _Ceiling("environment.data.gov.uk", r"^/hydrology/id/measures/[^/]+/readings\.json$", 1024**3),
 )
 
 _lock = threading.Lock()

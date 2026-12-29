@@ -1664,12 +1664,6 @@
       "text": "La fuente no indica dónde están las estaciones de estos datos, así que no se puede encontrar ninguna cerca de un lugar.",
       "explorer": "Pon «{mode}» en «{modeStation}» y elige tú las estaciones."
     },
-    "position-unplaced": {
-      "text": "La fuente da una posición errónea de una estación, así que una búsqueda cerca de un lugar no la encuentra. Si la eliges por su nombre, obtienes sus datos."
-    },
-    "step-without-resolution": {
-      "text": "Algunas estaciones no aparecen en la lista porque el intervalo con el que informan no corresponde a ninguna de las resoluciones que se ofrecen aquí."
-    },
     "parameter-without-rows": {
       "text": "No se encontraron valores para este periodo en las estaciones leídas. Prueba con un periodo más largo o distinto. Para valores mensuales y anuales, el periodo debe incluir el primer día del mes o del año.",
       "unwindowed": "No se encontraron valores en las estaciones leídas. Prueba con otra estación u otro parámetro."

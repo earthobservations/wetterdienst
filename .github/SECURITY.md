@@ -169,7 +169,7 @@ logs leave them out (`tests/test_settings.py`: `test_credentials_do_not_appear_i
 
 Providers are trusted for their address, not their content. Provider and network come from a fixed registry, parameters
 are checked against its metadata, and a station is checked before it becomes part of a URL (GH-3084). Their address is
-not the whole story: six providers (AEMET, NWS, Hub'Eau, MeteoSwiss, Météo-France and EA) fetch a URL that the
+not the whole story: four providers (AEMET, NWS, MeteoSwiss and Météo-France) fetch a URL that the
 upstream's answer names (a `next` page, a `datos`, measure or asset link). Each provider has a list of its own hosts
 (`PROVIDER_HOSTS`, `util/provider_hosts.py`: the API and, where the files are served from another host, that host, such
 as the object store of Météo-France's files). Such a link is fetched only

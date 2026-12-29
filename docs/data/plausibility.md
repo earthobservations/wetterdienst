@@ -155,7 +155,7 @@ clean = values.df.filter(~flags.str.contains(r"(^|,)(suspect|rejected):").fill_n
 
   So it is for `relations`, with a cost the others do not have: **both** readings of a broken pair are left out, so a good air temperature beside a wrong dew point is no air to interpolate either (in the DWD data read, 796 hourly, 1,850 10-minute and 5 daily readings, of 93 million judged).
 
-  So it is for `source`: a station of `noaa/ghcn`, `metno/frost`, `chmi/observation`, `ea/hydrology`, `meteofrance/observation` or `dmi/observation` whose values the source flagged can be skipped where it was kept.
+  So it is for `source`: a station of `noaa/ghcn`, `metno/frost`, `chmi/observation`, `meteofrance/observation` or `dmi/observation` whose values the source flagged can be skipped where it was kept.
 
 - **A rejected value carries only the hard verdict.** Where a hard check nulls a value and a soft one also finds it
   suspect, the value is null and the token is `rejected:<hard checks>,raw:<number>`; the soft check is not listed. A

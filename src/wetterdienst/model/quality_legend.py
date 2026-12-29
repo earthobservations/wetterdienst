@@ -417,38 +417,6 @@ LEGENDS: dict[str, list[QualityKind]] = {
         REJECTED,
         RAW,
     ],
-    "ea/hydrology": [
-        _plain(
-            "The Environment Agency's quality word of the reading, as the endpoint writes it: Good, Estimated, "
-            "Suspect, Unchecked or Missing.",
-            codes=_codes(
-                Good="Good", Estimated="Estimated", Suspect="Suspect", Unchecked="Unchecked", Missing="Missing"
-            ),
-        ),
-        _kind(
-            "completeness",
-            "<Complete|Incomplete>",
-            "Whether the value is based on complete data, which says how much of the day a daily value covers; "
-            "where the endpoint gives one.",
-            codes=_codes(Complete="Based on complete data", Incomplete="Based on incomplete data"),
-        ),
-    ],
-    "eaufrance/hubeau": [
-        _plain(
-            "Hub'Eau's code_qualification_obs of the observation, as the service writes it, a whole number "
-            "('12'); the seven values its API documentation lists, with the French words it gives them.",
-            codes=_codes(
-                c_0="Neutre",
-                c_4="Faible",
-                c_8="Forte",
-                c_12="Douteuse",
-                c_16="Non qualifiée",
-                c_20="Bonne",
-                c_30="Estimée",
-            ),
-            documentation="https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs",
-        ),
-    ],
     "eccc/observation": [
         _plain(
             "ECCC's own flag letter of the value in the hourly and daily files (`M` missing, `E` estimated, `T` "
@@ -463,7 +431,6 @@ LEGENDS: dict[str, list[QualityKind]] = {
     "fmi/observation": [SUSPECT, REJECTED, RAW],
     "geosphere/observation": [_GEOSPHERE_FLAG, SUSPECT, REJECTED, RAW],
     "hungaromet/observation": [SUSPECT, REJECTED, RAW],
-    "imgw/hydrology": [SUSPECT, REJECTED, RAW],
     "imgw/meteorology": [
         _plain(
             "IMGW's status column of the value, from the file's *_format.txt, verbatim; blank (null) where the value "
@@ -640,7 +607,6 @@ LEGENDS: dict[str, list[QualityKind]] = {
         REJECTED,
         RAW,
     ],
-    "wsv/pegel": [SUSPECT, REJECTED, RAW],
 }
 
 

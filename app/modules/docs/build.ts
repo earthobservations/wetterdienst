@@ -428,7 +428,7 @@ export function llmsIndex(pages: readonly BuiltPage[], navigation: readonly Docs
   const lines = [
     '# Wetterdienst',
     '',
-    '> Wetterdienst gives unified access to weather, climate and hydrology data of national weather services (DWD, NOAA, ECCC and more) as a Python library, a command line, a REST API, an MCP server and a web app.',
+    '> Wetterdienst gives unified access to weather and climate data of national weather services (DWD, NOAA, ECCC and more) as a Python library, a command line, a REST API, an MCP server and a web app.',
     '',
     `Every page of the documentation is also served as Markdown: append \`.md\` to its address. \`${site}/llms-full.txt\` has all of them in one file.`,
     '',

@@ -521,7 +521,6 @@ const GLOSSARY_SAME: Record<string, Same> = {
   'datasets.synop': { en: ['cs', 'da', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
   'datasets.data': { en: ['fr'], why: COGNATE },
   'datasets.wind': { en: ['de', 'de-hh', 'nl'], why: COGNATE },
-  'datasets.hydrology': { de: ['cs', 'fr', 'nl'], why: COGNATE },
   'datasets.climate': { de: ['cs', 'da'], why: COGNATE },
   'datasets.rain': { de: ['nl'], why: COGNATE },
   'datasets.temperature': { de: ['da'], why: COGNATE },

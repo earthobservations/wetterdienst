@@ -30,7 +30,6 @@ from wetterdienst.model.metadata import Extent, ExtentDict, MetadataModel, Provi
 # is somewhere else (`COUNTRY_BBOX` of the same network says the rest: the box of the country it is accepted from)
 BEYOND_THE_COUNTRY = {
     "fmi/observation": "Aboa, the Finnish research station in Antarctica, is in the list (FMI_ANTARCTICA)",
-    "wsv/pegel": "TIEL, a gauge on the Waal in the Netherlands, is in the list (WSV_TIEL)",
 }
 
 ALL_CONTINENTS = sorted(CONTINENT_BOXES)
@@ -198,8 +197,8 @@ def test_a_national_network_has_the_box_its_catalogue_is_held_to(key: str, box: 
     """The extent of a network the catalogue rules hold to the box of a country is that box, as `[w, s, e, n]`.
 
     `COUNTRY_BBOX` is `(south, north, west, east)`. A network with a station beyond its country is named with the
-    reason in `BEYOND_THE_COUNTRY` and reaches farther, never less far. A country of several boxes (Hubeau, with its
-    overseas departments, GH-3468) has an extent that is one box around them: each of them lies within it.
+    reason in `BEYOND_THE_COUNTRY` and reaches farther, never less far. A country of several boxes has an
+    extent that is one box around them: each of them lies within it.
     """
     extent = _extents()[key]
     assert extent.scope == "national", key
@@ -268,11 +267,6 @@ NAMED_TERRITORIES: dict[str, dict[str, tuple[str, float, float]]] = {
         "africa": ("the Canary Islands (Las Palmas)", 28.1, -15.4),
     },
     "dmi/observation": {"north_america": ("Greenland (Nuuk)", 64.2, -51.7)},
-    "eaufrance/hubeau": {
-        "africa": ("Reunion", -21.1, 55.5),
-        "north_america": ("Guadeloupe", 16.25, -61.6),
-        "south_america": ("Guyane (Cayenne)", 4.8, -52.4),
-    },
     "fmi/observation": {"antarctica": ("Aboa", -73.05, -13.4)},
     "ipma/observation": {"africa": ("Madeira (Funchal)", 32.7, -16.9)},
     "knmi/observation": {"north_america": ("the Caribbean Netherlands (Bonaire)", 12.15, -68.3)},

@@ -420,8 +420,8 @@ SUSPECT_NAMES = {
     ("nws/observation", "Q"): "MADIS `Questioned`",
 }
 #: the list of them that the CLI help, the OpenAPI document and the pages give, in the order they all give it: the
-#: plain flag of GHCNh, the letter of source 382, then the others, each named with its provider (`Hub'Eau `12``,
-#: `NWS/MADIS `X`` and `Météo-France `2`` would be read as more of the list), the last one after a comma or an `and`
+#: plain flag of GHCNh, the letter of source 382, then the others, each named with its provider (`NWS/MADIS `X`` and
+#: `Météo-France `2`` would be read as more of the list), the last one after a comma or an `and`
 _SUSPECT_LIST = re.compile(r"GHCNh `Suspect` and (?:source )?382 `R`(?P<rest>(?:(?:, | and )[A-Z][^,`()]*? `[^`]+`)*)")
 #: the files that name the suspect level, with the number of lists each holds: the pages, the Python strings that make
 #: the CLI help and the OpenAPI document, the snapshots of both (any number: one for every route that has the field),

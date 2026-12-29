@@ -1664,12 +1664,6 @@
       "text": "Kilden oplyser ikke, hvor stationerne for disse data ligger, så ingen kan findes nær et sted.",
       "explorer": "Sæt “{mode}” til “{modeStation}”, og vælg selv stationerne."
     },
-    "position-unplaced": {
-      "text": "Kilden angiver en forkert position for en station, så en søgning nær et sted finder den ikke. Vælger du den efter navn, får du stadig dens data."
-    },
-    "step-without-resolution": {
-      "text": "Nogle stationer står ikke på listen, fordi det interval, de melder med, ikke svarer til nogen af opløsningerne her."
-    },
     "parameter-without-rows": {
       "text": "Der blev ikke fundet værdier for denne periode ved de læste stationer. Prøv en længere eller anden periode. Ved måneds- og årsværdier skal perioden omfatte den første dag i måneden eller året.",
       "unwindowed": "Der blev ikke fundet værdier ved de læste stationer. Prøv en anden station eller parameter."

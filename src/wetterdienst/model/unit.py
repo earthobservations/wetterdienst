@@ -49,9 +49,7 @@ class UnitConverter:
             # only, see `source_only_units`. Last, as the target of each type is picked by its position below
             Unit("inch", "in"),
         ]
-        # mass per volume, used for both concentration and mass_per_volume, which differ only in their
-        # default target: dissolved substances in water are conventionally given in mg/l, water vapour
-        # in air in g/m³. The two are the same quantity, 1 mg/l == 1 g/m³.
+        # mass per volume, such as water vapour in air
         _mass_per_volume = [
             Unit("milligram_per_liter", "mg/l"),
             Unit("gram_per_liter", "g/l"),
@@ -60,7 +58,7 @@ class UnitConverter:
         ]
         # a span of time, used for both duration and time, which differ only in their default target: the
         # length of time something lasted (sunshine, precipitation, a wet leaf) is conventionally given in hours,
-        # a period or an offset (a wave period, the offset of solar time) in seconds
+        # an offset (that of solar time) in seconds
         _time = [
             Unit("second", "s"),
             Unit("minute", "min"),
@@ -73,21 +71,14 @@ class UnitConverter:
                 Unit("radian", "rad"),
                 Unit("gradian", "grad"),
             ],
-            "concentration": _mass_per_volume,
             "mass_per_volume": _mass_per_volume,
-            "conductivity": [
-                Unit("microsiemens_per_centimeter", "µS/cm"),
-                Unit("microsiemens_per_meter", "µS/m"),
-                Unit("siemens_per_centimeter", "S/cm"),
-                Unit("siemens_per_meter", "S/m"),
-            ],
             # special unit, don't do any conversion
             "dimensionless": [
                 Unit("dimensionless", "-"),
             ],
             # how long something lasted, summed over an interval: sunshine, precipitation, a wet leaf. Hours is
             # WMO's unit for sunshine and what the sources of daily and longer values mostly write; `time` stays
-            # in seconds for a wave period and an offset
+            # in seconds for an offset
             "duration": _time,
             "energy_per_area": [
                 Unit("joule_per_square_centimeter", "J/cm²"),
@@ -157,20 +148,6 @@ class UnitConverter:
                 Unit("degree_kelvin", "K"),
             ],
             "time": _time,
-            "turbidity": [
-                Unit("nephelometric_turbidity", "NTU"),
-            ],
-            # an amount of water held, such as a reservoir's content; the flow through a gauge is
-            # `volume_per_time`. Cubic metres is what the one source publishes it in, cubic hectometres
-            # (a million cubic metres) a unit reservoir statistics are often given in
-            "volume": [
-                Unit("cubic_meter", "m³"),
-                Unit("cubic_hectometer", "hm³"),
-            ],
-            "volume_per_time": [
-                Unit("liter_per_second", "l/s"),
-                Unit("cubic_meter_per_second", "m³/s"),
-            ],
             "wind_scale": [
                 Unit("beaufort", "bft"),
             ],
@@ -192,11 +169,8 @@ class UnitConverter:
         # picked by index and the reason given inline. Overridable per type with update_targets.
         self.targets: dict[str, Unit] = {
             "angle": self.units["angle"][0],
-            "concentration": self.units["concentration"][0],
             # g/m³ is the convention for water vapour in air, and numerically identical to mg/l
             "mass_per_volume": self.units["mass_per_volume"][2],
-            # µS/cm is the convention in hydrology and water quality, and what the sources publish
-            "conductivity": self.units["conductivity"][0],
             "dimensionless": self.units["dimensionless"][0],
             # a sum of radiation reads from 0 to ~1 MJ/m² in 10 minutes and ~3,600 in a year, which J/cm²
             # (DWD's unit) turns into 0 to 100 and ~360,000
@@ -221,9 +195,6 @@ class UnitConverter:
             "temperature_difference": self.units["temperature_difference"][0],
             "time": self.units["time"][0],
             "duration": self.units["duration"][2],
-            "turbidity": self.units["turbidity"][0],
-            "volume": self.units["volume"][0],
-            "volume_per_time": self.units["volume_per_time"][1],
             "wind_scale": self.units["wind_scale"][0],
             "degree_day": self.units["degree_day"][0],
             "degree_hour": self.units["degree_hour"][0],
@@ -260,7 +231,7 @@ class UnitConverter:
             ("radian", "gradian"): lambda x: x * 200 / math.pi,
             ("gradian", "degree"): lambda x: x * 360 / 400,
             ("gradian", "radian"): lambda x: x * math.pi / 200,
-            # concentration / mass_per_volume, 1 mg/l == 1 g/m³ and 1 g/l == 1 kg/m³
+            # mass_per_volume, 1 mg/l == 1 g/m³ and 1 g/l == 1 kg/m³
             ("milligram_per_liter", "gram_per_liter"): lambda x: x / 1000,
             ("milligram_per_liter", "gram_per_cubic_meter"): lambda x: x,
             ("milligram_per_liter", "kilogram_per_cubic_meter"): lambda x: x / 1000,
@@ -273,21 +244,6 @@ class UnitConverter:
             ("kilogram_per_cubic_meter", "milligram_per_liter"): lambda x: x * 1000,
             ("kilogram_per_cubic_meter", "gram_per_liter"): lambda x: x,
             ("kilogram_per_cubic_meter", "gram_per_cubic_meter"): lambda x: x * 1000,
-            # conductivity; conductivity is per unit *length*, so a shorter length in the
-            # denominator means a larger number: 1 S/cm is 100 S/m, not 1/100 of one. Combined with
-            # the µ prefix that gives 1 µS/cm == 1e-4 S/m.
-            ("microsiemens_per_centimeter", "microsiemens_per_meter"): lambda x: x * 100,
-            ("microsiemens_per_centimeter", "siemens_per_centimeter"): lambda x: x / 1_000_000,
-            ("microsiemens_per_centimeter", "siemens_per_meter"): lambda x: x / 10_000,
-            ("microsiemens_per_meter", "microsiemens_per_centimeter"): lambda x: x / 100,
-            ("microsiemens_per_meter", "siemens_per_centimeter"): lambda x: x / 100_000_000,
-            ("microsiemens_per_meter", "siemens_per_meter"): lambda x: x / 1_000_000,
-            ("siemens_per_centimeter", "microsiemens_per_centimeter"): lambda x: x * 1_000_000,
-            ("siemens_per_centimeter", "microsiemens_per_meter"): lambda x: x * 100_000_000,
-            ("siemens_per_centimeter", "siemens_per_meter"): lambda x: x * 100,
-            ("siemens_per_meter", "microsiemens_per_centimeter"): lambda x: x * 10_000,
-            ("siemens_per_meter", "microsiemens_per_meter"): lambda x: x * 1_000_000,
-            ("siemens_per_meter", "siemens_per_centimeter"): lambda x: x / 100,
             # energy_per_area
             ("joule_per_square_centimeter", "joule_per_square_meter"): lambda x: x * 10000,
             ("joule_per_square_centimeter", "kilojoule_per_square_meter"): lambda x: x * 10,
@@ -406,12 +362,6 @@ class UnitConverter:
             ("minute", "hour"): lambda x: x / 60,
             ("hour", "second"): lambda x: x * 3600,
             ("hour", "minute"): lambda x: x * 60,
-            # volume
-            ("cubic_meter", "cubic_hectometer"): lambda x: x / 1_000_000,
-            ("cubic_hectometer", "cubic_meter"): lambda x: x * 1_000_000,
-            # volume_per_time
-            ("liter_per_second", "cubic_meter_per_second"): lambda x: x / 1000,
-            ("cubic_meter_per_second", "liter_per_second"): lambda x: x * 1000,
             # degree_day
             # See https://en.wikipedia.org/wiki/Heating_degree_day
             ("degree_celsius_day", "degree_kelvin_day"): lambda x: x,
