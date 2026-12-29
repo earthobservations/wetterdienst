@@ -5,13 +5,13 @@ import { gaveUpWaiting } from '~/utils/within-deadline'
 const { t } = useI18n()
 const localePath = useAppLocalePath()
 
-// The tools, as tiles (app/utils/sections.ts): the first thing the home page offers, beside
-// the sentence that says what the site is. Explorer is a first-class entry point here (not hidden behind an
+// The tools, as tiles (app/utils/sections.ts): the first thing the home page offers, beside the sentence that says what
+// the site is (on a phone, after the questions). Explorer is a first-class entry point here (not hidden behind an
 // "advanced" section): it is made approachable through the Explorer's guided Simple mode.
 const TITLES: Record<string, string> = {
   forecast: 'home.forecastTitle',
   explorer: 'home.explorerTitle',
-  stripes: 'home.stripesTitle',
+  stripes: 'nav.stripes',
   history: 'history.title',
   map: 'mapTool.title',
   radar: 'radar.title',
@@ -126,30 +126,18 @@ const dataKinds = computed(() => [
         </p>
         <!-- Headline numbers: the providers and the parameters are the backend's counts (`GET /api/providers`,
              the `metadata.counts`), so neither is written out here to drift from the library -->
-        <dl class="home-stats">
-          <div v-for="stat in stats" :key="stat.key" class="home-stat">
-            <dt class="text-sm text-muted">
-              {{ stat.label }}
-            </dt>
-            <!-- the numbers of providers and parameters are the backend's: its place is held until it has answered,
-                 and it is a dash where the request failed -->
-            <dd class="stat-value">
-              <span v-if="stat.value === null && providersLoading" class="inline-block h-8 w-12 rounded-md bg-elevated animate-pulse align-middle" aria-hidden="true" />
-              <template v-else>
-                {{ stat.value ?? '–' }}
-              </template>
-            </dd>
-          </div>
-        </dl>
+        <HomeStats :stats="stats" :loading="providersLoading" />
       </div>
 
-      <div class="home-tasks">
+      <!-- A computer's and a tablet's place of the tools, beside the sentence; a phone's is after the questions (below), so
+           that it is read and tabbed through where it is seen (GH-4876). `display: none` keeps the other one out of both -->
+      <div class="home-tasks max-sm:hidden">
         <h2 class="sr-only">
           {{ t('home.tasksTitle') }}
         </h2>
-        <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <ul class="grid grid-cols-2 gap-4">
           <!-- five cards in two columns: the last stands alone in its row, so it is the width of the two, which reads as meant -->
-          <li v-for="task in tasks" :key="task.key" class="sm:[&:last-child:nth-child(odd)]:col-span-2">
+          <li v-for="task in tasks" :key="task.key" class="[&:last-child:nth-child(odd)]:col-span-2">
             <NuxtLink :to="localePath(task.to)" class="tool-card group">
               <ToolTile :tile="task.tile" :icon="task.icon" size="3rem" />
               <span class="tool-card-title">
@@ -174,6 +162,24 @@ const dataKinds = computed(() => [
         </template>
       </ClientOnly>
     </div>
+
+    <!-- A phone's tools: under the questions, two per row with icon and name. The tab bar holds the first of them already, so
+         they need no sentence each (GH-4876). The numbers follow them -->
+    <section class="home-section home-phone-tools sm:hidden" aria-labelledby="home-tools">
+      <h2 id="home-tools" class="home-heading mb-4">
+        {{ t('home.tasksTitle') }}
+      </h2>
+      <ul class="grid grid-cols-2 gap-3">
+        <li v-for="task in tasks" :key="task.key">
+          <NuxtLink :to="localePath(task.to)" class="tool-tile-link">
+            <ToolTile :tile="task.tile" :icon="task.icon" size="2.5rem" />
+            <span>{{ task.title }}</span>
+          </NuxtLink>
+        </li>
+      </ul>
+      <!-- the headline numbers, which would hold the questions down the page above them -->
+      <HomeStats :stats="stats" :loading="providersLoading" />
+    </section>
 
     <!-- What actually arrives when you press a button above: who publishes it, and in what shapes -->
     <section class="home-section" aria-labelledby="home-data">
@@ -380,6 +386,13 @@ const dataKinds = computed(() => [
   flex-direction: column-reverse;
   gap: 0.125rem;
 }
+/* a phone's numbers are after the tools (GH-4876). Written here rather than as a class of the element: `.home-stats` sets
+   `display`, which a utility of Tailwind's layer does not override */
+@media (width < 40rem) {
+  .home-intro .home-stats {
+    display: none;
+  }
+}
 .stat-value {
   min-height: 2.25rem;
   font-size: 1.75rem;
@@ -428,6 +441,26 @@ const dataKinds = computed(() => [
   font-weight: 700;
   color: var(--ui-text-highlighted);
 }
+.tool-tile-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  height: 100%;
+  padding: 0.875rem;
+  border-radius: 1rem;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--ui-text-highlighted);
+  /* a long name in a column of a 320 px window: at a hyphen of its language where the browser knows one, else anywhere */
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.tool-tile-link:hover {
+  border-color: var(--ui-border-accented);
+}
 .tool-card-text {
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -443,6 +476,13 @@ const dataKinds = computed(() => [
 /* the place of the questions until the browser has started them (GH-4668) */
 .ask-pending {
   min-height: 10rem;
+}
+/* on a phone the tools follow the questions and would be seen on the first screen, then jump down when the questions start: so the
+   place held is about as tall as the questions are there (550 to 700 px from 430 to 320 px wide) */
+@media (width < 40rem) {
+  .ask-pending {
+    min-height: 38rem;
+  }
 }
 .home-section:last-child {
   padding-bottom: 4rem;

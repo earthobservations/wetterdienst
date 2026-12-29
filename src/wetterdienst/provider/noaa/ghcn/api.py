@@ -566,9 +566,12 @@ def _with_a_row_for_every_day_and_element(df: pl.DataFrame, elements: list[str])
     who keeps the nulls is returned, is what it was. For every element of the dataset that the file has (the grouped
     dataset is collected whole); the core leaves out the ones that were not asked for.
     """
-    wanted = df.select("parameter").unique().filter(pl.col("parameter").is_in(elements))
-    days = df.select("station_id", "timestamp").unique()
-    return days.join(wanted, how="cross").join(df, on=["station_id", "timestamp", "parameter"], how="left")
+    # in the order of the file: `metadata.search.series` lists the elements as these rows first name them (GH-5268)
+    wanted = df.select("parameter").unique(maintain_order=True).filter(pl.col("parameter").is_in(elements))
+    days = df.select("station_id", "timestamp").unique(maintain_order=True)
+    return days.join(wanted, how="cross", maintain_order="left_right").join(
+        df, on=["station_id", "timestamp", "parameter"], how="left", maintain_order="left"
+    )
 
 
 def _daily_rows(content: BytesIO) -> pl.DataFrame:

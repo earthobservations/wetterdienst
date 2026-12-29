@@ -324,7 +324,7 @@ the numbers over in the unit of its source, and:
   canonical parameter name and, where the quantity grows with the span, by resolution, in the canonical unit (°C, hPa,
   m/s, mm, MJ/m², a fraction in percent, a duration in hours, a wave period in seconds), and judges a new network's
   parameters as soon as they have a canonical name (`tests/test_docs_plausibility.py` holds the coverage table of
-  [the page](../data/plausibility.md) to it). A parameter the table has no bound for gets the one of its family, or of
+  [the page](../data/plausibility/judging.md) to it). A parameter the table has no bound for gets the one of its family, or of
   its unit type; a new quantity with a record is added to the table with its source (the WMO record rounded outward, then
   the definition, then a named source), once for all networks, and `tests/provider/physical_ranges.py` reads the same
   table for the provider tests. A bound a provider alone would want is not an entry: the rules it hands over (next
@@ -340,7 +340,7 @@ the numbers over in the unit of its source, and:
   station that did not work in a span of days). A relation needs its second parameter in the frame, so the dataset is
   `grouped`; the core never downloads one. Name the number each stub's reader rejects in `verdicts` (and the soft ones
   in `suspects`), and add the network and its datasets to `COVERAGE` in `wetterdienst/model/plausibility.py` and to the
-  table of `docs/data/plausibility.md`, which `tests/test_docs_plausibility.py` holds to what the core is told.
+  table of `docs/data/plausibility/judging.md`, which `tests/test_docs_plausibility.py` holds to what the core is told.
 
 ## Step 4: What a new provider brings with it
 

@@ -47,7 +47,7 @@ withdrawn) tolerates. Every rule names its source, and the sources are:
   MADIS's 15 hPa questioned) would flag that hurricane, and 5 hPa also flags 759 more readings of DWD's hourly
   pressure that jump 5 to 60 hPa away and back (1018.9, 1008.0, 1019.3 hPa), which look like typing slips: the pressure
   is the one parameter where the sourced limit and the rule that a good reading is rarely flagged part ways
-  (``docs/data/plausibility.md``).
+  (``docs/data/plausibility/judging.md``).
 
 A limit that **no source publishes** is this library's own derivation, and the rule says so: the limits at 10 minutes
 are those of the hour (a change in 10 minutes cannot be larger than the one the weather makes in an hour, so the hourly
@@ -61,11 +61,12 @@ closer to its neighbour than the step (an irregular series) is judged with the l
 lenient: a change larger than the limit in less time is no likelier.
 
 The first reading of a series has no predecessor and is no step and no spike; the last has no successor and is no
-spike. The series is the one the core is handed (``docs/data/plausibility.md``, "What step judges"), as for ``stuck``.
+spike. The series is the one the core is handed, as for ``stuck``
+(``docs/data/plausibility/judging.md``, "The limits of a jump (`step`)").
 
 What is **not judged**, because no source gives a limit, or because real data shows the limit that a source gives to
-flag good readings (``docs/data/plausibility.md`` has the numbers, read on 2026-11-05 from DWD's open data, the whole
-histories of 10 stations):
+flag good readings (``docs/data/plausibility/judging.md`` has the numbers, read on 2026-11-05 from DWD's
+open data, the whole histories of 10 stations):
 
 - the **relative humidity**: the limits that exist are DNMI's dip test of 30 % (not in operation) and MADIS's 50 % an
   hour, and measured they flag 1,463 of 6.3 million hourly readings, 1,319 of them at the Zugspitze and the Feldberg,

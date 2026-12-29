@@ -270,7 +270,7 @@ export default defineNuxtConfig({
         highlight: {
           // all three keys Nuxt UI sets (it gives Material's pale themes to any that is left out, GH-5029)
           theme: { default: DOCS_CODE_DAY, light: DOCS_CODE_DAY, dark: DOCS_CODE_NIGHT },
-          langs: ['python', 'bash', 'json', 'html', 'ini', 'yaml', 'xml', 'markdown', 'sql'],
+          langs: ['python', 'bash', 'json', 'html', 'ini', 'yaml', 'xml', 'markdown', 'sql', 'javascript'],
         },
       },
     },
@@ -372,6 +372,9 @@ export default defineNuxtConfig({
     // of the app now (GH-3094), a blob of the page's own before, which took the page's policy. nuxt-security sets
     // it for the page only, so the assets say it themselves.
     '/_nuxt/**': { headers: { 'Cross-Origin-Embedder-Policy': 'credentialless' } },
+    // The charts of the recorded outputs of the documentation (GH-4873): files of the site's own origin that another job drew, so
+    // that opened by its address one runs and loads nothing
+    '/docs-outputs/**': { headers: { 'Content-Security-Policy': 'default-src \'none\'; style-src \'unsafe-inline\'; sandbox' } },
     // The `/mcp` proxy owns the limit of a request body (`MAX_BODY_BYTES`, the backend's 4 MiB) and forwards the
     // body of a POST (JSON-RPC, which the backend validates) as it came. nuxt-security's `requestSizeLimiter`
     // answers 413 from 2,000,000 bytes, below the backend's limit, so it is off here (GH-4362). Its `xssValidator`

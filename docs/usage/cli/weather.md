@@ -186,7 +186,7 @@ Choose the sites with exactly one of the first five options:
 <!-- /parameters -->
 <!-- /options -->
 
-The sites come from EUMETNET OPERA. The credit line is printed on stderr.
+The sites come from EUMETNET OPERA; the positions of Flechtdorf and Eisberg are Deutscher Wetterdienst's. The credit line is printed on stderr.
 
 ## What can go wrong
 

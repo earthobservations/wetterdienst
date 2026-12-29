@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import bz2
 import gzip
+import tarfile
 import zipfile
 from typing import IO, TYPE_CHECKING, Protocol, Self
 
@@ -21,7 +22,6 @@ from fsspec.implementations.zip import ZipFileSystem
 from wetterdienst.util.network import _megabytes, _UnreadableBodyError, _without_url_secrets
 
 if TYPE_CHECKING:
-    import tarfile
     from collections.abc import Iterator
     from io import BytesIO
 
@@ -195,17 +195,33 @@ def open_zip(file: File, *, limit: int | None = None) -> ZipFileSystem:
     return zfs
 
 
+def tar_is_finished(content: IO[bytes], archive: tarfile.TarFile) -> bool:
+    """Say whether an uncompressed tar, whose members have all been listed, ends as a finished one does (GH-5248).
+
+    Where the members end, the next header would begin: a finished archive has two blocks of zeros there, one cut
+    between two members has nothing, and reads as an archive of fewer.
+    """
+    content.seek(archive.offset)
+    end = bytes(2 * tarfile.BLOCKSIZE)
+    return content.read(len(end)) == end
+
+
 def open_tar(
-    content: IO[bytes], *, url: str, limit: int | None = None, compression: str | None = None
+    content: IO[bytes], *, url: str, limit: int | None = None, compression: str | None = None, whole: bool = False
 ) -> TarFileSystem:
     """Open a tar archive as a filesystem, refusing one with links or with more than ``limit`` bytes in all.
 
     A link is read as the file it points to, so an archive of many links to one member would unpack to many
     times its size; the archives served here hold none.
+
+    With ``whole`` an uncompressed archive is refused as well where the two zero blocks that end one are missing: one
+    cut between two members reads as an archive of fewer (GH-5248).
     """
     tfs = TarFileSystem(content, compression=compression)
     members: list[tarfile.TarInfo] = tfs.tar.getmembers()
     if any(member.islnk() or member.issym() for member in members):
         raise _UnreadableBodyError(_without_url_secrets(url), "the archive holds links, which are not read")
     _check_total([member.size for member in members if member.isfile()], url=url, limit=limit)
+    if whole and not tar_is_finished(content, tfs.tar):
+        raise _UnreadableBodyError(_without_url_secrets(url), "the archive is cut short, its end is missing")
     return tfs

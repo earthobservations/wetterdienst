@@ -44,6 +44,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
 | [Name stations and time](restapi/requests.md) | names, ids, regions, time windows, the one vocabulary |
 | [The answer and its metadata](restapi/answers.md) | licence, warnings, GeoJSON, headers, compact text |
 | [Partial answers and warnings](restapi/partial-answers.md) | what is missing and why |
+| [From JavaScript](restapi/javascript.md) | `fetch`, errors, retries, streaming |
 | [Errors](restapi/errors.md) | problem types, codes, retrying |
 | [Limits and timeouts](restapi/limits.md) | what is refused, an answer in part |
 | [Streaming](restapi/streaming.md) | `ndjson` and `csv`, row by row |
@@ -293,6 +294,7 @@ restapi/kostra.md
 restapi/radar.md
 restapi/server.md
 restapi/requests.md
+restapi/javascript.md
 restapi/answers.md
 restapi/partial-answers.md
 restapi/errors.md

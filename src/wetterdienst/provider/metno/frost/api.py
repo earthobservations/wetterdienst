@@ -992,7 +992,8 @@ def _tell_left_out(
     if present:
         left_out = left_out.join(pl.concat(present).unique(), on=["parameter", "timestamp"], how="anti")
     left_out = left_out.filter(pl.col("timestamp").is_between(start, end))
-    for parameter, count in left_out.group_by("parameter").len().iter_rows():
+    # sorted: the warning names the parameters in the order they are noted (GH-5268)
+    for parameter, count in left_out.group_by("parameter").len().sort("parameter").iter_rows():
         if parameter in names:
             note_left_out(names[parameter], count, _LEFT_OUT_BECAUSE[parameter])
 

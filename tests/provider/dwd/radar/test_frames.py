@@ -500,6 +500,19 @@ def test_a_tar_that_is_none_is_a_failure_of_dwd(dwd: Dwd, service: DwdRadarFrame
     assert frames_module._SHARED.tars == {}
 
 
+def test_a_tar_cut_between_two_members_is_a_failure_of_dwd(dwd: Dwd, service: DwdRadarFrames) -> None:
+    """A run cut where a member ends reads as a run of fewer lead times: the missing end blocks tell it (GH-5248)."""
+    import io  # noqa: PLC0415
+    import tarfile  # noqa: PLC0415
+
+    with tarfile.open(fileobj=io.BytesIO(dwd.tars[NEWEST])) as source:
+        dwd.tars[NEWEST] = dwd.tars[NEWEST][: source.getmembers()[2].offset]
+
+    with pytest.raises(DownloadError, match="cut short"):
+        service.frame(NEWEST + dt.timedelta(minutes=5), NEWEST)
+    assert frames_module._SHARED.tars == {}
+
+
 # --- the network ----------------------------------------------------------------------------------------------------
 
 

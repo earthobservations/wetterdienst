@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import type { ProviderNetwork } from '#shared/types/api'
+import type { ProviderTool, ProviderToolKey } from '~/utils/provider-tools'
+import type { Section, Tile } from '~/utils/sections'
 import { alternateLinks, canonicalUrl, countryName, providerHeading, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
+import { explorerOffers, providerTools } from '~/utils/provider-tools'
+import { TOOLS } from '~/utils/sections'
 import { gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t, locale } = useI18n()
@@ -62,6 +66,10 @@ const otherName = computed(() => {
   return other === heading.value ? undefined : other
 })
 
+// On a phone the heading is as large as its longest word allows, and no word of it is broken: that word's length is in the style,
+// and a long one gives the title the width beside the flag too (see the style below)
+const longestWord = computed(() => Math.max(1, ...heading.value.split(/[\s-]+/).map(word => word.length)))
+
 // the sentence at the head of the page (`providers.summary`): the provider's networks and parameters in numbers, and the kinds of data they are
 const totalParameters = computed(() => provider.value?.networks.reduce((sum, network) => sum + network.parameters, 0) ?? 0)
 const kindsText = computed(() => provider.value ? providerKindsText(provider.value, (key, values) => t(key, values ?? {})) : '')
@@ -70,13 +78,22 @@ const kindsText = computed(() => provider.value ? providerKindsText(provider.val
 const TIMESERIES = EXPLORER_KINDS
 
 // The explorer's own selection offers a network that needs credentials only where the server has them (`configured`, true for
-// a network that needs none), and clears one it was sent to without a word, so a link to it leads to an empty explorer (GH-4647).
-function explorerOffered(network: ProviderNetwork): boolean {
-  return TIMESERIES.includes(network.kind) && (!network.auth || network.configured)
-}
+// a network that needs none), and clears one it was sent to without a word, so a link to it leads to an empty explorer (GH-4647): `explorerOffers`.
 function lacksCredentials(network: ProviderNetwork): boolean {
   return TIMESERIES.includes(network.kind) && network.auth && !network.configured
 }
+
+// What can be done with this provider's data, as a row of links at the head of the page (GH-4878): the tools its networks serve
+function toolTile(key: Exclude<ProviderToolKey, 'warnings'>): Pick<Section, 'label' | 'icon' | 'tile'> {
+  const section = TOOLS.find(tool => tool.key === (key === 'measurements' ? 'explorer' : key))!
+  return key === 'measurements' ? { ...section, label: 'home.kindObservationsTitle' } : section
+}
+const WARNINGS: { label: string, icon: string, tile: Tile } = { label: 'warnings.chip', icon: 'i-ph-warning-fill', tile: 'map' }
+const tools = computed(() => (provider.value ? providerTools(provider.value) : []).map((tool: ProviderTool) => {
+  const look = tool.key === 'warnings' ? WARNINGS : toolTile(tool.key)
+  // several links of a provider's measurements are named by what each network holds, not all by "Measurements"
+  return { ...tool, label: t(tool.label ?? look.label), code: tool.label ? undefined : tool.network, icon: look.icon, tile: look.tile }
+}))
 
 // the station history is a DWD observation page (it restricts itself to the network)
 function hasHistory(network: ProviderNetwork): boolean {
@@ -138,6 +155,9 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
     </div>
     <template v-else>
       <PageHeader
+        class="provider-header"
+        :style="{ '--title-chars': longestWord }"
+        :data-long-title="longestWord > 12 ? '' : undefined"
         :title="heading"
         :lede="otherName"
         section="/providers"
@@ -156,6 +176,22 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
       </PageHeader>
 
       <div class="page-body" data-width="medium">
+        <!-- what you can do here, before anything else: most visitors from a search engine land on this page (GH-4878) -->
+        <nav v-if="tools.length" aria-labelledby="provider-tools-title" data-testid="provider-tools" data-print="hide">
+          <h2 id="provider-tools-title" class="mb-2 text-sm font-semibold text-muted">
+            {{ t('providers.toolsTitle') }}
+          </h2>
+          <ul class="flex flex-wrap gap-2">
+            <li v-for="tool in tools" :key="tool.to">
+              <!-- no prefetch: the row is on the first screen, and would fetch the code of every tool it names with the page -->
+              <NuxtLink :to="localePath(tool.to)" no-prefetch class="provider-tool">
+                <ToolTile :tile="tool.tile" :icon="tool.icon" size="1.75rem" />
+                <span>{{ tool.label }}<template v-if="tool.code"> · <code>{{ tool.code }}</code></template></span>
+              </NuxtLink>
+            </li>
+          </ul>
+        </nav>
+
         <!-- what this provider is, in a sentence that is its own: its name, its country, how many networks and parameters it has, and the kinds of data -->
         <p class="text-gray-600 dark:text-gray-400" data-testid="provider-summary">
           {{ t('providers.summary', { name: provider.name_english, country: provider.country_code === null ? t('providers.multinational') : countryName(provider, locale), networks: provider.networks.length, parameters: totalParameters, kinds: kindsText }) }}
@@ -290,7 +326,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
               <div class="flex flex-wrap gap-2">
                 <UButton
-                  v-if="explorerOffered(network)"
+                  v-if="explorerOffers(network)"
                   :to="localePath(explorerAddress(id, network.network))"
                   icon="i-ph-compass"
                   :label="t('providers.openExplorer')"
@@ -341,3 +377,43 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
     </template>
   </div>
 </template>
+
+<style>
+/* A phone's heading of a provider: "Hydrometeorological" does not fit at the size of a page's title, and was broken in the middle. The
+   title takes the size at which its longest word (`--title-chars` letters, about 0.62 em each in this weight) fits its column, and is
+   never hyphenated. */
+@media (width < 40rem) {
+  .provider-header :has(> .page-title) {
+    flex: 1;
+    container-type: inline-size;
+  }
+  .provider-header .page-title {
+    font-size: min(1.875rem, 100cqi / (var(--title-chars) * 0.62));
+    hyphens: manual;
+  }
+  /* a long word has the whole width, the flag above it */
+  .provider-header[data-long-title] :has(> * > .page-title) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+}
+.provider-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem 0.375rem 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+  overflow-wrap: anywhere;
+  transition: border-color 150ms;
+}
+.provider-tool:hover {
+  border-color: var(--ui-primary);
+}
+</style>

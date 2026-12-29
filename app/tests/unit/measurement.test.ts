@@ -583,10 +583,11 @@ describe('what the texts say about which provider has which parameter', () => {
     // providers return no flag: the page of the documentation that the entry rests on says it, and the entry follows it
     const docs = join(APP, '..', 'docs', 'data')
     const plausibility = readFileSync(join(docs, 'plausibility.md'), 'utf8')
+    const judging = readFileSync(join(docs, 'plausibility', 'judging.md'), 'utf8')
     const flags = readFileSync(join(docs, 'quality-flags.md'), 'utf8')
 
     it('has nine checks in the documentation', () => {
-      const table = plausibility.slice(plausibility.indexOf('## The checks'), plausibility.indexOf('### The limit of a run'))
+      const table = plausibility.slice(plausibility.indexOf('## The checks'), plausibility.indexOf('## What you see in'))
       const checks = [...table.matchAll(/^\| `([a-z]+)` \|/gm)].map(match => match[1])
       expect(checks).toEqual(['range', 'elevation', 'stuck', 'step', 'relations', 'consistency', 'floor', 'limits', 'source'])
       // and the entry names each of them, in the words of the documentation
@@ -595,7 +596,7 @@ describe('what the texts say about which provider has which parameter', () => {
     })
 
     it('has the check `source` at ten providers', () => {
-      const coverage = plausibility.slice(plausibility.indexOf('<!-- coverage:start -->'), plausibility.indexOf('<!-- coverage:end -->'))
+      const coverage = judging.slice(judging.indexOf('<!-- coverage:start -->'), judging.indexOf('<!-- coverage:end -->'))
       const providers = new Set([...coverage.matchAll(/^\| `source` \| `([a-z]+)\//gm)].map(match => match[1]))
       expect([...providers].sort()).toEqual(['chmi', 'dmi', 'dwd', 'ea', 'eaufrance', 'meteofrance', 'metno', 'metoffice', 'noaa', 'nws'])
     })

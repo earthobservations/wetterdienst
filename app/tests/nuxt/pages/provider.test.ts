@@ -378,4 +378,32 @@ describe('provider Page', () => {
       expect(metaContent('meta[property="og:url"]')).toEqual([])
     })
   })
+
+  // GH-4878
+  it('starts with links to the tools the provider\'s networks serve', async () => {
+    const wrapper = await mountProvider('dwd')
+    const row = wrapper.find('[data-testid="provider-tools"]')
+
+    expect(row.find('h2').text()).toBe('What you can do here')
+    expect(row.findAll('a').map(a => [a.text(), a.attributes('href')])).toEqual([
+      ['Radar', '/radar'],
+      ['Measurements', '/explorer?provider=dwd&network=observation'],
+      ['Heavy rainfall', '/kostra'],
+      ['Climate stripes', '/stripes'],
+    ])
+  })
+
+  it('has no row of tools where none can show the provider\'s data', async () => {
+    const wrapper = await mountProvider('eumetnet')
+
+    expect(wrapper.find('h1').text()).toBe('EUMETNET')
+    expect(wrapper.find('[data-testid="provider-tools"]').exists()).toBe(false)
+  })
+
+  it('names several measurement networks by what they hold', async () => {
+    served = () => networksAnswer({ imgw: { hydrology: {}, meteorology: {} } })
+    const wrapper = await mountProvider('imgw')
+
+    expect(wrapper.find('[data-testid="provider-tools"]').findAll('a').map(a => a.text())).toEqual(['Water levels', 'Weather'])
+  })
 })

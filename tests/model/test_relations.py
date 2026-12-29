@@ -36,7 +36,7 @@ from wetterdienst.model.sun import daylight_hours
 from wetterdienst.model.unit import UnitConverter
 
 UTC = dt.UTC
-PAGE = Path(__file__).parent.parent.parent / "docs" / "data" / "plausibility.md"
+PAGE = Path(__file__).parent.parent.parent / "docs" / "data" / "plausibility" / "judging.md"
 SOFT = Plausibility()
 HARD = Plausibility(relations="hard")
 STEPS = {
@@ -826,4 +826,5 @@ def test_the_page_tells_relations_from_consistency() -> None:
     section = text.split("### How `relations` differs from `consistency`")[1].split("\n## ")[0].split("\n### ")[0]
     for word in ("hard", "soft", "provider", "both readings", "plausibility_relations", "plausibility_consistency"):
         assert word in section, word
-    assert re.search(r"\| `relations` \|[^|]*\| \*\*soft\*\* \|", text)
+    first = PAGE.parent.parent.joinpath("plausibility.md").read_text(encoding="utf-8")
+    assert re.search(r"\| `relations` \|[^|]*\| \*\*soft\*\* \|", first)

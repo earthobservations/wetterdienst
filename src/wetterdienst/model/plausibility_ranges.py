@@ -109,7 +109,7 @@ The sources, by quantity:
 The bounds find a value that is a defect of the source; they do not find a value that is wrong and plausible, a regional
 defect a world table cannot see (a gust of 81.5 m/s in Belgium) or a number the source marks itself (DMI's
 ``validity: false``). What only a provider knows it hands the core as rules (``model/judge.py``), and
-``docs/data/plausibility.md`` lists what the table cannot catch.
+``docs/data/plausibility/judging.md`` lists what the table cannot catch.
 """
 
 from __future__ import annotations

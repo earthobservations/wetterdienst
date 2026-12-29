@@ -157,9 +157,11 @@ def test_the_metrics_port_answers_metrics_alone(
 def _scrape_once_free(scrape: Callable[[], str]) -> str:
     """Scrape as soon as the port has a place again.
 
-    The server frees a connection's place a moment after the client has seen the connection closed.
+    The server frees a connection's place a moment after the client has seen the connection closed, and much later on a
+    machine that is busy: it is waited for by the clock, not by a number of tries (GH-5264).
     """
-    for _ in range(50):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
         try:
             return scrape()
         except (OSError, http.client.HTTPException):
@@ -252,11 +254,11 @@ def test_a_scraper_that_resets_leaves_no_address_in_the_log(
 
     _, scrape, port = served
     for _ in range(20):
-        with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+        # with all places still taken the port closes a connection at once, and that reset can reach this side before
+        # the connection is set up or anything is sent (GH-5264): the log is what this test is about
+        with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
             connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-            # with all places still taken the port may have closed this one already
-            with contextlib.suppress(OSError):
-                connection.sendall(b"GET /metrics HTTP/1.1\r\n")
+            connection.sendall(b"GET /metrics HTTP/1.1\r\n")
     time.sleep(0.2)
     _scrape_once_free(scrape)
     assert "Exception occurred" not in capfd.readouterr().err

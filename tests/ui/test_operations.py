@@ -882,7 +882,7 @@ def test_stations_are_streamed_as_ndjson_and_csv(client: TestClient, monkeypatch
     """A listing is written in batches: the same rows as the JSON, the same CSV."""
     stations = replace(_values_result_of_shape("long").stations, df=_selection_of(5))
     monkeypatch.setattr(restapi, "get_stations", lambda **_kwargs: stations)
-    monkeypatch.setattr("wetterdienst.ui.streaming.STATIONS_BATCH", 2)
+    monkeypatch.setattr("wetterdienst.ui.streaming.ROWS_BATCH", 2)
 
     ndjson = client.get("/api/v1/stations", params={**_STATIONS, "format": "ndjson"})
     csv = client.get("/api/v1/stations", params={**_STATIONS, "format": "csv"})

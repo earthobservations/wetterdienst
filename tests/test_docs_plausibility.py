@@ -3,10 +3,10 @@
 """The page on the plausibility checks says what the readers do (GH-3676).
 
 `wetterdienst.model.plausibility.COVERAGE` names the networks and datasets each check runs on, and
-`docs/data/plausibility.md` has them as a table. Three things are held to one another so that none can drift: what the
-values core is told to judge (the tables of `model/judge.py` and `model/plausibility_ranges.py`, and the rules a
-provider hands it: `Bound`, `Beside`, `StuckPeriod`), `COVERAGE`, and the table. `range`, `elevation`, `stuck` and
-`step` run on every network that has a quantity of their tables; their rows say `*`, every dataset that has one
+`docs/data/plausibility/judging.md` has them as a table. Three things are held to one another so that none can drift:
+what the values core is told to judge (the tables of `model/judge.py` and `model/plausibility_ranges.py`, and the
+rules a provider hands it: `Bound`, `Beside`, `StuckPeriod`), `COVERAGE`, and the table. `range`, `elevation`, `stuck`
+and `step` run on every network that has a quantity of their tables; their rows say `*`, every dataset that has one
 (GH-3681).
 """
 
@@ -36,6 +36,8 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).parent.parent
 PAGE = ROOT / "docs" / "data" / "plausibility.md"
+#: the second page, with each check's rule and the table of where each runs
+JUDGING = PAGE.with_suffix("") / "judging.md"
 PROVIDER_DIR = Path(wetterdienst.__file__).parent / "provider"
 
 #: the rule a provider hands the core, and the check it belongs to
@@ -125,7 +127,7 @@ def _covered(check: str, network: str) -> set[str]:
 
 def _table() -> dict[str, dict[str, tuple[str, ...]]]:
     """Read the coverage table of the page: `{check: {network: datasets}}`."""
-    text = PAGE.read_text(encoding="utf-8")
+    text = JUDGING.read_text(encoding="utf-8")
     block = text.split("<!-- coverage:start -->")[1].split("<!-- coverage:end -->")[0]
     table: dict[str, dict[str, tuple[str, ...]]] = {}
     for line in block.splitlines():

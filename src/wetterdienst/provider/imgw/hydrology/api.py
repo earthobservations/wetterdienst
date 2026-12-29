@@ -330,7 +330,7 @@ class ImgwHydrologyValues(TimeseriesValues[DatasetModel]):
             return pl.DataFrame()
         if df.is_empty():
             return pl.DataFrame()
-        return df.unique(subset=["parameter", "timestamp"], keep="first")
+        return df.unique(subset=["parameter", "timestamp"], keep="first", maintain_order=True)
 
     def __parse_file(self, file: bytes, station_id: str, dataset: DatasetModel, schema: dict) -> pl.DataFrame:
         """Parse hydrological data from a single file."""

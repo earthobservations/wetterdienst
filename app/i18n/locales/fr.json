@@ -25,7 +25,6 @@
     "tasksTitle": "Que souhaites-tu faire ?",
     "forecastTitle": "Prévisions météo",
     "forecastDesc": "Consulte des prévisions sur plusieurs jours pour ta région.",
-    "stripesTitle": "Bandes du réchauffement",
     "stripesDesc": "Le réchauffement de ta région sous forme de bandes colorées.",
     "explorerTitle": "Explorer les données",
     "explorerDesc": "Trouve des stations sur la carte et récupère des mesures.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Fournisseurs",
+    "toolsTitle": "Ce que tu peux faire ici",
     "subtitle": "Qui publie les données, sous quelle licence, et ce que propose chaque fournisseur",
     "searchPlaceholder": "Rechercher un nom, un pays ou un code…",
     "allKinds": "Tous les types de données",

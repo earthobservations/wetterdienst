@@ -57,7 +57,7 @@ log = logging.getLogger(__name__)
 #: block lists
 RESTAPI_MAX_STATIONS = 100
 #: the rows one answer sent as a single body (json, geojson, an image) may have. Measured (GH-4899): while it is built
-#: such an answer holds about 1 KB a row of json or ndjson (a quarter of that for csv), five times the 200 bytes of its
+#: such an answer holds about 1 KB a row of json (a quarter of that for csv), five times the 200 bytes of its
 #: body: 500,000 rows are a body of about 100 MB and 0.5 GB for one request (89.6 MB and 434 MB over an idle server
 #: for 446,824 rows), and 12 such answers at once, served one after the other by the rows budget below, peaked at
 #: 2.3 GB of the process because the allocator keeps what the answers before gave back. A host with less than about
@@ -593,6 +593,10 @@ class Settings(BaseSettings):
     # the requests under `/api` served at once (GH-3089), counted until the handler is done and the answer handed to
     # the server, else a 503 with `Retry-After`. 0 switches the cap off
     restapi_max_concurrent: int = Field(default=RESTAPI_MAX_CONCURRENT, ge=0)
+    # whether the REST API and the MCP tools stop asking, for 30 seconds, a host that refused or did not accept two
+    # connections begun a second or more apart (GH-4902, `util/host_breaker.py`): the requests to it fail at once and
+    # do not keep their place. The library and the command line always ask
+    restapi_host_breaker: bool = Field(default=True)
     # the `Host` names the REST API and the MCP endpoint answer to (GH-3087), a comma-separated list; any other `Host`
     # is a 400. Empty: any, which is what a server behind a proxy wants. `wetterdienst restapi` with a loopback
     # `--listen` sets it to the loopback names for its own process unless it is given
@@ -670,6 +674,7 @@ class Settings(BaseSettings):
             restapi_timeout: float = ...,
             restapi_stall_timeout: float = ...,
             restapi_max_concurrent: int = ...,
+            restapi_host_breaker: bool = ...,
             restapi_allowed_hosts: str | list[str] | tuple[str, ...] = ...,
             restapi_plotting: bool = ...,
             restapi_metrics_listen: str | None = ...,

@@ -4,7 +4,7 @@ Providers, Glossary, Measurement, Methods and API are under **Reference** in the
 
 ## Providers
 
-Who publishes the data: the country, the licence and the credit line to cite, and what the networks offer (their resolutions and datasets, shown when you ask for them), with a link into the explorer.
+Who publishes the data: the country, the licence and the credit line to cite, and what the networks offer (their resolutions and datasets, shown when you ask for them), with a link into the explorer. A provider's page starts with links to the tools that show its data: Forecast, Radar, Warnings, Measurements (the Explorer, set to the network), Heavy rainfall and Climate stripes, each where the provider's networks serve it; a network that needs a key the server does not have gets no link. Where a provider has several measurement networks, each link is named by what the network holds.
 
 ## Glossary
 

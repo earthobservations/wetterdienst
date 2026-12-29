@@ -195,8 +195,11 @@ def _tar(name: str, content: bytes, mode: str = "w") -> bytes:
         ("/a_2612010000.bz2", bz2.compress(b"data")[:-8], bz2.compress(b"data")),
         ("/a_2612010000.gz", b"<html>outage</html>", gzip.compress(b"data")),
         ("/a_2612010000.tar", b"<html>outage</html>", _tar("b_2612010000", b"data")),
+        # cut where the member ends, and with one of the two blocks that end an archive (GH-5248)
+        ("/a_2612010000.tar", _tar("b_2612010000", b"data")[:1024], _tar("b_2612010000", b"data")),
+        ("/a_2612010000.tar", _tar("b_2612010000", b"data")[:1536], _tar("b_2612010000", b"data")),
     ],
-    ids=["bz2", "gz", "tar"],
+    ids=["bz2", "gz", "tar", "tar-cut-at-a-member", "tar-one-end-block"],
 )
 def test_radar_an_archive_that_does_not_unpack_is_dropped(
     server: ThreadingHTTPServer, tmp_path: Path, path: str, broken: bytes, good: bytes

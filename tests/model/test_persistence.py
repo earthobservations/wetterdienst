@@ -22,7 +22,7 @@ from wetterdienst.model.persistence import RULES, RunRule, exemption, rule_for
 from wetterdienst.model.plausibility import Plausibility
 
 UTC = dt.UTC
-PAGE = Path(__file__).parent.parent.parent / "docs" / "data" / "plausibility.md"
+PAGE = Path(__file__).parent.parent.parent / "docs" / "data" / "plausibility" / "judging.md"
 SOFT = Plausibility()
 HARD = Plausibility(stuck="hard")
 STEPS = {"10_minutes": dt.timedelta(minutes=10), "hourly": dt.timedelta(hours=1), "daily": dt.timedelta(days=1)}

@@ -95,7 +95,8 @@ request_soft = DwdObservationRequest(
 | `range`, `elevation`, `consistency`, `floor`, `limits` | `hard`: the value is nulled (`floor`: set to 0) |
 | `stuck`, `step`, `relations`, `source` | `soft`: the value is kept and flagged |
 
-What each check looks at is on [plausibility checks](../../data/plausibility.md), with the tokens and the caveats.
+What each check looks at is on [plausibility checks](../../data/plausibility.md), with the tokens; the rules and the
+caveats are on [How each check judges](../../data/plausibility/judging.md).
 
 <details>
 <summary>Your own limits, forecasts and other details</summary>

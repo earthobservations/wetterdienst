@@ -186,7 +186,7 @@ Options(value_limits={"temperature_air_mean_2m": (-30, 45)})
   `WD_TS_PLAUSIBILITY__RANGE=soft`, `--plausibility-range=soft` or `&plausibility_range=soft`. A check you do not name
   keeps its mode.
 - The checks and their default modes are under [Quality flags and checks](python-api/read.md#quality-flags-and-checks),
-  their rules under [Plausibility checks](../data/plausibility.md).
+  their rules under [How each check judges](../data/plausibility/judging.md).
 - A forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) is only flagged, except by the
   checks `floor` and `limits`.
 - `value_limits` are the bounds that the check `limits` judges by: `plausibility_limits` sets its mode, and a value
@@ -354,6 +354,14 @@ too long gets a 504. `0` switches a limit off. See
 - **`restapi_max_concurrent`** · `WD_RESTAPI_MAX_CONCURRENT` · default `20`
 
   Requests worked on at once.
+
+- **`restapi_host_breaker`** · `WD_RESTAPI_HOST_BREAKER` · default `True`
+
+  After two failed connections (refused, or not accepted within the client timeout) begun a second or more apart, a
+  provider's host is not asked for 30 seconds: requests that need it fail at once, with the 503 or 504 they would have
+  had. Then one connection tries it again, and the others wait for it during its first 2 seconds. An answer with any
+  status, a 429 or a slow one does not count. The REST API and the MCP tools only; the library and the command line
+  always ask.
 
 - **`restapi_timeout`** · `WD_RESTAPI_TIMEOUT` · default `60.0`
 
