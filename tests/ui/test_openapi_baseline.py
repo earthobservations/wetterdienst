@@ -853,3 +853,243 @@ def test_a_new_member_of_another_enum_that_has_the_name_in_it_passes(name: str, 
     path = ("properties", name) if "enum" in node else ("properties", name, "properties", "mode")
 
     assert breaking_changes(baseline, _grown(baseline, *_THINGS, *path)) == []
+
+
+def _ref(name: str) -> dict[str, str]:
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
+def _union_document() -> dict[str, Any]:
+    """Build a document whose answer and request body are a union of two named objects, as a `json | geojson` one is."""
+    document = _document()
+    schemas = document["components"]["schemas"]
+    schemas["Dict"] = {
+        "type": "object",
+        "required": ["values"],
+        "properties": {"values": {"type": "array", "items": {"type": "number"}}, "unit": {"type": "string"}},
+    }
+    schemas["Features"] = {
+        "type": "object",
+        "required": ["features"],
+        "properties": {"features": {"type": "array", "items": {"type": "string"}}},
+    }
+    operation = _at(document, *_OP)
+    for content in (operation["responses"]["200"]["content"], operation["requestBody"]["content"]):
+        content["application/json"]["schema"] = {"anyOf": [_ref("Dict"), _ref("Features")]}
+    return document
+
+
+_ANSWER = "GET /api/v1/things 200 application/json"
+_ASKED = "GET /api/v1/things: request body application/json"
+
+
+def _union_changed(edit: Any) -> list[str]:  # noqa: ANN401
+    current = copy.deepcopy(_union_document())
+    edit(current["components"]["schemas"])
+    return breaking_changes(_union_document(), current)
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        pytest.param(
+            lambda s: s["Dict"]["properties"].pop("unit"),
+            [f"{_ANSWER}<Dict>: member unit was removed", f"{_ASKED}<Dict>: member unit was removed"],
+            id="member-removed",
+        ),
+        pytest.param(
+            lambda s: s["Dict"]["properties"]["values"]["items"].update(type="string"),
+            [
+                f"{_ANSWER}<Dict>.values[]: type changed from number to string",
+                f"{_ASKED}<Dict>.values[]: type changed from number to string",
+            ],
+            id="member-type",
+        ),
+        pytest.param(
+            lambda s: s["Dict"].pop("required"),
+            [f"{_ANSWER}<Dict>: member values is no longer always there"],
+            id="answer-member-may-be-missing",
+        ),
+        pytest.param(
+            lambda s: s["Features"].update(required=["features", "extra"], properties={"extra": {"type": "string"}}),
+            [
+                f"{_ANSWER}<Features>: member features was removed",
+                f"{_ASKED}<Features>: member extra became required",
+                f"{_ASKED}<Features>: member features was removed",
+            ],
+            id="the-other-alternative",
+        ),
+        # the changed `Dict` has no member `unit` and `Features` would take it as it is: the name tells it apart
+        pytest.param(
+            lambda s: (
+                s["Features"]["properties"].update(copy.deepcopy(s["Dict"]["properties"])),
+                s["Features"].update(required=["features", "values"]),
+                s["Dict"]["properties"].pop("unit"),
+            ),
+            [
+                f"{_ANSWER}<Dict>: member unit was removed",
+                f"{_ASKED}<Dict>: member unit was removed",
+                f"{_ASKED}<Features>: member values became required",
+            ],
+            id="another-alternative-has-all-the-members",
+        ),
+    ],
+)
+def test_a_change_inside_a_named_alternative_is_told_member_by_member(edit: Any, expected: list[str]) -> None:  # noqa: ANN401
+    """A change inside `values` or `stations` answers is not a swap of the alternative (GH-4913)."""
+    found = _union_changed(edit)
+    # a request that asks for less is told by the baseline rules too; no alternative is told as swapped
+    assert not [finding for finding in found if "alternatives" in finding], found
+    assert found == expected
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        pytest.param(lambda s: s["Dict"]["properties"].update(extra={"type": "string"}), id="member-added"),
+        pytest.param(lambda s: s["Dict"].update(description="the values", title="Values"), id="described"),
+        pytest.param(
+            lambda s: s["Features"]["properties"].update(more={"type": "integer"}), id="member-added-to-the-other"
+        ),
+    ],
+)
+def test_an_addition_inside_a_named_alternative_is_not_a_break(edit: Any) -> None:  # noqa: ANN401
+    """A new member of either alternative passes, in the answer and in the request."""
+    assert _union_changed(edit) == []
+
+
+def test_an_alternative_that_was_renamed_and_whose_name_another_took_is_not_a_break_of_it() -> None:
+    """The old `Dict` is offered as `Old`; the new `Dict` is one more alternative of the answer."""
+
+    def rename(document: dict[str, Any]) -> None:
+        schemas = document["components"]["schemas"]
+        schemas["Old"] = schemas["Dict"]
+        schemas["Dict"] = {"type": "object", "properties": {"other": {"type": "string"}}}
+        operation = _at(document, *_OP)
+        for content in (operation["responses"]["200"]["content"], operation["requestBody"]["content"]):
+            content["application/json"]["schema"]["anyOf"].insert(0, _ref("Old"))
+
+    current = copy.deepcopy(_union_document())
+    rename(current)
+
+    assert breaking_changes(_union_document(), current) == [
+        f"{_ANSWER}: Dict was added to the alternatives of the answer"
+    ]
+
+
+def test_an_object_that_became_a_union_is_compared_with_its_namesake() -> None:
+    """A component that is one of two alternatives now is told its changes, and the other as added."""
+    baseline = _union_document()
+    _at(baseline, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Dict")
+    current = _union_document()
+    current["components"]["schemas"]["Dict"]["properties"].pop("unit")
+
+    assert [f for f in breaking_changes(baseline, current) if f.startswith(_ANSWER)] == [
+        f"{_ANSWER}: Features was added to the alternatives of the answer",
+        f"{_ANSWER}: member unit was removed",
+    ]
+
+
+_MAP = {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Tag"}}
+_FIXED = {"type": "object", "properties": {"metadata": {"type": "string"}, "resolutions": _MAP}}
+
+
+def _map_change(before: dict[str, Any], after: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Put `before` and then `after` into the answer and into the request body and give the findings of each."""
+    findings = []
+    for content_of in (lambda o: o["responses"]["200"], lambda o: o["requestBody"]):
+        documents = []
+        for schema in (before, after):
+            document = _document()
+            content_of(_at(document, *_OP))["content"]["application/json"]["schema"] = copy.deepcopy(schema)
+            documents.append(document)
+        findings.append(breaking_changes(*documents))
+    return findings[0], findings[1]
+
+
+def test_a_map_that_became_an_object_of_fixed_members_is_a_finding() -> None:
+    """`/coverage` was keyed by resolution and is `metadata` and `resolutions`: `answer["daily"]` breaks (GH-4916)."""
+    answer, asked = _map_change(_MAP, _FIXED)
+
+    assert answer == [f"{_ANSWER}: is no longer an object of any key"]
+    assert asked == [f"{_ASKED}: is no longer an object of any key"]
+
+
+def test_an_object_of_fixed_members_that_became_a_map_is_a_finding_by_its_members() -> None:
+    """The reverse is told as the members that are gone."""
+    answer, asked = _map_change(_FIXED, _MAP)
+
+    assert answer == [f"{_ANSWER}: member metadata was removed", f"{_ANSWER}: member resolutions was removed"]
+    assert asked == [f"{_ASKED}: member metadata was removed", f"{_ASKED}: member resolutions was removed"]
+
+
+@pytest.mark.parametrize(
+    ("after", "expected_answer", "expected_asked"),
+    [
+        pytest.param(
+            {"type": "object", "additionalProperties": False},
+            ["is no longer an object of any key"],
+            ["is no longer an object of any key"],
+            id="closed",
+        ),
+        pytest.param({"type": "object"}, ["the values under its keys are no longer typed"], [], id="free"),
+        pytest.param(
+            {"type": "object", "additionalProperties": True},
+            ["the values under its keys are no longer typed"],
+            [],
+            id="open",
+        ),
+        pytest.param(
+            {**_MAP, "properties": {"metadata": {"type": "string"}}},
+            ["member metadata is no value of the map it was added to"],
+            ["member metadata is no value of the map it was added to"],
+            id="a-member-of-another-type-beside-the-keys",
+        ),
+    ],
+)
+def test_a_map_that_lost_what_it_said_of_a_key_is_a_finding(
+    after: dict[str, Any], expected_answer: list[str], expected_asked: list[str]
+) -> None:
+    """A map that is closed, untyped or has a key of another type now is another object to a client."""
+    answer, asked = _map_change(_MAP, after)
+
+    assert answer == [f"{_ANSWER}: {finding}" for finding in expected_answer]
+    assert asked == [f"{_ASKED}: {finding}" for finding in expected_asked]
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(
+            _MAP,
+            {**_MAP, "properties": {"daily": {"$ref": "#/components/schemas/Tag"}}},
+            id="a-key-of-the-map-type-is-named",
+        ),
+        pytest.param(_MAP, {**_MAP, "title": "Resolutions"}, id="described"),
+        pytest.param({"type": "object"}, _FIXED, id="a-free-object-got-members"),
+        pytest.param(
+            {"type": "object", "additionalProperties": True},
+            {"type": "object", "properties": {"a": {"type": "string"}}},
+            id="an-open-object-got-members",
+        ),
+    ],
+)
+def test_an_addition_to_an_object_that_is_no_break(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """Naming a key with the value of the map, or giving members to an object that said nothing, takes nothing away."""
+    answer, asked = _map_change(before, after)
+
+    assert answer == []
+    assert asked == []
+
+
+def test_a_change_inside_an_array_alternative_is_told_by_the_name_of_its_items() -> None:
+    """`values` is a list of long rows or of wide ones: a member that goes from one is not a swap of the list."""
+    baseline = _union_document()
+    rows = {"anyOf": [{"type": "array", "items": _ref("Dict")}, {"type": "array", "items": _ref("Features")}]}
+    _at(baseline, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = rows
+    current = copy.deepcopy(baseline)
+    current["components"]["schemas"]["Features"]["properties"]["features"]["items"] = {"type": "integer"}
+
+    assert [f for f in breaking_changes(baseline, current) if f.startswith(_ANSWER)] == [
+        f"{_ANSWER}<Features[]>[].features[]: type changed from string to integer"
+    ]
