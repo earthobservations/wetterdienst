@@ -12,7 +12,8 @@ directive                 argument                               what it writes
                                                                  licence, credit line, request name, resolutions
 ``{provider-matrix}``     ``provider/network``                   the datasets and the resolutions each is offered in
 ``{provider-resolution}`` ``provider/network/resolution``        request name, what the resolution says of itself and
-                                                                 the table of its datasets, each with its description
+                                                                 the table of its datasets, each with its description;
+                                                                 a lone dataset is named in the lead instead
 ``{provider-dataset}``    ``provider/network/resolution/name``   request name, source's name, description and the
                                                                  table of parameters
 ========================  =====================================  ====================================================
@@ -155,8 +156,16 @@ def resolution(argument: str, body: str) -> str:  # noqa: ARG001
     provider, network, name = argument.split("/")
     model = _resolution(provider, network, name)
     datasets = list(model)
-    count = "1 dataset" if len(datasets) == 1 else f"{len(datasets)} datasets"
-    out = [f"{count}. Ask for one as `{model.name}/<dataset>`."]
+    if len(datasets) == 1:
+        # one dataset is named in the lead, with what it says of itself: a table of one row would say it again
+        only = datasets[0]
+        out = [" ".join(filter(None, [f"One dataset, `{model.name}/{only.name}`.", only.description]))]
+        if model.description:
+            out.append(model.description)
+        if model.name_original != model.name:
+            out.append(f"The source calls this resolution `{model.name_original}`.")
+        return "\n\n".join(out) + "\n"
+    out = [f"{len(datasets)} datasets. Ask for one as `{model.name}/<dataset>`."]
     if model.description:
         out.append(model.description)
     names = [f"[`{model.name}/{d.name}`](#{d.name})" for d in datasets]
@@ -211,7 +220,8 @@ def _shared(descriptions: dict[str, str]) -> tuple[dict[str, str], list[str]]:
 def dataset(argument: str, body: str) -> str:
     """Write the request name, the description and the parameters of a dataset."""
     provider, network, resolution_name, name = argument.split("/")
-    model = next((d for d in _resolution(provider, network, resolution_name) if d.name == name), None)
+    datasets = list(_resolution(provider, network, resolution_name))
+    model = next((d for d in datasets if d.name == name), None)
     if model is None:
         msg = f"{{provider-dataset}} {argument}: {provider}/{network} has no dataset {name!r} at {resolution_name}"
         raise RuntimeError(msg)
@@ -220,7 +230,8 @@ def dataset(argument: str, body: str) -> str:
         f"Request name: `{resolution_name}/{model.name}` · the source's name: `{model.name_original}` · "
         f"periods: {periods}"
     ]
-    if model.description:
+    # the lead of the page says it where the resolution has this dataset alone
+    if model.description and len(datasets) > 1:
         out.append(model.description)
     notes = _notes(body, model, argument)
     descriptions, shared = _shared({p.name: p.description or "" for p in model.parameters})

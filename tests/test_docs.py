@@ -950,9 +950,17 @@ def _generated_datasets(path: Path) -> Iterator[dict[str, str]]:
 
 
 def _generated_description(name: str, argument: str, body: str) -> dict[str, str]:
-    """Give the description a provider directive writes: the paragraph under its first, where that is no table."""
+    """Give the description a provider directive writes: the paragraph under its first, where that is no table.
+
+    A dataset that is alone at its resolution is described in the lead of the page instead, after its name.
+    """
+    if name == "provider-dataset":
+        lead = provider_pages.render("provider-resolution", argument.rsplit("/", 1)[0]).split("\n\n")[0]
+        if lead.startswith("One dataset, "):
+            text = lead.partition("`. ")[2].strip()
+            return {"description": text} if text else {}
     paragraphs = provider_pages.render(name, argument, body).split("\n\n")
-    if len(paragraphs) > 1 and not paragraphs[1].startswith(("|", "<!--")):
+    if len(paragraphs) > 1 and not paragraphs[1].startswith(("|", "<!--", "The source calls")):
         return {"description": paragraphs[1].strip()}
     return {}
 
