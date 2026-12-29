@@ -1302,7 +1302,9 @@
     "nearest": "Nærmeste station ved {place}: {station}, {distance} væk.",
     "tooFar": "Ingen station ligger inden for {reach} km af {place}. Den nærmeste, {station}, er {distance} væk og vælges derfor ikke.",
     "noneNear": "Der blev ikke fundet nogen station ved {place}.",
-    "noLookup": "Vælg først data; så kan et gemt sted bruges."
+    "noLookup": "Vælg først data; så kan et gemt sted bruges.",
+    "starred": "Gemt sted",
+    "showAll": "Vis alle gemte steder ({total})"
   },
   "interpolation": {
     "source": "Kilde",

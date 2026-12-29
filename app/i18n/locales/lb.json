@@ -1302,7 +1302,9 @@
     "nearest": "Nootst Statioun bei {place}: {station}, {distance} ewech.",
     "tooFar": "Bannent {reach} km vun {place} läit keng Statioun. Déi nootst, {station}, ass {distance} ewech a gëtt dofir net gewielt.",
     "noneNear": "Bei {place} gouf keng Statioun fonnt.",
-    "noLookup": "Wiel fir d'éischt d'Daten aus; da kann eng gespäichert Plaz benotzt ginn."
+    "noLookup": "Wiel fir d'éischt d'Daten aus; da kann eng gespäichert Plaz benotzt ginn.",
+    "starred": "Gespäichert Plaz",
+    "showAll": "All gespäichert Plaze weisen ({total})"
   },
   "interpolation": {
     "source": "Quell",

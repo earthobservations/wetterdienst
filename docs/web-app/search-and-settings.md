@@ -72,7 +72,9 @@ A place is kept with the **Save place** button, a star with a word, which stands
 
 The button does not offer a second entry for what the list has already: the same station or town, the nearest station a saved town was kept with, and the same site under another network's number (a station of another network within 1 km of a saved station, as the Forecast's point for the airport of a saved DWD station) show "Saved"; two stations of one network are two places. It is not offered for Ask the weather's start place, Kiel-Holtenau, until you choose it, nor for the station found for your own position while it is the position's (the Map keeps that station as the reader's own once the position is forgotten, and then offers it), nor for a point that has no name (a click on Heavy rainfall's map).
 
-The dropdown "Saved places" in the station searches (and in Ask the weather) only chooses an entry and manages the list (rename, reorder, default, remove); it is not there while nothing is saved.
+The dropdown "Saved places" in the station searches only chooses an entry and manages the list (rename, reorder, default, remove); it is not there while nothing is saved.
+
+The [place dialog of Ask the weather](ask-the-weather.md#places) lists the saved places as it opens, the default one first, each marked with a star; **Manage saved places** below the list opens the same panel on the page. While you type, there and in the search of the header, the saved places whose name (yours or the place's own) matches come before the towns and stations, which do not list them a second time. Five are shown and **Show all saved places** lists the rest. In the search of the header a saved station of a network the map shows opens the map with it picked; a saved town, and a station of any other network, open the map at that point.
 
 ## Settings and units
 

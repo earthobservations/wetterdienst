@@ -9,6 +9,8 @@ export interface PaletteItem {
   label: string
   /** One line that says what it is for */
   description?: string
+  /** What a screen reader says before the name, for what the icon says to the eye (a saved place's star, GH-5325) */
+  mark?: string
   /** More words it is found by, which it does not show (a provider's English name, a language's code) */
   keywords?: string
   icon?: string
@@ -94,6 +96,8 @@ export function scoreOf(item: PaletteItem, query: string): number | null {
  */
 export const RANK = {
   point: 3,
+  /** A saved place whose name, or a word of it, starts with the text: before the places and stations, which are 1 at most (GH-5325) */
+  saved: 1.05,
   /** A text that is the name of an item (`dark`, `deutsch`) or of its group (`language`, `theme`) */
   exact: 1.5,
   /** The offer to search every network for an id that is typed as an id (a WMO number, a code in capitals): after the stations, before what only mentions it */
@@ -190,6 +194,7 @@ export function filterGroups(groups: PaletteGroup[], query: string): PaletteGrou
  */
 export const GROUP_ORDER = [
   'place',
+  'saved',
   'places-osm',
   'stations-forecast',
   'stations-measured',
@@ -226,10 +231,17 @@ export function orderGroups(groups: PaletteGroup[]): PaletteGroup[] {
     .map(({ group }) => group)
 }
 
+/** The rank of the saved places that match a text, by the best of their `scoreOf` */
+export function rankOfSaved(score: number): number {
+  return score >= 2 ? RANK.saved : rankOfScore(score)
+}
+
 /** How many results each group of the words of the app shows before its "more" */
 export const GROUP_LIMITS: Record<string, number> = {
   // the stations of each network the search matches by name (GH-3790)
   stations: 3,
+  // the saved places (GH-5325): the rest of them open in place, as they have no page of their own
+  saved: 5,
   questions: 4,
   measurement: 3,
   method: 3,

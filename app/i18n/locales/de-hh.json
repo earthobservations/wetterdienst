@@ -1302,7 +1302,9 @@
     "nearest": "Neegste Station bi {place}: {station}, {distance} weg.",
     "tooFar": "Binnen {reach} km vun {place} liggt keen Station. De neegste, {station}, is {distance} weg un warrt dorüm nich utsöcht.",
     "noneNear": "Bi {place} wöör keen Station funnen.",
-    "noLookup": "Söök eerst de Daten ut; denn kann en spiekerten Oort bruukt warrn."
+    "noLookup": "Söök eerst de Daten ut; denn kann en spiekerten Oort bruukt warrn.",
+    "starred": "Spiekerten Oort",
+    "showAll": "All spiekerten Oorte wiesen ({total})"
   },
   "interpolation": {
     "source": "Quell",

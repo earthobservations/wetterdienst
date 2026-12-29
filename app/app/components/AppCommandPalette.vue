@@ -3,6 +3,7 @@ import type { Station, StationIdsResponse, StationIdsStation } from '#shared/typ
 import type { PlaceMatch } from '#shared/utils/places'
 import type { Place } from '~/composables/usePlace'
 import type { PaletteGroup, PaletteItem } from '~/utils/palette'
+import type { SavedPlace } from '~/utils/saved-places'
 import type { Hit } from '~/utils/search-index'
 import type { Tile } from '~/utils/sections'
 import type { TypedStationId } from '~/utils/station-hits'
@@ -13,10 +14,11 @@ import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
 import { rankOfDocs } from '~/utils/docs-search'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfSaved, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
+import { defaultFirst, draftOfTown, originOf, samePlace, savedPlaceLine } from '~/utils/saved-places'
 import { wordCount } from '~/utils/search-index'
 import { COMPARE, EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
-import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
+import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, savedPlaceLink, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
 // The command palette of the search (GH-3518), inside the dialog of AppSearch.vue. One field that goes to every page
 // (each with the line that says what it is for), to a provider's page, to the forecast of a station found by its
@@ -52,6 +54,10 @@ import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdR
 // group that shows a few results and, where its page has more, a last option that opens the page. The order of the groups
 // is `GROUP_ORDER` of utils/palette.ts: a point, the stations, the rest.
 //
+// The reader's saved places (GH-5325) are a group of their own, marked with a star. In the place mode they are listed as the dialog opens, the default
+// one first, and "Manage" is below the list; in either mode those that match the text come before the towns and stations, which do not list them again.
+// Five are shown and the rest open in place.
+//
 // In its place mode (`mode="place"`, the home page's "Ask the weather") it is the same field and list for one thing
 // only: the place the questions are about. It lists the towns OpenStreetMap has for the text (the places above, from three letters on,
 // with the same credit), then DWD's measuring stations by name (from two letters on), a station that has stopped reporting long ago left
@@ -60,7 +66,7 @@ import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdR
 const props = withDefaults(defineProps<{
   mode?: 'search' | 'place'
 }>(), { mode: 'search' })
-const emit = defineEmits<{ done: [], place: [place: Place], town: [town: PlaceMatch] }>()
+const emit = defineEmits<{ done: [], place: [place: Place], town: [town: PlaceMatch], saved: [entry: SavedPlace], manage: [] }>()
 
 const { t, locale } = useI18n()
 const { pick: pickLanguage } = useLanguage()
@@ -320,6 +326,60 @@ function choosePlace(place: Place) {
   emit('place', place)
 }
 
+// ---- the saved places (GH-5325) ------------------------------------------------------------------------------------
+
+const { places: savedPlaces, defaultId } = useSavedPlaces()
+/** Whether the reader has asked for all of the saved places of this text */
+const allSaved = ref(false)
+watch(query, () => {
+  allSaved.value = false
+})
+
+/** The entries that answer the text, the default one first, with how well the best one does: all of them where nothing is typed in the place mode, none where nothing is typed in the search */
+const savedMatches = computed(() => {
+  const typed = query.value.trim()
+  if (!typed && !placeMode.value)
+    return { entries: [], score: 0 }
+  // by the reader's name and the place's own, not by the region or the words of the line under it
+  const scored = defaultFirst(savedPlaces.value, defaultId.value)
+    .map(entry => ({ entry, score: typed ? scoreOf({ id: entry.id, label: entry.name, keywords: originOf(entry) }, typed) : 0 }))
+    .filter((match): match is { entry: SavedPlace, score: number } => match.score !== null)
+  return { entries: scored.map(match => match.entry), score: Math.max(0, ...scored.map(match => match.score)) }
+})
+
+const savedGroup = computed<PaletteGroup[]>(() => {
+  const { entries, score } = savedMatches.value
+  if (!entries.length)
+    return []
+  const items: PaletteItem[] = entries.map(entry => ({
+    id: `saved-${entry.id}`,
+    label: entry.name,
+    mark: t('savedPlaces.starred'),
+    description: savedPlaceLine(entry, entry.id === defaultId.value, t),
+    icon: 'i-ph-star-fill',
+    ...(placeMode.value ? { run: () => emit('saved', entry) } : { to: savedPlaceLink(entry) }),
+  }))
+  const more = (): PaletteItem => ({
+    id: 'more-saved',
+    label: t('savedPlaces.showAll', { total: entries.length }),
+    icon: 'i-ph-arrow-down',
+    more: true,
+    keepOpen: true,
+    run: () => {
+      allSaved.value = true
+    },
+  })
+  return [{ id: 'saved', label: t('savedPlaces.listLabel'), rank: rankOfSaved(score), items: allSaved.value ? items : limitItems(items, GROUP_LIMITS.saved!, more) }]
+})
+
+/** Whether a town OpenStreetMap has is one of the saved places that are listed, which is not listed a second time */
+function isSavedTown(town: PlaceMatch): boolean {
+  const draft = draftOfTown(town)
+  return !!draft && savedMatches.value.entries.some(entry => samePlace(entry, draft))
+}
+/** The ids of DWD's measuring stations among the saved places that are listed */
+const savedStationIds = computed(() => new Set(savedMatches.value.entries.flatMap(entry => entry.kind === 'station' && entry.station?.provider === PLACE_NETWORK.provider && entry.station.network === PLACE_NETWORK.network ? [entry.station.id] : [])))
+
 // ---- the groups ----------------------------------------------------------------------------------------------------
 
 /** What is typed, for the words of the app */
@@ -356,11 +416,12 @@ const osmPlacesGroup = computed<PaletteGroup[]>(() => {
   // tie's). The large places the server moved to the front (`lead`) stay there (GH-4867): `Köln` is not below a village called `Cologne`.
   // The place mode of the questions keeps the server's order.
   const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: place.lead ? 1 : rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
+  const others = listed.filter(place => !isSavedTown(place))
   return [{
     id: 'places-osm',
     rank: rankOfPlaces(places.value, text.value),
     label: t('shell.placesGroup'),
-    items: listed.map(place => ({
+    items: others.map(place => ({
       id: `place-osm-${place.id}`,
       label: place.name,
       description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
@@ -616,7 +677,7 @@ const placesGroup = computed<PaletteGroup>(() => ({
     ? []
     : stations.value
         .map(placeOf)
-        .filter((place): place is Place => place !== null)
+        .filter((place): place is Place => place !== null && !savedStationIds.value.has(place.id))
         .map(place => ({
           id: `place-${place.id}`,
           label: place.name,
@@ -630,7 +691,7 @@ const placesGroup = computed<PaletteGroup>(() => ({
 const shown = computed<PaletteGroup[]>(() => {
   // the towns (OpenStreetMap's places) lead the stations, which are the backend's matches, as they are
   if (placeMode.value)
-    return [...osmPlacesGroup.value, placesGroup.value].filter(group => group.items.length)
+    return [...savedGroup.value, ...osmPlacesGroup.value, placesGroup.value].filter(group => group.items.length)
   const matched = filterGroups(pageGroups.value, query.value)
   // the cards of About and Support, found by their words, are with the pages of the project
   const cardHits = site && text.value ? site.findPages(text.value).filter(hit => hit.kind === 'about' || hit.kind === 'support') : []
@@ -648,7 +709,10 @@ const shown = computed<PaletteGroup[]>(() => {
       matched.push({ id: 'project', label: t('shell.project'), rank, items })
     }
   }
-  const found = [...placeGroup.value, ...osmPlacesGroup.value, ...stationGroups.value, ...matched, ...wordGroups.value]
+  // a town or a station that is listed as a saved place leads where its own result would, which is left out
+  const savedLinks = new Set(savedGroup.value.flatMap(group => group.items.flatMap(item => item.to ? [item.to] : [])))
+  const unsaved = [...osmPlacesGroup.value, ...stationGroups.value].map(group => ({ ...group, items: group.items.filter(item => !item.to || !savedLinks.has(item.to)) }))
+  const found = [...placeGroup.value, ...savedGroup.value, ...unsaved.filter(group => group.items.length), ...matched, ...wordGroups.value]
   // (the stations of the text are looked for after a pause: until then nothing has been asked for it, and what is listed of them is the text before's, which no offer may follow)
   const settled = !stationsPending.value && stationsSearchedFor.value === text.value && !site?.loading.value && !stationAnswer.value?.pending.length
   // the groups of the text before, greyed until its answer is there, are no answer to this text: they do not make four letters a word, nor do they rank the offer (GH-4821:
@@ -742,7 +806,9 @@ const status = computed(() => {
     const placesSaid = placesFailed.value && isPlaceQuery(text.value) ? ` ${t('shell.placesFailed')}` : ''
     if (stationsFailed.value)
       return `${t('ask.placeFailed')}${placesSaid}`
-    return query.value.trim().length < MIN_STATION_QUERY.value ? t('ask.placeHint') : `${t('shell.resultsCount', currentCount.value)}${placesSaid}`
+    // the saved places are results before a text that is long enough to search
+    const listed = currentGroups.value.flatMap(group => group.items).filter(item => !item.more).length
+    return query.value.trim().length < MIN_STATION_QUERY.value && !listed ? t('ask.placeHint') : `${t('shell.resultsCount', listed)}${placesSaid}`
   }
   // the search of every network for an id takes seconds: said while it runs, and again when it is done by the count of what it found
   if (idSearch.value?.status === 'running' && idSearch.value.id === typedId.value?.id)
@@ -903,11 +969,11 @@ function click(item: PaletteItem) {
         >
           <ToolTile v-if="item.tile" :tile="item.tile as Tile" :icon="item.icon ?? ''" size="2rem" />
           <span v-else class="grid size-8 shrink-0 place-items-center rounded-lg bg-elevated" aria-hidden="true">
-            <UIcon :name="item.icon ?? 'i-ph-arrow-right'" class="size-[1.125rem] text-toned" />
+            <UIcon :name="item.icon ?? 'i-ph-arrow-right'" class="size-[1.125rem]" :class="item.mark ? 'text-primary' : 'text-toned'" />
           </span>
           <span class="min-w-0 flex-1">
-            <span :lang="item.lang" class="block truncate font-semibold text-highlighted">{{ item.label }}</span>
-            <span v-if="item.description" :lang="item.lang" class="block truncate text-sm text-muted">{{ item.description }}</span>
+            <span :lang="item.lang" class="block font-semibold text-highlighted" :class="item.mark ? 'break-words' : 'truncate'"><span v-if="item.mark" class="sr-only">{{ item.mark }}, </span>{{ item.label }}</span>
+            <span v-if="item.description" :lang="item.lang" class="block text-sm text-muted" :class="item.mark ? 'break-words' : 'truncate'">{{ item.description }}</span>
           </span>
           <UIcon v-if="item.current" name="i-ph-check-bold" class="size-4 shrink-0 text-primary" />
           <UIcon v-else-if="item.external" name="i-ph-arrow-up-right" class="size-4 shrink-0 text-muted" />
@@ -918,6 +984,20 @@ function click(item: PaletteItem) {
     <p v-else class="flex-1 px-6 py-10 text-center text-muted">
       {{ emptyText }}
     </p>
+
+    <div v-if="placeMode && savedPlaces.length" class="border-t border-default px-2 py-1">
+      <UButton
+        type="button"
+        color="neutral"
+        variant="ghost"
+        size="md"
+        icon="i-ph-sliders-horizontal"
+        :label="t('savedPlaces.manage')"
+        class="min-h-11"
+        data-testid="palette-manage-saved"
+        @click="emit('manage')"
+      />
+    </div>
 
     <!-- the live region below says it as well -->
     <div v-if="placesDown" ref="placesNotice" class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-default px-4 py-2" data-testid="palette-places-failed">

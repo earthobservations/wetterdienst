@@ -178,12 +178,14 @@ test.describe('at 320 px', () => {
 })
 
 test.describe('in the other tools', () => {
-  test('Ask the weather: not offered for the app\'s start place, nor a dropdown of none; offered for the place that is chosen', async ({ page, baseURL }) => {
+  test('Ask the weather: not offered for the app\'s start place, nor a list of none; offered for the place that is chosen', async ({ page, baseURL }) => {
     await backend(page, baseURL!)
     await page.goto('/')
     await expect(page.getByTestId('place-button')).toContainText('Kiel-Holtenau')
     await expect(star(page)).toHaveCount(0)
-    await expect(page.getByTestId('saved-places-button')).toHaveCount(0)
+    await page.getByTestId('place-button').click()
+    await expect(page.getByTestId('palette-manage-saved')).toHaveCount(0)
+    await page.keyboard.press('Escape')
 
     // a place of a link is a place somebody chose
     await page.goto('/?place=00183')
@@ -194,7 +196,8 @@ test.describe('in the other tools', () => {
     await expect(line.getByTestId('save-place')).toBeVisible()
     await star(page).click()
     await expect(star(page)).toHaveText('Saved')
-    await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (1)')
+    await page.getByTestId('place-button').click()
+    await expect(page.getByRole('dialog').getByRole('option')).toHaveText([/Saved place, Arkona/])
     expect(await keptNames(page)).toEqual(['Arkona'])
   })
 
