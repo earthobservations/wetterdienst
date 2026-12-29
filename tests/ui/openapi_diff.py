@@ -39,15 +39,19 @@ Everything else is additive and passes: a new path, operation, optional paramete
 media type, a new alternative of what a request takes, and a looser bound or no pattern. The by-convention rule of the
 compatibility policy is that a tighter default or bound is a break, and this is what holds it.
 
-Two alternatives of a union that have one name (the component they refer to, else their title; of an array that of its
-items) are one schema, before and after, and are compared member by member (GH-4913). Where there is more than one
-object or array among them the finding names it (`<_ValuesWithSettingsDict>`), so that an accepted break of one does
-not accept the same of another.
+Two objects or arrays of a union that have one name (the component they refer to, else their title; of an array that
+of its items) are one schema, before and after, and are compared member by member (GH-4913). Two that swap their names
+are told as changed, though the union takes and gives what it did. Where there is more than one object or array among
+them the finding names it (`<_ValuesWithSettingsDict>`), so that an accepted break of one does not accept the same of
+another.
 
 An object keyed by any name (`additionalProperties` with a schema) that is an object of fixed members now is a
 finding, as a removed member is (GH-4916): a client that read or sent a key finds no place for it. So is, of an
 answer, a map whose values are untyped now, and, of either, a named member added beside the keys that is no value of
-the map. The reverse, fixed members that are a map now, is told by the members that are gone.
+the map (of the pattern its name matches, where the map has `patternProperties`; a default aside). The reverse, fixed
+members that are a map now, is told by the members that are gone. An object that said nothing of the values under its
+keys is no map: of a request it may not be closed (`additionalProperties: false`), and an answer of it that has fixed
+members now is none.
 
 A `format` is part of the type of a member (GH-4892): `date-time` makes a generated client read a string as a date, so
 one that is added, changed or taken away is a finding, of a request and of a response.
@@ -62,6 +66,7 @@ An approved break is an entry of `ACCEPTED_BREAKS`, with its reason, and is clea
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 #: the members of an answer whose enum is closed at 1.0.0 (GH-3134, decision of 2026-11-09): a new member of it in a
@@ -303,8 +308,12 @@ def _union(
     """
     found = []
     told: set[int] = set()
-    namesakes = _namesakes(old_alternatives, new_alternatives)
-    containers = sum(bool({"object", "array"} & _as_set(_type_of(old.resolve(a)) or "")) for a in old_alternatives)
+    namesakes = {
+        position: index
+        for position, index in _namesakes(old_alternatives, new_alternatives).items()
+        if _is_container(old.resolve(old_alternatives[position]))
+    }
+    containers = sum(_is_container(old.resolve(a)) for a in old_alternatives)
     for position, alternative in enumerate(old_alternatives):
         if position in namesakes:
             index = namesakes[position]
@@ -348,6 +357,11 @@ def _union(
             )
         ]
     return found
+
+
+def _is_container(node: dict[str, Any]) -> bool:
+    """Say whether a schema is of an object or an array, which have members to compare."""
+    return bool({"object", "array"} & _as_set(_type_of(node) or ""))
 
 
 def _name(node: dict[str, Any]) -> str | None:
@@ -504,12 +518,19 @@ def _map(
     asked: bool,
     seen: frozenset[tuple[str, str]],
 ) -> list[str]:
-    """Compare what stands under any key of an object that is a map: one with a schema for `additionalProperties`.
+    """Compare what stands under any key of an object, of a map: one with a schema for `additionalProperties`.
 
     `true`, `{}` and no `additionalProperties` at all say nothing of a value, so such an object is no map (GH-4916).
     """
     values, new_values = old_node.get("additionalProperties"), new_node.get("additionalProperties")
+    new_type = _type_of(new_node)
+    # an answer that is no object any more (`object | null` that is `null`) has no keys to speak of
+    if new_type is not None and "object" not in _as_set(new_type):
+        return []
     if not isinstance(values, dict) or not values:
+        # a request that took any key and takes none now
+        if asked and values is not False and new_values is False:
+            return [f"{where}: is no longer an object of any key"]
         return []
     old_properties, new_properties = old_node.get("properties", {}), new_node.get("properties", {})
     found = []
@@ -520,8 +541,15 @@ def _map(
     elif not asked:
         found.append(f"{where}: the values under its keys are no longer typed")
     # a key that has a member of its own now: whoever reads or sends the map meets it as one of the values
+    patterns = old_node.get("patternProperties", {})
     for name in sorted(new_properties.keys() - old_properties.keys()):
-        if _schema(old, new, where, values, new_properties[name], asked=asked, seen=seen):
+        value = next((schema for pattern, schema in patterns.items() if re.search(pattern, name)), values)
+        # the default of a member says what stands for it where it is left out, not what a value of it may be
+        value, member = (
+            {key: of for key, of in node.items() if key != "default"}
+            for node in (old.resolve(value), new.resolve(new_properties[name]))
+        )
+        if _schema(old, new, where, value, member, asked=asked, seen=seen):
             found.append(f"{where}: member {name} is no value of the map it was added to")
     return found
 

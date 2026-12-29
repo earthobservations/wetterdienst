@@ -1093,3 +1093,88 @@ def test_a_change_inside_an_array_alternative_is_told_by_the_name_of_its_items()
     assert [f for f in breaking_changes(baseline, current) if f.startswith(_ANSWER)] == [
         f"{_ANSWER}<Features[]>[].features[]: type changed from string to integer"
     ]
+
+
+_STRINGS = {"type": "object", "additionalProperties": {"type": "string"}}
+#: the wide rows of `values`: a map of numbers, with members and keys of a pattern that are strings
+_WIDE = {
+    "type": "object",
+    "properties": {"station_id": {"type": "string"}},
+    "patternProperties": {"_quality_flags$": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+    "additionalProperties": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+}
+
+
+def _with_member(schema: dict[str, Any], name: str, member: dict[str, Any]) -> dict[str, Any]:
+    return {**schema, "properties": {**schema.get("properties", {}), name: member}}
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(_STRINGS, _with_member(_STRINGS, "unit", {"type": "string", "default": "C"}), id="default"),
+        pytest.param(
+            {"type": "object", "additionalProperties": {"type": "string", "default": "C"}},
+            _with_member(
+                {"type": "object", "additionalProperties": {"type": "string", "default": "C"}},
+                "unit",
+                {"type": "string"},
+            ),
+            id="default-of-the-values",
+        ),
+        pytest.param(
+            _WIDE,
+            _with_member(_WIDE, "x_quality_flags", {"anyOf": [{"type": "string"}, {"type": "null"}]}),
+            id="a-key-of-the-pattern-is-named",
+        ),
+    ],
+)
+def test_a_member_beside_the_keys_that_is_a_value_of_its_key_passes(
+    before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    """The member is held to what its key held before, the pattern it matches or the map, a default aside."""
+    assert _map_change(before, after) == ([], [])
+
+
+def test_a_descriptive_column_added_to_the_wide_rows_is_a_finding() -> None:
+    """Every key of a wide row that is no member was a number, so a typed reader of the columns meets a string."""
+    answer, asked = _map_change(_WIDE, _with_member(_WIDE, "station_name", {"type": "string"}))
+
+    assert answer == [f"{_ANSWER}: member station_name is no value of the map it was added to"]
+    assert asked == [f"{_ASKED}: member station_name is no value of the map it was added to"]
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        pytest.param({"type": "object", "additionalProperties": True}, id="true"),
+        pytest.param({"type": "object", "additionalProperties": {}}, id="empty"),
+        pytest.param({"type": "object"}, id="absent"),
+    ],
+)
+def test_an_open_object_that_is_closed_is_a_finding_of_a_request(before: dict[str, Any]) -> None:
+    """A caller that sent a key of its own is refused; an answer that has no other keys is none."""
+    answer, asked = _map_change(before, {"type": "object", "additionalProperties": False})
+
+    assert answer == []
+    assert asked == [f"{_ASKED}: is no longer an object of any key"]
+
+
+def test_a_map_that_is_null_now_has_no_keys_to_speak_of() -> None:
+    """An answer that became less is no break, as for an object of fixed members."""
+    answer, _ = _map_change({**_STRINGS, "type": ["object", "null"]}, {"type": "null"})
+
+    assert answer == []
+
+
+def test_a_closed_enum_beside_objects_in_a_union_is_still_told_as_grown() -> None:
+    """Only objects and arrays are paired by name: a named enum is told by its member, whose name closes it."""
+    baseline = _union_document()
+    baseline["components"]["schemas"]["Aggregation"] = {"type": "string", "enum": ["a", "b"]}
+    union = {"anyOf": [_ref("Aggregation"), _ref("Dict"), _ref("Features")]}
+    _at(baseline, *_THINGS)["properties"]["aggregation"] = union
+    _at(baseline, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Things")
+
+    assert breaking_changes(baseline, _grown(baseline, "components", "schemas", "Aggregation")) == [
+        f'{_ANSWER}.aggregation: the closed enum gained the members "c"'
+    ]
