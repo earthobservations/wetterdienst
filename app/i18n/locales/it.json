@@ -55,8 +55,6 @@
     "kindObservationsDesc": "Temperatura, precipitazioni, vento, umidità, pressione, insolazione, neve e altro: dai valori a dieci minuti alle medie annuali, archivi storici inclusi.",
     "kindForecastsTitle": "Previsioni",
     "kindForecastsDesc": "Previsioni per stazione dai modelli MOSMIX e DMO del DWD, da ore a giorni in anticipo.",
-    "kindHydrologyTitle": "Livelli idrici",
-    "kindHydrologyDesc": "Livelli e portate dei fiumi dall'amministrazione tedesca delle vie navigabili, dall'Environment Agency inglese e da Hub'Eau in Francia.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Compositi radar e scansioni di singoli siti del DWD, per seguire le precipitazioni.",
     "kindAlertsTitle": "Allerte meteo",
@@ -470,7 +468,6 @@
     "reset": "Ripristina i valori predefiniti",
     "savedHint": "Le modifiche vengono salvate automaticamente.",
     "unitsWeather": "Meteo",
-    "unitsOther": "Idrologia e altro",
     "unitPrecipitationIntensity": "Intensità delle precipitazioni",
     "unitAngle": "Angolo / direzione",
     "unitFraction": "Frazione / copertura",
@@ -484,15 +481,10 @@
     "unitTime": "Tempo",
     "unitDuration": "Durata",
     "unitDegreeDay": "Gradi giorno",
-    "unitConcentration": "Concentrazione",
-    "unitConductivity": "Conducibilità",
-    "unitVolumePerTime": "Portata",
-    "unitVolume": "Volume",
     "unitDegreeHour": "Gradi ora",
     "unitDimensionless": "Adimensionale / indice",
     "unitMassPerVolume": "Massa per volume",
     "unitSignificantWeather": "Tempo significativo",
-    "unitTurbidity": "Torbidità",
     "unitWindScale": "Scala del vento",
     "bar": {
       "title": "Ordina gli strumenti",
@@ -557,14 +549,6 @@
     "second": "Secondi (s)",
     "minute": "Minuti (min)",
     "hour": "Ore (h)",
-    "milligram_per_liter": "Milligrammi per litro (mg/l)",
-    "gram_per_liter": "Grammi per litro (g/l)",
-    "microsiemens_per_centimeter": "Microsiemens per centimetro (µS/cm)",
-    "microsiemens_per_meter": "Microsiemens per metro (µS/m)",
-    "siemens_per_centimeter": "Siemens per centimetro (S/cm)",
-    "siemens_per_meter": "Siemens per metro (S/m)",
-    "liter_per_second": "Litri al secondo (l/s)",
-    "cubic_meter_per_second": "Metri cubi al secondo (m³/s)",
     "degree_celsius_day": "Grado-giorno Celsius (°Cd)",
     "degree_kelvin_day": "Grado-giorno Kelvin (Kd)",
     "degree_fahrenheit_day": "Grado-giorno Fahrenheit (°Fd)"
@@ -705,7 +689,6 @@
       "roadStations": "Stazioni meteorologiche stradali",
       "fromMeasurementToValue": "Dalla misura al valore",
       "normals": "Normali climatiche",
-      "waterLevel": "Livello idrometrico e portata",
       "time": "Ora e giorno",
       "observationForecastDerived": "Osservazione, previsione e dati derivati",
       "dataQuality": "Qualità dei dati"
@@ -990,6 +973,10 @@
     "stationNotFound": "Stazione non trovata",
     "openFull": "Apri la previsione completa",
     "poweredBy": "Basato su Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} non è più disponibile: Wetterdienst legge dati meteorologici e climatici. Per i dati fluviali usa RivRetrieve.",
+    "link": "Dati fluviali"
   },
   "notFound": {
     "title": "Pagina non trovata",

@@ -661,7 +661,7 @@ function startDateRange() {
     defaultWindow.value = null
   }
   else if (dateRangeRequired.value) {
-    // a range is asked for, and no station says where its record begins: `wsv` (GH-4868)
+    // a range is asked for, and no station says where its record begins (GH-4868)
     startLastDays()
     defaultWindow.value = null
   }

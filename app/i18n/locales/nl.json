@@ -55,8 +55,6 @@
     "kindObservationsDesc": "Temperatuur, neerslag, wind, vochtigheid, druk, zonneschijn, sneeuw en meer – van tienminutenwaarden tot jaargemiddelden, historische archieven inbegrepen.",
     "kindForecastsTitle": "Verwachtingen",
     "kindForecastsDesc": "Stationsverwachtingen uit de DWD-modellen MOSMIX en DMO, uren tot dagen vooruit.",
-    "kindHydrologyTitle": "Waterstanden",
-    "kindHydrologyDesc": "Waterstanden en afvoer van de Duitse vaarwegbeheerder, de Engelse Environment Agency en het Franse Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarcomposieten en losse locatiescans van de DWD, voor neerslag in beweging.",
     "kindAlertsTitle": "Weerwaarschuwingen",
@@ -470,7 +468,6 @@
     "reset": "Standaardwaarden herstellen",
     "savedHint": "Wijzigingen worden automatisch opgeslagen.",
     "unitsWeather": "Weer",
-    "unitsOther": "Hydrologie en overig",
     "unitPrecipitationIntensity": "Neerslagintensiteit",
     "unitAngle": "Hoek / richting",
     "unitFraction": "Fractie / bedekking",
@@ -484,15 +481,10 @@
     "unitTime": "Tijd",
     "unitDuration": "Duur",
     "unitDegreeDay": "Graaddagen",
-    "unitConcentration": "Concentratie",
-    "unitConductivity": "Geleidbaarheid",
-    "unitVolumePerTime": "Debiet",
-    "unitVolume": "Volume",
     "unitDegreeHour": "Graaduren",
     "unitDimensionless": "Dimensieloos / index",
     "unitMassPerVolume": "Massa per volume",
     "unitSignificantWeather": "Significant weer",
-    "unitTurbidity": "Troebelheid",
     "unitWindScale": "Windschaal",
     "bar": {
       "title": "Hulpmiddelen ordenen",
@@ -557,14 +549,6 @@
     "second": "Seconden (s)",
     "minute": "Minuten (min)",
     "hour": "Uren (u)",
-    "milligram_per_liter": "Milligram per liter (mg/l)",
-    "gram_per_liter": "Gram per liter (g/l)",
-    "microsiemens_per_centimeter": "Microsiemens per centimeter (µS/cm)",
-    "microsiemens_per_meter": "Microsiemens per meter (µS/m)",
-    "siemens_per_centimeter": "Siemens per centimeter (S/cm)",
-    "siemens_per_meter": "Siemens per meter (S/m)",
-    "liter_per_second": "Liter per seconde (l/s)",
-    "cubic_meter_per_second": "Kubieke meter per seconde (m³/s)",
     "degree_celsius_day": "Graaddag Celsius (°Cd)",
     "degree_kelvin_day": "Graaddag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graaddag Fahrenheit (°Fd)"
@@ -705,7 +689,6 @@
       "roadStations": "Wegweerstations",
       "fromMeasurementToValue": "Van meting tot waarde",
       "normals": "Klimaatnormalen",
-      "waterLevel": "Waterstand en afvoer",
       "time": "Tijd",
       "observationForecastDerived": "Waarneming, verwachting en afgeleide gegevens",
       "dataQuality": "Gegevenskwaliteit"
@@ -990,6 +973,10 @@
     "stationNotFound": "Station niet gevonden",
     "openFull": "Volledige verwachting openen",
     "poweredBy": "Mogelijk gemaakt door Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} wordt niet meer aangeboden: Wetterdienst leest weer- en klimaatgegevens. Gebruik RivRetrieve voor riviergegevens.",
+    "link": "Riviergegevens"
   },
   "notFound": {
     "title": "Pagina niet gevonden",

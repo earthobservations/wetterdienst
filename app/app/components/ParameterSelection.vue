@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isRemovedNetwork } from '#shared/utils/removed-networks'
+import RemovedNetworkNotice from '~/components/RemovedNetworkNotice.vue'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
@@ -37,6 +39,9 @@ const network = ref<string | undefined>(undefined)
 const resolution = ref<string | undefined>(undefined)
 const dataset = ref<string | undefined>(undefined)
 const parameters = ref<string[]>([])
+
+/** The removed provider or network the link named (GH-5282) */
+const removedAsked = ref<string | undefined>(undefined)
 
 // Track if we're in initialization phase to skip reset watchers
 const isInitializing = ref(true)
@@ -332,6 +337,11 @@ async function initializeFromProps(resume = false) {
     initial.parameters = []
   }
 
+  // what the link names may have been removed since it was made: told, where the backend no longer lists it
+  const listed = coverage.value?.[initial.provider ?? '']
+  if (!coverageFailed.value && isRemovedNetwork(initial.provider, initial.network) && !(initial.network ? listed?.[initial.network] : listed))
+    removedAsked.value = initial.network ? `${initial.provider}/${initial.network}` : initial.provider
+
   // Step 1: Validate provider
   if (initial.provider && providers.value.includes(initial.provider)) {
     provider.value = initial.provider
@@ -429,6 +439,12 @@ function initializeWhenCoverageSettled() {
 }
 onMounted(initializeWhenCoverageSettled)
 watch(coverageSettled, initializeWhenCoverageSettled)
+
+// the notice of a removed network goes once the reader chooses another
+watch(provider, () => {
+  if (!isInitializing.value)
+    removedAsked.value = undefined
+})
 
 // watch to reset provider and network
 watch(provider, () => {
@@ -597,6 +613,7 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
         :title="t('parameterSelection.networkRestrictionUnavailable', { network: restrictNetwork })"
         icon="i-ph-warning-circle"
       />
+      <RemovedNetworkNotice v-if="removedAsked" :name="removedAsked" />
       <UFormField :label="t('parameterSelection.providerLabel')">
         <USelect v-model="provider" :items="providerItems" :placeholder="t('parameterSelection.selectProvider')" :disabled="!!restrictProvider || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'provider' }" />
       </UFormField>

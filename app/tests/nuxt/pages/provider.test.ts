@@ -44,6 +44,15 @@ describe('provider Page', () => {
     expect(link.text()).toBe('This provider in the documentation')
   })
 
+  // GH-5282
+  it('says of a removed provider that it is no longer offered, and where river data is', async () => {
+    const wrapper = await mountProvider('wsv')
+
+    const notice = wrapper.find('[data-testid="removed-network"]')
+    expect(notice.text()).toContain('wsv is no longer offered')
+    expect(hrefs(wrapper)).toContain('/docs/data/overview#river-data')
+  })
+
   // GH-4668: the page is drawn on the server, so what a crawler reads is in it: the coverage of every network that is a time series is asked for with the page,
   // by one request each, and the radar, the alerts and the thunderstorm cells, which have no resolutions, ask for none
   it('asks for the providers, and for the coverage of each network that is a time series, once', async () => {
@@ -400,10 +409,11 @@ describe('provider Page', () => {
     expect(wrapper.find('[data-testid="provider-tools"]').exists()).toBe(false)
   })
 
-  it('names several measurement networks by what they hold', async () => {
+  // IMGW as a backend before 0.212.0 lists it: a network with no words for what it holds is named by its code
+  it('names several measurement networks by what they hold, or by their code', async () => {
     served = () => networksAnswer({ imgw: { hydrology: {}, meteorology: {} } })
     const wrapper = await mountProvider('imgw')
 
-    expect(wrapper.find('[data-testid="provider-tools"]').findAll('a').map(a => a.text())).toEqual(['Water levels', 'Weather'])
+    expect(wrapper.find('[data-testid="provider-tools"]').findAll('a').map(a => a.text())).toEqual(['hydrology', 'Weather'])
   })
 })

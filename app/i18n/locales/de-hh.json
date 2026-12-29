@@ -55,8 +55,6 @@
     "kindObservationsDesc": "Temperatur, Nedderslag, Wind, Füchtigkeit, Druck, Sünnschien, Snee un mehr – vun Tien-Minuten-Weerten bet to Jöhrsmiddeln, mit oole Archiven.",
     "kindForecastsTitle": "Utsichten",
     "kindForecastsDesc": "Stationsutsichten ut de DWD-Modelle MOSMIX un DMO, Stünnen bet Daag vörut.",
-    "kindHydrologyTitle": "Waterstänn",
-    "kindHydrologyDesc": "Waterstänn un Afloop vun de Waterstraten- un Schippfohrtsverwaltung, vun de Environment Agency ut England un vun dat franzöösche Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarkomposite un Enkelstandort-Scans vun'n DWD, för den Nedderslag op sien Gang.",
     "kindAlertsTitle": "Wedderwarnungen",
@@ -470,7 +468,6 @@
     "reset": "Op Standard trüchsetten",
     "savedHint": "Ännern warrt vun sülvst spiekert.",
     "unitsWeather": "Wedder",
-    "unitsOther": "Hydrologie & Tüdelkraam",
     "unitPrecipitationIntensity": "Nedderslagsintensität",
     "unitAngle": "Winkel / Richten",
     "unitFraction": "Deel / Bedeckung",
@@ -484,15 +481,10 @@
     "unitTime": "Tiet",
     "unitDuration": "Duur",
     "unitDegreeDay": "Graaddaag",
-    "unitConcentration": "Konzentratschoon",
-    "unitConductivity": "Leetfähigkeit",
-    "unitVolumePerTime": "Dörchfloot",
-    "unitVolume": "Volumen",
     "unitDegreeHour": "Graadstünn",
     "unitDimensionless": "Dimensionslos / Index",
     "unitMassPerVolume": "Masse je Volumen",
     "unitSignificantWeather": "Signifikantes Wedder",
-    "unitTurbidity": "Trübung",
     "unitWindScale": "Windskala",
     "bar": {
       "title": "Warktüüch ordnen",
@@ -557,14 +549,6 @@
     "second": "Sekunnen (s)",
     "minute": "Minuten (min)",
     "hour": "Stünnen (h)",
-    "milligram_per_liter": "Milligramm je Liter (mg/l)",
-    "gram_per_liter": "Gramm je Liter (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens je Zentimeter (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens je Meter (µS/m)",
-    "siemens_per_centimeter": "Siemens je Zentimeter (S/cm)",
-    "siemens_per_meter": "Siemens je Meter (S/m)",
-    "liter_per_second": "Liter je Sekunn (l/s)",
-    "cubic_meter_per_second": "Kubikmeter je Sekunn (m³/s)",
     "degree_celsius_day": "Graaddaag Celsius (°Cd)",
     "degree_kelvin_day": "Graaddaag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graaddaag Fahrenheit (°Fd)"
@@ -705,7 +689,6 @@
       "roadStations": "Weerstationen an de Straat",
       "fromMeasurementToValue": "Vun't Meten to'n Weert",
       "normals": "Klimanormaalweerten",
-      "waterLevel": "Waterstand un Afloop",
       "time": "Tiet",
       "observationForecastDerived": "Beobachten, Utsicht un afleedte Daten",
       "dataQuality": "Qualiteet vun de Daten"
@@ -990,6 +973,10 @@
     "stationNotFound": "Station nich funnen",
     "openFull": "Hele Utsicht apenmaken",
     "poweredBy": "Bereitstellt vun Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} gifft dat nich mehr: Wetterdienst leest Wetter- un Klimadaten. För Stroomdaten gifft dat RivRetrieve.",
+    "link": "Stroomdaten"
   },
   "notFound": {
     "title": "Siet nich funnen",

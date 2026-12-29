@@ -55,8 +55,6 @@
     "kindObservationsDesc": "Temperatur, Nidderschlag, Wand, Fiichtegkeet, Drock, Sonneschäin, Schnéi a méi – vun Zéng-Minutte-Wäerter bis zu Joresmëttelwäerter, mat historeschen Archiven.",
     "kindForecastsTitle": "Prognosen",
     "kindForecastsDesc": "Statiounsprognosen aus den DWD-Modeller MOSMIX an DMO, Stonne bis Deeg am Viraus.",
-    "kindHydrologyTitle": "Waasserstänn",
-    "kindHydrologyDesc": "Waasserstänn an Offlëss vun der däitscher Waasserstroossverwaltung, vun der englescher Environment Agency a vum franséischen Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarkompositen an eenzel Statiounsscans vum DWD, fir den Nidderschlag am Verlaf.",
     "kindAlertsTitle": "Wiederwarnungen",
@@ -470,7 +468,6 @@
     "reset": "Op Standard zerécksetzen",
     "savedHint": "Ännerunge ginn automatesch gespäichert.",
     "unitsWeather": "Wieder",
-    "unitsOther": "Hydrologie an aner",
     "unitPrecipitationIntensity": "Néierschlagsintensitéit",
     "unitAngle": "Wénkel / Richtung",
     "unitFraction": "Undeel / Ofdeckung",
@@ -484,15 +481,10 @@
     "unitTime": "Zäit",
     "unitDuration": "Dauer",
     "unitDegreeDay": "Graddeeg",
-    "unitConcentration": "Konzentratioun",
-    "unitConductivity": "Leetfäegkeet",
-    "unitVolumePerTime": "Duerchfloss",
-    "unitVolume": "Volumen",
     "unitDegreeHour": "Gradstonnen",
     "unitDimensionless": "Dimensiounslos / Index",
     "unitMassPerVolume": "Mass pro Volumen",
     "unitSignificantWeather": "Signifikant Wieder",
-    "unitTurbidity": "Tribheet",
     "unitWindScale": "Wandskala",
     "bar": {
       "title": "Instrumenter uerdnen",
@@ -557,14 +549,6 @@
     "second": "Sekonnen (s)",
     "minute": "Minutten (min)",
     "hour": "Stonnen (h)",
-    "milligram_per_liter": "Milligramm pro Liter (mg/l)",
-    "gram_per_liter": "Gramm pro Liter (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens pro Zentimeter (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens pro Meter (µS/m)",
-    "siemens_per_centimeter": "Siemens pro Zentimeter (S/cm)",
-    "siemens_per_meter": "Siemens pro Meter (S/m)",
-    "liter_per_second": "Liter pro Sekonn (l/s)",
-    "cubic_meter_per_second": "Kubikmeter pro Sekonn (m³/s)",
     "degree_celsius_day": "Graddag Celsius (°Cd)",
     "degree_kelvin_day": "Graddag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graddag Fahrenheit (°Fd)"
@@ -705,7 +689,6 @@
       "roadStations": "Stroossewiederstatiounen",
       "fromMeasurementToValue": "Vun der Miessung zum Wäert",
       "normals": "Klimanormalwäerter",
-      "waterLevel": "Waasserstand an Ofloss",
       "time": "Zäit",
       "observationForecastDerived": "Observatioun, Prognos an ofgeleet Daten",
       "dataQuality": "Qualitéit vun den Daten"
@@ -990,6 +973,10 @@
     "stationNotFound": "Statioun net fonnt",
     "openFull": "Voll Prognos opmaachen",
     "poweredBy": "Ënnerstëtzt vu Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} gëtt et net méi: Wetterdienst liest Wieder- a Klimadaten. Fir Flossdaten benotz RivRetrieve.",
+    "link": "Flossdaten"
   },
   "notFound": {
     "title": "Säit net fonnt",

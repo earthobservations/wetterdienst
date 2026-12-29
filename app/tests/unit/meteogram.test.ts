@@ -331,7 +331,7 @@ describe('the request of a meteogram', () => {
     const targets = JSON.parse(query.unit_targets!)
     expect(targets).toMatchObject({ temperature: 'degree_fahrenheit', speed: 'beaufort', pressure: 'kilopascal', fraction: 'one_eighth', precipitation: 'millimeter', angle: 'degree' })
     // the default of a type the settings name none for, and of every other type the settings page lists
-    expect(Object.keys(targets)).toContain('conductivity')
+    expect(Object.keys(targets)).toContain('length_long')
   })
 
   it('asks for the values unconverted where the settings say so, and takes the unit the answer then says', () => {
@@ -347,8 +347,8 @@ describe('the request of a meteogram', () => {
     expect(key({ fraction: 'decimal' })).not.toBe(key({}))
     expect(key({ angle: 'radian' })).not.toBe(key({}))
     expect(key({}, false)).not.toBe(key({}))
-    // a conductivity and a length are not drawn by it
-    expect(key({ conductivity: 'siemens_per_meter', length_long: 'mile' })).toBe(key({}))
+    // a long length is not drawn by it
+    expect(key({ length_long: 'mile' })).toBe(key({}))
     // where nothing is converted no unit changes what is shown
     expect(key({ temperature: 'degree_fahrenheit' }, false)).toBe(key({}, false))
     // a view that draws a few of the quantities is fetched again for those only

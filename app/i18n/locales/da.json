@@ -55,8 +55,6 @@
     "kindObservationsDesc": "Temperatur, nedbør, vind, fugtighed, tryk, solskin, sne og mere – fra ti-minutters aflæsninger til årsmiddelværdier, historiske arkiver inklusive.",
     "kindForecastsTitle": "Prognoser",
     "kindForecastsDesc": "Stationsprognoser fra DWD-modellerne MOSMIX og DMO, timer til dage frem.",
-    "kindHydrologyTitle": "Vandstande",
-    "kindHydrologyDesc": "Vandstande og vandføring fra den tyske vandvejsforvaltning, Englands Environment Agency og Frankrigs Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "DWD-radarkompositter og enkeltstationsscanninger, til nedbør undervejs.",
     "kindAlertsTitle": "Vejrvarsler",
@@ -470,7 +468,6 @@
     "reset": "Nulstil til standard",
     "savedHint": "Ændringer gemmes automatisk.",
     "unitsWeather": "Vejr",
-    "unitsOther": "Hydrologi og andet",
     "unitPrecipitationIntensity": "Nedbørsintensitet",
     "unitAngle": "Vinkel / retning",
     "unitFraction": "Andel / dækning",
@@ -484,15 +481,10 @@
     "unitTime": "Tid",
     "unitDuration": "Varighed",
     "unitDegreeDay": "Graddage",
-    "unitConcentration": "Koncentration",
-    "unitConductivity": "Ledningsevne",
-    "unitVolumePerTime": "Vandføring",
-    "unitVolume": "Volumen",
     "unitDegreeHour": "Gradtimer",
     "unitDimensionless": "Dimensionsløs / indeks",
     "unitMassPerVolume": "Masse pr. volumen",
     "unitSignificantWeather": "Signifikant vejr",
-    "unitTurbidity": "Turbiditet",
     "unitWindScale": "Vindskala",
     "bar": {
       "title": "Sortér værktøjer",
@@ -557,14 +549,6 @@
     "second": "Sekunder (s)",
     "minute": "Minutter (min)",
     "hour": "Timer (t)",
-    "milligram_per_liter": "Milligram pr. liter (mg/l)",
-    "gram_per_liter": "Gram pr. liter (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens pr. centimeter (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens pr. meter (µS/m)",
-    "siemens_per_centimeter": "Siemens pr. centimeter (S/cm)",
-    "siemens_per_meter": "Siemens pr. meter (S/m)",
-    "liter_per_second": "Liter i sekundet (l/s)",
-    "cubic_meter_per_second": "Kubikmeter i sekundet (m³/s)",
     "degree_celsius_day": "Graddag Celsius (°Cd)",
     "degree_kelvin_day": "Graddag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graddag Fahrenheit (°Fd)"
@@ -705,7 +689,6 @@
       "roadStations": "Vejrstationer ved vejene",
       "fromMeasurementToValue": "Fra måling til værdi",
       "normals": "Klimanormaler",
-      "waterLevel": "Vandstand og vandføring",
       "time": "Tid",
       "observationForecastDerived": "Observation, prognose og afledte data",
       "dataQuality": "Datakvalitet"
@@ -990,6 +973,10 @@
     "stationNotFound": "Station ikke fundet",
     "openFull": "Åbn fuld udsigt",
     "poweredBy": "Drevet af Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} tilbydes ikke længere: Wetterdienst læser vejr- og klimadata. Brug RivRetrieve til data om floder.",
+    "link": "Floddata"
   },
   "notFound": {
     "title": "Siden blev ikke fundet",

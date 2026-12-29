@@ -19,58 +19,44 @@ export interface UnitTargetType {
   units: readonly string[]
   default: string
   /** Which block of the settings page the type is in. */
-  group: 'weather' | 'other'
 }
 
 export const UNIT_TARGET_TYPES: readonly UnitTargetType[] = [
-  { type: 'temperature', label: 'settings.unitTemperature', units: ['degree_celsius', 'degree_kelvin', 'degree_fahrenheit'], default: 'degree_celsius', group: 'weather' },
-  { type: 'precipitation', label: 'settings.unitPrecipitation', units: ['millimeter', 'liter_per_square_meter'], default: 'millimeter', group: 'weather' },
+  { type: 'temperature', label: 'settings.unitTemperature', units: ['degree_celsius', 'degree_kelvin', 'degree_fahrenheit'], default: 'degree_celsius' },
+  { type: 'precipitation', label: 'settings.unitPrecipitation', units: ['millimeter', 'liter_per_square_meter'], default: 'millimeter' },
   {
     type: 'precipitation_intensity',
     label: 'settings.unitPrecipitationIntensity',
     units: ['millimeter_per_hour', 'liter_per_square_meter_per_hour'],
     default: 'millimeter_per_hour',
-    group: 'weather',
   },
-  { type: 'pressure', label: 'settings.unitPressure', units: ['pascal', 'hectopascal', 'kilopascal'], default: 'hectopascal', group: 'weather' },
-  { type: 'speed', label: 'settings.unitSpeed', units: ['meter_per_second', 'kilometer_per_hour', 'knots', 'beaufort'], default: 'meter_per_second', group: 'weather' },
-  { type: 'angle', label: 'settings.unitAngle', units: ['degree', 'radian', 'gradian'], default: 'degree', group: 'weather' },
-  { type: 'fraction', label: 'settings.unitFraction', units: ['decimal', 'percent', 'one_eighth'], default: 'percent', group: 'weather' },
-  { type: 'length_short', label: 'settings.unitLengthShort', units: LENGTH, default: 'centimeter', group: 'weather' },
-  { type: 'length_medium', label: 'settings.unitLengthMedium', units: LENGTH, default: 'meter', group: 'weather' },
-  { type: 'length_long', label: 'settings.unitLengthLong', units: LENGTH, default: 'kilometer', group: 'weather' },
+  { type: 'pressure', label: 'settings.unitPressure', units: ['pascal', 'hectopascal', 'kilopascal'], default: 'hectopascal' },
+  { type: 'speed', label: 'settings.unitSpeed', units: ['meter_per_second', 'kilometer_per_hour', 'knots', 'beaufort'], default: 'meter_per_second' },
+  { type: 'angle', label: 'settings.unitAngle', units: ['degree', 'radian', 'gradian'], default: 'degree' },
+  { type: 'fraction', label: 'settings.unitFraction', units: ['decimal', 'percent', 'one_eighth'], default: 'percent' },
+  { type: 'length_short', label: 'settings.unitLengthShort', units: LENGTH, default: 'centimeter' },
+  { type: 'length_medium', label: 'settings.unitLengthMedium', units: LENGTH, default: 'meter' },
+  { type: 'length_long', label: 'settings.unitLengthLong', units: LENGTH, default: 'kilometer' },
   {
     type: 'energy_per_area',
     label: 'settings.unitEnergyPerArea',
     units: ['joule_per_square_centimeter', 'joule_per_square_meter', 'kilojoule_per_square_meter', 'megajoule_per_square_meter'],
     default: 'megajoule_per_square_meter',
-    group: 'weather',
   },
   {
     type: 'power_per_area',
     label: 'settings.unitPowerPerArea',
     units: ['watt_per_square_centimeter', 'watt_per_square_meter', 'kilowatt_per_square_meter'],
     default: 'watt_per_square_meter',
-    group: 'weather',
   },
-  { type: 'time', label: 'settings.unitTime', units: ['second', 'minute', 'hour'], default: 'second', group: 'weather' },
-  { type: 'duration', label: 'settings.unitDuration', units: ['second', 'minute', 'hour'], default: 'hour', group: 'weather' },
+  { type: 'time', label: 'settings.unitTime', units: ['second', 'minute', 'hour'], default: 'second' },
+  { type: 'duration', label: 'settings.unitDuration', units: ['second', 'minute', 'hour'], default: 'hour' },
   {
     type: 'degree_day',
     label: 'settings.unitDegreeDay',
     units: ['degree_celsius_day', 'degree_kelvin_day', 'degree_fahrenheit_day'],
     default: 'degree_celsius_day',
-    group: 'weather',
   },
-  { type: 'concentration', label: 'settings.unitConcentration', units: ['milligram_per_liter', 'gram_per_liter'], default: 'milligram_per_liter', group: 'other' },
-  {
-    type: 'conductivity',
-    label: 'settings.unitConductivity',
-    units: ['microsiemens_per_centimeter', 'microsiemens_per_meter', 'siemens_per_centimeter', 'siemens_per_meter'],
-    default: 'microsiemens_per_centimeter',
-    group: 'other',
-  },
-  { type: 'volume_per_time', label: 'settings.unitVolumePerTime', units: ['liter_per_second', 'cubic_meter_per_second'], default: 'cubic_meter_per_second', group: 'other' },
 ]
 
 /**

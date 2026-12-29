@@ -123,6 +123,26 @@ describe('parameterSelection Component', () => {
     expect(emitted).toBeDefined()
   })
 
+  // GH-5282
+  it.each([['wsv', 'pegel', 'wsv/pegel'], ['imgw', 'hydrology', 'imgw/hydrology'], ['ea', undefined, 'ea']])('says that a link names a removed network (%s/%s)', async (provider, network, named) => {
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} }, imgw: { meteorology: {} } }))
+
+    const wrapper = await mountReady({ modelValue: { provider, network } })
+
+    const notice = wrapper.find('[data-testid="removed-network"]')
+    expect(notice.text()).toContain(`${named} is no longer offered`)
+    expect(notice.find('a').attributes('href')).toBe('/docs/data/overview#river-data')
+  })
+
+  it('says nothing of a removed network where an older backend still lists it, or for a name that never was', async () => {
+    registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage())
+    registerEndpoint('/api/providers', () => networksAnswer({ wsv: { pegel: {} } }))
+    const listed = await mountReady({ modelValue: { provider: 'wsv', network: 'pegel' } })
+    expect(listed.find('[data-testid="removed-network"]').exists()).toBe(false)
+    const unknown = await mountReady({ modelValue: { provider: 'nowhere' } })
+    expect(unknown.find('[data-testid="removed-network"]').exists()).toBe(false)
+  })
+
   it('clears dependent fields when parent field changes', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(
       new Response(JSON.stringify({ dwd: ['observation'], noaa: ['ghcn'] }), { status: 200 }),

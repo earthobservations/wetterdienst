@@ -55,8 +55,6 @@
     "kindObservationsDesc": "Teplota, srážky, vítr, vlhkost, tlak, sluneční svit, sníh a další – od desetiminutových hodnot po roční průměry, včetně historických archivů.",
     "kindForecastsTitle": "Předpovědi",
     "kindForecastsDesc": "Staniční předpovědi z modelů DWD MOSMIX a DMO, na hodiny až dny dopředu.",
-    "kindHydrologyTitle": "Vodní stavy",
-    "kindHydrologyDesc": "Stavy a průtoky řek od německé správy vodních cest, anglické Environment Agency a francouzského Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarové kompozity a snímky jednotlivých stanovišť od DWD, pro srážky v pohybu.",
     "kindAlertsTitle": "Výstrahy",
@@ -470,7 +468,6 @@
     "reset": "Obnovit výchozí hodnoty",
     "savedHint": "Změny se ukládají automaticky.",
     "unitsWeather": "Počasí",
-    "unitsOther": "Hydrologie a další",
     "unitPrecipitationIntensity": "Intenzita srážek",
     "unitAngle": "Úhel / směr",
     "unitFraction": "Podíl / pokrytí",
@@ -484,15 +481,10 @@
     "unitTime": "Čas",
     "unitDuration": "Doba trvání",
     "unitDegreeDay": "Denostupně",
-    "unitConcentration": "Koncentrace",
-    "unitConductivity": "Vodivost",
-    "unitVolumePerTime": "Průtok",
-    "unitVolume": "Objem",
     "unitDegreeHour": "Hodinostupně",
     "unitDimensionless": "Bezrozměrné / index",
     "unitMassPerVolume": "Hmotnost na objem",
     "unitSignificantWeather": "Významné počasí",
-    "unitTurbidity": "Zákal",
     "unitWindScale": "Stupnice větru",
     "bar": {
       "title": "Uspořádat nástroje",
@@ -557,14 +549,6 @@
     "second": "Sekundy (s)",
     "minute": "Minuty (min)",
     "hour": "Hodiny (h)",
-    "milligram_per_liter": "Miligramy na litr (mg/l)",
-    "gram_per_liter": "Gramy na litr (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens na centimetr (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens na metr (µS/m)",
-    "siemens_per_centimeter": "Siemens na centimetr (S/cm)",
-    "siemens_per_meter": "Siemens na metr (S/m)",
-    "liter_per_second": "Litry za sekundu (l/s)",
-    "cubic_meter_per_second": "Krychlové metry za sekundu (m³/s)",
     "degree_celsius_day": "Denostupeň Celsia (°Cd)",
     "degree_kelvin_day": "Denostupeň Kelvina (Kd)",
     "degree_fahrenheit_day": "Denostupeň Fahrenheita (°Fd)"
@@ -705,7 +689,6 @@
       "roadStations": "Silniční meteorologické stanice",
       "fromMeasurementToValue": "Od měření k hodnotě",
       "normals": "Klimatické normály",
-      "waterLevel": "Vodní stav a průtok",
       "time": "Čas",
       "observationForecastDerived": "Pozorování, předpověď a odvozená data",
       "dataQuality": "Kvalita dat"
@@ -990,6 +973,10 @@
     "stationNotFound": "Stanice nenalezena",
     "openFull": "Otevřít úplnou předpověď",
     "poweredBy": "Pohání Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} už není v nabídce: Wetterdienst čte data o počasí a klimatu. Pro data o řekách použijte RivRetrieve.",
+    "link": "Data o řekách"
   },
   "notFound": {
     "title": "Stránka nenalezena",
