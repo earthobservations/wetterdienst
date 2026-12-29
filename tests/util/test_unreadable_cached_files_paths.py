@@ -12,6 +12,7 @@ import bz2
 import datetime as dt
 import gzip
 import io
+import json
 import tarfile
 import threading
 import time
@@ -584,3 +585,23 @@ def test_an_aemet_envelope_that_is_merely_no_good_is_held_to_the_cooldown(
         assert isinstance(aemet._fetch_datos(_url(server, "/envelope"), settings, CacheExpiry.TWELVE_HOURS), Exception)  # noqa: SLF001
 
     assert server.hits["/envelope"] == downloads
+
+
+@pytest.mark.parametrize(
+    ("body", "downloads"),
+    [(b"<html>maintenance</html>", 2), (b'{"estado": 429, "descripcion": "wait"}', 5)],
+    ids=["page", "rate-limit"],
+)
+def test_an_aemet_datos_body_is_held_unless_it_is_a_report(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: bytes, downloads: int
+) -> None:
+    """AEMET's own report in place of the data is dropped every time; a page is held to the cooldown (GH-5248)."""
+    server.bodies["/datos"] = body
+    server.bodies["/envelope"] = json.dumps({"estado": 200, "datos": _url(server, "/datos")}).encode()
+    monkeypatch.setattr(aemet, "fetchable_link", lambda link, _base: link)
+    settings = Settings(cache_dir=tmp_path, auth={"aemet": "key"})
+
+    for _ in range(5):
+        assert isinstance(aemet._fetch_datos(_url(server, "/envelope"), settings, CacheExpiry.TWELVE_HOURS), Exception)  # noqa: SLF001
+
+    assert server.hits["/datos"] == downloads

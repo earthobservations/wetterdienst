@@ -401,10 +401,11 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         return _as_outage(datos_file.content, datos_file.url, datos_file.status)
     payload = datos_file.content.read()
     if not _is_json_array(payload):
-        # a maintenance page or an error object answered with a 200: the body and the link that led to it are both
-        # dropped, once in the cooldown
-        _drop_cached_body(datos_file, settings, ttl, settings.fsspec_client_kwargs, cooldown=True)
-        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
+        # a maintenance page or another body that is no array, answered with a 200: the body and the link that led to it
+        # are both dropped, once in the cooldown; where it is AEMET's report of a failure (an `estado`), every time
+        no_report = not _is_estado_report(payload)
+        _drop_cached_body(datos_file, settings, ttl, settings.fsspec_client_kwargs, cooldown=no_report)
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=no_report)
         return _AemetBodyError("AEMET answered with something other than a JSON array as the data")
     return payload
 
@@ -418,6 +419,15 @@ def _is_json_array(payload: bytes) -> bool:
         return isinstance(json.loads(payload.decode("latin-1")), list)
     except ValueError:
         return False
+
+
+def _is_estado_report(payload: bytes) -> bool:
+    """Tell whether a body is an object in which AEMET reports a status of its own (`estado`)."""
+    try:
+        body = json.loads(payload.decode("latin-1"))
+    except ValueError:
+        return False
+    return isinstance(body, dict) and body.get("estado") is not None
 
 
 def _probe_aemet_credentials(settings: Settings) -> bool | None:
