@@ -4254,8 +4254,9 @@ def drop_cached_file(
 
     One copy is deleted once in `_UNREADABLE_COOLDOWN_SECONDS` (GH-5248): a provider that goes on sending a body that
     is no good would else be asked for it by every call, so until then the copy stays and is read. Every drop of a copy
-    goes through here, so that no caller has to remember it. `cooldown=False` is AEMET's: for its envelope where it
-    reports a failure of its own, which is kept no more than a failed status is, and for its credential probe.
+    goes through here, so that no caller has to remember it. `cooldown=False` is AEMET's: where it reports a failure
+    of its own, which is kept no more than a failed status is, or names data that cannot be fetched, and for its
+    credential probe.
 
     Tells whether it was tried: False where nothing is cached and where the cooldown holds the copy.
     Never raises: a cache that cannot be written to has not kept the failure either.

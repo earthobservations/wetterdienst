@@ -422,12 +422,12 @@ def _is_json_array(payload: bytes) -> bool:
 
 
 def _is_estado_report(payload: bytes) -> bool:
-    """Tell whether a body is an object in which AEMET reports a status of its own (`estado`)."""
+    """Tell whether a body is an object in which AEMET reports a failure of its own (an `estado` other than 200)."""
     try:
         body = json.loads(payload.decode("latin-1"))
     except ValueError:
         return False
-    return isinstance(body, dict) and body.get("estado") is not None
+    return isinstance(body, dict) and body.get("estado") not in (None, 200)
 
 
 def _probe_aemet_credentials(settings: Settings) -> bool | None:

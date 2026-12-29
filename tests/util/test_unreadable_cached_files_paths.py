@@ -589,8 +589,8 @@ def test_an_aemet_envelope_that_is_merely_no_good_is_held_to_the_cooldown(
 
 @pytest.mark.parametrize(
     ("body", "downloads"),
-    [(b"<html>maintenance</html>", 2), (b'{"estado": 429, "descripcion": "wait"}', 5)],
-    ids=["page", "rate-limit"],
+    [(b"<html>maintenance</html>", 2), (b'{"estado": 200}', 2), (b'{"estado": 429, "descripcion": "wait"}', 5)],
+    ids=["page", "envelope", "rate-limit"],
 )
 def test_an_aemet_datos_body_is_held_unless_it_is_a_report(
     server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: bytes, downloads: int
