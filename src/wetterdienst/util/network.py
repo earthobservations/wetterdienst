@@ -78,6 +78,7 @@ from wetterdienst.exceptions import (
 )
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.util import cache_eviction
+from wetterdienst.util import host_breaker as host_breaker_module
 from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.cancellation import current as current_cancellation
@@ -1512,7 +1513,7 @@ class _BreakerConnector(TCPConnector):
             return await super().connect(req, traces, timeout)
         proxy = req.proxy
         key = (req.url.host or "", req.url.port, f"{proxy.host}:{proxy.port}" if proxy else None)
-        kind, probe = host_breaker.admit(key)
+        kind, probe = await self._admit(key)
         if kind is not None:
             raise self._not_tried(req, kind)
         _connecting_since.set(None)
@@ -1543,6 +1544,16 @@ class _BreakerConnector(TCPConnector):
         finally:
             if probe is not None:
                 host_breaker.released(key, probe)
+
+    @staticmethod
+    async def _admit(key: tuple[str, int | None, str | None]) -> tuple[Kind | None, int | None]:
+        """Ask the breaker, and where it refuses while another connection tries the host, wait for that one a while."""
+        kind, probe = host_breaker.admit(key)
+        until = time.monotonic() + host_breaker_module.PROBE_WAIT_SECONDS
+        while kind is not None and host_breaker.trying(key) and time.monotonic() < until:
+            await asyncio.sleep(0.02)
+            kind, probe = host_breaker.admit(key)
+        return kind, probe
 
     @staticmethod
     def _not_tried(req: ClientRequest, kind: Kind) -> Exception:

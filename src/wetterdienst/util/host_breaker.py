@@ -6,14 +6,14 @@ A server has a limited number of requests it works on at once, and one whose pro
 keeps its place for two attempts of the client timeout, a minute by default. After two failed connections that were
 not begun at about the same moment (`_APART_SECONDS`) the host is **open** for `PAUSE_SECONDS`: a request to it fails
 at once, as the failure it would have had. Then one connection is let through (**half open**): it closes the breaker
-if it is made, and opens it again if it fails in the same way. The others still fail at once while it is being tried.
+if it is made, and opens it again if it fails in the same way. The others wait for it up to `PROBE_WAIT_SECONDS`, so
+that the parallel downloads of a request do not lose files of a host that is up again, and fail if it has not come.
 
 Only a connection counts, the TLS handshake and the name lookup of one that runs out of time included. A host that
 answers, with whatever status (a 5xx on one address, a 429), or is slow to send its answer is alive, as is one that
 refuses a certificate or resets; a name that does not resolve fails at once and is not counted. Connections begun
-close together count as one: a blip that cuts parallel downloads is one blip. So a download that a host refuses, with
-its retry a fraction of a second later, does not open it alone (the next one a second or more later does), and one
-that times out twice does.
+close together count as one: a blip that cuts parallel downloads is one blip. So a download that times out twice
+opens it, and one that is refused does only where its retry came a second or more later.
 
 Off unless the server turns it on (`enable`, the lifespan of `ui.restapi`, which serves MCP too): the library and the
 command line ask every time, as their caller decides when to ask again. The state is that of the process.
@@ -31,6 +31,8 @@ from typing import Literal
 
 #: how long a host is not asked
 PAUSE_SECONDS = 30.0
+#: how long a connection waits for the try of a half open host: more than a connection takes to a host that is up
+PROBE_WAIT_SECONDS = 2.0
 #: the failed connections that open it
 _THRESHOLD = 2
 #: a connection begun sooner than this after the last one counted as failed was begun is of the same blip
@@ -102,6 +104,12 @@ class HostBreaker:
                 return None, None
             host.probe, host.probe_since = next(self._probes), now
             return None, host.probe
+
+    def trying(self, key: Key) -> bool:
+        """Tell whether a try of a half open host is under way, whose result is worth waiting for."""
+        with self._lock:
+            host = self._hosts.get(key)
+            return host is not None and host.probe is not None and self._now() - host.probe_since < _FORGET_SECONDS
 
     def started(self) -> float:
         """Give the time a connection is begun at, which `failed` takes."""

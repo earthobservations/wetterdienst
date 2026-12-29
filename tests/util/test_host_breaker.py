@@ -26,6 +26,7 @@ from wetterdienst.util.host_breaker import PAUSE_SECONDS, HostBreaker, Kind, hos
 from wetterdienst.util.network import (
     as_outage,
     download_file,
+    download_files,
     list_remote_files_fsspec,
     not_tried,
     post_file,
@@ -224,6 +225,7 @@ def test_one_connection_at_a_time_tries_a_host_after_the_pause(
     _fail(breaker_key, clock)
     _fail(breaker_key, clock)
     clock[0] += PAUSE_SECONDS
+    monkeypatch.setattr(host_breaker_module, "PROBE_WAIT_SECONDS", 0.05)
     gate = threading.Event()
     with _connections(monkeypatch, gate) as tries:
         results: list[File] = []
@@ -234,7 +236,7 @@ def test_one_connection_at_a_time_tries_a_host_after_the_pause(
                 break
             threading.Event().wait(0.01)
         assert tries
-        # the others fail at once while it is being tried
+        # the others fail once they have waited for it, without connecting
         others = [_get("http://127.0.0.1:9/a", tmp_path) for _ in range(3)]
         assert [other.status for other in others] == [503, 503, 503]
         assert len(tries) == 1
@@ -366,3 +368,25 @@ def test_a_silent_host_is_an_outage_and_never_no_data(
             list_remote_files_fsspec("http://127.0.0.1:9/dir/", _settings(tmp_path), CacheExpiry.NO_CACHE)
         assert timed_out(listed.value)
         assert not_tried(_get(url, tmp_path, timeout=0.2).content)
+
+
+@pytest.mark.parametrize("kind", ["refused", "timeout"])
+def test_parallel_downloads_wait_for_the_try_of_a_host_that_is_up_again(
+    kind: Kind, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
+) -> None:
+    """None of the files of a request is lost to the pause that has just ended."""
+    monkeypatch.setattr(host_breaker_module, "PROBE_WAIT_SECONDS", 30)
+    real = TCPConnector._create_direct_connection
+
+    async def slow_to_connect(self: TCPConnector, *args: object) -> object:
+        await asyncio.sleep(0.1)
+        return await real(self, *args)
+
+    monkeypatch.setattr(TCPConnector, "_create_direct_connection", slow_to_connect)
+    with _server() as (base, _):
+        key = ("127.0.0.1", int(base.rsplit(":", 1)[1]), None)
+        _fail(key, clock, kind)
+        _fail(key, clock, kind)
+        clock[0] += PAUSE_SECONDS
+        files = download_files([f"{base}/{n}" for n in range(8)], tmp_path, ttl=CacheExpiry.NO_CACHE)
+    assert [file.status for file in files] == [200] * 8
