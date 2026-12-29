@@ -21,6 +21,7 @@ repository:
 - The OPERA radar sites that the library ships (`src/wetterdienst/provider/eumetnet/opera/sites.json.gz`) are from
   EUMETNET OPERA's database. EUMETNET OPERA gave permission in November 2026 to use the list and pass it on, credit
   "EUMETNET OPERA"; the source page states no licence and OPERA has not decided one. The numbers were converted from
-  text, and the positions of Flechtdorf and Eisberg are Deutscher Wetterdienst's; `docs/data/provider/data-use.md` says more.
+  text, and the positions of Flechtdorf and Eisberg are Deutscher Wetterdienst's;
+  `docs/data/provider/data-use.md` says more.
 - The data of the providers, in the test fixtures and in the documentation, keeps its own terms; see
   `docs/data/provider/data-use.md`.
