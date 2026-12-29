@@ -147,6 +147,9 @@ and one for the daily values of each (8 on 2026-11-12), for every resolution, ke
   which is still reporting, and for a closed one without a value. A listing for a window leaves a station closed
   before it out (`limit_to_window`; Soesterberg was the second nearest station to De Bilt in a listing for 2026,
   GH-4008). `start_timestamp` is empty.
+- A list of stations that cannot be read, of all or of those that are open, and dates of a closed station that are
+  refused or cannot be read are a `DownloadError` (502 over REST): the answer would otherwise list closed stations as
+  open. A 404 for a station's values means that the API has none, and leaves its end empty.
 - The list of a resolution is the list without the stations its dataset cannot hold: the four fog stations
   (Assendelft `06233`, Muiden `06236`, Nieuw-Vennep `06237` and Nieuwkoop `06238`, compared by `type` stripped and in lower
   case) are 10-minute stations only, block 78 (Saba `78871`, Sint Eustatius `78873`, Bonaire `78990`) has daily and monthly
