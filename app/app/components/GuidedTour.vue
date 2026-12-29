@@ -39,11 +39,71 @@ function windowHeight() {
   return bar && bar.height > 0 && bar.top > window.innerHeight / 2 ? Math.min(bar.top, window.innerHeight) : window.innerHeight
 }
 
+// A smooth scroll of the tour's under way: where it ends, and where the target stands then, else null. The hint beside
+// the target is put there at once: following the target on the way, it carried "Next" from under the pointer, and a
+// click was lost
+let arrival: { at: number, box: TourBox } | null = null
+let lastY = 0
+let stillFrames = 0
+function destination() {
+  if (arrival) {
+    stillFrames = window.scrollY === lastY ? stillFrames + 1 : 0
+    lastY = window.scrollY
+    // there, or stopped short of it
+    if (Math.abs(arrival.at - window.scrollY) < 1 || stillFrames > 10)
+      arrival = null
+  }
+  return arrival?.box ?? null
+}
+// A scroll of the reader's own takes over from the tour's. A press of a button is none: it is what the hint stands still for
+const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']
+function takeOver(event: Event) {
+  if (event.type === 'keydown') {
+    const { key } = event as KeyboardEvent
+    // the space bar presses a button of the hint, and scrolls the page from anywhere else
+    if (SCROLL_KEYS.includes(key) || (key === ' ' && !(event.target as Element).closest?.('button')))
+      arrival = null
+  }
+  // a press of the mouse stops no scroll of the tour's, but for one on the scroll bar; a touch off the hint does
+  else if (event.type === 'wheel'
+    || (event.type === 'touchstart' ? !hint.value?.contains(event.target as Node) : event.target === document.documentElement)) {
+    arrival = null
+  }
+}
+for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const)
+  useEventListener(window, type, takeOver, { capture: true, passive: true })
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+/** Scrolls the page by `distance`, smoothly unless the reader asks for less motion */
+function scrollPage(distance: number) {
+  arrival = null
+  if (reducedMotion()) {
+    window.scrollBy({ top: distance, behavior: 'auto' })
+    return
+  }
+  // there and back before anything is painted, for where the target will stand: a sticky one does not go with the page
+  const from = window.scrollY
+  window.scrollTo({ top: from + distance, behavior: 'instant' })
+  const at = window.scrollY
+  const box = targetBox()
+  window.scrollTo({ top: from, behavior: 'instant' })
+  if (box && at !== from)
+    arrival = { at, box }
+  lastY = from
+  stillFrames = 0
+  window.scrollBy({ top: distance, behavior: 'smooth' })
+}
+
 function place() {
   const view = { width: document.documentElement.clientWidth || window.innerWidth, height: windowHeight() }
   const box = hint.value?.getBoundingClientRect()
   const size = { width: box?.width ?? 0, height: box?.height ?? 0 }
-  const found = placeTour(targetBox(), size, view, phone.value ? box?.top ?? view.height : null)
+  const sheetTop = phone.value ? box?.top ?? view.height : null
+  const found = placeTour(targetBox(), size, view, sheetTop)
+  const ahead = destination()
+  if (ahead)
+    found.hint = placeTour(ahead, size, view, sheetTop).hint
   // written only where it moved, as this runs on every frame
   if (JSON.stringify(found) !== JSON.stringify(placement.value))
     placement.value = found
@@ -63,7 +123,6 @@ watch(state, (now) => {
   if (now !== 'ready')
     scrolledTo = -1
 })
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 function bringIntoView() {
   const target = targetBox()
   if (!target || scrolledTo === index.value)
@@ -79,7 +138,7 @@ function bringIntoView() {
   // a phone's header is away while the page is scrolled down, and comes back as it is scrolled up
   if (phone.value && distance < 0)
     distance = scrollDistance(target, HEADER_ROOM, bottom)
-  window.scrollBy({ top: distance, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  scrollPage(distance)
 }
 
 // The page moves under the tour (a list that loads, the bars of a phone, a window resized), so the hole follows it on
@@ -227,12 +286,6 @@ const last = computed(() => index.value === count.value - 1)
 body:has(.guided-tour) [data-reka-popper-content-wrapper] {
   z-index: 70 !important;
 }
-/* the sheet goes down with the tab bar where the bars hide on scroll (main.css) */
-@media (width < 40rem) and (min-height: 30.01rem) {
-  :root[data-bars='hidden'] .tour-sheet {
-    --bars-shown: 0;
-  }
-}
 /* a phone's toasts stand at the top while the sheet is at the bottom, not over its buttons */
 @media (width < 40rem) {
   body:has(.guided-tour .tour-sheet) .app-toast-viewport {
@@ -265,11 +318,13 @@ body:has(.guided-tour) [data-reka-popper-content-wrapper] {
   padding: 1.125rem 1.25rem 1rem;
   box-shadow: 0 18px 50px -12px rgb(11 26 51 / 0.55);
 }
-/* a phone's: a sheet at the foot of the window, above the tab bar while it is shown and clear of the safe area */
+/* a phone's: a sheet at the foot of the window, over the tab bar (dimmed, and takes no clicks) and clear of the safe
+   area. It does not follow the tab bar as that hides on scroll: its buttons would move from under the finger */
 .tour-hint.tour-sheet {
   left: 0;
   right: 0;
-  bottom: calc(max(var(--tabbar-height) * var(--bars-shown, 1), var(--safe-bottom)));
+  bottom: 0;
+  padding-bottom: calc(1rem + var(--safe-bottom));
   width: auto;
   max-height: 60dvh;
   padding-left: calc(1.25rem + var(--safe-left));

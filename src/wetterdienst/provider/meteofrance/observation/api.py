@@ -29,7 +29,7 @@ from wetterdienst.model.quality_flags import (
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.meteofrance.observation.metadata import MeteoFranceObservationMetadata
-from wetterdienst.util.archive import gunzip
+from wetterdienst.util.archive import gunzip_lines
 from wetterdienst.util.datetime import is_plausible_update, parse_source_date
 from wetterdienst.util.network import (
     RedirectRefusedError,
@@ -41,6 +41,8 @@ from wetterdienst.util.network import (
 from wetterdienst.util.response_warnings import note_skipped_download
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
@@ -82,6 +84,8 @@ _CLIMATE_DATE_COLUMNS = {"daily": "AAAAMMJJ", "monthly": "AAAAMM", "hourly": "AA
 # The most a climate file may unpack to. The largest measured is the 6-minute file of the overseas department 974
 # (2010-2019): 148 MB compressed, about 3.5 GB unpacked; 8 GiB is more than twice that.
 _MAX_UNPACKED_BYTES = 8 * 1024**3
+# how much of an unpacked file is parsed at a time, whole lines of it
+_BLOCK_BYTES = 2 * 1024**2
 _CLIMATE_DATE_FORMATS = {"daily": "%Y%m%d", "monthly": "%Y%m", "hourly": "%Y%m%d%H", "6_minutes": "%Y%m%d%H%M"}
 
 _QUOT_RR_T_VENT_SCHEMA = {
@@ -991,6 +995,21 @@ def _raise_if_climate_download_failed(files_by_url: dict[str, File]) -> None:
             file.raise_if_exception()
 
 
+def _read_station(
+    file: File, station_id: str, schema: Mapping[str, type[pl.DataType]], columns: list[str]
+) -> pl.DataFrame:
+    """Read the rows of one station of a department file, a block of its lines at a time (GH-5297).
+
+    A file holds every station of its department for years and unpacks to gigabytes (the 6-minute ones): only the
+    columns asked for are parsed, and only the rows of the station are kept, so that no more than a block of it is held.
+    """
+    frames = [
+        pl.read_csv(block, separator=";", schema=schema, columns=columns).filter(pl.col("NUM_POSTE").eq(station_id))
+        for block in gunzip_lines(file, limit=_MAX_UNPACKED_BYTES, block=_BLOCK_BYTES)
+    ]
+    return pl.concat(frames, rechunk=True)
+
+
 def _resource_date(resource: dict, file: File) -> datetime | None:
     """Give the date of the copy of a resource that is read: the listing's, and no later than the copy is.
 
@@ -1087,10 +1106,7 @@ class MeteoFranceObservationValues(TimeseriesValues):
                 note_skipped_download(file.skip_cause)
                 log.warning(f"Failed to download {file.url}: {file.content}")
                 continue
-            df = pl.read_csv(
-                gunzip(file, limit=_MAX_UNPACKED_BYTES), separator=";", schema=schema, columns=read_columns
-            )
-            df = df.filter(pl.col("NUM_POSTE").eq(station_id))
+            df = _read_station(file, station_id, schema, read_columns)
             if not df.is_empty():
                 # the date of the copy read travels with its rows (`_note_files_with_rows`)
                 updated = _resource_date(resource, file)
