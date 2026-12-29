@@ -2,10 +2,10 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Unpack what a provider sends compressed, with a ceiling on what comes out of it (GH-3340).
 
-A compressed body of a few kilobytes can unpack to gigabytes, and every file here is read whole into
-memory. Each function takes the ``limit`` of the bytes it may hand back, and raises a `DownloadError`
-naming the file when what it unpacks is more. The ``limit`` is set by the provider, at a few times the
-largest file it serves; `MAX_UNPACKED_BYTES` is for the one that has no figure of its own.
+A compressed body of a few kilobytes can unpack to gigabytes, and every file here but those of
+`gunzip_lines` is read whole into memory. Each function takes the ``limit`` of the bytes it may hand back,
+and raises a `DownloadError` naming the file when what it unpacks is more. The ``limit`` is set by the
+provider, at a few times the largest file it serves; `MAX_UNPACKED_BYTES` is for one with no figure of its own.
 """
 
 from __future__ import annotations
