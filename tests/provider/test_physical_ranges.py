@@ -90,6 +90,12 @@ def test_a_record_is_inside_the_range(parameter: str, value: float) -> None:
     assert out_of_range(_frame(parameter, value)).is_empty()
 
 
+def test_a_parameter_without_a_range_of_its_own_takes_that_of_its_unit_type() -> None:
+    """`radiation_global` has no row of its own: the range of its unit type catches a sentinel and passes a reading."""
+    assert not out_of_range(_frame("radiation_global", -999.0)).is_empty()
+    assert out_of_range(_frame("radiation_global", 10.0)).is_empty()
+
+
 def test_a_value_is_named_by_parameter_and_timestamp() -> None:
     """The rows found keep the parameter, the value and the timestamp, so that a failure says where to look."""
     found = out_of_range(_frame("temperature_air_mean_2m", 4.0, -999.0, None, 99.9, 5.0))

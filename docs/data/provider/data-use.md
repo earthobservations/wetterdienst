@@ -194,8 +194,7 @@ Our reading:
 
 - **Edited rows.** Most rows are real ones copied as they are; some are not. A test of `imgw/meteorology` serves a real
   station-list row with the river left blank, an elevation written `brak` or `1 987`, to see what the reader makes of
-  them; `value_stubs.py` says that the sentinels of an IMGW daily row are "worded after the reader" and are not those of
-  the file's own rows; an LHMT row (vilniaus-ams, 2020-07-01 12:00, compared with the feed on 2026-11-06) has
+  them; an LHMT row (vilniaus-ams, 2020-07-01 12:00, compared with the feed on 2026-11-06) has
   `precipitation` `null` where the feed has 0, and `cloudy` where it has `cloudy-with-sunny-intervals`. These are adaptations, which bears on the NoDerivatives condition of IMGW's
   licence and the share-alike one of LHMT's: we do not claim that they are within either. The tests need the edits.
 - **Credit and licence** are what most providers ask for (CC BY, OGL, ECCC's licence, AEMET's notice: the source, a note

@@ -5,9 +5,9 @@
 Each provider downloads a file with an expiry that follows what the file is: a settled one (the `historical` period
 of DWD, SMHI's `corrected-archive`, a MeteoSwiss `_historical` asset, a Met Office release's station-year file) for a
 week, one that is still written to (`recent`, `now`, `latest-months`) for five minutes; a day of LHMT and a year of
-Météo-France's SYNOP for five minutes until a grace period after they ended, and then for good; and Hub'Eau asks for
-URLs that do not change within the five minutes its answers are kept for. The downloads are recorded in place of
-made, with the expiry each was asked with.
+Météo-France's SYNOP for five minutes until a grace period after they ended, and then for good.
+The downloads are recorded in
+place of made, with the expiry each was asked with.
 """
 
 from __future__ import annotations

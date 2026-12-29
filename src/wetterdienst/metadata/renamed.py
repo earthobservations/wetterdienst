@@ -775,7 +775,7 @@ _WHAT_IT_IS_IN_DATASET: dict[str, dict[tuple[str, str], dict[str, str]]] = {
         },
     },
     # SWSMOS's `TL` and `TD` are "Lufttemperatur" and "Taupunkttemperatur" and its sheet states no height, so the 2 m of
-    # the old names was an assumption (as for the road and WSV above); the names were `..._mean_2m` in 0.139.0. `RC`
+    # the old names was an assumption (as for the road above); the names were `..._mean_2m` in 0.139.0. `RC`
     # holds the codes of the road model of SWSMOS (1 dry, 2 moist, 3 snow, ...), which are not the BUFR codes of the
     # road stations (0 dry, 1 moist, 2 wet, ...) that `road_surface_condition` keeps
     "DwdSwsmosMetadata": {

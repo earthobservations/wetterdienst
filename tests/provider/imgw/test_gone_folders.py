@@ -218,8 +218,10 @@ def test_a_summary_tells_a_folder_that_is_gone_once_as_source_data_left_out(serv
 
 def test_the_fetch_ahead_lists_a_gone_folder_without_a_word(server: NginxLike, tmp_path: Path) -> None:
     """The hook of the meteorology values runs outside the station's collection: it skips and tells the walk nothing."""
-    server.directories[DIRECTORY] = ["2023/"]
-    server.missing.add(f"{DIRECTORY}2023/")
+    synop = ImgwMeteorologyMetadata.daily.synop  # the one dataset the hook lists archives of
+    directory = f"/{synop.resolution.name_original}/"
+    server.directories[directory] = ["2023/"]
+    server.missing.add(f"{directory}2023/")
     values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
     values._sr = type("SR", (), {"start": None, "end": None, "settings": Settings(cache_dir=str(tmp_path))})()  # ty: ignore[invalid-assignment]  # noqa: SLF001
     begin_response()
@@ -227,8 +229,9 @@ def test_the_fetch_ahead_lists_a_gone_folder_without_a_word(server: NginxLike, t
 
     # the hook is called as the walk calls it, with a station's collection set up to be told what is let go
     with collecting(lambda _whole_request, cause: told_to_the_walk.append(cause)):
-        ahead = values._files_ahead("249180100", [_MONTHLY])  # noqa: SLF001
+        ahead = values._files_ahead("249180100", [synop])  # noqa: SLF001
 
+    assert _requests_for(server, f"{directory}2023/") > 0
     assert ahead.urls == []
     assert told_to_the_walk == []
     assert not recorded_warnings()

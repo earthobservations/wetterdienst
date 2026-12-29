@@ -46,7 +46,7 @@ For a dataset that a check applies to, the core does this for each station, afte
    [relation](#the-relations-of-one-row-relations): asking for the daily maximum reads the mean and the minimum too): a verdict on a parameter
    that is cut afterwards would never be seen, so the others are not merged, converted or judged.
 3. Those parameters are converted to the canonical unit of their unit type (°C, hPa, m/s, mm, MJ/m², a fraction in
-   percent, a duration in hours, a wave period in seconds), without rounding. The bounds of the table are therefore written once per quantity and not once
+   percent, a duration in hours), without rounding. The bounds of the table are therefore written once per quantity and not once
    per source and unit, and do not depend on the unit you ask for. (The bounds you set yourself,
    [`limits`](#bounds-of-your-own-limits), are in the unit you ask for, and the core converts them.)
 4. The checks judge the frame in canonical units. A check that compares two parameters (a road surface and the air
@@ -899,8 +899,6 @@ the providers, and a test of each provider's reader pins its codes on a row of t
 - **NWS/MADIS `Z`, `C`, `S`, `V`, `G` and `T`**: how far a value got through the checks ("Preliminary, no QC", "Coarse
   pass", "Screened", "Verified"), "Subjective good", and a temperature returned for a virtual temperature that could
   not be calculated: none says the value failed.
-- **Hub'Eau `0`, `4`, `8`, `16`, `20` and `30`**: "Neutre", "Faible" and "Forte" are the sandre's unknown values ("Valeur
-  inconnue"), `16` "Non qualifiée" is no control, `20` "Bonne" passed and `30` "Valeur estimée" is an estimate.
 - **DWD road `0` and null**: the station checked the quantity and did not find it suspect, or said nothing (the station
   ran no automated checks).
 - **Met Office MIDAS, the other digits**: `qc_estimate` (an estimate or correction), the status codes `2` to `7` (an

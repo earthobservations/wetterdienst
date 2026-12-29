@@ -55,6 +55,7 @@ from wetterdienst.exceptions import (
 )
 from wetterdienst.io.formats import COMPACT_MEDIA_TYPE, FORMATS, is_image
 from wetterdienst.metadata.aliases import DEPRECATED_PARAMETER
+from wetterdienst.metadata.renamed import removed_network
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.group_statistics import GroupsOverLimitError
 from wetterdienst.model.metadata import CoverageParameter, Extent  # noqa: TC001, needed at runtime by pydantic
@@ -1895,9 +1896,11 @@ def _resolve_listed_network(provider: str, network: str, what: str) -> type[Time
     except MissingDependencyError as e:
         raise _dependency_missing_on_the_server(e, f"{what} {provider}/{network}") from e
     except ApiNotFoundError as e:
+        asked = provider.strip().lower()
+        removed = removed_network(asked, network.strip().lower(), has_networks=asked in Wetterdienst.registry)
         raise ProblemError(
             404,
-            f"Choose provider and network from {app.url_path_for('providers')}",
+            removed or f"Choose provider and network from {app.url_path_for('providers')}",
             ProblemKind.UNKNOWN_NETWORK,
             code=failure_code(e),
         ) from e

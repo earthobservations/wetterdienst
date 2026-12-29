@@ -18,10 +18,6 @@ from wetterdienst.model.quality_legend import LEGENDS, RAW, quality_legend
 
 PROVIDER_DIR = Path(wetterdienst.__file__).parent / "provider"
 
-#: the networks whose `quality_flags` are not built by `join_quality_flags`, and where they come from instead
-NOT_JOINED: dict[str, str] = {}
-
-
 #: what a reader names when a plausibility check judges its values: the rules of `model/quality_flags.py`, which a
 #: `raw` text turns into the tokens `suspect` and `rejected`, written before `raw` (GH-3676)
 
@@ -79,21 +75,8 @@ def test_the_kinds_the_readers_write_are_the_kinds_the_legend_tells() -> None:
     written = _kinds_written()
     assert written, "the search found no reader"
     for network, legend in LEGENDS.items():
-        if network in NOT_JOINED:
-            assert network not in written, f"{network} builds its flags with `join_quality_flags` now: {NOT_JOINED}"
-            continue
         # the bounds a caller sets judge any network (GH-3687), so every legend tells the three kinds of the core
         assert {kind.kind for kind in legend} == written.get(network, set()) | {"suspect", "rejected", "raw"}, network
-
-
-def test_a_network_not_built_by_join_declares_what_it_writes() -> None:
-    """The networks that write their flags themselves are named, so that they cannot be forgotten."""
-    assert set(NOT_JOINED) <= set(LEGENDS)
-    for network, reason in NOT_JOINED.items():
-        legend = LEGENDS[network]
-        plain = [kind for kind in legend if kind.kind is None]
-        assert len(plain) == (0 if "no flag" in reason else 1), network
-        assert len(legend) == len(plain) + 3, network  # and the tokens of the core, which `limits` writes
 
 
 @pytest.mark.parametrize("network", sorted(LEGENDS))

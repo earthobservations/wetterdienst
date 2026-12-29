@@ -197,8 +197,8 @@ def test_a_national_network_has_the_box_its_catalogue_is_held_to(key: str, box: 
     """The extent of a network the catalogue rules hold to the box of a country is that box, as `[w, s, e, n]`.
 
     `COUNTRY_BBOX` is `(south, north, west, east)`. A network with a station beyond its country is named with the
-    reason in `BEYOND_THE_COUNTRY` and reaches farther, never less far. A country of several boxes (Hubeau, with its
-    overseas departments, GH-3468) has an extent that is one box around them: each of them lies within it.
+    reason in `BEYOND_THE_COUNTRY` and reaches farther, never less far. A country of several boxes has an
+    extent that is one box around them: each of them lies within it.
     """
     extent = _extents()[key]
     assert extent.scope == "national", key

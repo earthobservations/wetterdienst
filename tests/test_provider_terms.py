@@ -171,7 +171,6 @@ def test_the_credit_sentences_of_imgw_are_beside_its_rows_in_the_notice_and_in_t
     for path in (
         "tests/provider/imgw/meteorology/test_api.py",
         "tests/provider/station_catalogue_stubs.py",
-        "tests/provider/value_stubs.py",
     ):
         text = (_ROOT / path).read_text(encoding="utf8")
         for sentence in (source, processed):

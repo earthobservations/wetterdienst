@@ -128,7 +128,7 @@ descriptions by `tests/model/test_dwd_qn_levels.py`.
 
 Where the source documents a closed set of codes the legend lists them, in the source's words: DWD (the levels
 above, with the description they are from; the DUETT levels of `dwd/derived`; the phenology levels, from the annual
-reporters' description), and MET Norway Frost (`qualityCode`), each with its
+reporters' description) and MET Norway Frost (`qualityCode`), each with its
 document, and CHMI, DMI, IMGW, Météo-France, RMI, the NWS (MADIS) and SMHI. For GHCN, ECCC
 and the Met Office the legend says whose codes they are (for MIDAS it names the document and says the five-digit flag
 is no scale) and lists no closed set, since the meaning depends on the element or the source, or is the five digits
@@ -163,7 +163,6 @@ A reading counts where its `quality_flags` hold one of:
 | `incomplete` | `completeness:Incomplete`, any network | the month or year that had not ended, which the library marks for Frost and DMI |
 | `incomplete` | ECCC `I`, monthly data | the archive's flag for a month with missing days (Notes 25 and 26 of ECCC's [Technical Documentation](https://climate.weather.gc.ca/doc/Technical_Documentation.pdf)), which the library derives from the collection's counts of valid days |
 | `estimated` | CHMI `3`, in the 10 minute, hourly and daily files | `meta4.csv`: "3,Estimated/Odhadnutá hodnota" |
-| `estimated` | Hub'Eau `30` | `code_qualification_obs`: "(Neutre, Faible, Forte, Douteuse, Non qualifiée, Bonne, Estimée)", the seventh value |
 
 The map is as conservative as that of the check `source`: a code is in it where the provider's documentation words it so.
 Not in it: what a source words as a degree of uncertainty (Frost's "slightly uncertain", `2`, `4`, `5`), a treatment that

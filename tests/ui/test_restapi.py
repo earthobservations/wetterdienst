@@ -2839,9 +2839,9 @@ def test_a_500_does_not_name_the_servers_paths_but_the_log_does(
 def test_stations_schema_admits_null_core_columns_and_provider_columns(client: TestClient) -> None:
     """The station schema in /openapi.json admits the nulls and provider columns stations come with (GH-2226).
 
-    `elevation` is null for every WSV and Eaufrance station, and `latitude`, `longitude` and `name`
+    `elevation` is null for every region of DWD's pollen forecast, and `latitude`, `longitude` and `name`
     are null for the postcodes of dwd/derived climate_correction_factor; the schema typed them as a
-    required number or string. Columns a provider adds (`gauge_zero`, `icao_id`, ...) were not part
+    required number or string. Columns a provider adds (`short_code`, `icao_id`, ...) were not part
     of the schema at all, so a client generated from it dropped them.
     """
     schemas = client.get("/openapi.json").json()["components"]["schemas"]

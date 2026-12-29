@@ -2812,7 +2812,7 @@ def test_sql_sink_writes_mysql_datetimes_as_naive_utc(
 
 
 def _gauge_stations_result() -> StationsResult:
-    """Build a stations result from a request declaring gauge_zero, as WSV Pegelonline's does.
+    """Build a stations result from a request declaring a column of its own, gauge_zero.
 
     Three stations: one with an elevation, one without, and one without an elevation but with a
     gauge zero. They also carry the `distance` a rank filter adds, which the provider does not

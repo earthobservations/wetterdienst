@@ -157,6 +157,7 @@ NO_HINT = [
     # a parameter that declares no aggregation is no maximum, no minimum and no sum
     ("rmi", "observation", "daily/data/wind_speed_max", "daily/data/wind_speed"),
     ("rmi", "observation", "daily/data/pressure_min", "daily/data/pressure_air_site"),
+    ("rmi", "observation", "daily/data/wind_speed_sum", "daily/data/wind_speed"),
 ]
 
 

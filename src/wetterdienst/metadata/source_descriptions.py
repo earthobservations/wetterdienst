@@ -50,8 +50,7 @@ The AEMET, SMHI, LHMT and Météo-France translations are ours, as are the Geosp
 (the German ``description`` of each parameter in ``/v1/station/historical/<resource>/metadata``, with
 the window it states: "Maximum der Zehnminutenwerte von 18:10 UTC Vortag - 18:00 UTC aktueller Tag"),
 the IMGW rows (the Polish ``*_format.txt`` field lists beside the data in each directory of
-``dane_meteorologiczne``, and ``CODZ_publiczne_format.txt`` and ``MIES_publiczne_format.txt`` of
-``dane_hydrologiczne``, both under https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/),
+``dane_meteorologiczne`` under https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/),
 IPMA (the field list of the observations section of https://api.ipma.pt/, "temperatura do ar registada a 1.5
 metros de altura, média da hora"), the DWD derived rows (the English sheet of each directory of
 ``derived_germany``, the German one for the daily soil data, which has no English sheet) and the DWD SWSMOS rows
@@ -59,8 +58,7 @@ metros de altura, média da hora"), the DWD derived rows (the English sheet of e
 what it does give: NWS ``temperature`` and ``dewpoint`` (api.weather.gov documents neither; the
 OpenAPI document describes no observation property but ``qualityControl``), the DWD road fields (the
 BUFR element they decode from, and the time significance and period the station group writes around
-it: DWD publishes no sheet for these files) and WSV (the Pegelonline ``longname`` and unit of the series, which
-the documentation does not explain further). Where a
+it: DWD publishes no sheet for these files). Where a
 source describes a field in a sentence of its own the entry restates it with a link, and where it
 does not but the data does, the entry says what the data shows and the evidence is in a comment
 beside it (NWS ``relativehumidity``, which the API computes, and the ASOS wind and gust; IPMA ``radiacao``
@@ -68,12 +66,12 @@ is the one the data only suggests). The rest of
 this table is meant to be the source's own wording, so that a sentence here can be checked against
 what the provider says, but the older entries were written for the docs tables and not every one was
 checked against the source; the sub-daily temperature rows listed in GH-2660 were, and so were the
-Geosphere, IPMA, NWS, DWD road and WSV ``LT`` rows named above (GH-3136, the first provider group), and
+Geosphere, IPMA, NWS and DWD road rows named above (GH-3136, the first provider group), and
 then the rest of the Geosphere rows, the IMGW rows and the Météo-France observation and synop rows (GH-3136,
 the second group: the ones translated, or derived from the canonical name, against the source's text), and
-the four IPMA rows that read the canonical sentence and the WSV parameters (GH-3136, the third group), and
+the four IPMA rows that read the canonical sentence (GH-3136, the third group), and
 the DWD POI, MOSMIX, DMO, derived and SWSMOS rows (GH-3136, the fourth group), and the SMHI,
-CHMI, LHMT, Environment Agency and Hub'Eau rows (GH-3136, the fifth group), and the IPMA, NWS and Geosphere
+CHMI and LHMT rows (GH-3136, the fifth group), and the IPMA, NWS and Geosphere
 rows again against their live sources (GH-3136, the sixth group: the NWS temperature, dew point, wind and
 visibility rows now say the statistic and height the ASOS User's Guide gives), and the NOAA GHCN rows (GH-3136,
 the eighth group: the daily rows say what the readme of the files says in the unit the reader returns, where they
@@ -88,11 +86,9 @@ the reader returns for a code of the data clarifications or of the element's own
 series of the two precipitation sums that is returned and the calm of the wind direction, and removed the 10-minute
 ``max(wind_from_direction_of_gust PT10M)``).
 CHMI describes its elements only by
-name, unit, height and schedule (``metadata/meta2.csv``) and the Environment Agency by a table of parameter, period,
-statistic and unit on its reference page, so what those entries say about a window or a weighting is what the data
-show, with the evidence in a comment beside them; SMHI's windows are the ones its own CSV columns give; Hub'Eau
-states a unit, an update interval, the instant a value occurred and (for the height) the gauge zero it is relative
-to, and the entries say so. The ECCC rows (GH-3136, the seventh group) restate the entries of the glossary at
+name, unit, height and schedule (``metadata/meta2.csv``), so what those entries say about a window or a weighting
+is what the data show, with the evidence in a comment beside them; SMHI's windows are the ones its own CSV columns
+give. The ECCC rows (GH-3136, the seventh group) restate the entries of the glossary at
 climate.weather.gc.ca/glossary_e.html, which are titled as the bulk CSV columns are, and the climatological day of
 Note 16 of climate.weather.gc.ca/doc/Technical_Documentation.pdf; the OGC API collections publish field names and
 types only. Where the glossary has none (the maximum relative humidity: a heading and no text) the canonical sentence
@@ -163,9 +159,6 @@ _MO_GRASS_STAMP = (
 _ECCC_DAY = (
     "the climatological day (at a station that observes all day, since July 1961, 0601 UTC to 0600 UTC of the next day)"
 )
-
-# the window of a daily value of the Environment Agency hydrology API (see the comment at its entries)
-_EA_DAY = "the 24 hours from 09:00 of the day it is dated to 09:00 of the next (the source gives no zone; read as UTC)"
 
 
 # The evidence of the DWD claims that the sources do not state (GH-3136, 2026-10-21, key-less):

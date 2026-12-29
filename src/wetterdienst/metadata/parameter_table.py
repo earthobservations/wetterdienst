@@ -64,7 +64,7 @@ if TYPE_CHECKING:
 # - ``None``: not interpolated at all (``summary`` may still let a summary answer it). Coded observations
 #   (weather type, cloud genus, road surface condition), quality flags, counts and bookkeeping have no
 #   meaningful value between two stations, and neither do quantities tied to a particular body of water
-#   (discharge, stage, water temperature) or to a station's own instrument (measurement errors, uncertainties).
+#   (water temperature) or to a station's own instrument (measurement errors, uncertainties).
 #   Directions are excluded too: interpolating 350 deg and 10 deg linearly gives south. So are the
 #   soil temperatures whose surface cover is recorded as "unknown": the rest of that family is
 #   interpolatable because the cover is part of the name, and that is exactly what does not hold
@@ -95,9 +95,8 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 # - a quality mark (``quality_flag``), which is not a quantity at all.
 # - the error or uncertainty of a station's own reading or forecast (``error_absolute_*``, ``*_uncertainty``): it is
 #   about that station's instrument or model, and taken as the summary's would read as the error of the summary.
-# - a quantity of one body of water (discharge, stage, water temperature, groundwater, waves, flow, the water's
-#   chemistry) or of a road (``road_surface_condition*``, ``water_film_thickness``): the nearest gauge of another river
-#   says nothing about this one, and a road is a line.
+# - a quantity of one body of water (water temperature) or of a road (``road_surface_condition*``,
+#   ``water_film_thickness``): the water at another station says nothing about this one, and a road is a line.
 # - a layer counted from the station's own sky or ground (``cloud_*_layerN``, ``frozen_ground_layer_*``,
 #   ``thawing_thickness_*``), and an event that a source records only where it happened (``weather_type_*``, the
 #   ``count_days_multiday_*`` of NOAA GHCN, which has no row for a day without it): a null is "none here", which a

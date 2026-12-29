@@ -64,7 +64,7 @@ from wetterdienst.exceptions import (
     RequestError,
     UpstreamError,
 )
-from wetterdienst.metadata.renamed import removed_network
+from wetterdienst.metadata.renamed import REMOVED_NETWORKS, removed_network
 from wetterdienst.model.station_ids import (
     search_icao_id,
     search_wigos_id,
@@ -252,7 +252,8 @@ def _unlisted_message(
     elif provider is not None and network is not None and network not in registry[provider]:
         what = f"No API available for provider '{provider}' and network '{network}'."
     elif provider is None and network is not None and not any(network in networks for networks in registry.values()):
-        what = f"No provider has a network '{network}'."
+        gone = [removed_network(of, name) for of, name in REMOVED_NETWORKS if name == network]
+        what = " ".join(filter(None, gone)) or f"No provider has a network '{network}'."
     else:
         named = "/".join(name for name in (provider, network) if name is not None)
         what = f"'{named}' does not list stations with a WMO, WIGOS or ICAO id."

@@ -100,7 +100,7 @@ def test_widen_df_keeps_a_timestamp_one_parameter_is_missing() -> None:
 
     result = result.sort("timestamp")
     assert result.get_column("temperature_air_2m").to_list() == [1.0, 2.0]
-    # precipitation has no reading at 00:15 and must not take the whole timestamp out with it
+    # precipitation has no reading at 00:10 and must not take the whole timestamp out with it
     assert result.get_column("precipitation_amount").to_list() == [9.0, None]
 
 
@@ -2512,8 +2512,8 @@ def test_skip_empty_spans_are_those_of_the_station_in_hand(
 def test_the_readings_a_station_has_are_matched_to_a_parameter_in_the_providers_own_casing() -> None:
     """The readings counted before `drop_nulls` are found for a parameter the provider writes in its own casing.
 
-    As for the frame (WSV reports `w` where its metadata declares `W`): the rows of `TT_TER` are those of `tt_ter`, or
-    the share would be taken of the rows left, which are all non-null (GH-3578).
+    As for the frame (a reader may report `w` where its metadata declares `W`): the rows of `TT_TER` are those of
+    `tt_ter`, or     the share would be taken of the rows left, which are all non-null (GH-3578).
     """
     request = DwdObservationRequest(parameters=[("subdaily", "temperature_air", "temperature_air_2m")])
     values = DwdObservationValues(

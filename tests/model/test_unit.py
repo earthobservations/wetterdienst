@@ -522,7 +522,6 @@ _SI: dict[str, dict[str, tuple[float, float]]] = {
         "gram_per_cubic_meter": (1e-3, 0),
         "kilogram_per_cubic_meter": (1, 0),
     },
-    # S/m
     # J/m²
     "energy_per_area": {
         "joule_per_square_centimeter": (1e4, 0),
@@ -735,10 +734,7 @@ def test_the_moved_parameters_have_the_unit_type_of_the_decision_of_gh_3702() ->
     }
     for name in (*durations, "precipitation_duration", "leaf_wetness_duration"):
         assert types[name] == "duration", name
-    assert {name for name, unit_type in types.items() if unit_type == "time"} == {
-        "true_local_time_offset",
-        "wave_period",
-    }
+    assert {name for name, unit_type in types.items() if unit_type == "time"} == {"true_local_time_offset"}
     lengths = {name for name in types if name == "distance_river_gauge_height"}
     assert lengths == {"distance_river_gauge_height"}
     for name in lengths:

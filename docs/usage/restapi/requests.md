@@ -142,7 +142,7 @@ An id the network has no station for is left out and named in a warning; the req
 <summary>What a region is, and when the answer is a 502</summary>
 
 - It is the `region` column of the stations: a state, province, canton or département, spelt as the source spells it
-  (DWD's `Hamburg`, `HH` on `dwd/road`, Hub'Eau's `FINISTERE`). DWD's `Hamburg` is twelve stations of `daily/kl`, nine
+  (DWD's `Hamburg`, `HH` on `dwd/road`). DWD's `Hamburg` is twelve stations of `daily/kl`, nine
   on land and three at sea, each named with its position in the answer.
 - The refusal names the region, the closest ones and the regions there are (twenty at most, and how many more), and how
   many stations have none. Where the stations of the parameters have no region (the forecast networks of DWD,

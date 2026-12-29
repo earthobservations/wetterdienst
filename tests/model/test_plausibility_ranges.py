@@ -164,7 +164,7 @@ def test_what_has_no_range(name: str) -> None:
 
 
 #: the families a quantity may be held to nothing in, and why (D7, D8): a code, a flag or an index has no range, a
-#: derived quantity follows from checked inputs, a hydrology gauge has a datum of its own
+#: derived quantity follows from checked inputs, the distance to a river gauge has a datum of its own
 _HELD_TO_NOTHING = (
     "weather",
     "cloud_type_",
@@ -188,11 +188,7 @@ _HELD_TO_NOTHING = (
     "radiation_global_uncertainty",
     "radiation_long_wave_net_last_3h",
     "radiation_short_wave_net_last_3h",
-    "stage",
-    "discharge",
-    "groundwater_level",
     "distance_river_gauge",
-    "flow_speed",
 )
 
 

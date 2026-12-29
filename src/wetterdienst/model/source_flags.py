@@ -3,8 +3,8 @@
 """The codes of a source's own quality flag that mark a value as erroneous or doubtful: the check ``source`` (GH-3677).
 
 Many sources return a value and say in a quality flag of their own that it is wrong or in doubt: GHCN-Daily's ``QFLAG``
-names the check a value failed, Frost's ``qualityCode`` is 7 for a value it calls erroneous, the Environment Agency
-writes ``Suspect``. A reader hands that flag over in ``quality_flags`` as the source wrote it
+names the check a value failed, Frost's ``qualityCode`` is 7 for a value it calls erroneous, CHMI writes
+``Suspect``. A reader hands that flag over in ``quality_flags`` as the source wrote it
 (``model/quality_flags.py``) and returns the value, and the core reads it here: a reading whose flag holds one of the
 codes below is judged by the check ``source``, which in the mode ``soft`` (the default) keeps the value and writes
 ``suspect:source``, and in the mode ``hard`` nulls it and writes ``rejected:source,raw:<text>`` (``model/judge.py``),
@@ -21,8 +21,8 @@ checks; CHMI's ``Suspect`` and ``Poor``; MADIS's ``Questioned`` and ``Rejected/e
 a derived humidity, where a derived wet bulb temperature has the ``f`` only) has both in the map, each code with its
 ``level``. In the mode ``soft`` both write ``suspect:source``. In the mode ``hard`` only
 the ``erroneous`` level (the code the source words as erroneous, failed or poor) nulls the value; the ``suspect`` level
-stays ``suspect:source``, and is never nulled. A source with one level only (GHCN-Daily's ``QFLAG``, Frost's 7, the
-Environment Agency's ``Suspect``, Météo-France's 2, DMI's ``validity:false``, Hub'Eau's 12, DWD road's 1, MIDAS's
+stays ``suspect:source``, and is never nulled. A source with one level only (GHCN-Daily's ``QFLAG``, Frost's 7,
+Météo-France's 2, DMI's ``validity:false``, DWD road's 1, MIDAS's
 status 1) has it as ``erroneous``.
 
 A code is read from the token of ``quality_flags`` that carries it: the plain first token (the source's ordinary quality

@@ -3,7 +3,7 @@
 """The one table of bounds of the ``range`` check: the same for every provider (GH-3681).
 
 The values core judges a reading in the canonical unit of its unit type (``UnitConverter().targets``: °C, hPa, m/s,
-mm, MJ/m², a fraction in percent, a duration in hours, a wave period in seconds), whatever unit the source writes and
+mm, MJ/m², a fraction in percent, a duration in hours), whatever unit the source writes and
 whatever unit the caller asks for, so a bound is written once per quantity. It is written once for all providers,
 too: a quantity has the bound of the quantity and not of the network that serves it. ``bounds_for`` gives the bound
 of a canonical parameter at a resolution, the lookup being, in this order, the name, the rain of the last so many

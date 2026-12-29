@@ -402,10 +402,8 @@ come before the `totals`, and in each series the dates (`first_timestamp`, `last
 series is searched from its own first value to its last, which is not the period of the station, nor the window: a
 station whose catalogue says 1883 may have values from 1999, and the lowest of those is the lowest of those.
 
-An extreme can be a faulty reading. The lowest daily flow of the Thames at Kingston is -135 m³/s, flagged
-`completeness:Incomplete`, and 826 of its daily values (read on 2026-11-24) are negative: read the `quality_flags` of the rows, ask
-`first=3` for the next ones, or filter the sign (`filter='value>=0'`) where a negative number is not possible. The
-options do not judge a reading; they find it. Where a row they put first carries a flag that marks it incomplete
+An extreme can be a faulty reading: read the `quality_flags` of the rows, ask `first=3` for the next ones, or filter
+the sign (`filter='value>=0'`) where a negative number is not possible. The options do not judge a reading; they find it. Where a row they put first carries a flag that marks it incomplete
 (`completeness:Incomplete`), suspect (`suspect:<check>`) or estimated (a code the provider words so), the answer says so in
 an `extreme-flagged` warning that names the station, the date, the value and the flag: for every row `first` keeps, and
 for the first row of each series where there is a `sort` alone; only where `sort` orders by `value` or by a parameter's
