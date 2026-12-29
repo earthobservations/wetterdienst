@@ -218,7 +218,7 @@ it reserves what it reads before it downloads anything.
 | `dwd/derived` | 9,000 (hourly) or 4,000 (daily) a year of record, at most 45 years, 2 with `periods=recent` |
 | `smhi/observation` hourly, daily | 0.3 + 0.3 a parameter (a wind direction is two) for each reading of the record, at most 60 years |
 | `chmi/observation` daily | 0.7 a day of record for each parameter, at most 100 years |
-| `meteofrance/observation` | 1,200,000 (hourly, 6 minutes); 1,000,000 (daily, a window from before last year); 100,000 (monthly) |
+| `meteofrance/observation` | 400,000 (hourly, 6 minutes); 300,000 (daily, a window from before last year); 100,000 (monthly) |
 | `meteofrance/synop` | 500,000 (a window reaching 2025 or later), else 250,000 |
 | `imgw/meteorology` daily, not `synop` | 100,000, and 30,000 more for each further year before 2001 in the window |
 

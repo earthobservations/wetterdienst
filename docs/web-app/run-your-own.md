@@ -82,7 +82,7 @@ rows, were 16 GB of rows asked for at once, and a dozen of them took about 3.4 G
 | Setting | Default | What it bounds | At 1 KB a row |
 | --- | --- | --- | --- |
 | `WD_RESTAPI_MAX_ROWS` | 500,000 | the rows of one answer sent as one body | about 0.5 GB for one |
-| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi/running.md#rows-in-flight) | about 0.5 GB at the peak for the answers; a request larger than the budget is served alone and can hold more: 1.2 GB over idle was measured for DWD's 1 minute data, 4 GB for Météo-France's 6 minute files |
+| `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | the rows the answers being built hold together; the others wait their turn, see [Rows in flight](../usage/restapi/running.md#rows-in-flight) | about 0.5 GB at the peak for the answers; a request larger than the budget is served alone and can hold more: 1.2 GB over idle was measured for DWD's 1 minute data |
 | `WD_RESTAPI_MAX_CONCURRENT` | 20 | the requests worked on at once (and up to 12 more wait for rows), so the threads | the files the budget does not count, those under about 100 MB (see [Rows in flight](../usage/restapi/running.md#rows-in-flight)) |
 | `WD_RESTAPI_TIMEOUT` | 60 | the seconds a request may take, and, a half of it, the wait for the budget | |
 | `WD_RESTAPI_STALL_TIMEOUT` | 600 | how long a stream, or an answer of more than 256 KiB, holds its place and rows for a client that takes nothing of it, see [A client that stops reading](../usage/restapi/limits.md#a-client-that-stops-reading); the app's proxy lets its own clients go after 300 | |

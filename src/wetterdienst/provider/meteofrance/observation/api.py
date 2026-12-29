@@ -29,7 +29,7 @@ from wetterdienst.model.quality_flags import (
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.meteofrance.observation.metadata import MeteoFranceObservationMetadata
-from wetterdienst.util.archive import gunzip
+from wetterdienst.util.archive import gunzip_lines
 from wetterdienst.util.datetime import is_plausible_update, parse_source_date
 from wetterdienst.util.network import (
     RedirectRefusedError,
@@ -43,7 +43,7 @@ from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.request import DatasetRead
@@ -87,6 +87,8 @@ _CLIMATE_DATE_COLUMNS = {"daily": "AAAAMMJJ", "monthly": "AAAAMM", "hourly": "AA
 # The most a climate file may unpack to. The largest measured is the 6-minute file of the overseas department 974
 # (2010-2019): 148 MB compressed, about 3.5 GB unpacked; 8 GiB is more than twice that.
 _MAX_UNPACKED_BYTES = 8 * 1024**3
+# how much of an unpacked file is parsed at a time, whole lines of it
+_BLOCK_BYTES = 2 * 1024**2
 _CLIMATE_DATE_FORMATS = {"daily": "%Y%m%d", "monthly": "%Y%m", "hourly": "%Y%m%d%H", "6_minutes": "%Y%m%d%H%M"}
 
 _QUOT_RR_T_VENT_SCHEMA = {
@@ -996,6 +998,21 @@ def _raise_if_climate_download_failed(files_by_url: dict[str, File]) -> None:
             file.raise_if_exception()
 
 
+def _read_station(
+    file: File, station_id: str, schema: Mapping[str, type[pl.DataType]], columns: list[str]
+) -> pl.DataFrame:
+    """Read the rows of one station of a department file, a block of its lines at a time (GH-5297).
+
+    A file holds every station of its department for years and unpacks to gigabytes (the 6-minute ones): only the
+    columns asked for are parsed, and only the rows of the station are kept, so that no more than a block of it is held.
+    """
+    frames = [
+        pl.read_csv(block, separator=";", schema=schema, columns=columns).filter(pl.col("NUM_POSTE").eq(station_id))
+        for block in gunzip_lines(file, limit=_MAX_UNPACKED_BYTES, block=_BLOCK_BYTES)
+    ]
+    return pl.concat(frames, rechunk=True)
+
+
 def _resource_date(resource: dict, file: File) -> datetime | None:
     """Give the date of the copy of a resource that is read: the listing's, and no later than the copy is.
 
@@ -1093,10 +1110,7 @@ class MeteoFranceObservationValues(TimeseriesValues):
                 note_skipped_download(file.skip_cause)
                 log.warning(f"Failed to download {file.url}: {file.content}")
                 continue
-            df = pl.read_csv(
-                gunzip(file, limit=_MAX_UNPACKED_BYTES), separator=";", schema=schema, columns=read_columns
-            )
-            df = df.filter(pl.col("NUM_POSTE").eq(station_id))
+            df = _read_station(file, station_id, schema, read_columns)
             if not df.is_empty():
                 # the date of the copy read travels with its rows (`_note_files_with_rows`)
                 updated = _resource_date(resource, file)
@@ -1176,11 +1190,11 @@ class MeteoFranceObservationRequest(TimeseriesRequest):
         window: tuple[dt.datetime | None, dt.datetime | None],
         now: dt.datetime,
     ) -> int:
-        """Estimate what the department files hold, each read whole for every station of the department (GH-4997).
+        """Estimate what reading the department files holds, one block at a time (GH-4997, GH-5297).
 
-        Measured on real files, peak over idle: hourly 250 MB to 2.5 GB, 6 minutes 2.5 to 4.3 GB, daily 200 MB to
-        1.7 GB for the files up to 2024, monthly about 100 MB. The daily files of the years since 2025 are small. More
-        than the whole budget is served alone.
+        Measured on real files, peak of the process: hourly and 6 minutes about 450 MB at most, daily 350 MB for the
+        files up to 2024, monthly under 200 MB. It grows with the rows of the station, not with the department's. The
+        daily files of the years since 2025 are small.
         """
         start, _ = window
         rows = 0
@@ -1190,9 +1204,9 @@ class MeteoFranceObservationRequest(TimeseriesRequest):
         for read in reads:
             resolution = read.parameters[0].dataset.resolution.name
             if resolution in ("6_minutes", "hourly"):
-                rows = max(rows, 1_200_000)
+                rows = max(rows, 400_000)
             elif resolution == "daily" and (start is None or start.year < now.year - 1):
-                rows = max(rows, 1_000_000)
+                rows = max(rows, 300_000)
             elif resolution == "monthly":
                 rows = max(rows, 100_000)
         return rows
