@@ -414,6 +414,6 @@ describe('provider Page', () => {
     served = () => networksAnswer({ imgw: { hydrology: {}, meteorology: {} } })
     const wrapper = await mountProvider('imgw')
 
-    expect(wrapper.find('[data-testid="provider-tools"]').findAll('a').map(a => a.text())).toEqual(['hydrology', 'Weather'])
+    expect(wrapper.find('[data-testid="provider-tools"]').findAll('a').map(a => a.text())).toEqual(['Measurements · hydrology', 'Weather'])
   })
 })

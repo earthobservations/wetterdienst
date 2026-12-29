@@ -975,7 +975,7 @@
     "poweredBy": "Propulsé par Wetterdienst · DWD MOSMIX"
   },
   "removedNetwork": {
-    "text": "{name} n’est plus proposé : Wetterdienst lit des données météorologiques et climatiques. Pour les données fluviales, utilisez RivRetrieve.",
+    "text": "{name} n'est plus proposé : Wetterdienst lit des données météorologiques et climatiques. Pour les données fluviales, utilise RivRetrieve.",
     "link": "Données fluviales"
   },
   "notFound": {

@@ -440,12 +440,6 @@ function initializeWhenCoverageSettled() {
 onMounted(initializeWhenCoverageSettled)
 watch(coverageSettled, initializeWhenCoverageSettled)
 
-// the notice of a removed network goes once the reader chooses another
-watch(provider, () => {
-  if (!isInitializing.value)
-    removedAsked.value = undefined
-})
-
 // watch to reset provider and network
 watch(provider, () => {
   if (isInitializing.value)
@@ -613,7 +607,8 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
         :title="t('parameterSelection.networkRestrictionUnavailable', { network: restrictNetwork })"
         icon="i-ph-warning-circle"
       />
-      <RemovedNetworkNotice v-if="removedAsked" :name="removedAsked" />
+      <!-- until the reader chooses a network -->
+      <RemovedNetworkNotice v-if="removedAsked && !network" :name="removedAsked" />
       <UFormField :label="t('parameterSelection.providerLabel')">
         <USelect v-model="provider" :items="providerItems" :placeholder="t('parameterSelection.selectProvider')" :disabled="!!restrictProvider || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'provider' }" />
       </UFormField>

@@ -975,7 +975,7 @@
     "poweredBy": "Pohání Wetterdienst · DWD MOSMIX"
   },
   "removedNetwork": {
-    "text": "{name} už není v nabídce: Wetterdienst čte data o počasí a klimatu. Pro data o řekách použijte RivRetrieve.",
+    "text": "{name} už není v nabídce: Wetterdienst čte data o počasí a klimatu. Pro data o řekách použij RivRetrieve.",
     "link": "Data o řekách"
   },
   "notFound": {
