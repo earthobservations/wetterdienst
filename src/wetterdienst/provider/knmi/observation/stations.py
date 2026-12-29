@@ -84,23 +84,23 @@ _SCHEMA = {
 }
 
 
-def _listing(url: str, settings: Settings) -> dict | None:
-    """Read a listing of the API as GeoJSON; None for one that is gone or is none (warned about).
+def _listing(url: str, settings: Settings) -> dict:
+    """Read a listing of the API as GeoJSON, a `DownloadError` for one that is gone or is none.
 
     Raises:
         CredentialRejectedError: the key is refused. ProviderRateLimitError: its quota is used up.
-        NoInternetError, DownloadError: no answer.
+        NoInternetError, DownloadError: no answer, or no list of stations in it (GH-5312, GH-5313).
 
     """
     file = fetch(url, settings, _LISTING_EXPIRY)
     raise_if_unanswered(file)
     if isinstance(file.content, Exception):
-        log.warning(f"KNMI's EDR API has no listing {_without_url_secrets(url)} (status {file.status})")
-        return None
+        msg = f"KNMI's EDR API has no list of stations (status {file.status})"
+        raise DownloadError(_without_url_secrets(url), msg)
     try:
         listing = json.load(file.content)
         listing["features"][0]["id"]
-    except (ValueError, KeyError, IndexError, TypeError):
+    except (ValueError, KeyError, IndexError, TypeError) as error:
         # a 200 that is no listing would be kept as one for the whole expiry
         drop_cached_file(
             url,
@@ -110,8 +110,8 @@ def _listing(url: str, settings: Settings) -> dict | None:
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
         )
-        log.warning(f"KNMI's EDR API answered {_without_url_secrets(url)} with no list of stations")
-        return None
+        msg = "KNMI's EDR API answered with no list of stations"
+        raise DownloadError(_without_url_secrets(url), msg) from error
     return listing
 
 
@@ -138,7 +138,8 @@ def _last_stamps(file: File, url: str) -> dict[str, dt.datetime]:
                 ).replace(tzinfo=dt.UTC)
     except (ValueError, KeyError, TypeError, IndexError) as error:
         drop_unreadable_download(error, file=file)
-        log.warning(f"KNMI's EDR API answered {_without_url_secrets(url)} with something that is no CoverageJSON")
+        msg = "KNMI's EDR API answered with something that is no CoverageJSON"
+        raise DownloadError(_without_url_secrets(url), msg) from error
     return ends
 
 
@@ -194,13 +195,12 @@ def read_stations(settings: Settings, now: dt.datetime) -> pl.DataFrame:
 
     Raises:
         CredentialRejectedError: the key is refused. ProviderRateLimitError: its quota is used up.
-        NoInternetError, DownloadError: no answer, or no list of all stations in it (GH-5312).
+        NoInternetError, DownloadError: no answer, or no list of stations, of all or of those that are open, or
+            no dates of a closed station in it (GH-5312, GH-5313).
 
     """
     url = f"{edr.EDR_BASE_URL}/collections/{COLLECTION_BY_RESOLUTION[Resolution.DAILY]}/locations"
     all_stations = _listing(url, settings)
-    if all_stations is None:
-        raise DownloadError(url, "KNMI's EDR API answered with no list of stations")
     features = all_stations["features"]
     df = pl.DataFrame(
         {
@@ -215,11 +215,8 @@ def read_stations(settings: Settings, now: dt.datetime) -> pl.DataFrame:
         schema=_SCHEMA,
     )
     today = floor(now, Resolution.DAILY).strftime(_STAMP_FORMAT)
-    open_now = _listing(
-        f"{edr.EDR_BASE_URL}/collections/{COLLECTION_BY_RESOLUTION[Resolution.DAILY]}/locations?datetime={today}/{today}",
-        settings,
-    )
-    closed = [] if open_now is None else sorted({f["id"] for f in features} - {f["id"] for f in open_now["features"]})
+    open_now = _listing(f"{url}?datetime={today}/{today}", settings)
+    closed = sorted({f["id"] for f in features} - {f["id"] for f in open_now["features"]})
     ends = _last_data(settings, closed, now) if closed else {}
     end = (
         pl.col("station_id").replace_strict(ends, default=None, return_dtype=pl.Datetime("us", "UTC"))

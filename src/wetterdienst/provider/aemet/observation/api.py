@@ -39,6 +39,7 @@ from wetterdienst.util.network import (
     credential_rejected,
     download_file,
     drop_cached_file,
+    drop_unreadable_download,
     fetchable_link,
     not_tried,
     rate_limited,
@@ -772,6 +773,10 @@ class AemetObservationRequest(TimeseriesRequest):
             return pl.LazyFrame()
 
         inventory = pl.DataFrame(json.loads(payload.decode("latin-1")))
+        if inventory.is_empty():
+            # AEMET has hundreds of stations: `[]` is no inventory, and is not kept for one (GH-5313)
+            drop_unreadable_download(ValueError("an inventory without a station"))
+            raise DownloadError(_without_url_secrets(self._endpoint), "the inventory lists no station")
         df = inventory.select(
             pl.col("indicativo").alias("station_id"),
             # the inventory pads some names with blanks (`PORTOCOLOM  `), which a comparison of the name misses

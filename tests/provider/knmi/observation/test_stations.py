@@ -13,7 +13,6 @@ not in the list of those open now, and the last monthly value of each, three req
 from __future__ import annotations
 
 import datetime as dt
-import logging
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -311,15 +310,12 @@ def test_with_no_station_closed_the_dates_are_not_asked_for(edr_server: EdrStub,
     assert _paths(edr_server) == ["locations", "locations?datetime="]
 
 
-def test_a_list_that_cannot_be_read_is_a_download_error_and_is_not_kept(
-    caplog: pytest.LogCaptureFixture, edr_server: EdrStub, tmp_path: Path
-) -> None:
+def test_a_list_that_cannot_be_read_is_a_download_error_and_is_not_kept(edr_server: EdrStub, tmp_path: Path) -> None:
     """A 200 that is no list of stations is raised (GH-5312), dropped from the cache and asked for again."""
     edr_server.locations_bodies.append(b"<html>maintenance</html>")
-    with caplog.at_level(logging.WARNING), pytest.raises(DownloadError, match="no list of stations"):
+    with pytest.raises(DownloadError, match="no list of stations"):
         _stations(tmp_path, "daily")
 
-    assert "no list of stations" in caplog.text
     second = _stations(tmp_path, "daily")
     assert second.get_column("station_id").to_list() == [s for s in ALL if s not in FOG]
 
@@ -335,4 +331,20 @@ def test_a_list_that_does_not_answer_is_a_download_error_and_no_empty_list(edr_s
     """A 5xx that the retries do not clear is not an answer: an empty list would read as a network with no stations."""
     edr_server.statuses.extend([500, 500, 500])
     with pytest.raises(DownloadError):
+        _stations(tmp_path, "daily")
+
+
+def test_a_list_of_the_open_stations_that_cannot_be_read_is_a_download_error(
+    edr_server: EdrStub, tmp_path: Path
+) -> None:
+    """Without the open ones a closed station would be listed as open (GH-5313)."""
+    edr_server.locations_bodies.extend([catalogue.locations_json(edr_server.listed), b"<html>maintenance</html>"])
+    with pytest.raises(DownloadError, match="no list of stations"):
+        _stations(tmp_path, "daily")
+
+
+def test_dates_of_a_closed_station_that_cannot_be_read_are_a_download_error(closed: EdrStub, tmp_path: Path) -> None:
+    """A list without the end of a closed station is in part (GH-5313)."""
+    closed.raw = b"<html>maintenance</html>"
+    with pytest.raises(DownloadError, match="no CoverageJSON"):
         _stations(tmp_path, "daily")

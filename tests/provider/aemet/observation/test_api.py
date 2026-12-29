@@ -1420,3 +1420,9 @@ def test_aemet_fetch_datos_asks_the_datos_link_only_at_the_host_of_aemet(
     else:
         assert result == b"[]"
         assert asked == [_ENDPOINT, asked_as]
+
+
+def test_aemet_observation_stations_raise_for_an_empty_inventory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`[]` is no inventory, and was polars' `ColumnNotFoundError` (GH-5313)."""
+    with pytest.raises(DownloadError, match="lists no station"):
+        _stations(monkeypatch, b"[]").all()
