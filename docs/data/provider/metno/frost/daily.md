@@ -14,7 +14,7 @@
 - `temperature_air_mean_2m`: the UTC calendar day.
 - `snow_depth`: one reading for the date.
 
-More in [Time zones and reference times](../../../time_reference.md#metno).
+More in [Time zones and reference times](../../../time_reference/metno.md).
 
 ## datasets
 

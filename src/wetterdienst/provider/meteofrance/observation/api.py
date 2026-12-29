@@ -704,7 +704,7 @@ def _department_from_station_id(station_id: str) -> str:
 # each overseas station that has a SYNOP station on the same site is the SYNOP one (UTC) at one
 # lag only, which is FU - UTC. It is a fixed offset without daylight saving, and not always the
 # territory's legal time (Saint-Pierre-et-Miquelon is -4 h, Crozet +4 h, Dumont d'Urville +9 h).
-# The evidence per department is in docs/data/time_reference.md.
+# The evidence per department is in docs/data/time_reference/meteofrance.md.
 # department -> hours east of UTC; 984 (TAAF and the Îles Éparses) spans several zones and is
 # set per station in _FU_HOURS_BY_STATION
 _FU_HOURS_BY_DEPARTMENT = {

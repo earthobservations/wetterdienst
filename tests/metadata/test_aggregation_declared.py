@@ -19,7 +19,7 @@ What the tests hold:
   paraphrases use), a stated mean over at most 5 minutes (the longest window the wording states), or an entry of
   `INSTANT_BY_REFERENCE_TIME` that says where the source states it (or, for the DWD hourly readings, the measured
   verdict the maintainer accepted) and is checked to be there;
-- a `docs/data/time_reference.md` cell that only says where the timestamp sits (the forecast step, `ob_time`, the report
+- a `docs/data/time_reference/` cell that only says where the timestamp sits (the forecast step, `ob_time`, the report
   time) is no evidence of the statistic: an entry quotes a sentence that speaks of the parameter's own statistic (a
   reading, an instantaneous value, a value at a stated hour), in the section and the row it names;
 - a plain name left `None` does not state, in its own source wording, a mean over 10 minutes or more or a maximum,
@@ -31,16 +31,14 @@ The page and the descriptions are what a reader sees; this test only makes sure 
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
 
 import pytest
 
 from tests.metadata.test_parameter_statistics import _MEAN_WINDOW, _mean_window_of, _source_description
 from tests.test_api import ALL_METADATA
+from tests.test_docs import _time_reference_tables
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.model.metadata import ParameterModel
-
-TIME_REFERENCE = Path(__file__).parents[2] / "docs" / "data" / "time_reference.md"
 
 #: a mean over this many minutes or fewer is a reading at the stamp (GH-2660: FMI and KNMI 1-minute means, the NWS
 #: 5-minute average); a longer one is a mean, which a plain name does not carry
@@ -84,8 +82,8 @@ class InstantEvidence:
 
     `provider` is the name of the metadata (`DwdRoadMetadata`), `resolutions`, `datasets` and `originals` (all
     required, space-separated in `_entry`) narrow the rows to those the sentence covers. `source` says where `quote` is
-    read: the page `docs/data/time_reference.md` (`"page"`: the table row of `network` and the resolution, or, with
-    `note`, the note of `network/resolution`, in the section `section` of the provider) or the description of every
+    read: a page of `docs/data/time_reference/` (`"page"`: the table row of `network` and the resolution, or, with
+    `note`, the note below it, on the page of the provider `section`) or the description of every
     row the entry covers (`"description"`, a reading at a stated moment: a time of day, a minute, midday). The test
     fails for a quote that is not where it is said to be, and for an entry no declared row uses.
     """
@@ -198,7 +196,7 @@ INSTANT_BY_REFERENCE_TIME: tuple[InstantEvidence, ...] = (
         "daily",
         "NEIGETOT06",
         "page",
-        "instant: NEIGETOT06 at 06 h",
+        "instant, at 06 h: NEIGETOT06",
         datasets="others",
         section="meteofrance",
         network="observation",
@@ -253,7 +251,7 @@ INSTANT_BY_REFERENCE_TIME: tuple[InstantEvidence, ...] = (
         "hourly",
         "tt td tt_std td_std rf_std p_std p0 p",
         "page",
-        "The stamp's value is a reading",
+        "The timestamp's value is a reading",
         datasets="dew_point moisture pressure",
         section="dwd",
         network="observation",
@@ -328,44 +326,22 @@ def _states_a_mean_or_a_maximum(evidence: str, resolution: str = "hourly") -> bo
     return mean or bool(_STATES_A_MAXIMUM.search(evidence))
 
 
-def _page_sections() -> dict[str, list[str]]:
-    """Return the lines of each `## section` of the page, without the Markdown escapes of its table cells."""
-    sections: dict[str, list[str]] = {}
-    current = ""
-    for line in TIME_REFERENCE.read_text(encoding="utf-8").replace("\\", "").splitlines():
-        if line.startswith("## "):
-            current = line[3:].strip()
-            sections[current] = []
-        elif current:
-            sections[current].append(line)
-    return sections
-
-
-_TABLE_CELLS = 6  # network, resolution, datasets, source time zone, reference time, verified
-_NOTE_LABEL = re.compile(r"^- \*\*([^/*]+)/([^ *(]+)(?: \(([^)]*)\))?\*\*")
-
-
 def _page_says(entry: InstantEvidence, resolution: str, dataset: str) -> bool:
     """Say whether the page states `entry.quote` where the entry names: the reference time of the row, or a note.
 
-    A table row is the row of `network` and `resolution` that names the dataset, and the quote must be in its
-    `reference time` cell (the fifth), not in its notes of the time zone. A note is the one of `network/resolution`,
-    and of the dataset where the note names datasets.
+    The page is the one of the provider (`entry.section`). A table row is the row of `network` and `resolution` that
+    names the dataset, and the quote must be in its `reference time` cell, followed by what sets the row apart and its
+    parameters (`instant: TT_10, TM5_10`), not in its source time zone. A note is the one of that row.
     """
-    lines = _page_sections().get(entry.section, [])
-    for line in lines:
-        if entry.note:
-            label = _NOTE_LABEL.match(line)
-            if not label or (label.group(1), label.group(2)) != (entry.network, resolution):
-                continue
-            named = label.group(3)
-            if (named is None or dataset in {name.strip() for name in named.split(",")}) and entry.quote in line:
-                return True
-            continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if not line.startswith("|") or len(cells) < _TABLE_CELLS or (cells[0], cells[1]) != (entry.network, resolution):
-            continue
-        if entry.quote in cells[4] and (cells[2] == "all" or dataset in {name.strip() for name in cells[2].split(",")}):
+    rows, notes = _time_reference_tables()
+    of_provider = [cells for provider, cells in rows if provider == entry.section]
+    for cells, note in zip(of_provider, notes.get(entry.section, []), strict=True):
+        named = cells[2] == "all" or dataset in {name.strip() for name in cells[2].split(",")}
+        if (
+            (cells[0], cells[1]) == (entry.network, resolution)
+            and named
+            and entry.quote in (note if entry.note else f"{cells[4]}: {cells[6]}")
+        ):
             return True
     return False
 
@@ -477,7 +453,9 @@ def test_a_page_quote_is_tied_to_its_row() -> None:
     knmi = next(entry for entry in INSTANT_BY_REFERENCE_TIME if entry.provider == "KnmiObservationMetadata")
     assert _page_says(knmi, "hourly", "data")
     assert not _page_says(knmi, "daily", "data")
-    assert not _page_says(knmi, "hourly", "other_dataset")
+    derived = InstantEvidence(**{**knmi.__dict__, "section": "dwd", "network": "derived", "quote": "synoptic hour"})
+    assert _page_says(derived, "hourly", "radiation_global")
+    assert not _page_says(derived, "hourly", "other_dataset")
     assert not _page_says(InstantEvidence(**{**knmi.__dict__, "network": "poi"}), "hourly", "data")
     assert not _page_says(InstantEvidence(**{**knmi.__dict__, "section": "dwd"}), "hourly", "data")
     # a quote of a note is not found in a table row, and a quote of the time zone cell is no reference time

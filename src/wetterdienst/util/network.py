@@ -4238,7 +4238,8 @@ def drop_cached_file(
     *,
     cache_disable: bool = False,
     use_certifi: bool = False,
-) -> None:
+    cooldown: bool = True,
+) -> bool:
     """Delete the copy `download_file` cached for a url, so that the next call asks the server again.
 
     For a download that arrived (status 200) but whose body the caller found to be a failure -- a
@@ -4250,14 +4251,44 @@ def drop_cached_file(
     download was not cached (`NO_CACHE`, `cache_disable`) or when nothing is held for the url. Only
     the cached copy is deleted: fsspec keeps the line in its metadata file, which no longer counts
     as a hit once the copy is gone.
+
+    One copy is deleted once in `_UNREADABLE_COOLDOWN_SECONDS` (GH-5248): a provider that goes on sending a body that
+    is no good would else be asked for it by every call, so until then the copy stays and is read. Every drop of a copy
+    goes through here, so that no caller has to remember it. `cooldown=False` is AEMET's: where it reports a failure
+    of its own, which is kept no more than a failed status is, or names data that cannot be fetched, and for its
+    credential probe.
+
+    Tells whether it was tried: False where nothing is cached and where the cooldown holds the copy.
     Never raises: a cache that cannot be written to has not kept the failure either.
     """
+    if cache_disable or ttl is CacheExpiry.NO_CACHE:
+        return False
+    if not cooldown:
+        _remove_copy(url, cache_dir, ttl, client_kwargs, use_certifi=use_certifi)
+        return True
+    now = time.monotonic()
+    key = _Copy(url, cache_dir, ttl, client_kwargs, cache_disable, use_certifi).key()
+    # held over the removal too: a thread that is refused reads the cache again at once, and must not meet the copy
+    # that is about to go
+    with _unreadable_lock:
+        last = _unreadable_dropped.get(key)
+        if last is not None and now - last < _UNREADABLE_COOLDOWN_SECONDS:
+            return False
+        if len(_unreadable_dropped) >= _MAX_REMEMBERED_DROPS:
+            _unreadable_dropped.clear()
+        _unreadable_dropped[key] = now
+        _remove_copy(url, cache_dir, ttl, client_kwargs, use_certifi=use_certifi)
+    return True
+
+
+def _remove_copy(url: str, cache_dir: Path, ttl: CacheExpiry, client_kwargs: dict | None, *, use_certifi: bool) -> None:
+    """Take the copy held for a url out of its cache, as far as the volume lets."""
     try:
         filesystem = NetworkFilesystemManager.get(
             cache_dir=cache_dir,
             cache_expiry=ttl,
             client_kwargs=client_kwargs,
-            cache_disable=cache_disable,
+            cache_disable=False,
             use_certifi=use_certifi,
         )
         if not isinstance(filesystem, WholeFileCacheFileSystem):
@@ -4527,29 +4558,19 @@ def dropping_unreadable_downloads() -> Generator[None]:
 
 
 def _drop_copy(copy: _Copy, error: Exception) -> bool:
-    """Drop a copy that a reader could not read, but not one that was dropped for a failure within the cooldown.
+    """Drop a copy that a reader could not read, and say so.
 
     Tells whether the cooldown allowed the drop now.
     """
-    now = time.monotonic()
-    key = copy.key()
-    # held over the removal too: a thread that is refused reads the cache again at once, and must not meet the copy
-    # that is about to go
-    with _unreadable_lock:
-        last = _unreadable_dropped.get(key)
-        if last is not None and now - last < _UNREADABLE_COOLDOWN_SECONDS:
-            return False
-        if len(_unreadable_dropped) >= _MAX_REMEMBERED_DROPS:
-            _unreadable_dropped.clear()
-        _unreadable_dropped[key] = now
-        drop_cached_file(
-            copy.url,
-            copy.cache_dir,
-            copy.ttl,
-            copy.client_kwargs,
-            cache_disable=copy.cache_disable,
-            use_certifi=copy.use_certifi,
-        )
+    if not drop_cached_file(
+        copy.url,
+        copy.cache_dir,
+        copy.ttl,
+        copy.client_kwargs,
+        cache_disable=copy.cache_disable,
+        use_certifi=copy.use_certifi,
+    ):
+        return False
     # no message of the error, which can hold what the file said
     log.warning(
         f"Reading {_without_url_secrets(copy.url)} failed ({type(error).__name__}): "
@@ -4581,8 +4602,6 @@ def drop_unreadable_cached_file(
     if read is not None:
         # the failure is named: a read that goes on to fail with it drops no other copy
         read.last = None
-    if cache_disable or ttl is CacheExpiry.NO_CACHE:
-        return False
     return _drop_copy(_Copy(url, cache_dir, ttl, client_kwargs, cache_disable, use_certifi), error)
 
 

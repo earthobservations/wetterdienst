@@ -9,8 +9,8 @@ ENV UV_LINK_MODE=copy
 ENV UV_NO_EDITABLE=1
 ENV UV_PROJECT_ENVIRONMENT=/usr/local
 
-# Compiler and HDF5 headers: some dependencies have no wheel for Python 3.15 yet and are built
-# from source (GH-2568); the slim image has neither
+# Compiler and HDF5 headers: h5py has no wheel for Python 3.15 yet and is built from source
+# (GH-2568); the slim image has neither
 RUN apt-get update && \
     apt-get install -y --no-install-recommends build-essential libhdf5-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
@@ -22,8 +22,8 @@ WORKDIR /app
 COPY uv.lock pyproject.toml ./
 
 # Install the dependencies first, without the project (GH-2952): this layer depends on the two files
-# above only, so a change in src/ leaves it cached and does not compile again the dependencies that
-# have no wheel for Python 3.15 yet, h5py among them (GH-2568). The cache mount does not travel with
+# above only, so a change in src/ leaves it cached and does not compile h5py again, which has no
+# wheel for Python 3.15 yet (GH-2568). The cache mount does not travel with
 # the layer cache of the CI, the layer itself does.
 RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
     uv sync --frozen --active --no-install-project \

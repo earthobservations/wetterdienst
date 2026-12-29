@@ -13,7 +13,7 @@
 - Water level and discharge at automatic stations: the mean of the day. It was found to be the UTC day.
 - At stations read by an observer, and for water temperature: one reading, at 06 UTC of the date.
 
-More in [Time zones and reference times](../../../time_reference.md#imgw).
+More in [Time zones and reference times](../../../time_reference/imgw.md).
 
 ## datasets
 

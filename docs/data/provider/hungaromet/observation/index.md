@@ -50,7 +50,7 @@ and the original name is the source's column (`t`, `ta`, `rau`, ...). The sensor
 (the air temperature is read as `temperature_air`, not `temperature_air_2m`), and the soil depths are those of the
 column names, `et5` to `et100` in centimetres. What a daily value covers, as the documentation says it and as it was
 measured against the files of the finer resolution, is in the description of each parameter and in the
-[time reference](../../../time_reference.md#hungaromet):
+[time reference](../../../time_reference/hungaromet.md):
 
 - the **daily** values of the automatic stations are those of a fixed UTC+1 day, all year, without daylight saving time
   (23:00 UTC of the day before to 23:00 UTC of the date), except the precipitation `rau`, which covers 05:40 UTC of the
