@@ -356,10 +356,11 @@ def test_ghcnh_a_file_with_no_readable_date_is_dropped(
     settings = Settings(cache_dir=tmp_path)
     stub = SimpleNamespace(_sr=SimpleNamespace(request=SimpleNamespace(settings=settings)))
     server.bodies["/station.psv"] = b"STATION|DATE\nA|garbled\n"
+    dataset = ghcn.NoaaGhcnRequest.metadata["hourly"]["data"]
 
     for _ in range(4):
         with pytest.raises(DownloadError, match="no time of day"):
-            ghcn.NoaaGhcnValues._collect_station_parameter_for_hourly(stub, "A", None)  # noqa: SLF001
+            ghcn.NoaaGhcnValues._collect_station_parameter_for_hourly(stub, "A", dataset)  # noqa: SLF001
     assert server.hits["/station.psv"] == 2
 
 
