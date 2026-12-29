@@ -2,11 +2,15 @@
 
 Weather services sometimes publish values that cannot be right, such as 4021 °C for a daily maximum. wetterdienst checks the values it reads. By default it removes the ones that cannot be right and only marks the doubtful ones.
 
+Each check runs in one of two modes, which [you can change](#setting-the-modes):
+
 - **hard** removes: the value is null and the number the source wrote stays in `quality_flags` as
   `rejected:<check>,raw:<number>` (the check `floor` sets its floor, 0, instead).
+  Rows without a value are left out of an answer unless you ask for `drop_nulls=False`.
 - **soft** marks: the value is kept and `quality_flags` says `suspect:<check>`.
 
-In a forecast every check only marks, whatever mode you set, but `floor` and `limits`.
+In a forecast a check only marks, whatever mode you set. The exceptions are `floor` and `limits`, which keep
+their mode.
 
 <details>
 <summary>Forecasts, the codes a source documents, and who judges</summary>
@@ -54,14 +58,14 @@ every stubbed source with every check soft.
 
 `limits` judges nothing until you set [bounds of your own](#bounds-of-your-own-limits). [How each check judges](plausibility/judging.md) has each rule, its limits and the evidence.
 
-## The tokens
+## What you see in `quality_flags`
 
 `rejected:` and `suspect:` sit after the source's own flags and before `raw:`, which stays the last token.
 
 Some examples of `quality_flags`:
 
 - `3,suspect:range`: soft, so the value is kept
-- `3,rejected:range,raw:4021`: hard, so the value is null (`floor` sets its floor instead)
+- `3,rejected:range,raw:4021`: hard, so the value is null
 - `3,raw:-999`: a missing-value code of the source; null, or the documented meaning
 - `X,measurement:T,source:0,suspect:source`: the source's own verdict, soft; kept
 - `10,suspect:relations`: a relation, soft; both readings of the pair are kept
@@ -72,7 +76,9 @@ Some examples of `quality_flags`:
 - `suspect:range+stuck`: several checks, soft; kept
 - `rejected:range+stuck,raw:4021`: several checks, hard; null
 - `3,rejected:relations,raw:4.9`: a relation, hard; both readings of the pair are null
-- `Suspect,rejected:source,raw:0.359`: the source's own verdict, hard; null
+- `Suspect,rejected:source,raw:0.359`: the source's own verdict, hard; null. Where a source has a milder and a
+  stronger mark, the milder one stays `suspect:source` even in hard
+  ([which](plausibility/judging.md#the-sources-own-verdict-source))
 
 How they are put together:
 
@@ -269,7 +275,7 @@ values = request.filter_by_station_id("01048").values().all()
 - **mode**: `plausibility={"limits": ...}`: **hard** by default (`rejected:limits,raw:<number>`, the value null), **soft** keeps the value and flags it `suspect:limits`. A bare `plausibility="soft"` covers it like every check
 - **a name that is none**: an error, never ignored: a typo would be indistinguishable from having set no bound. A name that is a parameter but that your request does not read does nothing, so one set of bounds can serve requests for any network
 
-The table of ranges is generous on purpose: it finds a value that is a defect of the source and never a record (the one exception is the 1 % floor of a relative humidity, [below](plausibility/judging.md#relative-humidity-under-one-percent)).
+The table of ranges is generous on purpose: it finds a value that is a defect of the source and never a record (the one exception is the 1 % floor of a relative humidity, [why](plausibility/judging.md#relative-humidity-under-one-percent)).
 
 Where you know more (a station in a valley that never reads 45 °C, a rain gauge that cannot have caught 200 mm in an hour), you set the bounds yourself, per parameter, and the check `limits` judges every reading against them.
 
@@ -323,6 +329,10 @@ A key of one network's own names (`hourly/ogd-smn/rre150h0`) stays as it is, and
 
 <details>
 <summary>Where the other sections went</summary>
+
+#### The tokens
+
+[What you see in `quality_flags`](#what-you-see-in-quality_flags)
 
 #### The limit of a run
 

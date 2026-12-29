@@ -587,7 +587,7 @@ describe('what the texts say about which provider has which parameter', () => {
     const flags = readFileSync(join(docs, 'quality-flags.md'), 'utf8')
 
     it('has nine checks in the documentation', () => {
-      const table = plausibility.slice(plausibility.indexOf('## The checks'), plausibility.indexOf('## The tokens'))
+      const table = plausibility.slice(plausibility.indexOf('## The checks'), plausibility.indexOf('## What you see in'))
       const checks = [...table.matchAll(/^\| `([a-z]+)` \|/gm)].map(match => match[1])
       expect(checks).toEqual(['range', 'elevation', 'stuck', 'step', 'relations', 'consistency', 'floor', 'limits', 'source'])
       // and the entry names each of them, in the words of the documentation

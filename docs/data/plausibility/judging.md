@@ -1,10 +1,85 @@
 # How each check judges
 
-The rules behind the [plausibility checks](../plausibility.md): which network each check runs on, what it flags, its limits, and what was found in real data. The modes and the tokens are on the first page.
+The rules behind the [plausibility checks](../plausibility.md): which network each check runs on, what it flags, its limits, and what was found in real data. What hard and soft do, and what `quality_flags` then says, is on the first page.
+
+## The rule of each check
+
+What each check compares, and what it flags; one line each is in [the table of the checks](../plausibility.md#the-checks).
+
+<details>
+<summary>The rule and the bounds of each check, and why some are soft</summary>
+
+**`range`** judges a reading outside the physical range of its parameter.
+
+One table of bounds for every network, by canonical parameter and resolution (the rain of a minute and of a day differ), in the canonical unit, and generous: each rests on a record with room above it (the relative humidity's 1 % floor, which is no record, is the one exception), so that a value that is only odd stays ([the table](#the-table-of-ranges)).
+
+No network has bounds of its own in the table; a provider's `Bound` rule can only narrow it (Météo-France: no air below 0 °C at a station without frost). A relative humidity is held to 1 to 100 %, not 0 to 100: a failed hygrometer and a dropout write 0.0 (or 0.1, 0.4), which is inside every range of 0 up, and 1 % is far below any humidity the air of Germany reaches ([why 1](#relative-humidity-under-one-percent))
+
+**`elevation`** judges a station pressure the standard atmosphere does not allow at the station's elevation.
+
+In every network that serves a station pressure (`pressure_air_site`, `_mean`, `_min`, `_max`), for each station of the list that has an elevation.
+
+Against the pressure of the international standard atmosphere at that elevation, from **870/1013.25 of it** (143 hPa below at sea level: the lowest pressure on record, 870 hPa in Typhoon Tip, as a share of the standard atmosphere) to **75 hPa above it** (the 1,083.8 hPa of Agata, 261 m, the highest sea level pressure of a low station, reduced to the station with the cold column of that day lies 59 to 64 hPa above the standard atmosphere there, the 1,089.1 hPa of Tosontsengel, 1,725 m, 14 to 40: a derivation of GH-3681).
+
+The world-wide bounds (300 to 1100 hPa) let through the pressure of another height (968.6 hPa at the Zugspitze, 2,956 m, where 705 are expected) and a P0 mistyped by a digit above the standard atmosphere (1093.3 hPa at 48 m, 85.8 above). A station without an elevation, or one outside -500 to 9,000 m, is not judged.
+
+So is a `noaa/ghcn` station at 0.0 m: its lists write 0.0 for stations they know no elevation of (the daily one BRM00083566, inland at about 827 m), and 54 of the 271 at 0.0 in the hourly one stand between 150 and 4,329 m (CHM00052940 reads 500.2 to 998 hPa), while the 0.0 of the lists read (DWD, ECCC, IMGW, Météo-France) is a coast.
+
+The margin below keeps Hurricane Irma (917.4 hPa at 10:00 UTC and 936.0 hPa an hour earlier at St-Barthélemy, 3 m, 2017-09-06, quality code 1) and the deep lows of Dumont d'Urville (938 hPa at 43 m, where 1,008 are expected); it lets 3 of the 19 readings of DWD's hourly station pressure beyond 75 hPa of the standard atmosphere (the research of GH-3681, over Berlin-Tempelhof, List auf Sylt and the Zugspitze) pass: 909.5, 910.1 and 908.5 hPa, 98 to 102 hPa below, which the check [`step`](#the-limits-of-a-jump-step) finds as spikes of about 100 hPa
+
+**`stuck`** judges a sensor that held one value over a period it should not have.
+
+**Every observation network**: a run of consecutive readings of one value of one station and parameter, as long as the table of [the limit of a run](#the-limit-of-a-run) says for the parameter, the resolution (10 minutes, hourly, daily) and the step the series is written at.
+
+The air temperature (an hour: 24 readings at tenths of a degree, 30 at halves, 40 at whole degrees; a day: 5), the dew point (twice that, hourly and at 10 minutes, not daily), the pressure (72 hourly readings, 36 at 10 minutes, 5 days; a station without a barometer writes its constant in every row), the mean wind speed (a calm is exempt) and, of a day, the rain above 1 mm, the gust, the snow depth and the new snow above 0: the limits of HadISD, ECA&D and GHCN-Daily, and this library's own derivation where none is published (10 minutes, a coarser daily step), each cited in the table.
+
+Not judged: where no source gives a limit ([the list](#what-stuck-does-not-judge)).
+
+DWD road: 24 readings or more (6 h) of one value of the air, the dew point or the road surface temperature, a gap longer than four times the station's usual one ending the run, melting ice excepted; and 24 readings or more of one value **above zero** of the precipitation intensity, a run of zeros being a dry spell and no fault (55 of the 575 stations that report one write 21.6 or 20.16 mm/h in every reading; the longest run of one non-zero intensity at the others is 13 readings, and 10 for the 10-minute precipitation of 148 stations of DWD observation over 400 days).
+
+RMI: the sunshine of station 6477 in the periods its sensor was stuck or dead
+
+**`step`** judges a reading that differs from the one before it by more than the weather does in that time, or that jumps away from both neighbours and back.
+
+**Every observation network**: of one station and parameter, a **step** (the change from the reading one step of the resolution before it is larger than the limit; the later reading is flagged) and a **spike** (a reading that departs from both neighbours by more than the limit, in opposite directions; the middle reading is flagged), as the table of [the limits of a jump](#the-limits-of-a-jump-step) says for the parameter and the resolution (10 minutes, hourly, daily): the air temperature and the dew point (an hour: a spike of 8 K, a step of 20 K; a day: a spike of 25 K), the pressure (60 hPa), the mean wind speed (a spike of 10 m/s, a step of 15 m/s): the limits of ISD, DMI, MADIS and GHCN-Daily, and this library's own data and derivation where none is published, each cited in the table.
+
+A reading further than one step from its neighbour (a null or a gap between) is not judged, nor is the first reading of a series. Not judged: where no source gives a limit, or the limit flags good readings ([the list](#what-step-does-not-judge))
+
+**`relations`** judges two readings of one row that contradict each other (a maximum below the mean, a dew point above the air temperature, a gust below the mean wind), or a day of sunshine longer than the day.
+
+**Every observation network**, for the parameters of one file (a dataset the provider collects whole), as [the table of relations](#the-relations-of-one-row-relations) says: the maximum is not below the mean and the mean not below the minimum (temperature, humidity, pressure, wind), the dew point is at most 0.2 K above the air temperature, a gust is not below the mean wind of its interval, and the sunshine of a day is at most the longest day length of its date at the station, and 5 % more.
+
+**Both readings of a broken pair are flagged**, since nothing says which is wrong; the check never downloads the other parameter and stands aside where it is missing. Not `consistency`, which is the hard check of a provider's own rules ([how they differ](#how-relations-differs-from-consistency))
+
+**`consistency`** judges a reading that another parameter of the same file contradicts.
+
+DWD road: a road surface more than 20 K above the air of the same minute with the sun more than 6 degrees below the horizon, the air counting only where it passed `range` and is not marked suspect by DWD's own flag. Météo-France: the humidity of an hour whose dew point lies below 0 °C at a station without frost (the same hygrometer), and a `tn12` that is the text of the `tx12` beside it (a copy, no minimum)
+
+**`floor`** judges a model value a little below the floor of its quantity.
+
+DWD DMO and MOSMIX (a forecast, soft in every other built-in check, but `floor` corrects and does not reject, so it keeps its mode): ICON writes -0.02 mm for the precipitation of an hour, down to -0.10, and the radiation of a night below 0; MOSMIX-SNOW writes the snow depth of a melting snow at -0.01 and -0.02 m, and at -0.07 m in the run of 2026-11-18.
+
+**hard sets the floor**, 0.0, and keeps the number; soft keeps the number as the value. Only round-off is clipped: down to a tolerance for each quantity (an amount of precipitation 0.2 mm, a radiation sum 0.01 MJ/m2, a depth of snow 10 cm, a duration 0.02 h), which `FLOORS` of `model/judge.py` gives with the largest round-off read; a value further below is the range's (`suspect:range` on a forecast)
+
+**`limits`** judges a reading outside the bounds **you** set for its parameter ([your own bounds](../plausibility.md#bounds-of-your-own-limits)).
+
+Judges nothing until you set a bound (`Options(value_limits=...)`, `WD_TS_VALUE_LIMITS`, `--value-limits`, `value_limits` of REST), and then only the parameters you name. The bounds are in the unit the values come back in, and are a check of their own beside `range`, whose bounds they neither narrow nor widen: a value outside both carries both verdicts, as far as both are in one mode ([the tokens](../plausibility.md#what-you-see-in-quality_flags))
+
+**`source`** judges a value the source itself marks as erroneous or doubtful in its own quality flag and returns.
+
+The codes the provider's documentation words as a failed check, erroneous, suspect, doubtful or poor, per provider ([below](#the-sources-own-verdict-source)): GHCN-Daily `QFLAG`, GHCNh `Suspect`/`Erroneous`, the letters of its source 382, source 345's `3` and `o`/`f` of a derived humidity, Frost `qualityCode` 7, CHMI `Suspect` and `Poor`, Environment Agency `Suspect`, Météo-France `Q` 2, DMI `validity:false`, NWS/MADIS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, Met Office MIDAS status `1`.
+
+Soft keeps the value and writes `suspect:source`; hard nulls it and writes `rejected:source,raw:<text>`, except the suspect level of a source that has two (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`), which stays `suspect:source`
+
+`stuck` is soft by default because it judges a series and not a value: identical readings are a sign of a stuck sensor and no proof, and what is found depends on what was read, which differs by network (see the caveats). `step` is soft for the same reason, and because a front is a real step. `source` is soft by default because its verdict is the source's and not ours.
+
+`relations` is soft because it cannot tell which of two readings is wrong and flags both, so a false alarm puts a good reading beside the bad one. Every other check is hard, which is what the library did for the networks it judged before the modes existed; since GH-3681 `range`, `elevation`, `stuck`, `step` and `relations` judge every network.
+
+</details>
 
 ## Where each check runs
 
-`range` and `elevation` run on every network that serves a quantity of their tables, `stuck`, `step` and `relations` on the observation networks among them, `consistency` and `floor` only for the providers that have such a rule, `source` where a provider's flag is mapped, and `limits` wherever you set a bound.
+`range` and `elevation` run on every network that serves a quantity of their tables, `stuck`, `step` and `relations` on those observation networks that serve a parameter of their own tables, `consistency` and `floor` only for the providers that have such a rule, `source` where a provider's flag is mapped, and `limits` wherever you set a bound.
 
 <details>
 <summary>Network by network</summary>
@@ -173,81 +248,6 @@ What no check covers, and why:
 - **Quantities with no bound.** The hydrology of Hub'Eau and the Environment Agency (apart from their `Douteuse` and `Suspect` readings, which `source` flags) judges nothing without bounds of your own, and no network judges its codes, the derived quantities and the gauges listed under [the table of ranges](#the-table-of-ranges): a number there stays as the source wrote it.
 
   The sources' own "erroneous" flags are judged by [`source`](#the-sources-own-verdict-source) where a provider is mapped, and are the source's own, returned as its flags, where it is not.
-
-</details>
-
-## The rule of each check
-
-What each check compares, and what it flags.
-
-<details>
-<summary>The rule and the bounds of each check, and why some are soft</summary>
-
-**`range`** judges a reading outside the physical range of its parameter.
-
-One table of bounds for every network, by canonical parameter and resolution (the rain of a minute and of a day differ), in the canonical unit, and generous: each rests on a record with room above it (the relative humidity's 1 % floor, which is no record, is the one exception), so that a value that is only odd stays ([the table](#the-table-of-ranges)).
-
-No network has bounds of its own in the table; a provider's `Bound` rule can only narrow it (Météo-France: no air below 0 °C at a station without frost). A relative humidity is held to 1 to 100 %, not 0 to 100: a failed hygrometer and a dropout write 0.0 (or 0.1, 0.4), which is inside every range of 0 up, and 1 % is far below any humidity the air of Germany reaches ([why 1](#relative-humidity-under-one-percent))
-
-**`elevation`** judges a station pressure the standard atmosphere does not allow at the station's elevation.
-
-In every network that serves a station pressure (`pressure_air_site`, `_mean`, `_min`, `_max`), for each station of the list that has an elevation.
-
-Against the pressure of the international standard atmosphere at that elevation, from **870/1013.25 of it** (143 hPa below at sea level: the lowest pressure on record, 870 hPa in Typhoon Tip, as a share of the standard atmosphere) to **75 hPa above it** (the 1,083.8 hPa of Agata, 261 m, the highest sea level pressure of a low station, reduced to the station with the cold column of that day lies 59 to 64 hPa above the standard atmosphere there, the 1,089.1 hPa of Tosontsengel, 1,725 m, 14 to 40: a derivation of GH-3681).
-
-The world-wide bounds (300 to 1100 hPa) let through the pressure of another height (968.6 hPa at the Zugspitze, 2,956 m, where 705 are expected) and a P0 mistyped by a digit above the standard atmosphere (1093.3 hPa at 48 m, 85.8 above). A station without an elevation, or one outside -500 to 9,000 m, is not judged.
-
-So is a `noaa/ghcn` station at 0.0 m: its lists write 0.0 for stations they know no elevation of (the daily one BRM00083566, inland at about 827 m), and 54 of the 271 at 0.0 in the hourly one stand between 150 and 4,329 m (CHM00052940 reads 500.2 to 998 hPa), while the 0.0 of the lists read (DWD, ECCC, IMGW, Météo-France) is a coast.
-
-The margin below keeps Hurricane Irma (917.4 hPa at 10:00 UTC and 936.0 hPa an hour earlier at St-Barthélemy, 3 m, 2017-09-06, quality code 1) and the deep lows of Dumont d'Urville (938 hPa at 43 m, where 1,008 are expected); it lets 3 of the 19 readings of DWD's hourly station pressure beyond 75 hPa of the standard atmosphere (the research of GH-3681, over Berlin-Tempelhof, List auf Sylt and the Zugspitze) pass: 909.5, 910.1 and 908.5 hPa, 98 to 102 hPa below, which the check [`step`](#the-limits-of-a-jump-step) finds as spikes of about 100 hPa
-
-**`stuck`** judges a sensor that held one value over a period it should not have.
-
-**Every observation network**: a run of consecutive readings of one value of one station and parameter, as long as the table of [the limit of a run](#the-limit-of-a-run) says for the parameter, the resolution (10 minutes, hourly, daily) and the step the series is written at.
-
-The air temperature (an hour: 24 readings at tenths of a degree, 30 at halves, 40 at whole degrees; a day: 5), the dew point (twice that, hourly and at 10 minutes, not daily), the pressure (72 hourly readings, 36 at 10 minutes, 5 days; a station without a barometer writes its constant in every row), the mean wind speed (a calm is exempt) and, of a day, the rain above 1 mm, the gust, the snow depth and the new snow above 0: the limits of HadISD, ECA&D and GHCN-Daily, and this library's own derivation where none is published (10 minutes, a coarser daily step), each cited in the table.
-
-Not judged: where no source gives a limit ([the list](#what-stuck-does-not-judge)).
-
-DWD road: 24 readings or more (6 h) of one value of the air, the dew point or the road surface temperature, a gap longer than four times the station's usual one ending the run, melting ice excepted; and 24 readings or more of one value **above zero** of the precipitation intensity, a run of zeros being a dry spell and no fault (55 of the 575 stations that report one write 21.6 or 20.16 mm/h in every reading; the longest run of one non-zero intensity at the others is 13 readings, and 10 for the 10-minute precipitation of 148 stations of DWD observation over 400 days).
-
-RMI: the sunshine of station 6477 in the periods its sensor was stuck or dead
-
-**`step`** judges a reading that differs from the one before it by more than the weather does in that time, or that jumps away from both neighbours and back.
-
-**Every observation network**: of one station and parameter, a **step** (the change from the reading one step of the resolution before it is larger than the limit; the later reading is flagged) and a **spike** (a reading that departs from both neighbours by more than the limit, in opposite directions; the middle reading is flagged), as the table of [the limits of a jump](#the-limits-of-a-jump-step) says for the parameter and the resolution (10 minutes, hourly, daily): the air temperature and the dew point (an hour: a spike of 8 K, a step of 20 K; a day: a spike of 25 K), the pressure (60 hPa), the mean wind speed (a spike of 10 m/s, a step of 15 m/s): the limits of ISD, DMI, MADIS and GHCN-Daily, and this library's own data and derivation where none is published, each cited in the table.
-
-A reading further than one step from its neighbour (a null or a gap between) is not judged, nor is the first reading of a series. Not judged: where no source gives a limit, or the limit flags good readings ([the list](#what-step-does-not-judge))
-
-**`relations`** judges two readings of one row that contradict each other (a maximum below the mean, a dew point above the air temperature, a gust below the mean wind), or a day of sunshine longer than the day.
-
-**Every observation network**, for the parameters of one file (a dataset the provider collects whole), as [the table of relations](#the-relations-of-one-row-relations) says: the maximum is not below the mean and the mean not below the minimum (temperature, humidity, pressure, wind), the dew point is at most 0.2 K above the air temperature, a gust is not below the mean wind of its interval, and the sunshine of a day is at most the longest day length of its date at the station, and 5 % more.
-
-**Both readings of a broken pair are flagged**, since nothing says which is wrong; the check never downloads the other parameter and stands aside where it is missing. Not `consistency`, which is the hard check of a provider's own rules ([how they differ](#how-relations-differs-from-consistency))
-
-**`consistency`** judges a reading that another parameter of the same file contradicts.
-
-DWD road: a road surface more than 20 K above the air of the same minute with the sun more than 6 degrees below the horizon, the air counting only where it passed `range` and is not marked suspect by DWD's own flag. Météo-France: the humidity of an hour whose dew point lies below 0 °C at a station without frost (the same hygrometer), and a `tn12` that is the text of the `tx12` beside it (a copy, no minimum)
-
-**`floor`** judges a model value a little below the floor of its quantity.
-
-DWD DMO and MOSMIX (a forecast, soft in every other built-in check, but `floor` corrects and does not reject, so it keeps its mode): ICON writes -0.02 mm for the precipitation of an hour, down to -0.10, and the radiation of a night below 0; MOSMIX-SNOW writes the snow depth of a melting snow at -0.01 and -0.02 m, and at -0.07 m in the run of 2026-11-18.
-
-**hard sets the floor**, 0.0, and keeps the number; soft keeps the number as the value. Only round-off is clipped: down to a tolerance for each quantity (an amount of precipitation 0.2 mm, a radiation sum 0.01 MJ/m2, a depth of snow 10 cm, a duration 0.02 h), which `FLOORS` of `model/judge.py` gives with the largest round-off read; a value further below is the range's (`suspect:range` on a forecast)
-
-**`limits`** judges a reading outside the bounds **you** set for its parameter ([your own bounds](../plausibility.md#bounds-of-your-own-limits)).
-
-Judges nothing until you set a bound (`Options(value_limits=...)`, `WD_TS_VALUE_LIMITS`, `--value-limits`, `value_limits` of REST), and then only the parameters you name. The bounds are in the unit the values come back in, and are a check of their own beside `range`, whose bounds they neither narrow nor widen: a value outside both carries both verdicts, as far as both are in one mode ([the tokens](../plausibility.md#the-tokens))
-
-**`source`** judges a value the source itself marks as erroneous or doubtful in its own quality flag and returns.
-
-The codes the provider's documentation words as a failed check, erroneous, suspect, doubtful or poor, per provider ([below](#the-sources-own-verdict-source)): GHCN-Daily `QFLAG`, GHCNh `Suspect`/`Erroneous`, the letters of its source 382, source 345's `3` and `o`/`f` of a derived humidity, Frost `qualityCode` 7, CHMI `Suspect` and `Poor`, Environment Agency `Suspect`, Météo-France `Q` 2, DMI `validity:false`, NWS/MADIS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, Met Office MIDAS status `1`.
-
-Soft keeps the value and writes `suspect:source`; hard nulls it and writes `rejected:source,raw:<text>`, except the suspect level of a source that has two (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`), which stays `suspect:source`
-
-`stuck` is soft by default because it judges a series and not a value: identical readings are a sign of a stuck sensor and no proof, and what is found depends on what was read, which differs by network (see the caveats). `step` is soft for the same reason, and because a front is a real step. `source` is soft by default because its verdict is the source's and not ours.
-
-`relations` is soft because it cannot tell which of two readings is wrong and flags both, so a false alarm puts a good reading beside the bad one. Every other check is hard, which is what the library did for the networks it judged before the modes existed; since GH-3681 `range`, `elevation`, `stuck`, `step` and `relations` judge every network.
 
 </details>
 

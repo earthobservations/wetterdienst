@@ -180,7 +180,7 @@ sentinel number), where the reader maps it itself. A check in `soft` mode keeps 
 | a sensor that holds one value for six hours (check `stuck`) | soft: the value, `suspect:stuck`; hard: null, `rejected:stuck,raw:<value>` | DWD road (air, dew point and road surface temperature; a precipitation intensity of one value above zero) |
 | a value the source flags missing | null, the flag | CHMI `4`, EA `Missing`, ECCC `M`, IMGW meteorology `8` |
 | a value the source's own flag marks erroneous or doubtful (check `source`, soft by default) | soft: the value, `suspect:source`; hard: null, `rejected:source,raw:<text>` (a suspect level stays `suspect:source`, see below) | GHCN `QFLAG` and GHCNh, Frost `7`, CHMI `1` and `2`, EA `Suspect`, Météo-France `2`, DMI `validity:false`, NWS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, MIDAS status `1`, GHCNh `o`, `f` and source 345's `3` |
-| a value the source flags suspect or invalid, with no check yet | the value, with the flag | RMI `validated`, SMHI `Y` (neither is a verdict, see [what is not read](plausibility.md#the-sources-own-verdict-source)) |
+| a value the source flags suspect or invalid, with no check yet | the value, with the flag | RMI `validated`, SMHI `Y` (neither is a verdict, see [what is not read](plausibility/judging.md#the-sources-own-verdict-source)) |
 
 <details>
 <summary>What the core counts, and which readings each check takes</summary>
@@ -229,7 +229,7 @@ null there, and one debug line per frame says how many: that count is the floor 
 **Stuck sensors**
 
 - A run of one value of the air temperature, the dew point, the pressure, the mean wind speed, and of a day the rain,
-  the gust and the snow, as long as the table of [the limit of a run](plausibility.md#the-limit-of-a-run) says.
+  the gust and the snow, as long as the table of [the limit of a run](plausibility/judging.md#the-limit-of-a-run) says.
 - For example 72 hourly readings of a pressure, 5 days, 36 at 10 minutes, which is the pressure of a station without a
   barometer, and 24 hourly readings of a temperature at tenths of a degree; also RMI (sunshine of station 6477).
 
@@ -239,7 +239,7 @@ null there, and one debug line per frame says how many: that count is the floor 
   both neighbours and back.
 - It reads the air temperature and the dew point (a spike of 8 K in an hour, a step of 20 K; a day: a spike of 25 K),
   the pressure (60 hPa) and the mean wind speed (a spike of 10 m/s, a step of 15 m/s), as the table of
-  [the limits of a jump](plausibility.md#the-limits-of-a-jump-step) says.
+  [the limits of a jump](plausibility/judging.md#the-limits-of-a-jump-step) says.
 
 </details>
 

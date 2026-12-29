@@ -62,7 +62,7 @@ lenient: a change larger than the limit in less time is no likelier.
 
 The first reading of a series has no predecessor and is no step and no spike; the last has no successor and is no
 spike. The series is the one the core is handed, as for ``stuck``
-(``docs/data/plausibility/judging.md``, "What step judges").
+(``docs/data/plausibility/judging.md``, "The limits of a jump (`step`)").
 
 What is **not judged**, because no source gives a limit, or because real data shows the limit that a source gives to
 flag good readings (``docs/data/plausibility/judging.md`` has the numbers, read on 2026-11-05 from DWD's

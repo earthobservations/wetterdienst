@@ -71,7 +71,7 @@ tokens in [the second one](#sentinels-in-quality_flags).
 - Where it is `hard` the value is null and the token `rejected:source,raw:<text>`, but for the milder level of a source that has
   two (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`), which stays `suspect:source`.
 - The codes of each provider, with the wording of its documentation, are on the
-  [plausibility page](plausibility.md#the-sources-own-verdict-source).
+  [plausibility page](plausibility/judging.md#the-sources-own-verdict-source).
 
 **Reading the tokens** (polars):
 
@@ -407,7 +407,7 @@ where `sort` orders by `value` or by a parameter's name.
 
 - `suspect:<check>` is the core's own verdict, in the mode `soft` (the default of `source`, `stuck`, `step` and
   `relations`). `suspect:source` is every code a provider words as suspect, doubtful, poor or erroneous (the
-  [plausibility page](plausibility.md#the-sources-own-verdict-source) cites each), so those are not listed again
+  [plausibility page](plausibility/judging.md#the-sources-own-verdict-source) cites each), so those are not listed again
   here. A `rejected:<check>` is a null value and no extreme.
 - `completeness:Incomplete` is the Environment Agency's own flag (the
   [Hydrology API](https://environment.data.gov.uk/hydrology/doc/reference): "completeness: Whether the value is based
