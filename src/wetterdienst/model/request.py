@@ -82,7 +82,7 @@ from wetterdienst.model.unit import UnitConverter
 from wetterdienst.model.util import create_station_id_from_string
 from wetterdienst.options import resolve_options
 from wetterdienst.settings import Settings
-from wetterdienst.util.datetime import newest, parse_date_window
+from wetterdienst.util.datetime import EARLIEST_BOUND, LATEST_BOUND, newest, parse_date_window
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.extras import import_optional
 from wetterdienst.util.geo import require_finite, require_location_in_range
@@ -838,10 +838,8 @@ class TimeseriesRequest:
             except InvalidTimeIntervalError as e:
                 msg = f"{name}={bound!r} is refused: {str(e).removesuffix('.')}; {_BOUND_FORMS}"
                 raise InvalidTimeIntervalError(msg) from e
-        first, last = (
-            instant.replace(tzinfo=ZoneInfo("UTC")) if not instant.tzinfo else instant.astimezone(ZoneInfo("UTC"))
-            for instant in window
-        )
+        # not yet in UTC: that step overflows at either end of the calendar, so it comes after the clamp
+        first, last = (instant if instant.tzinfo else instant.replace(tzinfo=ZoneInfo("UTC")) for instant in window)
         return first, last
 
     @staticmethod
@@ -892,6 +890,10 @@ class TimeseriesRequest:
             msg = "'start' must be smaller or equal to 'end'."
             raise ReversedTimeIntervalError(msg)
 
+        # after the order is checked, which two bounds beyond the same end would pass as one instant
+        first, last = (
+            min(max(instant, EARLIEST_BOUND), LATEST_BOUND).astimezone(ZoneInfo("UTC")) for instant in (first, last)
+        )
         return first, last
 
     @classmethod
