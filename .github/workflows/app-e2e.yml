@@ -83,8 +83,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # without `--with-deps`: the runner image has the libraries both browsers need, and what Ubuntu's mirror was
+      # asked for on top (55 MB of fonts and video codecs, which no spec uses) once took 22 minutes of a shard's 45
+      # (GH-5299). Firefox is in every shard. A library the image drops shows as a launch error that names it
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps firefox chromium
+        timeout-minutes: 10
+        run: npx playwright install firefox chromium
 
       - name: Setup uv
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
