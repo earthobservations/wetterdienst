@@ -24,7 +24,7 @@ A value is dated with its day. The hours of that day depend on the parameter. Th
 
 For the other values, see the file `Metadaten_Parameter` in the station's ZIP file at DWD.
 
-More in [Time zones and reference times](../../../time_reference.md#dwd).
+More in [Time zones and reference times](../../../time_reference/dwd.md).
 
 ## datasets
 

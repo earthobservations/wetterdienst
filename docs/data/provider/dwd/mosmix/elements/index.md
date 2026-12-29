@@ -15,7 +15,7 @@ two trimmed runs of those files, and the table and its columns are built from th
 
 ## What the table says
 
-- Every value is the window that **ends** at its timestamp (see the [time reference](../../../../time_reference.md)), so a
+- Every value is the window that **ends** at its timestamp (see the [time reference](../../../../time_reference/dwd.md)), so a
   value of `RR6c` at 06 UTC is the 6 hours from 00 to 06 UTC.
 - Each element keeps **one cadence for the whole run** (1, 3, 6, 12 or 24 h). There is no "hourly for the first days,
   then 3-hourly" any more: every precipitation element reaches the last step of its cadence, like `TTT` and `FF`.

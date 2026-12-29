@@ -65,7 +65,7 @@ parameters: at Uccle (6447) RMI's SYNOP layer at hour H equals the 10-minute rec
 direction to the digit, station pressure within 0.03 hPa, precipitation within 0.15 mm in 91 of 91 reports). Either
 the SYNOP layer is built from the record one step before the hour, or these stamps are interval starts. The data
 cannot settle it; RMI has not answered (2026-11-22). The library keeps the end reading, and the row of the
-[time reference](../../../time_reference.md) stays unverified ([GH-3137](https://github.com/earthobservations/wetterdienst/issues/3137)).
+[time reference](../../../time_reference/rmi.md) stays unverified ([GH-3137](https://github.com/earthobservations/wetterdienst/issues/3137)).
 
 ## License
 

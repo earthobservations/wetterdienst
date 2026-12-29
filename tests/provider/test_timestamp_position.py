@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """A dataset declared `start` on the library's word is one whose reader stamps the first day (GH-3134).
 
-`docs/data/time_reference.md` is the evidence of a position the provider states, and `tests/test_docs.py` holds it to
+`docs/data/time_reference/` is the evidence of a position the provider states, and `tests/test_docs.py` holds it to
 the metadata. A stamp the reader builds itself has no such row: `LIBRARY_BUILT_START` lists those datasets, and the
 check in `conftest.py` holds every frame a test builds for one to the claim. What is held here is that the check has
 something to see: that the frame it judges is not one that no test ever builds, and that it can fail.

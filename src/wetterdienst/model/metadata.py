@@ -82,7 +82,7 @@ ExtentScope = Literal["global", "national", "regional"]
 #: `middle` (the start, end or middle of the interval; for a date stamp, the interval begins or ends on that date).
 #: What the value is, a reading or an aggregate, is its `aggregation`. Not stated is None, never one of these, and a
 #: dataset whose parameters differ declares None and a value on each parameter (`ParameterModel.timestamp_position`).
-#: The page `docs/data/time_reference.md` keeps the evidence and `tests/test_docs.py` holds the two together (GH-3134).
+#: The pages of `docs/data/time_reference/` keep the evidence and `tests/test_docs.py` holds the two together (GH-3134).
 TimestampPosition = Literal["instant", "start", "end", "middle"]
 
 #: one line per member, written once: the docs build renders them into the table of `docs/data/parameters.md`
@@ -1213,7 +1213,7 @@ class DatasetModel(BaseModel):  # noqa: PLW1641
     date_required: bool
     parameters: list[ParameterModel]
     #: where the stamp of every parameter sits in the row's interval, null where that is not stated or the
-    #: parameters differ (they then declare it themselves); declared here once, held to `docs/data/time_reference.md`
+    #: parameters differ (they then declare it themselves); declared here once, held to `docs/data/time_reference/`
     timestamp_position: TimestampPosition | None = None
     #: where the stations of the dataset are where that is less than the network's (`dwd/dmo` is global, its `icon_eu`
     #: dataset is Europe): null for a dataset that has the extent of its network (GH-3456)

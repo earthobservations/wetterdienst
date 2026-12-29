@@ -15,7 +15,7 @@
 - `snow_depth_new`: the 24 hours up to 09 UTC of the date.
 - `snow_depth`: one reading, usually at 09 UTC.
 
-More in [Time zones and reference times](../../../time_reference.md#metoffice).
+More in [Time zones and reference times](../../../time_reference/metoffice.md).
 
 ## datasets
 

@@ -21,7 +21,7 @@ Rain stations (`rain`), in Hungarian local time:
 - `precipitation_amount`: 06:45 of the date to 06:45 of the next day.
 - `snow_depth`: one reading, at 06:45 of the date.
 
-More in [Time zones and reference times](../../../time_reference.md#hungaromet).
+More in [Time zones and reference times](../../../time_reference/hungaromet.md).
 
 ## datasets
 
