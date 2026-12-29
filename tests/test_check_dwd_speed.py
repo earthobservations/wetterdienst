@@ -90,6 +90,75 @@ def test_an_error_says_nothing_about_the_speed(status: int, capsys: pytest.Captu
     assert "::warning" in capsys.readouterr().out
 
 
+def _hang_up(handler: BaseHTTPRequestHandler) -> None:
+    """Close the connection without a response."""
+    handler.close_connection = True
+
+
+def _in_turn(*answers: Callable[[BaseHTTPRequestHandler], None]) -> Callable[[BaseHTTPRequestHandler], None]:
+    """Answer the first request with the first of `answers`, and so on."""
+    remaining = iter(answers)
+
+    def answer(handler: BaseHTTPRequestHandler) -> None:
+        next(remaining)(handler)
+
+    return answer
+
+
+def test_no_answer_twice_ends_the_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With words of its own."""
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    with _server(_hang_up) as url:
+        assert speed.main(["--url", url]) == 1
+    output = capsys.readouterr().out
+    assert output.count("no answer to measure") == 2
+    assert "::error title=No answer from DWD to this runner" in output
+    assert "Nothing was tested: no answer from this runner" in summary.read_text(encoding="utf-8")
+
+
+def test_a_server_that_stays_silent_is_no_answer(capsys: pytest.CaptureFixture[str]) -> None:
+    """A request that runs into the timeout, as a TLS handshake that does (GH-5285)."""
+    over = threading.Event()
+    with _server(lambda _: over.wait(5)) as url:
+        try:
+            assert speed.main(["--url", url, "--timeout", "0.3"]) == 1
+        finally:
+            over.set()
+    assert "no answer from this runner" in capsys.readouterr().out
+
+
+def test_a_second_try_that_is_answered_lets_the_job_go_on() -> None:
+    """One bad moment does not end a job."""
+    with _server(_in_turn(_hang_up, _fast)) as url:
+        assert speed.main(["--url", url]) == 0
+
+
+@pytest.mark.parametrize("first", ["slow", "silent"])
+def test_one_slow_try_and_one_without_an_answer_end_the_job(first: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """Both are signs of the runner."""
+    over = threading.Event()
+
+    def drips(handler: BaseHTTPRequestHandler) -> None:
+        _head(handler, speed.SIZE)
+        with contextlib.suppress(OSError):
+            while not over.wait(0.02):
+                handler.wfile.write(b"x" * 1000)
+                handler.wfile.flush()
+
+    answers = (drips, _hang_up) if first == "slow" else (_hang_up, drips)
+    with _server(_in_turn(*answers)) as url:
+        try:
+            assert speed.main(["--url", url, "--seconds", "0.5"]) == 1
+        finally:
+            over.set()
+    output = capsys.readouterr().out
+    assert "::error title=Runner too slow for DWD" in output
+    assert "no answer" in output
+
+
 def test_a_transfer_that_ends_early_says_nothing_about_the_speed() -> None:
     """A connection closed after a few bytes is no slow one."""
 

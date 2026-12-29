@@ -6,8 +6,10 @@ Some GitHub runners are served by opendata.dwd.de at a small fraction of the usu
 their 600 s limit one after the other, and the job is cancelled at its own limit, after 90 minutes and without a
 summary. This reads the start of a large file, and ends the job where that is too slow.
 
-Exits 1 only for a transfer it has measured as too slow, twice. A host that does not answer, or answers with an
-error, says nothing about the speed: the tests then run, and skip what is down as they always do.
+Exits 1 after two tries that each were too slow or got no answer at all: a TLS handshake that times out has turned out
+to be a sign of such a runner as well. Where DWD is down for everyone the job is red either way, only sooner. An answer
+with an HTTP error, or a transfer that breaks off, says nothing about the speed: the tests then run, and skip what is
+down as they always do.
 
 Standard library only: it runs before the project is installed.
 """
@@ -35,14 +37,25 @@ FLOOR = 300_000.0
 TIMEOUT = 15.0
 
 
+class NoAnswerError(Exception):
+    """The host was not reached, or sent no response."""
+
+
 def measure(url: str, *, size: int = SIZE, seconds: float = SECONDS, timeout: float = TIMEOUT) -> float | None:
-    """Read up to `size` bytes for up to `seconds` and return the bytes a second, or None where that says nothing."""
+    """Read up to `size` bytes for up to `seconds` and return the bytes a second, or None where that says nothing.
+
+    Raises:
+        NoAnswerError: there was no response to measure.
+
+    """
     request = urllib.request.Request(url, headers={"Range": f"bytes=0-{size - 1}"})  # noqa: S310
     try:
         response = urllib.request.urlopen(request, timeout=timeout)  # noqa: S310
-    except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
-        print(f"no answer to measure: {error!r}")
+    except urllib.error.HTTPError as error:
+        print(f"answered with an error: {error!r}")
         return None
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
+        raise NoAnswerError(repr(error)) from error
     with response:
         started = time.monotonic()
         received = 0
@@ -65,15 +78,24 @@ def measure(url: str, *, size: int = SIZE, seconds: float = SECONDS, timeout: fl
     return received / elapsed
 
 
-def report(rates: list[float], floor: float) -> str:
-    """Write what the summary of the job says when it is ended."""
-    measured = " and ".join(f"{rate / 1e6:.2f} MB/s" for rate in rates)
-    return (
-        "## Nothing was tested: this runner gets data from opendata.dwd.de too slowly\n\n"
-        f"Measured {measured}, below the floor of {floor / 1e6:.2f} MB/s.\n\n"
+def report(rates: list[float | None], floor: float) -> tuple[str, str]:
+    """Return the title of the error and what the summary of the job says when it is ended; None is a try unanswered."""
+    measured = " and ".join("no answer" if rate is None else f"{rate / 1e6:.2f} MB/s" for rate in rates)
+    if all(rate is None for rate in rates):
+        title = "No answer from DWD to this runner"
+        heading = "no answer from this runner"
+        found = "opendata.dwd.de gave no answer to two requests (none within the timeout, or no connection)."
+    else:
+        title = "Runner too slow for DWD"
+        heading = "this runner gets data from opendata.dwd.de too slowly"
+        found = f"Measured {measured}, below the floor of {floor / 1e6:.2f} MB/s."
+    text = (
+        f"## Nothing was tested: {heading}\n\n"
+        f"{found}\n\n"
         "This is not a failed test. No test of this job was run, those of the other providers included.\n"
         "Run the job again to get another runner (`gh run rerun <run> --failed`).\n"
     )
+    return f"{title}, nothing was tested", text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -82,11 +104,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--url", default=URL)
     parser.add_argument("--floor", type=float, default=FLOOR, help="bytes a second")
     parser.add_argument("--seconds", type=float, default=SECONDS)
+    parser.add_argument("--timeout", type=float, default=TIMEOUT)
     arguments = parser.parse_args(argv)
-    rates: list[float] = []
-    # a second measurement, so that one bad moment does not end a job
+    rates: list[float | None] = []
+    # a second try, so that one bad moment does not end a job
     for _ in range(2):
-        rate = measure(arguments.url, seconds=arguments.seconds)
+        try:
+            rate = measure(arguments.url, seconds=arguments.seconds, timeout=arguments.timeout)
+        except NoAnswerError as error:
+            print(f"no answer to measure: {error}")
+            rates.append(None)
+            continue
         if rate is None:
             print("::warning title=DWD speed not measured::The speed of opendata.dwd.de was not measured.")
             return 0
@@ -94,8 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         if rate >= arguments.floor:
             return 0
         rates.append(rate)
-    text = report(rates, arguments.floor)
-    print("::error title=Runner too slow for DWD, nothing was tested::This is not a failed test: run the job again.")
+    title, text = report(rates, arguments.floor)
+    print(f"::error title={title}::This is not a failed test: run the job again.")
     print(text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(summary).open("a", encoding="utf-8") as file:
