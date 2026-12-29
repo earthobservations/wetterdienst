@@ -1,0 +1,152 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""Only the columns and rows of an hourly GHCNh file that the answer takes are reshaped, and it is the same (GH-4997).
+
+The reader parses the columns of the parameters that are read and cuts the rows to the months around the window. What a
+check says of a reading in the window must be what it says with the whole record, also where the check reads far beyond
+the window: `stuck` takes the step a thermometer is read at from the calendar year.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import TYPE_CHECKING
+
+import polars as pl
+import pytest
+from polars.testing import assert_frame_equal
+
+from tests.provider.value_stubs import ghcnh_psv, serve, stations_result
+from wetterdienst import Settings
+from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest, api
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+UTC = dt.UTC
+STATION = "ACM00078861"
+#: 30 hours of one temperature, in April, the one month of the year that is written in tenths of a degree
+RUN_START = dt.datetime(2001, 4, 16, tzinfo=UTC)
+RUN_END = RUN_START + dt.timedelta(hours=29)
+
+
+def _file() -> bytes:
+    """Write a year of hourly readings in whole degrees but for April, with a run of one value and a calm wind."""
+    columns = [parameter.name_original for parameter in NoaaGhcnRequest.metadata["hourly"]["data"]]
+    rows = []
+    stamp = dt.datetime(2001, 1, 1, tzinfo=UTC)
+    index = 0
+    while stamp.year == 2001:
+        temperature = f"{10 + index % 7}" if stamp.month != 4 else f"{10 + index % 7}.{index % 9 + 1}"
+        if RUN_START <= stamp <= RUN_END:
+            temperature = "13.3"
+        calm = stamp.hour == 0
+        rows.append(
+            (
+                f"{stamp:%Y-%m-%dT%H:%M:%S}",
+                {
+                    "temperature": temperature,
+                    "wind_direction": "0" if calm else "90",
+                    "wind_speed": "0.0" if calm else "3.1",
+                    "precipitation": "0.2",
+                },
+            )
+        )
+        stamp += dt.timedelta(hours=1)
+        index += 1
+    return ghcnh_psv(STATION, columns, rows)
+
+
+def _values(
+    monkeypatch: pytest.MonkeyPatch,
+    parameters: Sequence[str],
+    start: dt.datetime | None = None,
+    end: dt.datetime | None = None,
+) -> pl.DataFrame:
+    body = _file()
+    serve(monkeypatch, api, {f"GHCNh_{STATION}": body})
+    request = NoaaGhcnRequest(
+        parameters=[("hourly", "data", parameter) for parameter in parameters] or [("hourly", "data")],
+        start=start,
+        end=end,
+        settings=Settings(cache_disable=True),
+    )
+    return stations_result(request, "hourly", "data", STATION).values().all().df
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        pytest.param(RUN_START, RUN_END, id="the-run"),
+        pytest.param(RUN_START + dt.timedelta(hours=28), RUN_END + dt.timedelta(days=1), id="the-end-of-the-run"),
+        pytest.param(dt.datetime(2001, 1, 1, tzinfo=UTC), dt.datetime(2001, 1, 2, tzinfo=UTC), id="the-start"),
+    ],
+)
+def test_a_window_is_judged_as_the_whole_record_is(
+    monkeypatch: pytest.MonkeyPatch, start: dt.datetime, end: dt.datetime
+) -> None:
+    """The rows of a window are those of the whole record, values and flags."""
+    whole = _values(monkeypatch, [], dt.datetime(2001, 1, 1, tzinfo=UTC), dt.datetime(2001, 12, 31, 23, tzinfo=UTC))
+    windowed = _values(monkeypatch, [], start, end)
+    assert not windowed.is_empty()
+    assert_frame_equal(windowed, whole.filter(pl.col("timestamp").is_between(start, end)))
+
+
+def test_a_run_in_a_year_of_whole_degrees_is_not_stuck_for_the_month_around_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """April alone is in tenths, where 24 hours of one value are stuck; the year is in whole degrees, where 40 are."""
+    df = _values(monkeypatch, ["temperature_air_2m"], RUN_START, RUN_END)
+    assert df.height == 30
+    assert df["quality_flags"].unique().to_list() == [None]
+
+
+@pytest.mark.parametrize(
+    "parameter",
+    ["temperature_air_2m", "wind_direction", "wind_speed", "precipitation_amount_since_last_routine_report"],
+)
+def test_one_parameter_answers_as_in_the_whole_dataset(monkeypatch: pytest.MonkeyPatch, parameter: str) -> None:
+    """A parameter read alone has the values and flags it has beside the others, the calm wind among them."""
+    start, end = RUN_START, RUN_END
+    alone = _values(monkeypatch, [parameter], start, end)
+    together = _values(monkeypatch, [], start, end).filter(pl.col("parameter") == parameter)
+    assert not alone.is_empty()
+    assert_frame_equal(alone, together)
+
+
+def test_only_the_columns_of_what_is_read_are_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A wind direction takes its codes and the speed beside it, and no other element."""
+    read: list[list[str]] = []
+    read_csv = pl.read_csv
+
+    def keep(*args: object, **kwargs: object) -> pl.DataFrame:
+        df = read_csv(*args, **kwargs)  # type: ignore[arg-type]
+        read.append(df.columns)
+        return df
+
+    monkeypatch.setattr(api.pl, "read_csv", keep)
+    _values(monkeypatch, ["wind_direction"], RUN_START, RUN_END)
+    columns = [columns for columns in read if "wind_direction" in columns][-1]
+    assert sorted(columns) == [
+        "DATE",
+        "STATION",
+        "wind_direction",
+        "wind_direction_Measurement_Code",
+        "wind_direction_Quality_Code",
+        "wind_direction_Source_Code",
+        "wind_speed",
+    ]
+
+
+def test_a_line_with_more_fields_than_the_header_is_still_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A garbled body is no file to read some columns of: it is refused, as when every column was read."""
+    body = _file()
+    serve(monkeypatch, api, {f"GHCNh_{STATION}": body + b"\n" + body.split(b"\n")[1] + b"|1|2"})
+    request = NoaaGhcnRequest(
+        parameters=[("hourly", "data", "temperature_air_2m")],
+        start=RUN_START,
+        end=RUN_END,
+        settings=Settings(cache_disable=True),
+    )
+    with pytest.raises(pl.exceptions.ComputeError, match="more fields"):
+        stations_result(request, "hourly", "data", STATION).values().all()
