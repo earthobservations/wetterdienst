@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from io import BytesIO
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -297,3 +298,10 @@ def test_a_quote_that_is_not_closed_is_still_refused(monkeypatch: pytest.MonkeyP
     lines[100] = b';"'.join(lines[100].rsplit(b";", 1))
     with pytest.raises(pl.exceptions.ComputeError):
         _values(monkeypatch, ["temperature_air_mean_2m"], JUNE, JUNE + HOUR, b"\n".join(lines))
+
+
+def test_the_header_is_read_without_guessing_the_types_of_the_lines() -> None:
+    """The oldest supported polars guesses them for a read of no rows too, and refuses a later decimal (GH-4997)."""
+    lines = ["station_abbr;reference_timestamp;tre200h0", *["SMA;01.01.2020 00:00;1"] * 200]
+    content = BytesIO("\n".join([*lines, "SMA;02.01.2020 00:00;1.5", ""]).encode("windows-1252"))
+    assert api._columns(content, ["tre200h0"]) == ["reference_timestamp", "tre200h0"]  # noqa: SLF001
