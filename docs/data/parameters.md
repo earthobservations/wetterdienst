@@ -573,7 +573,7 @@ PEGELONLINE's `LT` is `LUFTTEMPERATUR` (`LUFTTEMPERATUR ROHDATEN` at most statio
 height for it, so the 2 m of the name was an assumption (0.166.0, GH-3242).
 
 <details>
-<summary>Old and new names</summary>
+<summary>Old and new names, and why</summary>
 
 Three declared parameters are gone because `stations.json?timeseries=<shortname>` answers 0 stations for each of their
 shortnames (786 stations on the list of 2026-10-21; 61 of them have an `LT` series), so no request could return a value.
@@ -597,7 +597,7 @@ air temperature are unchanged, and the request for the old name is refused with 
 Nine names of two networks (DWD SWSMOS, DWD derived) were changed before 1.0 (0.166.0, GH-3263).
 
 <details>
-<summary>Old and new names</summary>
+<summary>Old and new names, and why</summary>
 
 Values and units are unchanged, and a request for an old name is refused with the new one named.
 
@@ -645,9 +645,9 @@ the French stations (07280 Dijon at 09 UTC on 2026-10-22: 603 against 297 W/m2; 
 part of the global radiation cannot be.
 
 <details>
-<summary>Old and new names</summary>
+<summary>Old and new names, and why</summary>
 
-Multiplied by the sine of the sun's elevation (20 and 26 degrees on average over the hour) it is 209 and 198 W/m2 and
+Multiplied by the sine of the sun's elevation (20 and 26 degrees on average over the hour) the direct radiation at Dijon and Ajaccio is 209 and 198 W/m2 and
 stays below the global value in all six daytime reports of the two stations.
 
 That is the direct normal irradiance, which WMO-No. 8 (chapter 7.2) has a pyrheliometer measure with its receiving
@@ -673,7 +673,7 @@ irradiance figure (to complicate things) is however the value coming directly fr
 incidence." Its unit is "Kjoules/ sq metre over the observation period", here the hour.
 
 <details>
-<summary>Old and new names</summary>
+<summary>Old and new names, and why</summary>
 
 The global and the diffuse radiation of the same table are those "on a horizontal surface". So the number is the energy
 of the hour on a plane perpendicular to the sun's rays, and no component on a horizontal surface. The name says so

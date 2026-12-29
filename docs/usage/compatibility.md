@@ -22,7 +22,7 @@ of their own:
 | the `metadata` block | `schema_version` of the block | a member it had changes its type or is gone, so that a stored answer can be told from one in a later shape; a new member does not move it |
 | the web app | `app/package.json`, its own [changelog](https://github.com/earthobservations/wetterdienst/blob/main/CHANGELOG_APP.md) | its own releases, see [The web app and the image](#the-web-app-and-the-image) |
 
-By semantic versioning a break of a frozen surface is a major version, an addition a minor, a fix a patch. Two breaks
+By semantic versioning a break of a frozen surface is a major version, an addition a minor, a fix a patch. Some breaks
 are made in a minor, see [Which release a break takes](#which-release-a-break-takes).
 
 ## What each surface promises
@@ -82,7 +82,7 @@ Not breaking, and so possible in a minor release:
 - fixing a defect so that the library does what its documentation says.
 
 <details>
-<summary>Unions and enums of an answer, and a few other cases</summary>
+<summary>Corrections of a provider's values</summary>
 
 A correction of what a provider's values mean or how they are stamped (a unit, a timestamp that was an hour off, a
 parameter that was mapped to the wrong quantity) is marked **Breaking** in the changelog, though no name changes,
@@ -98,9 +98,9 @@ Nothing detects a changed value, so a reviewer has to catch a correction that is
 ### Which release a break takes
 
 From 1.0.0 a break of a frozen surface takes a **major** release, announced as **Breaking**, with three exceptions that
-are made in a minor release, each with a **Breaking** entry:
+are made in a minor release, each with a **Breaking** entry.
 
-A correction of data, a source that has ended, a source that restructures and a raised floor of Python.
+They are a correction of data, a source that has ended, a source that restructures and a raised floor of Python.
 
 <details>
 <summary>The exceptions in full</summary>
@@ -134,7 +134,8 @@ These may change in a minor or a patch release, with a changelog entry where a c
 
 - the internals of a provider, `wetterdienst.util` and names that start with an underscore;
 - the texts of errors, warnings and the log, the server's HTML pages and the pixels of an image;
-- which parameters a provider offers, the values a hard check rejects, and the station ids;
+- which parameters a provider adds, or loses because their source has ended;
+- the values, which follow the provider's revisions and the hard checks, and the station ids;
 - the keys of `fsspec_client_kwargs`;
 - whether a slow request is a 504 or an answer in part;
 - the keys, columns and notes of the compact format.
@@ -530,8 +531,6 @@ the answer is the REST answer, but for the `values`, `stations`, `statistics`, `
 
 <details>
 <summary>Arguments, formats and schemas</summary>
-
-
 
 - An argument a tool does not take is refused with the names of those it takes, with one exception: `pretty` at any
   value and `width`, `height` and `scale` as `null`, which the tools took until the options that only REST needs were

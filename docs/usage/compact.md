@@ -1,7 +1,7 @@
 # Compact format
 
-The compact format is an answer as text: a header and tables. It holds what the JSON holds in a tenth of the characters
-or less, for an assistant or a script that pays for every character.
+The compact format is an answer as text: a header and tables. It holds what the JSON holds in fewer characters, for long
+series a tenth or less, for an assistant or a script that pays for every character.
 
 | To find | Go to |
 | --- | --- |
@@ -36,7 +36,7 @@ one at a time.
 
 **REST API**: `GET /api/<route>?...&format=compact` for the routes `values`, `stations`, `interpolate`, `summarize`,
 `providers`, `coverage`, `statistics`, `station-ids`, `history`, `kostra`, `glossary`, `alerts`, `storm-cells` and
-`issues`; `providers` takes `?format=compact` alone.
+`issues`; `providers` needs no other parameter.
 
 Answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body. `values`, `stations`, `interpolate` and
 `summarize` are held to `rows`, not streamed; `statistics`, `station-ids`, `history`, `kostra`, `glossary`, `alerts`,
@@ -151,7 +151,7 @@ An answer is lines of UTF-8 text, each ended by a newline (no other character br
 
 `rows` are the rows of the long form of the answer, one for each non-empty cell and for each null reading the answer
 keeps (`drop_nulls=false`, which the wide shape always is), the same for either shape (`metadata.counts.rows` is the
-rows of the shape)
+rows of the shape).
 
 </details>
 
@@ -312,9 +312,9 @@ Tables: `stations`, `values ... point=<id>` and `basis ... (exceptions)`.
 <details>
 <summary>How they differ from values, and their size</summary>
 
-They share one builder and the grammar of `values`: the same header, the same tables of readings (a row a timestamp, a
-column a parameter, its unit in the column line), the same `stations` table, and, in place of the quality flags of a
-reading, what it was made from.
+`interpolate` and `summarize` share one builder and the grammar of `values`: the same header, the same tables of
+readings (a row a timestamp, a column a parameter, its unit in the column line), the same `stations` table, and, in
+place of the quality flags of a reading, what it was made from.
 
 The point is the series, so its tables say `point=<id>` where those of `values` say `station=<id>` (the id is the one
 the JSON has as the `station_id` of the readings: the point's, a hash of its name).
@@ -559,7 +559,7 @@ line counts the rows of the table, which is `metadata.counts.rows` of the JSON.
 <details>
 <summary>Size, compared with JSON</summary>
 
-It is one table under the header of `values`. The JSON of a list of stations spends most of its characters on the names
+The `stations` answer is one table under the header of `values`. The JSON of a list of stations spends most of its characters on the names
 of its keys, which every station repeats, on the dataset that every station is listed for and on the many ids and dates
 that are null; the text says each of these once.
 
@@ -687,7 +687,7 @@ imported on this server is left out and told so).
   and a number): the identifier is the key without its `#2`, none where the key is the name
 
 - `networks`: a row for each network, in the order of its provider: `provider`, `network`, `kind`, `scope`, `continents`
-  and `country_codes` (words joined by `\|`; the column is there only where a network has any, which a national one does
+  and `country_codes` (words joined by `|`; the column is there only where a network has any, which a national one does
   not), `bbox` (`west south east north`, a whole degree without its `.0`), `date_required`, `parameters` (how many the
   network has), `url` (the source) and `copyright` (the rights holder's notice, not the credit line to cite)
 
@@ -708,7 +708,7 @@ answer with no provider has the header and no table.
 <summary>Size, compared with JSON</summary>
 
 The JSON of every provider is 20,716 characters (22 providers, 36 networks); the compact text is 12,085 (-42 %), and a
-tool's structured content `{"result": <text>}` 12,266 against 20,727. Nearly every run of an assistant calls it first,
+tool's structured content `{"result": <text>}` 12,266 against 20,727. Nearly every run of an assistant calls `providers` first,
 so its answer stays in the context for every later step.
 
 | Call | JSON | compact | | tool JSON | tool compact | |
@@ -813,7 +813,7 @@ network back with a reader that shares no code with the writer and gets the JSON
 <details>
 <summary>Size, compared with JSON</summary>
 
-Its JSON is a `metadata` block and `resolutions`, which is nested (resolution, dataset, parameter, each with keys) and
+The JSON of `coverage` is a `metadata` block and `resolutions`, which is nested (resolution, dataset, parameter, each with keys) and
 most of it is the long description of each parameter; the compact text is one table for each dataset, a row for each
 parameter, in the order of the network.
 
@@ -856,7 +856,7 @@ Tables: `groups ...` for each parameter, `series` and `over_groups`.
 <details>
 <summary>What it turns inside out</summary>
 
-Its JSON is one object for each series (a station and a parameter) with its report, the statistics over its groups
+The JSON of `statistics` is one object for each series (a station and a parameter) with its report, the statistics over its groups
 (`over_groups`) and the groups, each group an object with the same keys. The compact text turns that inside out: the
 groups of a parameter are one table with the station in a column, and what is said once for a series is a table of its
 own.
@@ -1027,9 +1027,9 @@ Tables: `stations`, `providers`, `licenses` and `searched`.
 <details>
 <summary>Why the JSON is long</summary>
 
-Its JSON is the `metadata` block (the request, the counts, the licence and the credit line of each provider, and one
-object for each of the 18 networks that were asked) and the stations, each an object with the same 14 keys, so the
-networks that found nothing are most of it.
+The JSON of `station_ids` is the `metadata` block (the request, the counts, the licence and the credit line of each
+provider, and one object for each of the 18 networks that were asked) and the stations, each an object with the same 14
+keys, so the networks that found nothing are most of it.
 
 The compact text is the stations as the `stations` table, the providers as the tables of `providers`, and the networks
 asked as a table of their own.
@@ -1195,7 +1195,7 @@ Tables: `histories` and one `history <section>` for each section.
 <details>
 <summary>What it turns inside out</summary>
 
-Its JSON is one object for each history (a station and a dataset), each with up to five sections of records, every
+The JSON of `history` is one object for each history (a station and a dataset), each with up to five sections of records, every
 record an object with the same keys and a station name that most repeat. The compact text turns that inside out as
 `statistics` does: a table for each section, a row for each record.
 
@@ -1357,9 +1357,9 @@ them), so up to 198 rows.
 One table, `values`: a row for each duration and return period.
 
 <details>
-<summary>What it answers</summary>
+<summary>What its JSON holds</summary>
 
-Its JSON is the `metadata` block, the `version` and `edition`, the `cell` (its id, row, column, the position of its
+The JSON of `kostra` is the `metadata` block, the `version` and `edition`, the `cell` (its id, row, column, the position of its
 centre and its four corners) and the `values`, each an object of the same five keys. The compact text is the header and
 one table.
 
@@ -1486,14 +1486,14 @@ One table, `parameters`, a row for each parameter.
 <details>
 <summary>What its JSON holds</summary>
 
-Its JSON is a `metadata` block and `parameters`, a list of entries with the same six keys each (`name`, `unit_type`,
+The JSON of `glossary` is a `metadata` block and `parameters`, a list of entries with the same six keys each (`name`, `unit_type`,
 `unit`, `unit_symbol`, `description` and `aggregation`, null for a plain name); the compact text is a header of the
 warnings and one table of the parameters.
 
 </details>
 
 <details>
-<summary>An example</summary>
+<summary>An example, and what a call copies out of it</summary>
 
 ```text
 # wetterdienst-compact/1 glossary
@@ -1526,7 +1526,7 @@ starts with `#`.
 </details>
 
 <details>
-<summary>What a call copies out of it</summary>
+<summary>The header, renamed names and an empty answer</summary>
 
 **The header** is the warnings only, one `warning <code>: <message>` line each or `warnings: none`, as for `values`.
 
@@ -1819,7 +1819,7 @@ Tables: `cells` and `track`, the forecast positions.
 <details>
 <summary>Why the JSON is long</summary>
 
-Its JSON is the `metadata` block, the `reference_time` of the scan and the `cells`, each an object of 26 keys with the
+The JSON of `storm_cells` is the `metadata` block, the `reference_time` of the scan and the `cells`, each an object of 26 keys with the
 outline as nested GeoJSON and the forecast track as a nested list of 12 positions, so most of its characters are
 brackets, the names of the keys, which every cell repeats, and the coordinates. The compact text is a header, one table
 of the cells and one of their forecast positions.
@@ -2028,7 +2028,7 @@ One table, `issues`, with one column.
 <details>
 <summary>What its JSON holds</summary>
 
-Its JSON is the `metadata` block and a list of times, each `2026-11-25T21:00:00.000000+00:00`. The compact text is the
+The JSON of `issues` is the `metadata` block and a list of times, each `2026-11-25T21:00:00.000000+00:00`. The compact text is the
 header, which holds the block, and one table of one column.
 
 </details>
