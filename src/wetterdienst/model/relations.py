@@ -158,7 +158,8 @@ SUNSHINE: tuple[str, ...] = ("sunshine_duration",)
 
 
 #: where the parameters of a ladder are not of one window by the source's own definition, by network and resolution:
-#: the ladder (its quantity) and the names that are left out of it (``GH-3681``).
+#: the ladder (its quantity) and the names that are left out of it (``GH-3681``). Also where the source rounds the two
+#: of one window differently, so that the order breaks in sound readings (CHMI).
 #:
 #: - **Météo-France**, `daily/core`: ``TM`` is the "daily mean of the hourly temperatures", while ``TN`` and ``TX`` are
 #:   the extremes "under shelter" of a window the description of the fields does not give (the description gives one
@@ -199,8 +200,8 @@ def relations_for(
 ) -> tuple[Relation, ...]:
     """Give the pairs of canonical parameters the check judges in a dataset that has ``names``, at a resolution.
 
-    ``network`` is ``provider/network``: a few networks have a ladder whose rungs are not of one window by the source's
-    own definition (``NOT_ONE_WINDOW``), which is left out for them.
+    ``network`` is ``provider/network``: a few networks have a ladder whose rungs do not hold each
+    other in sound readings (``NOT_ONE_WINDOW``: not of one window, or rounded differently), which is left out for them.
     """
     if resolution not in RESOLUTIONS:
         return ()

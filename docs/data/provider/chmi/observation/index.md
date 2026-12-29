@@ -64,7 +64,7 @@ Cheb, August 2025):
   `Fprum` ("prům", mean) and none for `F`, and does not say how either is averaged, nor over how many seconds a gust is.
   Cheb writes `Fprum` in whole m/s (August 2025, and January and November 2025).
 - A wind direction of 360 is north. `Dprum` writes north as 0 too.
-- A day whose gust is 0 is written with the gust direction 0, a calm: the direction is null, with `raw:0`. No 10-minute
+- A day whose gust is 0 is written with the gust direction 0, a calm: the direction is null, with `raw:0.0`. No 10-minute
   speed of 0 was in the files read, and CHMI does not say how it writes a calm there, so nothing is mapped.
 - CHMI's `meta3.csv` names a flag `V` ("Variable") of `D` and `Dmax`. It is handed on as `element:V` in
   `quality_flags`; no file read holds one, so what value stands beside it is not known.

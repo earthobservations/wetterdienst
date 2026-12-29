@@ -142,7 +142,7 @@ _SPEED_OF_DAILY_DIRECTION = {"Dmax": "Fmax"}
 
 
 def _without_calm_directions(directions: pl.DataFrame, speeds: list[pl.DataFrame]) -> pl.DataFrame:
-    """Null the direction 0 of a day whose gust is 0, a calm, which keeps ``raw:0`` (GH-3222)."""
+    """Null the direction 0 of a day whose gust is 0, a calm, which keeps ``raw:0.0``, the file's own text (GH-3222)."""
     if not speeds:
         return directions
     beside = pl.concat(speeds).select("timestamp", pl.col("value").alias(SPEED_BESIDE))
@@ -365,7 +365,8 @@ class ChmiObservationValues(TimeseriesValues):
                 urls += self._element_urls(station_id, parameter.name_original, element_config, config, last_year)
                 if config["layout"] == "daily" and (speed := _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)):
                     urls += self._element_urls(station_id, speed, config["elements"][speed], config)
-        return FilesAhead(urls=urls, ttl=CacheExpiry.TWELVE_HOURS)
+        # the gust is named for itself and for its direction
+        return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS)
 
     def _collect_station_parameter_or_dataset(
         self,
@@ -388,6 +389,8 @@ class ChmiObservationValues(TimeseriesValues):
             return pl.DataFrame()
 
         frames: list[pl.DataFrame] = []
+        # the frames of the elements read so far, so that the gust is not read again for the calm of its direction
+        by_element: dict[str, list[pl.DataFrame]] = {}
         for parameter, element_config in self._elements_read(dataset, parameters, config):
             last_year = None
             if ended := LAST_YEAR.get(dataset.resolution.name, {}).get(parameter.name_original):
@@ -398,8 +401,13 @@ class ChmiObservationValues(TimeseriesValues):
             )
             speed = _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)
             if read and speed and config["layout"] == "daily":
-                speeds = self._collect_element(station_id, speed, config["elements"][speed], config, settings=settings)
+                speeds = by_element.get(speed)
+                if speeds is None:
+                    speeds = self._collect_element(
+                        station_id, speed, config["elements"][speed], config, settings=settings
+                    )
                 read = [_without_calm_directions(df, speeds) for df in read]
+            by_element[parameter.name_original] = read
             frames.extend(read)
         if not frames:
             return pl.DataFrame()

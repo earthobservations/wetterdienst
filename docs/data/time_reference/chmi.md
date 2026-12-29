@@ -64,9 +64,9 @@ CHMI timestamps in UTC. It does not state where a timestamp sits in its period; 
 
   Wind, data check (not documentation), Praha-Ruzyně, Brno-Tuřany and Cheb, 2 to 30 August 2025: the daily `Fmax` is the highest 10-minute `Fmax` of the day in UTC+1 on 29 of 29 days at each, and `Dmax` the 10-minute `Dmax` beside it; with the UTC day 28, 26 and 29 of 29.
 
-  Rows: SRA; TMA, TMI; other parameters.
+  Rows: SRA; TMA, TMI; Fmax, Dmax; other parameters.
 
-  In full: not stated (found by comparing the data: SRA the 24 h from 06 UTC of the timestamp's date, TMA/TMI the 24 h to 20 UTC of the timestamp's date).
+  In full: not stated (found by comparing the data: SRA the 24 h from 06 UTC of the timestamp's date, TMA/TMI the 24 h to 20 UTC of the timestamp's date, Fmax/Dmax the day in UTC+1, 23 UTC of the day before to 23 UTC of the date).
 
 #### monthly
 
