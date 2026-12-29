@@ -36,7 +36,7 @@ export const tileCounts = () => ({ wanted: wanted.size, downloaded: downloaded.s
  */
 export async function serveTiles(page: Page, zoom: number): Promise<() => void> {
   let shown = true
-  await page.route(url => url.hostname.endsWith('tile.openstreetmap.org'), async (route) => {
+  await page.route(url => url.hostname === 'tile.openstreetmap.org' || url.hostname.endsWith('.tile.openstreetmap.org'), async (route) => {
     const tile = new URL(route.request().url()).pathname
     if (!shown || tile.split('/')[1] !== String(zoom))
       return route.fulfill({ contentType: 'image/png', body: STAND_IN })
