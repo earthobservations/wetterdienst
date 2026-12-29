@@ -11,6 +11,7 @@ request -- see https://www.dmi.dk/friedata/dokumentation/climate-data.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 
@@ -29,7 +30,7 @@ from wetterdienst.provider.dmi.observation.metadata import DmiObservationMetadat
 from wetterdienst.util.network import download_file
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
@@ -378,6 +379,21 @@ class DmiObservationValues(TimeseriesValues):
             if country in in_countries:
                 by_the_end = by_the_end | (pl.col("parameterId") == parameter)
         return by_the_end
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        if window is None:
+            return 0
+        span = _WINDOW_SPAN.get(dataset.resolution.value)
+        # at least one page of each window: how many a window has is known once it is read
+        return max(1, math.ceil((window[1] - window[0]) / span)) if span else 1
 
     def _collect_station_parameter_or_dataset(
         self,

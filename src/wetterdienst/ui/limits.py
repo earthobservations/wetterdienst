@@ -60,6 +60,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.request import DatasetRead, TimeseriesRequest
     from wetterdienst.model.result import StationsResult
+    from wetterdienst.model.values import TimeseriesValues
     from wetterdienst.settings import Settings
 
 
@@ -79,6 +80,10 @@ class Limits(BaseModel):
     )
     max_stream_rows: int = Field(
         description="The most rows (estimated) of an answer streamed as `ndjson` or `csv` by `stations` or `values`.",
+    )
+    max_files: int = Field(
+        description="The most files one request may ask a data provider for, counted before the first is asked for, "
+        "where the provider serves its data in many files (a week, a day or a year each); 0 for none.",
     )
     max_groups: int = Field(
         description="The most groups of an answer of `statistics`, held as the stations are read and sent as one body.",
@@ -109,6 +114,7 @@ def limits_of(settings: Settings) -> Limits:
         max_stations=settings.restapi_max_stations,
         max_rows=settings.restapi_max_rows,
         max_stream_rows=settings.restapi_max_stream_rows,
+        max_files=settings.restapi_max_files,
         max_groups=settings.restapi_max_groups,
         max_rows_in_flight=settings.restapi_max_rows_in_flight,
         timeout=settings.restapi_timeout,
@@ -117,12 +123,20 @@ def limits_of(settings: Settings) -> Limits:
     )
 
 
-def _refuse(limit: str, maximum: int, requested: int, message: str, *, tool_message: str | None = None) -> ProblemError:
+def _refuse(
+    limit: str,
+    maximum: int,
+    requested: int,
+    message: str,
+    *,
+    tool_message: str | None = None,
+    extra: dict[str, int] | None = None,
+) -> ProblemError:
     return ProblemError(
         400,
         message,
         ProblemKind.LIMIT_EXCEEDED,
-        extra={"limit": limit, "maximum": maximum, "requested": requested},
+        extra={"limit": limit, "maximum": maximum, "requested": requested, **(extra or {})},
         tool_detail=tool_message,
     )
 
@@ -188,6 +202,82 @@ def check_stations_in_reach(count: int, limits: Limits, *, distance: str) -> Non
         )
         error = _refuse("stations", limits.max_stations, count, message)
         raise error
+
+
+#: earlier than any record read file by file
+_EARLIEST = dt.datetime(1800, 1, 1, tzinfo=dt.UTC)
+
+
+def check_files(stations: StationsResult, limits: Limits, *, nearest: int | None = None) -> None:
+    """Refuse a request that would ask the provider for more files than the limit, before the first (GH-5316).
+
+    Counted are the stations the request reads, or the `nearest` of a ranking around a point, which an interpolation
+    or a summary needs at least: which further ones it reads is known only as it reads. A reader that cannot count
+    its files beforehand (`TimeseriesValues._files_of`) counts as none and is not refused. The refusal names the
+    longest window, ending where the request's does, that would fit.
+    """
+    if not limits.max_files or stations.df.is_empty():
+        return
+    if nearest is None:
+        station_ids = _station_ids_read(stations, stations.df).to_list()
+    else:
+        station_ids = stations.df.get_column("station_id").unique(maintain_order=True).head(nearest).to_list()
+    # a stand-in for a result, as the tests of the other limits hand in, counts no files
+    reader = getattr(stations, "values", None)
+    values = reader() if reader is not None else None
+    if not hasattr(values, "_count_files"):
+        return
+    start = stations.start
+    end = stations.end
+    files = values._count_files(station_ids, start, end)  # noqa: SLF001
+    if files <= limits.max_files:
+        return
+    head = (
+        f"This request would ask the data provider for about {files:,} files, more than the {limits.max_files:,} "
+        "this server asks for in one request."
+    )
+    days = _days_that_fit(values, stations, station_ids, limits.max_files)
+    # a point request names no stations, and a file holds a whole dataset for most readers
+    named = ["stations"] if nearest is None else []
+    named += ["datasets", "parameters"] if values._files_by_parameter else ["datasets"]  # noqa: SLF001
+    fewer = f"fewer {' or '.join(named)}"
+    if days:
+        advice = f"Ask for a `timestamp` window of at most {days:,} days, or {fewer}."
+    else:
+        advice = f"Ask for a shorter `timestamp` window, or {fewer}."
+    message = f"{head} {advice}"
+    extra = {"fits_days": days} if days else {}
+    error = _refuse("files", limits.max_files, files, message, extra=extra)
+    raise error
+
+
+def _days_that_fit(
+    values: TimeseriesValues,
+    stations: StationsResult,
+    station_ids: list[str],
+    maximum: int,
+) -> int:
+    """Give the days of the longest window that fits, ending where the request's does, 0 for none.
+
+    A request without dates reads the whole record: its window ends at the latest end the list states, now at most.
+    """
+    now = dt.datetime.now(dt.UTC)
+    if stations.end is not None:
+        last = min(stations.end, now)
+    else:
+        ended = stations.df.filter(stations.df.get_column("station_id").is_in(station_ids))
+        last = min(cast("dt.datetime | None", ended.get_column("end_timestamp").max()) or now, now)
+    start = stations.start or _EARLIEST
+    if last <= start:
+        return 0
+    fits, too_long = 0, (last - start).days + 1
+    while too_long - fits > 1:
+        days = (fits + too_long) // 2
+        if values._count_files(station_ids, last - dt.timedelta(days=days), last) <= maximum:  # noqa: SLF001
+            fits = days
+        else:
+            too_long = days
+    return fits
 
 
 def check_rows(

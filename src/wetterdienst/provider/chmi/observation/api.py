@@ -375,6 +375,36 @@ class ChmiObservationValues(TimeseriesValues):
         # the gust is named for itself and for its direction
         return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS)
 
+    _files_by_parameter = True
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        config = _RESOLUTION_CONFIG[dataset.resolution.value]
+        elements = [parameter for parameter, _ in self._elements_read(dataset, list(dataset.parameters), config)]
+        if config["layout"] != "subdaily":
+            return len(elements)
+        if start is None or end is None:
+            return 0
+        start = max(start, _SUBDAILY_START.replace(tzinfo=dt.UTC))
+        window = self._read_window(station_id, start, end, first_year=SUBDAILY_FIRST_YEAR)
+        if window is None:
+            return 0
+        years = [year for year, _ in _months(*window)]
+        # no file is asked for past the last year of an element the source stopped publishing (`_element_urls`)
+        ended = LAST_YEAR.get(dataset.resolution.name, {})
+        return sum(
+            sum(
+                1 for year in years if parameter.name_original not in ended or year <= ended[parameter.name_original][0]
+            )
+            for parameter in elements
+        )
+
     def _collect_station_parameter_or_dataset(
         self,
         station_id: str,

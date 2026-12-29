@@ -26,7 +26,7 @@ from wetterdienst.util.datetime import round_minutes
 from wetterdienst.util.network import _without_url_secrets, download_file, drop_unreadable_download
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Iterable, Iterator, Sequence
     from typing import BinaryIO
 
     from wetterdienst.model.metadata import ParameterModel
@@ -136,6 +136,28 @@ class GeosphereObservationValues(TimeseriesValues[DatasetModel]):
         if resolution in self._window_timestamps:
             timestamps = min(timestamps, self._window_timestamps[resolution])
         return timestamps * self._timesteps[resolution]
+
+    _files_by_parameter = True
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        resolution = dataset.resolution.value
+        start = start or self._default_start_dates[resolution]
+        end = end or dt.datetime.now(dt.UTC)
+        window = self._read_window(
+            station_id, start, end, first_year=self._default_start_dates[resolution].year, by_station=False
+        )
+        if window is None:
+            return 0
+        span = self._window_span(resolution, len(parameters))
+        day = timedelta(days=1)
+        return sum(1 for _ in _time_windows(window[0] - day, window[1] + day, span))
 
     def _collect_station_parameter_or_dataset(
         self,

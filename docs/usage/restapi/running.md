@@ -29,6 +29,7 @@ The [threat model](https://github.com/earthobservations/wetterdienst/blob/main/.
 | `WD_RESTAPI_MAX_STATIONS` | 100 | stations per request, see [Limits](limits.md) |
 | `WD_RESTAPI_MAX_ROWS` | 500,000 | rows of one body |
 | `WD_RESTAPI_MAX_STREAM_ROWS` | 10,000,000 | rows of a stream |
+| `WD_RESTAPI_MAX_FILES` | 1,000 | [files of one request](limits.md) |
 | `WD_RESTAPI_MAX_GROUPS` | 50,000 | groups of `statistics` |
 | `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` | 500,000 | [rows in flight](#rows-in-flight) |
 | `WD_RESTAPI_MAX_CONCURRENT` | 20 | [requests at once](#concurrency) |

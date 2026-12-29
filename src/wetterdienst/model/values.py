@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from contextlib import closing, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Generic, Literal, NamedTuple, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, NamedTuple, cast
 
 import polars as pl
 from tqdm import tqdm
@@ -758,6 +758,36 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         first = max(start, dt.datetime(max(year, 1), 1, 1, tzinfo=dt.UTC))
         last = min(end, ahead.replace(minute=0, second=0, microsecond=0))
         return (first, last) if first <= last else None
+
+    #: whether each parameter is in files of its own, so that fewer of them are fewer files
+    _files_by_parameter: ClassVar[bool] = False
+
+    def _files_of(
+        self,
+        station_id: str,  # noqa: ARG002
+        dataset: DatasetModel,  # noqa: ARG002
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,  # noqa: ARG002
+        end: dt.datetime | None,  # noqa: ARG002
+    ) -> int | None:
+        """Say how many files reading a station's dataset over a window asks the provider for, without asking.
+
+        None where the reader cannot say beforehand. What the REST API holds a request to (`ui.limits.check_files`).
+        """
+        return None
+
+    def _count_files(self, station_ids: Sequence[str], start: dt.datetime | None, end: dt.datetime | None) -> int:
+        """Count the files the stations of these ids are read from, for the datasets asked for and listed for each."""
+        listed = set(self._sr.df.select("station_id", "resolution", "dataset").iter_rows())
+        files = 0
+        for dataset, parameters in group_parameters_by_dataset(
+            cast("Iterable[ParameterModel]", self._sr.request.parameters)
+        ):
+            resolution = dataset.resolution.name
+            for station_id in station_ids:
+                if (station_id, resolution, dataset.name) in listed:
+                    files += self._files_of(station_id, dataset, parameters, start, end) or 0
+        return files
 
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Query data for all stations and parameters and return a DataFrame for each station.

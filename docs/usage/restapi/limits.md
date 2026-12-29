@@ -14,6 +14,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/version"
 | `stations` | 100 | stations one `values` or `history` request reads | `WD_RESTAPI_MAX_STATIONS` |
 | `rows` | 500,000 | rows of an answer sent as one body | `WD_RESTAPI_MAX_ROWS` |
 | `stream_rows` | 10,000,000 | rows of a streamed answer | `WD_RESTAPI_MAX_STREAM_ROWS` |
+| `files` | 1,000 | files one request asks a data provider for, see below | `WD_RESTAPI_MAX_FILES` |
 | `groups` | 50,000 | groups of a [`statistics`](statistics.md) answer | `WD_RESTAPI_MAX_GROUPS` |
 | `series` | 100 | series (stations × parameters) of a `statistics` request | none |
 | `image_points` | 100,000 | points of a [chart](charts.md#image-size) | none |
@@ -47,6 +48,15 @@ A request whose estimate is over a limit is a 400 `limit-exceeded`, before anyth
   "requested": 1284
 }
 ```
+
+Some providers serve their data in many files: `fmi` a week of hourly data each, `lhmt` a day. `files` refuses a
+request for more of them than the limit before the first is asked for, for `values` in every format, `statistics`,
+`interpolate` and `summarize`. Such a refusal has `fits_days` as well, the days of the longest window that would fit
+(about 19 years of hourly `fmi` data for one station).
+
+Counted are `aemet`, `chmi`, `dmi`, `eccc`, `fmi`, `geosphere`, `knmi`, `lhmt`, `metoffice`, `nrcs/snotel` and `rmi`,
+over all stations, datasets and parameters of the request; for `interpolate` and `summarize` the nearest stations they
+need at least. A file is what is asked for one period: `aemet` takes two requests for each, counted as one.\nThe other providers are not counted: what they ask for is only known from a listing of their files.
 
 An answer over `rows` that fits `stream_rows` is told to use `format=ndjson` or `format=csv`; one with a `first` is
 told a narrower request, one with a `filter` alone that or a stream.

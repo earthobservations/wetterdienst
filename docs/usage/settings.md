@@ -347,6 +347,10 @@ too long gets a 504. `0` switches a limit off. See
 
   Rows of a streamed answer.
 
+- **`restapi_max_files`** · `WD_RESTAPI_MAX_FILES` · default `1000`
+
+  Files one request asks a data provider for.
+
 - **`restapi_max_groups`** · `WD_RESTAPI_MAX_GROUPS` · default `50000`
 
   Groups of an answer of `statistics`.

@@ -23,6 +23,7 @@ import { stackSvgs } from '~/utils/explorer-image'
 import { LARGE_THRESHOLD, pointCount, trendOf } from '~/utils/explorer-model'
 import { EXPLORER_ENDPOINTS, explorerEndpoint, explorerQuery } from '~/utils/explorer-request'
 import { tableUnits, unitLookup } from '~/utils/explorer-units'
+import { startWithinFiles } from '~/utils/file-window'
 import { formatDate } from '~/utils/format'
 import { limitRefusal } from '~/utils/limit-refusal'
 import { processingNote } from '~/utils/processing-note'
@@ -298,6 +299,25 @@ const limitNotice = computed(() => {
   const { context } = request
   const stationMode = request.mode === 'station'
   // a window helps against the rows, not against the stations
+  // a way on that the server would refuse for its files is not offered (GH-5316)
+  const withinFiles = (range: { startDate?: string, endDate?: string } | undefined) => {
+    const records = stationMode ? context.records.map(record => ({ start: record.start_timestamp?.slice(0, 10), end: record.end_timestamp?.slice(0, 10) })) : []
+    const starts = records.map(record => record.start).filter(Boolean) as string[]
+    const startDate = range?.startDate ?? (starts.length ? starts.reduce((a, b) => a < b ? a : b) : undefined)
+    if (!startDate)
+      return true
+    return startWithinFiles({
+      provider: String(request.query.provider),
+      network: String(request.query.network),
+      resolution: context.resolution,
+      records,
+      stationCount: stationMode ? context.stationCount : 4,
+      parameterCount: context.parameterCount,
+      maxFiles: serverLimits.value.max_files,
+      startDate,
+      endDate: range?.endDate ?? new Date().toISOString().slice(0, 10),
+    }) === startDate
+  }
   const window = refusal.limit === 'rows' && context.resolution
     ? windowForRefusal({
         requested: refusal.requested,
@@ -331,7 +351,7 @@ const limitNotice = computed(() => {
   }).span !== null
   const stream = serverLimits.value.max_stream_rows
   // streamed, the rows are held to the stream limit (`values` only): offered where they fit it
-  const csv = refusal.limit === 'rows' && stationMode && (stream === 0 || refusal.requested <= stream)
+  const csv = refusal.limit === 'rows' && stationMode && withinFiles(context.range) && (stream === 0 || refusal.requested <= stream)
     ? streamedCsvHref(request)
     : null
   return {
@@ -339,7 +359,7 @@ const limitNotice = computed(() => {
     point: !stationMode,
     stationCount: context.stationCount,
     parameterCount: context.parameterCount,
-    window,
+    window: window && withinFiles(window) ? window : null,
     noWindow,
     noReadings,
     // the window is for the selection the refusal was for, not one made since

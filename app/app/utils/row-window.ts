@@ -30,10 +30,12 @@ export interface RowLimits {
   max_rows: number
   max_stations: number
   max_stream_rows: number
+  /** the files one request may ask a data provider for */
+  max_files: number
 }
 
 /** The limits of a server that sets none of its own (`RESTAPI_MAX_*` of `wetterdienst.settings`). */
-export const DEFAULT_ROW_LIMITS: Readonly<RowLimits> = { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000 }
+export const DEFAULT_ROW_LIMITS: Readonly<RowLimits> = { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000, max_files: 1000 }
 
 /**
  * How long before now the end in a station list may lie and the station still be counted as

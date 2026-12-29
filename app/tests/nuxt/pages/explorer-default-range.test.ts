@@ -117,6 +117,38 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     vi.setSystemTime(new Date(at))
   })
 
+  it('starts no range of more files than the server asks a provider for in one request', async () => {
+    const { wrapper, vm, list } = await open({ list: stations(1, '1960-01-01T00:00:00+00:00') })
+    Object.assign(vm.parameterSelectionState.selection, { provider: 'fmi', network: 'observation', dateRequired: true })
+    await wrapper.vm.$nextTick()
+    Object.assign(vm.parameterSelectionState.selection, { resolution: 'hourly', dataset: 'data' })
+    await wrapper.vm.$nextTick()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    vm.parameterSelectionState.selection.parameters = ['temperature_air_mean_2m']
+    vm.stationSelectionState.selection.stations = list
+    await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY))
+    // a week of hourly data to a file: 999 files are about 19 years, of the 66 that would fit the rows
+    const years = (Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000 / 365.25
+    expect(years).toBeGreaterThan(19)
+    expect(years).toBeLessThan(19.2)
+    expect(vm.defaultWindow).toBeNull()
+  })
+
+  it('keeps the last days of stations without a record within the files of one request', async () => {
+    const list = stations(100).map(station => ({ ...station, start_timestamp: null as unknown as string }))
+    const { wrapper, vm } = await open({ list })
+    Object.assign(vm.parameterSelectionState.selection, { provider: 'lhmt', network: 'observation', dateRequired: true })
+    await wrapper.vm.$nextTick()
+    Object.assign(vm.parameterSelectionState.selection, { resolution: 'hourly', dataset: 'data' })
+    await wrapper.vm.$nextTick()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    vm.parameterSelectionState.selection.parameters = ['temperature_air_mean_2m']
+    vm.stationSelectionState.selection.stations = list
+    await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY))
+    // a day to a file and 100 stations: nine days each
+    expect((Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000).toBe(8)
+  })
+
   it('starts the newest window that fits where the whole record of the selection is more than one answer', async () => {
     const { wrapper, vm, list } = await open()
     await select(wrapper, vm, list.slice(0, 30))

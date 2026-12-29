@@ -48,7 +48,7 @@ from wetterdienst.util.network import (
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from wetterdienst.util.network import File
 
@@ -509,6 +509,23 @@ class AemetObservationValues(TimeseriesValues):
             chunk_end = min(chunk_start + step, end_year)
             yield chunk_start, chunk_end
             chunk_start = chunk_end + 1
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        if dataset.resolution.value == Resolution.HOURLY:
+            return 1
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        if window is None:
+            return 0
+        if dataset.resolution.value == Resolution.DAILY:
+            return sum(1 for _ in self._date_chunks(*window))
+        return sum(1 for _ in self._year_chunks(window[0].year, window[1].year))
 
     def _collect_station_parameter_or_dataset(
         self,

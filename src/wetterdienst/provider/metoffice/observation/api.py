@@ -61,6 +61,7 @@ from wetterdienst.util.network import _without_url_secrets, download_file, namin
 from wetterdienst.util.response_warnings import note_left_out, note_open_window
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from datetime import datetime
 
 log = logging.getLogger(__name__)
@@ -261,6 +262,24 @@ class MetOfficeObservationValues(TimeseriesValues):
                 period_count_column=config["period_count_column"],
             )
         return df if not df.is_empty() else None
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: datetime | None,
+        end: datetime | None,
+    ) -> int:
+        station_row = self._sr.df.filter(
+            (pl.col("station_id") == station_id)
+            & (pl.col("resolution") == dataset.resolution.name)
+            & (pl.col("dataset") == dataset.name)
+        )
+        start = start or station_row.item(0, "start_timestamp")
+        end = end or station_row.item(0, "end_timestamp")
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        return window[1].year - window[0].year + 1 if window else 0
 
     def _collect_station_parameter_or_dataset(
         self,

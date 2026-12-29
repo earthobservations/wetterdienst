@@ -36,15 +36,25 @@ const { t, locale } = useI18n()
 const number = (value: number) => formatNumber(value, locale.value, 0)
 
 const isStations = computed(() => props.refusal.limit === 'stations')
+const isFiles = computed(() => props.refusal.limit === 'files')
 
 const stationsText = computed(() => t('dataViewer.limitStationsCount', { count: props.stationCount }))
 const parametersText = computed(() => t('dataViewer.limitParametersCount', { count: props.parameterCount }))
 
-const title = computed(() => isStations.value ? t('dataViewer.limitStationsTitle') : t('dataViewer.limitRowsTitle'))
+const title = computed(() => {
+  if (isFiles.value)
+    return t('dataViewer.limitFilesTitle')
+  return isStations.value ? t('dataViewer.limitStationsTitle') : t('dataViewer.limitRowsTitle')
+})
 
-const body = computed(() => isStations.value
-  ? t('dataViewer.limitStationsBody', { requested: number(props.refusal.requested), maximum: number(props.refusal.maximum) })
-  : t('dataViewer.limitRowsBody', { requested: number(props.refusal.requested), maximum: number(props.refusal.maximum) }))
+const body = computed(() => {
+  const numbers = { requested: number(props.refusal.requested), maximum: number(props.refusal.maximum) }
+  if (isFiles.value) {
+    const text = t('dataViewer.limitFilesBody', numbers)
+    return props.refusal.fitsDays ? `${text} ${t('dataViewer.limitFilesFits', { days: number(props.refusal.fitsDays) })}` : text
+  }
+  return isStations.value ? t('dataViewer.limitStationsBody', numbers) : t('dataViewer.limitRowsBody', numbers)
+})
 
 // what can be done, with the counts of the selection where the page has them
 const narrow = computed(() => {
@@ -67,9 +77,9 @@ const applyLabel = computed(() => {
 
 // the rows are the cause: no window to offer says so, as the buttons are not there to say it. Said only
 // where the page could count the span: without one (no station publishes its record) it cannot tell
-const showNoWindow = computed(() => !isStations.value && !props.window && props.noWindow === true)
+const showNoWindow = computed(() => !isStations.value && !isFiles.value && !props.window && props.noWindow === true)
 
-const showNoReadings = computed(() => !isStations.value && !props.window && props.noReadings === true)
+const showNoReadings = computed(() => !isStations.value && !isFiles.value && !props.window && props.noReadings === true)
 
 const headingId = useId()
 </script>

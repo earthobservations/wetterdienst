@@ -14,6 +14,7 @@ import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
+import { startWithinFiles } from '~/utils/file-window'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange, listRecords } from '~/utils/row-window'
 import { MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
@@ -630,6 +631,7 @@ function startDateRange() {
     if (starts.length) {
       range.startDate = starts.reduce((a, b) => a < b ? a : b)
       range.endDate = ends.reduce((a, b) => a > b ? a : b)
+      keepWithinFiles()
     }
   }
   const { provider, network, resolution, parameters } = parameterSelectionState.value.selection
@@ -663,11 +665,13 @@ function startDateRange() {
     range.startDate = chosen.window.startDate
     range.endDate = chosen.window.endDate
     defaultWindow.value = chosen.window
+    keepWithinFiles()
   }
   else if (chosen.kind === 'whole') {
     range.startDate = chosen.startDate
     range.endDate = chosen.endDate
     defaultWindow.value = null
+    keepWithinFiles()
   }
   else if (dateRangeRequired.value) {
     // a range is asked for, and no station says where its record begins (GH-4868)
@@ -678,6 +682,46 @@ function startDateRange() {
     // what the page started before no longer holds, and nothing is the user's
     range.startDate = undefined
     range.endDate = undefined
+    defaultWindow.value = null
+    // the whole record, asked for without dates, can be more files than the server asks for: then a range after all
+    const records = fileRecords(stations)
+    const starts = records.map(record => record.start).filter(Boolean) as string[]
+    if (starts.length) {
+      const startDate = starts.reduce((a, b) => a < b ? a : b)
+      const endDate = records.map(record => record.end ?? today).reduce((a, b) => a > b ? a : b)
+      const within = startWithinFiles({ provider, network, resolution, records, stationCount: records.length, parameterCount: parameters.length, maxFiles: serverLimits.value.max_files, startDate, endDate })
+      if (within !== startDate) {
+        range.startDate = within
+        range.endDate = endDate
+      }
+    }
+  }
+}
+
+function fileRecords(stations: readonly { start_timestamp?: string | null, end_timestamp?: string | null }[]) {
+  return stations.map(station => ({ start: station.start_timestamp?.slice(0, 10), end: station.end_timestamp?.slice(0, 10) }))
+}
+
+// a range the page fills in is not one the server refuses for its files (GH-5316)
+function keepWithinFiles() {
+  const { mode, selection, dateRange } = stationSelectionState.value
+  if (!dateRange.startDate || !dateRange.endDate)
+    return
+  const { provider, network, resolution, parameters } = parameterSelectionState.value.selection
+  const start = startWithinFiles({
+    provider,
+    network,
+    resolution,
+    records: mode === 'station' ? fileRecords(selection.stations) : [],
+    // an interpolation reads four stations at least, a summary one
+    stationCount: mode === 'station' ? selection.stations.length : 4,
+    parameterCount: parameters.length,
+    maxFiles: serverLimits.value.max_files,
+    startDate: dateRange.startDate,
+    endDate: dateRange.endDate,
+  })
+  if (start !== dateRange.startDate) {
+    dateRange.startDate = start
     defaultWindow.value = null
   }
 }
@@ -692,6 +736,7 @@ function startLastDays() {
   const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: parameters.length, tidy: mode !== 'station' || dataSettings.value.shape !== 'wide', future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
   dateRange.startDate = chosen.startDate
   dateRange.endDate = chosen.endDate
+  keepWithinFiles()
   datesFilled.value = true
 }
 
