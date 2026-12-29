@@ -60,7 +60,7 @@ for (const [scheme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(1
     useColorMode(scheme)
 
     test('has code whose every token has 4.5:1 on its block', async ({ page }) => {
-      for (const path of ['/docs/usage/quickstart', '/docs/usage/restapi', '/docs/web-app/embedding']) {
+      for (const path of ['/docs/usage/quickstart', '/docs/usage/restapi', '/docs/usage/restapi/javascript', '/docs/web-app/embedding']) {
         await page.goto(path)
         await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`))
         const worst = await worstToken(page)

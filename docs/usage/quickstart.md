@@ -76,12 +76,13 @@ values.df.select("timestamp", "value")
 ```{code-cell}
 from pathlib import Path
 
-Path("leipzig.svg").write_bytes(values.to_image(fmt="svg"))
+chart = values.to_image(fmt="svg", width=360, height=270, scale=1.5)
+Path("leipzig.svg").write_bytes(chart)
 print("wrote leipzig.svg")
 ```
 
-`fmt="png"` writes a picture of pixels, and `values.to_plot()` gives the [Altair](https://altair-viz.github.io/) chart
-to change.
+`width` and `height` lay the chart out small enough to read on a phone, and `scale` sizes it up. `fmt="png"` writes a
+picture of pixels, and `values.to_plot()` gives the [Altair](https://altair-viz.github.io/) chart to change.
 
 ## 4. Write a CSV
 

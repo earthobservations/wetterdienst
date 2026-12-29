@@ -270,7 +270,7 @@ export default defineNuxtConfig({
         highlight: {
           // all three keys Nuxt UI sets (it gives Material's pale themes to any that is left out, GH-5029)
           theme: { default: DOCS_CODE_DAY, light: DOCS_CODE_DAY, dark: DOCS_CODE_NIGHT },
-          langs: ['python', 'bash', 'json', 'html', 'ini', 'yaml', 'xml', 'markdown', 'sql'],
+          langs: ['python', 'bash', 'json', 'html', 'ini', 'yaml', 'xml', 'markdown', 'sql', 'javascript'],
         },
       },
     },
