@@ -173,6 +173,8 @@ class SmhiObservationValues(TimeseriesValues):
                 data.append(df)
         if not data:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         return pl.concat(data)
 
     def _collect_parameter(self, station_id: str, parameter: ParameterModel, settings: Settings) -> pl.DataFrame:
@@ -248,6 +250,8 @@ class SmhiObservationValues(TimeseriesValues):
         if not frames:
             return pl.DataFrame()
 
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(frames)
         if resolution == Resolution.DAILY:
             # A daily value is stamped at 00:00 UTC of the day it names. Snow depth is the one daily file with a

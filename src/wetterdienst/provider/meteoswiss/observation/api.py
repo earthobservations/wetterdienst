@@ -277,6 +277,8 @@ class MeteoswissObservationValues(TimeseriesValues):
             )
         if not dfs:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(dfs, how="diagonal")
         parameter_columns = [col for col in df.columns if col not in ("station_abbr", "reference_timestamp", UPDATED)]
         if read is not None:

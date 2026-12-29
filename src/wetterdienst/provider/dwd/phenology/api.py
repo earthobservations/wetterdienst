@@ -308,6 +308,8 @@ class DwdPhenologyValues(TimeseriesValues):
         if not frames:
             return pl.DataFrame()
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(frames).select("parameter", "timestamp", "value", "quality_flags", UPDATED)
         return self._note_files_with_rows(df, dataset)
 

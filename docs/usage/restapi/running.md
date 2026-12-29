@@ -126,7 +126,8 @@ with `Retry-After`.
   protection against a client that sends requests faster than they are answered.
 - A request that waits for the row budget, to start or to read, is not counted while it waits, but no more are left out
   than the cap lets work, and the
-  pool keeps 8 threads for the others (12 wait at the default cap, none from 32 up): one more is a 503 at once. When the
+  pool keeps 8 threads for the others (12 at the default cap, none from 32 up): one more that would wait to start is a 503 at once, and those that wait to
+  read beyond it count against the cap. When the
   rows come free those that waited work beside the others, so for a moment 32 at the default.
 
 </details>
@@ -204,10 +205,11 @@ A request holds this only while it reads: from the moment the files of a station
 and shaped, and not while the next file arrives or a client takes its answer. Until then it holds the rows it returns or,
 where more, a fifth of the count for the downloaded files (100,000 at most). So a slow download keeps nobody else out.
 Where the count does not fit at that moment, the request waits, in the order it came; one is let read however little room
-there is, so none waits for ever, and what is held can then pass the budget by the reading of one request. While the next
-file of a station arrives, what was read of the files before is not counted. This wait ends with the timeout of the
-request (a 504) or with a client that left, never with a 503; a `values` or `statistics` request whose answer in part is
-due (the `timeout-partial` warning) reads on instead, one such request at a time, and answers with what it has. DWD observation is not counted so:
+there is, so none waits for ever. A request that has waited half of the timeout, or whose answer in part is due (the
+`timeout-partial` warning), reads too, one such request at a time, so that what a stream has sent is rarely cut off. What
+is held can so pass the budget by the reading of two requests. While the next file of a station arrives, what was read of
+the files before is not counted. A wait that lasts into the timeout ends the request as any slow one is ended (a 504, or a
+stream that is cut), and a client that left ends it too; there is no 503. DWD observation is not counted so:
 it reserves what it reads before it downloads anything.
 
 | Network | Counted rows, for one station |

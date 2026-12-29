@@ -25,7 +25,9 @@ hold in all, however many requests there are: a request that would pass it waits
   frames a reader keeps of the files before are not counted while the next arrives. These second waits are served in
   their own order, and one is admitted
   whatever the room where no other request is reading: so it never waits for what waits for it. A request that reads
-  waits for no rows, so every read ends. What is held may then pass the budget by the reading of one request. A provider
+  waits for no rows, so every read ends. One that has waited `WAIT_SHARE` of the timeout, or
+  whose answer in part is due, is admitted too, one at a time. What is held may then pass the budget by the reading of
+  two requests. A provider
   that reads files whole (`_reads_whole_files`) reserves all of it up front, as before.
 - **The reservation is the request's, and ends with it.** The middleware (`ui.middleware`) gives each request a
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
@@ -40,9 +42,10 @@ hold in all, however many requests there are: a request that would pass it waits
   answer of a busy server: a 503 `server-busy` with `Retry-After`, nothing started. The wait is part of the timeout,
   which it does not extend.
 - **A request that waits does not count against the cap**, to start or to read, so that small requests are served while
-  large ones wait,
-  but no more wait than the cap lets work (`WD_RESTAPI_MAX_CONCURRENT`): one more is told the server is busy at once.
-  Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work up to a
+  large ones wait, but no more are left out than the cap lets work (`WD_RESTAPI_MAX_CONCURRENT`): one more that would
+  wait to start is told the server is busy at once, while those that wait to read were let in already and count
+  against the cap beyond that. Each of them holds a thread of the pool, so at most `waiters_allowed` are left out: as many
+  as work up to a
   cap of 16, fewer above it (12 at the default cap of 20, none from 32 up), so that 8 threads of the pool of 40 are
   left for the routes that are not counted and the chunks of the streams.
 - **A client that leaves** is heard for the whole of its request (`ui.middleware`), which sets its `Cancellation`: the
@@ -137,7 +140,7 @@ class RowBudget:
         #: the rows held by requests that read now, part of `_held`, and those that wait to read, in order
         self._reading = 0
         self._readers: deque[RowTicket] = deque()
-        #: the one request that reads past the line because its answer in part is due, and how many may wait at once
+        #: the one request that reads past the line because it may wait no longer, and how many may wait at once
         self._overdue: RowTicket | None = None
         self._max_waiting = 0
 
@@ -228,8 +231,9 @@ class RowBudget:
 
         The ticket waits in the order it came and is admitted whatever the room where no other one reads, so there is
         always one that goes on. There is no 503: the request has downloaded its files already, and its timeout and a
-        client that left end the wait (`WorkAbandoned`). A request whose answer in part is due (GH-4676) goes on too,
-        one of them at a time, to reach the next station, where its walk ends with what it has.
+        client that left end the wait (`WorkAbandoned`). So that the wait does not end a request, or cut a stream that
+        has begun, one request at a time goes on whatever the room: one that has waited `WAIT_SHARE` of the timeout, or
+        whose answer in part is due (GH-4676), which reaches its next station, where its walk ends with what it has.
         """
         started = time.monotonic()
         with self._condition:
@@ -243,7 +247,10 @@ class RowBudget:
                     if ticket.reading:
                         return time.monotonic() - started
                     fits = self._held + ticket.planned <= ticket.total
-                    due = self._overdue is None and cancellation_module.answer_is_due() is not None
+                    due = self._overdue is None and (
+                        cancellation_module.answer_is_due() is not None
+                        or (ticket.patience is not None and time.monotonic() - started >= ticket.patience)
+                    )
                     if due or (self._readers[0] is ticket and (fits or not self._reading)):
                         if due:
                             self._overdue = ticket
@@ -322,7 +329,7 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
 class RowTicket:
     """What one request holds of the budget and how it waits for more; made by the middleware, one for each request."""
 
-    __slots__ = ("_budget", "_cancellation", "_reserved", "closed", "held", "planned", "reading", "total")
+    __slots__ = ("_budget", "_cancellation", "_reserved", "closed", "held", "patience", "planned", "reading", "total")
 
     def __init__(self, budget: RowBudget, cancellation: Cancellation | None) -> None:
         """Make a ticket of `budget`; the wait ends where `cancellation` is set."""
@@ -332,6 +339,8 @@ class RowTicket:
         self._reserved = False
         #: the budget as the request's limit check read it, 0 before and where there is none
         self.total = 0
+        #: the seconds after which a wait to read goes on whatever the room, None for no such limit
+        self.patience: float | None = None
         #: the rows to hold while large files are read, and those held for it now
         self.planned = 0
         self.reading = 0
@@ -347,6 +356,7 @@ class RowTicket:
         """
         total = limits.max_rows_in_flight
         self.total = total
+        self.patience = limits.timeout * WAIT_SHARE if limits.timeout else None
         if self._reserved or not total:
             return
         if read > max(rows, uncounted_rows(total)):

@@ -1359,3 +1359,28 @@ def test_a_request_whose_answer_in_part_is_due_reads_on_one_at_a_time() -> None:
     for ticket in (first, *due):
         ticket.release()
     assert budget.held == 0
+
+
+def test_a_request_that_has_waited_long_to_read_goes_on() -> None:
+    """A wait may not end a request, or cut a stream that has begun: one at a time reads whatever the room."""
+    budget = RowBudget()
+    first = _staged(budget, read=_TOTAL)
+    second = _staged(budget, read=_TOTAL, timeout=0.2)
+    first.start_reading()
+
+    thread, outcome = _in_thread(second.start_reading)
+    thread.join(_HANG)
+
+    assert outcome == [None]
+    assert second.reading == second.planned
+    first.release()
+    second.release()
+    assert budget.held == 0
+
+
+def test_a_listing_gives_back_what_was_read_before() -> None:
+    """A slow listing keeps nobody else from reading, as a slow download does not."""
+    recorded = _Recorded()
+    with claiming(recorded):
+        network._list_with_retries(list, "https://example.invalid/")  # noqa: SLF001
+    assert recorded.calls == ["done"]

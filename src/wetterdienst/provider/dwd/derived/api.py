@@ -611,6 +611,8 @@ class DwdDerivedValues(TimeseriesValues):
 
         if len(data) == 0:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         return pl.concat(data)
 
     def _files_ahead(self, station_id: str, datasets: Sequence[DatasetModel]) -> FilesAhead:
@@ -696,6 +698,9 @@ class DwdDerivedValues(TimeseriesValues):
             written[rank] = [file.last_modified for file in filenames_and_files]
             parameter_data.append(period_df.with_columns(pl.lit(rank, dtype=pl.UInt8).alias(_PERIOD_RANK)))
 
+        if parameter_data:
+            # held again where a later listing or a file that is not there gave it back: the frames are read now
+            start_reading()
         try:
             parameter_df = pl.concat(parameter_data, how="align")
         except ValueError:

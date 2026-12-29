@@ -357,6 +357,8 @@ class MeteoFranceSynopValues(TimeseriesValues):
                 dfs.append(df.with_columns(pl.lit(file.last_modified, dtype=pl.Datetime("us", "UTC")).alias(UPDATED)))
         if not dfs:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(dfs, how="diagonal")
         df = df.unpivot(
             on=parameter_columns,

@@ -380,6 +380,8 @@ class ChmiObservationValues(TimeseriesValues):
             return pl.DataFrame()
 
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         return self._note_files_with_rows(pl.concat(frames), dataset)
 
 

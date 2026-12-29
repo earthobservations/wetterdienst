@@ -825,6 +825,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if len(group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.parameters))) > 1:
             sort_columns = ["resolution", "dataset", *sort_columns]
         for position, ((station_id,), df_station_meta) in enumerate(self._counted(groups, bar)):
+            # what the last station's files took to read is free, whatever became of it: before anything is handed on,
+            # which a client may take its time over
+            done_reading()
             if self._tells_stations_walked:
                 yield self._stations_walked(position, stations_collected, len(groups))
             if stations_collected == self._sr._rank:  # noqa: SLF001
@@ -832,8 +835,6 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # the request this walk is for may have had its answer given up (a timeout, a client that left): the work
             # ends here, between two stations, and not at the last of them (GH-4429)
             check_cancelled()
-            # what the last station's files took to read is free, whatever became of it
-            done_reading()
             station_id = cast("str", station_id)
             if self._skips_station(station_id, df_station_meta):
                 continue
@@ -917,6 +918,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 warnings=list(self._sr.warnings),
             )
         else:
+            done_reading()
             if self._tells_stations_walked:
                 yield self._stations_walked(len(groups), stations_collected, len(groups))
         done_reading()

@@ -3673,6 +3673,8 @@ def _list_with_retries(list_once: Callable[[], _T], url: str) -> _T:
     """
     # a listing is not begun for a request whose answer is gone (`util.cancellation`), see `download_file`
     check_cancelled()
+    # as `download_file` does: a listing of a slow server keeps nobody else from reading
+    done_reading()
     offline: ClientConnectorError | None = None
     failed: Exception | None = None
     try:
