@@ -149,8 +149,15 @@ def _bounds(body: str, dataset: DatasetModel, argument: str) -> dict[str, str]:
 def dataset(argument: str, body: str) -> str:
     """Write the request name, the description and the parameters of a dataset."""
     provider, network, resolution_name, name = argument.split("/")
-    model = next(d for d in _resolution(provider, network, resolution_name) if d.name == name)
-    out = [f"Request name: `{resolution_name}/{model.name}` · the source's name: `{model.name_original}`"]
+    model = next((d for d in _resolution(provider, network, resolution_name) if d.name == name), None)
+    if model is None:
+        msg = f"{{provider-dataset}} {argument}: {provider}/{network} has no dataset {name!r} at {resolution_name}"
+        raise RuntimeError(msg)
+    periods = ", ".join(f"`{period.value}`" for period in model.periods)
+    out = [
+        f"Request name: `{resolution_name}/{model.name}` · the source's name: `{model.name_original}` · "
+        f"periods: {periods}"
+    ]
     if model.description:
         out.append(model.description)
     bounds = _bounds(body, model, argument)
