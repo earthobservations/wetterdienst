@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test'
 // The heading of a provider's page breaks no word on a phone (GH-4878): the names are the backend's, so every provider it lists is
 // opened, a new one too.
 for (const width of [320, 390]) {
-  for (const [locale, prefix] of [['English', ''], ['German', '/de']]) {
+  // Czech too: a heading is the provider's own name where the page is in its language, and CHMI's is the longest such word
+  for (const [locale, prefix] of [['English', ''], ['German', '/de'], ['Czech', '/cs']]) {
     test(`breaks no word of a provider's heading at ${width} px in ${locale}`, async ({ page, request }) => {
       test.setTimeout(180_000)
       await page.setViewportSize({ width, height: 700 })
@@ -30,7 +31,7 @@ for (const width of [320, 390]) {
           // and it stays a heading: larger than the text of the page
           if (Number.parseFloat(getComputedStyle(element).fontSize) < 18)
             found.push(`${id}: ${getComputedStyle(element).fontSize}`)
-          if (document.documentElement.scrollWidth > innerWidth)
+          if (document.documentElement.scrollWidth > document.documentElement.clientWidth)
             found.push(`${id}: the page is wider than the window`)
           return found
         }, provider))
