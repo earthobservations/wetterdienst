@@ -494,3 +494,13 @@ def test_a_host_that_opens_during_a_shared_download_refuses_all_who_wait_alike(
         assert "a moment ago" in str(file.content)
         assert file.is_no_internet_error
     assert len({str(file.content) for file in files}) == 1
+
+
+def test_a_host_that_failed_long_ago_is_not_taken_for_shut(clock: list[float]) -> None:
+    """Its downloads are shared again, as those of a host that never failed."""
+    for _ in range(2):
+        _fail(KEY, clock)
+    assert host_breaker.shut("https://example.com/a")
+    assert not host_breaker.shut("https://example.org/a")
+    clock[0] += 6 * 3600
+    assert not host_breaker.shut("https://example.com/a")

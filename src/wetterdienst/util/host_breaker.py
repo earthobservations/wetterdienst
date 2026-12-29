@@ -111,14 +111,19 @@ class HostBreaker:
         """Tell whether the host of a url is one that is not asked now, or by one try at a time.
 
         A download of it is not waited for by the next (`util.single_flight`): that try may take the client's whole
-        timeout, where one that asks for itself is refused at once or after `PROBE_WAIT_SECONDS`.
+        timeout, where one that asks for itself is refused at once or after `PROBE_WAIT_SECONDS`. The price is that a
+        host that has just come back can be asked for one file by each who waited for that try.
         """
         if not self.enabled:
             return False
         parsed = URL(url)
         with self._lock:
+            now = self._now()
             return any(
-                key[:2] == (parsed.host, parsed.port) and host.failures >= _THRESHOLD
+                key[:2] == (parsed.host, parsed.port)
+                and host.failures >= _THRESHOLD
+                # one that `admit` would forget says nothing about the host now
+                and (host.probe is not None or now < host.open_until + _FORGET_SECONDS)
                 for key, host in self._hosts.items()
             )
 
