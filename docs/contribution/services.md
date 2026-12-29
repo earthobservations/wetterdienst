@@ -385,4 +385,4 @@ The tests hold every provider to the same rules, and fail until a new one has wh
 - **The snapshots**: `uv run poe "frames:snapshot"` records the frames the core handed out for the new tests, and
   `uv run poe "contracts:snapshot"` the Python surface, which lists the request class, and the OpenAPI document and
   the command line help where the provider adds an option. The diff of both is read in the pull request.
-- **A changelog entry** for what a caller can observe, with the issue number.
+- **A changelog entry** for what a caller can observe, with the issue number: a file of `changelog.d/backend/`.

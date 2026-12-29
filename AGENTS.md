@@ -115,7 +115,8 @@ diff.
 
 ## Changelog
 
-`CHANGELOG.md` (backend) and `CHANGELOG_APP.md` (app), under `[Unreleased]`. Record what a caller can observe:
+One file per change, `changelog.d/backend/<issue>.<category>.md` or `changelog.d/app/...` (`changelog.d/README.md`), not
+an edit of `CHANGELOG.md` or `CHANGELOG_APP.md`: a release puts the files into those. Record what a caller can observe:
 behaviour, API, dependencies, security, and docs that stated a wrong fact; not tests, test helpers or docs notation.
 Say what changed and what it means for a caller, then `(GH-####)`; a breaking change also says what to do instead. Wrap
 at 100 columns and keep it to a few lines; the reasoning belongs in the commit body.

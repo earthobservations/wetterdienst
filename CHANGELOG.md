@@ -14,51 +14,10 @@ Types of changes:
 - `Fixed` for any bug fixes.
 - `Security` in case of vulnerabilities.
 
+Changes that are not released yet are one file each in
+[`changelog.d/`](https://github.com/earthobservations/wetterdienst/tree/main/changelog.d).
+
 ## [Unreleased]
-
-### Security
-
-- A password, token or other secret given in the query of an export target
-  (`postgresql://host/db?user=me&password=...`) was printed in the log. Its value now reads `***`.
-  Change such a secret where those logs were kept or shared (GH-5220)
-### Fixed
-
-- ECCC: the licence address in the metadata and the `Link` header of every answer was a page that
-  no longer exists. It is now `https://eccc-msc.github.io/open-data/en/licence/`, and the licence is
-  named by its new title, "... Data Services End-use Licence". Its terms and the credit line are
-  unchanged (GH-5225)
-- The hint given for the old `skip_threshold` without `skip_empty` said it had no effect. It had one
-  where `WD_TS_SKIP_EMPTY` was set, and the hint now says so. The warning for a leftover
-  `WD_TS_SKIP_THRESHOLD` names the calls that used it as their share (GH-5222)
-### Added
-
-- A live progress bar on stderr for Python scripts and notebooks, off by default:
-  `Settings(progress=True)` or `WD_PROGRESS=true`. The REST API and the MCP server show none
-  (GH-5212)
-- REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,
-  with rows or without. The answer then begins before the first station, and a failure or a timeout
-  on it is an `error` line instead of a status (GH-5219)
-
-### Changed
-
-- **Breaking**: command line: `-v` is now the verbosity of a command, so `wetterdienst -v` no
-  longer prints the version and is a usage error. Use `-V` or `--version` (GH-5212)
-- Command line: in a terminal a command shows one progress bar, warnings and errors instead of log
-  lines. `-v` (`--verbose`) writes the log lines, `-vv` is `--debug`, `-q` is `--quiet`. Where
-  stderr is a file or a pipe nothing changes (GH-5212)
-- The oldest `tqdm` accepted is 4.66.3, up from 4.64: older releases warn as they draw a bar, or do
-  not cut it to a narrow terminal (GH-5212)
-- `if_exists="skip"` (`--if-exists=skip`) on a target that is there now says that nothing was written
-  in a warning rather than an info line, so a terminal shows it without `-v` (GH-5212)
-### Fixed
-
-- CLI: `fields` answers an empty or missing directory at DWD with one line and exit 1, not a
-  traceback. `describe_fields` refuses a language other than `en` or `de` before anything is
-  fetched (GH-4920)
-- `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
-  answered) of a parameter no station in reach has a height for also where it had read enough
-  before reaching those stations, or they had no reading of it, instead of leaving it out without a
-  word or answering empty (GH-5179)
 
 ## [0.211.0] - 2026-12-28
 

@@ -40,6 +40,8 @@ on:
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
+      # tests/test_changelog.py holds the script that puts the entry files together; the files themselves have changelog.yml
+      - 'scripts/changelog.py'
       - 'CITATION.cff'
       # tests/ui/test_mcp_benchmark_cases.py and test_mcp_benchmark_scripts.py hold the manual MCP benchmark (its
       # runbook, cases, prompt and scripts) to the code and to itself; it is run by hand, so nothing else would
@@ -71,6 +73,8 @@ on:
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
+      # tests/test_changelog.py holds the script that puts the entry files together; the files themselves have changelog.yml
+      - 'scripts/changelog.py'
       - 'CITATION.cff'
       # tests/ui/test_mcp_benchmark_cases.py and test_mcp_benchmark_scripts.py hold the manual MCP benchmark (its
       # runbook, cases, prompt and scripts) to the code and to itself; it is run by hand, so nothing else would
