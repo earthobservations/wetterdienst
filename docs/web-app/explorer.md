@@ -43,8 +43,8 @@ Under **Place and period**, search the list by name, or switch to **Map** and cl
 turns green; click it again to remove it. You can pick several to compare them. A numbered circle stands for
 many stations: click it to zoom in.
 
-**Tip:** set a start and end date to look at one period, such as a single month. For daily data you can leave
-them empty.
+**Tip:** set a start and end date to look at one period, such as a single month. Where the range is marked
+**Optional**, as for DWD's daily data, you can leave them empty.
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
@@ -60,8 +60,9 @@ them empty.
 
 ### 3. Read the chart
 
-Press **Show**. The readings arrive as a table, and the buttons above it switch to a chart. Below the result,
-[values details](#values-details) sum up each parameter for each station.
+Press **Show**. The readings arrive as a table, and the buttons above it switch to a chart. Above the result,
+open **Values Details** for the count, minimum, maximum, mean and sum of each parameter and station
+([how they are worked out](#values-details)).
 
 **Tip:** temperature and rain have different scales. Tick **Facet by parameter** under **Chart Settings**, and
 each gets a chart of its own.

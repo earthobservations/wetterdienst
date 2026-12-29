@@ -5,13 +5,12 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from '../e2e/accessibility/mock-backend'
+import { REAL_MAP, serveTiles, tileCounts } from './tiles'
 
 // The pictures of `docs/web-app/explorer.md`: DWD's station Zinnwald-Georgenfeld, its daily temperature and rain of
 // August 2002, the flood of the tour and of the About's example.
 //
-// The data is recorded; the map's tiles alone are OpenStreetMap's own, loaded as the app loads them for a reader, only
-// those in view. Its tile usage policy forbids keeping them for later use, so none is stored here, and the map of a
-// new picture shows what OpenStreetMap shows that day
+// The data is recorded. The map's tiles are a stand-in, and OpenStreetMap's own with `--real-map` alone (tiles.ts)
 
 const OUT = join(process.cwd(), 'public', 'shots', 'explorer')
 const RECORDED = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'pictures', 'zinnwald-values.json'), 'utf8'))
@@ -58,7 +57,11 @@ async function save(page: Page, name: string, png: Buffer) {
   }, { data: png.toString('base64'), quality: name.startsWith('map-') ? 0.75 : 0.82 })
   await encoder.close()
   const bytes = Buffer.from(webp.url.split(',')[1]!, 'base64')
-  writeFileSync(join(OUT, `${name}.webp`), bytes)
+  // a map of stand-in tiles is for the eye of whoever works on the pictures: the page keeps the one with the real map
+  const standIn = name.startsWith('map-') && !REAL_MAP
+  const folder = standIn ? join(process.cwd(), 'test-results', 'stand-in-maps') : OUT
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, `${name}.webp`), bytes)
   process.stdout.write(`${name}.webp ${webp.width}x${webp.height} ${bytes.length} bytes\n`)
 }
 
@@ -93,7 +96,8 @@ for (const theme of ['light', 'dark'] as const) {
           stations: () => ({ stations: STATIONS }),
           values: () => ({ metadata: RECORDED.metadata, values: RECORDED.values.filter((row: { parameter: string }) => asked.includes(row.parameter)) }),
         })
-        await page.route(url => url.hostname.endsWith('.tile.openstreetmap.org'), route => route.continue())
+        // 10: the station's surroundings, where the zooming below ends
+        await serveTiles(page, 10)
         const open = async (parameters: string) => {
           asked = parameters.split(',')
           await page.goto(path(parameters))
@@ -175,6 +179,10 @@ for (const theme of ['light', 'dark'] as const) {
         await page.waitForTimeout(500)
         await shot(page, `take-${screen}-${theme}`, await between(dialog, code, 16))
         expect(backend.unanswered).toEqual([])
+        // a run that shows no tile of this level has zoomed elsewhere, and a real one would show the stand-in
+        expect(tileCounts().wanted).toBeGreaterThan(0)
+        const { wanted, downloaded } = tileCounts()
+        process.stdout.write(`map tiles of this run so far: ${wanted} shown, ${downloaded} downloaded from OpenStreetMap\n`)
       })
     })
   }
