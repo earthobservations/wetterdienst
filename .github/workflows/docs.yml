@@ -189,8 +189,9 @@ jobs:
       # that is no browser (Wikipedia: "Please respect our robot policy") and a form that answers 400 without its
       # session (Frost's request for credentials, which the site's own howto links), Stack Overflow (403 to a client
       # that is no browser, a link of a docstring) and canada.ca (an HTTP/2 protocol error to lychee's client, which a
-      # browser and Sphinx's HTTP/1.1 requests did not meet; ECCC's technical documentation is linked from there) and the
-      # one page of NRCS that is linked (403 "Access Denied" to every client that is no browser, a headless one too). The files of `assets/` named on `main` are not there for a
+      # browser and Sphinx's HTTP/1.1 requests did not meet; ECCC's technical documentation is linked from there) and
+      # the one page of NRCS that is linked (403 "Access Denied" to scripts and to a headless browser alike). The files
+      # of `assets/` named on `main` are not there for a
       # change that adds or moves them; `app/tests/unit/docs-convert.test.ts` holds the README's to the file. A 429 is a rate limit, not a
       # broken link. The changelog is no page of the set: `docs/changelog.md` only includes it, and its thousands of
       # GitHub links are rate-limited and a record of the past. The client says it is a browser, as Sphinx's did.
@@ -206,7 +207,7 @@ jobs:
             --user-agent 'Mozilla/5.0 (X11; Linux x86_64; rv:100.0) Gecko/20100101 Firefox/100.0'
             --scheme https --scheme http
             --accept '200..=299,429'
-            --timeout 60 --max-retries 2 --retry-wait-time 10 --max-concurrency 8
+            --timeout 60 --max-retries 4 --retry-wait-time 10 --max-concurrency 8
             --exclude-all-private
             --exclude '^https?://localhost'
             --exclude '^https?://127\.0\.0\.1'
