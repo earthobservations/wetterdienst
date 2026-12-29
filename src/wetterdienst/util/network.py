@@ -699,8 +699,11 @@ async def _within_time(seconds: float) -> AsyncGenerator[None]:
         raise DownloadRefusedError(msg) from None
 
 
-async def _read_capped(response: ClientResponse, max_bytes: int) -> bytes:
-    """Read the body of a response, refusing it past ``max_bytes``: at once if it says so, as it arrives if not."""
+async def _read_capped(response: ClientResponse, max_bytes: int, in_use: Path | None = None) -> bytes:
+    """Read the body of a response, refusing it past ``max_bytes``: at once if it says so, as it arrives if not.
+
+    The copy that is being replaced (`in_use`) is kept noted as used while the body arrives.
+    """
     if response.content_length is not None and response.content_length > max_bytes:
         raise _too_large(max_bytes)
     chunks = []
@@ -710,6 +713,8 @@ async def _read_capped(response: ClientResponse, max_bytes: int) -> bytes:
         if received > max_bytes:
             raise _too_large(max_bytes)
         chunks.append(chunk)
+        if in_use is not None:
+            _note_use(in_use)
     return b"".join(chunks)
 
 
@@ -757,13 +762,15 @@ class _CappedWriter:
 class _SizeGuard(Callback):
     """A progress callback that refuses a body that says in its headers that it is larger than ``max_bytes``.
 
-    It counts the body on a live bar as well, where the download is given one.
+    It counts the body on a live bar as well, where the download is given one, and keeps the copy that is being
+    replaced (`in_use`) noted as used while the body arrives.
     """
 
-    def __init__(self, max_bytes: int, progress: ProgressBar | None = None) -> None:
+    def __init__(self, max_bytes: int, progress: ProgressBar | None = None, in_use: Path | None = None) -> None:
         super().__init__()
         self._max_bytes = max_bytes
         self._progress = progress
+        self._in_use = in_use
 
     def set_size(self, size: int | None) -> None:
         if size is not None and size > self._max_bytes:
@@ -776,6 +783,8 @@ class _SizeGuard(Callback):
         super().relative_update(inc)
         if self._progress is not None:
             self._progress.update(inc)
+        if self._in_use is not None:
+            _note_use(self._in_use)
 
 
 #: What a body starts with when polars decompresses it on its own, whatever the file is called: gzip, zstd and
@@ -1674,6 +1683,7 @@ class HTTPFileSystem(_HTTPFileSystem):
         max_bytes = kwargs.pop("max_bytes", None)
         # where a cache that cannot be written reads a file whole: there is nothing to count it on as it arrives
         kwargs.pop("progress", None)
+        in_use = kwargs.pop("in_use", None)
         if start is not None or end is not None:
             return await super()._cat_file(url, start=start, end=end, **kwargs)
         max_bytes = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
@@ -1682,7 +1692,7 @@ class HTTPFileSystem(_HTTPFileSystem):
         session = await self.set_session()
         async with _within_time(MAX_DOWNLOAD_SECONDS), session.get(self.encode_url(url), **kw) as response:
             self._raise_not_found_for_status(response, url)
-            payload = await _read_capped(response, max_bytes)
+            payload = await _read_capped(response, max_bytes, in_use)
         _remember_last_modified(self.last_modified_of, url, _last_modified_of(seen))
         return payload
 
@@ -1698,8 +1708,9 @@ class HTTPFileSystem(_HTTPFileSystem):
         max_bytes = kwargs.pop("max_bytes", None)
         max_bytes = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
         progress = kwargs.pop("progress", None)
+        in_use = kwargs.pop("in_use", None)
         if callback is DEFAULT_CALLBACK:
-            callback = _SizeGuard(max_bytes, progress)
+            callback = _SizeGuard(max_bytes, progress, in_use)
         opened: IO[bytes] | None = None
         if isfilelike(lpath):
             target = lpath
@@ -2906,15 +2917,18 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         fetch_url = kwargs.pop("fetch_url", None)
         path = self._strip_protocol(path)
         cached = super()._check_file(path) if checked else self._check_file(path, refetch_before)
+        held = cached
         if cached:
-            # a copy that is to be replaced is still the one a caller falls back to where the new one does not arrive
-            # (`refetch_before`, `refetch_undated`): it is in use for about `YOUNG_SECONDS` from now, which a pass does
-            # not take, and a fetch that takes longer than that is a copy a pass may take
             _note_use(Path(cached[1]))
         if cached and refetch_before is not None and cached[0]["time"] < refetch_before:
             cached = False
         if cached and refetch_undated and not _has_sidecar_record(Path(cached[1])):
             cached = False
+        if held and not cached:
+            # a copy that is to be replaced is still the one a caller falls back to where the new one does not arrive:
+            # it is noted as used while the new body arrives, so that a pass of the cache limit leaves it however long
+            # that takes (GH-4973). Between two pieces of a body no more than the client's timeout goes by
+            fetch_kwargs["in_use"] = Path(held[1])
         # where the date of what is read is left for `download_file` (`_take_last_modified`): on the filesystem this
         # one wraps, because an attribute of this one is not found where `__getattribute__` answers for the wrapped
         registry = _last_modified_registry(self)
