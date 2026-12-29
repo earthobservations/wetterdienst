@@ -165,8 +165,8 @@ class _ResultMetadata(_Metadata):
 # Extra keys are allowed so the schema admits the station columns a provider adds to the core ones,
 # such as `gauge_zero`; they differ per provider, so they are not declared one by one.
 @with_config(ConfigDict(extra="allow"))
-class _Station(TypedDict):
-    """Type definition for station."""
+class _StationColumns(TypedDict):
+    """The columns every station row has."""
 
     resolution: str
     dataset: str
@@ -185,7 +185,18 @@ class _Station(TypedDict):
     icao_id: str | None
 
 
-class _EstimateStation(_Station):
+class _Station(_StationColumns):
+    """Type definition for station."""
+
+    distance: NotRequired[
+        Annotated[
+            float,
+            Field(description="km from the point, there only where the stations were selected by `rank` or `distance`"),
+        ]
+    ]
+
+
+class _EstimateStation(_StationColumns):
     """A station an interpolation or a summary was made from: the station, and where it stands against the point."""
 
     distance: float

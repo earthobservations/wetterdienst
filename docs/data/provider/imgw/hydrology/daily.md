@@ -8,6 +8,13 @@
 | original name | dobowe                                                                                            |
 | url           | [here](https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/dane_hydrologiczne/dobowe/) |
 
+## Which day a value covers
+
+- Water level and discharge at automatic stations: the mean of the day. It was found to be the UTC day.
+- At stations read by an observer, and for water temperature: one reading, at 06 UTC of the date.
+
+More in [Time zones and reference times](../../../time_reference.md#imgw).
+
 ## datasets
 
 ### hydrology

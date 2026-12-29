@@ -31,6 +31,7 @@ from wetterdienst.settings import RESTAPI_MAX_ROWS_IN_FLIGHT
 from wetterdienst.ui import restapi
 from wetterdienst.ui.limits import (
     READ_CELL_WEIGHT,
+    _counted_end,
     _station_ids_read,
     check_rows,
     estimate_largest_station_rows_read,
@@ -697,3 +698,101 @@ def test_a_station_with_several_datasets_does_not_cut_the_walk_short() -> None:
     df = stations.df.with_columns(pl.Series("station_id", ["x", "y", "x"]))
 
     assert _station_ids_read(stations, df).to_list() == ["x", "y"]
+
+
+# --- the end a station list states lags the data of a station that still reports (GH-5149) --------------------------
+
+
+def _reporting(
+    resolution: str, parameters: str, record_end: dt.datetime, window: tuple[dt.datetime, dt.datetime]
+) -> StationsResult:
+    """Give one DWD station with a record from 2000 to `record_end`, asked for the window."""
+    request = DwdObservationRequest(parameters=f"{resolution}/{parameters}", start=window[0], end=window[1])
+    return _stations_of(request, 1, start=dt.datetime(2000, 1, 1, tzinfo=_UTC), end=record_end)
+
+
+@pytest.mark.parametrize("lag_days", [0, 1, 6])
+def test_a_window_past_a_lagging_list_end_is_counted_to_now(lag_days: int) -> None:
+    """A list that ends today or some days ago is of a station that still reports: the days past it are counted."""
+    window = (_TODAY - dt.timedelta(days=9), _TODAY - dt.timedelta(microseconds=1))
+    stations = _reporting("10_minutes", "temperature_air", _TODAY - dt.timedelta(days=lag_days), window)
+
+    assert estimate_rows(stations) == 9 * 144 * len(stations.parameters)
+
+
+def test_a_window_wholly_after_a_lagging_list_end_is_not_counted_as_empty() -> None:
+    """The list ends three days ago and the window is yesterday: it was estimated at 0."""
+    window = (_TODAY - dt.timedelta(days=1), _TODAY - dt.timedelta(microseconds=1))
+    stations = _reporting("10_minutes", "temperature_air", _TODAY - dt.timedelta(days=3), window)
+
+    assert estimate_rows(stations) == 144 * len(stations.parameters)
+
+
+def test_the_rows_of_a_station_that_still_reports_are_not_counted_past_now() -> None:
+    """A window that reaches years ahead holds no reading there."""
+    window = (_TODAY, _TODAY + dt.timedelta(days=3650))
+    stations = _reporting("hourly", "temperature_air", _TODAY, window)
+
+    assert 0 < estimate_rows(stations) <= 25 * len(stations.parameters)
+
+
+def test_the_day_a_station_list_ends_on_is_counted_whole() -> None:
+    """An end at midnight is a date: the station that closed on it has readings all day."""
+    day = dt.datetime(2020, 3, 1, tzinfo=_UTC)
+    stations = _reporting("hourly", "temperature_air", day, (day, day.replace(hour=23)))
+
+    assert estimate_rows(stations) == 24 * len(stations.parameters)
+
+
+def test_a_station_that_closed_longer_ago_than_the_lag_is_counted_to_its_end() -> None:
+    """Nothing is added for a station that closed: a window past its end holds no row."""
+    window = (_TODAY - dt.timedelta(days=20), _TODAY)
+    stations = _reporting("hourly", "temperature_air", _TODAY - dt.timedelta(days=30), window)
+
+    assert estimate_rows(stations) == 0
+
+
+@pytest.mark.parametrize(
+    ("resolution", "end", "counted"),
+    [
+        ("10_minutes", dt.datetime(2026, 12, 21, tzinfo=_UTC), dt.datetime(2026, 12, 28, 12, tzinfo=_UTC)),
+        (
+            "10_minutes",
+            dt.datetime(2026, 12, 20, tzinfo=_UTC),
+            dt.datetime(2026, 12, 20, 23, 59, 59, 999999, tzinfo=_UTC),
+        ),
+        # an end with a time of day is that instant
+        ("hourly", dt.datetime(2026, 1, 1, 5, tzinfo=_UTC), dt.datetime(2026, 1, 1, 5, tzinfo=_UTC)),
+        ("monthly", dt.datetime(2026, 11, 30, tzinfo=_UTC), dt.datetime(2026, 12, 28, 12, tzinfo=_UTC)),
+        ("monthly", dt.datetime(2026, 9, 30, tzinfo=_UTC), dt.datetime(2026, 9, 30, 23, 59, 59, 999999, tzinfo=_UTC)),
+        ("annual", dt.datetime(2025, 12, 31, tzinfo=_UTC), dt.datetime(2026, 12, 28, 12, tzinfo=_UTC)),
+        ("annual", dt.datetime(2023, 12, 31, tzinfo=_UTC), dt.datetime(2023, 12, 31, 23, 59, 59, 999999, tzinfo=_UTC)),
+        ("daily", None, None),
+    ],
+)
+def test_the_end_rows_are_counted_to(resolution: str, end: dt.datetime | None, counted: dt.datetime | None) -> None:
+    """By resolution: now within the lag of it, else the end, a date to the end of its day."""
+    df = pl.DataFrame(
+        {"end_timestamp": [end], "resolution": [resolution]},
+        schema={"end_timestamp": pl.Datetime("us", "UTC"), "resolution": pl.String},
+    )
+
+    assert df.select(_counted_end(dt.datetime(2026, 12, 28, 12, tzinfo=_UTC))).item() == counted
+
+
+def test_the_files_of_the_station_past_one_that_may_have_closed_are_counted() -> None:
+    """A list that ended five days ago takes the place of a rank, but the station may be closed: the next is read."""
+    recent = (_TODAY - dt.timedelta(days=300), _TODAY - dt.timedelta(days=5))
+    window = (_TODAY - dt.timedelta(days=1), _TODAY)
+    request = DwdObservationRequest(
+        parameters="daily/climate_summary/temperature_air_mean_2m", start=window[0], end=window[1]
+    )
+    reporting = (_OPEN[0], _TODAY)
+    longer = (dt.datetime(1890, 1, 1, tzinfo=_UTC), _TODAY)
+    stations = replace(_ranked([recent, reporting, longer], 1, (2000, 2000)), request=request)
+    second_alone = replace(_ranked([reporting], 1, (2000, 2000)), request=request)
+
+    # the walk the list ends give reads on to the second station and stops there
+    assert _station_ids_read(stations, stations.df, by_list_end=True).len() == 2
+    assert estimate_largest_station_rows_read(stations) == estimate_largest_station_rows_read(second_alone) > 0
+    assert estimate_rows(stations) == 2

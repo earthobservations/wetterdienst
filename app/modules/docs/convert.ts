@@ -432,7 +432,8 @@ function link(href: string, opts: ConvertOptions, problems: string[]): string {
     return own
   // `docs:usage/page.md#a`: from the root of `docs/`, which is how the generator names a page (it knows no page it is included in)
   const fromRoot = href.startsWith('docs:')
-  if (!fromRoot && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))
+  // with the angle brackets Markdown allows around a destination
+  if (!fromRoot && /^<?(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))
     return href
   const [path = '', anchor] = (fromRoot ? href.slice('docs:'.length) : href).split('#') as [string, string | undefined]
   if (path === '') {
@@ -447,8 +448,11 @@ function link(href: string, opts: ConvertOptions, problems: string[]): string {
     const repoPath = resolved.replace(/^(\.\.\/)+/, '')
     return `${REPOSITORY}${repoPath}${anchor ? `#${anchor}` : ''}`
   }
-  if (!resolved.endsWith('.md'))
+  if (!resolved.endsWith('.md')) {
+    // a relative link that is no page leads nowhere in the app: a label of MyST (`[text](label)`), or a `.md` left out
+    problems.push(`${opts.file}: ${href} is no page of the documentation`)
     return href
+  }
   const known = opts.anchorsOf?.(resolved)
   if (opts.anchorsOf && known === undefined)
     problems.push(`${opts.file}: ${href} names a page that is not there`)

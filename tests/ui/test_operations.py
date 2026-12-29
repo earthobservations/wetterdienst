@@ -305,7 +305,7 @@ def _long_running_stations(
 
     request = DwdObservationRequest(parameters=parameters, periods=periods)
     dataset = request.parameters[0].dataset
-    record = {"start": start or dt.datetime(1934, 1, 1, tzinfo=dt.UTC), "end": dt.datetime(2026, 10, 20, tzinfo=dt.UTC)}
+    record = {"start": start or dt.datetime(1934, 1, 1, tzinfo=dt.UTC), "end": dt.datetime(2020, 10, 20, tzinfo=dt.UTC)}
     df = _selection_of(2, **record).with_columns(
         pl.lit(dataset.resolution.name).alias("resolution"), pl.lit(dataset.name.lower()).alias("dataset")
     )
@@ -315,7 +315,7 @@ def _long_running_stations(
 def test_the_rows_of_a_request_for_the_recent_release_are_not_those_of_the_whole_record() -> None:
     """`periods=recent` reads about 500 days, whatever a station has recorded since; the others read the record."""
     parameters = 14
-    record_days = (dt.date(2026, 10, 20) - dt.date(1934, 1, 1)).days + 1
+    record_days = (dt.date(2020, 10, 20) - dt.date(1934, 1, 1)).days + 1
 
     # the margin over the 500 days DWD's recent release holds: two years, for each of the 14 parameters
     assert estimate_rows(_long_running_stations("recent")) == 2 * 732 * parameters
@@ -337,15 +337,16 @@ def test_the_rows_of_a_request_for_the_recent_release_are_not_those_of_the_whole
 )
 def test_the_recent_release_is_counted_by_what_the_dataset_holds(parameters: str, span_days: int | None) -> None:
     """Only a dataset whose `recent` release reaches back two years at most is counted from two years (GH-3249)."""
-    end = dt.datetime(2026, 10, 20, tzinfo=dt.UTC)
+    end = dt.datetime(2020, 10, 20, tzinfo=dt.UTC)
     whole = estimate_rows(_long_running_stations(None, parameters, start=dt.datetime(1981, 1, 1, tzinfo=dt.UTC)))
     recent = estimate_rows(_long_running_stations("recent", parameters, start=dt.datetime(1981, 1, 1, tzinfo=dt.UTC)))
 
     if span_days is None:
         assert recent == whole
     else:
-        # the record of a station that began where the release is assumed to begin
-        began = end - dt.timedelta(days=span_days)
+        # the record of a station that began where the release is assumed to begin: back from the end of the list's
+        # last day, to which its rows are counted (GH-5149)
+        began = end + dt.timedelta(days=1, microseconds=-1) - dt.timedelta(days=span_days)
         assert recent == estimate_rows(_long_running_stations(None, parameters, start=began))
         assert recent < whole
 
@@ -355,7 +356,7 @@ def test_the_datasets_that_hold_years_of_recent_data_are_counted_from_their_reco
     from wetterdienst.provider.dwd.derived import DwdDerivedRequest  # noqa: PLC0415
     from wetterdienst.provider.dwd.phenology import DwdPhenologyRequest  # noqa: PLC0415
 
-    end = dt.datetime(2026, 10, 20, tzinfo=dt.UTC)
+    end = dt.datetime(2020, 10, 20, tzinfo=dt.UTC)
     base = _values_result_of_shape("long").stations
     for request in (
         DwdDerivedRequest(parameters="monthly/climate_correction_factor", periods="recent"),
@@ -384,7 +385,7 @@ def test_a_provider_that_reads_no_periods_is_not_narrowed_on_a_recent_only_datas
     """The periods a dataset publishes are not periods the request chose, unless the provider reads per period."""
     from wetterdienst.provider.dwd.derived import DwdDerivedRequest  # noqa: PLC0415
 
-    end = dt.datetime(2026, 10, 20, tzinfo=dt.UTC)
+    end = dt.datetime(2020, 10, 20, tzinfo=dt.UTC)
     request = DwdDerivedRequest(parameters="monthly/climate_correction_factor")
     dataset = request.parameters[0].dataset
     assert set(dataset.periods) == {Period.RECENT}
@@ -432,7 +433,7 @@ def test_each_dataset_of_a_request_is_narrowed_by_its_own_span() -> None:
 )
 def test_the_rows_of_a_request_for_the_now_release_are_those_of_its_span(parameters: str, span_days: int) -> None:
     """`periods=now` reads a day or two, whatever a station has recorded since (GH-3271)."""
-    end = dt.datetime(2026, 10, 20, tzinfo=dt.UTC)
+    end = dt.datetime(2020, 10, 20, tzinfo=dt.UTC)
     start = dt.datetime(1993, 1, 1, tzinfo=dt.UTC)
     now = _long_running_stations("now", parameters, start=start)
     dataset = now.parameters[0].dataset
@@ -488,7 +489,7 @@ def test_a_window_inside_the_periods_read_is_what_bounds_the_rows() -> None:
     from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
 
     stations = _long_running_stations("recent")
-    window = {"start": dt.datetime(2026, 10, 1, tzinfo=dt.UTC), "end": dt.datetime(2026, 10, 10, tzinfo=dt.UTC)}
+    window = {"start": dt.datetime(2020, 10, 1, tzinfo=dt.UTC), "end": dt.datetime(2020, 10, 10, tzinfo=dt.UTC)}
     inside = replace(stations, request=DwdObservationRequest(parameters="daily/kl", periods="recent", **window))
     assert estimate_rows(inside) == 2 * 10 * 14
 
@@ -503,7 +504,7 @@ def test_a_provider_that_reads_no_periods_is_counted_from_its_record(monkeypatch
     from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
 
     stations = _long_running_stations("recent")
-    record_days = (dt.date(2026, 10, 20) - dt.date(1934, 1, 1)).days + 1
+    record_days = (dt.date(2020, 10, 20) - dt.date(1934, 1, 1)).days + 1
     monkeypatch.setattr(DwdObservationRequest, "_selects_by_period", False)
     assert estimate_rows(stations) == 2 * record_days * 14
 

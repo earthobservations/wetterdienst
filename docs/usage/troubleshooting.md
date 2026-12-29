@@ -211,6 +211,9 @@ downloaded what it could, so the same request again is likely to succeed. For a 
 a time) or from Python. See [Limits](restapi/limits.md) and [Timeout](restapi/limits.md#timeout), and
 [Getting more than the limit](large-requests.md) for the ways to the data, in the order to try them.
 
+The first lookup of French river stations (`eaufrance/hubeau`) can take longer than this, as
+[every station's interval is measured](../data/provider/eaufrance/hubeau/index.md#the-first-lookup-is-slow). Ask again.
+
 A server also works on only so many requests at once (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default, `limits.max_concurrent`
 in `/api/version`) and holds only so many rows of answers at once (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`,
 `limits.max_rows_in_flight`): one past the cap, or a large request that waited half of the timeout for the rows of

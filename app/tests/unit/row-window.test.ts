@@ -132,6 +132,26 @@ describe('estimateRows', () => {
   })
 })
 
+describe('the end a station list states, which lags the data (GH-5149)', () => {
+  const listed = (end: string) => [{ start_timestamp: '2000-01-01T00:00:00+00:00', end_timestamp: `${end}T00:00:00+00:00` }]
+  const rows = (end: string, resolution: 'hourly' | 'monthly' | 'annual', startDate: string, endDate: string) =>
+    estimateRows({ resolution, records: listed(end), parameterCount: 1, range: { startDate, endDate }, now: NOW }).rows
+
+  it('counts a station whose list ends at most a week ago to now', () => {
+    expect(rows('2026-10-20', 'hourly', '2026-10-25', '2026-10-26')).toBe(24 + 13)
+    expect(rows('2026-10-19', 'hourly', '2026-10-25', '2026-10-26')).toBe(24 + 13)
+  })
+
+  it('counts an older end to the end of its day and no further', () => {
+    expect(rows('2026-10-18', 'hourly', '2026-10-18', '2026-10-26')).toBe(24)
+  })
+
+  it('allows a monthly and an annual list its longer lag', () => {
+    expect(rows('2026-08-31', 'monthly', '2026-09-01', '2026-12-31')).toBe(2)
+    expect(rows('2025-12-31', 'annual', '2026-01-01', '2026-12-31')).toBe(1)
+  })
+})
+
 describe('aboutRows', () => {
   it.each([[476_321, 480_000], [614_866, 610_000], [99_999, 100_000], [450, 450], [1234, 1200], [7, 7]])('says %i as about %i', (rows, about) => {
     expect(aboutRows(rows)).toBe(about)
@@ -461,8 +481,9 @@ describe('defaultRange', () => {
   })
 
   it('fills a required range with the whole span where that fits, and leaves one that is not required empty', () => {
+    // a list that ends yesterday is of a station that reports today, so the span ends today
     const records = [record('2026-10-20', '2026-10-25')]
-    expect(defaultRange({ ...base, required: true, resolution: 'hourly', records, parameterCount: 1 })).toEqual({ kind: 'whole', startDate: '2026-10-20', endDate: '2026-10-25' })
+    expect(defaultRange({ ...base, required: true, resolution: 'hourly', records, parameterCount: 1 })).toEqual({ kind: 'whole', startDate: '2026-10-20', endDate: '2026-10-26' })
     expect(defaultRange({ ...base, resolution: 'hourly', records, parameterCount: 1 })).toEqual({ kind: 'none' })
   })
 

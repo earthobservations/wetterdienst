@@ -284,6 +284,13 @@ More about each on [Cache and downloads](settings/cache.md).
 
   Files of the next stations fetched while one is read (0 to 8).
 
+### Progress
+
+- **`progress`** · `WD_PROGRESS` · default `False`
+
+  Show a progress bar on stderr while a request is read, in scripts and notebooks. The command line shows its own
+  in a terminal ([Logging](cli.md#logging)); the REST API and the MCP server never show one.
+
 ### Network
 
 - **`fsspec_client_kwargs`** · `WD_FSSPEC_CLIENT_KWARGS` · default User-Agent, `timeout` 30

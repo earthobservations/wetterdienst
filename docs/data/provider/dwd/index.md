@@ -16,7 +16,7 @@ The data as offered by the DWD through ``wetterdienst`` includes:
     - ICON (global) and ICON-EU (regional) models
     - hourly resolution (78 h lead time) and, for ICON, a second run 3-hourly from 78 to 168 h
     - ICON: more than 5000 stations worldwide, 23 parameters; ICON-EU: about 3700 stations, 19 parameters
-- [Road](road/index.md) — weather observations from German motorway ("road") stations
+- [Road](road/index.md) — weather observations from road weather stations on German motorways and other roads
     - 15-minute resolution, distributed in BUFR format
 - [POI](poi/index.md) — current weather reports, the observed counterpart to MOSMIX
     - hourly resolution, roughly the last day, for the ~970 MOSMIX stations that report

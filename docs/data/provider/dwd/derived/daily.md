@@ -8,6 +8,12 @@
 | original name | daily                                                                               |
 | url           | [here](https://opendata.dwd.de/climate_environment/CDC/derived_germany/soil/daily/) |
 
+## Which day a value covers
+
+A value is dated with its day. DWD states no start or end of that day.
+
+More in [Time zones and reference times](../../../time_reference.md#dwd).
+
 ## datasets
 
 ### soil

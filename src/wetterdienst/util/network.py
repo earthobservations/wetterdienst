@@ -94,6 +94,7 @@ if TYPE_CHECKING:
     from types import SimpleNamespace
 
     from wetterdienst.settings import Settings
+    from wetterdienst.util.progress import ProgressBar
 
 log = logging.getLogger(__name__)
 
@@ -743,16 +744,27 @@ class _CappedWriter:
 
 
 class _SizeGuard(Callback):
-    """A progress callback that refuses a body that says in its headers that it is larger than ``max_bytes``."""
+    """A progress callback that refuses a body that says in its headers that it is larger than ``max_bytes``.
 
-    def __init__(self, max_bytes: int) -> None:
+    It counts the body on a live bar as well, where the download is given one.
+    """
+
+    def __init__(self, max_bytes: int, progress: ProgressBar | None = None) -> None:
         super().__init__()
         self._max_bytes = max_bytes
+        self._progress = progress
 
     def set_size(self, size: int | None) -> None:
         if size is not None and size > self._max_bytes:
             raise _too_large(self._max_bytes)
         super().set_size(size)
+        if self._progress is not None:
+            self._progress.set_total(size)
+
+    def relative_update(self, inc: int = 1) -> None:
+        super().relative_update(inc)
+        if self._progress is not None:
+            self._progress.update(inc)
 
 
 #: What a body starts with when polars decompresses it on its own, whatever the file is called: gzip, zstd and
@@ -1528,6 +1540,8 @@ class HTTPFileSystem(_HTTPFileSystem):
         A range is the caller's own bound and is read as upstream reads it.
         """
         max_bytes = kwargs.pop("max_bytes", None)
+        # where a cache that cannot be written reads a file whole: there is nothing to count it on as it arrives
+        kwargs.pop("progress", None)
         if start is not None or end is not None:
             return await super()._cat_file(url, start=start, end=end, **kwargs)
         max_bytes = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
@@ -1551,8 +1565,9 @@ class HTTPFileSystem(_HTTPFileSystem):
         """Stream a file to disk, held to ``max_bytes`` (default `MAX_DOWNLOAD_BYTES`) and `MAX_DOWNLOAD_SECONDS`."""
         max_bytes = kwargs.pop("max_bytes", None)
         max_bytes = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
+        progress = kwargs.pop("progress", None)
         if callback is DEFAULT_CALLBACK:
-            callback = _SizeGuard(max_bytes)
+            callback = _SizeGuard(max_bytes, progress)
         opened: IO[bytes] | None = None
         if isfilelike(lpath):
             target = lpath
@@ -2742,6 +2757,9 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         asked_with = dict(kwargs)
         # the ceiling `download_file` was given, for the fetch below; the filesystem holds the default
         fetch_kwargs = {"max_bytes": kwargs.pop("max_bytes")} if "max_bytes" in kwargs else {}
+        # a live bar to count a fetch on (`_SizeGuard`); a copy that is held is not counted
+        if "progress" in kwargs:
+            fetch_kwargs["progress"] = kwargs.pop("progress")
         # the time (as `time.time()` has it) before which a copy is no longer the file: a copy made earlier is fetched
         # again, and is replaced only once the new one is whole, so that a fetch that fails leaves it where it was
         refetch_before = kwargs.pop("refetch_before", None)

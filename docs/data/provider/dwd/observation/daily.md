@@ -8,6 +8,24 @@
 | original name | daily                                                                                       |
 | url           | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/) |
 
+## Which day a value covers
+
+A value is dated with its day. The hours of that day depend on the parameter. These are DWD's hours since April 2001; earlier years used others.
+
+- `precipitation_amount`: about 06 UTC of the date to 06 UTC of the next day.
+- `temperature_air_max_2m`, `temperature_air_min_2m`: 00 to 24 UTC of the date. Before April 2001 the day could begin on the evening before.
+- `snow_depth`: one reading, at about 06 UTC of the date.
+- `solar`: the sum of the hourly values of the date. Comparing them shows a day from about 23 UTC of the day before
+  to about 23 UTC; the minute differs by station and year.
+- `water_equivalent`: the morning reading of the date.
+- `weather_phenomena`, `weather_phenomena_more`: the calendar day in UTC. Before April 2001 it was in German
+  time at some stations and in some years.
+- `temperature_soil`: a mean of the day's readings. DWD states no start or end of the day.
+
+For the other values, see the file `Metadaten_Parameter` in the station's ZIP file at DWD.
+
+More in [Time zones and reference times](../../../time_reference.md#dwd).
+
 ## datasets
 
 ### climate_summary

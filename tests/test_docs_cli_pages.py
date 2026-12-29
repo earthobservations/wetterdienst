@@ -46,6 +46,8 @@ def _type_of(param: click.Parameter) -> str:
     if param.opts[0] == "--format":
         return "one of the formats of the command, see the table"
     kind = param.type
+    if getattr(param, "count", False):
+        return "flag, once or twice"
     if isinstance(kind, click.types.BoolParamType):
         return _type({"type": "boolean"})
     if isinstance(kind, click.Choice):
@@ -73,7 +75,7 @@ def _options(command: click.Command) -> dict[str, tuple[str, str]]:
             default = "required"
         else:
             value = param.to_info_dict()["default"]
-            if value is None or value == () or type(value).__name__ == "Sentinel":
+            if value is None or value == () or type(value).__name__ == "Sentinel" or getattr(param, "count", False):
                 default = "optional"
             else:
                 default = f"default `{str(value).lower() if isinstance(value, bool) else value}`"
