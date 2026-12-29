@@ -100,7 +100,8 @@ skipped directory is told on its own.
   or missing one an empty directory.
 - `knmi/observation` tells a closed station whose dates the API refused: its values are not affected, but it is listed
   without an `end_timestamp`, as if still open. The full station list (`all`) names it, and an answer of values only if
-  it reads that station. A filtered station list (`station`, `name`, `rank`, a distance, a box and so on) shows such a
+  it reads that station (`interpolate` and `summarize` included; in Python `values().all()`, not the results of
+  `query()`). A filtered station list (`station`, `name`, `rank`, a distance, a box and so on) shows such a
   station without an end and without a warning.
 - `dwd/pollen` and `dwd/uvi` tell a region or place the file does not hold as a file with no forecast of the station,
   which a retry does not change.

@@ -441,8 +441,11 @@ class KnmiObservationRequest(TimeseriesRequest):
         station, and not for one that nobody asked for. So a filtered station list does not say it.
         """
         result = super().all()
+        # a resolution does not list every station of KNMI's list (`_stations_of`)
+        listed = set(result.df.get_column("station_id"))
         for station_id, status in self._refused_dates.items():
-            warn_undated(station_id, status)
+            if station_id in listed:
+                warn_undated(station_id, status)
         return result
 
     def _stations_to_select_among(self) -> pl.DataFrame:

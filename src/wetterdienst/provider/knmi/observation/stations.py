@@ -248,9 +248,10 @@ def read_stations(settings: Settings, now: dt.datetime, refused: dict[str, int] 
     """Read the stations of KNMI's network, one row each, with `end_timestamp` for those that have closed.
 
     `end_timestamp` is the end of the last day with a value, and empty for a station that is open, which is still
-    reporting, and for a closed one that has no value or whose dates the API refuses (with a warning).
-    `start_timestamp` is empty: the start of a station in KNMI's catalogue is not that of its data (Schiphol's data
-    begins in 1951 and its station in 1990, 15 of the 77 stations are such), so none is stated.
+    reporting, and for a closed one that has no value or whose dates the API refuses (such a station is put into
+    `refused`, with the status, and the caller warns). `start_timestamp` is empty: the start of a station in KNMI's
+    catalogue is not that of its data (Schiphol's data begins in 1951 and its station in 1990, 15 of the 77 stations
+    are such), so none is stated.
 
     Raises:
         CredentialRejectedError: the key is refused. ProviderRateLimitError: its quota is used up.

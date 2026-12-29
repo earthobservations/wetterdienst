@@ -412,6 +412,16 @@ def test_a_rank_search_that_does_not_read_the_refused_station_does_not_warn(clos
     assert not [warning for warning in result.warnings if warning["code"] == "file-skipped"]
 
 
+def test_a_list_does_not_name_a_refused_station_that_it_does_not_hold(closed: EdrStub, tmp_path: Path) -> None:
+    """A fog station is in the 10-minute list only (GH-5313)."""
+    closed.closed["06233"] = closed.closed["06206"]
+    # the two lists, the four closed stations at once, then each alone: the fog station, of another issuer, is the last
+    closed.statuses.extend([None, None, 400, None, None, None, 400])
+    result = _request(tmp_path, "daily").all()
+    assert "06233" not in result.df.get_column("station_id")
+    assert result.warnings == []
+
+
 def test_a_filtered_station_list_does_not_warn_of_refused_dates(closed: EdrStub, tmp_path: Path) -> None:
     """Only the full list names such a station (GH-5313): a filter is what a values request selects with."""
     closed.statuses.extend(_REFUSES_06210)
