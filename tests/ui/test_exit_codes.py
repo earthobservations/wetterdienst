@@ -76,7 +76,7 @@ def test_help_of_every_command_is_exit_0(path: tuple[str, ...]) -> None:
     assert _run(*path, "--help").exit_code == 0
 
 
-@pytest.mark.parametrize("args", [("--version",), ("-v",), ("cache",), ("info",), ("glossary", "--limit=1")])
+@pytest.mark.parametrize("args", [("--version",), ("-V",), ("cache",), ("info",), ("glossary", "--limit=1")])
 def test_a_command_that_answers_is_exit_0(args: tuple[str, ...]) -> None:
     """A command that has what it is asked for exits 0."""
     result = _run(*args)

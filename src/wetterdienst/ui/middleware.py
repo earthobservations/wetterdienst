@@ -98,6 +98,7 @@ from wetterdienst.ui.streaming import (
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
 from wetterdienst.util.hosts import host_of_header, host_of_origin, is_allowed
 from wetterdienst.util.logging import get_one_line_logger
+from wetterdienst.util.progress import silenced_for_server
 
 if TYPE_CHECKING:
     from starlette.responses import Response
@@ -421,6 +422,12 @@ class RequestContextMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        # a server's stderr is nobody's to watch: no progress bar, whatever `Settings.progress` says (GH-5212)
+        with silenced_for_server():
+            await self._serve(scope, receive, send)
+
+    async def _serve(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Serve an HTTP request."""
         headers = Headers(scope=scope)
         request_id = request_id_from(headers.get(REQUEST_ID_HEADER))
         scope.setdefault("state", {})["request_id"] = request_id

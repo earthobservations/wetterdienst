@@ -653,3 +653,68 @@ describe('a load given up (GH-5211)', () => {
     expect(asked).toHaveLength(2)
   }, 20_000)
 })
+
+// A load that the reader's next step leaves behind is stopped, also where the next selection asks nothing (GH-5213)
+describe('a load left behind (GH-5213)', () => {
+  const pick = (wrapper: Wrapper, side: number, station_id: string) => wrapper.findAllComponents(CompareSide)[side]!.vm.$emit('pickStation', { station_id })
+
+  async function loadingAfterAPairShown() {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    onTestFinished(() => release())
+    respond = async (query) => {
+      await held
+      return statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! })
+    }
+    const abort = vi.spyOn(AbortController.prototype, 'abort')
+    onTestFinished(() => abort.mockRestore())
+    pick(wrapper, 1, '00433')
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    abort.mockClear()
+    return { wrapper, abort }
+  }
+
+  it('is aborted where the next pair is one the page holds', async () => {
+    const { wrapper, abort } = await loadingAfterAPairShown()
+    pick(wrapper, 1, '01975')
+    await flushPromises()
+    expect(abort).toHaveBeenCalled()
+    await shown(wrapper)
+    expect(asked).toHaveLength(2)
+  })
+
+  it('is aborted where the next selection is none it can ask for: one station on both sides', async () => {
+    const { wrapper, abort } = await loadingAfterAPairShown()
+    pick(wrapper, 1, '03379')
+    await flushPromises()
+    expect(abort).toHaveBeenCalled()
+  })
+})
+
+// A station of the list under a place is chosen outside the picker, whose position still asked for is not used (GH-5229)
+describe('a station chosen under a place while the browser is still asked for the position', () => {
+  it('stays: the position that arrives later does not replace it', async () => {
+    let fix: (() => void) | undefined
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.63, longitude: 9.99 } })
+    } } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountCompare('?side=dwd/observation/00433&side=dwd/observation/03379&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await shown(wrapper)
+    await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await byId(wrapper, 'compare-place-b').findAll('button').find(button => button.attributes('aria-label')?.includes('Bichl'))!.trigger('click')
+    fix!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/19912'])
+  })
+})

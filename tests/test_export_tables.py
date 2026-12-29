@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
+from contextlib import nullcontext
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
@@ -20,10 +21,12 @@ import pytest
 
 from wetterdienst.exceptions import ExportRefusedError
 from wetterdienst.io.export import ExportMixin
+from wetterdienst.io.sinks import TargetExistsError
 from wetterdienst.model.values import TimeseriesValues
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from contextlib import AbstractContextManager
     from pathlib import Path
 
 
@@ -51,6 +54,12 @@ class _Walk:
         self.read: list[str] = []
         self._sr = type("Stations", (), {"station_id": stations})()
         self._stations = stations
+
+    def _progress_bar(self, _description: str) -> None:
+        return None
+
+    def _showing_progress(self, _bar: None) -> AbstractContextManager[None]:
+        return nullcontext()
 
     def query(self) -> Iterator[ExportMixin]:
         for station in self._stations:
@@ -138,13 +147,18 @@ def test_a_table_name_is_a_name_for_duckdb_as_it_is_for_sqlite(tmp_path: Path, t
         connection.close()
 
 
-def test_a_table_is_found_without_regard_to_the_case_duckdb_finds_it_by(tmp_path: Path) -> None:
+def test_a_table_is_found_without_regard_to_the_case_duckdb_finds_it_by(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     """`weather` after `Weather` is the same table to DuckDB, so `skip` skips and `fail` refuses."""
     pytest.importorskip("duckdb")
     database = tmp_path / "t.duckdb"
     _station("00001").to_target(f"duckdb:///{database}?table=Weather")
 
     _station("00002").to_target(f"duckdb:///{database}?table=weather", if_exists="skip")
+    assert [(r.levelname, r.getMessage()) for r in caplog.records if "nothing was written" in r.getMessage()] == [
+        ("WARNING", "Table weather exists: nothing was written (if_exists='skip').")
+    ]
     with pytest.raises(ExportRefusedError, match="already exists"):
         _station("00003").to_target(f"duckdb:///{database}?table=weather", if_exists="fail")
 
@@ -156,6 +170,25 @@ def test_a_table_is_found_without_regard_to_the_case_duckdb_finds_it_by(tmp_path
 
 def _old(target: str) -> None:
     _station("OLD").to_target(target)
+
+
+def test_a_skipped_walk_names_the_table_and_no_password(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A password may stand in the query, where nothing hides it: the warning names the table only."""
+
+    def there(_self: object, _target: str, **_kwargs: object) -> None:
+        msg = "Table 'w' already exists in the database, aborting write due to if_exists='fail'."
+        raise TargetExistsError(msg)
+
+    monkeypatch.setattr(ExportMixin, "to_target", there)
+
+    TimeseriesValues.to_target(
+        _Walk(["00001"]), "postgresql://localhost/dwd?user=u&password=SECRET&table=w", if_exists="skip"
+    )
+
+    said = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert said == ["Table w exists: nothing was written (if_exists='skip')."]
 
 
 @pytest.mark.parametrize("sink", ["duckdb", "sqlite"])

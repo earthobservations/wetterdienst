@@ -17,7 +17,7 @@ import polars as pl
 import portion
 from portion import Interval
 
-from wetterdienst.exceptions import MetaFileNotFoundError, RequestError
+from wetterdienst.exceptions import DownloadError, MetaFileNotFoundError, RequestError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import Resolution
@@ -994,6 +994,31 @@ def _start_of_decade(stamp: dt.datetime, *, after: bool = False) -> dt.datetime:
     return stamp.replace(year=year, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+def _dataset_of(dataset: str | Sequence[str] | ParameterSearch | DatasetModel) -> DatasetModel:
+    """Give the dataset a caller of `describe_fields` names, or refuse it as the caller's mistake."""
+    # Prefer checking DatasetModel first to avoid accidental Iterable matches
+    if isinstance(dataset, DatasetModel):
+        parameter_template = ParameterSearch(
+            resolution=dataset.resolution.value.value,
+            dataset=dataset.name_original,
+        )
+    elif isinstance(dataset, ParameterSearch):
+        parameter_template = dataset
+    elif isinstance(dataset, (str, Iterable)):
+        try:
+            parameter_template = ParameterSearch.parse(dataset)
+        except ValueError as e:
+            raise RequestError(str(e)) from e
+    else:
+        msg = "dataset must be a string, ParameterTemplate or DatasetModel"
+        raise KeyError(msg)
+    try:
+        return DwdObservationMetadata.search_parameter(parameter_template)[0].dataset
+    except KeyError as e:
+        # the message as it is: `str` of a `KeyError` quotes it
+        raise RequestError(e.args[0]) from e
+
+
 @dataclass(kw_only=True)
 class DwdObservationRequest(TimeseriesRequest):
     """Request class for DWD observation data."""
@@ -1224,8 +1249,10 @@ class DwdObservationRequest(TimeseriesRequest):
         """Describe fields of a dataset.
 
         Raises:
-            RequestError: the period is not one of the dataset's, or the language is not `en` or `de`.
-            MetaFileNotFoundError: DWD publishes no description of the dataset in that language.
+            RequestError: there is no such resolution or dataset, the period is not one of the dataset's, or the
+                language is not `en` or `de`.
+            MetaFileNotFoundError: DWD publishes no description of the dataset in that language, or the one it lists
+                is gone.
             FileNotFoundError: the dataset's directory is missing or empty at DWD (`EmptyListingError`).
 
         """
@@ -1235,23 +1262,10 @@ class DwdObservationRequest(TimeseriesRequest):
         if language not in ("en", "de"):
             msg = "Only language 'en' or 'de' supported"
             raise RequestError(msg)
-        # Prefer checking DatasetModel first to avoid accidental Iterable matches
-        if isinstance(dataset, DatasetModel):
-            parameter_template = ParameterSearch(
-                resolution=dataset.resolution.value.value,
-                dataset=dataset.name_original,
-            )
-        elif isinstance(dataset, ParameterSearch):
-            parameter_template = dataset
-        elif isinstance(dataset, (str, Iterable)):
-            parameter_template = ParameterSearch.parse(dataset)
-        else:
-            msg = "dataset must be a string, ParameterTemplate or DatasetModel"
-            raise KeyError(msg)
-        dataset = DwdObservationMetadata.search_parameter(parameter_template)[0].dataset
+        dataset = _dataset_of(dataset)
         period_enum = parse_enumeration_from_template(period, Period)
         if period_enum not in dataset.periods:
-            msg = f"Period {period_enum} not available for dataset {dataset}"
+            msg = f"Period {period_enum.value} not available for dataset {dataset.resolution.name}/{dataset.name}"
             raise RequestError(msg)
         url = _build_url_from_dataset_and_period(dataset, period_enum)
         # Description PDFs moved from period subdirectory to dataset directory
@@ -1277,7 +1291,14 @@ class DwdObservationRequest(TimeseriesRequest):
             raise MetaFileNotFoundError(msg)
         description_file_url = str(file_index.get_column("url").item())
         log.info(f"Acquiring field information from {description_file_url}")
-        return read_description(description_file_url, language=language)
+        try:
+            return read_description(description_file_url, language=language)
+        except DownloadError as e:
+            if not isinstance(e.__cause__, FileNotFoundError):
+                raise
+            # the listing, which is kept for a while, names a file that has gone since
+            msg = f"The {language} field description of dataset {dataset.name} is gone: {description_file_url}"
+            raise MetaFileNotFoundError(msg) from e
 
     @staticmethod
     def _note_missing_list(
