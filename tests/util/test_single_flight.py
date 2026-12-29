@@ -156,7 +156,7 @@ def test_different_headers_never_share(header: str, ttl: CacheExpiry, tmp_path: 
 
 @pytest.mark.parametrize("ttl", [CacheExpiry.NO_CACHE, CacheExpiry.FIVE_MINUTES])
 def test_a_failure_reaches_every_waiter_as_its_own(ttl: CacheExpiry, tmp_path: Path, waiting: list[int]) -> None:
-    """A 503 is asked for twice in all, as one caller would, and each has its own error."""
+    """A 503 is asked for far less often than by four callers alone, and each has its own error."""
     with _server(status=503) as (base, asked, gate):
         threads, files = _start([lambda: download_file(f"{base}/a", tmp_path, ttl=ttl)] * 4)
         _until(lambda: len(waiting) == 3)
@@ -317,10 +317,31 @@ def test_a_download_that_outlasts_the_ttl_is_not_made_again_by_its_waiters(
 
         threads, bodies = _start([read] * 4)
         _until(lambda: len(waiting) == 3)
-        # the download takes longer than the copy is held: its row is dated at its start
+        # the download takes longer than the copy is held: its row, dated at its start, has expired when it is read
         real = time.time
-        monkeypatch.setattr(time, "time", lambda: real() - 3600)
+        monkeypatch.setattr(time, "time", lambda: real() + 3600)
         gate.set()
         _join(threads)
         assert len(asked) == 1
     assert bodies == [b"ok"] * 4
+
+
+def test_a_download_that_waited_for_a_reader_knows_its_copy_is_cached(tmp_path: Path, waiting: list[int]) -> None:
+    """The waiter's thread has not read the metadata file since the other wrote it."""
+    with _server() as (base, asked, gate):
+        url = f"{base}/a"
+
+        def read() -> bytes:
+            filesystem = NetworkFilesystemManager.get(tmp_path, CacheExpiry.FIVE_MINUTES, cache_disable=False)
+            with filesystem.open(url, block_size=0) as handle:
+                return handle.read()
+
+        reader, _ = _start([read])
+        _until(lambda: len(asked) == 1)
+        threads, files = _start([lambda: download_file(url, tmp_path, ttl=CacheExpiry.FIVE_MINUTES)])
+        _until(lambda: len(waiting) == 1)
+        gate.set()
+        _join(reader + threads)
+        assert len(asked) == 1
+    assert files[0].cached_at is not None
+    assert files[0].content.read() == b"ok"

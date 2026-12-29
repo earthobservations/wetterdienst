@@ -2870,6 +2870,9 @@ def _fetch_once(miss: _Miss, refetch: tuple[float | None, bool]) -> BytesIO | No
         return BytesIO(payload)
     # the copy just fetched is at the blob, however old the time it was begun makes it by now: not asked whether it has
     # expired, which a download longer than the TTL would have. One that is gone since is fetched again by `_open`
+    # this thread's view of the metadata file was not read since, and says whether the cache holds a copy of what is
+    # read now (`_held_in_view`)
+    _refresh_metadata(filesystem)
     if registry is not None:
         _remember_last_modified(registry, path, _read_sidecar(Path(blob)))
     return None

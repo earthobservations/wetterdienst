@@ -8,7 +8,8 @@ handed the same result, or a copy of its failure. Nothing is kept once it is ove
 - A waiter whose request is cancelled leaves alone (`util.cancellation`): the work is not its to end.
 - Where the work ends without an answer -- the request of the one that ran it was cancelled, an interrupt -- one of
   the waiters takes it over.
-- A waiter does not wait longer than `wait`: after that it does the work itself.
+- A waiter does not wait for a run longer than `wait`: after that it does the work itself. Where one use is inside
+  another, as in a download (`util.network`), that is once for each.
 - The lock is held to look at the list of runs, never while one runs or is waited for.
 """
 
