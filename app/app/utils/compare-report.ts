@@ -28,7 +28,7 @@ export interface SideFacts {
 export interface ReportContext {
   /** Two to four, in the order of their letters */
   sides: readonly SideFacts[]
-  /** The index of the side the differences are taken from, where there are more than two */
+  /** The index of the side the differences are taken from */
   reference: number
   /** The years the first two sides have in common, then the first three, and so on: what each added side costs (GH-4871) */
   sharedByCount: readonly number[]
@@ -57,6 +57,8 @@ export type HonestyGroup = 'what' | 'over' | 'left' | 'differs'
 export interface HonestyLine {
   group: HonestyGroup
   text: string
+  /** Set on the line that lists the measures with no figure, which the page leaves out where it says so itself */
+  id?: 'noFigure'
 }
 
 const heightOf = (side: SideFacts, t: Translate, language: string) => side.elevation === null ? t('compare.honesty.heightUnknown') : t('compare.honesty.height', { height: formatNumber(side.elevation, language, 0) })
@@ -77,8 +79,7 @@ export function distanceBetween(a: SideFacts, b: SideFacts): number | null {
 /** How much higher or lower each side stands than the one it is compared with, as `[minuend, subtrahend, metres]`: only where both have a height that differs */
 function rises(context: ReportContext): [SideFacts, SideFacts, number][] {
   return differencePairs(context.sides.length, context.reference).flatMap(([first, second]) => {
-    // with two sides the pair is A - B and the sentence is read from A; with more, from the reference
-    const [other, base] = context.sides.length === 2 ? [context.sides[second]!, context.sides[first]!] : [context.sides[first]!, context.sides[second]!]
+    const [other, base] = [context.sides[first]!, context.sides[second]!]
     if (other.elevation === null || base.elevation === null)
       return []
     const rise = Math.round(other.elevation - base.elevation)
@@ -107,7 +108,7 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
       : t('compare.honesty.station', { letter: side.letter, name: side.name, id: side.id, height: heightOf(side, t, language) }))
   }
   for (const [first, second] of differencePairs(sides.length, context.reference)) {
-    const [base, other] = many ? [sides[second]!, sides[first]!] : [sides[first]!, sides[second]!]
+    const [other, base] = [sides[first]!, sides[second]!]
     const apart = distanceBetween(base, other)
     if (apart === null)
       continue
@@ -127,8 +128,9 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
       ? t('compare.honesty.lapseMany', { rate, list: steep.map(([other, base, rise]) => `${other.letter}/${base.letter} ${kelvin(rise)} K`).join(', ') })
       : t('compare.honesty.lapse', { rate, kelvin: kelvin(steep[0]![2]) }))
   }
-  if (sides.some(side => side.elevation === null))
-    add('differs', t('compare.honesty.heightMissing'))
+  const unknown = sides.filter(side => side.elevation === null).map(side => side.letter)
+  if (unknown.length)
+    add('differs', many ? t('compare.honesty.heightMissingMany', { list: unknown.join(', ') }) : t('compare.honesty.heightMissing'))
 
   add('over', overlap.shared > 0
     ? t(many ? 'compare.honesty.overYearsMany' : 'compare.honesty.overYears', { from: overlap.window.from, to: overlap.window.to, shared: overlap.shared, years: overlap.years })
@@ -150,7 +152,7 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
   // a measure that has fewer years than the heading says is told in its own row; the ones with no figure are told here as well, since a reader may read only this block
   const few = context.rollups.filter(rollup => !rollup.usable)
   if (few.length)
-    add('left', t('compare.honesty.noFigure', { measures: few.map(rollup => t(measureOf(rollup.measure).label)).join(', '), min: MIN_SHARED_YEARS }))
+    lines.push({ group: 'left', id: 'noFigure', text: t('compare.honesty.noFigure', { measures: few.map(rollup => t(measureOf(rollup.measure).label)).join(', '), min: MIN_SHARED_YEARS }) })
   if (context.outage)
     add('left', t('compare.honesty.outage'))
   add('differs', t('compare.honesty.differsText'))

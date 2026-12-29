@@ -68,6 +68,9 @@ const unitAfter = (row: SummaryRow) => row.differenceUnit === row.unit ? '' : `$
                 <span class="sr-only">{{ differenceOf(row, index)!.speech }}</span>
               </template>
               <span v-else-if="index === reference" class="text-xs font-normal text-muted">{{ t('compare.referenceTag') }}</span>
+              <template v-else>
+                <span aria-hidden="true" class="font-normal text-muted">–</span><span class="sr-only">{{ t('compare.row.noFigure') }}</span>
+              </template>
             </td>
           </tr>
         </tbody>

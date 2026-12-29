@@ -2175,9 +2175,10 @@
       "overNoneMany": "Años {from}–{to}. Ningún año en el que todos tengan los doce meses.",
       "ruleMany": "Un año cuenta solo si cada lado tiene sus doce meses. Cada magnitud se cuenta por separado, y si tiene menos años, su fila lo dice. Una cifra necesita al menos {min} años en común.",
       "apartPair": "{a} y {b} están a {distance} una de otra.",
-      "lapseMany": "Como regla general, el aire es unos {rate} K más fresco por cada 100 m de altura, lo que por sí solo sería unos: {list}. La regla es aproximada y falla en inversiones y valles; no se ajusta ningún valor.",
+      "lapseMany": "Como regla general, el aire es unos {rate} K más fresco por cada 100 m de altura, lo que por sí solo sería aproximadamente: {list}. La regla es aproximada y falla en inversiones y valles; no se ajusta ningún valor.",
       "costPair": "Años en común de {a} y {b}: {count}.",
-      "costWith": "Con {letter} ({station}): {count}."
+      "costWith": "Con {letter} ({station}): {count}.",
+      "heightMissingMany": "No se indica la altitud de {list}, por lo que no se puede comparar."
     },
     "method": {
       "title": "Cómo se obtienen las cifras",
@@ -2216,7 +2217,16 @@
     "referenceTag": "referencia",
     "emptyMany": "Elige una estación o un lugar para al menos dos lados.",
     "sameStationMany": "Dos lados son la misma estación. Elige otra estación u otro lugar para uno de ellos.",
-    "announceDoneMany": "Comparación cargada. Años que todos tienen: {shared} de {years}."
+    "announceDoneMany": "Comparación cargada. Años que todos tienen: {shared} de {years}.",
+    "change": "Cambiar",
+    "changeSide": "Cambiar el lado {letter}",
+    "done": "Listo",
+    "short": {
+      "without": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. Sin {station} son {count}.",
+      "none": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. No basta con quitar uno.",
+      "remove": "Comparar sin {letter} ({station})",
+      "removed": "{station} ya no se compara."
+    }
   },
   "getData": {
     "button": "Obtener estos datos",

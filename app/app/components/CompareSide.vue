@@ -64,6 +64,12 @@ const stationDistance = computed(() => {
   return distanceKm(place, { latitude: station.latitude, longitude: station.longitude })
 })
 
+/** What the folded line names: the station, after the place it stands for where the reader chose one */
+const foldedName = computed(() => {
+  const name = props.station ? props.station.name ?? props.station.station_id : ''
+  // a place stands with its station and how far that is: the years can move it
+  return props.place && props.station ? `${props.place.name} (${name}, ${distance(stationDistance.value)})` : name
+})
 const summary = computed(() => {
   if (!props.place)
     return ''
@@ -91,11 +97,44 @@ const summary = computed(() => {
 /** What the Save control keeps (GH-4793): the place where the side has one, else its station */
 const saveDraft = computed(() => props.place ? draftOfTown(props.place) : props.station ? draftOfStation(props.station, { provider: 'dwd', network: 'observation' }) : null)
 
-function onPicked(picked: Station[]) {
-  emit('pickStation', picked[0] ?? null)
+const picker = useTemplateRef<{ choseByHand: () => void, told: () => string }>('picker')
+// On a phone a side that is chosen folds to one line, so that the figures are not a screen away (GH-4871); a side with no station, and one just given a place,
+// stands open
+const narrow = useMediaQuery('(max-width: 639px)')
+const expanded = ref(false)
+const folded = computed(() => narrow.value && !!props.station && !expanded.value)
+const foldedHeight = computed(() => props.station?.elevation == null ? t('compare.honesty.heightUnknown') : `${Math.round(props.station.elevation)} m`)
+
+const root = useTemplateRef<HTMLElement>('root')
+function focusIn(selector: string) {
+  void nextTick(() => root.value?.querySelector<HTMLElement>(selector)?.focus())
+}
+function fold(open: boolean) {
+  expanded.value = open
+  focusIn(open ? 'button[aria-haspopup="listbox"]' : '[data-testid^="compare-change-"]')
 }
 
-const picker = useTemplateRef<{ choseByHand: () => void }>('picker')
+function onPicked(picked: Station[]) {
+  const folds = picked.length > 0 && narrow.value
+  const before = picker.value?.told()
+  // the side stays open until it is known whether the picker has something to say of the pick: it tells of one made by a position or a saved place only after it
+  if (folds)
+    expanded.value = true
+  emit('pickStation', picked[0] ?? null)
+  if (!folds)
+    return
+  void nextTick(() => {
+    const after = picker.value?.told()
+    if (!after || after === before)
+      fold(false)
+  })
+}
+function onPickedPlace(place: PlaceMatch) {
+  // the stations near the place are chosen from under it
+  expanded.value = true
+  emit('pickPlace', place)
+}
+
 const list = useTemplateRef<HTMLElement>('list')
 /** A station chosen under the place: its button is gone for the badge, so the focus goes to its row, which a screen reader reads as the one in use */
 function chooseNear(station: Station) {
@@ -107,84 +146,99 @@ function chooseNear(station: Station) {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="flex flex-col gap-3" :data-testid="`compare-side-${letter.toLowerCase()}`">
-    <div class="flex items-center justify-between gap-2">
-      <h3 :id="headingId" class="font-bold">
-        <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
+  <section ref="root" :aria-labelledby="headingId" class="flex flex-col gap-3" :data-testid="`compare-side-${letter.toLowerCase()}`">
+    <div v-if="folded" class="flex items-center gap-2" data-testid="compare-folded">
+      <h3 :id="headingId" class="min-w-0 flex-1 text-sm">
+        <CompareKey :side="letter" :name="foldedName" />
+        {{ ' ' }}
+        <span class="whitespace-nowrap text-muted">{{ foldedHeight }}</span>
       </h3>
+      <UButton :label="t('compare.change')" :aria-label="t('compare.changeSide', { letter })" size="sm" color="neutral" variant="outline" :data-testid="`compare-change-${letter.toLowerCase()}`" @click="fold(true)" />
       <UButton
         v-if="removable" icon="i-ph-x" color="neutral" variant="ghost" size="sm" :aria-label="t('compare.removeSide', { letter })"
         :data-testid="`compare-remove-${letter.toLowerCase()}`" @click="emit('remove')"
       />
     </div>
-    <StationPicker
-      ref="picker"
-      tool="compare"
-      :label="t('compare.pickerLabel', { letter })"
-      :stations="stations"
-      :selected="station ? [station] : []"
-      :loading="loading"
-      :error="failed"
-      locate="list"
-      :name-query="NAME_QUERY"
-      :network="{ provider: 'dwd', network: 'observation' }"
-      places
-      :stations-label="t('place.stationsGroup')"
-      @update:selected="onPicked"
-      @update:place="emit('pickPlace', $event)"
-    />
+    <div v-show="!folded" class="flex flex-col gap-3" :data-testid="`compare-side-${letter.toLowerCase()}-fields`">
+      <div v-if="!folded" class="flex items-center gap-2">
+        <h3 :id="headingId" class="flex-1 font-bold">
+          <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
+        </h3>
+        <UButton v-if="narrow && station" :label="t('compare.done')" size="sm" color="neutral" variant="outline" :data-testid="`compare-done-${letter.toLowerCase()}`" @click="fold(false)" />
+        <UButton
+          v-if="removable" icon="i-ph-x" color="neutral" variant="ghost" size="sm" :aria-label="t('compare.removeSide', { letter })"
+          :data-testid="`compare-remove-${letter.toLowerCase()}`" @click="emit('remove')"
+        />
+      </div>
+      <StationPicker
+        ref="picker"
+        tool="compare"
+        :label="t('compare.pickerLabel', { letter })"
+        :stations="stations"
+        :selected="station ? [station] : []"
+        :loading="loading"
+        :error="failed"
+        locate="list"
+        :name-query="NAME_QUERY"
+        :network="{ provider: 'dwd', network: 'observation' }"
+        places
+        :stations-label="t('place.stationsGroup')"
+        @update:selected="onPicked"
+        @update:place="onPickedPlace"
+      />
 
-    <p v-if="unknown" class="text-sm text-error" role="status" :data-testid="`compare-unknown-${letter.toLowerCase()}`">
-      {{ t('compare.unknownStation', { id: unknown }) }}
-    </p>
+      <p v-if="unknown" class="text-sm text-error" role="status" :data-testid="`compare-unknown-${letter.toLowerCase()}`">
+        {{ t('compare.unknownStation', { id: unknown }) }}
+      </p>
 
-    <div v-if="place" class="flex flex-col gap-2 rounded-lg border border-default p-3" :data-testid="`compare-place-${letter.toLowerCase()}`">
-      <p class="flex flex-wrap items-baseline gap-x-2">
-        <UIcon name="i-ph-map-pin" class="size-4 shrink-0 self-center text-primary-600 dark:text-primary-500" aria-hidden="true" />
-        <span class="font-bold">{{ place.name }}</span>
-        <span v-if="place.region" class="text-sm text-muted">{{ place.region }}</span>
-        <SavePlace :draft="saveDraft" class="ms-auto self-center" />
-      </p>
-      <p class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
-        {{ summary }}
-      </p>
-      <ul v-if="listed.length" ref="list" class="flex flex-col divide-y divide-default" :aria-label="t('compare.nearLabel', { place: place.name })">
-        <li v-for="(entry, index) in listed" :key="entry.station.station_id" tabindex="-1" class="flex flex-col gap-1 py-2 text-sm focus-visible:outline-2" :aria-current="entry.station.station_id === station?.station_id ? 'true' : undefined">
-          <span class="break-words font-medium">
-            {{ stationShortLabel(entry.station) }}
-            <span v-if="index === 0 && closest" class="ms-1 rounded-sm bg-elevated px-1.5 text-xs font-normal text-toned">{{ t('place.closestTag') }}</span>
-          </span>
-          {{ ' ' }}
-          <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="tabular-nums text-muted">{{ distance(entry.distanceKm) }}</span>
+      <div v-if="place" class="flex flex-col gap-2 rounded-lg border border-default p-3" :data-testid="`compare-place-${letter.toLowerCase()}`">
+        <p class="flex flex-wrap items-baseline gap-x-2">
+          <UIcon name="i-ph-map-pin" class="size-4 shrink-0 self-center text-primary-600 dark:text-primary-500" aria-hidden="true" />
+          <span class="font-bold">{{ place.name }}</span>
+          <span v-if="place.region" class="text-sm text-muted">{{ place.region }}</span>
+          <SavePlace :draft="saveDraft" class="ms-auto self-center" />
+        </p>
+        <p class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
+          {{ summary }}
+        </p>
+        <ul v-if="listed.length" ref="list" class="flex flex-col divide-y divide-default" :aria-label="t('compare.nearLabel', { place: place.name })">
+          <li v-for="(entry, index) in listed" :key="entry.station.station_id" tabindex="-1" class="flex flex-col gap-1 py-2 text-sm focus-visible:outline-2" :aria-current="entry.station.station_id === station?.station_id ? 'true' : undefined">
+            <span class="break-words font-medium">
+              {{ stationShortLabel(entry.station) }}
+              <span v-if="index === 0 && closest" class="ms-1 rounded-sm bg-elevated px-1.5 text-xs font-normal text-toned">{{ t('place.closestTag') }}</span>
+            </span>
             {{ ' ' }}
-            <span class="tabular-nums text-muted">{{ height(entry.station) }}<template v-if="difference(entry)"> ({{ difference(entry) }})</template></span>
-            {{ ' ' }}
-            <UBadge v-if="entry.station.station_id === station?.station_id" color="primary" variant="subtle" size="md" class="ms-auto">
-              {{ t('compare.inUse') }}
-            </UBadge>
-            <UButton
-              v-else
-              size="md"
-              color="neutral"
-              variant="outline"
-              class="ms-auto"
-              :label="t('compare.useStation')"
-              :aria-label="t('compare.useStationOf', { station: stationShortLabel(entry.station), place: place.name })"
-              @click="chooseNear(entry.station)"
-            />
-          </span>
-        </li>
-      </ul>
-    </div>
+            <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="tabular-nums text-muted">{{ distance(entry.distanceKm) }}</span>
+              {{ ' ' }}
+              <span class="tabular-nums text-muted">{{ height(entry.station) }}<template v-if="difference(entry)"> ({{ difference(entry) }})</template></span>
+              {{ ' ' }}
+              <UBadge v-if="entry.station.station_id === station?.station_id" color="primary" variant="subtle" size="md" class="ms-auto">
+                {{ t('compare.inUse') }}
+              </UBadge>
+              <UButton
+                v-else
+                size="md"
+                color="neutral"
+                variant="outline"
+                class="ms-auto"
+                :label="t('compare.useStation')"
+                :aria-label="t('compare.useStationOf', { station: stationShortLabel(entry.station), place: place.name })"
+                @click="chooseNear(entry.station)"
+              />
+            </span>
+          </li>
+        </ul>
+      </div>
 
-    <div v-else-if="station" class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <p class="min-w-0 text-sm text-muted" :data-testid="`compare-station-${letter.toLowerCase()}`">
-        {{ stationShortLabel(station) }}<template v-if="station.region">
-          {{ ', ' }}{{ station.region }}
-        </template>{{ ', ' }}{{ height(station) }}
-      </p>
-      <SavePlace :draft="saveDraft" />
+      <div v-else-if="station" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p class="min-w-0 text-sm text-muted" :data-testid="`compare-station-${letter.toLowerCase()}`">
+          {{ stationShortLabel(station) }}<template v-if="station.region">
+            {{ ', ' }}{{ station.region }}
+          </template>{{ ', ' }}{{ height(station) }}
+        </p>
+        <SavePlace :draft="saveDraft" />
+      </div>
     </div>
   </section>
 </template>

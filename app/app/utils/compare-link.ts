@@ -4,8 +4,7 @@ import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS } from './compare-rollup'
 import { PLACE_LINK_TEXT_MAX } from './place-link'
 
 // What the address of a comparison keeps (GH-4826), as the reader chose it: the sides, repeated as `side=dwd/observation/<id>` and in the order of their letters
-// (A, B, then C and D, at most four, GH-4871; a link keeps its order, GH-4314), for more than two the side the differences are taken from as `ref=b` where it
-// is not A, the period as `period=<from>/<to>` in years, the view as `view=table` where it is not the summary, and for a
+// (A, B, then C and D, at most four, GH-4871; a link keeps its order, GH-4314), the side the differences are taken from as `ref=b` where it is not A, the period as `period=<from>/<to>` in years, the view as `view=table` where it is not the summary, and for a
 // side that was a place and not a station its name and position, in the order of the sides: `placeName` and `placeAt` (`lat,lon`), an empty text for a side
 // that is a station. What is invalid is left out and never an error: a side that is none of DWD's observations is no side (its letter stays free: the sides keep
 // their places, and an empty `side=` holds one), a period of the wrong length is the default one, a view that is none is the summary.
@@ -35,7 +34,7 @@ export interface CompareSideLink {
 export interface CompareLink {
   /** Two to four sides, each null where the link names none (or names what is none of DWD's observations) */
   sides: (CompareSideLink | null)[]
-  /** The index of the side the differences are taken from, where there are more than two */
+  /** The index of the side the differences are taken from */
   reference: number
   view: CompareView
   period: PeriodYears
@@ -98,7 +97,7 @@ export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date
   const reference = SIDE_LETTERS.findIndex(entry => entry === letter)
   return {
     sides,
-    reference: sides.length > MIN_SIDES && reference > 0 && reference < sides.length ? reference : 0,
+    reference: reference > 0 && reference < sides.length ? reference : 0,
     view: list(query.view)[0] === 'table' ? 'table' : 'summary',
     period: periodOfQuery(query.period, now),
   }
@@ -116,7 +115,7 @@ export function queryOfCompareLink(link: CompareLink): Record<string, string | s
       query.placeAt = written.map(side => side?.place ? `${side.place.latitude.toFixed(4)},${side.place.longitude.toFixed(4)}` : '')
     }
   }
-  if (link.reference > 0 && written.length > MIN_SIDES && link.reference < written.length)
+  if (link.reference > 0 && link.reference < written.length)
     query.ref = SIDE_LETTERS[link.reference]!.toLowerCase()
   if (link.view === 'table')
     query.view = 'table'

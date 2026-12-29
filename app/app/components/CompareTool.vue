@@ -23,7 +23,7 @@ import { withinDeadline } from '~/utils/within-deadline'
 // The comparison of two to four stations or places (GH-4826, GH-4871): the climate summary of each side over the years all have. A side is a station of DWD's observations that has the
 // monthly values, or a place found by its name, which stands for the closest such station within 50 km (named, with its distance and height). One request for all
 // (`statistics`, by year and month) is rolled up here (`compare-rollup.ts`) to the figures of a year and of the twelve months, over the years in which every side has all
-// twelve months; the differences (A - B, or with more than two each side's from the reference) are made over those years only. What is compared, over what, what was left out and what differs besides the weather is said above
+// twelve months; the differences, each side's from the reference (B - A unless another is chosen), are made over those years only. What is compared, over what, what was left out and what differs besides the weather is said above
 // the result in every state, and in the file. The page is its own: no tab, reached from the Explorer, the map, the stripes and the search.
 
 const { t } = useI18n()
@@ -41,15 +41,21 @@ const initial: CompareLink = compareLinkOfQuery(route.query)
 
 /** A side as the page holds it: the station's id once there is one, and the place it stands for where the reader chose a place */
 interface SideChoice {
+  /** What the side's chooser is keyed by, so that taking one away takes its own state with it */
+  key: number
   id: string | null
   place: PlaceInLink | null
   /** Whether the station was found for the place by the page and not chosen by the reader or named by a link: only such a station follows a change of the years */
   auto?: boolean
 }
 
-const choiceOf = (side: CompareSideLink | null): SideChoice => ({ id: side?.id ?? null, place: side?.place ?? null })
+let lastKey = 0
+const choiceOf = (side: CompareSideLink | null): SideChoice => ({ key: ++lastKey, id: side?.id ?? null, place: side?.place ?? null })
 const sides = ref<SideChoice[]>(initial.sides.map(choiceOf))
-/** The slot of the side the differences are taken from, where there are more than two */
+/** What was said when a side was taken away for its short record, read out before the next state, until the sides change again */
+const removed = ref('')
+
+/** The slot of the side the differences are taken from */
 const reference = ref(initial.reference)
 const view = ref<CompareView>(initial.view)
 const firstYear = ref<number | null>(initial.period.from)
@@ -88,7 +94,13 @@ watch(() => route.query, (query) => {
   const link = compareLinkOfQuery(query)
   if (JSON.stringify(queryOfCompareLink(link)) === JSON.stringify(queryOfCompareLink(linkOf())))
     return
-  sides.value = link.sides.map(choiceOf)
+  removed.value = ''
+  // a side that stands for the same station and place keeps its chooser; another is a new one
+  sides.value = link.sides.map((side, index) => {
+    const next = choiceOf(side)
+    const before = sides.value[index]
+    return before && before.id === next.id && before.place?.name === next.place?.name ? { ...next, key: before.key } : next
+  })
   reference.value = link.reference
   view.value = link.view
   firstYear.value = link.period.from
@@ -140,6 +152,8 @@ const unknownIds = computed(() => sides.value.map(side => stationsData.value && 
 /** The years a place's station has to cover: those asked for, or the standard ones while the fields say none */
 const lastPeriod = ref(askedPeriod.value ?? DEFAULT_PERIOD)
 watch(askedPeriod, (now) => {
+  // what was said of a side taken away was said of the years before
+  removed.value = ''
   if (now)
     lastPeriod.value = now
 })
@@ -195,8 +209,9 @@ const placeNotes = computed(() => sides.value.map((side) => {
   return found.passedOver ? { kind: 'closer' as const, closer: found.closest, from: years.from, to: years.to } : null
 }))
 
-function setSide(index: number, choice: SideChoice) {
-  sides.value = sides.value.map((side, at) => at === index ? choice : side)
+function setSide(index: number, choice: Omit<SideChoice, 'key'>) {
+  removed.value = ''
+  sides.value = sides.value.map((side, at) => at === index ? { ...choice, key: side.key } : side)
 }
 
 function onPickStation(index: number, station: Station | null) {
@@ -214,22 +229,26 @@ function onPickPlace(index: number, match: PlaceMatch) {
 }
 
 function swap() {
+  removed.value = ''
   sides.value = [sides.value[1]!, sides.value[0]!]
 }
 
 const setupCard = ref<HTMLElement | null>(null)
 async function addSide() {
+  removed.value = ''
   sides.value = [...sides.value, choiceOf(null)]
   const letter = SIDE_LETTERS[sides.value.length - 1]!.toLowerCase()
   await nextTick()
   setupCard.value?.querySelector<HTMLElement>(`[data-testid="compare-side-${letter}"] button[aria-haspopup="listbox"]`)?.focus()
 }
 /** Takes a side away: the ones after it move up a letter, and the reference stays the station it was (the first one, where it was taken) */
-async function removeSide(index: number) {
+function dropSide(index: number) {
+  removed.value = ''
   reference.value = reference.value === index ? 0 : reference.value > index ? reference.value - 1 : reference.value
   sides.value = sides.value.filter((_, at) => at !== index)
-  if (sides.value.length === MIN_SIDES)
-    reference.value = 0
+}
+async function removeSide(index: number) {
+  dropSide(index)
   await nextTick()
   setupCard.value?.querySelector<HTMLElement>('[data-testid="compare-add"]')?.focus()
 }
@@ -403,15 +422,51 @@ const context = computed(() => {
   }
 })
 
+/**
+ * Where three or four sides have too few years in common for any figure: how many they have, and the side whose removal leaves the most, if that is enough.
+ * Not where DWD did not deliver every file: the years may be missing for that reason, and no station is to blame.
+ */
+const short = computed(() => {
+  const read = records.value
+  const years = loadedPeriod.value
+  const found = facts.value
+  if (status.value !== 'done' || !read || !years || !found || !many.value || unread.value.length || hasOutage(read))
+    return null
+  const months = found.map(side => read.months.get(side.id) ?? {})
+  const sharedOf = (kept: typeof months) => overlapOf(rollUpAll(kept, years), years).shared
+  const shared = sharedOf(months)
+  if (shared >= MIN_SHARED_YEARS)
+    return null
+  let best: { slot: number, letter: SideLetter, name: string, shared: number } | null = null
+  for (const [index, side] of found.entries()) {
+    const left = sharedOf(months.filter((_, at) => at !== index))
+    // of two that leave as many, the later one, which was the one added
+    if (left >= MIN_SHARED_YEARS && left >= (best?.shared ?? 0))
+      best = { slot: chosen.value[index]!.slot, letter: side.letter, name: side.name, shared: left }
+  }
+  return { shared, best }
+})
+
+function removeForYears() {
+  const best = short.value?.best
+  if (!best)
+    return
+  dropSide(best.slot)
+  removed.value = t('compare.short.removed', { station: best.name })
+  // the button goes with the side: the focus goes to the result it asked for
+  focusHeading()
+}
+
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
 // a comparison that failed, or left something unread, is asked for again when the connection returns (GH-4866); one on the screen is not taken away for it
 useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value)), () => load(status.value === 'done', complete.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
-const rows = computed(() => context.value ? summaryRows(context.value) : [])
+// where the page says above the table why there is no figure, the rows keep their dash and say no more
+const rows = computed(() => context.value ? summaryRows(context.value).map(row => short.value ? { ...row, note: null } : row) : [])
 /** The short line above the table: the years, the period and the height; the rest is behind "Details" */
 const brief = computed(() => context.value ? briefLine(context.value) : '')
 /** What changes how the numbers may be read stays in sight: the years a side lacks, the measures with too few years, an outage */
-const leftLines = computed(() => honesty.value.filter(line => line.group === 'left'))
+const leftLines = computed(() => honesty.value.filter(line => line.group === 'left' && !(short.value && line.id === 'noFigure')))
 const DETAIL_GROUPS = ['what', 'over', 'differs'] as const
 const detailsByGroup = computed(() => DETAIL_GROUPS.map(group => ({ group, lines: honesty.value.filter(line => line.group === group) })).filter(entry => entry.lines.length))
 
@@ -468,15 +523,24 @@ const referenceSlot = computed({
 
 // ---- what a screen reader is told ---------------------------------------------------------------------------------------------
 
-const announcement = computed(() => {
+const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter} (${side.name})`
+const stateText = computed(() => {
   if (status.value === 'loading')
     return t('compare.loading')
+  if (short.value) {
+    const { shared, best } = short.value
+    return best
+      ? t('compare.short.without', { min: MIN_SHARED_YEARS, shared, station: sideLabel(best), count: best.shared })
+      : t('compare.short.none', { min: MIN_SHARED_YEARS, shared })
+  }
   const current = context.value
   if (!current)
     return ''
   const done = current.sides.length > MIN_SIDES ? 'compare.announceDoneMany' : 'compare.announceDone'
   return t(current.overlap.usable ? done : 'compare.announceNoFigures', { shared: current.overlap.shared, years: current.overlap.years })
 })
+
+const announcement = computed(() => [removed.value, stateText.value].filter(Boolean).join(' '))
 
 // ---- the file and the link ----------------------------------------------------------------------------------------------------
 
@@ -529,7 +593,6 @@ const sameStation = computed(() => {
   const ids = sides.value.map(side => side.id).filter(id => id !== null)
   return new Set(ids).size < ids.length
 })
-const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter} (${side.name})`
 </script>
 
 <template>
@@ -548,7 +611,7 @@ const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter
           <div ref="setupCard" class="space-y-4">
             <CompareSide
               v-for="(side, index) in sides"
-              :key="index"
+              :key="side.key"
               :letter="SIDE_LETTERS[index]!"
               :removable="sides.length > MIN_SIDES"
               :stations="stations"
@@ -677,6 +740,8 @@ const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter
               <p v-for="side in withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
                 {{ t('compare.noValues', { letter: side.letter, station: side.name }) }}
               </p>
+              <!-- a side with no values at all leaves no comparison to say this in -->
+              <CompareShort v-if="short && !context" :shared="short.shared" :best="short.best" @remove="removeForYears" />
             </template>
 
             <template v-if="context">
@@ -699,6 +764,7 @@ const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter
                     {{ line.text }}
                   </li>
                 </ul>
+                <CompareShort v-if="short" :shared="short.shared" :best="short.best" @remove="removeForYears" />
                 <div v-if="outageNow">
                   <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" data-testid="compare-outage-retry" @click="load()" />
                 </div>
@@ -733,6 +799,10 @@ const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter
               </div>
 
               <div :id="`${resultId}-view`" class="space-y-6">
+                <UFormField :label="t('compare.reference')" data-testid="compare-reference">
+                  <USelect v-model="referenceSlot" :items="referenceItems" class="w-full sm:w-80" />
+                </UFormField>
+
                 <div v-if="!many" class="relative overflow-x-auto" role="region" tabindex="0" :aria-label="tableCaption">
                   <table class="w-full text-sm" data-testid="compare-table">
                     <caption class="sr-only">
@@ -743,11 +813,12 @@ const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter
                         <th scope="col" class="py-2 pe-2 font-semibold">
                           {{ t('compare.table.measure') }}
                         </th>
-                        <th v-for="side in context.sides" :key="side.letter" scope="col" class="px-1.5 py-2 text-right align-bottom font-semibold">
+                        <th v-for="(side, index) in context.sides" :key="side.letter" scope="col" class="px-1.5 py-2 text-right align-bottom font-semibold">
                           <CompareKey :side="side.letter" :name="side.name" class="flex-col items-end gap-0.5 text-xs [&>span:last-child]:text-right" />
+                          <span v-if="index === context.reference" class="block text-xs font-normal text-muted">{{ t('compare.referenceTag') }}</span>
                         </th>
                         <th scope="col" class="ps-2 py-2 text-right font-semibold">
-                          {{ context.sides[0]!.letter }} − {{ context.sides[1]!.letter }}
+                          {{ context.sides[1 - context.reference]!.letter }} − {{ context.sides[context.reference]!.letter }}
                         </th>
                       </tr>
                     </thead>
@@ -780,17 +851,12 @@ const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter
                   </table>
                 </div>
 
-                <template v-else>
-                  <UFormField :label="t('compare.reference')" data-testid="compare-reference">
-                    <USelect v-model="referenceSlot" :items="referenceItems" class="w-full sm:w-80" />
-                  </UFormField>
-                  <CompareTableMany :caption="tableCaption" :sides="context.sides" :reference="context.reference" :rows="rows" />
-                </template>
+                <CompareTableMany v-else :caption="tableCaption" :sides="context.sides" :reference="context.reference" :rows="rows" />
 
-                <p v-if="!charts.length" class="text-sm text-muted" data-testid="compare-no-charts">
+                <p v-if="!charts.length && !short" class="text-sm text-muted" data-testid="compare-no-charts">
                   {{ t('compare.chart.none') }}
                 </p>
-                <template v-else-if="view === 'summary'">
+                <template v-else-if="view === 'summary' && charts.length">
                   <div class="grid gap-6 sm:grid-cols-2" data-testid="compare-charts">
                     <section v-for="chart in charts" :key="chart.id" :aria-labelledby="`${resultId}-${chart.id}`" :data-testid="`compare-chart-${chart.id}`">
                       <h3 :id="`${resultId}-${chart.id}`" class="text-sm font-medium">
@@ -798,16 +864,16 @@ const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter
                       </h3>
                       <!-- the legend is in each chart's heading row, so it is in sight with any of them, on a phone where the charts stand one below the other too -->
                       <p class="mt-1 mb-1 flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="compare-chart-legend">
-                        <template v-for="side in context.sides" :key="side.letter">
-                          <CompareKey :side="side.letter" :shape="chart.shape" :name="side.name" />{{ ' ' }}
+                        <template v-for="(side, index) in context.sides" :key="side.letter">
+                          <CompareKey :side="side.letter" :shape="chart.shape" :hatched="index === 1" :name="side.name" />{{ ' ' }}
                         </template>
                       </p>
-                      <CompareMonthChart :label="chart.label" :kind="chart.kind" :series="chart.rollup.months" :months="monthLetters" :unit="chart.unit" />
+                      <CompareMonthChart :label="chart.label" :kind="chart.kind" :letters="context.sides.map(side => side.letter)" :series="chart.rollup.months" :months="monthLetters" :unit="chart.unit" />
                       <ChartTable :caption="chart.caption" :columns="chart.columns" :rows="chart.rows" />
                     </section>
                   </div>
                 </template>
-                <template v-else>
+                <template v-else-if="charts.length">
                   <section v-for="chart in charts" :key="chart.id" :data-testid="`compare-months-${chart.id}`">
                     <h3 class="text-sm font-medium">
                       {{ chart.title }} <span class="text-muted">({{ chart.unit }})</span>

@@ -315,7 +315,7 @@
       "radar": "Radar opadów DWD nad Niemcami jako pętla z ostatnich dwóch godzin z prognozą na kolejne dwie i komórkami burzowymi na wierzchu.",
       "kostra": "Opad miarodajny (KOSTRA) DWD dla dowolnego punktu w Niemczech: ile deszczu spada w ciągu od 5 minut do 7 dni i jak często, w tabeli i na krzywych, w mm lub l/(s·ha).",
       "query": "SQL na danych pogodowych wielu dostawców: nazwij w zapytaniu stacje, parametry i daty, a zapytanie wykona się w twojej przeglądarce na wierszach, które wyśle serwer.",
-      "compare": "Porównaj obok siebie do czterech stacji lub miejsc niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni mroźne i letnie z lat, które mają wszystkie."
+      "compare": "Porównaj obok siebie do czterech stacji lub miejsc niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają wszystkie."
     }
   },
   "values": {
@@ -2171,13 +2171,14 @@
       "differsText": "Stacje różnią się wysokością i otoczeniem. Przeniesienia stacji i zmiany przyrządów nie są badane: wartości są zmierzone, nie ujednorodnione.",
       "rounding": "Różnica powstaje z liczb przed zaokrągleniem.",
       "overYears": "Lata {from}–{to}. Lata, w których obie mają wszystkie dwanaście miesięcy: {shared} z {years}.",
-      "overYearsMany": "Lata {from}–{to}. Lata, w których wszystkie mają wszystkie dwanaście miesięcy: {shared} z {years}.",
-      "overNoneMany": "Lata {from}–{to}. Żadnego roku, w którym wszystkie mają wszystkie dwanaście miesięcy.",
+      "overYearsMany": "Lata {from}–{to}. Lata, w których każda strona ma komplet dwunastu miesięcy: {shared} z {years}.",
+      "overNoneMany": "Lata {from}–{to}. Żadnego roku, w którym każda strona ma komplet dwunastu miesięcy.",
       "ruleMany": "Rok liczy się tylko wtedy, gdy każda strona ma wszystkie jego dwanaście miesięcy. Każda wielkość jest liczona osobno, a jeśli ma mniej lat, mówi o tym jej wiersz. Liczba wymaga co najmniej {min} wspólnych lat.",
       "apartPair": "{a} i {b} dzieli {distance}.",
       "lapseMany": "Jako przybliżona reguła powietrze jest chłodniejsze o około {rate} K na każde 100 m wysokości, co samo dałoby około: {list}. Reguła jest przybliżona i zawodzi przy inwersjach i w dolinach; żadna wartość nie jest korygowana.",
       "costPair": "Wspólne lata {a} i {b}: {count}.",
-      "costWith": "Z {letter} ({station}): {count}."
+      "costWith": "Z {letter} ({station}): {count}.",
+      "heightMissingMany": "Wysokość stron {list} nie jest podana, więc nie można jej porównać."
     },
     "method": {
       "title": "Jak powstają liczby",
@@ -2216,7 +2217,16 @@
     "referenceTag": "odniesienie",
     "emptyMany": "Wybierz stację lub miejsce dla co najmniej dwóch stron.",
     "sameStationMany": "Dwie strony to ta sama stacja. Wybierz dla jednej z nich inną stację lub miejsce.",
-    "announceDoneMany": "Porównanie wczytane. Lata, które mają wszystkie: {shared} z {years}."
+    "announceDoneMany": "Porównanie wczytane. Lata, które mają wszystkie: {shared} z {years}.",
+    "change": "Zmień",
+    "changeSide": "Zmień stronę {letter}",
+    "done": "Gotowe",
+    "short": {
+      "without": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Bez {station} jest ich {count}.",
+      "none": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
+      "remove": "Porównaj bez {letter} ({station})",
+      "removed": "{station} nie jest już porównywana."
+    }
   },
   "getData": {
     "button": "Pobierz te dane",

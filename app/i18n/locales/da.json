@@ -2177,7 +2177,8 @@
       "apartPair": "{a} og {b} ligger {distance} fra hinanden.",
       "lapseMany": "Som tommelfingerregel er luften omkring {rate} K køligere for hver 100 m højde, hvilket alene ville give omkring: {list}. Reglen er grov og holder ikke ved inversioner og i dale; ingen værdi justeres.",
       "costPair": "Fælles år for {a} og {b}: {count}.",
-      "costWith": "Med {letter} ({station}): {count}."
+      "costWith": "Med {letter} ({station}): {count}.",
+      "heightMissingMany": "Højden for {list} er ikke angivet og kan ikke sammenlignes."
     },
     "method": {
       "title": "Sådan laves tallene",
@@ -2216,7 +2217,16 @@
     "referenceTag": "reference",
     "emptyMany": "Vælg en station eller et sted til mindst to sider.",
     "sameStationMany": "To sider er den samme station. Vælg en anden station eller et andet sted til den ene.",
-    "announceDoneMany": "Sammenligning indlæst. År, alle har: {shared} af {years}."
+    "announceDoneMany": "Sammenligning indlæst. År, alle har: {shared} af {years}.",
+    "change": "Skift",
+    "changeSide": "Skift side {letter}",
+    "done": "Færdig",
+    "short": {
+      "without": "Intet tal: der kræves {min} fælles år, og disse sider har {shared}. Uden {station} er der {count}.",
+      "none": "Intet tal: der kræves {min} fælles år, og disse sider har {shared}. Det er ikke nok at fjerne en af dem.",
+      "remove": "Sammenlign uden {letter} ({station})",
+      "removed": "{station} sammenlignes ikke længere."
+    }
   },
   "getData": {
     "button": "Hent disse data",

@@ -133,3 +133,31 @@ describe('an answer that ran out of time', () => {
     expect(merged.notRead).toEqual([])
   })
 })
+
+describe('an answer of four stations that reads one more each time (GH-4871)', () => {
+  const ids = ['03379', '01975', '00433', '05792']
+
+  it('asks again for the ones not read while each asking reads another', async () => {
+    const asked: string[] = []
+    const records = await fetchCompareRecords((async (_url: string, options?: { query?: Record<string, string> }) => {
+      const stations = options!.query!.stations!.split(',')
+      asked.push(options!.query!.stations!)
+      const answer = statisticsAnswer(stations, { timestamp: '1991/2020', unread: stations.slice(1) })
+      return answer
+    }) as CompareFetch, ids, { from: 1991, to: 2020 })
+    expect(asked).toEqual(['03379,01975,00433,05792', '01975,00433,05792', '00433,05792', '05792'])
+    expect(records.notRead).toEqual([])
+    expect([...records.months.keys()].sort()).toEqual([...ids].sort())
+  })
+
+  it('stops where an asking reads nothing more', async () => {
+    let calls = 0
+    // the first asking reads one station, the second none
+    const records = await fetchCompareRecords((async (_url: string, options?: { query?: Record<string, string> }) => {
+      const stations = options!.query!.stations!.split(',')
+      return statisticsAnswer(stations, { timestamp: '1991/2020', unread: ++calls === 1 ? stations.slice(1) : stations })
+    }) as CompareFetch, ids, { from: 1991, to: 2020 })
+    expect(calls).toBe(2)
+    expect(records.notRead).toEqual(ids.slice(1))
+  })
+})

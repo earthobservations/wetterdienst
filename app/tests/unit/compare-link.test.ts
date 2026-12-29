@@ -26,7 +26,7 @@ describe('the comparison a link names', () => {
     expect(compareLinkOfQuery({}, NOW).sides).toEqual([null, null])
   })
 
-  it('leaves what is invalid out of its side, which keeps its letter, and takes the first two', () => {
+  it('leaves what is invalid out of its side, which keeps its letter', () => {
     expect(compareLinkOfQuery({ side: ['bad', 'dwd/observation/01975'] }, NOW).sides).toEqual([null, { id: '01975', place: null }])
     expect(compareLinkOfQuery({ side: ['', 'dwd/observation/01975'] }, NOW).sides).toEqual([null, { id: '01975', place: null }])
     expect(compareLinkOfQuery({ side: ['dwd/observation/03379', 'dwd/observation/01975', 'dwd/observation/00433'] }, NOW).sides.map(side => side?.id)).toEqual(['03379', '01975', '00433'])
@@ -121,7 +121,7 @@ describe('the keys of a comparison', () => {
 })
 
 describe('the address the pages that lead to it write', () => {
-  it('names the first two stations in order, and a station alone', () => {
+  it('names up to four stations in order, and a station alone', () => {
     expect(comparePath(['03379', '01975', '00433'])).toBe('/compare?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433')
     expect(comparePath(['03379', '01975', '00433', '05792', '00011'])).toBe('/compare?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433&side=dwd/observation/05792')
     expect(comparePath(['03379'])).toBe('/compare?side=dwd/observation/03379')
@@ -144,9 +144,9 @@ describe('a link of three or four sides (GH-4871)', () => {
     expect(compareLinkOfQuery({ side: sides('03379', '', '') }, NOW).sides).toHaveLength(2)
   })
 
-  it('reads the side the differences are taken from, only where there are more than two and it names one', () => {
+  it('reads the side the differences are taken from, only where it names one of the sides', () => {
     expect(compareLinkOfQuery({ side: sides('03379', '01975', '00433'), ref: 'c' }, NOW).reference).toBe(2)
-    expect(compareLinkOfQuery({ side: sides('03379', '01975'), ref: 'b' }, NOW).reference).toBe(0)
+    expect(compareLinkOfQuery({ side: sides('03379', '01975'), ref: 'b' }, NOW).reference).toBe(1)
     expect(compareLinkOfQuery({ side: sides('03379', '01975', '00433'), ref: 'd' }, NOW).reference).toBe(0)
     expect(compareLinkOfQuery({ side: sides('03379', '01975', '00433'), ref: 'z' }, NOW).reference).toBe(0)
   })

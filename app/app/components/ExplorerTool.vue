@@ -1385,7 +1385,7 @@ function removeParameterDistance(id: string, paramName: string) {
           </template>
         </UCollapsible>
 
-        <!-- two to four stations of DWD's observations: the first two are compared (GH-4826), on a page of their own and no mode of this one -->
+        <!-- two to four stations of DWD's observations are compared (GH-4826, GH-4871), on a page of their own and no mode of this one -->
         <UButton
           v-if="compareStationIds"
           :to="localePath(comparePath(compareStationIds))"

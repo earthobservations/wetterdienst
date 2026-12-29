@@ -2177,7 +2177,8 @@
       "apartPair": "{a} a {b} si {distance} auserneen.",
       "lapseMany": "Als Daumeregel ass d'Loft pro 100 m Héicht ongeféier {rate} K méi kill, wat eleng ongeféier esou vill ausmaache géif: {list}. D'Regel ass grof a stëmmt net bei Inversiounen an an Dällercher; kee Wäert gëtt ugepasst.",
       "costPair": "Gemeinsam Joren vun {a} an {b}: {count}.",
-      "costWith": "Mat {letter} ({station}): {count}."
+      "costWith": "Mat {letter} ({station}): {count}.",
+      "heightMissingMany": "D'Héicht vun {list} ass net uginn a kann net verglach ginn."
     },
     "method": {
       "title": "Wéi d'Zuele gemaach ginn",
@@ -2216,7 +2217,16 @@
     "referenceTag": "Referenz",
     "emptyMany": "Wiel fir mindestens zwou Säiten eng Statioun oder en Uert.",
     "sameStationMany": "Zwou Säite si déi selwecht Statioun. Wiel fir eng dovun eng aner Statioun oder en aneren Uert.",
-    "announceDoneMany": "Verglach geluede. Joren, déi all hunn: {shared} vun {years}."
+    "announceDoneMany": "Verglach geluede. Joren, déi all hunn: {shared} vun {years}.",
+    "change": "Änneren",
+    "changeSide": "Säit {letter} änneren",
+    "done": "Fäerdeg",
+    "short": {
+      "without": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Ouni {station} sinn et der {count}.",
+      "none": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Eng dovun ewechzehuelen geet net duer.",
+      "remove": "Ouni {letter} ({station}) vergläichen",
+      "removed": "{station} gëtt net méi verglach."
+    }
   },
   "getData": {
     "button": "Dës Donnéeën kréien",

@@ -2177,7 +2177,8 @@
       "apartPair": "{a} en {b} liggen {distance} uit elkaar.",
       "lapseMany": "Als vuistregel is de lucht per 100 m hoogte ongeveer {rate} K koeler, wat op zichzelf ongeveer zo veel zou zijn: {list}. De regel is grof en klopt niet bij inversies en in dalen; er wordt geen waarde aangepast.",
       "costPair": "Gemeenschappelijke jaren van {a} en {b}: {count}.",
-      "costWith": "Met {letter} ({station}): {count}."
+      "costWith": "Met {letter} ({station}): {count}.",
+      "heightMissingMany": "De hoogte van {list} is niet opgegeven en kan niet worden vergeleken."
     },
     "method": {
       "title": "Hoe de cijfers worden gemaakt",
@@ -2216,7 +2217,16 @@
     "referenceTag": "referentie",
     "emptyMany": "Kies voor minstens twee kanten een station of een plaats.",
     "sameStationMany": "Twee kanten zijn hetzelfde station. Kies voor een van beide een ander station of een andere plaats.",
-    "announceDoneMany": "Vergelijking geladen. Jaren die alle hebben: {shared} van {years}."
+    "announceDoneMany": "Vergelijking geladen. Jaren die alle hebben: {shared} van {years}.",
+    "change": "Wijzigen",
+    "changeSide": "Kant {letter} wijzigen",
+    "done": "Klaar",
+    "short": {
+      "without": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Zonder {station} zijn het er {count}.",
+      "none": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
+      "remove": "Vergelijken zonder {letter} ({station})",
+      "removed": "{station} wordt niet meer vergeleken."
+    }
   },
   "getData": {
     "button": "Deze gegevens ophalen",

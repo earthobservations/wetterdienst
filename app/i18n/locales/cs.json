@@ -2177,7 +2177,8 @@
       "apartPair": "{a} a {b} jsou od sebe {distance}.",
       "lapseMany": "Jako hrubé pravidlo je vzduch na každých 100 m výšky asi o {rate} K chladnější, což by samo činilo asi: {list}. Pravidlo je hrubé a neplatí při inverzích a v údolích; žádná hodnota se neupravuje.",
       "costPair": "Společné roky {a} a {b}: {count}.",
-      "costWith": "S {letter} ({station}): {count}."
+      "costWith": "S {letter} ({station}): {count}.",
+      "heightMissingMany": "Nadmořská výška stran {list} není uvedena, nelze ji porovnat."
     },
     "method": {
       "title": "Jak čísla vznikají",
@@ -2216,7 +2217,16 @@
     "referenceTag": "srovnávací",
     "emptyMany": "Vyber stanici nebo místo aspoň pro dvě strany.",
     "sameStationMany": "Dvě strany jsou tatáž stanice. Vyber pro jednu z nich jinou stanici nebo místo.",
-    "announceDoneMany": "Porovnání načteno. Roky, které mají všechny: {shared} z {years}."
+    "announceDoneMany": "Porovnání načteno. Roky, které mají všechny: {shared} z {years}.",
+    "change": "Změnit",
+    "changeSide": "Změnit stranu {letter}",
+    "done": "Hotovo",
+    "short": {
+      "without": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Bez {station} je jich {count}.",
+      "none": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Odebrat jednu z nich nestačí.",
+      "remove": "Porovnat bez {letter} ({station})",
+      "removed": "{station} se už neporovnává."
+    }
   },
   "getData": {
     "button": "Získat tato data",

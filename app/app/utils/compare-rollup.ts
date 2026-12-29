@@ -64,14 +64,9 @@ export interface MeasureRollup {
   months: (number | null)[][]
 }
 
-/**
- * Which sides a difference is taken between, as `[minuend, subtrahend]` indices: with two sides A minus B; with more, every other side minus the
- * reference, which is its difference from the reference (GH-4871)
- */
+/** Which sides a difference is taken between, as `[minuend, subtrahend]` indices: every other side minus the reference, which is its difference from it (GH-4871) */
 export function differencePairs(count: number, reference = 0): [number, number][] {
-  if (count === 2)
-    return [[0, 1]]
-  return Array.from({ length: count }, (_, index) => index).filter(index => index !== reference).map(index => [index, reference])
+  return Array.from({ length: count }, (_, index) => index).filter(index => index !== reference).map(index => [index, reference] as [number, number])
 }
 
 /** A difference of two figures, null where either is missing */

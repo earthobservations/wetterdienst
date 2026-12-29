@@ -2171,13 +2171,14 @@
       "differsText": "Die Stationen unterscheiden sich in Höhe und Umgebung. Umzüge einer Station und Gerätewechsel werden nicht betrachtet: Die Werte sind gemessen, nicht homogenisiert.",
       "rounding": "Die Differenz wird aus den Zahlen vor dem Runden gebildet.",
       "overYears": "Jahre {from}–{to}. Jahre, in denen beide alle zwölf Monate haben: {shared} von {years}.",
-      "overYearsMany": "Jahre {from}–{to}. Jahre, in denen alle alle zwölf Monate haben: {shared} von {years}.",
-      "overNoneMany": "Jahre {from}–{to}. Kein Jahr, in dem alle alle zwölf Monate haben.",
+      "overYearsMany": "Jahre {from}–{to}. Jahre, in denen jede Seite alle zwölf Monate hat: {shared} von {years}.",
+      "overNoneMany": "Jahre {from}–{to}. Kein Jahr, in dem jede Seite alle zwölf Monate hat.",
       "ruleMany": "Ein Jahr zählt nur, wenn jede Seite alle zwölf Monate hat. Jede Größe wird für sich gezählt, und hat sie weniger Jahre, sagt das ihre Zeile. Für eine Zahl braucht es mindestens {min} gemeinsame Jahre.",
       "apartPair": "{a} und {b} liegen {distance} auseinander.",
       "lapseMany": "Als Faustregel ist die Luft pro 100 m Höhe etwa {rate} K kühler, was allein etwa so viel ausmachen würde: {list}. Die Regel ist grob und stimmt bei Inversionen und in Tälern nicht; kein Wert wird angepasst.",
       "costPair": "Gemeinsame Jahre von {a} und {b}: {count}.",
-      "costWith": "Mit {letter} ({station}): {count}."
+      "costWith": "Mit {letter} ({station}): {count}.",
+      "heightMissingMany": "Die Höhe von {list} ist nicht angegeben und kann nicht verglichen werden."
     },
     "method": {
       "title": "Wie die Zahlen entstehen",
@@ -2216,7 +2217,16 @@
     "referenceTag": "Bezug",
     "emptyMany": "Wähle für mindestens zwei Seiten eine Station oder einen Ort.",
     "sameStationMany": "Zwei Seiten sind dieselbe Station. Wähle für eine davon eine andere Station oder einen anderen Ort.",
-    "announceDoneMany": "Vergleich geladen. Jahre, die alle haben: {shared} von {years}."
+    "announceDoneMany": "Vergleich geladen. Jahre, die alle haben: {shared} von {years}.",
+    "change": "Ändern",
+    "changeSide": "Seite {letter} ändern",
+    "done": "Fertig",
+    "short": {
+      "without": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Ohne {station} sind es {count}.",
+      "none": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Eine davon wegzunehmen reicht nicht.",
+      "remove": "Ohne {letter} ({station}) vergleichen",
+      "removed": "{station} wird nicht mehr verglichen."
+    }
   },
   "getData": {
     "button": "Diese Daten abrufen",

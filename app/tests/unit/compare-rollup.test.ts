@@ -50,7 +50,7 @@ describe('the year of a measure from its twelve months', () => {
 })
 
 describe('the roll-up of one measure over the years both sides have', () => {
-  it('rolls up two complete records: every year shared, the year of a total is the sum, the difference A - B', () => {
+  it('rolls up two complete records: every year shared, the year of a total is the sum, the difference of the two', () => {
     // A has 50 mm in every month (600 a year), B 40 (480 a year)
     const result = rollUp(PRECIPITATION, [side(1991, 2020, constant(50)), side(1991, 2020, constant(40))], WINDOW)
     expect(result.sharedYears).toHaveLength(30)
@@ -218,9 +218,8 @@ describe('the roll-up of more than two sides (GH-4871)', () => {
     expect(rollup.sides.map(entry => entry.lackedYears.length)).toEqual([0, 0, 1, 5])
   })
 
-  it('takes a difference as A minus B with two sides, and as each other side minus the reference with more', () => {
-    expect(differencePairs(2)).toEqual([[0, 1]])
-    // the reference makes no difference to two sides
+  it('takes a difference as each other side minus the reference, with two sides as with more', () => {
+    expect(differencePairs(2)).toEqual([[1, 0]])
     expect(differencePairs(2, 1)).toEqual([[0, 1]])
     expect(differencePairs(3)).toEqual([[1, 0], [2, 0]])
     expect(differencePairs(4, 2)).toEqual([[0, 2], [1, 2], [3, 2]])

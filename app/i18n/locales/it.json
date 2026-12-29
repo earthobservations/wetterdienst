@@ -2171,13 +2171,14 @@
       "differsText": "Le stazioni differiscono per quota e ambiente. Gli spostamenti di una stazione e i cambi di strumenti non sono esaminati: i valori sono quelli misurati, non omogeneizzati.",
       "rounding": "La differenza è calcolata sui numeri prima dell'arrotondamento.",
       "overYears": "Anni {from}–{to}. Anni in cui entrambi hanno tutti i dodici mesi: {shared} su {years}.",
-      "overYearsMany": "Anni {from}–{to}. Anni in cui tutti hanno tutti i dodici mesi: {shared} su {years}.",
-      "overNoneMany": "Anni {from}–{to}. Nessun anno in cui tutti abbiano tutti e dodici i mesi.",
+      "overYearsMany": "Anni {from}–{to}. Anni in cui ogni lato ha tutti i dodici mesi: {shared} su {years}.",
+      "overNoneMany": "Anni {from}–{to}. Nessun anno in cui ogni lato abbia tutti e dodici i mesi.",
       "ruleMany": "Un anno conta solo se ogni lato ha tutti i suoi dodici mesi. Ogni grandezza è contata a sé, e se ha meno anni lo dice la sua riga. Un valore richiede almeno {min} anni in comune.",
       "apartPair": "{a} e {b} distano {distance}.",
       "lapseMany": "Come regola pratica l'aria è più fresca di circa {rate} K ogni 100 m di quota, il che da solo farebbe circa: {list}. La regola è approssimativa e sbaglia nelle inversioni e nelle valli; nessun valore viene corretto.",
       "costPair": "Anni in comune di {a} e {b}: {count}.",
-      "costWith": "Con {letter} ({station}): {count}."
+      "costWith": "Con {letter} ({station}): {count}.",
+      "heightMissingMany": "La quota di {list} non è indicata e non può essere confrontata."
     },
     "method": {
       "title": "Come si ottengono i valori",
@@ -2216,7 +2217,16 @@
     "referenceTag": "riferimento",
     "emptyMany": "Scegli una stazione o un luogo per almeno due lati.",
     "sameStationMany": "Due lati sono la stessa stazione. Scegli un'altra stazione o un altro luogo per uno dei due.",
-    "announceDoneMany": "Confronto caricato. Anni che hanno tutti: {shared} su {years}."
+    "announceDoneMany": "Confronto caricato. Anni che hanno tutti: {shared} su {years}.",
+    "change": "Modifica",
+    "changeSide": "Modifica il lato {letter}",
+    "done": "Fatto",
+    "short": {
+      "without": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Senza {station} sono {count}.",
+      "none": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Toglierne uno non basta.",
+      "remove": "Confronta senza {letter} ({station})",
+      "removed": "{station} non è più nel confronto."
+    }
   },
   "getData": {
     "button": "Ottieni questi dati",

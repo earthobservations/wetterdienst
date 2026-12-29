@@ -2177,7 +2177,8 @@
       "apartPair": "{a} un {b} liggt {distance} utenanner.",
       "lapseMany": "As Daumenregel is de Luft pro 100 m Höögde ungefähr {rate} K koolder, wat alleen ungefähr so veel utmaken schull: {list}. De Regel is grof un stimmt bi Inversionen un in Dalen nich; keen Weert warrt anpasst.",
       "costPair": "Gemeensame Johren vun {a} un {b}: {count}.",
-      "costWith": "Mit {letter} ({station}): {count}."
+      "costWith": "Mit {letter} ({station}): {count}.",
+      "heightMissingMany": "De Höögde vun {list} is nich angeven un kann nich vergleken warrn."
     },
     "method": {
       "title": "Wo de Tallen maakt warrt",
@@ -2216,7 +2217,16 @@
     "referenceTag": "Betog",
     "emptyMany": "Söök för mindestens twee Sieden en Station oder en Oort ut.",
     "sameStationMany": "Twee Sieden sünd de sülve Station. Söök för een dorvun en anner Station oder en annern Oort ut.",
-    "announceDoneMany": "Vergliek laadt. Johren, de all hebbt: {shared} vun {years}."
+    "announceDoneMany": "Vergliek laadt. Johren, de all hebbt: {shared} vun {years}.",
+    "change": "Ännern",
+    "changeSide": "Siet {letter} ännern",
+    "done": "Trech",
+    "short": {
+      "without": "Keen Tall: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Ahn {station} sünd dat {count}.",
+      "none": "Keen Tall: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Een dorvun wegtonehmen langt nich.",
+      "remove": "Ahn {letter} ({station}) verglieken",
+      "removed": "{station} warrt nich mehr vergleken."
+    }
   },
   "getData": {
     "button": "Disse Daten halen",

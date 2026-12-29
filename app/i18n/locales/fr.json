@@ -2177,7 +2177,8 @@
       "apartPair": "{a} et {b} sont distantes de {distance}.",
       "lapseMany": "En règle générale, l'air est environ {rate} K plus frais tous les 100 m d'altitude, ce qui ferait à soi seul environ : {list}. La règle est grossière et fausse en cas d'inversion et dans les vallées ; aucune valeur n'est corrigée.",
       "costPair": "Années communes de {a} et {b} : {count}.",
-      "costWith": "Avec {letter} ({station}) : {count}."
+      "costWith": "Avec {letter} ({station}) : {count}.",
+      "heightMissingMany": "L'altitude de {list} n'est pas indiquée et ne peut pas être comparée."
     },
     "method": {
       "title": "Comment les chiffres sont établis",
@@ -2216,7 +2217,16 @@
     "referenceTag": "référence",
     "emptyMany": "Choisis une station ou un lieu pour au moins deux côtés.",
     "sameStationMany": "Deux côtés sont la même station. Choisis une autre station ou un autre lieu pour l'un d'eux.",
-    "announceDoneMany": "Comparaison chargée. Années que tous ont : {shared} sur {years}."
+    "announceDoneMany": "Comparaison chargée. Années que tous ont : {shared} sur {years}.",
+    "change": "Modifier",
+    "changeSide": "Modifier le côté {letter}",
+    "done": "Terminé",
+    "short": {
+      "without": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. Sans {station}, il y en a {count}.",
+      "none": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. En retirer un ne suffit pas.",
+      "remove": "Comparer sans {letter} ({station})",
+      "removed": "{station} n'est plus comparée."
+    }
   },
   "getData": {
     "button": "Obtenir ces données",

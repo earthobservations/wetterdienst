@@ -2170,7 +2170,8 @@
       "apartPair": "{a} and {b} are {distance} apart.",
       "lapseMany": "As a rule of thumb the air is about {rate} K cooler for every 100 m of height, which alone would be about: {list}. The rule is rough and wrong in inversions and valleys; no value is adjusted.",
       "costPair": "Shared years of {a} and {b}: {count}.",
-      "costWith": "With {letter} ({station}): {count}."
+      "costWith": "With {letter} ({station}): {count}.",
+      "heightMissingMany": "The height of {list} is not given, so it cannot be compared."
     },
     "method": {
       "title": "How the figures are made",
@@ -2216,7 +2217,16 @@
     "referenceTag": "reference",
     "emptyMany": "Choose a station or a place for at least two sides.",
     "sameStationMany": "Two sides are the same station. Choose another station or place for one of them.",
-    "announceDoneMany": "Comparison loaded. Years all have: {shared} of {years}."
+    "announceDoneMany": "Comparison loaded. Years all have: {shared} of {years}.",
+    "change": "Change",
+    "changeSide": "Change side {letter}",
+    "done": "Done",
+    "short": {
+      "without": "No figure: {min} shared years are needed, and these sides have {shared}. Without {station} there are {count}.",
+      "none": "No figure: {min} shared years are needed, and these sides have {shared}. Taking one of them away is not enough.",
+      "remove": "Compare without {letter} ({station})",
+      "removed": "{station} is no longer compared."
+    }
   },
   "getData": {
     "button": "Get this data",

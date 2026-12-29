@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import type { SideLetter } from '~/utils/compare-link'
 import { barOf, linePath, monthScale, tickDigits, yOf } from '~/utils/compare-chart'
-import { SIDE_LETTERS } from '~/utils/compare-link'
 import { SIDE_MARKS } from '~/utils/compare-marks'
 import { formatNumber } from '~/utils/format'
 
 // One small chart of the comparison (GH-4826, GH-4871): the twelve months of a measure, the sides beside each other. A line with a mark for each month for a mean (a
-// temperature). For a total (rain, sunshine, days) bars where there are two sides, A solid and B hatched; with three or four, where bars get too thin to read on a
+// temperature). For a total (rain, sunshine, days) bars where there are two sides, the first solid and the second hatched; with three or four, where bars get too thin to read on a
 // phone, a mark on a stem for each side. Nothing rests on colour: each side has its own mark and dashes, and is named by its letter in the legend above the chart. A
 // month with no figure is a gap and never a zero. The chart is a picture with a text alternative: the same values are in the table behind it (`ChartTable`), and a
 // measure with no figure draws nothing and says so.
@@ -13,7 +13,9 @@ const props = defineProps<{
   /** The chart's accessible name: the measure and the unit, and what the chart shows */
   label: string
   kind: 'bars' | 'lines'
-  /** By side, A first, the twelve months, January first; null where there is no figure */
+  /** The letter of each side, which gives it its colour, mark and dashes; a letter may be missing where a slot is empty */
+  letters: readonly SideLetter[]
+  /** By side, in the order of `letters`, the twelve months, January first; null where there is no figure */
   series: readonly (readonly (number | null)[])[]
   /** The initial letters of the months, January first */
   months: readonly string[]
@@ -39,8 +41,7 @@ const digits = computed(() => tickDigits(scale.value))
 const tick = (value: number) => formatNumber(value, formatLanguage.value, digits.value)
 
 /** Each side's class, mark and dashes */
-const styles = computed(() => props.series.map((_, index) => {
-  const letter = SIDE_LETTERS[index]!
+const styles = computed(() => props.letters.map((letter) => {
   return { name: `cc-${letter.toLowerCase()}`, ...SIDE_MARKS[letter] }
 }))
 
@@ -74,9 +75,9 @@ const patternId = useId()
       data-testid="compare-chart-svg"
     >
       <defs>
-        <pattern :id="patternId" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="5" height="5" class="cc-b-fill" fill-opacity="0.25" />
-          <line x1="0" y1="0" x2="0" y2="5" class="cc-b-stroke" stroke-width="2.4" />
+        <pattern :id="patternId" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)" :class="styles[1]?.name">
+          <rect width="5" height="5" class="cc-mark" fill-opacity="0.25" />
+          <line x1="0" y1="0" x2="0" y2="5" class="cc-line" stroke-width="2.4" />
         </pattern>
       </defs>
       <template v-if="hasData">
@@ -94,7 +95,7 @@ const patternId = useId()
           <rect
             v-for="bar in bars" :key="`${bar.at}-${bar.index}`"
             :x="bar.x" :y="bar.y" :width="barWidth" :height="bar.height"
-            :class="bar.at === 0 ? 'cc-a-fill' : 'cc-b-bar'"
+            :class="[styles[bar.at]!.name, bar.at === 0 ? 'cc-mark' : 'cc-line']"
             :fill="bar.at === 0 ? undefined : `url(#${patternId})`"
             stroke-width="1.2"
           />
@@ -154,16 +155,5 @@ const patternId = useId()
 }
 .cc-mark {
   fill: var(--cc);
-}
-.cc-a-fill {
-  fill: var(--compare-a);
-  stroke: var(--compare-a);
-}
-.cc-b-fill {
-  fill: var(--compare-b);
-}
-.cc-b-stroke,
-.cc-b-bar {
-  stroke: var(--compare-b);
 }
 </style>

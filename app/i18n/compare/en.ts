@@ -31,14 +31,14 @@ export const compareMethod: CompareMethodTexts = {
       title: 'The figures',
       paragraphs: [
         'The figure of a year is made from its twelve months. For a temperature it is the mean of the twelve monthly means, each month counting as much as any other, which is how DWD makes its own annual values. For precipitation, sunshine duration, frost days and summer days it is the sum of the twelve months. The figure of a station is the mean of its yearly figures over the shared years, and the figure of a month the mean of that month over the same years.',
-        'With two sides the difference A − B is the figure of A minus the figure of B. With three or four, one side is the reference, A unless you choose another, and each other side shows its figure minus the reference\'s, so B − A has the sign opposite to A − B. A difference is made from the numbers before they are rounded, so it is the mean of the yearly differences over the shared years. It is given only over data all stations have: a missing value is never taken for zero. A difference of temperatures is a number of kelvin.',
+        'One side is the reference, A unless you choose another, and each other side shows its difference from it: its figure minus the reference\'s. With two sides that is B − A. A difference is made from the numbers before they are rounded, so it is the mean of the yearly differences over the shared years. It is given only over data all stations have: a missing value is never taken for zero. A difference of temperatures is a number of kelvin.',
       ],
     },
     {
       id: 'compare-few',
       title: 'When there is no figure',
       paragraphs: [
-        'A figure needs at least {min} shared years. With fewer, the table shows a dash and says how many shared years there are: no number is made of fewer. The standard years are the climate normal 1991 to 2020. You can choose others, at least {min} and at most {max} years; the running year is never complete and is never counted.',
+        'A figure needs at least {min} shared years. With fewer, the table shows a dash and the page says how many shared years there are. Where one of three or four sides takes the years away, the page names it and offers to compare without it: no number is made of fewer. The standard years are the climate normal 1991 to 2020. You can choose others, at least {min} and at most {max} years; the running year is never complete and is never counted.',
       ],
     },
     {

@@ -2,8 +2,8 @@
 import type { SideLetter } from '~/utils/compare-link'
 import { SIDE_MARKS } from '~/utils/compare-marks'
 
-// The mark of a side of the comparison (GH-4826, GH-4871), drawn as the chart draws it: a line with the side's dashes and mark; a bar, solid for A and hatched for
-// B, where two sides stand as bars; a mark on a stem where three or four stand as points. In the colours of the sides (`--compare-a` to `--compare-d`). It stands
+// The mark of a side of the comparison (GH-4826, GH-4871), drawn as the chart draws it: a line with the side's dashes and mark; a bar, solid for the first and hatched for
+// the second, where two sides stand as bars; a mark on a stem where three or four stand as points. In the colours of the sides (`--compare-a` to `--compare-d`). It stands
 // beside the name of the side in a chart's legend, the head of its column in the table, the heading of its picker and the short line above the table, so that a
 // side looks the same wherever it is. The mark is a picture (`aria-hidden`): the text beside it, the letter and the name, is what is read. The shapes and the
 // dashes tell the sides apart without colour.
@@ -15,7 +15,9 @@ const props = withDefaults(defineProps<{
   name?: string
   /** Whether the letter of the side is written before the name */
   letter?: boolean
-}>(), { shape: 'line', name: '', letter: true })
+  /** A bar is hatched, as the second of two sides is, whatever its letter */
+  hatched?: boolean
+}>(), { shape: 'line', name: '', letter: true, hatched: false })
 
 const mark = computed(() => SIDE_MARKS[props.side])
 const patternId = useId()
@@ -43,7 +45,7 @@ const patternId = useId()
             <line x1="0" y1="0" x2="0" y2="5" class="compare-key-line" stroke-width="2.4" />
           </pattern>
         </defs>
-        <rect v-if="side === 'A'" x="7" y="1" width="14" height="10" class="compare-key-fill" />
+        <rect v-if="!hatched" x="7" y="1" width="14" height="10" class="compare-key-fill" />
         <rect v-else x="7" y="1" width="14" height="10" :fill="`url(#${patternId})`" class="compare-key-line" stroke-width="1.2" />
       </template>
     </svg>

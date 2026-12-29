@@ -38,10 +38,10 @@ test.describe('the comparison of two stations', () => {
     await expect(table.locator('caption')).toHaveText('Climate summary of München-Stadt and Hamburg-Fuhlsbüttel over the years both have')
     await expect(table.getByRole('columnheader')).toHaveCount(4)
     await expect(table.getByRole('rowheader').first()).toContainText('Air temperature, mean of the year')
-    // A is warmer than B in the made-up record: its difference is a rise, in kelvin, and a screen reader is told in words
+    // B is colder than A in the made-up record: its difference from A is a fall, in kelvin, and a screen reader is told in words
     const difference = page.getByTestId('compare-row-temperatureMean').getByTestId('compare-cell-difference')
-    await expect(difference).toContainText('+0.4')
-    await expect(difference.locator('.sr-only')).toHaveText('A is 0.4 K higher than B')
+    await expect(difference).toContainText('-0.4')
+    await expect(difference.locator('.sr-only')).toHaveText('B is 0.4 K lower than A')
 
     // each chart has its legend: the stations named beside a mark drawn as the chart draws its lines
     const legend = page.getByTestId('compare-chart-temperatureMean').getByTestId('compare-chart-legend')
@@ -70,7 +70,7 @@ test.describe('the comparison of two stations', () => {
     expect(comments).toContain('Years in which both have all twelve months: 30 of 30.')
     expect(comments).toContain('Source: Deutscher Wetterdienst')
     expect(comments).toContain('Creative Commons Attribution 4.0 International')
-    expect(csv).toContain('Measure,Unit,Year or month,A,B,A - B,Shared years')
+    expect(csv).toContain('Measure,Unit,Year or month,A,B,B - A,Shared years')
   })
 
   test('shows the table view in place of the charts, and keeps it in the link', async ({ page, baseURL }) => {
@@ -186,6 +186,46 @@ test.describe('the comparison of four stations (GH-4871)', () => {
     await page.getByRole('option', { name: 'B Hamburg-Fuhlsbüttel' }).click()
     await expect(page).toHaveURL(/ref=b/)
     await expect(table.getByRole('columnheader').nth(1)).toContainText('A − B')
+  })
+
+  test('folds a chosen side to one line on a phone, opens it again and keeps Save place inside', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await mockBackend(page, baseURL!)
+    await page.goto(FOUR)
+    const side = page.getByTestId('compare-side-b')
+    await expect(side.getByTestId('compare-folded')).toContainText('B Hamburg-Fuhlsbüttel 11 m')
+    await expect(side.getByRole('button', { name: /Save/ })).toBeHidden()
+    await side.getByRole('button', { name: 'Change side B' }).click()
+    await expect(side.locator('button[aria-haspopup="listbox"]').first()).toBeFocused()
+    await expect(side.getByRole('button', { name: /Save/ })).toBeVisible()
+    await side.getByRole('button', { name: 'Done' }).click()
+    await expect(side.getByRole('button', { name: 'Change side B' })).toBeFocused()
+  })
+
+  test('folds a new side on a phone after a pick by hand', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    await mockBackend(page, baseURL!)
+    await page.goto('/compare?side=dwd/observation/03379')
+    const side = page.getByTestId('compare-side-b')
+    await side.locator('button[aria-haspopup="listbox"]').first().click()
+    await page.getByRole('listbox').getByRole('option', { name: /Hamburg-Fuhlsbüttel/ }).first().click()
+    await expect(side.getByRole('button', { name: 'Change side B' })).toBeFocused()
+    await expect(side.getByTestId('compare-folded')).toContainText('Hamburg-Fuhlsbüttel')
+  })
+
+  test('keeps a new side open on a phone after a pick by position, so that what is told of it is read, and folds after a pick by hand', async ({ page, baseURL, context }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 53.63, longitude: 9.99 })
+    await page.setViewportSize({ width: 390, height: 800 })
+    await mockBackend(page, baseURL!)
+    await page.goto('/compare?side=dwd/observation/03379')
+    const side = page.getByTestId('compare-side-b')
+    await side.getByRole('button', { name: 'Use my location' }).click()
+    await expect(side.getByText(/Nearest station: Hamburg-Fuhlsbüttel/)).toBeVisible()
+    await expect(side.getByTestId('compare-folded')).toHaveCount(0)
+    await side.locator('button[aria-haspopup="listbox"]').first().click()
+    await page.getByRole('listbox').getByRole('option', { name: /Berlin-Tempelhof/ }).first().click()
+    await expect(side.getByTestId('compare-folded')).toContainText('Berlin-Tempelhof')
   })
 
   for (const language of ['en', 'de-hh', 'lb', 'pl', 'fr'] as const) {
