@@ -64,8 +64,8 @@ def _cuts(dataset: DatasetModel, start: dt.datetime | None, end: dt.datetime | N
     `stuck` judges a run by its length and by the step its calendar year is read at, so the rows beside the window reach
     as far as the longest run of the dataset (`longest_run`), and where a run near the window is long enough to count,
     whole years and then every row are read (`_judged_differently`). `step` judges a reading against the last one before
-    it that is no spike, and is given the two days of `_NEIGHBOURS` to find it: a series that alternates by more than
-    its limit for weeks up to a window is judged against the first reading of the cut instead.
+    it that is no spike, and is given the two days of `_NEIGHBOURS` to find it: where a series alternates by more than
+    its limit for longer than that up to a window, the flags of its first readings can differ from the whole files'.
     """
     everything = _Cut(None, None, None)
     if start is None or end is None or dataset.resolution.name not in _CUT_RESOLUTIONS:
@@ -91,8 +91,8 @@ def _judged_differently(
     rows: pl.DataFrame, dataset: DatasetModel, window: tuple[dt.datetime, dt.datetime], years: tuple[int, int]
 ) -> list[str]:
     """Name the parameters whose rows of a window `stuck` may judge otherwise than in the whole files."""
-    # of a stamp in two files the core keeps the first row that has a value
-    series = merge_duplicate_readings(rows, ["parameter", "timestamp"])
+    # of a stamp in two files the core keeps the first row that has a value; it reads a padded number as one
+    series = merge_duplicate_readings(rows, ["parameter", "timestamp"]).with_columns(pl.col("value").str.strip_chars())
     # a stuck reading is no neighbour of a jump, so the runs a step beside the window count too
     near = (_shift(window[0], -_NEIGHBOURS), _shift(window[1], _NEIGHBOURS))
     plan = plan_for("meteoswiss/observation", dataset)
@@ -279,13 +279,14 @@ class MeteoswissObservationValues(TimeseriesValues):
         if read is not None:
             # a speed that only tells a calm is no parameter of the answer
             parameter_columns = [column for column in parameter_columns if column.lower() in read]
-        if not parameter_columns:
-            return pl.DataFrame()
+        # before the parameters are looked at: a body that is no data file, alone, fails for want of the column
         df = df.with_columns(
             pl.col("reference_timestamp")
             .str.to_datetime("%d.%m.%Y %H:%M", strict=False, time_unit="us")
             .dt.replace_time_zone("UTC")
         )
+        if not parameter_columns:
+            return pl.DataFrame()
         return self._note_files_with_rows(self._window_readings(df, dataset, parameter_columns), dataset)
 
     def _window_readings(self, df: pl.DataFrame, dataset: DatasetModel, parameters: list[str]) -> pl.DataFrame:
@@ -313,7 +314,9 @@ class MeteoswissObservationValues(TimeseriesValues):
             )
             if not names:
                 break
-            rows = pl.concat([rows.filter(~pl.col("parameter").is_in(names)), readings(wider, names)])
+            # `names` are in lower case, as the rows name them; the columns are as the files write them
+            again = readings(wider, [column for column in parameters if column.lower() in names])
+            rows = pl.concat([rows.filter(~pl.col("parameter").is_in(names)), again])
         # the series in the order of the files' columns, whichever were read again
         order = {name.lower(): position for position, name in enumerate(parameters)}
         return rows.sort(pl.col("parameter").replace_strict(order, return_dtype=pl.Int32), maintain_order=True)

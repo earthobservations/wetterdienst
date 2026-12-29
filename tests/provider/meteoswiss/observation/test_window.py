@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 UTC = dt.UTC
 HOUR = dt.timedelta(hours=1)
 STEM = "ogd-smn_ber_h_historical_2000-2009.csv"
+RECENT = "ogd-smn_ber_h_recent.csv"
 COLUMNS = ["tre200h0", "fkl010h0", "dkl010h0", "ure200h0", "prestah0"]
 JUNE = dt.datetime(2001, 6, 10, tzinfo=UTC)
 # the hourly dataset needs a window: this one holds the whole record
@@ -67,9 +68,11 @@ def _values(
     start: dt.datetime,
     end: dt.datetime,
     body: bytes | None = None,
+    recent: bytes | None = None,
 ) -> pl.DataFrame:
-    item = {"assets": {STEM: {"href": f"https://data.geo.admin.ch/x/{STEM}"}}}
-    serve(monkeypatch, api, {"items/ber": json.dumps(item).encode(), STEM: body or _record()})
+    files = {STEM: body or _record()} | ({RECENT: recent} if recent else {})
+    item = {"assets": {name: {"href": f"https://data.geo.admin.ch/x/{name}"} for name in files}}
+    serve(monkeypatch, api, {"items/ber": json.dumps(item).encode(), **files})
     request = MeteoswissObservationRequest(
         parameters=[("hourly", "data", parameter) for parameter in parameters],
         start=start,
@@ -184,6 +187,48 @@ def test_the_series_searched_keep_the_order_of_the_columns(monkeypatch: pytest.M
     assert result.search.series["parameter"].to_list() == ASKED
 
 
+def test_a_file_that_repeats_the_stamps_does_not_hide_a_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The recent file has other values at April's hours: the historical ones are read, and judged by their year."""
+    start = dt.datetime(2001, 4, 16, tzinfo=UTC)
+    stamps = _hours(dt.datetime(2001, 4, 1, tzinfo=UTC), dt.datetime(2001, 5, 1, tzinfo=UTC))
+    recent = _csv([(stamp, _cells("5.5", stamp)) for stamp in stamps])
+    df = _values(
+        monkeypatch,
+        ["temperature_air_mean_2m"],
+        start,
+        start + 30 * HOUR,
+        _run_in_a_year_of_whole_degrees(),
+        recent,
+    )
+    assert df.height == 31
+    assert df["quality_flags"].unique().to_list() == [None]
+
+
+@pytest.mark.parametrize(
+    "rewrite",
+    [
+        pytest.param(lambda body: body.replace(b"tre200h0", b"TRE200H0"), id="upper-case-column"),
+        pytest.param(lambda body: body.replace(b";13.3;", b"; 13.3;"), id="padded-cells"),
+    ],
+)
+def test_a_run_read_again_for_its_year_is_read_as_the_core_reads_it(
+    monkeypatch: pytest.MonkeyPatch, rewrite: Callable[[bytes], bytes]
+) -> None:
+    """A column named in upper case and cells with a space before them are read as they are."""
+    start = dt.datetime(2001, 4, 16, tzinfo=UTC)
+    body = rewrite(_run_in_a_year_of_whole_degrees())
+    df = _values(monkeypatch, ["temperature_air_mean_2m"], start, start + 30 * HOUR, body)
+    assert df.height == 31
+    assert df["quality_flags"].unique().to_list() == [None]
+
+
+def test_an_outage_page_as_the_only_file_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It is no file without readings."""
+    page = b"<html>\n<body>maintenance</body>\n</html>\n"
+    with pytest.raises(pl.exceptions.ColumnNotFoundError, match="reference_timestamp"):
+        _values(monkeypatch, ["temperature_air_mean_2m"], JUNE, JUNE + HOUR, page)
+
+
 def test_a_run_of_readings_hours_apart_is_seen_whole(monkeypatch: pytest.MonkeyPatch) -> None:
     """A run of 40 readings, one every four hours, is stuck to its end: the two days beside it hold only 13."""
     first = dt.datetime(2001, 6, 1, tzinfo=UTC)
@@ -235,7 +280,7 @@ def test_a_line_with_more_fields_than_the_header_is_still_refused(
 
 
 def test_a_quote_that_is_not_closed_is_still_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A read of some columns would lose every row after it without a word."""
+    """Quotes are left to the read of every column, and one that is not closed fails as before."""
     lines = _record().split(b"\n")
     # before the last value, of a column that is not read
     lines[100] = b';"'.join(lines[100].rsplit(b";", 1))
