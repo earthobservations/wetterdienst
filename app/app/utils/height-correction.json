@@ -1,0 +1,35 @@
+{
+  "lapse_rates": {
+    "temperature_air": 0.0065,
+    "temperature_air_2m": 0.0065,
+    "temperature_air_max": 0.0065,
+    "temperature_air_max_2m": 0.0065,
+    "temperature_air_max_2m_last_12h": 0.0065,
+    "temperature_air_max_2m_last_24h": 0.0065,
+    "temperature_air_max_2m_mean": 0.0065,
+    "temperature_air_max_2m_multiday": 0.0065,
+    "temperature_air_max_2m_yesterday": 0.0065,
+    "temperature_air_mean": 0.0065,
+    "temperature_air_mean_2m": 0.0065,
+    "temperature_air_mean_2m_last_24h": 0.0065,
+    "temperature_air_mean_2m_yesterday": 0.0065,
+    "temperature_air_mean_minmax_2m": 0.0065,
+    "temperature_air_mean_minmax_2m_normal": 0.0065,
+    "temperature_air_min": 0.0065,
+    "temperature_air_min_2m": 0.0065,
+    "temperature_air_min_2m_last_12h": 0.0065,
+    "temperature_air_min_2m_last_24h": 0.0065,
+    "temperature_air_min_2m_mean": 0.0065,
+    "temperature_air_min_2m_multiday": 0.0065,
+    "temperature_air_min_2m_yesterday": 0.0065,
+    "temperature_dew_point": 0.002,
+    "temperature_dew_point_2m": 0.002,
+    "temperature_dew_point_mean_2m": 0.002
+  },
+  "barometric": [
+    "pressure_air_site",
+    "pressure_air_site_max",
+    "pressure_air_site_mean",
+    "pressure_air_site_min"
+  ]
+}

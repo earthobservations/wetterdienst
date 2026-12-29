@@ -37,6 +37,18 @@ describe('utm', () => {
 })
 
 const at = (id: string, latitude: number, longitude: number) => ({ id, latitude, longitude })
+
+describe('the weights of stations across the equator from the point', () => {
+  // `natural_neighbour_weights` of the backend, every station placed in the point's zone and hemisphere (`utm.from_latlon` forced to them)
+  const around = [at('0', 0.2, 36.8), at('1', -0.15, 36.6), at('2', -0.15, 37.05), at('3', -0.02, 36.85)]
+  it.each([
+    [0.05, [0.35103, 0.052377, 0.003213, 0.59338]],
+    [-0.05, [0.010486, 0.175938, 0.07256, 0.741016]],
+  ])('are the backend\'s for a point at %f', (latitude, expected) => {
+    const shares = sharesOf({ latitude, longitude: 36.82 }, around)!
+    shares.forEach((share, index) => expect(share.weight).toBeCloseTo(expected[index]!, 5))
+  })
+})
 const POINT = { latitude: 50, longitude: 9 }
 
 describe('sharesOf', () => {

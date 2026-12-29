@@ -9,7 +9,7 @@ import type { PrivacyPolicy } from './de'
 
 export const privacy: PrivacyPolicy = {
   title: 'Privacy policy',
-  updated: 'Last updated: 27 December 2026',
+  updated: 'Last updated: 28 December 2026',
   binding: 'This is a translation. The German version (Datenschutzerklärung) is the legally binding one.',
   intro: 'This policy describes which personal data is processed when you visit wetterdienst.eobs.org and when you use the REST API and the MCP server of Wetterdienst. There are no user accounts, no registration, no analytics or tracking services and no advertising.',
   controller: {
@@ -80,7 +80,7 @@ export const privacy: PrivacyPolicy = {
         'The legal basis is Art. 6(1)(f) GDPR (showing the map and the profile pictures).',
       ],
       items: [
-        'Map tiles from tile.openstreetmap.org (OpenStreetMap Foundation), as soon as the map for choosing stations, the radar\'s map or the map of the heavy-rainfall page is shown. The same holds for the map of the live example on the documentation\'s pages about interpolation and summary.',
+        'Map tiles from tile.openstreetmap.org (OpenStreetMap Foundation), as soon as the map for choosing stations, the radar\'s map or the map of the heavy-rainfall page is shown. The same holds for the map of the live example on the documentation\'s pages about interpolation and summary, and for the two maps of the explorer for interpolation and summary (choosing the point, and the stations used), which are loaded only when you open them.',
         'The profile pictures on the "About" page from avatars.githubusercontent.com (GitHub).',
       ],
     },
