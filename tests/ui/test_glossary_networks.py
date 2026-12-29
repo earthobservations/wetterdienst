@@ -72,12 +72,13 @@ def test_a_network_that_splits_a_parameter_over_resolutions_is_told_once_with_ea
     }
 
 
-@pytest.mark.parametrize("limit", [1, 3])
+@pytest.mark.parametrize("limit", [-1, 0, 1, 3])
 def test_limit_keeps_the_entry_named_in_full(limit: int) -> None:
     """Names that only hold the text stand before `snow_depth` in the table, and do not push it out."""
     entries = get_glossary(parameter="snow_depth", limit=limit)
 
-    assert len(entries) == limit
+    # a limit below 1, which only Python takes, answers one entry
+    assert len(entries) == max(limit, 1)
     assert entries[-1]["name"] == "snow_depth"
     assert entries[-1]["networks"]
 

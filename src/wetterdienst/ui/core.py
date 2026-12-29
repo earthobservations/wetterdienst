@@ -3174,7 +3174,9 @@ def get_glossary(
                 aggregation=canonical.aggregation,
             ),
         )
-    if limit is not None and len(entries) > limit:
+    if limit is not None:
+        # a limit below 1, which only a Python caller can give, has always answered one entry
+        limit = max(limit, 1)
         # the entry named in full stays, in place of the last: a name that only holds the text may stand before it
         named = [entry for entry in entries[limit:] if entry["name"] in needles]
         entries = [*entries[: limit - len(named)], *named]
