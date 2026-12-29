@@ -78,7 +78,7 @@ The command line and the REST API render the same request the same way, the
 | `station-ids` | 47 to 76 % | [station ids](../compact.md#station-ids) |
 | `alerts` | 59 to 80 % | [alerts](../compact.md#alerts) |
 | `history` | 21 to 43 % | [history](../compact.md#history) |
-| `glossary` | 28 to 59 % | [glossary](../compact.md#glossary) |
+| `glossary` | 23 to 59 % | [glossary](../compact.md#glossary) |
 | `kostra` | 19 to 67 % | [kostra](../compact.md#kostra) |
 | `storm-cells` | 43 to 66 %; down to 21 % with `--geometry=centroid --track=false` | [storm cells](../compact.md#storm-cells) |
 | `issues` | about 33 % | [issues](../compact.md#issues) |

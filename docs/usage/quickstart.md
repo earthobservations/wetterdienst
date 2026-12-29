@@ -6,25 +6,19 @@ kernelspec:
 
 # Quickstart
 
-This page takes you from a fresh install to your first weather time series in a few minutes, from Python, from the
-command line, from the REST API, from an assistant and from the app. New to the words? Read [Concepts](concepts.md)
-first, it is one page. For the full feature set, continue with the [Python API](python-api.md) chapter.
+A year of daily temperatures for a city, as a table, a chart and a CSV file, one step at a time. No account or key is
+needed for the German Weather Service (DWD). New to the words? [Concepts](concepts.md) is one page.
 
 ## Installation
 
-Wetterdienst is available on PyPI and requires Python 3.11 or newer. No account or key is needed for the German Weather
-Service (DWD).
+Python 3.11 or newer. The `plotting` extra draws the chart; in quotes, so that the shell leaves the brackets alone.
 
 ```bash
-pip install wetterdienst
+pip install "wetterdienst[plotting]"
 ```
 
-The base install keeps dependencies light. What goes beyond the library and the command line is behind an extra,
-installed in brackets, in quotes so that the shell leaves them alone:
-
-```bash
-pip install "wetterdienst[interpolation,export]"
-```
+<details>
+<summary>All the extras</summary>
 
 | Extra | What it adds |
 | --- | --- |
@@ -45,109 +39,119 @@ pip install "wetterdienst[interpolation,export]"
 Check the installation with `wetterdienst --help`. The [Docker image](docker.md) ships with most of them. A request that
 needs an extra that is not installed fails with a `MissingDependencyError` that names it.
 
-## Your first request
+</details>
 
-A request is defined by the data you want (`parameters`) and, optionally, a time range.
-Here we ask the German Weather Service (DWD) for the daily climate summary and then pick a
-single station by its id — `1048`, Dresden-Klotzsche:
+## 1. Find the station of a city
 
-<!-- tabs -->
-
-**Python**
+Say what to read and from when to when, then pick a station by its name:
 
 ```{code-cell}
----
-mystnb:
-  number_source_lines: true
----
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
 request = DwdObservationRequest(
     parameters=[
         "daily/climate_summary/temperature_air_mean_2m",
     ],
-    periods=["recent"],
+    start="2020-01-01",
+    end="2020-12-31",
 )
-stations = request.filter_by_station_id(station_id="1048")
-stations.df
+stations = request.filter_by_name("Leipzig")
+stations.df.select("station_id", "name", "start_timestamp", "end_timestamp", "elevation")
 ```
 
-`stations.df` holds the station metadata. To fetch the actual measurements, ask the
-associated values result:
+Always look at what was picked. `filter_by_name` takes the best match that has data in the window: here station `02928`,
+Leipzig-Holzhausen. To choose yourself, [see more candidates](python-api/select.md).
+
+## 2. Read the year
 
 ```{code-cell}
----
-mystnb:
-  number_source_lines: true
----
 values = stations.values().all()
-values.df
+values.df.select("timestamp", "value")
 ```
 
-That's it — `values.df` is a [polars](https://pola.rs/) DataFrame you can filter, plot or
-export.
+`values.df` is a [polars](https://pola.rs/) DataFrame, a row per day, the temperature in degrees Celsius.
+
+## 3. Draw a chart
+
+```{code-cell}
+from pathlib import Path
+
+chart = values.to_image(fmt="svg", width=360, height=270, scale=1.5)
+Path("leipzig.svg").write_bytes(chart)
+print("wrote leipzig.svg")
+```
+
+`width` and `height` lay the chart out small enough to read on a phone, and `scale` sizes it up. `fmt="png"` writes a
+picture of pixels, and `values.to_plot()` gives the [Altair](https://altair-viz.github.io/) chart to change.
+
+## 4. Write a CSV
+
+```{code-cell}
+values.to_csv(file="leipzig.csv")
+print(*Path("leipzig.csv").read_text().splitlines()[:4], sep="\n")
+```
+
+[Export](export.md) has Excel, Parquet and databases.
+
+## The same without Python
+
+<!-- tabs -->
 
 **Command line**
 
-Everything the Python API can do is also available via the [CLI](cli.md):
+The [command line](cli.md) comes with the library:
 
 ```bash
-# List the station's metadata.
-wetterdienst stations --provider dwd --network observation \
-  --parameters daily/climate_summary --periods recent --stations 1048
-
-# Fetch the values.
-wetterdienst values --provider dwd --network observation \
-  --parameters daily/climate_summary/temperature_air_mean_2m --periods recent --stations 1048
+wetterdienst values \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/climate_summary/temperature_air_mean_2m \
+  --name=Leipzig \
+  --timestamp=2020 \
+  --target=file://leipzig.csv
 ```
+
+With `--format=svg` in place of the target it prints the chart, to redirect into a file.
 
 **REST**
 
-Start the API (it needs the `restapi` extra) and ask it, here with [httpie](https://github.com/httpie/cli) (`curl`
-works as well, with the query in the URL):
+The hosted server answers the CSV. It draws no [charts](restapi/charts.md):
 
 ```bash
-wetterdienst restapi
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_mean_2m" \
+  -d "name=Leipzig" \
+  -d "timestamp=2020" \
+  -d "format=csv" \
+  -o leipzig.csv
 ```
 
-```bash
-http localhost:7890/api/values provider==dwd network==observation parameters==daily/climate_summary/temperature_air_mean_2m periods==recent stations==1048
-```
-
-The answer is JSON with the values and a `metadata` block that says where the data comes from, under which licence and
-with which credit line. The interactive reference of every endpoint is at <http://localhost:7890/docs>. A hosted
-instance is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org). See [REST API](restapi.md).
+To run your own, see [Docker](docker.md). More on the [REST API](restapi.md) and [from JavaScript](restapi/javascript.md).
 
 **MCP**
 
-An assistant that speaks the [Model Context Protocol](mcp.md) reads the same data as tools: add
-`https://wetterdienst.eobs.org/mcp/v1` as a server, no account needed, and ask in words. For the request above it calls
-the tool `values` with:
+Add `https://wetterdienst.eobs.org/mcp/v1` to your assistant as an [MCP server](mcp.md). It then calls the tool
+`values` with:
 
 ```json
 {
   "provider": "dwd",
   "network": "observation",
   "parameters": "daily/climate_summary/temperature_air_mean_2m",
-  "periods": "recent",
-  "stations": "1048"
+  "name": "Leipzig",
+  "timestamp": "2020"
 }
 ```
 
 <!-- /tabs -->
 
-## From an assistant or the app
-
-An assistant asks through [MCP](mcp.md), as the MCP tab above shows: ask in words how warm it was somewhere. And
-the [web app](../web-app/index.md) at [wetterdienst.eobs.org](https://wetterdienst.eobs.org) is the same data on a map, with
-forecasts and climate stripes, for anyone who would rather click.
-
-## If something fails
-
-Most failures say what to change; [Troubleshooting](troubleshooting.md) lists what each means: a missing extra, a
-provider that needs a key, a provider that is down, an answer that is empty.
+No code? The [web app](../web-app/index.md) has the same data on a map.
 
 ## Where to go next
+
+If something fails, [Troubleshooting](troubleshooting.md) lists what each message means.
 
 - **Python**: [Concepts](concepts.md), then the [Python API](python-api.md) (requests, stations, values, formats),
   [Python Examples](python-examples.md) for DWD, [Units](units.md), [Settings and options](settings.md),

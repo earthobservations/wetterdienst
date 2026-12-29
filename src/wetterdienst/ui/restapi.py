@@ -270,6 +270,7 @@ from wetterdienst.ui.streaming import (
 from wetterdienst.util.cancellation import partial_answers
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
+from wetterdienst.util.host_breaker import host_breaker
 from wetterdienst.util.hosts import is_loopback, loopback_allowed_hosts, split_listen_address
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.response_warnings import (
@@ -443,6 +444,14 @@ class _RefuseInvalidSettings:
                 message = "\n".join(["Refusing to start, the settings are invalid:", *problems])
                 await send({"type": "lifespan.startup.failed", "message": message})
                 return
+            # for the server only (GH-4902), and here, with the settings known to be good: a process that only imports
+            # this module asks every host every time
+            host_breaker.enable(enabled=Settings().restapi_host_breaker)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                host_breaker.enable(enabled=False)
+            return
         await self.app(scope, receive, send)
 
 
@@ -2202,6 +2211,10 @@ def glossary(
     large response and a broad filter can still be a wide one (parameter="temperature" matches
     nearly two hundred).
 
+    The entry whose name is the whole of `parameter` also lists its `networks` (provider, network and resolutions),
+    which answers "who has it" (`parameter=snow_depth`); nothing is downloaded for it. A `parameter` that no name
+    holds gives no entry and the warning `unknown-parameter` with a hint.
+
     These are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)
     are not parameters and are not listed: they come back in the `quality_flags` column of the values, which the
     quality-flags page of the documentation explains.
@@ -2219,9 +2232,10 @@ def glossary(
     With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
     warnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`
     in every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,
-    and a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and
-    cuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:
-    a header line of the text, a warning of the `metadata` block of the JSON); this route is never cut.
+    and a column that is null in every row is left out; `networks` are a second table. A tool answers compact when a
+    call gives no `format`, and cuts its answer to 40,000 characters after whole entries (in either format, with an
+    `answer-truncated` warning: a header line of the text, a warning of the `metadata` block of the JSON); this route
+    is never cut.
 
     The JSON is `{"metadata": ..., "parameters": [...]}`: the block says what was asked, how many entries there are and
     the warnings of the request, such as `deprecated-parameter` for a name that was renamed.

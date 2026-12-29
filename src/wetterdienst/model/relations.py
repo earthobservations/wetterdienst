@@ -136,7 +136,7 @@ LADDERS: tuple[Ladder, ...] = (
     # the gust of an interval is above the mean wind of the interval, and the mean is below the highest mean of ten
     # minutes in it and above the lowest. The gust is *not* held to the highest mean of ten minutes: that mean is a
     # rolling one, whose windows begin before the interval does, and DWD's 10-minute files break the order in 1.4 % of
-    # 9.8 million readings (137,356, mostly by 0.1 to 0.5 m/s) (`docs/data/plausibility.md`)
+    # 9.8 million readings (137,356, mostly by 0.1 to 0.5 m/s) (`docs/data/plausibility/judging.md`)
     Ladder("wind speed (interval)", (("wind_gust_max",), ("wind_speed_mean",)), "gust"),
     Ladder("wind speed (highest rolling mean)", (("wind_speed_rolling_mean_max",), ("wind_speed_mean",)), "gust"),
     Ladder("wind speed (lowest rolling mean)", (("wind_speed_rolling_mean_max",), ("wind_speed_min",)), "gust"),

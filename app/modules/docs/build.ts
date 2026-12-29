@@ -5,6 +5,7 @@
 //   public/         what the server publishes as files: the `.md` of each page, plain Markdown, as `/docs/<page>.md` (`/docs.md` for the home),
 //                   and the navigation, the groups of the sidebar from the toctrees' captions (`navigation.ts`), as `/docs-navigation.json`
 //                   and the index of the sections for the search of the header, as `/docs-search.json` (`search.ts`)
+//                   and the charts of the recorded outputs, as `/docs-outputs/<hash>.svg`
 //   llms/           `llms.txt` and `llms-full.txt`, which the server answers at `/llms.txt` and `/llms-full.txt` (`server/routes/`), with the address of the
 //                   instance in the place of the stand-in the build writes (`shared/utils/docs-llms.ts`), and `docs-pages.json`, the list of the
 //                   pages for the sitemap and the head of each (`shared/utils/docs-pages.ts`, GH-4667)
@@ -14,6 +15,7 @@
 import type { DocsNavGroup, DocsNavNode } from '../../app/utils/docs-navigation'
 import type { SeoDocsPage } from '../../shared/utils/docs-pages'
 import type { IndexedPage } from './search'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
@@ -50,8 +52,12 @@ export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, st
     'the-project': 'common-tasks',
   },
   'usage/quickstart.md': {
-    'the-same-request-on-the-command-line': 'your-first-request',
-    'the-same-request-from-the-rest-api': 'your-first-request',
+    'the-same-request-on-the-command-line': 'the-same-without-python',
+    'the-same-request-from-the-rest-api': 'the-same-without-python',
+    // the page became one task in steps (GH-4873)
+    'your-first-request': '_1-find-the-station-of-a-city',
+    'from-an-assistant-or-the-app': 'the-same-without-python',
+    'if-something-fails': 'where-to-go-next',
   },
   // the long list gave way to a short page (GH-5215)
   'usage/migrating.md': {
@@ -188,6 +194,14 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   const quiet = outputLookup(document)
   const counting = outputLookup(document)
 
+  // a chart of a cell is a file of the site, named by what it holds
+  const cellImages = (file: string, index: number, hash: string) => quiet.images(file, index, hash).map(({ name, svg }) => {
+    const served = `docs-outputs/${createHash('sha256').update(svg).digest('hex').slice(0, 16)}.svg`
+    mkdirSync(join(paths.work, 'public', 'docs-outputs'), { recursive: true })
+    writeFileSync(join(paths.work, 'public', served), svg)
+    return { name, src: `/${served}` }
+  })
+
   const generated = (name: string, argument: string): string | undefined => {
     const file = name === 'autodoc2-object' ? join(paths.generated, 'api', `${argument}.md`) : join(paths.generated, `${name}.md`)
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
@@ -278,8 +292,8 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
       routeOf: (file: string) => routes.get(file),
       anchorsOf: (file: string) => anchors.get(file),
     }
-    const mdc = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: counting, target: 'mdc' })
-    const gfm = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: quiet, target: 'gfm' })
+    const mdc = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: counting, cellImages, target: 'mdc' })
+    const gfm = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: quiet, cellImages, target: 'gfm' })
     const title = mdc.title || entry.file.replace(/\.md$/, '').split('/').pop()!
     // (the title is a section for Sphinx as well: `usage/migrating.html#migrating-from-0-139-0`)
     const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)
