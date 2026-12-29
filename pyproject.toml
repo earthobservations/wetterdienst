@@ -632,8 +632,9 @@ omit = [
 [tool.uv]
 # The build requirements of what the image compiles (GH-4906). h5py has no wheel for Python 3.15 on Linux (GH-2568,
 # x86_64 and aarch64), so `uv sync` in the build stage of docker/Dockerfile builds it from its sdist: it first installs
-# what its pyproject.toml asks for (setuptools, Cython, numpy, pkgconfig and packaging) into a throwaway environment. Those are not in uv.lock, and without these pins they are the newest release
-# the cooldown below allows on the day of the build. This table fixes them to the versions the build resolved on
+# what its pyproject.toml asks for (setuptools, Cython, numpy, pkgconfig and packaging) into a throwaway environment.
+# Those are not in uv.lock, and without these pins they are the newest release the cooldown below allows on the day of
+# the build. This table fixes them to the versions the build resolved on
 # 2026-12-26 (versions only: uv takes no hashes for build requirements). It applies to every build from source, the
 # Python 3.15 legs of CI and a developer's machine too, not only the image's.
 #
