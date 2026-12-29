@@ -5146,6 +5146,136 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
         )
         for resolution in _WSV_PEGEL_RESOLUTIONS
     },
+    "AemetObservationMetadata": {
+        ("hourly", "data"): "Recent hourly observations of a weather station, updated continuously.",
+        ("daily", "data"): "Daily climatological values of a weather station.",
+        ("monthly", "data"): "Monthly averages of a station's climatological data.",
+        ("annual", "data"): "Yearly averages of a station's climatological data.",
+    },
+    "ChmiObservationMetadata": {
+        ("10_minutes", "data"): "Ten-minute data of all automated meteorological stations, from 2018 on.",
+        ("hourly", "data"): "Hourly data of all automated meteorological stations, from 2018 on.",
+        ("daily", "data"): "Daily and observation-time data of a station over its whole period of measurement.",
+        ("monthly", "data"): "Monthly means, totals, maxima, minima and day counts, derived from the daily values.",
+        ("annual", "data"): "Yearly means, totals, maxima, minima and day counts of the station's climate.",
+    },
+    "DmiObservationMetadata": {
+        ("hourly", "data"): (
+            "Hourly station values for Denmark, Greenland and the Faroe Islands; some extra parameters are not "
+            "quality controlled."
+        ),
+        ("daily", "data"): (
+            "Daily values calculated for all stations in Denmark, Greenland and the Faroe Islands; some extras "
+            "are not quality controlled."
+        ),
+        ("monthly", "data"): (
+            "Monthly values calculated for all stations in Denmark, Greenland and the Faroe Islands; some extras "
+            "are not quality controlled."
+        ),
+        ("annual", "data"): (
+            "Yearly values calculated for all stations in Denmark, Greenland and the Faroe Islands; some extras "
+            "are not quality controlled."
+        ),
+    },
+    "DwdPollenMetadata": {
+        ("daily", "data"): (
+            "Daily forecasts of the pollen hazard index by region for eight kinds of pollen, for today, tomorrow "
+            "and the day after."
+        ),
+    },
+    "DwdUviMetadata": {
+        ("daily", "data"): (
+            "Daily forecasts of the maximum expected UV index for selected places, for today, tomorrow and the "
+            "day after."
+        ),
+    },
+    "DwdSwsmosMetadata": {
+        ("hourly", "data"): "Hourly forecasts for over 1700 road weather stations, up to 167 hours ahead.",
+    },
+    "FmiObservationMetadata": {
+        ("hourly", "data"): "Weather observations from weather stations.",
+        ("daily", "data"): "Daily weather observations from weather stations.",
+    },
+    "IpmaObservationMetadata": {
+        ("hourly", "data"): "Hourly weather observations from stations, covering the last 24 hours.",
+    },
+    "KnmiObservationMetadata": {
+        ("10_minutes", "data"): (
+            "Near real-time observations every 10 minutes from automatic weather stations in the Netherlands and "
+            "the Caribbean Netherlands."
+        ),
+        ("hourly", "data"): (
+            "Hourly observations since 1951, validated by hand by KNMI experts, with gaps filled and errors corrected."
+        ),
+        ("daily", "data"): (
+            "Daily observations since 1901, aggregated from hourly data validated by hand by KNMI experts."
+        ),
+        ("monthly", "data"): "Monthly observations since 1901, aggregated from validated daily values.",
+        ("annual", "data"): "Yearly observations since 1901, aggregated from validated monthly values.",
+    },
+    "LhmtObservationMetadata": {
+        ("hourly", "data"): "Meteorological observations measured at a station; the API serves the last 10 years.",
+    },
+    "MeteoFranceObservationMetadata": {
+        ("6_minutes", "data"): "Precipitation fallen in each 6 minutes, the only parameter of these files.",
+        ("daily", "core"): "Daily temperature, precipitation and wind values.",
+        ("daily", "others"): "The daily parameters other than temperature, precipitation and wind.",
+        ("monthly", "data"): (
+            "Monthly data of all stations in mainland and overseas France since they opened, after climatological "
+            "checks."
+        ),
+    },
+    "MeteoFranceSynopMetadata": {
+        ("subdaily", "data"): (
+            "Surface observations from the international SYNOP messages exchanged over the WMO's "
+            "telecommunication system."
+        ),
+    },
+    "MeteoswissObservationMetadata": {
+        ("10_minutes", "data"): (
+            "Temperature, precipitation, wind, pressure, snow, humidity, sunshine and radiation at SwissMetNet "
+            "automatic stations."
+        ),
+        ("hourly", "data"): (
+            "Temperature, precipitation, wind, pressure, snow, humidity, sunshine and radiation at SwissMetNet "
+            "automatic stations."
+        ),
+        ("daily", "data"): (
+            "Temperature, precipitation, wind, pressure, snow, humidity, sunshine and radiation at SwissMetNet "
+            "automatic stations."
+        ),
+        ("monthly", "data"): (
+            "Temperature, precipitation, wind, pressure, snow, humidity, sunshine and radiation at SwissMetNet "
+            "automatic stations."
+        ),
+        ("annual", "data"): (
+            "Temperature, precipitation, wind, pressure, snow, humidity, sunshine and radiation at SwissMetNet "
+            "automatic stations."
+        ),
+    },
+    "MetOfficeObservationMetadata": {
+        ("daily", "rain"): "Rainfall and precipitation amounts over 24 hours.",
+        ("daily", "temperature"): (
+            "Maximum and minimum air, grass and concrete slab temperatures over periods of up to 24 hours."
+        ),
+        ("daily", "weather"): (
+            "Daily sunshine duration, concrete state, snow depth, fresh snow and days of snow, hail, thunder and gale."
+        ),
+        ("hourly", "rain"): "Rainfall amount and duration during the hour or hours ending at the stated time.",
+        ("hourly", "weather"): "Hourly wind, cloud, visibility, temperature, concrete state and sunshine duration.",
+        ("hourly", "wind"): "Mean wind speed and direction, and the maximum gust, over one or more hours.",
+        ("hourly", "radiation"): (
+            "Solar irradiance received during the hour: global, and at some sites also diffuse and direct."
+        ),
+        ("hourly", "soil_temperature"): "Hourly soil temperatures at depths of 5 to 100 cm.",
+    },
+    "RmiObservationMetadata": {
+        ("10_minutes", "data"): "Observations every 10 minutes from RMI's automatic weather stations in Belgium.",
+        ("hourly", "data"): (
+            "Hourly data of RMI's automatic weather stations, computed from the 10-minute observations."
+        ),
+        ("daily", "data"): "Daily data of RMI's automatic weather stations, computed from the 10-minute observations.",
+    },
 }
 
 # What a resolution holds, keyed by metadata model name then resolution name.
