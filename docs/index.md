@@ -4,7 +4,7 @@
 
 **Weather and climate data, asked for one way**
 
-Observations, forecasts and river levels from 24 national services, through Python, the command line, REST or an
+Observations and forecasts from 21 national services, through Python, the command line, REST or an
 assistant. No account or key is needed for the German Weather Service (DWD).
 
 - [Quickstart](usage/quickstart.md)

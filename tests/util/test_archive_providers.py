@@ -26,7 +26,6 @@ from wetterdienst.provider.dwd.mosmix import access as mosmix_access
 from wetterdienst.provider.dwd.observation.download import _unpack_climate_observations_data
 from wetterdienst.provider.dwd.radar import api as radar_api
 from wetterdienst.provider.dwd.swsmos import api as swsmos_api
-from wetterdienst.provider.imgw.hydrology.api import ImgwHydrologyValues
 from wetterdienst.provider.imgw.meteorology.api import ImgwMeteorologyValues
 from wetterdienst.util import archive, network
 from wetterdienst.util.network import File
@@ -103,11 +102,10 @@ def test_dwd_observation_zip() -> None:
         _unpack_climate_observations_data(_file("stundenwerte_TU_00044.zip", _zip()))
 
 
-@pytest.mark.parametrize("values", [ImgwMeteorologyValues, ImgwHydrologyValues])
-def test_imgw_zip(values: type) -> None:
-    """The zips of both networks."""
+def test_imgw_zip() -> None:
+    """The zips of IMGW."""
     with pytest.raises(DownloadError, match="unpacks to more than"):
-        values._parse_file(None, _file("2023_01_k.zip", _zip()), "249", Resolution.DAILY, {})  # noqa: SLF001
+        ImgwMeteorologyValues._parse_file(None, _file("2023_01_k.zip", _zip()), "249", Resolution.DAILY, {})  # noqa: SLF001
 
 
 @pytest.mark.parametrize(

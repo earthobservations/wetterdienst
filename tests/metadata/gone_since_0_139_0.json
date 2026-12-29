@@ -292,12 +292,6 @@
     "temperature_surface_mean"
    ]
   },
-  "EAHydrologyMetadata": {
-   "daily/data": [
-    "groundwater_level_max",
-    "groundwater_level_min"
-   ]
-  },
   "EcccObservationMetadata": {
    "daily/data": [
     "temperature_air_mean_2m"
@@ -631,38 +625,6 @@
     "temperature_dew_point_mean_2m",
     "wind_direction",
     "wind_speed"
-   ]
-  },
-  "WsvPegelMetadata": {
-   "10_minutes/data": [
-    "chloride_concentration",
-    "precipitation_amount",
-    "precipitation_intensity",
-    "temperature_air_mean_2m"
-   ],
-   "15_minutes/data": [
-    "chloride_concentration",
-    "precipitation_amount",
-    "precipitation_intensity",
-    "temperature_air_mean_2m"
-   ],
-   "1_minute/data": [
-    "chloride_concentration",
-    "precipitation_amount",
-    "precipitation_intensity",
-    "temperature_air_mean_2m"
-   ],
-   "5_minutes/data": [
-    "chloride_concentration",
-    "precipitation_amount",
-    "precipitation_intensity",
-    "temperature_air_mean_2m"
-   ],
-   "hourly/data": [
-    "chloride_concentration",
-    "precipitation_amount",
-    "precipitation_intensity",
-    "temperature_air_mean_2m"
    ]
   }
  }

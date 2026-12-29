@@ -27,8 +27,6 @@ PROVIDER_HOSTS: dict[str, tuple[str, ...]] = {
         "opendata.dwd.de",
         "www.dwd.de",  # the station catalogues that are no open data files
     ),
-    "ea": ("environment.data.gov.uk",),
-    "eaufrance": ("hubeau.eaufrance.fr",),
     "eccc": ("api.weather.gc.ca",),
     "eumetnet": ("www.eumetnet.eu",),
     "fmi": ("opendata.fmi.fi",),
@@ -65,7 +63,6 @@ PROVIDER_HOSTS: dict[str, tuple[str, ...]] = {
     ),
     "rmi": ("opendata.meteo.be",),
     "smhi": ("opendata-download-metobs.smhi.se",),
-    "wsv": ("pegelonline.wsv.de",),
 }
 
 

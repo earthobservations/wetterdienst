@@ -5,15 +5,11 @@
 The stubs of `test_station_catalogue_stubs.py` hold a reader to the rules on a few rows. What only the whole list shows
 is here: a swapped pair of coordinates in row 10,000, an id listed twice by a source that changed, a station in the
 wrong country. A rule a live list breaks by the source's own doing is named in `ACCEPTED` with its reason; one that
-would hide a new defect is narrowed to the stations it is about. The gauges of `wsv/pegel` without a position cannot
-be told from one that lost it, so that exception covers all of them.
+would hide a new defect is narrowed to the stations it is about.
 
 This pass holds one catalogue per resolution of a provider and network, the first dataset of it, and every dataset of
 the networks whose catalogue differs from one to the next. The one-time run of GH-2616 held all 62 datasets of
-`dwd/observation` and found them sound. `eaufrance/hubeau` is not held here: its catalogue is made by reading a
-station list for each of the resolutions it could be, which takes about 7 minutes, in every leg of the matrix; the
-one-time run found it sound. Its referential, the one request that answers in seconds and that the catalogue is made
-from, is held to the same rules at the end of this file (GH-3468). The providers that need a credential (`aemet`,
+`dwd/observation` and found them sound. The providers that need a credential (`aemet`,
 `knmi`, `metno`, `metoffice`) are held when the credential is set.
 
 The coverage rules (GH-3248), that a listed station has data and that every data file has a station, are held below for
@@ -43,16 +39,11 @@ from tests.provider.station_catalogue import (
 from tests.provider.station_catalogue_stubs import (
     CHMI_NAME,
     DWD_NAMES,
-    EA_NO_POSITION,
     FMI_ANTARCTICA,
     FROST_NO_POSITION,
     GHCN_NAMES,
     GHCN_NO_POSITION,
-    HUBEAU_BLAVET,
-    HUBEAU_NOT_OPENED,
     POLLEN_NO_POSITION,
-    WSV_NO_POSITION,
-    WSV_TIEL,
 )
 from tests.provider.station_data_index import (
     ACCEPTED_LIVE,
@@ -68,12 +59,6 @@ from wetterdienst.util.response_warnings import begin_response, recorded_warning
 # the networks whose station list is not the same for every dataset of a resolution (`imgw/meteorology`: the synop
 # stations are a part of it, GH-3944)
 _EVERY_DATASET = {"dwd/derived", "dwd/dmo", "dwd/mosmix", "imgw/meteorology"}
-# the networks that are not held, with the reason
-_NOT_HELD = {
-    "eaufrance/hubeau": "building its catalogue takes minutes; its referential is held by "
-    "`test_the_hubeau_referential_breaks_no_catalogue_rule_once_corrected`",
-}
-
 
 ACCEPTED: dict[str, tuple[Accepted, ...]] = {
     "chmi/observation": (CHMI_NAME,),
@@ -92,7 +77,6 @@ ACCEPTED: dict[str, tuple[Accepted, ...]] = {
     "dwd/dmo": (DWD_NAMES,),
     "dwd/pollen": (POLLEN_NO_POSITION,),
     "dwd/mosmix": (DWD_NAMES,),
-    "ea/hydrology": (EA_NO_POSITION,),
     "fmi/observation": (FMI_ANTARCTICA,),
     "geosphere/observation": (
         Accepted(
@@ -103,7 +87,6 @@ ACCEPTED: dict[str, tuple[Accepted, ...]] = {
     ),
     "metno/frost": (FROST_NO_POSITION,),
     "noaa/ghcn": (GHCN_NO_POSITION, GHCN_NAMES),
-    "wsv/pegel": (WSV_NO_POSITION, WSV_TIEL),
 }
 
 # the stations a live list has outside the extent of its network, with the reason (GH-3456): the box is where the
@@ -118,8 +101,6 @@ def _cases() -> list[object]:
     for provider, networks in Wetterdienst.registry.items():
         for network in networks:
             key = f"{provider}/{network}"
-            if key in _NOT_HELD:
-                continue
             try:
                 api = resolve_network(provider, network)
             except ImportError as error:
@@ -260,79 +241,5 @@ def test_a_live_catalogue_has_its_data(key: str, resolution: str, dataset: str) 
         f"{key} {resolution}/{dataset}",
         accepted=ACCEPTED_LIVE.get(key, ()),
         rules=index.rules,
-        fail_on_stale=False,
-    )
-
-
-@pytest.mark.remote
-@pytest.mark.slow
-def test_the_hubeau_referential_is_in_the_extent_of_its_network() -> None:
-    """Hold the stations of the referential of `eaufrance/hubeau` to its extent, as `_NOT_HELD` leaves it out (GH-3456).
-
-    The catalogue of the reader is made from the referential and from a request for each station's step, which takes
-    minutes; the referential is one request (`referentiel/stations?en_service=true`, 4,200 stations on 2026-10-27), and
-    its stations are the ones the catalogue lists. So the box and the continents are held to those: Metropolitan France
-    with Corsica, Guadeloupe, Martinique, Guyane, Reunion and Mayotte.
-    """
-    from wetterdienst import Settings  # noqa: PLC0415
-    from wetterdienst.metadata.cache import CacheExpiry  # noqa: PLC0415
-    from wetterdienst.provider.eaufrance.hubeau.api import _STATIONS_ENDPOINT, _paged_rows  # noqa: PLC0415
-
-    rows = _paged_rows(_STATIONS_ENDPOINT, Settings(cache_disable=True), ttl=CacheExpiry.FIVE_MINUTES, timeout=120)
-    stations = pl.DataFrame(
-        {
-            "station_id": [row["code_station"] for row in rows],
-            "latitude": [row.get("latitude_station") for row in rows],
-            "longitude": [row.get("longitude_station") for row in rows],
-        },
-        schema={"station_id": pl.String, "latitude": pl.Float64, "longitude": pl.Float64},
-    )
-
-    assert stations.height > 1000
-    assert_in_extent(
-        stations, "eaufrance/hubeau", Wetterdienst.resolve("eaufrance", "hubeau").metadata.extent, whole=True
-    )
-
-
-@pytest.mark.remote
-def test_the_hubeau_referential_breaks_no_catalogue_rule_once_corrected() -> None:
-    """Hold the stations of the referential of `eaufrance/hubeau`, as the reader gives them, to the catalogue rules.
-
-    The catalogue of the reader is the referential and a request for each station's step, which takes minutes, so
-    `_NOT_HELD` leaves the whole catalogue out of the pass above (GH-3468). The referential is one request that
-    answers in seconds, and `_referential_stations` is the step of the reader that holds what the rules are about
-    (the positions, the names, the dates), so the rules are applied to its frame: every station in one of the areas
-    of France (`COUNTRY_BBOX`, which are the areas the reader swaps by) but the Blavet, which the referential lists in
-    Algeria and the reader gives no position (`HUBEAU_BLAVET`). A source that fixes the Blavet is no failure of ours,
-    so an exception that matches nothing is none either.
-    """
-    from wetterdienst import Settings  # noqa: PLC0415
-    from wetterdienst.metadata.cache import CacheExpiry  # noqa: PLC0415
-    from wetterdienst.provider.eaufrance.hubeau import api  # noqa: PLC0415
-
-    rows = api._paged_rows(  # noqa: SLF001
-        api._STATIONS_ENDPOINT,  # noqa: SLF001
-        Settings(cache_disable=True),
-        ttl=CacheExpiry.FIVE_MINUTES,
-        timeout=120,
-    )
-    corrected, _ = api._referential_stations(rows)  # noqa: SLF001
-    stations = corrected.with_columns(
-        pl.lit("5_minutes").alias("resolution"),
-        pl.lit("data").alias("dataset"),
-        # the elevation of a station is its site's, which the sites referential gives
-        pl.lit(None, pl.Float64).alias("elevation"),
-        pl.col("start_timestamp").str.to_datetime(time_zone="UTC"),
-        pl.col("end_timestamp").str.to_datetime(time_zone="UTC"),
-    )
-
-    assert stations.height > 1000
-    # a station without a position is reported by the rule `coordinates_missing`, which only the Blavet is excused
-    # from: a referential that renames or empties its position fields fails here
-    assert_sound(
-        stations,
-        "eaufrance/hubeau referential",
-        bbox=COUNTRY_BBOX["eaufrance/hubeau"],
-        accepted=(HUBEAU_BLAVET, HUBEAU_NOT_OPENED),
         fail_on_stale=False,
     )

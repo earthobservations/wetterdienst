@@ -4,7 +4,7 @@ $ wetterdienst --help
 
 Usage: wetterdienst [OPTIONS] COMMAND [ARGS]...
 
-  Weather, climate and hydrology data from national weather services, in one interface.
+  Weather and climate data from national weather services, in one interface.
 
   A typical session finds a provider's network, then a station, then reads its data:
 
@@ -136,10 +136,9 @@ Usage: wetterdienst auth [OPTIONS]
 
 Options:
   --provider TEXT      Data provider/organisation. List the provider/network combinations with:
-                       wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws,
-                       geosphere  [required]
+                       wetterdienst providers. Examples: dwd, eccc, noaa, nws, geosphere  [required]
   --network TEXT       Data network of the provider. Examples: observation, mosmix, radar, ghcn,
-                       pegel, hydrology  [required]
+                       synop  [required]
   --debug BOOLEAN      Log at debug level, as -vv does. Default: false
   -q, --quiet BOOLEAN  Only errors and warnings about the answer. -q takes no value. Not with -v or
                        --debug. Default: false
@@ -190,10 +189,10 @@ Usage: wetterdienst coverage [OPTIONS]
 
 Options:
   --provider TEXT          Data provider/organisation. List the provider/network combinations with:
-                           wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance,
-                           nws, geosphere  [required]
+                           wetterdienst providers. Examples: dwd, eccc, noaa, nws, geosphere
+                           [required]
   --network TEXT           Data network of the provider. Examples: observation, mosmix, radar, ghcn,
-                           pegel, hydrology  [required]
+                           synop  [required]
   --resolutions TEXT       Only these resolutions, comma-separated. Example: daily,hourly
   --datasets TEXT          Only these datasets, comma-separated. Example: climate_summary
   --format [json|compact]  Output format: json, or compact (a header and a table for each dataset
@@ -225,10 +224,9 @@ Usage: wetterdienst fields [OPTIONS]
 
 Options:
   --provider TEXT      Data provider/organisation. List the provider/network combinations with:
-                       wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws,
-                       geosphere  [required]
+                       wetterdienst providers. Examples: dwd, eccc, noaa, nws, geosphere  [required]
   --network TEXT       Data network of the provider. Examples: observation, mosmix, radar, ghcn,
-                       pegel, hydrology  [required]
+                       synop  [required]
   --resolution TEXT    Resolution name, e.g. daily or hourly.  [required]
   --dataset TEXT       Dataset name, e.g. climate_summary or precipitation.  [required]
   --period TEXT        Period name, e.g. historical, recent or now.  [required]
@@ -264,7 +262,7 @@ Usage: wetterdienst glossary [OPTIONS]
 Options:
   --parameter TEXT                Match canonical parameter names containing this text, e.g.
                                   radiation.
-  --unit-type [angle|concentration|conductivity|degree_day|degree_hour|dimensionless|duration|energy_per_area|fraction|length_day|length_long|length_medium|length_short|length_tiny|mass_per_volume|power_per_area|precipitation|precipitation_intensity|pressure|significant_weather|speed|temperature|temperature_difference|time|turbidity|volume|volume_per_time|wind_scale]
+  --unit-type [angle|degree_day|degree_hour|dimensionless|duration|energy_per_area|fraction|length_day|length_long|length_medium|length_short|length_tiny|mass_per_volume|power_per_area|precipitation|precipitation_intensity|pressure|significant_weather|speed|temperature|temperature_difference|time|wind_scale]
                                   Restrict to one quantity, e.g. temperature.
   --limit INTEGER RANGE           Return at most this many entries; the full vocabulary runs to
                                   several hundred parameters.  [x>=1]
@@ -290,10 +288,10 @@ Usage: wetterdienst history [OPTIONS]
 
 Options:
   --provider TEXT          Data provider/organisation. List the provider/network combinations with:
-                           wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance,
-                           nws, geosphere  [required]
+                           wetterdienst providers. Examples: dwd, eccc, noaa, nws, geosphere
+                           [required]
   --network TEXT           Data network of the provider. Examples: observation, mosmix, radar, ghcn,
-                           pegel, hydrology  [required]
+                           synop  [required]
   --parameters TEXT        Parameters as resolution/dataset or resolution/dataset/parameter, comma-
                            separated. Examples: daily/kl, daily/climate_summary/precipitation_amount
                            [required]
@@ -351,10 +349,10 @@ Usage: wetterdienst interpolate [OPTIONS]
 
 Options:
   --provider TEXT                 Data provider/organisation. List the provider/network combinations
-                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea,
-                                  eaufrance, nws, geosphere  [required]
+                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, nws,
+                                  geosphere  [required]
   --network TEXT                  Data network of the provider. Examples: observation, mosmix,
-                                  radar, ghcn, pegel, hydrology  [required]
+                                  radar, ghcn, synop  [required]
   --parameters TEXT               Parameters as resolution/dataset or resolution/dataset/parameter,
                                   comma-separated. Examples: daily/kl,
                                   daily/climate_summary/precipitation_amount  [required]
@@ -474,10 +472,10 @@ Usage: wetterdienst issues [OPTIONS]
 
 Options:
   --provider TEXT                 Data provider/organisation. List the provider/network combinations
-                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea,
-                                  eaufrance, nws, geosphere  [required]
+                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, nws,
+                                  geosphere  [required]
   --network TEXT                  Data network of the provider. Examples: observation, mosmix,
-                                  radar, ghcn, pegel, hydrology  [required]
+                                  radar, ghcn, synop  [required]
   --station TEXT                  Station id to list the model runs of.  [required]
   --dataset [icon|icon_eu|large|small|snow]
                                   DWD product: DMO icon or icon_eu (default icon), MOSMIX large,
@@ -719,10 +717,10 @@ Usage: wetterdienst stations [OPTIONS]
 
 Options:
   --provider TEXT                 Data provider/organisation. List the provider/network combinations
-                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea,
-                                  eaufrance, nws, geosphere  [required]
+                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, nws,
+                                  geosphere  [required]
   --network TEXT                  Data network of the provider. Examples: observation, mosmix,
-                                  radar, ghcn, pegel, hydrology  [required]
+                                  radar, ghcn, synop  [required]
   --parameters TEXT               Parameters as resolution/dataset or resolution/dataset/parameter,
                                   comma-separated. Examples: daily/kl,
                                   daily/climate_summary/precipitation_amount  [required]
@@ -866,10 +864,10 @@ Usage: wetterdienst statistics [OPTIONS]
 
 Options:
   --provider TEXT                 Data provider/organisation. List the provider/network combinations
-                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea,
-                                  eaufrance, nws, geosphere  [required]
+                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, nws,
+                                  geosphere  [required]
   --network TEXT                  Data network of the provider. Examples: observation, mosmix,
-                                  radar, ghcn, pegel, hydrology  [required]
+                                  radar, ghcn, synop  [required]
   --parameters TEXT               Parameters as resolution/dataset or resolution/dataset/parameter,
                                   comma-separated. Examples: daily/kl,
                                   daily/climate_summary/precipitation_amount  [required]
@@ -1069,10 +1067,10 @@ Usage: wetterdienst summarize [OPTIONS]
 
 Options:
   --provider TEXT                 Data provider/organisation. List the provider/network combinations
-                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea,
-                                  eaufrance, nws, geosphere  [required]
+                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, nws,
+                                  geosphere  [required]
   --network TEXT                  Data network of the provider. Examples: observation, mosmix,
-                                  radar, ghcn, pegel, hydrology  [required]
+                                  radar, ghcn, synop  [required]
   --parameters TEXT               Parameters as resolution/dataset or resolution/dataset/parameter,
                                   comma-separated. Examples: daily/kl,
                                   daily/climate_summary/precipitation_amount  [required]
@@ -1184,10 +1182,10 @@ Usage: wetterdienst values [OPTIONS]
 
 Options:
   --provider TEXT                 Data provider/organisation. List the provider/network combinations
-                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea,
-                                  eaufrance, nws, geosphere  [required]
+                                  with: wetterdienst providers. Examples: dwd, eccc, noaa, nws,
+                                  geosphere  [required]
   --network TEXT                  Data network of the provider. Examples: observation, mosmix,
-                                  radar, ghcn, pegel, hydrology  [required]
+                                  radar, ghcn, synop  [required]
   --parameters TEXT               Parameters as resolution/dataset or resolution/dataset/parameter,
                                   comma-separated. Examples: daily/kl,
                                   daily/climate_summary/precipitation_amount  [required]

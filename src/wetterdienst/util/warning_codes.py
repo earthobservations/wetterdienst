@@ -171,32 +171,6 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "Searches by place and estimates by a point on those networks. A search by name or id, and the whole list, "
         "do not tell it.",
     ),
-    WarningCode(
-        "position-unplaced",
-        "stations",
-        "A station of `eaufrance/hubeau` is listed with a null position: the source writes it where no swap of "
-        "latitude and longitude puts it in France. A search by place leaves it out, and the warning names it where "
-        "that happens.",
-        "Select the station by id or name: it is in the answer then, with no position.",
-        "`eaufrance/hubeau`, wherever the station is in the answer or a search by place had to leave it out.",
-    ),
-    WarningCode(
-        "step-without-resolution",
-        "stations",
-        "Stations of `eaufrance/hubeau` are left out of the list because the step they report at (seen: 20 and 30 "
-        "minutes) is one no resolution of the network has. The message gives how many, at "
-        "which steps, and names the first ten.",
-        "There is nothing to change in the request: the network has no resolution those stations belong to. A "
-        "station asked for by id that is one of them gets this warning with its step, beside `unknown-station`.",
-        "`eaufrance/hubeau`: every answer that selects stations, and for a selection by `stations` only the ids "
-        "asked for.",
-        see=(
-            (
-                "Hub'Eau, stations at a step no resolution has",
-                "data/provider/eaufrance/hubeau/index.md#stations-at-a-step-no-resolution-has",
-            ),
-        ),
-    ),
     # -- parameters and periods
     WarningCode(
         "parameter-without-rows",
@@ -556,8 +530,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "interpolation covers a quantity that varies between two stations and leaves out a category such as "
         "`precipitation_form`, a count of days or a phenology date, which a summary takes from the "
         "nearest station (the message says so); a summary leaves out what says nothing about the point from another "
-        "place, such as a river's stage, the error of a station's own reading or a cloud layer. One warning for the "
-        "request names every such parameter, whatever the distance or the window.",
+        "place, such as a water temperature, the error of a station's own reading or a cloud layer. One warning for "
+        "the request names every such parameter, whatever the distance or the window.",
         "Ask `stations` for the stations near the point, then `values` for the parameter: both serve any parameter, "
         "or ask `summarize` for a parameter the message says it answers. No option changes the list of parameters an "
         "estimate covers.",

@@ -236,8 +236,6 @@ _MEETS_THE_NETWORK_BY_ITSELF = {
     # `download_file` maps with: held above as `KMLReader.download`. What it imports is the connector error of the
     # size of a run, which it does not need
     "dwd/mosmix/access.py": "KMLReader.download, held above",
-    # catches the aiohttp error an earlier release raised, for a caller that still sends one
-    "eaufrance/hubeau/api.py": "an except clause only",
     # builds a basic-auth header
     "metno/frost/api.py": "no request of its own",
 }

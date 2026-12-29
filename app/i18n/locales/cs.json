@@ -1664,12 +1664,6 @@
       "text": "Zdroj neuvádí, kde stanice s těmito daty leží, takže žádnou nelze najít v okolí místa.",
       "explorer": "Přepni „{mode}“ na „{modeStation}“ a vyber si stanice ručně."
     },
-    "position-unplaced": {
-      "text": "Zdroj uvádí u některé stanice chybnou polohu, proto ji hledání v okolí místa nenajde. Když ji vybereš podle názvu, data dostaneš."
-    },
-    "step-without-resolution": {
-      "text": "Některé stanice v seznamu nejsou, protože interval, v němž hlásí, neodpovídá žádnému zde nabízenému rozlišení."
-    },
     "parameter-without-rows": {
       "text": "Pro toto období se u načtených stanic nenašly žádné hodnoty. Zkus delší nebo jiné období. U měsíčních a ročních hodnot musí období obsahovat první den měsíce nebo roku.",
       "unwindowed": "U načtených stanic se nenašly žádné hodnoty. Zkus jinou stanici nebo jiný parametr."

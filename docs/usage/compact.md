@@ -353,7 +353,7 @@ follows the stations, as for `values`.
 rows, which share its id, name and position. Its columns are the JSON's keys, in this order, the ones a station of every
 network has first: `station_id`, `name`, `latitude`, `longitude`, `elevation_m` (the JSON's `elevation`), `region`,
 `start_timestamp`, `end_timestamp`, `wmo_id`, `wigos_id`, `icao_id`, `resolution`, `dataset`; then the columns of the
-provider's own (`river`, `climate_id`, `gauge_zero`, ..., as the provider's JSON rows have them), and `distance_km` (the
+provider's own (`river`, `climate_id`, ..., as the provider's JSON rows have them), and `distance_km` (the
 JSON's `distance`) for a search by place, the distance from the point in km, nearest first.
 
 **What repeats is said once, and the JSON can still be read back from the text.** The rules, which `tests/compact_reader.py`
@@ -434,7 +434,6 @@ that a model that reads one row at a time answers "which networks reach Brazil" 
 provider,name_short,name_english,name_local,country,country_code,license,attribution
 chmi,CHMI,Czech Hydrometeorological Institute,Český hydrometeorologický ústav,Czechia,CZ,CC-BY-4.0,Český hydrometeorologický ústav (ČHMÚ)
 dmi,DMI,Danish Meteorological Institute,Danmarks Meteorologiske Institut,Denmark,DK,CC-BY-4.0#2,© DMI (Danish Meteorological Institute)
-eaufrance,Eaufrance,Eaufrance,Eaufrance,France,FR,etalab-2.0,Eaufrance
 ...
 
 ## licenses
@@ -1062,9 +1061,9 @@ line, a number or a bool) come back as they went in.
 | `parameter=temperature_air_mean_2m&limit=1` (one entry and its `networks`) | 1,875 | 868 | -54 % |
 | `parameter=radiation` (12 entries) | 4,306 | 3,093 | -28 % |
 | `unit_type=pressure` (14) | 3,972 | 2,580 | -35 % |
-| `unit_type=speed` (23) | 5,188 | 3,062 | -41 % |
-| `parameter=temperature` (212) | 47,060 | 29,649 | -37 % |
-| no filter (660) | 151,712 | 98,536 | -35 % |
+| `unit_type=speed` (22) | 5,013 | 2,970 | -41 % |
+| `parameter=temperature` (210) | 46,699 | 29,450 | -37 % |
+| no filter (638) | 147,737 | 96,353 | -35 % |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs
@@ -1073,7 +1072,7 @@ no network and no stub.) The text is 28 to 54 % smaller than the JSON in every r
 
 A tool's `glossary` answer is cut to [the budget](mcp.md#the-size-of-an-answer) in both formats, after whole entries (the
 first of the table, in its order), and is whole where it fits, with no room kept for the note of a cut of it. The whole
-table is over 40,000 characters in either format: a tool returns the first 255 of 660 entries as text and the first 169
+table is over 40,000 characters in either format: a tool returns the first 252 of 638 entries as text and the first 164
 as JSON. The note is the warning `answer-truncated` of the header (`# warning answer-truncated: ...`) and of the
 `warnings` of the `metadata` block of the JSON (GH-4890). It says how
 many of how many entries are returned and how to get the rest: for a JSON answer whose request is whole as text

@@ -77,42 +77,6 @@ def _geosphere(monkeypatch: pytest.MonkeyPatch) -> Seen:
     return seen
 
 
-def _ea(monkeypatch: pytest.MonkeyPatch) -> Seen:
-    """Request the station list, then a station's measures, then the readings of one of them."""
-    from wetterdienst.provider.ea.hydrology import EAHydrologyRequest  # noqa: PLC0415
-    from wetterdienst.provider.ea.hydrology import api as ea_api  # noqa: PLC0415
-
-    measure = {
-        "@id": "https://environment.data.gov.uk/hydrology/id/measures/0001-flow-m-86400-m3s-qualified",
-        "parameter": "flow",
-        "parameterName": "Flow",
-        "period": 86400,
-    }
-    station = {
-        "label": "Station 0001",
-        "notation": "0001",
-        "easting": 400000,
-        "northing": 300000,
-        "lat": 51.5,
-        "long": -1.0,
-        "dateOpened": "1990-01-01",
-        "dateClosed": None,
-        "measures": [measure],
-    }
-    responses = {
-        "https://environment.data.gov.uk/hydrology/id/stations.json?_limit=20000": {"items": [station]},
-        "https://environment.data.gov.uk/hydrology/id/stations/0001.json": {"items": [{"measures": [measure]}]},
-    }
-    readings = {"items": [{"dateTime": "2020-01-01T00:00:00", "value": 1.0, "quality": "Good"}]}
-
-    def answer(url: str) -> File:
-        return _ok(url, json.dumps(responses.get(url, readings)).encode())
-
-    seen = _record(monkeypatch, ea_api, answer)
-    EAHydrologyRequest(parameters=[("daily", "data", "discharge_mean")], start=START, end=END).all().values().all()
-    return seen
-
-
 def _metno_frost(monkeypatch: pytest.MonkeyPatch) -> Seen:
     """Request the station list, the values (the 404 for the dataset is no data) and the credential probe."""
     from wetterdienst.provider.metno.frost import MetnoFrostRequest  # noqa: PLC0415
@@ -169,7 +133,6 @@ def _dwd_road(monkeypatch: pytest.MonkeyPatch) -> Seen:
     ("collect", "downloads"),
     [
         pytest.param(_geosphere, 2, id="geosphere"),
-        pytest.param(_ea, 3, id="ea"),
         pytest.param(_metno_frost, 4, id="metno_frost"),
         pytest.param(
             _dwd_road,

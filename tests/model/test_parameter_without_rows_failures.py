@@ -408,7 +408,7 @@ def test_dwd_parsers_let_go_a_file_that_would_not_parse(
     assert letting_go == [SkipCause.UNPARSEABLE]
 
 
-# the rest of the sites: SMHI's CSV, POI, Météo-France, SWSMOS, WSV
+# the rest of the sites: SMHI's CSV, POI, Météo-France, SWSMOS
 
 
 def test_smhi_values_say_nothing_of_a_file_that_would_not_parse(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -553,47 +553,6 @@ def test_swsmos_says_nothing_of_a_run_that_could_not_be_fetched_for_any_station(
     assert _told() == []
 
 
-@pytest.mark.parametrize(("unit", "let_go"), [(None, True), ("furlong", True), ("cm", False)])
-def test_wsv_values_say_nothing_of_a_series_with_no_unit_or_an_unhandled_one(
-    monkeypatch: pytest.MonkeyPatch, unit: str | None, *, let_go: bool
-) -> None:
-    """A series skipped because its unit is not known is let go; one in a handled unit is read."""
-    from types import SimpleNamespace  # noqa: PLC0415
-
-    from wetterdienst import Settings  # noqa: PLC0415
-    from wetterdienst.provider.wsv.pegel import api as wsv_api  # noqa: PLC0415
-    from wetterdienst.util.response_warnings import collecting  # noqa: PLC0415
-
-    parameter, resolution = next(
-        (p, r.name)
-        for r in wsv_api.WsvPegelRequest.metadata
-        for dataset in r
-        for p in dataset
-        if p.name_original == "W"
-    )
-    equidistance = next(e for e, name in wsv_api._EQUIDISTANCE_TO_RESOLUTION.items() if name == resolution)  # noqa: SLF001
-    meta = wsv_api.TimeseriesMeta(unit=unit, equidistance=equidistance)
-    body = b'[{"timestamp": "2020-01-01T00:00:00+01:00", "value": 1.0}]'
-
-    def download_file(**kwargs: str) -> File:
-        return File(url=kwargs["url"], content=BytesIO(body), status=200)
-
-    monkeypatch.setattr(wsv_api, "download_file", download_file)
-    values = SimpleNamespace(
-        _sr=SimpleNamespace(request=SimpleNamespace(settings=Settings(cache_disable=True)), start=None, end=None),
-        _timeseries_meta=lambda _settings: {("0001", "W"): meta},
-        _endpoint=wsv_api.WsvPegelValues._endpoint,  # noqa: SLF001
-    )
-    letting_go: list[SkipCause] = []
-
-    with collecting(lambda _whole_request, cause: letting_go.append(cause)):
-        df = wsv_api.WsvPegelValues._collect_station_parameter_or_dataset(values, "0001", parameter)  # noqa: SLF001
-
-    # a unit that is missing and one that is not handled are both a file the reader cannot use as it is
-    assert letting_go == ([SkipCause.UNPARSEABLE] if let_go else [])
-    assert df.is_empty() is let_go
-
-
 @pytest.mark.parametrize("resolution", ["daily", "monthly", "annual", "hourly"])
 def test_aemet_values_say_nothing_of_a_chunk_that_failed_at_any_resolution(
     monkeypatch: pytest.MonkeyPatch, resolution: str
@@ -603,42 +562,6 @@ def test_aemet_values_say_nothing_of_a_chunk_that_failed_at_any_resolution(
     begin_response()
     assert _values(resolution, years=1).is_empty()
     assert _told() == []
-
-
-def test_wsv_values_tell_of_a_series_that_pegelonline_says_does_not_exist(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pegelonline answers a series it has not with 404 "Timeseries does not exist.": its answer, not a file let go."""
-    from types import SimpleNamespace  # noqa: PLC0415
-
-    from wetterdienst import Settings  # noqa: PLC0415
-    from wetterdienst.provider.wsv.pegel import api as wsv_api  # noqa: PLC0415
-    from wetterdienst.util.response_warnings import collecting  # noqa: PLC0415
-
-    parameter, resolution = next(
-        (p, r.name)
-        for r in wsv_api.WsvPegelRequest.metadata
-        for dataset in r
-        for p in dataset
-        if p.name_original == "W"
-    )
-    equidistance = next(e for e, name in wsv_api._EQUIDISTANCE_TO_RESOLUTION.items() if name == resolution)  # noqa: SLF001
-    meta = wsv_api.TimeseriesMeta(unit="cm", equidistance=equidistance)
-
-    def download_file(**kwargs: str) -> File:
-        return File(url=kwargs["url"], content=FileNotFoundError(kwargs["url"]), status=404)
-
-    monkeypatch.setattr(wsv_api, "download_file", download_file)
-    values = SimpleNamespace(
-        _sr=SimpleNamespace(request=SimpleNamespace(settings=Settings(cache_disable=True)), start=None, end=None),
-        _timeseries_meta=lambda _settings: {("0001", "W"): meta},
-        _endpoint=wsv_api.WsvPegelValues._endpoint,  # noqa: SLF001
-    )
-    letting_go: list[SkipCause] = []
-
-    with collecting(lambda _whole_request, cause: letting_go.append(cause)):
-        df = wsv_api.WsvPegelValues._collect_station_parameter_or_dataset(values, "0001", parameter)  # noqa: SLF001
-
-    assert df.is_empty()
-    assert letting_go == []
 
 
 def test_a_request_without_a_window_for_a_dataset_that_needs_one_is_refused_and_not_told_of(

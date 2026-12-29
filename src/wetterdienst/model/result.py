@@ -163,7 +163,7 @@ class _ResultMetadata(_Metadata):
 
 
 # Extra keys are allowed so the schema admits the station columns a provider adds to the core ones,
-# such as `gauge_zero`; they differ per provider, so they are not declared one by one.
+# such as `climate_id`; they differ per provider, so they are not declared one by one.
 @with_config(ConfigDict(extra="allow"))
 class _StationColumns(TypedDict):
     """The columns every station row has."""
@@ -217,7 +217,7 @@ class _StationsDict(_StationsDictBody):
 
 
 # open to extra keys: a feature also carries the station columns its provider declares beyond these,
-# such as WSV's gauge_zero, and the served OpenAPI schema says so
+# such as ECCC's climate_id, and the served OpenAPI schema says so
 @with_config(ConfigDict(extra="allow"))
 class _OgcFeatureProperties(TypedDict):
     """Type definition for OGC feature properties."""
@@ -720,7 +720,7 @@ class StationsResult(_EqualByFields, ExportMixin):
         return compact_stations(self, block)
 
     def _ogc_extra_columns(self) -> list[str]:
-        """Name the station columns a provider declares beyond the core ones, such as WSV's gauge_zero.
+        """Name the station columns a provider declares beyond the core ones, such as ECCC's climate_id.
 
         An OGC feature carries them in its properties. A result built from a bare frame, with no
         request behind it, has none.

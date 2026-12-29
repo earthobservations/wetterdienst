@@ -104,7 +104,7 @@ caveats are on [How each check judges](../../data/plausibility/judging.md).
 - A check you do not name keeps its mode; `WD_TS_PLAUSIBILITY__RANGE=soft` sets one for a host.
   `plausibility="soft"` sets all, and a check named beside it wins.
 - `floor`, `limits` and `source` are checks too. `source` is the source's own verdict (GHCN-Daily `QFLAG`, Frost
-  `qualityCode` 7, an Environment Agency `Suspect`, DMI `validity:false`): such a value is flagged `suspect:source`,
+  `qualityCode` 7, a Météo-France `2`, DMI `validity:false`): such a value is flagged `suspect:source`,
   or nulled with `rejected:source` in `hard`. The suspect level of a source that has two (GHCNh `Suspect` and source
   382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`) stays flagged.
 - On a forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every check but `floor`

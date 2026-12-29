@@ -1260,7 +1260,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'Die Dokumentation der Bibliothek Wetterdienst beschreibt die vier Hydrologie-Netze so, wie die Bibliothek sie liefert: die Einheiten, die Pegelnullpunkte und ihre Bezugsniveaus, die Intervalle und die Sprünge in einigen Wasserstandsreihen.',
         citation: 'Wetterdienst documentation, the pages "Pegel" (wsv/pegel), "Hydrology" (ea/hydrology, imgw/hydrology) and "Hubeau" (eaufrance/hubeau).',
-        href: `${WETTERDIENST_DOCS}provider/wsv/pegel`,
+        href: `${WETTERDIENST_DOCS}overview#river-data`,
       },
     ],
   },

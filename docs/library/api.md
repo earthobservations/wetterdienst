@@ -127,24 +127,6 @@ render_plugin = "myst"
 no_index = true
 ```
 
-## EA
-
-### Hydrology
-
-```{autodoc2-object} wetterdienst.provider.ea.hydrology.api.EAHydrologyRequest
-render_plugin = "myst"
-no_index = true
-```
-
-## Eaufrance
-
-### Hubeau
-
-```{autodoc2-object} wetterdienst.provider.eaufrance.hubeau.api.HubeauRequest
-render_plugin = "myst"
-no_index = true
-```
-
 ## ECCC
 
 ### Observation
@@ -182,13 +164,6 @@ no_index = true
 ```
 
 ## IMGW
-
-### Hydrology
-
-```{autodoc2-object} wetterdienst.provider.imgw.hydrology.api.ImgwHydrologyRequest
-render_plugin = "myst"
-no_index = true
-```
 
 ### Meteorology
 
@@ -308,15 +283,6 @@ no_index = true
 ### Observation
 
 ```{autodoc2-object} wetterdienst.provider.smhi.observation.api.SmhiObservationRequest
-render_plugin = "myst"
-no_index = true
-```
-
-## WSV
-
-### Pegel
-
-```{autodoc2-object} wetterdienst.provider.wsv.pegel.api.WsvPegelRequest
 render_plugin = "myst"
 no_index = true
 ```

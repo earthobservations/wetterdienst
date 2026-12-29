@@ -1664,12 +1664,6 @@
       "text": "Die Quelle gibt nicht an, wo die Stationen dieser Daten liegen. Deshalb lässt sich keine in der Nähe eines Ortes finden.",
       "explorer": "Stelle „{mode}“ auf „{modeStation}“ und wähle die Stationen selbst aus."
     },
-    "position-unplaced": {
-      "text": "Die Quelle gibt für eine Station eine falsche Position an, deshalb findet eine Suche in der Nähe eines Ortes sie nicht. Über ihren Namen bekommst du ihre Daten trotzdem."
-    },
-    "step-without-resolution": {
-      "text": "Einige Stationen stehen nicht in der Liste, weil ihr Meldeintervall zu keiner der hier angebotenen Auflösungen passt."
-    },
     "parameter-without-rows": {
       "text": "Für diesen Zeitraum wurden bei den gelesenen Stationen keine Werte gefunden. Versuch einen längeren oder anderen Zeitraum. Bei Monats- und Jahreswerten muss der Zeitraum den ersten Tag des Monats oder Jahres enthalten.",
       "unwindowed": "Bei den gelesenen Stationen wurden keine Werte gefunden. Versuch eine andere Station oder einen anderen Parameter."
