@@ -2,10 +2,10 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Unpack what a provider sends compressed, with a ceiling on what comes out of it (GH-3340).
 
-A compressed body of a few kilobytes can unpack to gigabytes, and every file here is read whole into
-memory. Each function takes the ``limit`` of the bytes it may hand back, and raises a `DownloadError`
-naming the file when what it unpacks is more. The ``limit`` is set by the provider, at a few times the
-largest file it serves; `MAX_UNPACKED_BYTES` is for the one that has no figure of its own.
+A compressed body of a few kilobytes can unpack to gigabytes, and every file here but those of
+`gunzip_lines` is read whole into memory. Each function takes the ``limit`` of the bytes it may hand back,
+and raises a `DownloadError` naming the file when what it unpacks is more. The ``limit`` is set by the
+provider, at a few times the largest file it serves; `MAX_UNPACKED_BYTES` is for one with no figure of its own.
 """
 
 from __future__ import annotations
@@ -91,6 +91,48 @@ def gunzip(file: File, *, limit: int | None = None) -> bytes:
     """Unpack a gzip file, the errors of `gzip.GzipFile` as they are."""
     with gzip.GzipFile(fileobj=_body(file), mode="rb") as stream:
         return read_unpacked(stream, url=file.url, limit=limit)
+
+
+def gunzip_lines(file: File, *, limit: int | None = None, block: int = _CHUNK) -> Iterator[bytes]:
+    """Unpack a gzip file of CSV in blocks of whole lines, each beginning with its first line, the header.
+
+    For a file that unpacks to more than is to be held: no more than a block and what is read of the next is. The
+    errors are those of `gunzip`, and the ``limit`` is of the whole unpacked file. A block is not cut inside quotes (a
+    file with a quote that is not closed is therefore held whole, as `gunzip` holds it, for `read_csv` to refuse), and
+    a file of no line but its header, or of nothing at all, is given as it is.
+    """
+    limit = ceiling(limit)
+    header = b""
+    buffer = bytearray()
+    total = 0
+    given = False
+    # the lines already searched for a place to cut, and the quotes in them, so that none is counted twice
+    scanned = quotes = 0
+    with gzip.GzipFile(fileobj=_body(file), mode="rb") as stream:
+        while chunk := stream.read(_CHUNK):
+            total += len(chunk)
+            if total > limit:
+                raise too_large(file.url, limit)
+            buffer += chunk
+            if not header:
+                if not (end := buffer.find(b"\n") + 1):
+                    continue
+                header = bytes(buffer[:end])
+                del buffer[:end]
+            if len(buffer) < block:
+                continue
+            if not (cut := buffer.rfind(b"\n", scanned) + 1):
+                continue
+            quotes += buffer.count(b'"', scanned, cut)
+            scanned = cut
+            # an odd number of quotes: the last line end is inside a quoted field
+            if quotes % 2 == 0:
+                yield header + buffer[:cut]
+                given = True
+                del buffer[:cut]
+                scanned = quotes = 0
+    if buffer or not given:
+        yield header + bytes(buffer)
 
 
 def bunzip2(content: bytes, *, url: str, limit: int | None = None) -> bytes:
