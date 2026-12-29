@@ -86,7 +86,9 @@ function isImage(image: unknown): image is RecordedImage {
     if (!SVG_ELEMENTS.has(element!))
       return false
     for (const [, attribute, value] of attributes!.matchAll(/([^\s=]+)="([^"]*)"/g)) {
-      if (/^on|^style$|(?:^|:)(?:href|src)$/i.test(attribute!) || /url\((?!#)/i.test(value!))
+      // a browser reads a presentation attribute as CSS: `mask`, `filter` and `cursor` load what they name, a backslash
+      // spells `url` another way, and `image-set` needs no `url` at all
+      if (/^on|^(?:style|mask|filter|cursor)$|(?:^|:)(?:href|src)$/i.test(attribute!) || /\\|url\((?!#)|(?:image|image-set|src)\(/i.test(value!))
         return false
     }
   }
