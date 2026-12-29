@@ -11,7 +11,7 @@ const localePath = useAppLocalePath()
 const TITLES: Record<string, string> = {
   forecast: 'home.forecastTitle',
   explorer: 'home.explorerTitle',
-  stripes: 'home.stripesTitle',
+  stripes: 'nav.stripes',
   history: 'history.title',
   map: 'mapTool.title',
   radar: 'radar.title',

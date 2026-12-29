@@ -295,4 +295,11 @@ describe('index Page', () => {
     expect(wrapper.find('.home-tasks').classes()).toContain('max-sm:hidden')
     expect(wrapper.find('.home-phone-tools').classes()).toContain('sm:hidden')
   })
+
+  // one name everywhere: the tile of the climate stripes says what the navigation says
+  it('names the climate stripes on their tiles as the navigation does', async () => {
+    const wrapper = await mountHome()
+    for (const list of ['.home-tasks', '.home-phone-tools'])
+      expect(wrapper.find(`${list} a[href="/stripes"]`).text()).toContain('Climate stripes')
+  })
 })
