@@ -20,8 +20,8 @@ The request id, the host check, the cap on requests served at once, the request 
   request whose client has left or that is cancelled (an MCP client that gave up): its work is told to stop and ends
   with the station in hand, and the slot is back then and not before (GH-4936). A request that waits for the rows
   budget (below), to start or to read, is not counted while it waits, so that the small requests are
-  served meanwhile, but no more of them are left out than `waiters_allowed` (`ui.row_budget`: 12 at the default cap): one
-  more is refused the same way.
+  served meanwhile, but no more of them are left out than `waiters_allowed` (`ui.row_budget`: 12 at the default
+  cap): one more that wants to wait is refused the same way.
 - **The rows budget** (`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, 500,000 by default, 0 for none) is what the answers being built
   hold together, over every request (`ui.row_budget`): the middleware gives each request under `/api` a ticket for it,
   which the limit checks of `values`, `statistics`, `interpolate`, `summarize` and a `stations` listing reserve their
@@ -48,7 +48,8 @@ The request id, the host check, the cap on requests served at once, the request 
   which a timeout alone does not. A `values` or `statistics` request that holds its whole answer in one body does not
   wait for the 504 where it has read some stations: a margin before the timeout (`answer_margin`) the walk stops at
   the next station and the answer is what was read, with the `timeout-partial` warning (GH-4676); the 504 stays for a
-  request that has read no station by then, or that waits to read behind another that is due. Once the response has begun, the middleware leaves it alone: a streamed
+  request that has read no station by then, or that waits to read behind another that is due. Once the response has
+  begun, the middleware leaves it alone: a streamed
   answer holds the timeout between its chunks itself, and ends its work when it times out or its client has gone
   (`ui.streaming`).
 - **An answer that nobody takes** (`WD_RESTAPI_STALL_TIMEOUT`, 600 seconds by default, 0 for none) has its
