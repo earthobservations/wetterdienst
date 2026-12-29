@@ -146,7 +146,7 @@ df
 
 Retrieve information about all OPERA radar sites. The sites below, and the DWD ones after them, are from the
 [OPERA database](https://www.eumetnet.eu/wp-content/themes/aeron-child/observations-programme/current-activities/opera/database/OPERA_Database/index.html)
-of EUMETNET OPERA.
+of EUMETNET OPERA; the positions of Flechtdorf and Eisberg are Deutscher Wetterdienst's.
 
 ```{code-cell}
 ---

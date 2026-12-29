@@ -277,7 +277,8 @@ history), so every provider is covered, and for `dwd/alerts`, `dwd/storm_cells`,
 refused for being compressed while its name does not say so. Readers that no such read covers, or that do not end it
 with the failure, name the copy themselves: `smhi/observation`, `imgw/meteorology` codes, `geosphere`, `noaa/ghcn`
 hourly, `dwd/pollen`, `dwd/uvi`, `dwd/swsmos`, the KML runs of `dwd/mosmix` and `dwd/dmo` (opened through the
-filesystem, not `download_file`) and `dwd/radar` (an archive that does not unpack, an HDF5 file that does not open).
+filesystem, not `download_file`) and `dwd/radar` (an archive that does not unpack or a
+`.tar` without its end blocks, an HDF5 file that does not open).
 What `dwd/radar` hands to the caller's decoder is not read here: a copy of it is dropped only where it is empty or an
 HTML page. Any other broken radar file stays until it expires, five minutes (the RADOLAN archives, held for twelve
 hours, are unpacked here).

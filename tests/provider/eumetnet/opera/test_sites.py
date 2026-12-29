@@ -121,3 +121,20 @@ def test_radar_sites_listing_keeps_the_text_of_a_key_that_is_no_number(monkeypat
             "heightofstation": None,
         }
     ]
+
+
+def test_a_rebuilt_list_keeps_the_corrected_positions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refresh of OPERA's list writes the positions of `POSITION_CORRECTIONS` over it (GH-4911)."""
+    elements = [
+        {"location": "Flechtdorf", "odimcode": "defld", "latitude": "51.3119", "longitude": "8.8033"},
+        {"location": "Essen", "odimcode": "deess", "latitude": "51.4055", "longitude": "6.9669"},
+    ]
+    monkeypatch.setattr(
+        sites,
+        "download_file",
+        lambda **kwargs: File(url=kwargs["url"], content=io.BytesIO(json.dumps(elements).encode()), status=200),
+    )
+
+    rebuilt = OperaRadarSitesGenerator().get_opera_radar_sites()
+
+    assert [(site["latitude"], site["longitude"]) for site in rebuilt] == [(51.311197, 8.801998), (51.4055, 6.9669)]

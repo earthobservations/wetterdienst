@@ -21,7 +21,8 @@ The written station names of MOSMIX, DMO and POI (`wetterdienst/provider/dwd/sta
 
 The OPERA radar sites (`wetterdienst/provider/eumetnet/opera/sites.json.gz`) are from EUMETNET OPERA's database. EUMETNET
 OPERA gave permission in November 2026 to use the list and pass it on, credit "EUMETNET OPERA"; the source page states no
-licence and OPERA has not decided one. [Data use](data/provider/data-use.md) says more.
+licence and OPERA has not decided one. The positions of the DWD sites Flechtdorf and Eisberg are Deutscher
+Wetterdienst's instead of OPERA's. [Data use](data/provider/data-use.md) says more.
 
 ## Pictures of the app
 
