@@ -335,7 +335,7 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
       expect(entry.sources.length, topic).toBeGreaterThan(0)
       for (const source of entry.sources) {
         // another site's page over https, or a page of this project's documentation, which the app serves (GH-3419)
-        expect(source.href, topic).toMatch(/^(?:https:\/\/[a-z0-9.-]+\/|\/docs\/[a-z0-9_/-]+$)/)
+        expect(source.href, topic).toMatch(/^(?:https:\/\/[a-z0-9.-]+\/|\/docs\/[a-z0-9_/-]+(?:#[a-z0-9-]+)?$)/)
         expect(source.plain.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
         expect(source.citation.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
       }
@@ -346,9 +346,8 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
     const docs = join(APP, '..', 'docs')
     const own = Object.values(texts).flatMap(entry => entry.sources).filter(source => source.href.startsWith('/'))
     expect(own.length).toBeGreaterThan(0)
-    // the entry on water level cites the page of WSV, which now redirects, until the app's part of GH-5282 removes it
-    for (const { href } of own.filter(source => !source.href.startsWith('/docs/data/provider/wsv/'))) {
-      const page = href.replace(/^\/docs\//, '')
+    for (const { href } of own) {
+      const page = href.replace(/^\/docs\//, '').replace(/#.*$/, '')
       expect(existsSync(join(docs, `${page}.md`)) || existsSync(join(docs, page, 'index.md')), href).toBe(true)
     }
     expect(JSON.stringify(texts)).not.toContain('readthedocs')

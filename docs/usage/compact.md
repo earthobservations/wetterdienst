@@ -1055,13 +1055,13 @@ line, a number or a bool) come back as they went in.
 
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| `parameter=temperature_air_mean_2m&limit=3` (the case `glossary-temperature-air-mean-2m` of the benchmark) | 1,055 | 521 | -51 % |
-| `parameter=temperature_air_mean_2m&limit=1` (one entry: the header and the column line are the most) | 622 | 256 | -59 % |
-| `parameter=radiation` (12 entries) | 4,295 | 3,091 | -28 % |
-| `unit_type=pressure` (14) | 3,961 | 2,578 | -35 % |
-| `unit_type=speed` (22) | 5,002 | 2,968 | -41 % |
-| `parameter=temperature` (210) | 46,688 | 29,448 | -37 % |
-| no filter (638) | 147,726 | 96,351 | -35 % |
+| `parameter=temperature_air_mean_2m&limit=3` (the case `glossary-temperature-air-mean-2m` of the benchmark) | 1,066 | 523 | -51 % |
+| `parameter=temperature_air_mean_2m&limit=1` (one entry: the header and the column line are the most) | 633 | 258 | -59 % |
+| `parameter=radiation` (12 entries) | 4,306 | 3,093 | -28 % |
+| `unit_type=pressure` (14) | 3,972 | 2,580 | -35 % |
+| `unit_type=speed` (22) | 5,013 | 2,970 | -41 % |
+| `parameter=temperature` (210) | 46,699 | 29,450 | -37 % |
+| no filter (638) | 147,737 | 96,353 | -35 % |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs

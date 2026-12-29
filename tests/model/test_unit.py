@@ -735,10 +735,7 @@ def test_the_moved_parameters_have_the_unit_type_of_the_decision_of_gh_3702() ->
     for name in (*durations, "precipitation_duration", "leaf_wetness_duration"):
         assert types[name] == "duration", name
     assert {name for name, unit_type in types.items() if unit_type == "time"} == {"true_local_time_offset"}
-    lengths = {name for name in types if name == "distance_river_gauge_height"}
-    assert lengths == {"distance_river_gauge_height"}
-    for name in lengths:
-        assert types[name] == "length_medium", name
+    assert types["distance_river_gauge_height"] == "length_medium"
     assert types["water_film_thickness"] == "length_tiny"
     assert types["snow_depth_sum"] == "length_day"
     assert {name for name, unit_type in types.items() if unit_type == "length_short"} == {
