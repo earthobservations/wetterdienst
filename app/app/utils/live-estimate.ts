@@ -301,8 +301,11 @@ export function liveExplorerAddress(request: LiveRequest): string {
 
 // -------------------------------------------------------------------------------------------- the weights of an interpolation
 
-/** A point of UTM in metres: the backend's projection (`utm.from_latlon`), in the zone of `zone` for every station, as the backend places them */
-export function toUtm(latitude: number, longitude: number, zone: number): [number, number] {
+/**
+ * A point of UTM in metres: the backend's projection (`utm.from_latlon`), in the zone of `zone` for every station, as the backend places them.
+ * `south` is the hemisphere of that zone, the point's: a station across the equator from it is beside it, not 10,000 km away.
+ */
+export function toUtm(latitude: number, longitude: number, zone: number, south = latitude < 0): [number, number] {
   const k0 = 0.9996
   const e = 0.00669438
   const e2 = e * e
@@ -329,7 +332,7 @@ export function toUtm(latitude: number, longitude: number, zone: number): [numbe
     - (35 * e3 / 3072) * Math.sin(6 * phi))
   const easting = k0 * n * (a + a3 / 6 * (1 - t + c) + a5 / 120 * (5 - 18 * t + t * t + 72 * c - 58 * ep2)) + 500000
   let northing = k0 * (m + n * tan * (a2 / 2 + a4 / 24 * (5 - t + 9 * c + 4 * c * c) + a6 / 720 * (61 - 58 * t + t * t + 600 * c - 330 * ep2)))
-  if (latitude < 0)
+  if (south)
     northing += 10000000
   return [easting, northing]
 }
@@ -362,9 +365,10 @@ export interface Share {
  */
 export function weightsAt(point: { latitude: number, longitude: number }, stations: readonly { latitude: number, longitude: number }[]): number[] | null {
   const zone = utmZone(point.latitude, point.longitude)
-  const [px, py] = toUtm(point.latitude, point.longitude, zone)
+  const south = point.latitude < 0
+  const [px, py] = toUtm(point.latitude, point.longitude, zone, south)
   return naturalNeighbourWeights(stations.map((station): XY => {
-    const [x, y] = toUtm(station.latitude, station.longitude, zone)
+    const [x, y] = toUtm(station.latitude, station.longitude, zone, south)
     return [x - px, y - py]
   }))
 }

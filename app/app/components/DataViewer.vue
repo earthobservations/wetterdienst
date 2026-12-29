@@ -12,6 +12,7 @@ import type { DetailStation } from '~/utils/value-details'
 import type { StationProgress } from '~/utils/values-stream'
 import { h } from 'vue'
 import ExplorerChart from '~/components/ExplorerChart.vue'
+import ExplorerEstimateMap from '~/components/ExplorerEstimateMap.vue'
 import LimitNotice from '~/components/LimitNotice.vue'
 import QueryPanel from '~/components/QueryPanel.vue'
 import ResponseWarnings from '~/components/ResponseWarnings.vue'
@@ -1319,6 +1320,14 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
         </template>
       </p>
       <ResponseWarnings v-if="!valuesPending && answerWarnings.length" :id="warningsId" :warnings="answerWarnings" :request="sentRequest ?? undefined" class="my-2" />
+
+      <!-- the stations of an interpolation or a summary on a map (GH-5204), of the rows as fetched; kept while the next answer is on its way, so that it stays open -->
+      <ExplorerEstimateMap
+        v-if="rowsDerived && allValues.length > 0 && rowsRequest"
+        v-show="!valuesPending"
+        :mode="rowsMode === 'summary' ? 'summary' : 'interpolation'" :query="rowsRequest.query" :rows="allValues" :facts="valuesData?.metadata?.parameters ?? []" :made="valuesData?.metadata?.request" :updated="valuesData?.metadata?.data_updated_at"
+        class="mb-3"
+      />
 
       <!-- Content -->
       <UCard ref="card" data-tour="result" tabindex="-1" role="group" :aria-labelledby="dataTitleId" :aria-describedby="!valuesPending && answerWarnings.length ? warningsId : undefined" class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-ring)" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">
