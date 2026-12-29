@@ -743,6 +743,7 @@
   },
   "providers": {
     "title": "Fournisseurs",
+    "toolsTitle": "Ce que tu peux faire ici",
     "subtitle": "Qui publie les données, sous quelle licence, et ce que propose chaque fournisseur",
     "searchPlaceholder": "Rechercher un nom, un pays ou un code…",
     "allKinds": "Tous les types de données",
