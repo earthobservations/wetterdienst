@@ -357,7 +357,8 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
     envelope of a "datos" link that could not be fetched, every time. The link is pre-signed and may expire, and every
     request within the `ttl` would be handed the same one (12 hours for the station list) by the cached envelope. A
     body that is merely no good (a page that is no envelope, an envelope without a link, a "datos" body that is no JSON
-    array, with its envelope) is dropped once in the cooldown (GH-5248).
+    array, with its envelope) is dropped once in the cooldown (GH-5248), but a "datos" body in which AEMET reports a
+    failure (an `estado` other than 200) every time.
     """
     client_kwargs = _client_kwargs(settings)
     file = _download_with_rate_limit_retry(url, settings, ttl, client_kwargs=client_kwargs)
