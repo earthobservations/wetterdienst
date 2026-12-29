@@ -21,7 +21,9 @@ hold in all, however many requests there are: a request that would pass it waits
   provider that says what its reader holds (`TimeseriesRequest._peak_rows_of`), the request reserves up front only the
   rows it returns, or, where more, `BODY_SHARE` of what the read takes for the bodies of the downloads
   (`BODY_ROWS_AT_MOST` at most). The rest is held from the moment the reader has its files (`start_reading`) until the
-  station is read and shaped (`done_reading`). These second waits are served in their own order, and one is admitted
+  station is read and shaped (`done_reading`). A download gives it back too, so that nobody waits for a slow one: the
+  frames a reader keeps of the files before are not counted while the next arrives. These second waits are served in
+  their own order, and one is admitted
   whatever the room where no other request is reading: so it never waits for what waits for it. A request that reads
   waits for no rows, so every read ends. What is held may then pass the budget by the reading of one request. A provider
   that reads files whole (`_reads_whole_files`) reserves all of it up front, as before.
@@ -37,7 +39,8 @@ hold in all, however many requests there are: a request that would pass it waits
   that left: `util.cancellation`) and, at the latest, `WAIT_SHARE` of the timeout after the request began, with the
   answer of a busy server: a 503 `server-busy` with `Retry-After`, nothing started. The wait is part of the timeout,
   which it does not extend.
-- **A request that waits does not count against the cap**, so that small requests are served while large ones wait,
+- **A request that waits does not count against the cap**, to start or to read, so that small requests are served while
+  large ones wait,
   but no more wait than the cap lets work (`WD_RESTAPI_MAX_CONCURRENT`): one more is told the server is busy at once.
   Each of them holds a thread of the pool, so at most `waiters_allowed` of them wait: as many as work up to a
   cap of 16, fewer above it (12 at the default cap of 20, none from 32 up), so that 8 threads of the pool of 40 are
@@ -134,6 +137,9 @@ class RowBudget:
         #: the rows held by requests that read now, part of `_held`, and those that wait to read, in order
         self._reading = 0
         self._readers: deque[RowTicket] = deque()
+        #: the one request that reads past the line because its answer in part is due, and how many may wait at once
+        self._overdue: RowTicket | None = None
+        self._max_waiting = 0
 
     @property
     def held(self) -> int:
@@ -142,8 +148,12 @@ class RowBudget:
 
     @property
     def waiting(self) -> int:
-        """Give the requests that wait for rows now."""
-        return len(self._queue)
+        """Give the requests that wait for rows now, to start or to read, as many as may wait at most.
+
+        The cap of requests leaves them out: they do no work. Those that wait to read were let in already, so there can
+        be more of them than may wait, and the rest count against the cap, which keeps the threads within the pool.
+        """
+        return min(len(self._queue) + len(self._readers), self._max_waiting)
 
     def take(
         self,
@@ -164,6 +174,7 @@ class RowBudget:
         started = time.monotonic()
         waiter = _Waiter(ticket, rows)
         with self._condition:
+            self._max_waiting = max_waiting
             # a request whose work was told to stop is not given rows, whatever room there is: it holds its ticket until
             # its thread has ended (GH-4936), so the ticket is no longer closed by then
             if ticket.closed or (cancellation is not None and cancellation.is_set()):
@@ -217,7 +228,8 @@ class RowBudget:
 
         The ticket waits in the order it came and is admitted whatever the room where no other one reads, so there is
         always one that goes on. There is no 503: the request has downloaded its files already, and its timeout and a
-        client that left end the wait (`WorkAbandoned`).
+        client that left end the wait (`WorkAbandoned`). A request whose answer in part is due (GH-4676) goes on too,
+        one of them at a time, to reach the next station, where its walk ends with what it has.
         """
         started = time.monotonic()
         with self._condition:
@@ -231,7 +243,10 @@ class RowBudget:
                     if ticket.reading:
                         return time.monotonic() - started
                     fits = self._held + ticket.planned <= ticket.total
-                    if self._readers[0] is ticket and (fits or not self._reading):
+                    due = self._overdue is None and cancellation_module.answer_is_due() is not None
+                    if due or (self._readers[0] is ticket and (fits or not self._reading)):
+                        if due:
+                            self._overdue = ticket
                         self._held += ticket.planned
                         self._reading += ticket.planned
                         ticket.reading = ticket.planned
@@ -245,6 +260,8 @@ class RowBudget:
     def done_reading(self, ticket: RowTicket) -> None:
         """Give back what the ticket holds for reading, which wakes the requests that wait."""
         with self._condition:
+            if self._overdue is ticket:
+                self._overdue = None
             if not ticket.reading:
                 return
             self._held -= ticket.reading
@@ -256,6 +273,8 @@ class RowBudget:
         """Release what the ticket holds and take it out of the queue, which wakes the requests that wait."""
         with self._condition:
             ticket.closed = True
+            if self._overdue is ticket:
+                self._overdue = None
             self._queue = deque(waiter for waiter in self._queue if waiter.ticket is not ticket)
             self._held -= ticket.held + ticket.reading
             self._reading -= ticket.reading

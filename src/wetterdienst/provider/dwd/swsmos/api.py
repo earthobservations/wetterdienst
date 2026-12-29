@@ -323,6 +323,8 @@ class DwdSwsmosValues(TimeseriesValues):
             cause: SkipCause | None = None
             for url, ttl in candidates:
                 content = self._run_content(url, ttl, settings)
+                if content is not None:
+                    start_reading()
                 df = _read_run(content, url) if content is not None else None
                 if content is not None and df is None and not settings.cache_disable:
                     # a body that cannot be read is held under its URL for as long as a good one
@@ -341,6 +343,8 @@ class DwdSwsmosValues(TimeseriesValues):
                     # copy is held (`cache_disable`).
                     self._drop_run(url, ttl, settings)
                     content = self._run_content(url, ttl, settings)
+                    if content is not None:
+                        start_reading()
                     df = _read_run(content, url, asked_again=True) if content is not None else None
                 if df is not None:
                     frame = df
@@ -399,7 +403,6 @@ class DwdSwsmosValues(TimeseriesValues):
             return pl.DataFrame()
 
         settings = cast("Settings", self._sr.request.settings)
-        start_reading()
         df = self._run_frame(settings)
         if df.is_empty() or "ID" not in df.columns:
             return pl.DataFrame()

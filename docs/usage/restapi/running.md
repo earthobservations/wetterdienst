@@ -124,8 +124,8 @@ with `Retry-After`.
   pause before a retry (about a second), and the building of the answer once the last station is read.
 - The default leaves the rest of the 40 threads of the pool to uncounted routes. Put a rate limit in front: a cap is no
   protection against a client that sends requests faster than they are answered.
-- A request that waits for the row budget is not counted while it waits, but no more wait than the cap lets work, and
-  the
+- A request that waits for the row budget, to start or to read, is not counted while it waits, but no more are left out
+  than the cap lets work, and the
   pool keeps 8 threads for the others (12 wait at the default cap, none from 32 up): one more is a 503 at once. When the
   rows come free those that waited work beside the others, so for a moment 32 at the default.
 
@@ -204,8 +204,10 @@ A request holds this only while it reads: from the moment the files of a station
 and shaped, and not while the next file arrives or a client takes its answer. Until then it holds the rows it returns or,
 where more, a fifth of the count for the downloaded files (100,000 at most). So a slow download keeps nobody else out.
 Where the count does not fit at that moment, the request waits, in the order it came; one is let read however little room
-there is, so none waits for ever, and what is held can then pass the budget by the reading of one request. This wait ends
-with the timeout of the request (a 504) or with a client that left, never with a 503. DWD observation is not counted so:
+there is, so none waits for ever, and what is held can then pass the budget by the reading of one request. While the next
+file of a station arrives, what was read of the files before is not counted. This wait ends with the timeout of the
+request (a 504) or with a client that left, never with a 503; a `values` or `statistics` request whose answer in part is
+due (the `timeout-partial` warning) reads on instead, one such request at a time, and answers with what it has. DWD observation is not counted so:
 it reserves what it reads before it downloads anything.
 
 | Network | Counted rows, for one station |

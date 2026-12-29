@@ -79,7 +79,7 @@ from wetterdienst.util.response_warnings import (
     records_warnings,
     warn_response,
 )
-from wetterdienst.util.row_claim import done_reading
+from wetterdienst.util.row_claim import done_reading, start_reading
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
@@ -1530,6 +1530,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 # DataFrame of width 0"), and it contributes no rows
                 data.append(self._shape(df, station_id, dataset, keep_source_text=judged))
             df = pl.concat(data) if data else pl.DataFrame(schema=LONG_SCHEMA)
+        if not df.is_empty():
+            # held again where a download since the last parse gave it back, of a file that is not there say: what was
+            # read of the station is concatenated and judged now (`util.row_claim`)
+            start_reading()
         if df.is_empty():
             # the empty frame of `LONG_SCHEMA`, as `shape_provider_frame` makes it of any provider frame without rows
             return df.drop(SOURCE_TEXT, strict=False)

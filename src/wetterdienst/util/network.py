@@ -4125,7 +4125,8 @@ def download_file(
     # the answer of the request this is for may be gone (`util.cancellation`): a file is not begun for it. Asked here,
     # before anything is opened, locked or written, and never inside the download, so a file that is begun is finished
     check_cancelled()
-    # no file that was parsed is kept from others while this one arrives, which may take long (`util.row_claim`)
+    # no request waits for the rows of this one while a file arrives, which may take long: what a reader keeps of the
+    # files before is not counted meanwhile (`util.row_claim`)
     done_reading()
     filesystem = NetworkFilesystemManager.get(
         cache_dir=cache_dir,

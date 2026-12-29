@@ -30,7 +30,7 @@ from wetterdienst.ui.problems import ProblemError, ProblemKind
 from wetterdienst.ui.row_budget import RowBudget, RowTicket, hold_rows, ticketed
 from wetterdienst.ui.streaming import stream_response
 from wetterdienst.util import network
-from wetterdienst.util.cancellation import Cancellation, WorkAbandoned
+from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable, partial_answers
 from wetterdienst.util.cancellation import check as check_cancellation
 from wetterdienst.util.row_claim import claiming
 
@@ -1293,8 +1293,7 @@ def test_the_walk_gives_back_what_a_station_took_to_read_before_it_hands_on_its_
     at_each_result = []
 
     with claiming(recorded):
-        for _ in stations.values().query():
-            at_each_result.append(recorded.calls[-1])
+        at_each_result.extend(recorded.calls[-1] for _ in stations.values().query())
 
     assert at_each_result == ["done", "done"]
     assert recorded.calls[-1] == "done"
@@ -1316,3 +1315,47 @@ def test_a_download_gives_back_what_was_read_before(monkeypatch: pytest.MonkeyPa
     with claiming(recorded):
         network.download_files([], cache_dir=tmp_path, ttl=network.CacheExpiry.NO_CACHE)
     assert recorded.calls == ["done"]
+
+
+def test_a_request_that_waits_to_read_is_left_out_of_the_cap_as_far_as_requests_may_wait() -> None:
+    """Those let in already can be more than may wait: the rest count, which keeps the threads within the pool."""
+    budget = RowBudget()
+    tickets = [_staged(budget, read=_TOTAL, max_concurrent=1) for _ in range(3)]
+    tickets[0].start_reading()
+
+    threads = [_in_thread(ticket.start_reading)[0] for ticket in tickets[1:]]
+    _until(lambda: len(budget._readers) == 2, "readers in line")  # noqa: SLF001
+
+    assert budget.waiting == row_budget.waiters_allowed(1) == 1
+    for ticket in tickets:
+        ticket.release()
+    for thread in threads:
+        thread.join(_HANG)
+
+
+def test_a_request_whose_answer_in_part_is_due_reads_on_one_at_a_time() -> None:
+    """It reaches its next station, where the walk ends with what it has, instead of waiting into a 504."""
+    budget = RowBudget()
+    cancellations = [Cancellation(), Cancellation()]
+    first = _staged(budget, read=_TOTAL)
+    due = [_staged(budget, read=_TOTAL, cancellation=cancellation) for cancellation in cancellations]
+    first.start_reading()
+
+    def read(index: int) -> None:
+        cancellations[index].answer_within(0)
+        with cancellable(cancellations[index]), partial_answers():
+            due[index].start_reading()
+
+    one, _ = _in_thread(lambda: read(0))
+    one.join(_HANG)
+    held = budget.held
+    other, _ = _in_thread(lambda: read(1))
+    _until(lambda: len(budget._readers) == 1, "reader in line")  # noqa: SLF001
+
+    assert (due[0].reading, due[1].reading, budget.held) == (due[0].planned, 0, held)
+    due[0].done_reading()
+    other.join(_HANG)
+    assert due[1].reading == due[1].planned
+    for ticket in (first, *due):
+        ticket.release()
+    assert budget.held == 0
