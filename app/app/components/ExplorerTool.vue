@@ -15,7 +15,7 @@ import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
-import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange } from '~/utils/row-window'
+import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange, listRecords } from '~/utils/row-window'
 import { MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { requestUnitTargets } from '~/utils/unit-targets'
@@ -623,7 +623,7 @@ function startDateRange() {
       range.endDate = ends.reduce((a, b) => a > b ? a : b)
     }
   }
-  const { resolution, parameters } = parameterSelectionState.value.selection
+  const { provider, network, resolution, parameters } = parameterSelectionState.value.selection
   if (state.mode !== 'station' || !resolution || !parameters.length) {
     // the window a station selection started is not the range any more
     defaultWindow.value = null
@@ -644,7 +644,7 @@ function startDateRange() {
   }
   const chosen = defaultRange({
     resolution,
-    records: stations,
+    records: listRecords(stations, provider, network),
     parameterCount: parameters.length,
     tidy: dataSettings.value.shape !== 'wide',
     maxRows: serverLimits.value.max_rows,
