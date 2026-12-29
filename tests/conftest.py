@@ -15,6 +15,7 @@ import socket
 import ssl
 import sys
 import threading
+import time
 import traceback
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
@@ -781,6 +782,52 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     if frames.writing():
         pytest.fail("writing the frame snapshot needs the `sql` extra (DuckDB): this test records frames for it")
     pytest.skip("needs duckdb (the `sql` extra)")
+
+
+#: the tests that have started and not finished, which a session that is stopped names
+_RUNNING: dict[str, None] = {}
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Stop the session at `WD_TEST_DEADLINE`, so that it says what has failed before the job is cancelled (GH-5285).
+
+    A job that runs into its limit is cancelled and prints no summary. The deadline is a time of day, in seconds
+    since 1970, so that one deadline holds for both runs of `poe test`; the workflow sets it a few minutes before
+    the job's limit. The session is interrupted as by Ctrl-C, which pytest answers with the failures so far.
+    Under xdist only the controlling process does this: it is the one that writes the summary.
+    """
+    deadline = os.environ.get("WD_TEST_DEADLINE")
+    if not deadline or hasattr(session.config, "workerinput"):
+        return
+    main = threading.main_thread().ident
+
+    def stop() -> None:
+        running = "".join(f"\n  {name}" for name in list(_RUNNING)) or " none"
+        stream = _REAL_STDERR or sys.__stderr__
+        stream.write(
+            "\n\nThe time for this run is up (WD_TEST_DEADLINE): the session is stopped before the job's limit, "
+            f"and tests are left that did not run. Running now:{running}\n\n"
+        )
+        stream.flush()
+        if hasattr(signal, "pthread_kill"):
+            signal.pthread_kill(main, signal.SIGINT)
+        else:  # Windows, where this wakes a `sleep` of the main thread as Ctrl-C does
+            signal.raise_signal(signal.SIGINT)
+
+    timer = threading.Timer(max(float(deadline) - time.time(), 0), stop)
+    timer.daemon = True
+    timer.start()
+    session.config.add_cleanup(timer.cancel)
+
+
+def pytest_runtest_logstart(nodeid: str) -> None:
+    """Note a test as running."""
+    _RUNNING[nodeid] = None
+
+
+def pytest_runtest_logfinish(nodeid: str) -> None:
+    """Note it as done."""
+    _RUNNING.pop(nodeid, None)
 
 
 class HungTestError(Exception):

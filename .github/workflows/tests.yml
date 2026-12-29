@@ -46,6 +46,8 @@ on:
       - 'CHANGELOG.md'
       # tests/test_changelog.py holds the script that puts the entry files together; the files themselves have changelog.yml
       - 'scripts/changelog.py'
+      # tests/test_check_dwd_speed.py holds the check a remote job starts with
+      - 'scripts/check_dwd_speed.py'
       - 'CITATION.cff'
       # tests/ui/test_mcp_benchmark_cases.py and test_mcp_benchmark_scripts.py hold the manual MCP benchmark (its
       # runbook, cases, prompt and scripts) to the code and to itself; it is run by hand, so nothing else would
@@ -82,6 +84,8 @@ on:
       - 'CHANGELOG.md'
       # tests/test_changelog.py holds the script that puts the entry files together; the files themselves have changelog.yml
       - 'scripts/changelog.py'
+      # tests/test_check_dwd_speed.py holds the check a remote job starts with
+      - 'scripts/check_dwd_speed.py'
       - 'CITATION.cff'
       # tests/ui/test_mcp_benchmark_cases.py and test_mcp_benchmark_scripts.py hold the manual MCP benchmark (its
       # runbook, cases, prompt and scripts) to the code and to itself; it is run by hand, so nothing else would
@@ -159,6 +163,8 @@ jobs:
     env:
       OS: ${{ matrix.os }}
       PYTHON: ${{ matrix.python-version }}
+      # the same number as `timeout-minutes` above
+      JOB_MINUTES: ${{ startsWith(matrix.os, 'macos-') && 120 || 90 }}
 
     defaults:
       run:
@@ -167,6 +173,9 @@ jobs:
     # no `name`: where the job is skipped (a push to main) the matrix is not expanded, and a name made of it is shown as its
     # text; without one GitHub writes `remote (ubuntu-latest, 3.15)` for a leg and `remote` for the skipped job
     steps:
+      - name: Note when the job began
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Acquire sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,6 +184,13 @@ jobs:
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: ${{ env.PYTHON }}
+
+      # before anything is installed: a runner that DWD serves at a hundredth of the usual speed ends here, with the
+      # reason in the summary, instead of at the job's limit (GH-5285). The tests of the other providers do not run
+      # either: a rerun gets another runner
+      - name: Check the download speed from DWD
+        timeout-minutes: 3
+        run: uv run --no-project python scripts/check_dwd_speed.py
 
       # h5py has no 3.15 wheel yet and is built from source, which needs the HDF5 headers
       - name: Install HDF5 headers (Ubuntu, Python 3.15 only)
@@ -233,7 +249,9 @@ jobs:
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__KNMI_EDR: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && secrets.WD_AUTH__KNMI_EDR || '' }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
+        # pytest stops five minutes before the job's limit (`timeout-minutes` above) and says what has failed (GH-5285)
         run: |
+          export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))
           uv run poe test
 
   # Resolve every *direct* dependency to the lowest version its specifier allows and run the
@@ -251,12 +269,17 @@ jobs:
 
     env:
       UV_RESOLUTION: lowest-direct
+      # the same number as `timeout-minutes` above
+      JOB_MINUTES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 90 }}
 
     defaults:
       run:
         shell: bash
 
     steps:
+      - name: Note when the job began
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Acquire sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -266,6 +289,12 @@ jobs:
         with:
           # oldest supported Python, where the oldest dependency releases are still available
           python-version: "3.11"
+
+      # as in the matrix above, and only where this job runs the remote tests
+      - name: Check the download speed from DWD
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        timeout-minutes: 3
+        run: uv run --no-project python scripts/check_dwd_speed.py
 
       - name: Install project
         run: uv sync
@@ -296,6 +325,7 @@ jobs:
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
         run: |
+          export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))
           uv run poe test
 
   # `-m "not remote"` is documented as the offline selection and the suite refuses non-local names
