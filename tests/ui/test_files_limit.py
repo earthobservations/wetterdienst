@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -13,6 +15,7 @@ import polars as pl
 import pytest
 from starlette.testclient import TestClient
 
+from wetterdienst.api import Wetterdienst
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
 from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.ui.limits import _days_that_fit
@@ -137,3 +140,49 @@ def test_a_station_beside_the_point_is_interpolated_alone() -> None:
     response = TestClient(app).get("/api/interpolate", params=params)
 
     assert response.status_code == 200, response.text
+
+
+def _count(case: dict, monkeypatch: pytest.MonkeyPatch) -> int:
+    """Count the files of a case as `check_files` does, over a station list of its records."""
+    # keys that two providers ask for before they list their stations: nothing is sent anywhere
+    monkeypatch.setenv("WD_AUTH__AEMET", "stub")
+    monkeypatch.setenv("WD_AUTH__METOFFICE", "stub")
+    request_class = Wetterdienst.resolve(case["provider"], case["network"])
+    dataset = request_class.metadata[case["resolution"]][0]
+    names = case["parameters"] or [dataset.parameters[0].name]
+    ids = [str(100000 + number) for number in range(len(case["stations"]))]
+
+    def day(text: str | None) -> dt.datetime | None:
+        return dt.datetime.fromisoformat(text).replace(tzinfo=dt.UTC) if text else None
+
+    rows = [
+        {
+            "station_id": station_id,
+            "resolution": case["resolution"],
+            "dataset": dataset.name,
+            "name": "Stub",
+            "state": None,
+            "start_timestamp": day(record["start"]),
+            "end_timestamp": day(record["end"]),
+            "latitude": 60.0,
+            "longitude": 25.0,
+            "elevation": 1.0,
+        }
+        for station_id, record in zip(ids, case["stations"], strict=True)
+    ]
+    schema = {"start_timestamp": pl.Datetime("us", "UTC"), "end_timestamp": pl.Datetime("us", "UTC")}
+    monkeypatch.setattr(request_class, "_all", lambda _: pl.LazyFrame(rows, schema_overrides=schema))
+    parameters = [(case["resolution"], dataset.name, name) for name in names]
+    dates = {"start": case["startDate"], "end": case["endDate"]} if case["startDate"] else {}
+    stations = request_class(parameters=parameters, **dates).filter_by_station_id(ids)
+    return stations.values()._count_files(ids, stations.start, stations.end)  # noqa: SLF001
+
+
+#: the cases the app counts too (`app/app/utils/file-window.ts`), with the server's counts as its test reads them
+COUNTED = json.loads((Path(__file__).parents[2] / "app" / "tests" / "fixtures" / "file-counts.json").read_text())
+
+
+@pytest.mark.parametrize("case", COUNTED, ids=[case["name"] for case in COUNTED])
+def test_the_app_counts_the_files_as_the_server_does(case: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app sizes its own date ranges by these counts, so they are the server's for stations of any records."""
+    assert _count(case, monkeypatch) == case["files"]

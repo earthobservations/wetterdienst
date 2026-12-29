@@ -688,7 +688,7 @@ function startDateRange() {
     if (starts.length) {
       const startDate = starts.reduce((a, b) => a < b ? a : b)
       const endDate = records.map(record => record.end ?? today).reduce((a, b) => a > b ? a : b)
-      const input = { provider, network, resolution, records, stationCount: records.length, parameterCount: parameters.length, maxFiles: serverLimits.value.max_files, startDate, endDate }
+      const input = { provider, network, resolution, records, stationCount: records.length, parameterCount: parameters.length, parameters, maxFiles: serverLimits.value.max_files, startDate, endDate }
       if (!recordsWithinFiles(input)) {
         // with dates, every station is read over them: the range is sized as the server counts that
         const within = startWithinFiles(input)
@@ -718,6 +718,7 @@ function keepWithinFiles() {
     // an interpolation reads four stations at least, a summary one
     stationCount: mode === 'station' ? selection.stations.length : 4,
     parameterCount: parameters.length,
+    parameters,
     maxFiles: serverLimits.value.max_files,
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,

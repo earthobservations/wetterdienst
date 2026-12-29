@@ -1617,6 +1617,8 @@
     "limitFilesFits": "Cabe un periodo de hasta {days} días.",
     "limitStationsTitle": "Demasiadas estaciones para una sola solicitud",
     "limitStationsBody": "Has seleccionado más estaciones de las que este servidor lee en una solicitud: {requested} seleccionadas, {maximum} permitidas.",
+    "limitNarrowFiles": "Para verlos aquí, reduce la selección: elige un rango de fechas más corto o menos estaciones. Has seleccionado {stations}.",
+    "limitNarrowFilesPoint": "Para verlos aquí, elige un rango de fechas más corto.",
     "limitNarrow": "Para verlos aquí, reduce la selección: elige un rango de fechas más corto, menos parámetros o menos estaciones. Has seleccionado {stations} y {parameters}.",
     "limitNarrowPoint": "Para verlos aquí, reduce la selección: elige un rango de fechas más corto o menos parámetros. Has seleccionado {parameters}.",
     "limitNarrowStations": "Quita estaciones de la selección y consulta el resto en otro paso. Has seleccionado {stations}.",

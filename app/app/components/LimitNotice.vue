@@ -13,6 +13,8 @@ const props = defineProps<{
   point?: boolean
   stationCount: number
   parameterCount: number
+  /** whether fewer parameters are fewer files, for a refusal of `files` */
+  filesByParameter?: boolean
   /** the newest window that fits, where there is one */
   window: FittingWindow | null
   /** the page knows the span of the selection and not even its shortest window fits; false where it cannot tell */
@@ -58,6 +60,9 @@ const body = computed(() => {
 
 // what can be done, with the counts of the selection where the page has them
 const narrow = computed(() => {
+  // most providers hold all parameters in one file: fewer of them would be refused the same (GH-5316)
+  if (isFiles.value && !props.filesByParameter)
+    return props.point ? t('dataViewer.limitNarrowFilesPoint') : t('dataViewer.limitNarrowFiles', { stations: stationsText.value })
   if (isStations.value)
     return t('dataViewer.limitNarrowStations', { stations: stationsText.value })
   if (props.point)

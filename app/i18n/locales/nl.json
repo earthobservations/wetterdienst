@@ -1617,6 +1617,8 @@
     "limitFilesFits": "Een periode van hoogstens {days} dagen past.",
     "limitStationsTitle": "Te veel stations voor één verzoek",
     "limitStationsBody": "Je hebt meer stations geselecteerd dan deze server in één verzoek leest: {requested} geselecteerd, {maximum} toegestaan.",
+    "limitNarrowFiles": "Om het hier te zien, maak je de selectie kleiner: kies een korter datumbereik of minder stations. Je hebt {stations} geselecteerd.",
+    "limitNarrowFilesPoint": "Om het hier te zien, kies je een korter datumbereik.",
     "limitNarrow": "Om het hier te zien, maak je de selectie kleiner: kies een korter datumbereik, minder parameters of minder stations. Je hebt {stations} en {parameters} geselecteerd.",
     "limitNarrowPoint": "Om het hier te zien, maak je de selectie kleiner: kies een korter datumbereik of minder parameters. Je hebt {parameters} geselecteerd.",
     "limitNarrowStations": "Haal stations uit de selectie en bekijk de rest in een volgende stap. Je hebt {stations} geselecteerd.",

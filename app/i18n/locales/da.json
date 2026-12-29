@@ -1617,6 +1617,8 @@
     "limitFilesFits": "En periode på op til {days} dage passer.",
     "limitStationsTitle": "For mange stationer til én forespørgsel",
     "limitStationsBody": "Du har valgt flere stationer, end denne server læser i én forespørgsel: {requested} valgt, {maximum} tilladt.",
+    "limitNarrowFiles": "For at se dem her skal du indsnævre valget: Vælg et kortere datointerval eller færre stationer. Du har valgt {stations}.",
+    "limitNarrowFilesPoint": "For at se dem her skal du vælge et kortere datointerval.",
     "limitNarrow": "For at se dem her skal du indsnævre valget: Vælg et kortere datointerval, færre parametre eller færre stationer. Du har valgt {stations} og {parameters}.",
     "limitNarrowPoint": "For at se dem her skal du indsnævre valget: Vælg et kortere datointerval eller færre parametre. Du har valgt {parameters}.",
     "limitNarrowStations": "Fjern stationer fra valget, og se resten i et ekstra trin. Du har valgt {stations}.",

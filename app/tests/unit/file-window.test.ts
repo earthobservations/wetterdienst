@@ -1,6 +1,7 @@
 import type { FilesInput } from '../../app/utils/file-window'
 import { describe, expect, it } from 'vitest'
-import { recordsWithinFiles, startWithinFiles } from '../../app/utils/file-window'
+import { filesByParameter, filesOfRecords, filesOfWindow, recordsWithinFiles, startWithinFiles } from '../../app/utils/file-window'
+import counts from '../fixtures/file-counts.json'
 
 const fmi: FilesInput = { provider: 'fmi', network: 'observation', resolution: 'hourly', records: [], stationCount: 1, parameterCount: 1, maxFiles: 1000, startDate: '1959-01-01', endDate: '2020-01-01' }
 
@@ -38,5 +39,25 @@ describe('startWithinFiles', () => {
     ['a provider that is not read file by file', { ...fmi, provider: 'dwd' }],
   ])('leaves %s', (_, input) => {
     expect(startWithinFiles(input)).toBe(input.startDate)
+  })
+})
+
+// the server's own counts (`TimeseriesValues._count_files`), which `tests/ui/test_files_limit.py` holds these cases to
+describe('the files of a request, as the server counts them', () => {
+  it.each(counts)('$name', (counted) => {
+    const input: FilesInput = {
+      ...counted,
+      records: counted.stations,
+      stationCount: counted.stations.length,
+      parameterCount: counted.parameters.length,
+      maxFiles: 1000,
+      startDate: counted.startDate ?? '',
+      endDate: counted.endDate ?? '',
+    }
+    expect(counted.startDate ? filesOfWindow(input) : filesOfRecords(input)).toBe(counted.files)
+  })
+
+  it('names the providers whose parameters have files of their own', () => {
+    expect(['chmi', 'geosphere', 'fmi', 'eccc'].filter(filesByParameter)).toEqual(['chmi', 'geosphere'])
   })
 })

@@ -1617,6 +1617,8 @@
     "limitFilesFits": "Eng Period vu bis zu {days} Deeg passt.",
     "limitStationsTitle": "Ze vill Statioune fir eng Ufro",
     "limitStationsBody": "Du hues méi Statioune gewielt, wéi dëse Server an enger Ufro liest: {requested} gewielt, {maximum} erlaabt.",
+    "limitNarrowFiles": "Fir d'Daten hei ze gesinn, schränk d'Auswiel an: Wiel e méi kuerzen Datumberäich oder manner Statiounen. Du hues {stations} gewielt.",
+    "limitNarrowFilesPoint": "Fir d'Daten hei ze gesinn, wiel e méi kuerzen Datumberäich.",
     "limitNarrow": "Fir d'Daten hei ze gesinn, schränk d'Auswiel an: Wiel e méi kuerzen Datumberäich, manner Parameter oder manner Statiounen. Du hues {stations} an {parameters} gewielt.",
     "limitNarrowPoint": "Fir d'Daten hei ze gesinn, schränk d'Auswiel an: Wiel e méi kuerzen Datumberäich oder manner Parameter. Du hues {parameters} gewielt.",
     "limitNarrowStations": "Huel Statiounen aus der Auswiel eraus a kuck de Rescht an engem weidere Schrëtt. Du hues {stations} gewielt.",

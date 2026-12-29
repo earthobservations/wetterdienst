@@ -1617,6 +1617,8 @@
     "limitFilesFits": "Mieści się okres o długości w dniach najwyżej: {days}.",
     "limitStationsTitle": "Za dużo stacji na jedno zapytanie",
     "limitStationsBody": "Wybrano więcej stacji, niż ten serwer odczytuje w jednym zapytaniu: wybrane {requested}, dozwolone {maximum}.",
+    "limitNarrowFiles": "Aby zobaczyć dane tutaj, zawęź wybór: wybierz krótszy zakres dat lub mniej stacji. Aktualny wybór: {stations}.",
+    "limitNarrowFilesPoint": "Aby zobaczyć dane tutaj, wybierz krótszy zakres dat.",
     "limitNarrow": "Aby zobaczyć dane tutaj, zawęź wybór: wybierz krótszy zakres dat, mniej parametrów lub mniej stacji. Aktualny wybór: {stations} i {parameters}.",
     "limitNarrowPoint": "Aby zobaczyć dane tutaj, zawęź wybór: wybierz krótszy zakres dat lub mniej parametrów. Aktualny wybór: {parameters}.",
     "limitNarrowStations": "Usuń stacje z wyboru i obejrzyj resztę w kolejnym kroku. Aktualny wybór: {stations}.",

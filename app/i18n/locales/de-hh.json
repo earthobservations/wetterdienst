@@ -1617,6 +1617,8 @@
     "limitFilesFits": "En Tietruum bet to {days} Daag passt.",
     "limitStationsTitle": "Tovöl Stationen för een Afraag",
     "limitStationsBody": "Du hest mehr Stationen utwählt, as disse Server in een Afraag liest: {requested} utwählt, {maximum} verlöövt.",
+    "limitNarrowFiles": "Üm de Daten hier to sehn, maak de Utwahl lütter: Wähl en körtern Tietruum oder weniger Stationen. Du hest {stations} utwählt.",
+    "limitNarrowFilesPoint": "Üm de Daten hier to sehn, wähl en körtern Tietruum.",
     "limitNarrow": "Üm de Daten hier to sehn, maak de Utwahl lütter: Wähl en körtern Tietruum, weniger Parameter oder weniger Stationen. Du hest {stations} un {parameters} utwählt.",
     "limitNarrowPoint": "Üm de Daten hier to sehn, maak de Utwahl lütter: Wähl en körtern Tietruum oder weniger Parameter. Du hest {parameters} utwählt.",
     "limitNarrowStations": "Nimm Stationen ut de Utwahl rut un kiek di den Rest in en annern Schritt an. Du hest {stations} utwählt.",

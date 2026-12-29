@@ -1,0 +1,424 @@
+[
+  {
+    "name": "fmi hourly, one station going on and one closed",
+    "provider": "fmi",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_2m"
+    ],
+    "stations": [
+      {
+        "start": "2010-01-01",
+        "end": "2026-12-01"
+      },
+      {
+        "start": "1995-01-01",
+        "end": "2005-12-31"
+      }
+    ],
+    "startDate": "2000-01-01",
+    "endDate": "2026-12-28",
+    "files": 2818
+  },
+  {
+    "name": "fmi hourly, two starts",
+    "provider": "fmi",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_2m"
+    ],
+    "stations": [
+      {
+        "start": "2012-01-01",
+        "end": "2026-12-01"
+      },
+      {
+        "start": "2024-01-01",
+        "end": "2026-12-01"
+      }
+    ],
+    "startDate": "2012-01-01",
+    "endDate": "2026-12-28",
+    "files": 1461
+  },
+  {
+    "name": "fmi hourly, one without a record",
+    "provider": "fmi",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_2m"
+    ],
+    "stations": [
+      {
+        "start": null,
+        "end": null
+      },
+      {
+        "start": "2015-06-01",
+        "end": null
+      }
+    ],
+    "startDate": "1780-01-01",
+    "endDate": "2020-01-01",
+    "files": 12263
+  },
+  {
+    "name": "fmi hourly, one week and a day",
+    "provider": "fmi",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_2m"
+    ],
+    "stations": [
+      {
+        "start": "2010-01-01",
+        "end": null
+      }
+    ],
+    "startDate": "2020-01-01",
+    "endDate": "2020-01-08",
+    "files": 2
+  },
+  {
+    "name": "fmi daily, three starts",
+    "provider": "fmi",
+    "network": "observation",
+    "resolution": "daily",
+    "parameters": [
+      "temperature_air_mean_2m"
+    ],
+    "stations": [
+      {
+        "start": "1900-01-01",
+        "end": null
+      },
+      {
+        "start": "1960-05-01",
+        "end": "1980-01-01"
+      },
+      {
+        "start": "2020-01-01",
+        "end": null
+      }
+    ],
+    "startDate": "1900-01-01",
+    "endDate": "2020-12-31",
+    "files": 206
+  },
+  {
+    "name": "eccc daily, one going on and 14 closed",
+    "provider": "eccc",
+    "network": "observation",
+    "resolution": "daily",
+    "parameters": [
+      "cooling_degree_day"
+    ],
+    "stations": [
+      {
+        "start": "1900-01-01",
+        "end": "2026-12-01"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      }
+    ],
+    "startDate": "1900-01-01",
+    "endDate": "2026-12-28",
+    "files": 1345
+  },
+  {
+    "name": "eccc hourly, with and without a record",
+    "provider": "eccc",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_2m"
+    ],
+    "stations": [
+      {
+        "start": "2000-03-01",
+        "end": "2010-01-01"
+      },
+      {
+        "start": null,
+        "end": null
+      }
+    ],
+    "startDate": "1800-01-01",
+    "endDate": "2020-06-30",
+    "files": 212
+  },
+  {
+    "name": "lhmt hourly, no record",
+    "provider": "lhmt",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_2m"
+    ],
+    "stations": [
+      {
+        "start": null,
+        "end": null
+      },
+      {
+        "start": null,
+        "end": null
+      }
+    ],
+    "startDate": "2000-01-01",
+    "endDate": "2016-03-05",
+    "files": 1590
+  },
+  {
+    "name": "aemet daily, two starts",
+    "provider": "aemet",
+    "network": "observation",
+    "resolution": "daily",
+    "parameters": [
+      "temperature_air_mean_2m"
+    ],
+    "stations": [
+      {
+        "start": "1950-01-01",
+        "end": null
+      },
+      {
+        "start": "2015-01-01",
+        "end": null
+      }
+    ],
+    "startDate": "1900-01-01",
+    "endDate": "2020-12-31",
+    "files": 199
+  },
+  {
+    "name": "chmi hourly, pressure ends with 2024",
+    "provider": "chmi",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_dew_point_2m",
+      "pressure_air_site"
+    ],
+    "stations": [
+      {
+        "start": "1960-01-01",
+        "end": null
+      },
+      {
+        "start": "2021-07-01",
+        "end": "2022-01-01"
+      }
+    ],
+    "startDate": "2015-01-01",
+    "endDate": "2026-12-28",
+    "files": 384
+  },
+  {
+    "name": "chmi 10 minutes",
+    "provider": "chmi",
+    "network": "observation",
+    "resolution": "10_minutes",
+    "parameters": [
+      "temperature_air_2m",
+      "humidity_relative"
+    ],
+    "stations": [
+      {
+        "start": "1990-01-01",
+        "end": null
+      }
+    ],
+    "startDate": "2020-02-15",
+    "endDate": "2022-03-01",
+    "files": 52
+  },
+  {
+    "name": "metoffice daily with dates",
+    "provider": "metoffice",
+    "network": "observation",
+    "resolution": "daily",
+    "parameters": [
+      "precipitation_amount"
+    ],
+    "stations": [
+      {
+        "start": "1900-01-01",
+        "end": "2026-12-01"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": null,
+        "end": null
+      }
+    ],
+    "startDate": "1800-01-01",
+    "endDate": "2020-12-31",
+    "files": 383
+  },
+  {
+    "name": "metoffice hourly, one going on and closed ones",
+    "provider": "metoffice",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "precipitation_amount"
+    ],
+    "stations": [
+      {
+        "start": "1980-01-01",
+        "end": null
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      }
+    ],
+    "startDate": "1970-12-30",
+    "endDate": "2020-12-31",
+    "files": 204
+  },
+  {
+    "name": "dmi hourly, closed stations",
+    "provider": "dmi",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_mean_2m"
+    ],
+    "stations": [
+      {
+        "start": "1980-01-01",
+        "end": null
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": null,
+        "end": null
+      }
+    ],
+    "startDate": "1970-12-30",
+    "endDate": "2020-12-31",
+    "files": 153
+  },
+  {
+    "name": "nrcs hourly, closed stations",
+    "provider": "nrcs",
+    "network": "snotel",
+    "resolution": "hourly",
+    "parameters": [
+      "snow_depth"
+    ],
+    "stations": [
+      {
+        "start": "1980-01-01",
+        "end": null
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      }
+    ],
+    "startDate": "1970-12-30",
+    "endDate": "2020-12-31",
+    "files": 100
+  },
+  {
+    "name": "metoffice daily without dates",
+    "provider": "metoffice",
+    "network": "observation",
+    "resolution": "daily",
+    "parameters": [
+      "precipitation_amount"
+    ],
+    "stations": [
+      {
+        "start": "1900-01-01",
+        "end": "2026-12-01"
+      },
+      {
+        "start": "1950-01-01",
+        "end": "1970-12-31"
+      },
+      {
+        "start": "2000-06-01",
+        "end": "2001-02-01"
+      }
+    ],
+    "startDate": null,
+    "endDate": null,
+    "files": 150
+  }
+]

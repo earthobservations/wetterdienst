@@ -23,7 +23,7 @@ import { stackSvgs } from '~/utils/explorer-image'
 import { LARGE_THRESHOLD, pointCount, trendOf } from '~/utils/explorer-model'
 import { EXPLORER_ENDPOINTS, explorerEndpoint, explorerQuery } from '~/utils/explorer-request'
 import { tableUnits, unitLookup } from '~/utils/explorer-units'
-import { recordsWithinFiles, startWithinFiles } from '~/utils/file-window'
+import { filesByParameter, recordsWithinFiles, startWithinFiles } from '~/utils/file-window'
 import { formatDate } from '~/utils/format'
 import { limitRefusal } from '~/utils/limit-refusal'
 import { processingNote } from '~/utils/processing-note'
@@ -313,6 +313,7 @@ const limitNotice = computed(() => {
       records,
       stationCount: stationMode ? context.stationCount : 4,
       parameterCount: context.parameterCount,
+      parameters: String(request.query.parameters).split(',').map(parameter => parameter.split('/')[2] ?? ''),
       maxFiles: serverLimits.value.max_files,
       startDate,
       endDate: range?.endDate ?? new Date().toISOString().slice(0, 10),
@@ -358,6 +359,7 @@ const limitNotice = computed(() => {
   return {
     refusal,
     point: !stationMode,
+    filesByParameter: filesByParameter(String(request.query.provider)),
     stationCount: context.stationCount,
     parameterCount: context.parameterCount,
     window: window && withinFiles(window) ? window : null,
