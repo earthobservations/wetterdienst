@@ -96,8 +96,8 @@ def _read(
         (ChmiObservationRequest, [("daily", "data")], 1925, 200_000, 300_000),
         (DwdDerivedRequest, [("hourly", "radiation_global")], 1980, 390_000, 410_000),
         (DwdSwsmosRequest, [("hourly", "data")], 2010, 240_000, 240_000),
-        (MeteoFranceObservationRequest, [("hourly", "core")], 1990, 1_200_000, 1_200_000),
-        (MeteoFranceObservationRequest, [("daily", "core")], 1990, 1_000_000, 1_000_000),
+        (MeteoFranceObservationRequest, [("hourly", "core")], 1990, 400_000, 400_000),
+        (MeteoFranceObservationRequest, [("daily", "core")], 1990, 300_000, 300_000),
         (MeteoFranceSynopRequest, [("subdaily", "data")], 2000, 250_000, 250_000),
     ],
 )
@@ -229,7 +229,7 @@ def test_meteofrance_counts_a_window_later_this_year() -> None:
     now = dt.datetime.now(_UTC)
     later = min(now + dt.timedelta(days=1), dt.datetime(now.year, 12, 31, 23, tzinfo=_UTC))
     request = MeteoFranceObservationRequest(parameters=[("hourly", "core")], start=later, end=later)
-    assert estimate_largest_station_rows_read(_stations_of(request, start=_day(1990), end=now)) == 1_200_000
+    assert estimate_largest_station_rows_read(_stations_of(request, start=_day(1990), end=now)) == 400_000
 
 
 def test_imgw_counts_nothing_before_its_archives() -> None:
