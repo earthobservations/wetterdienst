@@ -304,7 +304,7 @@ function firstSections(text: string, n: number): string {
   return out.join('\n')
 }
 
-/** The text of a file from the marker the app starts at (`<!-- docs-app-start -->`), else from the options of the directive: `:start-after:`, `:start-line:` (counted from 0, as MyST does), `:relative-docs:` */
+/** The text of a file from the marker the app starts at (`<!-- docs-app-start -->`), else from the options of the directive: `:start-after:`, `:end-before:`, `:start-line:` (counted from 0, as MyST does), `:relative-docs:` */
 function included(text: string, block: Block): string {
   const appStart = text.indexOf(APP_START)
   if (appStart >= 0) {
@@ -318,6 +318,9 @@ function included(text: string, block: Block): string {
         text = text.slice(at + after.length)
     }
   }
+  const before = option(block, 'end-before')
+  if (before && text.includes(before))
+    text = text.slice(0, text.indexOf(before))
   const startLine = option(block, 'start-line')
   if (startLine)
     text = text.split('\n').slice(Number(startLine)).join('\n')

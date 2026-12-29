@@ -22,6 +22,7 @@
     "test": "vitest",
     "test:ci": "vitest run",
     "test:watch": "vitest --watch",
+    "docs:pictures": "CI=1 playwright test -c playwright.pictures.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",

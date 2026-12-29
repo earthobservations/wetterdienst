@@ -289,6 +289,14 @@ describe('convertMyst', () => {
     expect(convertMyst('```{include} ../LICENSE.md\n:start-line: 2\n```\n', { ...base, file: 'license.md', include }).body).toBe('text\n')
   })
 
+  it('includes a part of a file, between `:start-after:` and `:end-before:`', () => {
+    const include = () => 'lead\n\n## Example\n\nexample\n\n## Questions\n\nquestions\n'
+    const part = (options: string) => convertMyst(`\`\`\`{include} ../a.md\n${options}\`\`\`\n`, { ...base, file: 'index.md', include }).body.trim()
+    expect(part(':end-before: ## Example\n')).toBe('lead')
+    expect(part(':start-after: ## Example\n:end-before: ## Questions\n')).toBe('example')
+    expect(part(':start-after: ## Questions\n')).toBe('questions')
+  })
+
   it('reads the links of an included file from the folder `docs/` with `:relative-docs:`', () => {
     const include = () => 'see [a](docs/usage/restapi.md) and <a href="docs/usage/restapi.md">b</a>\n'
     const result = convertMyst('```{include} ../README.md\n:relative-docs: docs/\n```\n', { ...base, file: 'index.md', include, anchorsOf: file => file === 'usage/restapi.md' ? [] : undefined })

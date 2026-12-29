@@ -2537,3 +2537,32 @@ html[data-docs] body:has(.docs-home) {
   font-weight: 600;
   color: var(--ui-primary);
 }
+
+/* The tool pages of the documentation (GH-5032): the button that opens the tool, and its pictures, of which the page's colour mode shows one */
+.docs-open-tool {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--ui-primary);
+  color: var(--ui-bg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.docs-shot img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--ui-border);
+  border-radius: 0.5rem;
+}
+
+.docs-shot-dark,
+.dark .docs-shot-light {
+  display: none;
+}
+
+.dark .docs-shot-dark {
+  display: block;
+}
