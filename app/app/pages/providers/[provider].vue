@@ -175,7 +175,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
           </h2>
           <ul class="flex flex-wrap gap-2">
             <li v-for="tool in tools" :key="tool.to">
-              <NuxtLink :to="localePath(tool.to)" class="provider-tool">
+              <!-- no prefetch: the row is on the first screen, and would fetch the code of every tool it names with the page -->
+              <NuxtLink :to="localePath(tool.to)" no-prefetch class="provider-tool">
                 <ToolTile :tile="tool.tile" :icon="tool.icon" size="1.75rem" />
                 <span>{{ tool.label }}<template v-if="tool.network"> · <code>{{ tool.network }}</code></template></span>
               </NuxtLink>
