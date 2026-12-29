@@ -8,23 +8,27 @@ A page under ``docs/data/provider/`` asks for a part with a directive; ``docs/_g
 ========================  =====================================  ====================================================
 directive                 argument                               what it writes
 ========================  =====================================  ====================================================
-``{provider-facts}``      ``provider/network``                   country, kind of data, API key, licence, credit line,
-                                                                 request name, resolutions
+``{provider-facts}``      ``provider/network``                   a two-column table: country, kind of data, API key,
+                                                                 licence, credit line, request name, resolutions
 ``{provider-matrix}``     ``provider/network``                   the datasets and the resolutions each is offered in
 ``{provider-resolution}`` ``provider/network/resolution``        request name, what the resolution says of itself and
-                                                                 the table of its datasets
+                                                                 the table of its datasets, each with its description
 ``{provider-dataset}``    ``provider/network/resolution/name``   request name, source's name, description and the
                                                                  table of parameters
 ========================  =====================================  ====================================================
 
 The body of a directive is what the code does not hold, written once, by hand: of ``{provider-facts}`` how to get an API
-key; of ``{provider-dataset}`` the bounds of parameters, one ``parameter: bounds`` per line. The tests read the pages
+key; of ``{provider-dataset}`` what a reader needs beyond the description of a parameter (the values it can take), one
+``parameter: sentence`` per line, which is written after the description. A part of a description that several parameters
+of a dataset share is written once, as a note under the table. The tests read the pages
 with the parts written into them (``expand``), so they hold the pages to the metadata as they did the hand-written ones.
 """
 
 from __future__ import annotations
 
 import re
+from collections import Counter
+from os.path import commonprefix
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -43,6 +47,14 @@ AUTH_FIELDS = {
     "metno/frost": "metno_frost",
     "metoffice/observation": "ceda",
 }
+
+#: the kinds of data in the words of a reader
+KINDS = {"observation": "Measurements", "forecast": "Forecasts"}
+
+#: a part of a description, after its first colon, this long and shared by two parameters is written once, under the table
+SHARED_LENGTH = 60
+
+NOTE_MARKS = "¹²³⁴⁵⁶⁷⁸⁹"
 
 DIRECTIVE = re.compile(
     r"^```\{(provider-(?:facts|matrix|resolution|dataset))\} ([a-z0-9_/]+)\n(.*?)^```$", re.MULTILINE | re.DOTALL
@@ -97,14 +109,15 @@ def facts(argument: str, body: str) -> str:
     )
     rows = [
         ("Country", where),
-        ("Data", metadata.kind),
+        ("Data", KINDS.get(metadata.kind, metadata.kind.capitalize())),
         ("API key", key),
         ("Licence", licence),
         ("Credit line", metadata.attribution or "none stated"),
         ("In a request", f'`provider="{provider}"`, `network="{network}"`'),
         ("Resolutions", resolutions),
     ]
-    return "\n".join(f"- **{label}:** {value}" for label, value in rows) + "\n"
+    table = ["| key fact | value |", "| --- | --- |", *(f"| {label} | {value} |" for label, value in rows)]
+    return "\n".join(["<!-- facts -->", "", *table, "", "<!-- /facts -->"]) + "\n"
 
 
 def _link(provider: str, network: str, resolution: str, dataset: str) -> str:
@@ -147,30 +160,51 @@ def resolution(argument: str, body: str) -> str:  # noqa: ARG001
     out = [f"{count}. Ask for one as `{model.name}/<dataset>`."]
     if model.description:
         out.append(model.description)
-    table = ["| dataset to ask for | parameters |", "| --- | --- |"]
-    table += [f"| [`{model.name}/{d.name}`](#{d.name}) | {len(d.parameters)} |" for d in datasets]
+    table = ["| dataset to ask for | what is in it |", "| --- | --- |"]
+    table += [f"| [`{model.name}/{d.name}`](#{d.name}) | {_cell(d.description or '')} |" for d in datasets]
     out.append("\n".join(table))
     if model.name_original != model.name:
         out.append(f"The source calls this resolution `{model.name_original}`.")
     return "\n\n".join(out) + "\n"
 
 
-def _bounds(body: str, dataset: DatasetModel, argument: str) -> dict[str, str]:
-    """Read the hand-written bounds of the body, one ``parameter: bounds`` per line."""
-    bounds = {}
+def _notes(body: str, dataset: DatasetModel, argument: str) -> dict[str, str]:
+    """Read the hand-written sentences of the body, one ``parameter: sentence`` per line."""
+    notes = {}
     for line in body.splitlines():
         if not line.strip():
             continue
         name, _, value = line.partition(":")
-        if name.strip() in bounds:
-            msg = f"{{provider-dataset}} {argument}: bounds of {name.strip()!r} are given twice"
+        if name.strip() in notes:
+            msg = f"{{provider-dataset}} {argument}: {name.strip()!r} is given twice"
             raise RuntimeError(msg)
-        bounds[name.strip()] = value.strip()
-    unknown = sorted(set(bounds) - {p.name for p in dataset.parameters})
+        notes[name.strip()] = value.strip()
+    unknown = sorted(set(notes) - {p.name for p in dataset.parameters})
     if unknown:
-        msg = f"{{provider-dataset}} {argument}: bounds of parameters the dataset does not have: {unknown}"
+        msg = f"{{provider-dataset}} {argument}: parameters the dataset does not have: {unknown}"
         raise RuntimeError(msg)
-    return bounds
+    return notes
+
+
+def _shared(descriptions: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """Take what several descriptions say after their first colon out of them, to say it once.
+
+    A description that says the same with something put in the middle (the formula of the mean temperature) keeps what
+    was put in. Give the descriptions and the notes, each marked in the descriptions it belongs to.
+    """
+    tails = {name: text.partition(": ")[2] for name, text in descriptions.items()}
+    counts = Counter(tail for tail in tails.values() if len(tail) >= SHARED_LENGTH)
+    notes = [tail for tail, count in counts.items() if count > 1]
+    out = dict(descriptions)
+    for mark, note in zip(NOTE_MARKS, notes, strict=False):
+        for name, tail in tails.items():
+            start = len(commonprefix([note, tail]))
+            end = len(commonprefix([note[start:][::-1], tail[start:][::-1]]))
+            if start + end != len(note):
+                continue
+            own = tail[start : len(tail) - end].strip(" ;,()")
+            out[name] = descriptions[name].partition(": ")[0] + (f" ({own})" if own else "") + f".{mark}"
+    return out, [f"{mark} {note[0].upper()}{note[1:]}" for mark, note in zip(NOTE_MARKS, notes, strict=False)]
 
 
 def dataset(argument: str, body: str) -> str:
@@ -187,21 +221,22 @@ def dataset(argument: str, body: str) -> str:
     ]
     if model.description:
         out.append(model.description)
-    bounds = _bounds(body, model, argument)
+    notes = _notes(body, model, argument)
+    descriptions, shared = _shared({p.name: p.description or "" for p in model.parameters})
     converter = UnitConverter()
-    header = ["name", "description", "unit", "original name"] + (["constraints"] if bounds else [])
-    table = [f"| {' | '.join(header)} |", f"| {' | '.join('---' for _ in header)} |"]
+    table = ["| name | description | unit | original name |", "| --- | --- | --- | --- |"]
     for parameter in model.parameters:
+        unit = converter.get_unit(parameter.unit, parameter.unit_type).symbol
         row = [
             f"{{term}}`{parameter.name}`",
-            _cell(parameter.description or "-"),
-            converter.get_unit(parameter.unit, parameter.unit_type).symbol,
+            _cell(" ".join(filter(None, [descriptions[parameter.name], notes.get(parameter.name)]))),
+            # a quantity without a unit leaves the cell empty
+            "" if unit == "-" else unit,
             _cell(parameter.name_original),
         ]
-        if bounds:
-            row.append(bounds.get(parameter.name, "-"))
         table.append(f"| {' | '.join(row)} |")
     out.append("\n".join(["<!-- parameter-table -->", "", *table, "", "<!-- /parameter-table -->"]))
+    out.extend(_cell(note) for note in shared)
     return "\n\n".join(out) + "\n"
 
 

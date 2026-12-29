@@ -1,5 +1,7 @@
 # Observation
 
+Measurements of Germany's weather stations, from the Climate Data Center of the German Weather Service (DWD).
+
 ```{provider-facts} dwd/observation
 ```
 
@@ -74,7 +76,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 - **Stations** differ in what they measure, and how far back: list them for the parameter you want.
 - **Checks:** values that cannot be right are removed or marked ([this network](#plausibility-checks)).
 
-## Overview
+## Datasets
 
 Which dataset is offered in which resolution:
 
@@ -83,6 +85,8 @@ Which dataset is offered in which resolution:
 
 <details>
 <summary>About the DWD file server, the resolutions and the periods</summary>
+
+#### Overview
 
 The big treasure of the DWD is buried under a clutter of a 
 [file server](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/).
@@ -128,12 +132,16 @@ parameters can be queried.
 
 </details>
 
-## WMO numbers of the stations
+## Station numbers
 
-`wmo_id` is read from DWD's Stationslexikon; most stations have none.
+`wmo_id` is read from DWD's Stationslexikon, and most stations have none. `wigos_id` is read from WMO's register OSCAR/Surface, for the stations it lists. A few stations have data files at DWD but no line in a station list, and cannot be requested.
 
 <details>
-<summary>Where it comes from and how often it is read</summary>
+<summary>WMO numbers, WIGOS ids and unlisted stations: sources, counts and failures</summary>
+
+#### WMO numbers of the stations
+
+`wmo_id` is read from DWD's Stationslexikon; most stations have none.
 
 The station descriptions on the file server carry no WMO number, so `wmo_id` is read from DWD's
 [Stationslexikon](https://www.dwd.de/DE/leistungen/klimadatendeutschland/statliste/statlex_html.html), an HTML
@@ -161,14 +169,9 @@ an addition: when the page cannot be read or is no longer the table, or no conne
 host other than the `opendata.dwd.de` the stations are listed from), the stations come back with `wmo_id` null and the
 warning `wmo-ids-unavailable`. A rate limit of the provider (a 429) is still raised, and not remembered.
 
-</details>
-
-## WIGOS ids of the stations
+#### WIGOS ids of the stations
 
 `wigos_id` is read from WMO's register OSCAR/Surface, for the stations whose number it lists.
-
-<details>
-<summary>How stations are matched and what happens when the register cannot be read</summary>
 
 DWD publishes no WIGOS station identifier with its stations. WMO's register
 [OSCAR/Surface](https://oscar.wmo.int/surface/) lists `0-276-<issue number>-<Stations_ID>` for stations of DWD:
@@ -200,14 +203,9 @@ not kept in the cache) or a status that fails, the stations come back with `wigo
 `dwd/derived` (the datasets with DWD station ids), `fmi/observation` and `dmi/observation` read their `wigos_id` the
 same way, with their own issuers.
 
-</details>
-
-## Stations that the station list does not carry
+#### Stations that the station list does not carry
 
 A few stations have data files at DWD but no line in a station description; they cannot be requested.
-
-<details>
-<summary>Which stations, and how station dates are put together</summary>
 
 The name and the position of a station come from the station description of its dataset and period
 (e.g. `KL_Tageswerte_Beschreibung_Stationen.txt`), and the stations that you can request are those that the
@@ -252,14 +250,14 @@ not be complete. The `dwd/derived` soil stations are on [its page](../derived/in
 
 ## Parameter details
 
-What single parameters mean beyond their table.
-
-### Precipitation (5 minutes)
-
-Not every column is in every period.
+What single parameters and columns mean beyond their table, and how values are checked.
 
 <details>
-<summary>The columns of the 5-minute precipitation</summary>
+<summary>Codes and columns of single parameters</summary>
+
+#### Precipitation (5 minutes)
+
+Not every column is in every period.
 
 The precipitation dataset contains the following parameters:
 - rs_05
@@ -269,14 +267,9 @@ The precipitation dataset contains the following parameters:
 
 of which only `rs_05` and `rs_ind_05` are available in the `recent` and `now` period.
 
-</details>
-
-### Cloud types
+#### Cloud types
 
 The codes of the cloud type fields.
-
-<details>
-<summary>Cloud type codes</summary>
 
 | Cloud type      | Code   |
 |-----------------|--------|
@@ -294,14 +287,9 @@ The codes of the cloud type fields.
 DWD's descriptions of the dataset name no cloud type codes and only `-999` as a missing value. The files write `-1` in the
 type fields as well, and wetterdienst returns it as null; see below.
 
-</details>
-
-### Obscured sky
+#### Obscured sky
 
 `-1` in the hourly cloud fields means the sky could not be seen; it is returned as null.
-
-<details>
-<summary>What DWD's files hold and why</summary>
 
 The hourly cloud cover fields — `cloud_cover_total` (`v_n`) and `cloud_cover_layer1` to
 `cloud_cover_layer4` (`v_sN_ns`) — carry `-1` where the sky could not be seen at all, which is
@@ -325,14 +313,9 @@ It is not a type of cloud and DWD documents no such code: in the hours of statio
 2,641 have an obscured first layer beside it. Before this was read as null, these docs called it
 "Automated", which no DWD description says.
 
-</details>
-
-### Measurement method indicators
+#### Measurement method indicators
 
 For total cloud cover and visibility, whether a person or an instrument took the value is returned as `1` or `2`.
-
-<details>
-<summary>The parameters and the values</summary>
 
 Two DWD parameters say *how* a value was obtained rather than what was measured, and DWD writes
 them as letters in files that are otherwise numeric: `P` for a human person, `I` for an instrument.
@@ -355,14 +338,9 @@ is deliberately left unused so that "not measured" stays distinguishable from ei
 Before this decoding both parameters were declared but silently dropped, so a request for them
 returned nothing at all.
 
-</details>
-
-### Columns that are not parameters
+#### Columns that are not parameters
 
 Some columns of the files are no measurements and cannot be requested.
-
-<details>
-<summary>Which columns, and why</summary>
 
 Some columns in the files are not measurements and are not declared as parameters, so they never
 appear in a result and cannot be requested:
@@ -381,14 +359,9 @@ appear in a result and cannot be requested:
 cannot be declared and dropped at the same time -- which is how several came to be advertised while
 never returning a value.
 
-</details>
-
-### Solar timestamps and true local time
+#### Solar timestamps and true local time
 
 Hourly solar timestamps are UTC, rounded to the nearest hour; `true_local_time_offset` says how far true local solar time runs ahead of them.
-
-<details>
-<summary>How far the two are apart, with a request</summary>
 
 **hourly solar** does not stamp its records on the hour. Each one is stamped with the UTC instant
 of a whole hour of *true local solar time*, so the minutes move with the season -- 0 to 20 and 49
@@ -421,12 +394,12 @@ request = DwdObservationRequest(
 
 </details>
 
-### Quality
+<details>
+<summary>Quality flags and plausibility checks</summary>
+
+#### Quality
 
 DWD gives each row one or more quality levels.
-
-<details>
-<summary>What DWD says of quality, and how to read its field descriptions</summary>
 
 The DWD designates its data points with specific quality levels expressed as "quality bytes".
 
@@ -453,16 +426,11 @@ fields = DwdObservationRequest.describe_fields(
 
 or have a look at the example program [dwd_obs_climate_summary_describe_fields.py](https://github.com/earthobservations/wetterdienst/blob/main/examples/provider/dwd/observation/dwd_obs_climate_summary_describe_fields.py).
 
-</details>
-
-### Details
+#### Details
 
 #### Validation and uncertainty estimate
 
 Data are provided as observed, without homogenisation.
-
-<details>
-<summary>How DWD checks the data</summary>
 
 Considerations of quality assurance are explained in Kaspar et al., 2013.
 
@@ -480,14 +448,9 @@ to investigate the records of the station history which are provided together wi
 the data. Note that in the 1990s many stations had the transition from manual to
 automated stations, entailing possible changes in certain statistical properties.
 
-</details>
-
 #### Additional information
 
 Where periods overlap, the historical value is taken before the recent and the now one.
-
-<details>
-<summary>What that means for missing values</summary>
 
 When data from both directories "historical" and "recent" are used together,
 the difference in the quality control procedure should be considered.
@@ -500,9 +463,7 @@ recent over now. That holds even where the preferred file has a missing-value ma
 another has a value: 18 readings of 50 million were such in a measurement of 2026-10 (577 station-datasets,
 mostly `hourly/solar` before 2024). The value of the other period is not filled in.
 
-</details>
-
-### Examples
+#### Examples
 
 DWD's quality levels differ by resolution.
 
@@ -513,9 +474,6 @@ quality designations related to ``daily``/``hourly`` and
 #### Daily and hourly quality
 
 The levels of daily and hourly data:
-
-<details>
-<summary>What `QN_` means</summary>
 
 The quality levels "Qualitätsniveau" (QN) given here
 apply for the respective following columns. The values
@@ -546,14 +504,9 @@ Quality level (column header: ``QN_``):
     10- ROUTINE control finished, respective corrections finished
 ```
 
-</details>
-
 #### 10 minutes quality
 
 The levels of 10-minute data:
-
-<details>
-<summary>What `QN` means</summary>
 
 The quality level "Qualitätsniveau" (QN) given here
 applies for the following columns. QN describes
@@ -577,14 +530,9 @@ Quality level (column header: ``QN``):
     3- ROUTINE automatic control and correction with QUALIMET
 ```
 
-</details>
-
-## Plausibility checks
+#### Plausibility checks
 
 Five [checks](../../../plausibility.md) judge values of this network: `range` and `elevation` (hard by default), `stuck`, `step` and `relations` (soft by default).
-
-<details>
-<summary>What each of them judges here</summary>
 
 Five [checks](../../../plausibility.md) judge values of this network. `range` (hard by default): the one table of
 bounds of every provider, such as a wind speed below 0 or above 115 m/s, and a station pressure outside 300 to 1100 hPa or
@@ -634,7 +582,7 @@ page](../../../plausibility.md#where-each-check-runs).
 10_minutes.md
 hourly.md
 subdaily.md
-daily.md
+daily <daily.md>
 monthly.md
 annual.md
 ```

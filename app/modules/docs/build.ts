@@ -35,14 +35,18 @@ export const NAVIGATION_FILE = 'docs-navigation.json'
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst'
 
 /**
- * The `metadata` headings of a data page whose tables are generated now (`{provider-dataset}`, GH-5029): the page's own leads to its datasets,
- * and the one of each dataset, numbered in page order, to the dataset
+ * The `metadata` and `parameters` headings of a data page whose tables are generated now (`{provider-dataset}`, GH-5029): the page's own
+ * `metadata` leads to its datasets, and the ones of each dataset, numbered in page order, to the dataset
  */
 export function metadataAnchors(source: string): Record<string, string> {
   const datasets = [...source.matchAll(/^```\{provider-dataset\} (\S+)$/gm)].map(match => match[1]!.split('/').pop()!)
   if (!datasets.length)
     return {}
-  return Object.fromEntries([['metadata', 'datasets'], ...datasets.map((name, index) => [`metadata-${index + 1}`, name])])
+  return Object.fromEntries([
+    ['metadata', 'datasets'],
+    ...datasets.map((name, index) => [`metadata-${index + 1}`, name]),
+    ...datasets.map((name, index) => [index ? `parameters-${index}` : 'parameters', name]),
+  ])
 }
 
 /**
@@ -64,6 +68,8 @@ export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, st
     'the-same-request-on-the-command-line': 'your-first-request',
     'the-same-request-from-the-rest-api': 'your-first-request',
   },
+  // the title says it in words now (GH-5029)
+  'data/provider/dwd/observation/daily.md': { daily: 'daily-data' },
   // the long list gave way to a short page (GH-5215)
   'usage/migrating.md': {
     'installation': 'how-to-upgrade',

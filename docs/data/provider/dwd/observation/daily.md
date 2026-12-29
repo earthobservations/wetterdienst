@@ -1,4 +1,4 @@
-# daily
+# Daily data
 
 ```{provider-resolution} dwd/observation/daily
 ```
@@ -23,23 +23,14 @@ For the other values, see the file `Metadaten_Parameter` in the station's ZIP fi
 
 More in [Time zones and reference times](../../../time_reference/dwd.md).
 
-## datasets
+## Datasets
 
 ### climate_summary
 
-#### parameters
-
 ```{provider-dataset} dwd/observation/daily/climate_summary
-wind_gust_max: >=0
-wind_speed_mean: >=0
-precipitation_amount: >=0
-precipitation_form: ∈ {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}
-sunshine_duration: >=0
-snow_depth: >=0
-cloud_cover_total_mean: >=0,<=8
-pressure_vapor_mean: >=0
-pressure_air_site_mean: >=0
-humidity_relative_mean: >=0,<=100
+precipitation_form: A numerical code, see the codes below.
+cloud_cover_total_mean: From 0 to 8.
+humidity_relative_mean: From 0 to 100.
 ```
 
 At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/DESCRIPTION_obsgermany-climate-daily-kl_en.pdf)
@@ -70,13 +61,8 @@ missing value and comes back as null.
 
 ### precipitation_more
 
-#### parameters
-
 ```{provider-dataset} dwd/observation/daily/precipitation_more
-precipitation_amount: >=0
-precipitation_form: ∈ {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}
-snow_depth: >=0
-snow_depth_new: >=0
+precipitation_form: A numerical code, see the codes below.
 ```
 
 At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/more_precip/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/more_precip/DESCRIPTION_obsgermany-climate-daily-more_precip_en.pdf)
@@ -107,20 +93,12 @@ missing value and comes back as null.
 
 ### solar
 
-#### parameters
-
 ```{provider-dataset} dwd/observation/daily/solar
-radiation_sky_long_wave: >=0
-radiation_sky_short_wave_diffuse: >=0
-radiation_global: >=0
-sunshine_duration: >=0
 ```
 
 At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/solar/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/solar/DESCRIPTION_obsgermany-climate-daily-solar_en.pdf)
 
 ### temperature_soil
-
-#### parameters
 
 ```{provider-dataset} dwd/observation/daily/temperature_soil
 ```
@@ -129,44 +107,21 @@ At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/o
 
 ### water_equivalent
 
-#### parameters
-
 ```{provider-dataset} dwd/observation/daily/water_equivalent
-snow_depth_sampled: >=0
-snow_depth: >=0
-water_equivalent_snow_depth: >=0
-water_equivalent_snow_depth_sampled: >=0
 ```
 
 At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/water_equiv/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/water_equiv/DESCRIPTION_f62e277b-00f5-4be8-95a4-0c598d869e5a_en.pdf)
 
 ### weather_phenomena
 
-#### parameters
-
 ```{provider-dataset} dwd/observation/daily/weather_phenomena
-count_weather_type_fog: >=0
-count_weather_type_thunder: >=0
-count_weather_type_storm_strong_wind: >=0
-count_weather_type_storm_stormier_wind: >=0
-count_weather_type_dew: >=0
-count_weather_type_glaze: >=0
-count_weather_type_hoar_frost: >=0
-count_weather_type_graupel: >=0
-count_weather_type_hail: >=0
 ```
 
 At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/weather_phenomena/) · [description](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)
 
 ### weather_phenomena_more
 
-#### parameters
-
 ```{provider-dataset} dwd/observation/daily/weather_phenomena_more
-count_weather_type_graupel: >=0
-count_weather_type_hail: >=0
-count_weather_type_fog: >=0
-count_weather_type_thunder: >=0
 ```
 
 At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/more_weather_phenomena/) · [description](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)

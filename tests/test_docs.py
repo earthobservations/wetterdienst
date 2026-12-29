@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from wetterdienst import Wetterdienst
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.renamed_options import OLD_OPTIONS
 
@@ -557,6 +558,10 @@ def test_docs_parameter_descriptions_match_the_model() -> None:
     mismatches = []
     for provider, network, resolution, path in _documented_resolutions():
         documented = _documented_descriptions(path)
+        # a generated table writes a shared part of the descriptions under it and adds to a description
+        # (`test_generated_descriptions_keep_what_the_model_says` holds those)
+        if provider_pages.DIRECTIVE.search(path.read_text(encoding="utf8")):
+            continue
         for dataset in resolution:
             for parameter in dataset.parameters:
                 # `quality` is compared like anything else: the presence test below requires the 25
@@ -621,12 +626,16 @@ def test_docs_parameter_units_name_the_quantity_the_model_declares() -> None:
     wrong = []
     for provider, network, resolution, path in _documented_resolutions():
         documented = _documented_units(path)
+        # a generated table leaves the cell of a quantity without a unit empty
+        generated = provider_pages.DIRECTIVE.search(path.read_text(encoding="utf8")) is not None
         for dataset in resolution:
             for parameter in dataset.parameters:
                 key = (dataset.name, parameter.name, parameter.name_original)
                 unit = converter.get_unit(parameter.unit, parameter.unit_type)
                 for shown in documented.get(key, []):
                     if shown in (unit.name, unit.symbol) or (shown, parameter.unit) in _UNIT_SPELLINGS:
+                        continue
+                    if generated and not shown and unit.symbol == "-":
                         continue
                     wrong.append(
                         f"{provider}/{network}/{resolution.name}/{dataset.name} {parameter.name}: "
@@ -2271,3 +2280,38 @@ def test_provider_facts_name_the_setting_of_every_network_that_needs_a_key() -> 
     }
     assert set(provider_pages.AUTH_FIELDS) == needs_key
     assert set(provider_pages.AUTH_FIELDS.values()) <= set(Auth.model_fields)
+
+
+def test_generated_descriptions_keep_what_the_model_says() -> None:
+    """Test that a cell of a generated table, with the note it is marked with, says all the model's description does."""
+
+    def letters(text: str) -> str:
+        return re.sub(r"[\s;,().:]", "", text).casefold()
+
+    wrong = []
+    for path in sorted(COVERAGE.glob("**/*.md")):
+        for name, argument, body in provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8")):
+            if name != "provider-dataset":
+                continue
+            text = provider_pages.render(name, argument, body)
+            notes = {line[0]: line[2:] for line in text.splitlines() if line and line[0] in provider_pages.NOTE_MARKS}
+            cells = dict(re.findall(r"^\| \{term\}`([a-z0-9_]+)` \| (.*?) \|", text, flags=re.MULTILINE))
+            added = dict(line.split(": ", 1) for line in body.splitlines() if line.strip())
+            provider, network, resolution, dataset = argument.split("/")
+            metadata = Wetterdienst.resolve(provider, network).metadata
+            model = next(d for r in metadata if r.name == resolution for d in r if d.name == dataset)
+            for parameter in model.parameters:
+                cell = cells[parameter.name].removesuffix(added.get(parameter.name, "")).strip()
+                said = parameter.description or ""
+                if cell and cell[-1] in notes:
+                    note = letters(notes[cell[-1]])
+                    head, _, tail = said.partition(": ")
+                    own = re.search(r"^[^(]+(?: \((.*)\))?\.?$", cell[:-1])
+                    inserted = letters(own[1] or "") if own else ""
+                    held = letters(cell[:-1]).startswith(letters(head))
+                    ok = held and letters(tail).replace(inserted, "", 1) == note
+                else:
+                    ok = cell.rstrip(".") == " ".join(said.split()).replace("|", "\\|").rstrip(".")
+                if not ok:
+                    wrong.append(f"{argument} {parameter.name}: {cell!r} for {said!r}")
+    assert not wrong, "\n".join(wrong)

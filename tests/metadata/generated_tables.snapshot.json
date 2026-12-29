@@ -1,0 +1,68 @@
+{
+  "dwd/observation/daily/climate_summary": [
+    "quality_wind | dimensionless | qn_3",
+    "wind_gust_max | meter_per_second | fx",
+    "wind_speed_mean | meter_per_second | fm",
+    "quality_general | dimensionless | qn_4",
+    "precipitation_amount | millimeter | rsk",
+    "precipitation_form | dimensionless | rskf",
+    "sunshine_duration | hour | sdk",
+    "snow_depth | centimeter | shk_tag",
+    "cloud_cover_total_mean | one_eighth | nm",
+    "pressure_vapor_mean | hectopascal | vpm",
+    "pressure_air_site_mean | hectopascal | pm",
+    "temperature_air_mean_2m | degree_celsius | tmk",
+    "humidity_relative_mean | percent | upm",
+    "temperature_air_max_2m | degree_celsius | txk",
+    "temperature_air_min_2m | degree_celsius | tnk",
+    "temperature_air_min_0_05m | degree_celsius | tgk"
+  ],
+  "dwd/observation/daily/precipitation_more": [
+    "quality | dimensionless | qn_6",
+    "precipitation_amount | millimeter | rs",
+    "precipitation_form | dimensionless | rsf",
+    "snow_depth | centimeter | sh_tag",
+    "snow_depth_new | centimeter | nsh_tag"
+  ],
+  "dwd/observation/daily/solar": [
+    "quality | dimensionless | qn_592",
+    "radiation_sky_long_wave | joule_per_square_centimeter | atmo_strahl",
+    "radiation_sky_short_wave_diffuse | joule_per_square_centimeter | fd_strahl",
+    "radiation_global | joule_per_square_centimeter | fg_strahl",
+    "sunshine_duration | hour | sd_strahl"
+  ],
+  "dwd/observation/daily/temperature_soil": [
+    "quality | dimensionless | qn_2",
+    "temperature_soil_mean_0_02m | degree_celsius | v_te002m",
+    "temperature_soil_mean_0_05m | degree_celsius | v_te005m",
+    "temperature_soil_mean_0_1m | degree_celsius | v_te010m",
+    "temperature_soil_mean_0_2m | degree_celsius | v_te020m",
+    "temperature_soil_mean_0_5m | degree_celsius | v_te050m"
+  ],
+  "dwd/observation/daily/water_equivalent": [
+    "quality | dimensionless | qn_6",
+    "snow_depth_sampled | centimeter | ash_6",
+    "snow_depth | centimeter | sh_tag",
+    "water_equivalent_snow_depth | millimeter | wash_6",
+    "water_equivalent_snow_depth_sampled | millimeter | waas_6"
+  ],
+  "dwd/observation/daily/weather_phenomena": [
+    "quality | dimensionless | qn_4",
+    "count_weather_type_fog | dimensionless | nebel",
+    "count_weather_type_thunder | dimensionless | gewitter",
+    "count_weather_type_storm_strong_wind | dimensionless | sturm_6",
+    "count_weather_type_storm_stormier_wind | dimensionless | sturm_8",
+    "count_weather_type_dew | dimensionless | tau",
+    "count_weather_type_glaze | dimensionless | glatteis",
+    "count_weather_type_hoar_frost | dimensionless | reif",
+    "count_weather_type_graupel | dimensionless | graupel",
+    "count_weather_type_hail | dimensionless | hagel"
+  ],
+  "dwd/observation/daily/weather_phenomena_more": [
+    "quality | dimensionless | qn_6",
+    "count_weather_type_graupel | dimensionless | rr_graupel",
+    "count_weather_type_hail | dimensionless | rr_hagel",
+    "count_weather_type_fog | dimensionless | rr_nebel",
+    "count_weather_type_thunder | dimensionless | rr_gewitter"
+  ]
+}
