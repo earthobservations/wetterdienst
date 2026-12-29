@@ -658,7 +658,7 @@ class DwdRadarValues:  # noqa: PLW1641
         # an unpacking that fails drops the copy (`naming_unreadable_download`, which spans no `yield`, GH-4995)
         if url.endswith(f".{Extension.TAR.value}"):
             with naming_unreadable_download(file):
-                tfs = open_tar(file.content, url=url, limit=_MAX_UNPACKED_BYTES)
+                tfs = open_tar(file.content, url=url, limit=_MAX_UNPACKED_BYTES, whole=True)
                 members = tfs.glob("*")
             for member in members:
                 try:
