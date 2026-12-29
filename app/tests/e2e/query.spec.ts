@@ -130,6 +130,21 @@ test.describe('the query page on a wide screen', () => {
     await expect(page.getByTestId('query-credit')).toContainText('Creative Commons Attribution 4.0 International')
   })
 
+  // a start of the engine whose files cannot be loaded answers nothing: they are read first, and the page says what failed (GH-5254)
+  for (const [file, pattern] of [['module', /duckdb-eh[^/]*\.wasm/], ['worker', /duckdb-browser-eh\.worker[^/]*\.js(?!\?)/]] as const) {
+    test(`says that DuckDB could not be started where its ${file} does not arrive, and starts it at the next run`, async ({ page, baseURL }) => {
+      await open(page, baseURL!)
+      await page.route(pattern, route => route.abort())
+      await write(page, MEAN)
+      await page.getByTestId('query-run').click()
+      await expect(page.getByText(/DuckDB could not be started/)).toBeVisible({ timeout: 60_000 })
+      await page.unroute(pattern)
+      await page.getByTestId('query-run').click()
+      await expect(page.getByTestId('query-phase')).toHaveCount(0, { timeout: 60_000 })
+      await expect(page.getByRole('table').first()).toBeVisible()
+    })
+  }
+
   test('is run by Ctrl+Enter or Cmd+Enter from the editor', async ({ page, baseURL }) => {
     const seen = await open(page, baseURL!)
     await write(page, MEAN)

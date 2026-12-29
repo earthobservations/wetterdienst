@@ -1,43 +1,103 @@
 # Export
 
-Data can be exported to [SQLite](https://www.sqlite.org/), [DuckDB](https://duckdb.org/docs/sql/introduction),
-[InfluxDB](https://github.com/influxdata/influxdb), [CrateDB](https://github.com/crate/crate) and more targets.
-A target is identified by a connection string.
+Write a result to a file or a database: `to_target(target)` in Python, `--target` on the command line. The target is a
+connection string.
 
-Examples:
+```python
+from wetterdienst.provider.dwd.observation import (
+    DwdObservationRequest,
+)
 
-- sqlite:///dwd.sqlite?table=weather
-- duckdb:///dwd.duckdb?table=weather
-- influxdb://localhost/?database=dwd&table=weather
-- crate://localhost/?database=dwd&table=weather
+request = DwdObservationRequest(
+    parameters=["daily/climate_summary"],
+    periods=["recent"],
+)
+stations = request.filter_by_station_id(station_id=["01048"])
+stations.values().all().to_target("file://dwd.parquet")
+```
 
-File targets are identified by their extension:
+From the command line, into a database:
 
-- file:///path/to/dwd.csv
-- file:///path/to/dwd.json
-- file:///path/to/dwd.jsonl (or `.ndjson`)
-- file:///path/to/dwd.geojson
-- file:///path/to/dwd.xlsx
-- file:///path/to/dwd.parquet
-- file:///path/to/dwd.feather
-- file:///path/to/dwd.zarr
-- file:///path/to/dwd.nc
+```bash
+wetterdienst values --provider=dwd --network=observation \
+    --parameters=daily/kl/temperature_air_mean_2m --periods=recent --stations=01048 \
+    --target="duckdb:///obs.duckdb?table=weather" --if-exists=replace
+```
 
-The extension is read in any case: `file:///path/to/dwd.CSV` is a CSV file.
+## Targets
 
-Everything after `file://` is the path, percent-decoded, and the extension is read from the end of that path. A file
-target has no query string: `file:///path/to/dwd.csv?a=1` names a file `dwd.csv?a=1`, has no extension and is refused
-as an unknown file type (`ExportRefusedError`) rather than written with its query dropped. A `?` that belongs to the
-name of a file is written `%3F` (Windows has no such file name); a `#` is part of the name as it stands.
+| Target | Connection string |
+| --- | --- |
+| CSV | `file:///path/to/dwd.csv` |
+| JSON | `file:///path/to/dwd.json` |
+| JSON Lines | `file:///path/to/dwd.jsonl` or `.ndjson` |
+| GeoJSON | `file:///path/to/dwd.geojson` |
+| Excel | `file:///path/to/dwd.xlsx` |
+| Parquet | `file:///path/to/dwd.parquet` |
+| Feather | `file:///path/to/dwd.feather` |
+| Zarr | `file:///path/to/dwd.zarr` |
+| NetCDF | `file:///path/to/dwd.nc` |
+| [SQLite](https://www.sqlite.org/) | `sqlite:///dwd.sqlite?table=weather` |
+| [DuckDB](https://duckdb.org/docs/sql/introduction) | `duckdb:///dwd.duckdb?table=weather` |
+| [InfluxDB](https://github.com/influxdata/influxdb) | `influxdb://localhost/?database=dwd&table=weather` |
+| [CrateDB](https://github.com/crate/crate) | `crate://localhost/?database=dwd&table=weather` |
 
-CSV and spreadsheets are written the way ``to_csv`` returns them, with timestamps as ISO strings
-and a list of station ids as one comma-separated field. JSON and JSON Lines hold the same records
-with the list kept as a list, JSON having arrays of its own, rather than the response envelope
-``to_json`` wraps them in; a `.jsonl` or `.ndjson` file is what ``to_ndjson`` returns. A `.geojson` file is what
-``to_format("geojson")`` returns. Zarr and NetCDF go through xarray, grouped by the datasets the frame holds;
-NetCDF writes its timestamps as CF units, Zarr as the nanoseconds since the epoch it reads back. A gap is `NaN` in
-both (`NaT` in a time, and an empty string in a text column, which has no `NaN`); it was `-999` in Zarr, which a reader
-took for a measurement.
+Other SQL databases go through SQLAlchemy.
+
+## Files
+
+The extension picks the format, in any case (`dwd.CSV` is a CSV file). **Zarr stores written by others need Python 3.12
+or newer to be read safely**: the releases of `zarr` and `numcodecs` that fix their security advisories need it.
+wetterdienst only writes Zarr.
+
+<details>
+<summary>Paths, query strings and what each file holds</summary>
+
+- Everything after `file://` is the path, percent-decoded, and the extension is read from its end.
+- A file target has no query string. `file:///path/to/dwd.csv?a=1` names a file `dwd.csv?a=1` with no extension, and is
+  refused as an unknown file type (`ExportRefusedError`), not written with its query dropped.
+- A `?` that belongs to a file name is written `%3F` (Windows has no such name). A `#` is part of the name as it stands.
+- CSV and spreadsheets are written as `to_csv` returns them: timestamps as ISO strings, a list of station ids as one
+  comma-separated field.
+- JSON and JSON Lines hold the same records with the list kept a list, not the envelope `to_json` wraps them in. A
+  `.jsonl` or `.ndjson` file is what `to_ndjson` returns.
+- A `.geojson` file is what `to_format("geojson")` returns.
+- Zarr and NetCDF go through xarray, grouped by the datasets the frame holds. NetCDF writes timestamps as CF units, Zarr
+  as nanoseconds since the epoch.
+- In both, a gap is `NaN` (`NaT` in a time, an empty string in a text column, which has no `NaN`). Zarr wrote `-999`
+  for a gap before, which a reader took for a measurement.
+
+</details>
+
+## Replace, append or skip
+
+`if_exists` (`--if-exists`) says what happens when the target is there:
+
+| Mode | What it does |
+| --- | --- |
+| `replace` | drop the table or file and write anew |
+| `append` | add rows to the table (not for files) |
+| `fail` | raise an error |
+| `skip` | write nothing, and log a warning that says so (`--quiet` leaves it out) |
+
+The default is `replace` on a result (`StationsResult`, `ValuesResult`, anything with a frame) and on the command line.
+`values().to_target(...)` defaults to `fail`, as it fills one table station by station rather than writing one frame.
+
+<details>
+<summary>How InfluxDB, DuckDB and database appends treat the modes</summary>
+
+- **InfluxDB** takes `replace` and `append`, which do the same: every write is points, and a point with the timestamp and
+  tags of another replaces it. `replace` does not clear the measurement. `fail` and `skip` are refused, as this sink
+  never asks whether the measurement exists.
+- **An append into a database** matches columns by name, not position. A frame with a column the table lacks is refused.
+  A frame with a subset of the columns is accepted, with nulls for the rest.
+
+</details>
+
+## Write station by station
+
+`values().to_target(...)` writes each station as it is read, so memory holds one station. The first is written with your
+`if_exists`, every later one with `append`, so the sink has to take `append`:
 
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -51,11 +111,13 @@ stations = request.filter_by_station_id(station_id=[1048, 1050])
 stations.values().to_target("influxdb://localhost/?database=dwd&table=weather", if_exists="append")
 ```
 
-The previous example uses a batch approach meaning each station is written one by one. The first station is written
-with the `if_exists` given and every station after it with `append`, so the sink has to accept `append` — which is why
-this form passes it explicitly rather than taking the `fail` that `TimeseriesValues.to_target` defaults to.
+InfluxDB refuses the default `fail`, so `if_exists` is named here. Files refuse `append`, so this form writes one station
+to a file, not several.
 
-You could also first collect all data and then write it at once:
+<details>
+<summary>Collect first, or loop yourself; what <code>skip</code> does here</summary>
+
+Collect everything and write it at once:
 
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -69,7 +131,7 @@ stations = request.filter_by_station_id(station_id=[1048, 1050])
 stations.values().all().to_target("influxdb://localhost/?database=dwd&table=weather")
 ```
 
-You could also iterate over the stations and write them one by one:
+Or write the stations one by one in your own loop:
 
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -84,53 +146,30 @@ for station in stations.values().query():
     station.to_target("influxdb://localhost/?database=dwd&table=weather", if_exists="append")
 ```
 
-The argument `if_exists` supports the following modes:
+With `skip`, an existing table stays as it is, whatever the number of stations: the first station is written as with
+`fail`, and where the table is there the walk ends (GH-4856). A target that is not there gets every station.
 
-- `fail`: Raise an error if the table/file already exists.
-- `replace`: Drop the table/file before inserting new values.
-- `append`: Insert new values to the existing table (not supported by files).
-- `skip`: Write nothing if the table/file already exists, and log a warning that says so (`--quiet` leaves it out).
+</details>
 
-`replace` is the default on a result — `StationsResult`, `ValuesResult`, anything carrying a frame.
-`TimeseriesValues.to_target`, the batch form above, defaults to `fail` instead and then writes
-every station after the first with `append`, because there it is one table being filled station by
-station rather than one frame being written.
+## Errors
 
-In the batch form `skip` leaves a table that exists as it is, whatever the number of stations: the first station is
-written as `fail` would write it, and where the table is there the walk ends, so that no station after the first is
-appended to it (GH-4856). A target that is not there is written with every station, as `fail` and `replace` write it.
+Every refusal raises `ExportRefusedError` (from `wetterdienst.exceptions`): a mode the sink does not do, a target that
+holds data under `fail`, or a format or protocol nothing writes. Its message says it all.
 
-InfluxDB takes `replace` and `append`, which do the same thing there: every write is points, and a
-point carrying the timestamp and tags another already has replaces that one, so `replace` does not
-clear what is already in the measurement. `fail` and `skip` are refused, because both turn on
-whether the measurement exists and this sink never asks.
+A package a target needs that is not installed raises `MissingDependencyError`, an `ImportError` naming the
+[extra](quickstart.md#installation) to install. Anything else out of `to_target` is a defect or an environment problem,
+and keeps its class and traceback.
 
-An append into a database matches columns by name rather than by position, so a frame carrying a
-column the table does not have is refused instead of being filed under whatever heading sat in that
-position. A frame that is a *subset* of the table's columns is accepted, with nulls for the rest.
+## Run it every night
 
-Every refusal — a mode the sink does not do, a target that already holds data under `fail`, or a
-format or protocol nothing here writes — raises `ExportRefusedError` (from `wetterdienst.exceptions`),
-whose message is the whole of what there is to know. A package a sink needs that is not installed
-(DuckDB, SQLAlchemy, xarray) raises `MissingDependencyError`, an `ImportError` naming the extra
-that installs it. Anything else out of `to_target` is a defect or an environment problem and keeps
-its own class and traceback.
+`--periods=recent` returns the whole recent period on every run (for DWD about the last 18 months), so `replace` it. With
+`append` the table would get the same rows again each night. Writing only what is new is not built yet
+([GH-4798](https://github.com/earthobservations/wetterdienst/issues/4798)). See [Scheduling](scheduling.md).
 
-The CLI takes the same argument as `--if-exists`, which is what a scheduled acquisition needs —
-see [Scheduling](scheduling.md):
+<details>
+<summary>Keep a growing table instead</summary>
 
-```bash
-wetterdienst values --provider=dwd --network=observation \
-    --parameters=daily/kl/temperature_air_mean_2m --periods=recent --stations=01048 \
-    --target="duckdb:////var/lib/wetterdienst/obs.duckdb?table=weather" --if-exists=replace
-```
-
-`--periods=recent` returns the whole recent period on every run, for DWD about the last 18 months. So `replace` it.
-With `append` the table would get the same rows again each night. Writing only what is new is not built yet
-([GH-4798](https://github.com/earthobservations/wetterdienst/issues/4798)).
-
-To keep a growing table, append a window of dates that does not overlap the last run. Here, one day that is two days old
-(GNU `date`):
+Append a window of dates that does not overlap the last run. Here, one day that is two days old (GNU `date`):
 
 ```bash
 wetterdienst values --provider=dwd --network=observation \
@@ -138,32 +177,40 @@ wetterdienst values --provider=dwd --network=observation \
     --target="duckdb:////var/lib/wetterdienst/obs.duckdb?table=weather" --if-exists=append
 ```
 
-Run it exactly once a day: a day that is missed has to be fetched by hand, and a second run on the same day appends it
-twice. A day that is published later than that is missed too, and a later correction of a day is not picked up. A
-systemd unit runs no shell for the `$(...)`, and a crontab reads `%` as a separator, so put the command in a script there.
+- Run it exactly once a day. A missed day has to be fetched by hand, and a second run on the same day appends it twice.
+- A day published later than that is missed, and a later correction of a day is not picked up.
+- A systemd unit runs no shell for the `$(...)`, and a crontab reads `%` as a separator, so put the command in a script.
 
-A `duckdb://` target is a path. The slash after `duckdb://` ends the host, so `duckdb:///obs.duckdb` is the relative
-file `obs.duckdb` and `duckdb:////var/lib/obs.duckdb` an absolute one; without that slash everything after
-`duckdb://` is the (relative) file, as it is after `file://`: `duckdb://obs.duckdb` and `duckdb://dir/obs.duckdb` name
-`obs.duckdb` and `dir/obs.duckdb` (they wrote to a file named `dwd` and to `obs.duckdb` before GH-4856). The table is
-`?table=`, any name: it is written as an identifier, so `my-table`, `select` and `we ather` are tables as they are in
-SQLite, and a dot is part of the name (`?table=archive.weather` is the table `"archive.weather"` of the current schema,
-as in SQLite, and no longer `weather` of the schema `archive`).
+</details>
 
-A `duckdb://` file that does not exist yet is created in the storage format of DuckDB 1.0 to 1.5, also by DuckDB 2.0,
-so DuckDB 1.5 can read it and append to it. A file that exists keeps the format it has: a database that DuckDB 2.0
-created with its own defaults (not through this target) cannot be opened by DuckDB 1.5, neither to read nor to append
-(`IOException`: the file has a newer version number). Read an exported file with `con.sql(...).pl()`: DuckDB 2.0
-has no `con.execute(...).pl()` or `.arrow()`. It also runs the next query on a connection only after the result of
-`con.execute(...)` is finished: read it with `fetchall()`, as `fetchone()` leaves it open.
-While DuckDB 2 creates a new file for an export, another connection of the same process to it is refused
-(`ConnectionException`): connect again when the export is done.
+## DuckDB
+
+A `duckdb://` target is a path, and the table is `?table=`.
+
+<details>
+<summary>Paths, table names and DuckDB 1.5 and 2.0</summary>
+
+- The slash after `duckdb://` ends the host: `duckdb:///obs.duckdb` is the relative file `obs.duckdb`, and
+  `duckdb:////var/lib/obs.duckdb` an absolute one. Without that slash, everything after `duckdb://` is the relative file
+  (`duckdb://obs.duckdb` is `obs.duckdb`, `duckdb://dir/obs.duckdb` is `dir/obs.duckdb`), as after `file://`. Before
+  GH-4856 these two wrote to a file named `dwd` and to `obs.duckdb`.
+- The table is any name, written as an identifier: `my-table`, `select` and `we ather` work as in SQLite. A dot is part
+  of the name: `?table=archive.weather` is the table `"archive.weather"` of the current schema, not `weather` of
+  `archive`.
+- A new file is created in the storage format of DuckDB 1.0 to 1.5, also by DuckDB 2.0, so 1.5 can read and append to
+  it. An existing file keeps its format. One that DuckDB 2.0 created with its own defaults cannot be opened by 1.5
+  (`IOException`: newer version number).
+- Read an exported file with `con.sql(...).pl()`: DuckDB 2.0 has no `con.execute(...).pl()` or `.arrow()`. It also runs
+  the next query only after `con.execute(...)` is finished, so use `fetchall()`, not `fetchone()`.
+- While DuckDB 2 creates a new file for an export, another connection of the same process to it is refused
+  (`ConnectionException`): connect again when the export is done.
+
+</details>
 
 ## Licence, credit and date in a file
 
-An answer of the REST API says in its `metadata` block where the data comes from, under which licence it may be used,
-which credit line to give, and when it was retrieved. A file carries the same block where its format has a place for
-it, with `retrieved_at` the time the file is written:
+A file can carry the `metadata` block of the REST API: where the data is from, its licence, the credit line to give and
+when it was retrieved (`retrieved_at` is when the file is written).
 
 | File | Default | With `with_metadata=True` |
 | --- | --- | --- |
@@ -171,17 +218,11 @@ it, with `retrieved_at` the time the file is written:
 | `.nc`, `.zarr` | in the attributes of the group the frame is written into | adds the units and the quality legend |
 | `.csv`, `.xlsx`, `.json`, `.jsonl`, `.ndjson`, `.geojson`, `.feather` | bare, as before | `<file>.metadata.json` beside it |
 
-A Parquet file, a NetCDF file and a Zarr group hold the whole block as JSON under `wetterdienst_metadata` and, for a
-tool that lists the keys (`parquet-tools`, `ncdump -h`), its parts as `provider`, `license`, `license_url`,
-`attribution`, `processing_note` (what wetterdienst did to the
-data, selected or calculated values said so), `retrieved_at` and `data_updated_at`; a part the provider or the source does not state
-is left out. The sidecar holds the block, `processing_note` included. A CSV, a spreadsheet or a Feather file without a
-sidecar carries none of it: if you publish such a file, give the credit line of the provider and say that the data
-was processed.
-`pl.read_parquet_metadata(path)` reads them back from Parquet, `xarray.open_dataset(path, group=...).attrs` from NetCDF.
-The text formats stay bare by default: a CSV or a JSON file holds the records and nothing else, so that a tool reading
-it gets what it always got. `with_metadata=True` on `to_target` and on `to_csv(file=...)` writes the sidecar, which
-holds the block of an answer with `with_metadata`, its heavy parts included:
+A CSV, spreadsheet or Feather file without a sidecar carries none of it. If you publish one, give the provider's credit
+line and say that the data was processed.
+
+<details>
+<summary>Write a sidecar, what is in the block, and how to read it back</summary>
 
 ```python
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
@@ -191,29 +232,43 @@ values = request.filter_by_station_id(station_id=[1048]).values().all()
 values.to_target("file://dwd.csv", with_metadata=True)  # dwd.csv and dwd.csv.metadata.json, in the working directory
 ```
 
-A sidecar is written beside a file only: `with_metadata=True` for a database target is refused with an
-`ExportRefusedError`, as is a frame that is no result of a request (an `ExportMixin` built of a frame, or a result of
-a request class that is not one of the library's networks), which has no provider to describe; it is refused before
-the file is written, for every file type (not for a file that `if_exists` skips or refuses). A file that is skipped under `if_exists="skip"` gets no sidecar, and a
-sidecar is overwritten by the next write with `with_metadata=True` and left as it is by one without. The command line
-passes `--with-metadata` to `--target` of `stations`, `values`, `interpolate` and `summarize` as `to_target` takes it:
-`<file>.metadata.json` beside any file but a Parquet, NetCDF or Zarr one (CSV, spreadsheet, JSON, JSON Lines, GeoJSON,
-Feather), the heavy parts in the block of those three, and a refusal, with the message of the `ExportRefusedError` and exit code 1, for a database target (a result with no
-rows writes nothing, to any target). `alerts` is the exception to both: its `--target` is a file only, and a database
-target is a usage error with exit code 2 before anything is fetched, and a snapshot without a warning is written
-(replacing the file), as the alerts page says. The REST
-API has no `--target`: it answers with the block, which `with_metadata=true` completes. Charts are not files of `to_target`
-and carry nothing (#2567).
+A Parquet file, a NetCDF file and a Zarr group hold the whole block as JSON under `wetterdienst_metadata`. For tools that
+list keys (`parquet-tools`, `ncdump -h`) its parts are there too:
+
+- `provider`, `license`, `license_url`, `attribution`, `retrieved_at` and `data_updated_at`
+- `processing_note`: what wetterdienst did to the data (selected or calculated values are said so)
+
+A part the provider or source does not state is left out. The sidecar holds the block, `processing_note` included.
+
+Read them back with `pl.read_parquet_metadata(path)` (Parquet) or `xarray.open_dataset(path, group=...).attrs` (NetCDF).
+The text formats stay bare by default, so a tool reading them gets what it always got. `with_metadata=True` on
+`to_target` and on `to_csv(file=...)` writes the sidecar, with the heavy parts (units and quality legend).
+
+</details>
+
+<details>
+<summary>When <code>with_metadata</code> is refused, and the command line</summary>
+
+- A database target is refused with an `ExportRefusedError`: a sidecar is written beside a file only.
+- So is a frame that is no result of a request (an `ExportMixin` built from a frame, or a result of a request class that
+  is not one of the library's networks), which has no provider to describe. It is refused before the file is written, for
+  every file type (not for a file that `if_exists` skips or refuses).
+- A file that is skipped (`if_exists="skip"`) gets no sidecar. A sidecar is overwritten by the next write with
+  `with_metadata=True`, and left as it is by one without.
+- The command line has `--with-metadata` for `--target` of `stations`, `values`, `interpolate` and `summarize`, as
+  `to_target` takes it: a sidecar beside every file but Parquet, NetCDF and Zarr, and the heavy parts in the block of
+  those three. A database target is refused (exit code 1, with the message); a result with no rows writes nothing.
+- `alerts` differs: its `--target` is a file only, so a database target is a usage error (exit code 2) before anything is
+  fetched, and a snapshot without a warning is written, replacing the file (see the alerts page).
+- The REST API has no `--target`: it answers with the block, which `with_metadata=true` completes.
+- Charts are not files of `to_target` and carry nothing (#2567).
+
+</details>
 
 ## Formats by surface
 
-Which format each surface takes. `all` is `stations`, `values`, `interpolate` and `summarize`, the four commands,
-routes and MCP tools that return a result; `alerts` and `history` have fewer formats and are described
-with their own commands. A file target is chosen by its extension, not by a format, so it has its own column.
-`tests/test_export_formats.py` holds this table to the code: a format that a surface takes and the table leaves
-out, or the other way round, fails it. The MCP tools take no chart format: their schemas lack the options that only
-REST needs (see [what a tool does not take](mcp/arguments.md#what-a-tool-does-not-take)). The REST column is what the routes
-take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([Charts](restapi/charts.md)).
+Which format each surface takes. `all` is `stations`, `values`, `interpolate` and `summarize`: the four commands, routes
+and MCP tools that return a result. A file target is chosen by its extension, not by a format.
 
 | Format | `to_format` | `to_target` file | CLI `--format` | REST `format` | MCP `format` |
 | --- | --- | --- | --- | --- | --- |
@@ -233,56 +288,89 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 | `zarr` | no | `.zarr` | no | no | no |
 | `nc` | no | `.nc` | no | no | no |
 
-`compact` is [a text of a header and tables](compact.md), written by `to_compact` of a stations result (`StationsResult`),
-of a values result (`ValuesResult`), of an interpolated or a summarized one and of a history result (`HistoryResult`, and
-`TimeseriesHistory` for the histories of every station), and by `to_format("compact")` of the results; the history route,
-command and tool offer it too (`format=compact`, `--format compact`: see [Compact format](compact.md#history)), and so do
-`providers`, `coverage`, `statistics`, `station-ids`, `kostra`, `glossary`, `alerts`, `storm-cells` and `issues`, whose answers
-(`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`, `StatisticsResult.to_compact()`,
-`StationIdSearchResult.to_compact()`, `DwdKostraResult.to_compact()`, `wetterdienst.io.compact.glossary_text()`, `DwdWeatherAlertResult.to_compact()`, `DwdStormCellsResult.to_compact()` and `wetterdienst.ui.core.get_issues_compact()`: none is a
-result of this page, and the statistics and station-ids results have no `to_format`, that of `kostra` renders `json`, `csv` and `compact`, nor has the glossary a result, nor the runs of `issues`, a list) are not results of this page (the alerts and storm cells results have one: each renders `json`, `geojson`, `csv` and `compact`). It is not a file: a `to_target` file is chosen by its extension, and none writes it.
+- The MCP tools take no chart format (see [what a tool does not take](mcp/arguments.md#what-a-tool-does-not-take)).
+- A server answers the charts over REST only where `WD_RESTAPI_PLOTTING=true` ([Charts](restapi/charts.md)).
+- `alerts` and `history` have fewer formats, described with their own commands.
+- `tests/test_export_formats.py` holds the table to the code.
 
-The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
-small `typing.Protocol` of `to_dict`, `to_json` and `to_format`, so that one function can write them all (the radar
-result is a set of arrays, not a table, and does not). The history result has JSON and the compact text
-and no other format: `to_format("json")`, in any case, is its `to_json`, `to_format("compact")` its `to_compact`, and
-`to_format("csv")` is an `UnknownFormatError` naming `json` and `compact` as the ones supported. The alerts result of `dwd/alerts` has `json`, `geojson`,
-`csv` and `compact`, in any case, and takes the `indent` and the `with_metadata` of the others. Its `to_target` writes files
-only, `.json`, `.geojson` and `.csv` (the table above lists them, but those are the files of the other results; the
-alerts have writers of their own, which read the extension before the file is looked for): an
-alert is nested, so a database target and every other file type is an `ExportRefusedError` naming the three. What a
-row of its CSV is, and what the files hold, is on the [alerts page](../data/provider/dwd/alerts/index.md#to-a-file).
-The storm cells result of `dwd/storm_cells` is the same: `json`, `geojson` and `csv`, files only (`compact` is a text, not a file), with its `to_target`
-and `wetterdienst storm-cells --target` as the alerts have them, a scan with no cell written as it is
-([storm cells page](../data/provider/dwd/storm_cells/index.md#to-a-file)).
+<details>
+<summary><code>compact</code>, and the results with fewer formats</summary>
 
-`to_format` takes one set of arguments for any format and gives each format those it takes: `with_metadata`,
-`with_stations` and `indent` for JSON (a stations result has no `with_stations`), `with_metadata` and `indent` for
-GeoJSON, `width`, `height`, `scale`, `max_side` and `max_points` for a chart, and none for CSV and NDJSON. A name that is none of
-these is a `TypeError` listing them. A format it does not know is an `UnknownFormatError`, which names the format and lists the
-supported ones; it is a `KeyError` and a `ValueError` both, so either `except` catches it.
+`compact` is [a text of a header and tables](compact.md). It is not a file: a file target is chosen by its extension, and
+none writes it. It comes from:
 
-A number that is not finite, `NaN` or an infinity, is written as `null` in every JSON format: `to_json`, `to_geojson`,
-the `.json`, `.geojson`, `.jsonl` and `.ndjson` file targets, and the JSON, GeoJSON and NDJSON answers of the command
-line, the REST API and MCP. JSON has no such number (RFC 8259), and a strict parser such as JavaScript's `JSON.parse`
-refuses the bare `NaN` and `Infinity` that Python writes. A position is numbers only in GeoJSON, so a station whose
-elevation is not finite has no z, and one whose longitude or latitude is not finite has a `null` geometry. `to_dict`
-returns the float as it is.
+- `to_compact` of a stations, values, interpolated, summarized or history result (`HistoryResult`, and
+  `TimeseriesHistory` for every station's history), and `to_format("compact")` of the results
+- the history route, command and tool (`format=compact`, `--format compact`, see
+  [Compact format](compact.md#history))
+- `providers`, `coverage`, `statistics`, `station-ids`, `kostra`, `glossary`, `alerts`, `storm-cells` and `issues`
 
-A `.json` or `.jsonl` file holds the records of the frame, where `--format=json` and `to_json` write the response
-envelope. `ndjson` is those records alone, a JSON object a line: `to_format("ndjson")` and the `.jsonl` file hold
-them, and the lines between the `metadata` head and the `end` line that the command line and the REST API stream
-hold the same records (they keep those two lines, and the stream, as the transport's; `interpolate` and `summarize`
-have none). The records are the same and the text of a number need not be: polars writes `0.00005` where the
-stream has `5e-05`.
+The answers of the commands in the last item come from their own methods:
 
-InfluxDB stores readings at a time, so a frame without a `timestamp`, such as the stations, or without a `station_id`,
-`resolution` or `dataset`, such as an interpolated or summarized result, is refused with an `ExportRefusedError` that
-names what is missing; write those to a file or to another database.
+- They are `ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`,
+  `StatisticsResult.to_compact()`, `StationIdSearchResult.to_compact()`, `DwdKostraResult.to_compact()`,
+  `wetterdienst.io.compact.glossary_text()`, `DwdWeatherAlertResult.to_compact()`, `DwdStormCellsResult.to_compact()`
+  and `wetterdienst.ui.core.get_issues_compact()`.
+- None is a result of this page, though the alerts and storm cells results render `json`, `geojson`, `csv` and `compact`.
+- Statistics and station-ids have no `to_format`; `kostra` renders `json`, `csv` and `compact`; glossary and `issues`
+  have no result.
+
+The other results:
+
+- The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
+  small `typing.Protocol` of `to_dict`, `to_json` and `to_format`. The radar result is a set of arrays and does not.
+- The history result has JSON and compact text only. `to_format("json")` (any case) is its `to_json`,
+  `to_format("compact")` its `to_compact`, and `to_format("csv")` an `UnknownFormatError` naming the two.
+- The alerts result has `json`, `geojson`, `csv` and `compact`, in any case, and takes `indent` and `with_metadata`. Its `to_target`
+  writes `.json`, `.geojson` and `.csv` only, with writers of its own that read the extension first: an alert is nested,
+  so a database and every other file type is an `ExportRefusedError` naming the three
+  ([alerts page](../data/provider/dwd/alerts/index.md#to-a-file)).
+- The storm cells result is the same: `json`, `geojson` and `csv` files only, with `to_target` and
+  `wetterdienst storm-cells --target`; a scan with no cell is written as it is
+  ([storm cells page](../data/provider/dwd/storm_cells/index.md#to-a-file)).
+
+</details>
+
+<details>
+<summary><code>to_format</code> arguments, numbers that are not finite, and JSON records</summary>
+
+`to_format` takes one set of arguments for any format and gives each format those it takes:
+
+- JSON: `with_metadata`, `with_stations`, `indent` (a stations result has no `with_stations`)
+- GeoJSON: `with_metadata`, `indent`
+- a chart: `width`, `height`, `scale`, `max_side`, `max_points`
+- CSV and NDJSON: none
+
+A name that is none of these is a `TypeError` listing them. An unknown format is an `UnknownFormatError`, which names it
+and lists the supported ones; it is a `KeyError` and a `ValueError`, so either `except` catches it.
+
+`NaN` or infinity is written as `null` in every JSON format: `to_json`, `to_geojson`, the `.json`, `.geojson`, `.jsonl`
+and `.ndjson` files, and the JSON, GeoJSON and NDJSON answers of the command line, REST API and MCP. JSON has no such
+number (RFC 8259), and a strict parser such as `JSON.parse` refuses `NaN` and `Infinity`.
+
+A GeoJSON station without a
+finite elevation has no z, and one without a finite longitude or latitude a `null` geometry. `to_dict` returns the float
+as it is.
+
+A `.json` or `.jsonl` file holds the records, where `--format=json` and `to_json` write the response envelope. `ndjson`
+is those records alone, a JSON object a line.
+
+`to_format("ndjson")` and the `.jsonl` file hold them, and so do the lines
+between the `metadata` head and the `end` line of the command line's and REST API's stream (`interpolate` and `summarize`
+have none). The text of a number may differ: polars writes `0.00005` where the stream has `5e-05`.
+
+</details>
+
+InfluxDB stores readings at a time. A frame without `timestamp` (stations) or without `station_id`, `resolution` or
+`dataset` (an interpolated or summarized result) is refused with an `ExportRefusedError` naming what is missing. Write
+those to a file or another database.
 
 ## Formats and targets not offered
 
 These are left out on purpose, so that none is asked for again without a reason to change it.
+
+<details>
+<summary>What is not offered, and what to do instead</summary>
 
 - **`to_pandas` and `to_arrow`**: a result's frame is a polars `DataFrame`, `result.df`, which converts itself
   (`result.df.to_pandas()`, `result.df.to_arrow()`). A method on the result would add two dependencies' types to
@@ -298,3 +386,5 @@ These are left out on purpose, so that none is asked for again without a reason 
   `xarray.Dataset` is neither. Build one from `result.df` where you need it.
 - **Image file targets**: a chart is a `to_format` or `to_image` result (`png`, `svg`, ...), which you write to a file
   yourself; `to_target` takes frames, and `file://chart.png` is refused as an unknown file type.
+
+</details>

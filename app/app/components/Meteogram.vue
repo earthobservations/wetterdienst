@@ -11,7 +11,7 @@ import WeatherSymbol from '~/components/WeatherSymbol.vue'
 import WeatherSymbolsCredit from '~/components/WeatherSymbolsCredit.vue'
 import { panelToggleStyle, seriesLabelColor } from '~/utils/chart-theme'
 import { MOSMIX_METEOGRAM } from '~/utils/meteogram'
-import { meteogramDays } from '~/utils/meteogram-days'
+import { meteogramDays, partialDayNote } from '~/utils/meteogram-days'
 import { buildSeries, seriesSpan, snowSeries } from '~/utils/meteogram-series'
 import { meteogramSummary, meteogramTable } from '~/utils/meteogram-summary'
 import { meteogramUnits } from '~/utils/meteogram-units'
@@ -135,7 +135,10 @@ const compactDays = computed(() => meteogramDays(seriesCache.value, {
   units: units.value,
   locale: locale.value,
   language: formatLanguage.value,
-}))
+}).map(day => ({
+  ...day,
+  note: day.partial && partialDayNote(day.partial, { t, language: formatLanguage.value, zone: stationTimeZone.value }),
+})))
 
 /**
  * What a day's rain figure is not: the first words of its label's mark. `≥` (hours of the day with no amount, which are not 0) and `≈` (made
@@ -361,7 +364,9 @@ const summaryStats = computed(() => meteogramSummary(seriesCache.value, units.va
             <span class="text-sm" :class="d.isToday ? 'font-bold text-highlighted' : 'text-toned'">
               {{ d.isToday ? t('meteogram.chart.today') : d.weekday }}
               <span class="block text-xs font-normal text-muted tabular-nums">{{ d.dayMonth }}</span>
-              <span v-if="d.partialHours" class="block text-xs font-normal text-muted" data-testid="partial-day">{{ t('meteogram.chart.partialDay', { hours: d.partialHours }) }}</span>
+              <span v-if="d.note" class="block text-xs font-normal text-muted" data-testid="partial-day">
+                <span :aria-hidden="d.note.spoken ? 'true' : undefined">{{ d.note.text }}</span><span v-if="d.note.spoken" class="sr-only">{{ d.note.spoken }}</span>
+              </span>
             </span>
             <!-- the symbol is a decoration; the words are what a screen reader reads (WCAG 1.1.1) -->
             <WeatherSymbol :kind="d.kind" :sky="d.sky" :precipitation-mm="d.precipitationPeakMm" class="size-8" />
@@ -420,8 +425,8 @@ const summaryStats = computed(() => meteogramSummary(seriesCache.value, units.va
               </div>
               <div v-else class="min-h-4 mt-1" aria-hidden="true" data-testid="day-precip" />
               <!-- under the rest, so that the last day's note moves none of the rows of the others -->
-              <div v-if="d.partialHours" class="text-xs text-gray-600 dark:text-gray-400 mt-2" data-testid="partial-day">
-                {{ t('meteogram.chart.partialDay', { hours: d.partialHours }) }}
+              <div v-if="d.note" class="text-xs text-gray-600 dark:text-gray-400 mt-2" data-testid="partial-day">
+                <span :aria-hidden="d.note.spoken ? 'true' : undefined">{{ d.note.text }}</span><span v-if="d.note.spoken" class="sr-only">{{ d.note.spoken }}</span>
               </div>
             </div>
           </template>

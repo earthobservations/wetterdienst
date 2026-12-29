@@ -18,14 +18,14 @@ from typing import IO, TYPE_CHECKING, Protocol, Self
 from fsspec.implementations.tar import TarFileSystem
 from fsspec.implementations.zip import ZipFileSystem
 
-from wetterdienst.exceptions import DownloadError
-from wetterdienst.util.network import _megabytes, _without_url_secrets
+from wetterdienst.util.network import _megabytes, _UnreadableBodyError, _without_url_secrets
 
 if TYPE_CHECKING:
     import tarfile
     from collections.abc import Iterator
     from io import BytesIO
 
+    from wetterdienst.exceptions import DownloadError
     from wetterdienst.util.network import File
 
 #: What a single file may unpack to when the provider has no figure of its own: 1 GiB, which is far above
@@ -44,7 +44,9 @@ def ceiling(limit: int | None) -> int:
 
 def too_large(url: str, limit: int) -> DownloadError:
     """Say that the file at ``url`` unpacks to more than ``limit`` bytes."""
-    return DownloadError(_without_url_secrets(url), f"the file unpacks to more than the {_megabytes(limit)} allowed")
+    return _UnreadableBodyError(
+        _without_url_secrets(url), f"the file unpacks to more than the {_megabytes(limit)} allowed"
+    )
 
 
 class _Readable(Protocol):
@@ -138,7 +140,7 @@ def check_zip(archive: zipfile.ZipFile, *, url: str, limit: int | None = None) -
     """
     for info in archive.infolist():
         if info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
-            raise DownloadError(_without_url_secrets(url), "the archive is compressed in a way that is not read")
+            raise _UnreadableBodyError(_without_url_secrets(url), "the archive is compressed in a way that is not read")
     _check_total([info.file_size for info in archive.infolist()], url=url, limit=limit)
     return archive
 
@@ -204,6 +206,6 @@ def open_tar(
     tfs = TarFileSystem(content, compression=compression)
     members: list[tarfile.TarInfo] = tfs.tar.getmembers()
     if any(member.islnk() or member.issym() for member in members):
-        raise DownloadError(_without_url_secrets(url), "the archive holds links, which are not read")
+        raise _UnreadableBodyError(_without_url_secrets(url), "the archive holds links, which are not read")
     _check_total([member.size for member in members if member.isfile()], url=url, limit=limit)
     return tfs

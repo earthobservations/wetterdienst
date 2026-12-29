@@ -111,5 +111,13 @@ export function useInterpolationPoint(modelValue: Ref<InterpolationSelection>) {
     modelValue.value = { ...modelValue.value, source: 'manual', station: undefined, latitude: place.latitude, longitude: place.longitude, elevation: undefined, place }
   }
 
-  return { latitudeInput, longitudeInput, elevationInput, fromStation, fromPlace, pointFromStation }
+  /**
+   * Take the point from a click on the map (GH-5204). As with a place, there is no height with it, so none is kept from before, and no station or
+   * place stays beside coordinates that are not theirs.
+   */
+  function fromMap(latitude: number, longitude: number) {
+    modelValue.value = { ...modelValue.value, source: 'manual', station: undefined, latitude, longitude, elevation: undefined, place: undefined }
+  }
+
+  return { latitudeInput, longitudeInput, elevationInput, fromStation, fromPlace, fromMap, pointFromStation }
 }

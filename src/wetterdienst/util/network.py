@@ -4393,13 +4393,22 @@ _unreadable_dropped: dict[tuple[str, str, str, str], float] = {}
 _unreadable_lock = threading.Lock()
 _MAX_REMEMBERED_DROPS = 4096
 
+
+class _UnreadableBodyError(DownloadError):
+    """A body that arrived and is refused for what it holds (an archive that unpacks past its ceiling, GH-4995).
+
+    A `DownloadError` to a caller, and, unlike one of a failed transfer, a failure of the file: the read that is going
+    on drops the copy it came from.
+    """
+
+
 #: The failures of a read that are not its file's: the request was wrong, the provider did not answer, the connection
 #: or the volume failed, or the work was stopped. A body that arrived and could not be read is none of them: whatever
 #: else a reader raised, however it says so (a `ValueError`, a `BadZipFile`, a polars error, a `FileNotFoundError` for a
 #: member that is not in the archive, a `ProductFileNotFoundError` for a zip with no product file, `OSError` of an HDF5
 #: file with no number), is the file's. A `DownloadError` is not: it is raised for a transfer that failed (a 404 of
 #: another file, a 5xx, a timeout) as for a body that arrived and is no good, and a reader that raises it for the second
-#: drops its copy itself (`drop_unreadable_download`)
+#: drops its copy itself (`drop_unreadable_download`) or raises `_UnreadableBodyError`
 _NOT_THE_FILES = (
     RequestError,
     NotFoundError,
@@ -4439,6 +4448,8 @@ if hasattr(os, "register_at_fork"):
 
 def _is_failure_of_the_files(error: Exception) -> bool:
     """Tell whether a read failed on what it was handed, and not on the request, the network or the machine."""
+    if isinstance(error, _UnreadableBodyError):
+        return True
     if isinstance(error, _NOT_THE_FILES):
         return False
     # an `OSError` that carries an error number is the system's (a full volume, a descriptor that ran out); one that
@@ -4515,30 +4526,64 @@ def dropping_unreadable_downloads() -> Generator[None]:
         _READ.reset(token)
 
 
-def _drop_copy(copy: _Copy, error: Exception) -> None:
-    """Drop a copy that a reader could not read, but not one that was dropped for a failure within the cooldown."""
+def _drop_copy(copy: _Copy, error: Exception) -> bool:
+    """Drop a copy that a reader could not read, but not one that was dropped for a failure within the cooldown.
+
+    Tells whether the cooldown allowed the drop now.
+    """
     now = time.monotonic()
     key = copy.key()
+    # held over the removal too: a thread that is refused reads the cache again at once, and must not meet the copy
+    # that is about to go
     with _unreadable_lock:
         last = _unreadable_dropped.get(key)
         if last is not None and now - last < _UNREADABLE_COOLDOWN_SECONDS:
-            return
+            return False
         if len(_unreadable_dropped) >= _MAX_REMEMBERED_DROPS:
             _unreadable_dropped.clear()
         _unreadable_dropped[key] = now
-    drop_cached_file(
-        copy.url,
-        copy.cache_dir,
-        copy.ttl,
-        copy.client_kwargs,
-        cache_disable=copy.cache_disable,
-        use_certifi=copy.use_certifi,
-    )
+        drop_cached_file(
+            copy.url,
+            copy.cache_dir,
+            copy.ttl,
+            copy.client_kwargs,
+            cache_disable=copy.cache_disable,
+            use_certifi=copy.use_certifi,
+        )
     # no message of the error, which can hold what the file said
     log.warning(
         f"Reading {_without_url_secrets(copy.url)} failed ({type(error).__name__}): "
         "the copy held in the cache is dropped, so that the next request asks the provider again"
     )
+    return True
+
+
+def drop_unreadable_cached_file(
+    error: Exception,
+    url: str,
+    cache_dir: Path,
+    ttl: CacheExpiry,
+    client_kwargs: dict | None = None,
+    *,
+    cache_disable: bool = False,
+    use_certifi: bool = False,
+) -> bool:
+    """Drop the copy held for a url whose body a reader could not read, at most once in the cooldown (GH-4995).
+
+    For a reader that no `File` of `download_file` names the copy for: one that opens it through the filesystem, or
+    that has handed on the bytes alone. Takes the arguments the download was made with, as `drop_cached_file` does.
+    A failure that is not the file's drops nothing. Tells whether the cooldown allowed the drop now (a volume that
+    cannot be written to keeps the copy all the same); False where nothing is cached.
+    """
+    if not _is_failure_of_the_files(error):
+        return False
+    read = _READ.get()
+    if read is not None:
+        # the failure is named: a read that goes on to fail with it drops no other copy
+        read.last = None
+    if cache_disable or ttl is CacheExpiry.NO_CACHE:
+        return False
+    return _drop_copy(_Copy(url, cache_dir, ttl, client_kwargs, cache_disable, use_certifi), error)
 
 
 def _refuse_unannounced_compression_held(filesystem: object, copy: _Copy, payload: bytes) -> None:
@@ -4577,19 +4622,25 @@ def drop_unreadable_download(error: Exception, *, file: File | None = None) -> N
 
 
 @contextlib.contextmanager
-def naming_unreadable_download() -> Generator[None]:
+def naming_unreadable_download(file: File | None = None) -> Generator[None]:
     """Name the file a failure is of, for the parse of one body that was just taken (GH-4957).
 
     A reader that takes and parses one file after another wraps each parse in this. A polars failure that comes after
     the call of polars that read the body (a column that is not there, a time that is none) does not say which of
     several files it is of (`_may_be_lazy`); here it is the one taken last. The failure goes on as it was. To be used
-    around the parse of one body only, never around a step over the frames of several. Outside a read
-    (`dropping_unreadable_downloads`) nothing happens.
+    around the parse of one body only, never around a step over the frames of several.
+
+    A `file` that is given is the one dropped, inside a read (`dropping_unreadable_downloads`) or not: for a step that
+    no read can span, as in a generator. It goes around no `yield`, which would take the consumer's failures for the
+    file's. Without a `file`, outside a read nothing happens.
     """
     try:
         yield
     except Exception as error:
-        drop_unreadable_download(error)
+        if file is None:
+            drop_unreadable_download(error)
+        elif _is_failure_of_the_files(error):
+            drop_unreadable_download(error, file=file)
         read = _READ.get()
         if read is not None:
             # the failure is named: the read that goes on to fail with it drops no other copy

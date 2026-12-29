@@ -3,6 +3,7 @@ import type { QueryColumn } from './query-catalog'
 import { Type } from 'apache-arrow/enum'
 import { columnOf, ipcOf } from './arrow-columns'
 import { plainRows } from './arrow-rows'
+import { startEngine } from './duckdb-start'
 import { quoteIdentifier } from './query-catalog'
 import { EXPORT_FILE, HARDENING } from './query-hardening'
 import { isNumericType } from './query-summary'
@@ -271,27 +272,9 @@ export function kindOf(type: { typeId: number, scale?: number }): ColumnKind {
   }
 }
 
-/**
- * DuckDB-wasm in a worker, as the Explorer's query panel starts it (`QueryPanel.vue`): the files of the build with exception
- * handling, which Vite publishes under `/_nuxt/` with the app (the worker runs as a script of this origin, with no blob and no
- * `importScripts`), so that nothing is fetched from a CDN.
- */
+/** The engine of the Query page: DuckDB-wasm as the Explorer's query panel starts it (`duckdb-start.ts`) */
 export async function browserBackend(): Promise<Backend> {
-  const [duckdb, { default: workerUrl }, { default: wasmUrl }] = await Promise.all([
-    import('@duckdb/duckdb-wasm'),
-    import('@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'),
-    import('@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url'),
-  ])
-  if (!(await duckdb.getPlatformFeatures()).wasmExceptions)
-    throw new Error('this browser lacks WebAssembly exception handling')
-  const database = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING), new Worker(workerUrl))
-  try {
-    await database.instantiate(wasmUrl)
-  }
-  catch (error) {
-    database.terminate().catch(() => {})
-    throw error
-  }
+  const database = await startEngine({ warningsOnly: true })
   const connection = await database.connect()
   return {
     async query(sql, signal) {

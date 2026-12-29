@@ -113,7 +113,8 @@ The estimate is an upper bound: the readings the resolution can hold in the wind
   timestamp. For `interpolate` and `summarize` it is the readings of the window for each parameter.
 - The end a station list states lags the data of a station that still reports. One that is at most a week old (62 days
   for monthly, 732 for annual data) is counted to now. An older one at midnight UTC is a date, counted to the end of its
-  day.
+  day, and so is an hourly one that `eccc/observation` or `nrcs/snotel` write as a date of the station's standard time
+  (read as the instant that day begins in UTC). An end with any other time of day than 00:00 UTC is that instant.
 - A `rank` reads outwards until it has that many stations with values. Its rows are counted from the stations up to the
   `rank`-th whose list record reaches the window (without one, the releases read), not from the `rank` nearest: a
   nearest station that closed before takes no place. One whose list lags (as above) takes one. A station that takes a

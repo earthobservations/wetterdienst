@@ -21,6 +21,7 @@ import http.server
 import re
 import socket
 import threading
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.request import urlopen
@@ -205,6 +206,35 @@ def test_the_window_loop_of_the_page_skips_a_window_without_readings(server: str
     df = namespace["df"]
     assert df.height == 5 * 144
     assert df.schema["timestamp"] == pl.Datetime("us", "UTC")
+
+
+def test_the_window_loop_of_the_page_writes_no_file_for_an_answer_in_part(
+    server: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A request that ran out of time is a 200 with `timeout-partial`: not a window to keep (GH-5255)."""
+    namespace: dict[str, Any] = {}
+    window = {"dt.date(2000, 1, 1), dt.date(2019, 12, 31)": "dt.date(2020, 1, 1), dt.date(2020, 1, 1)"}
+    _run(_block("def windows"), server, namespace, replace=window)
+
+    def slow(self: DwdObservationValues, station_id: str, parameter_or_dataset: Any) -> pl.DataFrame:  # noqa: ANN401
+        time.sleep(2.2)
+        return _readings(self, station_id, parameter_or_dataset)
+
+    # of 4 s the walk keeps the last 2 to answer: the first station is read and the second is not begun
+    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "4")
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", slow)
+    parameters = ["daily/climate_summary/temperature_air_mean_2m"]
+    day = dt.date(2020, 1, 1)
+
+    with pytest.raises(RuntimeError, match="answer is partial: The request ran out of time"):
+        namespace["read_windows"]("part", day, day, parameters, ["01048", "04411"])
+
+    assert not list(Path().glob("part-*.parquet"))
+    skipped = {"code": "file-skipped", "message": "a file was let go"}
+    namespace["get"] = lambda *_, **__: {"values": [{}], "metadata": {"warnings": [skipped]}}
+    with pytest.raises(RuntimeError, match="answer is partial: a file was let go"):
+        namespace["read_windows"]("part", day, day, parameters, ["01048"])
+    assert not list(Path().glob("part-*.parquet"))
 
 
 def test_the_window_loop_of_the_page_gives_an_empty_frame_when_every_window_is_empty(server: str) -> None:

@@ -2,7 +2,7 @@ import type { QueryCatalog, QueryNetwork, TableShape } from './query-catalog'
 import type { SqlToken } from './query-sql'
 import type { RowLimits } from './row-window'
 import { defaultDataset, engineTable, LONG_PART, NAME_ROOT, nearest, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_COLUMNS, wideColumns, writtenName } from './query-catalog'
-import { aboutRows, estimateRows } from './row-window'
+import { aboutRows, estimateRows, listRecords } from './row-window'
 import { timestampDate, timestampFault } from './timestamp'
 
 // From a query to the REST requests it needs (GH-4554). Pure: the page hands in the query as `utils/query-sql.ts` read it,
@@ -1033,15 +1033,16 @@ export function resolve(analysis: Analysis, catalog: QueryCatalog, lists: Statio
       throw new QueryRefused('too-many-stations', { table: name, count: ids.length, maximum: options.limits.max_stations })
 
     const listed = new Map((lists[networkKey(ref.provider, ref.network)] ?? []).map(station => [station.station_id, station]))
+    const records = listRecords(ids.map(id => listed.get(id) ?? {}), ref.provider, ref.network)
     const estimate = estimateRows({
       resolution: dataset.resolution as never,
-      records: ids.map(id => listed.get(id) ?? {}),
+      records,
       parameterCount,
       range: window ? { startDate: window.start, endDate: window.end } : undefined,
       now,
     })
     const wideEstimate = ref.shape === 'wide' && parameterCount > 1
-      ? estimateRows({ resolution: dataset.resolution as never, records: ids.map(id => listed.get(id) ?? {}), parameterCount: 1, range: window ? { startDate: window.start, endDate: window.end } : undefined, now })
+      ? estimateRows({ resolution: dataset.resolution as never, records, parameterCount: 1, range: window ? { startDate: window.start, endDate: window.end } : undefined, now })
       : estimate
     if (options.limits.max_rows > 0 && estimate.rows !== null && estimate.rows > options.limits.max_rows)
       throw new QueryRefused('too-many-rows', { table: name, rows: aboutRows(estimate.rows), maximum: options.limits.max_rows })

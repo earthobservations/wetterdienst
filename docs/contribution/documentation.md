@@ -227,4 +227,5 @@ it by hand to see the outputs in `pnpm dev`. A build without the file, a pull re
 
 ## Changelog
 
-An entry in `CHANGELOG.md` is for a page that stated something wrong, not for a new or reorganised page.
+A changelog entry (a file of `changelog.d/backend/`, see its `README.md`) is for a page that stated something wrong,
+not for a new or reorganised page.

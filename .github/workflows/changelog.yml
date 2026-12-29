@@ -1,0 +1,44 @@
+name: Changelog
+
+# The entry files of changelog.d/ are put together at a release (GH-5243). This holds their names and their form, so
+# that a malformed one is found on its pull request and not at the release. A job of its own, with no dependencies, so
+# that an entry does not start the test matrix.
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'changelog.d/**'
+      - 'scripts/changelog.py'
+      - '.github/workflows/changelog.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'changelog.d/**'
+      - 'scripts/changelog.py'
+      - '.github/workflows/changelog.yml'
+
+  # Allow job to be triggered manually.
+  workflow_dispatch:
+
+# A push to a pull request cancels the run it supersedes; a run on main is never cancelled once it has started
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+permissions: {}
+
+jobs:
+  entries:
+    name: Changelog entries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Acquire sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the entry files
+        run: python3 scripts/changelog.py check

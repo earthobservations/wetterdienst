@@ -43,7 +43,8 @@ const station = ref<Station | null>(null)
 const values = ref<any[]>([])
 // the unit of each parameter of the values, as the answer says (GH-3980)
 const units = ref<Record<string, string>>({})
-const pending = ref(false)
+// from the first moment where a station is asked for, so that the loading line is there while it is looked up (GH-5230)
+const pending = ref(!!stationId.value)
 
 // The widget follows the app settings' units (GH-3980), as the forecast page does: it has no unit parameter of its own,
 // and an embedding page that wants another unit than the app's settings has none to ask for. Embedded in an iframe of
@@ -121,20 +122,21 @@ async function fetchValues(s: Station) {
     ...meteogramValuesSettings(unitSettings.value),
   })
   try {
-    const res = await fetchRetrying(`/api/values?${params}`, { wanted: () => ticket === valuesTicket })
+    // given up after a while, its body with it (GH-5230): one that neither answers nor fails held the loading line until a reload
+    const answer = await withinDeadline(async (signal) => {
+      const res = await fetchRetrying(`/api/values?${params}`, { signal, wanted: () => ticket === valuesTicket })
+      if (!res.ok)
+        return { failed: backendFailure(res.status, res.statusText, await res.json().catch(() => null)) }
+      return { json: await readJsonAnswer<ValuesResponse>('/api/values', res) }
+    })
     if (ticket !== valuesTicket)
       return
-    if (!res.ok) {
-      const failed = backendFailure(res.status, res.statusText, await res.json().catch(() => null))
-      if (ticket === valuesTicket)
-        failure.value = failed
+    if (answer.failed) {
+      failure.value = answer.failed
       return
     }
-    const json = await readJsonAnswer<ValuesResponse>('/api/values', res)
-    if (ticket === valuesTicket) {
-      units.value = unitsOfAnswer(json)
-      values.value = json.values ?? []
-    }
+    units.value = unitsOfAnswer(answer.json)
+    values.value = answer.json.values ?? []
   }
   catch (e: any) {
     if (ticket === valuesTicket)
@@ -153,8 +155,12 @@ watch([station, unitsAsked], ([s]) => {
 })
 
 onMounted(async () => {
-  if (stationId.value)
-    await loadStation(stationId.value)
+  if (!stationId.value)
+    return
+  await loadStation(stationId.value)
+  // a station that was found has its values asked for by the watcher above, which holds the loading line until they are in
+  if (!station.value)
+    pending.value = false
 })
 </script>
 
