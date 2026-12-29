@@ -259,10 +259,15 @@ failure itself, or raises a `DownloadError` for a body, calls `drop_unreadable_d
   body that arrived and is none drops the copy itself (the NOAA hourly inventory does). An archive that is refused for
   what it holds (it unpacks past its ceiling, holds links, is compressed in a way that is not read) is a `DownloadError`
   to the caller and the file's failure here (`_UnreadableBodyError`).
-- **No loop.** A file is dropped at most once in five minutes. One that fails again right after it was fetched anew is a
-  reader that cannot read a good file, or a provider that sends a bad one for a while: it stays, fails at no cost to the
-  provider, and is dropped once the five minutes are over. The two readers that read again at once (a MOSMIX or DMO run
-  that is no zip, a SWSMOS run) read through the cache, so they ask the provider only where no copy is held.
+- **No loop.** A file is dropped at most once in five minutes, and the cooldown is `drop_cached_file`'s own (GH-5248):
+  a reader that calls it for an answer it cannot use, as `dwd/kostra`, `snotel`, `frost` or `oscar` do, is held to it
+  with no more to do. `cooldown=False` is AEMET's alone: where it reports a failure of its own or names data that cannot
+  be fetched (a refused key is asked once more, a lifted rate limit is seen by the next request) and for its credential
+  probe. An error that another provider writes into a 200 is held like any other body it cannot use. A file that fails
+  again right after it was fetched anew is a reader that cannot read a good file, or a provider that sends a bad one for
+  a while: it stays, fails at no cost to the provider, and is dropped once the five minutes are over. A reader that reads
+  again at once (a MOSMIX or DMO run that is no zip, a SWSMOS run, a storm-cell scan, a KOSTRA table) reads through the
+  cache, so it asks the provider only where no copy is held.
 - **The cache limit.** The blob, the date kept beside it and the row of the metadata file go, so the bytes the limit
   counts fall by what the file took; nothing is counted apart from the files that are there.
 - **Cache off.** Nothing changes: with `cache_disable` or `NO_CACHE` no copy is held and none is dropped.

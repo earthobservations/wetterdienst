@@ -509,12 +509,17 @@ def test_a_copy_of_the_cache_that_does_not_parse_is_fetched_once_more(monkeypatc
     download, asked = _download_of((TWO_CELLS_SCAN[:5000], True), (TWO_CELLS_SCAN, False))
     monkeypatch.setattr("wetterdienst.provider.dwd.storm_cells.api.download_file", download)
 
+    dropped: list[str] = []
+    monkeypatch.setattr(
+        "wetterdienst.provider.dwd.storm_cells.api.drop_cached_file", lambda url, *_a, **_k: dropped.append(url)
+    )
+
     result = DwdStormCellsRequest().query()
 
     assert result.df.height == 2
-    # the first read takes the copy of the cache as it is, the second asks for it again
-    assert asked[0]["refetch_before"] is None
-    assert asked[1]["refetch_before"] is not None
+    # the copy is dropped, and the file read once more
+    assert len(asked) == 2
+    assert [url.rsplit("/", 1)[-1] for url in dropped] == ["KONRAD3D_20261117T221500.xml"]
 
 
 def test_a_file_just_fetched_that_does_not_parse_is_not_fetched_again(monkeypatch: pytest.MonkeyPatch) -> None:
