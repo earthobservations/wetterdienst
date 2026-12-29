@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDocs } from '../../modules/docs/build'
 import { cellHash, convertMyst } from '../../modules/docs/convert'
-import { MAX_FILE_BYTES, MAX_OUTPUT_CHARS, MAX_OUTPUT_LINES, outputLookup, readOutputs, shownOutput } from '../../modules/docs/outputs'
+import { MAX_FILE_BYTES, MAX_IMAGE_CHARS, MAX_OUTPUT_CHARS, MAX_OUTPUT_LINES, outputLookup, readOutputs, shownOutput } from '../../modules/docs/outputs'
 
 // The recorded outputs of the code cells and their splicing into the pages (GH-3419). The recording is held by
 // tests/test_docs_samples.py with cells that call no provider; this holds the reading, with a fixture of what it writes.
@@ -117,6 +117,31 @@ describe('splicing the outputs into the cells', () => {
     const page = '```{code-cell} bash\nls\n```\n\n```{code-cell}\nprint(1)\n```\n'
     expect(convertMyst(page, { ...base, cellOutput: lookupOf('d287bb7f9d15abdc') }).body).toContain('second')
     expect(convertMyst(page, { ...base, cellOutput: lookupOf('0000000000000000') }).body).not.toContain('second')
+  })
+})
+
+describe('the charts a cell wrote', () => {
+  const base = { file: 'usage/page.md', routeOf: () => undefined }
+  const page = '```{code-cell}\nprint(1)\n```\n'
+  const chart = { name: 'chart.svg', svg: '<svg xmlns="http://www.w3.org/2000/svg"><path href="#a"/></svg>' }
+  const lookupOf = (images: unknown, hash = 'd287bb7f9d15abdc') =>
+    outputLookup({ version: 1, pages: { 'usage/page.md': [{ index: 0, line: 1, hash, output: '', error: null, images: images as never }] } })
+
+  it('puts a chart after the cell that wrote it, and none after a cell that was edited since', () => {
+    const cellImages = (lookup: ReturnType<typeof outputLookup>) => (file: string, index: number, hash: string) =>
+      lookup.images(file, index, hash).map(image => ({ name: image.name, src: `/docs-outputs/${image.name}` }))
+    expect(convertMyst(page, { ...base, cellImages: cellImages(lookupOf([chart])) }).body)
+      .toBe('```python\nprint(1)\n```\n\n![Chart chart.svg, drawn by the code above](/docs-outputs/chart.svg)\n')
+    expect(convertMyst(page, { ...base, cellImages: cellImages(lookupOf([chart], '0000000000000000')) }).body).not.toContain('![')
+  })
+
+  it('takes only a plain SVG: nothing that runs or loads where the file is opened by itself', () => {
+    const images = (entry: unknown) => lookupOf([entry]).images('usage/page.md', 0, 'd287bb7f9d15abdc')
+    expect(images(chart)).toEqual([chart])
+    for (const svg of ['<svg><script>x()</script></svg>', '<svg onload="x()"/>', '<svg><a href="https://example.org"/></svg>', '<svg><image xlink:href="//example.org/x"/></svg>', '<svg><foreignObject/></svg>', '<html/>', `<svg>${'x'.repeat(MAX_IMAGE_CHARS)}</svg>`])
+      expect(images({ name: 'chart.svg', svg })).toEqual([])
+    expect(images({ name: '../chart.svg', svg: chart.svg })).toEqual([])
+    expect(images(null)).toEqual([])
   })
 })
 

@@ -23,7 +23,17 @@ export interface RecordedCell {
   hash: string
   output: string
   error: string | null
+  /** The charts the cell wrote, as SVG files */
+  images?: RecordedImage[]
 }
+
+export interface RecordedImage {
+  name: string
+  svg: string
+}
+
+/** A chart of a year of daily values is some 150 kB */
+export const MAX_IMAGE_CHARS = 500_000
 
 export interface OutputsDocument {
   version: 1
@@ -56,6 +66,16 @@ function isCell(cell: unknown): cell is RecordedCell {
 }
 
 /**
+ * A picture the site may serve as a file of its own: an SVG with a plain name, of a size a chart has, and with nothing
+ * that runs or loads where the file is opened by itself (the recording is data another job wrote)
+ */
+function isImage(image: unknown): image is RecordedImage {
+  const { name, svg } = (image ?? {}) as Partial<RecordedImage>
+  return typeof name === 'string' && /^[\w-]+\.svg$/.test(name) && typeof svg === 'string' && svg.length <= MAX_IMAGE_CHARS
+    && svg.startsWith('<svg') && !/<script|<foreignObject|<!|\son\w+\s*=|javascript:|(?:href|src)\s*=\s*["'](?!#)/i.test(svg)
+}
+
+/**
  * The text a page shows of an output: the control characters a terminal writes are taken out (a carriage return would end a
  * line for the Markdown parser), and what is longer than a reader wants is cut at the end of a line (a line longer than all of
  * it, in its middle), with a line that says so
@@ -76,14 +96,18 @@ export function shownOutput(output: string): string {
 export interface OutputLookup {
   /** The output to put after the cell, or undefined: none recorded, recorded for other code, or recorded as failed */
   (file: string, index: number, hash: string): string | undefined
+  /** The charts to put after the cell, under the same conditions */
+  images: (file: string, index: number, hash: string) => RecordedImage[]
   /** What the lookups found, for the report of the build */
   stats: { shown: number, stale: number, failed: number }
 }
 
 export function outputLookup(document: OutputsDocument | undefined): OutputLookup {
   const stats = { shown: 0, stale: 0, failed: 0 }
+  const recorded = (file: string, index: number) =>
+    (document && Object.hasOwn(document.pages, file) ? document.pages[file] : undefined)?.find(cell => cell.index === index)
   const lookup = ((file: string, index: number, hash: string) => {
-    const cell = (document && Object.hasOwn(document.pages, file) ? document.pages[file] : undefined)?.find(recorded => recorded.index === index)
+    const cell = recorded(file, index)
     if (!cell)
       return undefined
     if (cell.hash !== hash) {
@@ -99,6 +123,12 @@ export function outputLookup(document: OutputsDocument | undefined): OutputLooku
     stats.shown++
     return shownOutput(cell.output)
   }) as OutputLookup
+  lookup.images = (file, index, hash) => {
+    const cell = recorded(file, index)
+    if (!cell || cell.hash !== hash || cell.error || !Array.isArray(cell.images))
+      return []
+    return cell.images.filter(isImage)
+  }
   lookup.stats = stats
   return lookup
 }
