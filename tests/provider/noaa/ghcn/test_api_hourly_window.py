@@ -21,7 +21,7 @@ from wetterdienst import Settings
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest, api
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
 UTC = dt.UTC
 STATION = "ACM00078861"
@@ -62,8 +62,9 @@ def _values(
     parameters: Sequence[str],
     start: dt.datetime | None = None,
     end: dt.datetime | None = None,
+    body: bytes | None = None,
 ) -> pl.DataFrame:
-    body = _file()
+    body = body or _file()
     serve(monkeypatch, api, {f"GHCNh_{STATION}": body})
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data", parameter) for parameter in parameters] or [("hourly", "data")],
@@ -99,6 +100,90 @@ def test_a_run_in_a_year_of_whole_degrees_is_not_stuck_for_the_month_around_it(
     df = _values(monkeypatch, ["temperature_air_2m"], RUN_START, RUN_END)
     assert df.height == 30
     assert df["quality_flags"].unique().to_list() == [None]
+
+
+def _hours(first: dt.datetime, after: dt.datetime) -> Iterator[dt.datetime]:
+    while first < after:
+        yield first
+        first += dt.timedelta(hours=1)
+
+
+def _psv(rows: Sequence[tuple[dt.datetime, dict[str, str]]]) -> bytes:
+    columns = [parameter.name_original for parameter in NoaaGhcnRequest.metadata["hourly"]["data"]]
+    return ghcnh_psv(STATION, columns, [(f"{stamp:%Y-%m-%dT%H:%M:%S}", row) for stamp, row in rows])
+
+
+def test_a_year_that_tells_no_step_is_judged_at_the_step_of_the_whole_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2001 holds one run of 26 readings and nothing else: the years around it say it is read in whole degrees."""
+    run = dt.datetime(2001, 6, 10, tzinfo=UTC)
+    stamps = [
+        *_hours(dt.datetime(2000, 1, 1, tzinfo=UTC), dt.datetime(2000, 11, 1, tzinfo=UTC)),
+        *_hours(dt.datetime(2002, 3, 1, tzinfo=UTC), dt.datetime(2003, 1, 1, tzinfo=UTC)),
+    ]
+    rows = [(stamp, {"temperature": f"{10 + stamp.hour % 7}"}) for stamp in stamps]
+    rows += [(stamp, {"temperature": "13.3"}) for stamp in _hours(run, run + dt.timedelta(hours=26))]
+    df = _values(monkeypatch, ["temperature_air_2m"], run, run + dt.timedelta(days=2), body=_psv(sorted(rows)))
+    assert df.height == 26
+    assert df["quality_flags"].unique().to_list() == [None]
+
+
+def test_the_routine_minute_is_that_of_the_whole_month(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reports of the first days, far before the window, say that :20 is the routine one of January and not :50."""
+    day = dt.timedelta(days=1)
+    january = dt.datetime(2001, 1, 1, tzinfo=UTC)
+    reports = {20: [*_hours(january, january + 9 * day)], 50: [*_hours(january + 25 * day, january + 40 * day)]}
+    reports[20] += _hours(january + 29 * day, january + 30 * day)
+    rows = [
+        (
+            stamp.replace(minute=minute),
+            {"precipitation": "1.0" if minute == 20 else "2.0", "precipitation_Report_Type": "FM15"},
+        )
+        for minute, stamps in reports.items()
+        for stamp in stamps
+    ]
+    df = _values(
+        monkeypatch,
+        ["precipitation_amount_since_last_routine_report"],
+        january + 29 * day + dt.timedelta(hours=1),
+        january + 29 * day + dt.timedelta(hours=5),
+        body=_psv(sorted(rows, key=lambda row: row[0])),
+    )
+    assert df["value"].to_list() == [1.0] * 5
+
+
+def test_the_first_reading_of_a_window_is_judged_against_the_one_before_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A jump from a run that ends an hour before the window is a step: the run is not stuck, so it is a neighbour.
+
+    The run is that of April, 30 hours in a year of whole degrees. Were it judged by the months around the window it
+    would be stuck, and a stuck reading is no neighbour of a jump.
+    """
+    jump = RUN_END + dt.timedelta(hours=1)
+    rows = [
+        (stamp, {"temperature": f"{10 + stamp.hour % 7}" if stamp.month != 4 else f"{10 + stamp.hour % 7}.5"})
+        for stamp in _hours(dt.datetime(2001, 1, 1, tzinfo=UTC), RUN_START)
+    ]
+    rows += [(stamp, {"temperature": "13.3"}) for stamp in _hours(RUN_START, jump)]
+    rows += [(stamp, {"temperature": f"{35 + stamp.hour % 2}"}) for stamp in _hours(jump, jump + dt.timedelta(days=3))]
+    rows += [
+        (stamp, {"temperature": f"{10 + stamp.hour % 7}"})
+        for stamp in _hours(dt.datetime(2001, 6, 1, tzinfo=UTC), dt.datetime(2002, 1, 1, tzinfo=UTC))
+    ]
+    df = _values(monkeypatch, ["temperature_air_2m"], jump, jump + dt.timedelta(hours=2), body=_psv(rows))
+    assert df["quality_flags"].to_list() == ["suspect:step", None, None]
+
+
+def test_the_series_searched_are_in_the_order_the_dataset_declares(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whichever rows were read, `metadata.search.series` lists the parameters in one order."""
+    serve(monkeypatch, api, {f"GHCNh_{STATION}": _file()})
+    request = NoaaGhcnRequest(
+        parameters=[("hourly", "data")], start=RUN_START, end=RUN_END, settings=Settings(cache_disable=True)
+    )
+    result = stations_result(request, "hourly", "data", STATION).values().all(sort="-timestamp", max_rows=10)
+    assert result.search is not None
+    declared = [parameter.name for parameter in NoaaGhcnRequest.metadata["hourly"]["data"]]
+    listed = result.search.series["parameter"].to_list()
+    assert len(listed) > 3
+    assert listed == sorted(listed, key=declared.index)
 
 
 @pytest.mark.parametrize(
@@ -156,6 +241,11 @@ def _open_quote(body: bytes) -> bytes:
     [
         pytest.param(lambda body: body + b"\n" + body.split(b"\n")[1] + b"|1|2", id="a-line-too-long"),
         pytest.param(_overfull_and_cut, id="beside-a-cut-line"),
+        # as many separators in the whole body as the header asks for, and two lines that do not hold it
+        pytest.param(
+            lambda body: body + b"\n" + body.split(b"\n")[1] + b"|1\n" + body.split(b"\n")[1].rsplit(b"|", 1)[0],
+            id="beside-a-short-line",
+        ),
     ],
 )
 def test_a_line_with_more_fields_than_the_header_is_still_refused(
@@ -184,3 +274,10 @@ def test_a_quote_that_is_not_closed_is_still_refused(monkeypatch: pytest.MonkeyP
     )
     with pytest.raises(pl.exceptions.ComputeError):
         stations_result(request, "hourly", "data", STATION).values().all()
+
+
+def test_a_direction_without_the_speed_beside_it_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file that lost the wind speed would have the 0 of a calm read as a bearing."""
+    body = _psv([(RUN_START, {"wind_direction": "0"})]).replace(b"|wind_speed|", b"|wind_sped|")
+    with pytest.raises(pl.exceptions.ColumnNotFoundError, match="wind_speed"):
+        _values(monkeypatch, ["wind_direction"], RUN_START, RUN_END, body=body)

@@ -10,6 +10,7 @@ import threading
 from contextvars import ContextVar
 from dataclasses import dataclass
 from http import HTTPStatus
+from io import BytesIO
 from typing import TYPE_CHECKING, NamedTuple
 
 import polars as pl
@@ -48,7 +49,6 @@ from wetterdienst.util.response_warnings import (
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Iterator
-    from io import BytesIO
 
     from typing_extensions import Unpack
 
@@ -442,9 +442,9 @@ def _ghcnh_columns(content: BytesIO, parameters: Collection[str]) -> list[str] |
     Each element with its codes, the speed beside a direction (a 0 beside a speed of 0 is a calm, GH-2794) and, for the
     precipitation, the report type that says which report closes its hour (GH-2841).
 
-    None reads every column, for a body that is not regular: a quote, or a count of separators that is not that of the
-    header for every line. A read of some columns takes a line with too many fields without a word, and loses the rows
-    after a quote that is not closed; a read of all refuses them.
+    None reads every column, for a body that is not regular: one with a quote, or with a line that does not have the
+    header's number of separators. A read of some columns takes a line with too many fields without a word, and loses
+    the rows after a quote that is not closed; a read of all refuses them.
     """
     wanted = {"STATION", "DATE"}
     for parameter in parameters:
@@ -456,8 +456,10 @@ def _ghcnh_columns(content: BytesIO, parameters: Collection[str]) -> list[str] |
     header = pl.read_csv(content, separator="|", has_header=True, n_rows=0).columns
     content.seek(0)
     body = content.getvalue()
-    lines = body.count(b"\n") + (not body.endswith(b"\n"))
-    if b'"' in body or body.count(b"|") != (len(header) - 1) * lines:
+    # one line at a time, which `BytesIO` reads off the bytes it was given: a count of the whole body would let a line
+    # with too many fields make up for one with too few
+    separators = len(header) - 1
+    if b'"' in body or any(line.count(b"|") != separators for line in BytesIO(body)):
         return None
     return [column for column in header if column in wanted]
 
@@ -511,7 +513,8 @@ def _hourly_readings(df: pl.DataFrame, parameters: list[str]) -> pl.DataFrame:
             pl.col(f"{parameter}_Quality_Code").replace(GHCNH_NO_CODE, None).alias("quality"),
             pl.col(f"{parameter}_Measurement_Code").replace(GHCNH_NO_CODE, None).alias("measurement"),
             pl.col(f"{parameter}_Source_Code").replace(GHCNH_NO_CODE, None).alias("source"),
-            (pl.col(speed) if speed in df.columns else pl.lit(None, dtype=pl.String)).alias(SPEED_BESIDE),
+            # a file without the speed of a direction fails as one without an element does: a calm is not to be told
+            (pl.col(speed) if speed else pl.lit(None, dtype=pl.String)).alias(SPEED_BESIDE),
         )
         return pl.when(closing).then(fields) if parameter == "precipitation" else fields
 
