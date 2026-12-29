@@ -1,6 +1,6 @@
 # Ask the weather
 
-The home page of the app (`/`) shows the eight [tools](index.md#the-tools) and **Ask the weather**, five questions that it answers from live data. The method behind each answer is on the [Methods](reference-pages.md#methods) page.
+The home page of the app (`/`) shows the eight [tools](index.md#the-tools) and **Ask the weather**, five questions that it answers from live data. The method behind each answer is on the [Methods](reference-pages.md#methods) page. On a phone the questions come first and the tools follow them, two to a row; on a wider screen the tools are above the questions.
 
 ## The questions
 
