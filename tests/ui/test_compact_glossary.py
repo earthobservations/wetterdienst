@@ -30,7 +30,8 @@ from wetterdienst.ui.restapi import app
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
-ONE = {"parameter": "temperature_air_mean_2m", "limit": 3}
+#: a text that three names hold and none is the whole of, so no entry lists its networks
+ONE = {"parameter": "temperature_air_mean_2", "limit": 3}
 
 
 def _rest(fmt: str | None = "compact", **params: Any) -> Any:  # noqa: ANN401
@@ -100,7 +101,7 @@ def test_rest_and_the_cli_keep_json_as_the_default() -> None:
 
     assert response.headers["content-type"].startswith("application/json")
     assert response.json()["parameters"][0]["name"] == "temperature_air_mean_2m"
-    assert _without_time(json.loads(_cli("--parameter=temperature_air_mean_2m", "--limit=3").stdout)) == _without_time(
+    assert _without_time(json.loads(_cli("--parameter=temperature_air_mean_2", "--limit=3").stdout)) == _without_time(
         response.json()
     )
 
@@ -230,8 +231,8 @@ def test_the_python_call_keeps_what_it_did_and_nothing_of_another_response() -> 
 def test_rest_cli_and_python_write_the_same_text() -> None:
     """The same bytes from the route, the command and `get_glossary_compact`, the Python call."""
     rest = _rest().text
-    via_cli = _cli("--parameter=temperature_air_mean_2m", "--limit=3", "--format=compact")
-    python = get_glossary_compact(parameter="temperature_air_mean_2m", limit=3)
+    via_cli = _cli("--parameter=temperature_air_mean_2", "--limit=3", "--format=compact")
+    python = get_glossary_compact(parameter="temperature_air_mean_2", limit=3)
 
     assert via_cli.exit_code == 0, via_cli.output
     assert via_cli.stdout == rest == python
@@ -322,7 +323,7 @@ def test_a_tool_that_asks_for_json_gets_the_envelope_of_the_rest_route() -> None
         ["name", "unit_type", "unit", "unit_symbol", "description", "aggregation"]
     ] * 3
     assert entries == list(get_glossary(**ONE))
-    assert answer["metadata"]["request"] == {"parameter": "temperature_air_mean_2m", "unit_type": None, "limit": 3}
+    assert answer["metadata"]["request"] == {"parameter": "temperature_air_mean_2", "unit_type": None, "limit": 3}
     assert answer["metadata"]["counts"] == {"parameters": 3}
     # the structured content is wrapped by the tool as `{"result": ...}` in its content too
     assert json.loads(result.content[0].text) == {"result": answer}
@@ -356,7 +357,7 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     assert schema["default"] == "compact"
     assert "chart" not in schema["description"].lower()
     description = " ".join((tool.description or "").split())
-    assert "Compact text: a table `parameters`." in description
+    assert "Compact text: tables `parameters`, `networks`." in description
     assert len(tool.description) < 4096
     assert {"string"} <= {member.get("type") for member in tool.output_schema["properties"]["result"]["anyOf"]}
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/glossary"]["get"]["parameters"]}

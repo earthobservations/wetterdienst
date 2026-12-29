@@ -1014,6 +1014,8 @@ of JSON for the 198 rows of 2020 (21,106 for the 162 of 2010R), so it fits [the 
 `glossary` says what a parameter means and which unit its values come back in. Its JSON is a `metadata` block and
 `parameters`, a list of entries with the same six keys each (`name`, `unit_type`, `unit`, `unit_symbol`, `description`
 and `aggregation`, null for a plain name); the compact text is a header of the warnings and one table of the parameters.
+The entry that `parameter` names in full has `networks` too, a second table `networks` under `# parameter: <name>` with
+`provider`, `network` and `resolutions`, the resolutions joined by `|`.
 
 ```text
 # wetterdienst-compact/1 glossary
@@ -1029,7 +1031,7 @@ temperature_air_mean_2m_yesterday,temperature,degree_celsius,°C,Mean air temper
 # end rows=3
 ```
 
-(`parameter=temperature_air_mean_2m&limit=3`, the case `glossary-temperature-air-mean-2m` of the benchmark.) **Everything a
+(`parameter=temperature_air_mean_2&limit=3`, a text that no name is the whole of, so there is no table `networks`.) **Everything a
 call copies out of the answer is a cell of a row**: the `name` (what ends `<resolution>/<dataset>/<name>` in `parameters`),
 and `unit_type` and `unit` (the quantity and the unit's name that `unit_targets` is written from) and `unit_symbol`, which
 are in every row and never an attribute, even where every row has the same (a filter by `unit_type` lists one quantity).
@@ -1056,22 +1058,22 @@ line, a number or a bool) come back as they went in.
 
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| `parameter=temperature_air_mean_2m&limit=3` (the case `glossary-temperature-air-mean-2m` of the benchmark) | 1,066 | 523 | -51 % |
-| `parameter=temperature_air_mean_2m&limit=1` (one entry: the header and the column line are the most) | 633 | 258 | -59 % |
+| `parameter=temperature_air_mean_2m&limit=3` (the case `glossary-temperature-air-mean-2m` of the benchmark), with the `networks` of the first | 2,308 | 1,133 | -51 % |
+| `parameter=temperature_air_mean_2m&limit=1` (one entry and its `networks`) | 1,875 | 868 | -54 % |
 | `parameter=radiation` (12 entries) | 4,306 | 3,093 | -28 % |
-| `unit_type=pressure` (14) | 3,972 | 2,527 | -36 % |
+| `unit_type=pressure` (14) | 3,972 | 2,580 | -35 % |
 | `unit_type=speed` (23) | 5,188 | 3,062 | -41 % |
-| `parameter=temperature` (209) | 45,983 | 28,803 | -37 % |
-| no filter (656) | 150,313 | 97,392 | -35 % |
+| `parameter=temperature` (212) | 47,060 | 29,649 | -37 % |
+| no filter (660) | 151,712 | 98,536 | -35 % |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs
-no network and no stub.) The text is 28 to 59 % smaller than the JSON in every row above, one entry included, since the
+no network and no stub.) The text is 28 to 54 % smaller than the JSON in every row above, one entry included, since the
 `metadata` block of the JSON (about 440 characters) is more than the header and the column line of the text.
 
 A tool's `glossary` answer is cut to [the budget](mcp.md#the-size-of-an-answer) in both formats, after whole entries (the
 first of the table, in its order), and is whole where it fits, with no room kept for the note of a cut of it. The whole
-table is over 40,000 characters in either format: a tool returns the first 256 of 656 entries as text and the first 169
+table is over 40,000 characters in either format: a tool returns the first 255 of 660 entries as text and the first 169
 as JSON. The note is the warning `answer-truncated` of the header (`# warning answer-truncated: ...`) and of the
 `warnings` of the `metadata` block of the JSON (GH-4890). It says how
 many of how many entries are returned and how to get the rest: for a JSON answer whose request is whole as text
