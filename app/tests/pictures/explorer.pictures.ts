@@ -21,7 +21,6 @@ function path(parameters: string) {
   return '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary'
     + `&parameters=${parameters}&mode=station&stations=05779&startDate=2002-08-01&endDate=2002-08-31`
 }
-const PATH = path('temperature_air_mean_2m,precipitation_amount')
 const COVERAGE = {
   daily: {
     description: null,
