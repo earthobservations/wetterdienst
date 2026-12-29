@@ -97,7 +97,9 @@ def record_order(
     return order
 
 
-def describe_other_matches(df: pl.DataFrame, station_ids: tuple[str, ...]) -> str:
+def describe_other_matches(
+    df: pl.DataFrame, station_ids: tuple[str, ...], *, local_date_ends: frozenset[str] = frozenset()
+) -> str:
     """Name the other stations a name matched as well as the one chosen, with the years of their records.
 
     Empty where there is none. At most `MAX_OTHER_MATCHES` are named, and how many there are is said, so that the
@@ -110,7 +112,7 @@ def describe_other_matches(df: pl.DataFrame, station_ids: tuple[str, ...]) -> st
     spans: dict[str, str] = {}
     if {"resolution", "start_timestamp", "end_timestamp"} <= set(df.columns):
         rows = df.filter(pl.col("station_id").is_in(shown)).select(
-            "station_id", "resolution", "start_timestamp", counted_end(now)
+            "station_id", "resolution", "start_timestamp", counted_end(now, local_date_ends)
         )
         for (station_id,), own in rows.group_by("station_id"):
             first = cast("dt.datetime | None", own.get_column("start_timestamp").min())

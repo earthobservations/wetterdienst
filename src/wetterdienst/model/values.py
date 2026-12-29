@@ -922,8 +922,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
     def _other_matches(self) -> str:
         """Name the stations a name matched as well as those read, empty for any other selection (GH-4874)."""
-        df = self._sr.request._record_bounds(self._sr._df_all)  # noqa: SLF001
-        return describe_other_matches(df, self._sr._equal_matches)  # noqa: SLF001
+        request = self._sr.request
+        df = request._record_bounds(self._sr._df_all)  # noqa: SLF001
+        return describe_other_matches(df, self._sr._equal_matches, local_date_ends=request._local_date_ends)  # noqa: SLF001
 
     def _stations_walked(self, position: int, collected: int, stations: int) -> ValuesResult:
         """Give the `StationsWalked` of this point of the walk, in the place of a result among those it yields."""

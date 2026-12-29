@@ -95,7 +95,8 @@ or a usage error. [The OpenAPI document](versioning.md#the-openapi-document) sta
   A station list without dates is ordered by the last step alone.
 - Where the station read holds no values of a parameter, the first `parameter-without-rows` warning (or
   `station-skipped`, with `min_coverage`) names up to five of the other equally good matches with the years of their
-  records; `from 1950` is a record the list states no end for.
+  records; `from 1950` is a record the list states no end for. A window that holds no date of a monthly or annual value
+  names none, as no station would have one.
 - With a `timestamp` the name is matched among the stations that have a record in that window, so the best match is not
   a station that closed before it while one of the same name is open. A window that no station of the name covers is an
   empty result. `filter_by_name` does the same with the `start` and `end` of its request.
