@@ -83,7 +83,7 @@ NDJSON_MEDIA_TYPE = "application/x-ndjson"
 #: how many rows of a frame, a station's values or a listing of stations, are written at once
 ROWS_BATCH = 2_000
 #: the pieces the body of a stream, and a large body of one answer (`ui.middleware`), is handed to the server in,
-#: each held to the stall timeout: the chunk of one station, or one body, can be many megabytes, which the server
+#: each held to the stall timeout: a chunk of a stream, or one body, can be many megabytes, which the server
 #: would take whole and a slow client could not be told from a stalled one by
 PIECE_BYTES = 64 * 1024
 #: the keys of `scope["state"]` through which a stream and the middleware speak: the threads that still produce a chunk
