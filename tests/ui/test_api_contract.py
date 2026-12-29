@@ -9,7 +9,6 @@ through the app's routes and handlers.
 from __future__ import annotations
 
 import asyncio
-from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -18,6 +17,7 @@ from fastapi.testclient import TestClient
 from wetterdienst import exceptions
 from wetterdienst.provider.knmi.observation import edr
 from wetterdienst.ui import restapi
+from wetterdienst.ui.problems import status_phrase
 from wetterdienst.util import network
 
 if TYPE_CHECKING:
@@ -124,7 +124,7 @@ def _is_a_problem(response: Any, status: int, kind: str | None = None) -> dict[s
     assert response.headers["X-Request-ID"] == body["request_id"]
     assert ("Retry-After" in response.headers) == (status in (502, 503, 504))
     assert body["status"] == status
-    assert body["title"] == HTTPStatus(status).phrase
+    assert body["title"] == status_phrase(status)
     assert isinstance(body["detail"], str)
     return body
 
@@ -375,6 +375,15 @@ def _text_of(body: dict[str, Any]) -> str:
 def test_the_statuses_of_the_table_are_all_covered() -> None:
     """The table above is the contract's: 400, 404, 501, 502, 503, 504 and 500 each by an exception, and 422 below."""
     assert {param.values[1] for param in STATUS_TABLE} == {400, 404, 500, 501, 502, 503, 504}
+
+
+@pytest.mark.parametrize(
+    ("status", "phrase"),
+    [(413, "Content Too Large"), (414, "URI Too Long"), (416, "Range Not Satisfiable"), (422, "Unprocessable Content")],
+)
+def test_the_title_of_a_renamed_status_is_the_same_on_every_python(status: int, phrase: str) -> None:
+    """Python 3.11 and 3.12 say the old phrases, so the four RFC 9110 renamed are pinned (GH-4861)."""
+    assert status_phrase(status) == phrase
 
 
 def test_a_request_of_the_wrong_shape_is_a_422_problem_with_its_errors(client: TestClient) -> None:

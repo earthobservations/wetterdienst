@@ -84,7 +84,7 @@ container runs the probe instead. Some hosting platforms accept only letters, di
 `- _ . / : = @ , +` in such a command, which this passes (a `python -c` one-liner does not):
 
 ```text
-python -P -m wetterdienst.ui.healthcheck http://localhost:3000/health
+python -P -m wetterdienst.ui.healthcheck http://localhost:7890/health
 ```
 
 The image's check stays on `/health` on purpose: it asks whether the process answers, and an unhealthy container is

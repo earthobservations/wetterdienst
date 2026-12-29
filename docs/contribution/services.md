@@ -355,6 +355,14 @@ The tests hold every provider to the same rules, and fail until a new one has wh
   [licences and credit lines](../data/provider/licenses.md) page by itself, which is built from these fields. The
   answers carry the note of what wetterdienst did to the data on their own (`model/processing_note.py`), the same for
   every provider.
+- **What `tests/test_provider_terms.py` asks of its terms**:
+  - a `## License` section in the provider page that links the licence each network declares;
+  - a row in [the page on the data](../data/provider/data-use.md), under "How it asks the provider", that links that
+    section;
+  - for a network that needs a key: a row under "Keys and credentials" on the same page, and the provider in the list
+    of keyed providers in the test;
+  - an `attribution` in the metadata, or an entry in `ATTRIBUTION_NOT_ASKED` with the words of the terms;
+  - for each new directory of `tests/provider` that holds data files: its name under "The repository's own files".
 - **A stub of its station catalogue** in `tests/provider/station_catalogue_stubs.py`: rows of the real list, served
   through the provider's own reader. The rules of `tests/provider/station_catalogue.py` apply to it, and to the live
   list in `test_station_catalogues_live.py` (marker `remote`). A provider of one country adds its bounding box to
@@ -363,7 +371,8 @@ The tests hold every provider to the same rules, and fail until a new one has wh
   `station_id_list` in its metadata (`StationIdList`: the resolution, the dataset and the id columns), which is what
   [`station-ids`](../usage/station_ids.md#the-lists) asks. `tests/metadata/test_station_id_list.py` holds the
   declaration to the stub of that list (a stub that fills an id of an undeclared network, or a declaration that names a
-  column its stub does not fill, fails) and to the table of that page.
+  column its stub does not fill, fails) and to the table of that page. The test also lists the networks that declare
+  one, so add the new network there (and to the keyed ones, if it needs a key).
 - **A stub of its values** in `tests/provider/value_stubs.py`, or the network and the reason it has none yet in
   `NO_STUB` (Step 3).
 - **An offline test** of the request, built from a response of the source as it is served, so that it runs without
