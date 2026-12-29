@@ -59,6 +59,8 @@ _WINDOW_SPAN: dict[Resolution, dt.timedelta] = {
     Resolution.DAILY: dt.timedelta(days=3650),
 }
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+#: the year nothing is asked for before, for a station the list gives no start: earlier than DMI's records
+_FIRST_YEAR = 1850
 # DMI serves the aggregate of a day, a month or a year that is still running as the value of that day, month or year,
 # from the readings it has so far, and marks nothing (read 2026-11-15: 06180's daily record of the day in progress from
 # 16 readings at 15:17 UTC, 2026's annual mean from 319 days and the month of November from 15, all `validity: true`
@@ -390,10 +392,11 @@ class DmiObservationValues(TimeseriesValues):
             return pl.DataFrame()
 
         settings = cast("Settings", self._sr.request.settings)
-        start_date = self._sr.start
-        end_date = self._sr.end
-        if not start_date or not end_date:
+        # no window of pages before the record or after now (GH-5309); None for a request without dates as well
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None:
             return pl.DataFrame()
+        start_date, end_date = cast("dt.datetime", self._sr.start), cast("dt.datetime", self._sr.end)
         resolution = dataset.resolution.value
         time_resolution = self._resolution_to_time_resolution[resolution]
         # DMI matches its datetime filter against each aggregate's `from` *instant*. For
@@ -408,8 +411,8 @@ class DmiObservationValues(TimeseriesValues):
         # their `from`, so a value stamped at the start of the window has its `from` an hour before it. The
         # request's bounds are UTC, so the "Z" filter is true.
         margin = dt.timedelta(0) if resolution == Resolution.HOURLY else dt.timedelta(days=1)
-        start = start_date - (dt.timedelta(hours=1) if resolution == Resolution.HOURLY else margin)
-        end = end_date + margin
+        start = window[0] - (dt.timedelta(hours=1) if resolution == Resolution.HOURLY else margin)
+        end = window[1] + margin
 
         # DMI returns every parameter for the station in one response; keep only the ones
         # mapped in this dataset's metadata (their raw parameterId is name_original).
