@@ -1,8 +1,9 @@
 // What the app's tools can do with one provider (GH-4878): the links at the top of its page. Pure: the provider is handed to it.
 //
 // The Explorer takes any network it can read, so its link is derived from the list of the backend. Each other tool reads networks of its
-// own, written here once; `tests/unit/provider-tools.test.ts` holds them to the constants the tools ask with, and
-// `tests/ui/test_app_provider_tools.py` to the backend's registry.
+// own, written here once; `tests/ui/test_app_provider_tools.py` holds them to the backend's registry, and
+// `tests/unit/provider-tools.test.ts` those of the forecast and the stripes to the constants these tools ask with (the radar, the
+// warnings and the heavy rainfall ask routes of their own, which name no network).
 
 import type { NetworkKind, Provider, ProviderNetwork } from '#shared/types/api'
 import { EXPLORER_KINDS, explorerAddress } from './docs-links'
@@ -21,7 +22,7 @@ export const TOOL_NETWORKS: readonly { key: ProviderToolKey, provider: string, n
   { key: 'forecast', provider: 'dwd', network: 'mosmix', to: '/meteogram' },
   { key: 'radar', provider: 'dwd', network: 'radar', to: '/radar' },
   { key: 'warnings', provider: 'dwd', network: 'alerts', to: '/map?warnings=1' },
-  // KOSTRA-DWD is no network of the registry: it is DWD's, and its design rainfall is made from DWD's observations
+  // KOSTRA-DWD is DWD's but no network of the registry, so it is shown wherever DWD's main network is
   { key: 'kostra', provider: 'dwd', network: 'observation', to: '/kostra' },
   { key: 'stripes', provider: 'dwd', network: 'observation', to: '/stripes' },
   { key: 'stripes', provider: 'noaa', network: 'ghcn', to: '/stripes?provider=noaa&network=ghcn' },

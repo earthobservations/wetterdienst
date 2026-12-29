@@ -15,7 +15,7 @@ function provider(id: string, networks: Array<[string, ProviderNetwork['kind'], 
 const links = (of: Provider) => providerTools(of).map(tool => [tool.key, tool.to])
 
 describe('providerTools', () => {
-  it('names for each tool the network the tool itself asks', () => {
+  it('names for the forecast and the stripes the networks these tools ask', () => {
     const of = (key: string, id: string) => TOOL_NETWORKS.find(tool => tool.key === key && tool.provider === id)
     expect(of('forecast', 'dwd')).toMatchObject({ provider: MOSMIX_METEOGRAM.provider, network: MOSMIX_METEOGRAM.network })
     expect(of('stripes', 'dwd')).toMatchObject(DWD_NETWORK)
