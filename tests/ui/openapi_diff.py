@@ -39,8 +39,25 @@ Everything else is additive and passes: a new path, operation, optional paramete
 media type, a new alternative of what a request takes, and a looser bound or no pattern. The by-convention rule of the
 compatibility policy is that a tighter default or bound is a break, and this is what holds it.
 
+Two objects or arrays of a union that have one name (the component they refer to, else their title; of an array that
+of its items) are one schema, before and after, and are compared member by member (GH-4913). Two that swap their names
+are told as changed, though the union takes and gives what it did. Where there is more than one object or array among
+them the finding names it (`<_ValuesWithSettingsDict>`), so that an accepted break of one does not accept the same of
+another.
+
+An object keyed by any name (`additionalProperties` with a schema) that is an object of fixed members now is a
+finding, as a removed member is (GH-4916): a client that read or sent a key finds no place for it. So is, of an
+answer, a map whose values are untyped now, and, of either, a named member added beside the keys that is no value of
+the map (of the pattern its name matches, where the map has `patternProperties`; a default aside). The reverse, fixed
+members that are a map now, is told by the members that are gone. An object that said nothing of the values under its
+keys is no map: of a request it may not be closed (`additionalProperties: false`), and an answer of it that has fixed
+members now is none. Once its values are held to something they are compared as those of a typed map are (an answer's
+`true`, and an object with no `additionalProperties`, are not): a request is told of an enum or a required member, a
+request and an answer of a format.
+
 A `format` is part of the type of a member (GH-4892): `date-time` makes a generated client read a string as a date, so
-one that is added, changed or taken away is a finding, of a request and of a response.
+one that is added, changed or taken away is a finding, of a request and of a response. The one exception: a request map
+whose values take anything now is not told of the format they lost.
 
 Not compared: titles, descriptions and examples, which describe more than they promise, the defaults and bounds of an
 answer, and what an answer means. A change of meaning is in the changelog, and the contract tests of the
@@ -52,6 +69,7 @@ An approved break is an entry of `ACCEPTED_BREAKS`, with its reason, and is clea
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 #: the members of an answer whose enum is closed at 1.0.0 (GH-3134, decision of 2026-11-09): a new member of it in a
@@ -246,7 +264,8 @@ def _schema(
         if pair in seen:
             return []
         seen |= {pair}
-    raw_old, raw_new = old_node, new_node
+    # a node that stands in for a union has the title of its field, which is not the name of a component
+    raw_old, raw_new = ({k: v for k, v in node.items() if k != "title"} for node in (old_node, new_node))
     old_node, new_node = old.resolve(old_node), new.resolve(new_node)
     old_alternatives = old_node.get("anyOf") or old_node.get("oneOf")
     new_alternatives = new_node.get("anyOf") or new_node.get("oneOf")
@@ -293,7 +312,26 @@ def _union(
     """
     found = []
     told: set[int] = set()
-    for alternative in old_alternatives:
+    namesakes = {
+        position: index
+        for position, index in _namesakes(old_alternatives, new_alternatives).items()
+        if _is_container(old.resolve(old_alternatives[position]))
+    }
+    containers = sum(_is_container(old.resolve(a)) for a in old_alternatives)
+    for position, alternative in enumerate(old_alternatives):
+        if position in namesakes:
+            index = namesakes[position]
+            place = f"{where}<{_name(alternative)}>" if containers > 1 else where
+            result = _schema(old, new, place, alternative, new_alternatives[index], asked=asked, seen=seen)
+            # a component that was renamed and whose old name another took is still offered under its new one
+            if result and not any(
+                not _schema(old, new, where, alternative, candidate, asked=asked, seen=seen)
+                for other, candidate in enumerate(new_alternatives)
+                if other not in namesakes.values()
+            ):
+                told.add(index)
+                found += result
+            continue
         results = [_schema(old, new, where, alternative, c, asked=asked, seen=seen) for c in new_alternatives]
         if not all(results):
             continue
@@ -323,6 +361,30 @@ def _union(
             )
         ]
     return found
+
+
+def _is_container(node: dict[str, Any]) -> bool:
+    """Say whether a schema is of an object or an array, which have members to compare."""
+    return bool({"object", "array"} & _as_set(_type_of(node) or ""))
+
+
+def _name(node: dict[str, Any]) -> str | None:
+    """Give the name of an alternative: of the component it refers to, else its title, of an array that of its items."""
+    if "$ref" in node:
+        return node["$ref"].rsplit("/", 1)[-1]
+    if "title" not in node and isinstance(node.get("items"), dict) and (items := _name(node["items"])):
+        return f"{items}[]"
+    return node.get("title")
+
+
+def _namesakes(old_alternatives: list[dict[str, Any]], new_alternatives: list[dict[str, Any]]) -> dict[int, int]:
+    """Pair the alternatives that have a name no other of their union has, by position before and after (GH-4913)."""
+    olds, news = [_name(a) for a in old_alternatives], [_name(a) for a in new_alternatives]
+    return {
+        position: news.index(name)
+        for position, name in enumerate(olds)
+        if name is not None and olds.count(name) == 1 and news.count(name) == 1
+    }
 
 
 def _alternative_is_gone(
@@ -446,19 +508,113 @@ def _object(
             for name in sorted(old_required - new_required)
             if name in new_properties
         ]
-    if isinstance(old_node.get("additionalProperties"), dict) and isinstance(
-        new_node.get("additionalProperties"), dict
-    ):
-        found += _schema(
-            old,
-            new,
-            f"{where}{{}}",
-            old_node["additionalProperties"],
-            new_node["additionalProperties"],
-            asked=asked,
-            seen=seen,
-        )
+    found += _map(old, new, where, old_node, new_node, asked=asked, seen=seen)
     return found
+
+
+def _map(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Compare what stands under any key of an object, of a map: one with a schema for `additionalProperties`.
+
+    `true`, `{}`, a schema of annotations alone and no `additionalProperties` at all say nothing of a value, so such an
+    object is no map: it may become one of fixed members. What the values of `{}`, of annotations alone or of a
+    request's `true` are held to now is still compared (GH-4916).
+    """
+    values, new_values = old_node.get("additionalProperties"), new_node.get("additionalProperties")
+    new_type = _type_of(new_node)
+    # an answer that is no object any more (`object | null` that is `null`) has no keys to speak of
+    if new_type is not None and "object" not in _as_set(new_type):
+        return []
+    if not _says_something(old, values):
+        # a request that took any key and takes none now
+        if asked and values is not False and new_values is False:
+            return [f"{where}: is no longer an object of any key"]
+        # a request's `true` took what `{}` takes; an answer's is left alone, as it was before GH-4916
+        before = {} if values is True and asked else values
+        if not isinstance(before, dict) or not _says_something(new, new_values):
+            return []
+        # values that were held to nothing and are held to something now
+        return _values(old, new, f"{where}{{}}", before, new_values, asked=asked, seen=seen)
+    new_properties = new_node.get("properties", {})
+    found = []
+    if _says_something(new, new_values):
+        found += _values(old, new, f"{where}{{}}", values, new_values, asked=asked, seen=seen)
+    elif new_values is False or (new_properties and new_values is None):
+        return [f"{where}: is no longer an object of any key"]
+    elif not asked:
+        found.append(f"{where}: the values under its keys are no longer typed")
+    return found + _named_keys(old, new, where, old_node, new_node, asked=asked, seen=seen)
+
+
+def _named_keys(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Hold each member added beside a map's keys to what its key held before (GH-4916)."""
+    values, patterns = old_node["additionalProperties"], old_node.get("patternProperties", {})
+    old_properties, new_properties = old_node.get("properties", {}), new_node.get("properties", {})
+    found = []
+    # a key that has a member of its own now: whoever reads or sends the map meets it as one of the values
+    for name in sorted(new_properties.keys() - old_properties.keys()):
+        value = next((schema for pattern, schema in patterns.items() if re.search(pattern, name)), values)
+        if _values(old, new, where, value, new_properties[name], asked=asked, seen=seen):
+            found.append(f"{where}: member {name} is no value of the map it was added to")
+    return found
+
+
+def _values(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Compare what stands under a key of a map, before and after, their defaults aside.
+
+    A default says what stands for a member that is left out, not what a value of it may be. The references are left to
+    `_schema`, whose guard ends the comparison of a recursive schema.
+    """
+    old_node, new_node = ({k: v for k, v in node.items() if k != "default"} for node in (old_node, new_node))
+    return _schema(old, new, where, old_node, new_node, asked=asked, seen=seen)
+
+
+# the keywords of a schema that hold a value to nothing, beside those of an `x-` name
+_ANNOTATIONS = frozenset(
+    {"title", "description", "examples", "example", "default", "deprecated", "readOnly", "writeOnly", "$comment"}
+)
+
+
+def _says_something(document: _Document, values: Any) -> bool:  # noqa: ANN401
+    """Say whether an `additionalProperties` holds a value to anything: a schema of more than annotations.
+
+    A reference is followed (pydantic writes `JsonValue` as a component `{}`), and a union with no keyword beside it
+    holds a value to something only if each of its alternatives does.
+    """
+    if not isinstance(values, dict):
+        return False
+    node = document.resolve(values)
+    keywords = {key for key in node.keys() - _ANNOTATIONS if not key.startswith("x-")}
+    # a keyword beside the union (a `type`, an `enum`) holds a value by itself
+    if keywords in ({"anyOf"}, {"oneOf"}):
+        return all(_says_something(document, alternative) for alternative in node[next(iter(keywords))])
+    return bool(keywords)
 
 
 def _default(where: str, old_node: dict[str, Any], new_node: dict[str, Any]) -> list[str]:

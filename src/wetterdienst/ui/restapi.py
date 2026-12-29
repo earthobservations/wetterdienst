@@ -269,6 +269,7 @@ from wetterdienst.ui.streaming import (
 from wetterdienst.util.cancellation import partial_answers
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
+from wetterdienst.util.host_breaker import host_breaker
 from wetterdienst.util.hosts import is_loopback, loopback_allowed_hosts, split_listen_address
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.response_warnings import (
@@ -442,6 +443,14 @@ class _RefuseInvalidSettings:
                 message = "\n".join(["Refusing to start, the settings are invalid:", *problems])
                 await send({"type": "lifespan.startup.failed", "message": message})
                 return
+            # for the server only (GH-4902), and here, with the settings known to be good: a process that only imports
+            # this module asks every host every time
+            host_breaker.enable(enabled=Settings().restapi_host_breaker)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                host_breaker.enable(enabled=False)
+            return
         await self.app(scope, receive, send)
 
 
@@ -2405,7 +2414,8 @@ def _rows_held(
     """Estimate the rows a values request holds at its peak, to reserve them (`ui.row_budget`).
 
     Measured (GH-4899), a row weighs about 1 KB while it is built in `json`, `ndjson` and the answers of the point
-    routes, and a quarter of that in `csv`, which is counted as the others: the unit that is held is what differs.
+    routes, and a quarter of that in `csv`, which is counted as the others: the unit that is held is what differs. An
+    `ndjson` stream holds less since its rows are written in batches (GH-4940), and is counted the same.
     An answer of one body that chooses nothing holds all its rows. What is read one station at a time (a stream, and
     `statistics`) holds the rows of the largest station. A `first` or a `filter` of an answer of one body reads so, and
     holds as well the rows it keeps until the body is built: at most the limit of one body, and `max_rows`, and the

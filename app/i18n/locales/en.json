@@ -25,7 +25,6 @@
     "tasksTitle": "What would you like to do?",
     "forecastTitle": "Weather forecast",
     "forecastDesc": "See a multi-day forecast for your location.",
-    "stripesTitle": "Warming stripes",
     "stripesDesc": "Your region's warming shown as colourful stripes.",
     "explorerTitle": "Explore data",
     "explorerDesc": "Find stations on the map and fetch measurements.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Providers",
+    "toolsTitle": "What you can do here",
     "subtitle": "Who publishes the data, under which licence, and what each provider offers",
     "searchPlaceholder": "Search name, country or code…",
     "allKinds": "All kinds of data",

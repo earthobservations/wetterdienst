@@ -1108,9 +1108,10 @@ test.describe('the map tool on a phone', () => {
     await expect(page.getByTestId('map-panel')).toBeVisible()
   })
 
-  test('is found from the home page, whose sixth card is the map, and from the search, which opens it on a station', async ({ page, baseURL }) => {
+  test('is found from the home page, whose sixth tile is the map, and from the search, which opens it on a station', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/', {}, 'Wetterdienst')
-    await page.locator('.home-tasks').getByRole('link', { name: en.mapTool.title }).click()
+    // a phone's tools are under the questions (GH-4876)
+    await page.locator('.home-phone-tools').getByRole('link', { name: en.mapTool.title }).click()
     await expect(page).toHaveURL(/\/map$/)
     await page.goto('/')
     await page.getByRole('button', { name: en.shell.search, exact: true }).click()

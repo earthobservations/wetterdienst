@@ -25,7 +25,6 @@
     "tasksTitle": "Wat wil je doen?",
     "forecastTitle": "Weersverwachting",
     "forecastDesc": "Bekijk een meerdaagse verwachting voor jouw omgeving.",
-    "stripesTitle": "Opwarmingsstrepen",
     "stripesDesc": "De opwarming van jouw regio weergegeven als kleurrijke strepen.",
     "explorerTitle": "Gegevens verkennen",
     "explorerDesc": "Vind stations op de kaart en haal metingen op.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Aanbieders",
+    "toolsTitle": "Wat je hier kunt doen",
     "subtitle": "Wie de gegevens publiceert, onder welke licentie en wat elke aanbieder biedt",
     "searchPlaceholder": "Zoek op naam, land of code…",
     "allKinds": "Alle soorten gegevens",

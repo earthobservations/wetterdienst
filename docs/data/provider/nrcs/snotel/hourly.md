@@ -19,7 +19,7 @@
 | name          | snowpack |
 | original name | snowpack |
 | description   | Snow depth and snow water equivalent of the snow telemetry stations. |
-| access        | [here](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data) |
+| access        | `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data` |
 
 #### parameters
 
@@ -37,7 +37,7 @@
 | name          | precipitation |
 | original name | precipitation |
 | description   | Precipitation of the snow telemetry stations. |
-| access        | [here](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data) |
+| access        | `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data` |
 
 #### parameters
 
@@ -54,7 +54,7 @@
 | name          | temperature_air |
 | original name | temperature_air |
 | description   | Air temperature of the snow telemetry stations. |
-| access        | [here](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data) |
+| access        | `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data` |
 
 #### parameters
 
@@ -71,7 +71,7 @@
 | name          | temperature_soil |
 | original name | temperature_soil |
 | description   | Soil temperature of the snow telemetry stations at the depths of their sensors. |
-| access        | [here](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data) |
+| access        | `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data` |
 
 #### parameters
 

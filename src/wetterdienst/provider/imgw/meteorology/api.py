@@ -728,7 +728,7 @@ class ImgwMeteorologyValues(TimeseriesValues[DatasetModel]):
             return pl.DataFrame()
         if df.is_empty():
             return pl.DataFrame()
-        return df.unique(subset=["parameter", "timestamp"], keep="first")
+        return df.unique(subset=["parameter", "timestamp"], keep="first", maintain_order=True)
 
     @staticmethod
     def _parse_csv(

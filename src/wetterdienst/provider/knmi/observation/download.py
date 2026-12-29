@@ -15,6 +15,7 @@ from wetterdienst.util.network import (
     _without_url_secrets,
     _without_url_secrets_in,
     download_file,
+    not_tried,
 )
 
 if TYPE_CHECKING:
@@ -79,6 +80,7 @@ def download_with_retry(
                     and not last_file.is_no_internet_error
                     and not isinstance(last_file.content, RedirectRefusedError)
                     and last_file.status not in NON_RETRYABLE_STATUSES
+                    and not not_tried(last_file.content)
                 ):
                     log.warning(
                         f"Retryable KNMI failure (status={last_file.status}) for {_without_url_secrets(url)}: "
