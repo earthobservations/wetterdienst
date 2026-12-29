@@ -446,8 +446,6 @@ class KnmiObservationRequest(TimeseriesRequest):
         if not requested:
             return pl.LazyFrame()
         stations = read_stations(settings, _now())
-        if stations.is_empty():
-            return pl.LazyFrame()
         data = [
             _stations_of(stations, resolution).with_columns(
                 pl.lit(resolution_name, dtype=pl.String).alias("resolution"),
