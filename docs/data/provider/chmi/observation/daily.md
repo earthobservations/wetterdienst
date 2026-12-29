@@ -14,7 +14,7 @@ CHMI does not state the hours of a day. These were found by comparing the daily 
 - `precipitation_amount`: 06 UTC of the date to 06 UTC of the next day.
 - Maximum and minimum temperature: 20 UTC of the day before to 20 UTC of the date.
 
-More in [Time zones and reference times](../../../time_reference.md#chmi).
+More in [Time zones and reference times](../../../time_reference/chmi.md).
 
 ## datasets
 

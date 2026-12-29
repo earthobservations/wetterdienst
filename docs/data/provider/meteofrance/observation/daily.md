@@ -22,7 +22,7 @@ Météo-France states no hours for these. They were found by comparing values:
 
 Each overseas department has its own fixed offset from UTC, without daylight saving time. The hours of the other values are not verified.
 
-More in [Time zones and reference times](../../../time_reference.md#meteofrance).
+More in [Time zones and reference times](../../../time_reference/meteofrance.md).
 
 ## datasets
 

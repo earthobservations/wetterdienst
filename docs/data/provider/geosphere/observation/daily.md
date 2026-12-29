@@ -18,7 +18,7 @@ A value is dated with its day. The hours depend on the parameter.
 - `snow_depth`: one reading, at 06 UTC of the date.
 - Means of pressure, humidity, cloud cover and wind: from the readings at 06, 13 and 18 UTC.
 
-More in [Time zones and reference times](../../../time_reference.md#geosphere).
+More in [Time zones and reference times](../../../time_reference/geosphere.md).
 
 ## datasets
 

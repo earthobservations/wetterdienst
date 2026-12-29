@@ -430,7 +430,7 @@ Decided on 2026-11-08 and recorded on #2625 and #3137.
   by default, among them) go out in a last 0.x release. It runs live for a few days, and then step 2 makes
   `1.0.0` from a clean changelog. The shims of step 1 were already removed in 0.173.0.
 - **`dwd/mosmix` `TM`**: if DWD has not answered by the tag which 24 hours `TM` covers,
-  `temperature_air_mean_2m_last_24h` keeps its name. Its description and `docs/data/time_reference.md` say the
+  `temperature_air_mean_2m_last_24h` keeps its name. Its description and `docs/data/time_reference/dwd.md` say the
   window is unconfirmed, and which way the measurement points. An answer before the tag decides instead.
 
 ## Version Management

@@ -90,7 +90,7 @@ run of 2026-10-19 at 10 stations (100 values) fits the UTC day before the step's
 before the step) with a mean absolute difference of 0.33 K, the 24 hours ending at the step with 0.55 K and the UTC day
 of the step with 1.1 K. That points one way and is not conclusive. The question was sent to DWD on 2026-10-19 and
 2026-11-08 and is not answered (2026-11-22), so the parameter keeps its name, and its description and the
-[time reference](../../../time_reference.md) say that the window is unconfirmed and which way the data point. If DWD
+[time reference](../../../time_reference/dwd.md) say that the window is unconfirmed and which way the data point. If DWD
 answers, the answer decides, and a rename is then a breaking change, announced as such
 ([GH-3137](https://github.com/earthobservations/wetterdienst/issues/3137)).
 

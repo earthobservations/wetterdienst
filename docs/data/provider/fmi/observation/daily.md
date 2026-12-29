@@ -16,7 +16,7 @@ FMI does not state the hours of a day. These were found by comparing the daily v
 
 `snow_depth` is one reading for the date, not a value over the day. FMI does not state its hour.
 
-More in [Time zones and reference times](../../../time_reference.md#fmi).
+More in [Time zones and reference times](../../../time_reference/fmi.md).
 
 ## datasets
 
