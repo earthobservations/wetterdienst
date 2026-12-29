@@ -32,6 +32,8 @@ eachScreen(({ theme, screen, viewport }) => {
     // a phone's editor scrolls a long line sideways, which a picture cannot: its letters are smaller here
     if (screen === 'narrow')
       await page.addStyleTag({ content: '[data-tour="query-editor"] .cm-editor { font-size: 8.5px !important; }' })
+    // the times of a recording say nothing: they are answered on this machine, in no time
+    await page.addStyleTag({ content: '[data-testid="query-count"] + .query-pill { display: none; }' })
     await rendered(page, backend)
 
     if (screen === 'narrow') {

@@ -8,11 +8,11 @@
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<source media="(max-width: 640px)" srcset="/shots/query/result-narrow-light.webp" width="780" height="1208">
+<source media="(max-width: 640px)" srcset="/shots/query/result-narrow-light.webp" width="780" height="1142">
 <img src="/shots/query/result-wide-light.webp" alt="The result of a query for the yearly mean temperature at two stations as a table, on a wide screen with the query and its plan above it" width="1100" height="1254" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<source media="(max-width: 640px)" srcset="/shots/query/result-narrow-dark.webp" width="780" height="1208">
+<source media="(max-width: 640px)" srcset="/shots/query/result-narrow-dark.webp" width="780" height="1142">
 <img src="/shots/query/result-wide-dark.webp" alt="The result of a query for the yearly mean temperature at two stations as a table, on a wide screen with the query and its plan above it" width="1100" height="1254" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The yearly mean temperature at Hamburg-Fuhlsbüttel and Potsdam. Data: Deutscher Wetterdienst.</figcaption>
@@ -47,10 +47,10 @@ See it as a **Table**, a **Chart** or its **Columns**, and download it as CSV.
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<img src="/shots/query/chart-light.webp" alt="The result as a chart: a line for each of the two stations over thirty years" width="390" height="871" loading="lazy" :zoom="false">
+<img src="/shots/query/chart-light.webp" alt="The result as a chart: a line for each of the two stations over thirty years" width="390" height="837" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<img src="/shots/query/chart-dark.webp" alt="The result as a chart: a line for each of the two stations over thirty years" width="390" height="871" loading="lazy" :zoom="false">
+<img src="/shots/query/chart-dark.webp" alt="The result as a chart: a line for each of the two stations over thirty years" width="390" height="837" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The same result as a chart. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
