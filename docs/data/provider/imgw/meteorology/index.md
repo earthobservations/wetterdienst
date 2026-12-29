@@ -69,7 +69,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 - **Station ids** are IMGW's nine-digit codes; `short_code` is its other code.
 - **Datasets** `synop`, `climate` and `precipitation` hold different stations.
-- **Status columns** of the files mark missing and estimated values ([more](#status-columns)).
+- **Status columns** of the files mark missing values, phenomena that did not occur and totals over several days ([more](#status-columns)).
 
 ## Datasets
 

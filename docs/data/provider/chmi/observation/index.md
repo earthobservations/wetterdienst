@@ -69,8 +69,8 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 - **Station ids** are WIGOS ids, such as `0-20000-0-11519`.
 - **10-minute and hourly** need a date range and begin with 2018.
-- **Daily values** are one per day and element; the fixed-hour readings in the files are not served.
-- **Long records:** daily values reach back over a station's whole period.
+- **Daily values** are one per day and element: a mean where CHMI gives one, otherwise the reading of a fixed hour.
+- **Daily files** are not limited to 2018 on.
 
 ## Datasets
 

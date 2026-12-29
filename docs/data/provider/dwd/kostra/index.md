@@ -73,7 +73,7 @@ The [MCP](../../../../usage/mcp.md) tool `kostra`:
 
 ## Datasets
 
-KOSTRA comes in two versions; both give depth, intensity and uncertainty of a heavy rain.
+KOSTRA comes in two versions of different age and grid; only 2020 has an uncertainty for each value.
 
 <details>
 <summary>The two versions</summary>

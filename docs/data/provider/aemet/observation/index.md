@@ -68,7 +68,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 ## What to watch for
 
 - **Key:** set `WD_AUTH__AEMET` to your free key.
-- **Hourly** holds roughly the last day only and takes no date range.
+- **Hourly** holds roughly the last day only; AEMET takes no date range for it.
 - **Long ranges** are split into several requests (6 months of daily values each).
 - **Rate limit:** AEMET limits requests per minute; a 429 is an error.
 

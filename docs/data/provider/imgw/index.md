@@ -85,6 +85,15 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 - [hydrology](hydrology/index.md): the gauges
 
 <details>
+<summary>What the provider publishes</summary>
+
+#### Overview
+
+The data of this provider is read through the networks listed here.
+
+</details>
+
+<details>
 <summary>The update date of an answer</summary>
 
 #### Update date

@@ -234,7 +234,7 @@ show the newest scan up to ten minutes late. A scan is a file named for its time
 
 ## Output and interfaces
 
-A result can be a data frame or a file, and every interface gives it.
+Python gives a data frame, Python and the command line write files, and REST and MCP answer too.
 
 <details>
 <summary>Data frames, files, command line, REST, MCP and licence</summary>

@@ -68,7 +68,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 ## What to watch for
 
 - **Days, months and years** are local civil periods, labelled by their date at UTC midnight.
-- **The running period** is served as a partial value ([more](#the-day-month-and-year-still-running-completeness)).
+- **The running month and year** are partial values marked `completeness:Incomplete`; the running day is left out ([more](#the-day-month-and-year-still-running-completeness)).
 - **Quality:** `quality_flags` says whether DMI considers a value valid and from how many readings it is made.
 
 ## Datasets

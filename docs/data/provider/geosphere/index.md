@@ -86,11 +86,9 @@ Stations' measurements are read as the network [observation](observation/index.m
 <details>
 <summary>What the provider publishes</summary>
 
-Previously: Zentralanstalt für Meteorologie und Geodynamik / Zentral Agency for Meteorology and Geodynamics
-
 #### Overview
 
-
+Previously: Zentralanstalt für Meteorologie und Geodynamik / Zentral Agency for Meteorology and Geodynamics
 
 </details>
 

@@ -234,7 +234,7 @@ print(result.snapshot)  # UTC production time of the selected snapshot
 
 ## Output and interfaces
 
-A result can be a data frame or a file, and every interface gives it.
+Python gives a data frame, Python and the command line write files, and REST and MCP answer too.
 
 <details>
 <summary>Data frames, files, command line and REST</summary>
