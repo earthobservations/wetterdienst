@@ -1664,12 +1664,6 @@
       "text": "Źródło nie podaje, gdzie leżą stacje z tymi danymi, więc nie da się znaleźć żadnej w pobliżu miejsca.",
       "explorer": "Ustaw „{mode}” na „{modeStation}” i samodzielnie wybierz stacje."
     },
-    "position-unplaced": {
-      "text": "Źródło podaje błędne położenie jednej ze stacji, więc wyszukiwanie w pobliżu miejsca jej nie znajdzie. Po wybraniu jej po nazwie dane są nadal dostępne."
-    },
-    "step-without-resolution": {
-      "text": "Niektórych stacji nie ma na liście, ponieważ odstęp, w jakim raportują, nie odpowiada żadnej z oferowanych tu rozdzielczości."
-    },
     "parameter-without-rows": {
       "text": "Dla tego okresu nie znaleziono wartości na odczytanych stacjach. Spróbuj dłuższego lub innego okresu. W przypadku wartości miesięcznych i rocznych okres musi obejmować pierwszy dzień miesiąca lub roku.",
       "unwindowed": "Na odczytanych stacjach nie znaleziono wartości. Spróbuj innej stacji lub innego parametru."

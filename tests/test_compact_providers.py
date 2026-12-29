@@ -369,7 +369,7 @@ def test_the_whole_answer_is_far_less_than_its_json_and_inside_the_budget_of_a_t
     text = answer.to_compact()
 
     as_json = len(answer.model_dump_json())
-    assert len(text) < as_json * 0.62, (len(text), as_json)
+    assert len(text) < as_json * 0.63, (len(text), as_json)
     # a tool's size is that of the structured content, `{"result": text}`, in JSON
     assert len(json.dumps({"result": text}, separators=(",", ":"), ensure_ascii=False)) < ANSWER_BUDGET * 0.4
 

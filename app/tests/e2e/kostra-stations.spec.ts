@@ -198,7 +198,7 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
 
   test('takes nothing with Enter where every row says "looking" or "nothing found"', async ({ page, baseURL }) => {
     const held = gate()
-    await open(page, baseURL!, { held: held.promise })
+    const backend = await open(page, baseURL!, { held: held.promise })
     await page.getByTestId('place-field').focus()
     await page.keyboard.press('Enter')
     // a text no station has, with Photon not yet answering: the rows are two that cannot be chosen
@@ -211,6 +211,8 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('kostra-point')).toHaveCount(0)
     held.open()
+    // the mock is let finish with the held answer before the page goes, which would take it from under it
+    await backend.idle()
   })
 
   test('lists the stations alone and says the places are unavailable, where the places fail', async ({ page, baseURL }) => {

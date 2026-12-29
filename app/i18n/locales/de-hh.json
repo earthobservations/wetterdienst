@@ -1664,12 +1664,6 @@
       "text": "De Born seggt nich, wo de Stationen vun disse Daten liggt. Dorüm lett sik keen in de Neegde vun en Oort finnen.",
       "explorer": "Stell „{mode}“ op „{modeStation}“ un söök de Stationen sülven ut."
     },
-    "position-unplaced": {
-      "text": "De Born gifft för en Station en verkehrte Positschoon an, dorüm finnt en Söök in de Neegde vun en Oort ehr nich. Över ehrn Naam kriggst du ehr Daten liekers."
-    },
-    "step-without-resolution": {
-      "text": "En poor Stationen staht nich in de List, wiel de Afstand, in den se mellt, to keen vun de Oplösungen hier passt."
-    },
     "parameter-without-rows": {
       "text": "För dissen Tietruum sünd bi de leesten Stationen keen Weerten funnen worrn. Versöök en längern oder annern Tietruum. Bi Maand- un Johrsweerten mutt de Tietruum den eersten Dag vun'n Maand oder Johr binnen hebben.",
       "unwindowed": "Bi de leesten Stationen sünd keen Weerten funnen worrn. Versöök en annere Station oder en annern Parameter."

@@ -86,7 +86,8 @@ test.describe('the comparison of two stations', () => {
     expect(sides).toEqual(['dwd/observation/03379', 'dwd/observation/01975'])
     await page.getByTestId('compare-swap').click()
     await expect(page.getByTestId('compare-honesty')).toContainText('A: Hamburg-Fuhlsbüttel (station 01975)')
-    expect(new URL(page.url()).searchParams.getAll('side')).toEqual(['dwd/observation/01975', 'dwd/observation/03379'])
+    // the address is written after the page shows the new order
+    await expect.poll(() => new URL(page.url()).searchParams.getAll('side')).toEqual(['dwd/observation/01975', 'dwd/observation/03379'])
   })
 
   test('says what is missing for a station with a short record: dashes with the reason, not a number', async ({ page, baseURL }) => {

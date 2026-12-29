@@ -28,7 +28,6 @@ import bz2
 import datetime as dt
 import gzip
 import json
-import zipfile
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -72,9 +71,6 @@ from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
 from wetterdienst.provider.geosphere.observation import api as geosphere_api
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest
-from wetterdienst.provider.imgw import fileindex as imgw_fileindex
-from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest
-from wetterdienst.provider.imgw.hydrology import api as imgw_hydrology_api
 from wetterdienst.provider.ipma.observation import IpmaObservationRequest
 from wetterdienst.provider.ipma.observation import api as ipma_api
 from wetterdienst.provider.knmi.observation import KnmiObservationRequest
@@ -3075,49 +3071,6 @@ def _rmi_daily(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.D
     return stations_result(request, "daily", "data", "6477").values().all().df
 
 
-# IMGW-PIB data (CC BY-NC-ND 4.0), which the MIT licence of this repository does not cover; see
-# docs/data/provider/data-use.md. Its credit, § 5 ust. 3 and 4 of its terms:
-#   „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej –  # noqa: RUF003
-#   Państwowy Instytut Badawczy"
-#   „Dane Instytutu Meteorologii i Gospodarki Wodnej –  # noqa: RUF003
-#   Państwowego Instytutu Badawczego zostały przetworzone"
-def _imgw_hydrology(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
-    # codz_2023.zip (read 2026-10-12): `;` separated, a station per row with the stage, the discharge and the water
-    # temperature, which reads 99.9 in the first rows of the file (149180020, 2023-01-01 to 2023-01-03). The stage's
-    # 9999 and the discharge's 99999.999 are not in those rows: they are worded after the reader, which nulls those
-    # three texts
-    csv = (
-        "149180020;CHALUPKI;Odra (1);2023;01;01;88;14.200;4.1;11\n"
-        "149180020;CHALUPKI;Odra (1);2023;01;02;89;13.700;99.9;11\n"
-        "149180020;CHALUPKI;Odra (1);2023;01;03;9999;99999.999;99.9;11\n"
-        # 99.900 m3/s is a discharge, and 99.9 is the sentinel of the temperature column alone (GH-2759)
-        "149180020;CHALUPKI;Odra (1);2023;01;04;90;99.900;9999;11\n"
-    )
-    archive = BytesIO()
-    with zipfile.ZipFile(archive, "w") as zf:
-        zf.writestr("codz_2023.csv", csv.encode("latin-1"))
-    monkeypatch.setattr(
-        imgw_hydrology_api,
-        "list_files_for_interval",
-        lambda *args, **kwargs: ["https://example.invalid/codz_2023.zip"],  # noqa: ARG005
-    )
-    monkeypatch.setattr(
-        imgw_fileindex,
-        "download_files",
-        lambda *args, **kwargs: [  # noqa: ARG005
-            File(url="https://example.invalid/codz_2023.zip", content=BytesIO(archive.getvalue()), status=200)
-        ],
-    )
-    request = ImgwHydrologyRequest(
-        parameters=[("daily", "hydrology")],
-        start=_day(2022, 11, 1),
-        end=_day(2022, 11, 4),
-        settings=_settings(),
-        options=_options(drop_nulls),
-    )
-    return stations_result(request, "daily", "hydrology", "149180020").values().all().df
-
-
 STUBS = [
     ValueStub(
         "hungaromet/observation 10_minutes/data",
@@ -3784,17 +3737,6 @@ STUBS = [
         plausibility=(("stuck", "hard"),),
     ),
     ValueStub(
-        "imgw/hydrology daily/hydrology",
-        _imgw_hydrology,
-        reading=("discharge", 99.9),
-        tokens=(
-            ("stage", "9999", None),
-            ("discharge", "99999.999", None),
-            ("temperature_water", "99.9", None),
-            ("temperature_water", "9999", None),
-        ),
-    ),
-    ValueStub(
         "noaa/ghcn daily/gust not reported",
         _ghcn_daily_gust_not_reported,
         reading=("wind_gust_max", 8.6),
@@ -4107,17 +4049,6 @@ NO_STUB = {
         "historical, 2026-10-14), whose lowest JULTAG is -130 and highest 443"
     ),
     "dwd/radar": ("no timeseries: the files are handed over as DWD wrote them, no value is read from them"),
-    "ea/hydrology": (
-        "no reader maps a sentinel; a reading without a value is a JSON null with the quality `Missing`, and the "
-        "daily (2015) and 15 minute (2024) discharge of the first six stations by id has no value that is no reading "
-        "(2026-10-12); nor has the groundwater logger (`gw-logged-i-subdaily`) of eight stations in 2024, 2 to 63 "
-        "mAOD (2026-10-15)"
-    ),
-    "eaufrance/hubeau": (
-        "no reader maps a sentinel of a value; -999 is a site altitude of the referential. The 15 minute discharge "
-        "and stage of twelve stations spread over the list (5061000101 to Y500202001), the last seven days, hold no "
-        "value that is no reading (2026-10-12)"
-    ),
     "imgw/meteorology": (
         "the null is decided by the status column beside the value (`8` no measurement, `9` no phenomenon), which "
         "`quality_flags` carries verbatim: the cell of the value holds `.0` or nothing, no sentinel. The daily "
@@ -4140,12 +4071,5 @@ NO_STUB = {
         "the oktas 0 to 8 (an obscured sky is a null), the snow depth 0 or 1 cm, and the wind speed is never 0.0 "
         "in 1,572 readings (the lowest is 0.1), so that no calm is written as a direction; the four directions of "
         "0 or 360 are beside 0.4 to 2.8 m/s"
-    ),
-    "wsv/pegel": (
-        "no reader maps a sentinel; its values are JSON numbers, and the current measurement of its 1,168 timeseries "
-        "holds no value that is no reading (2026-10-12). The two series added in GH-3242, read over 31 days on "
-        "2026-10-23: SW (visibility) 44,624 values of 921.9 to 19,963 m at Herrendurchstich (77 % within 100 m of "
-        "the highest, which may be a limit of the instrument, not a sentinel), V (volume_reservoir) "
-        "2,914 values of 10,809,186 to 12,717,862 m³ at Diemeltalsperre, no sentinel and none outside the range"
     ),
 }

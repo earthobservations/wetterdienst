@@ -812,7 +812,7 @@ def test_interpolation_at_an_elevation(default_settings: Settings) -> None:
 def _blank_station_elevations(monkeypatch: pytest.MonkeyPatch, keeps_its_elevation: pl.Expr) -> None:
     """Make a DWD request look like a provider that reports elevations for only some of its stations.
 
-    FMI, IPMA and the Environment Agency publish no elevation for any station, and eleven more
+    FMI and IPMA publish no elevation for any station, and eleven more
     providers for some of theirs. Borrowing DWD's data and taking the elevations away exercises the
     same path without a second provider's outages deciding whether this test passes. The frame is
     ranked by distance, so the expression picks by how near the station is.

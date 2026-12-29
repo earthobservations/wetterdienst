@@ -1040,9 +1040,14 @@ def test_filter_by_sql_names_a_renamed_parameter_column() -> None:
     """A wide frame's column after a renamed parameter, and its quality column, name the new ones (GH-2032)."""
     import duckdb  # noqa: PLC0415
 
-    df = pl.DataFrame({"wave_height_significant": [1.5], "wave_height_significant_quality_flags": ["10"]})
-    for old in ("wave_height_sign", "wave_height_sign_quality", "wave_height_sign_quality_flag", "qn_wave_height_sign"):
-        new = "wave_height_significant" if old == "wave_height_sign" else "wave_height_significant_quality_flags"
+    df = pl.DataFrame({"snow_depth_sampled": [1.5], "snow_depth_sampled_quality_flags": ["10"]})
+    for old in (
+        "snow_depth_excelled",
+        "snow_depth_excelled_quality",
+        "snow_depth_excelled_quality_flag",
+        "qn_snow_depth_excelled",
+    ):
+        new = "snow_depth_sampled" if old == "snow_depth_excelled" else "snow_depth_sampled_quality_flags"
         with pytest.raises(duckdb.BinderException, match=f'column "{old}" was renamed to "{new}"'):
             ExportMixin(df=df).filtered_by_sql(f"{old} > 1")
     # several datasets prefix each column with its dataset, and the rename follows the parameter
@@ -2807,7 +2812,7 @@ def test_sql_sink_writes_mysql_datetimes_as_naive_utc(
 
 
 def _gauge_stations_result() -> StationsResult:
-    """Build a stations result from a request declaring gauge_zero, as WSV Pegelonline's does.
+    """Build a stations result from a request declaring a column of its own, gauge_zero.
 
     Three stations: one with an elevation, one without, and one without an elevation but with a
     gauge zero. They also carry the `distance` a rank filter adds, which the provider does not

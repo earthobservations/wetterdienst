@@ -195,7 +195,7 @@ as they were taken, pass its coordinates to `interpolate` instead.
 - Around Garmisch the stations within 40 km span 630 m to 2956 m, which is 15 K of air temperature and some 250 hPa
   of pressure at one time. Blending them uncorrected treats a difference in height as one in place.
 - The height is not taken from the stations: one interpolated from them would cancel out of the correction.
-- Some providers list no height at all (FMI, IPMA, the Environment Agency among them), so a corrected quantity with
+- Some providers list no height at all (FMI and IPMA among them), so a corrected quantity with
   an elevation is refused there.
 - A `noaa/ghcn` station at 0.0 keeps its height if the list of another resolution of the request gives one. Named as
   the point, a station at 0.0 asks without an elevation. A 0.0 of any other provider is a height.
@@ -230,7 +230,7 @@ Neither `interpolate` nor `summarize` covers what says nothing about a point whe
 
 - quality marks (they are the `quality_flags` column of `values`);
 - the error or uncertainty of a station's own reading or forecast (`error_absolute_*`, `*_uncertainty`);
-- quantities of one body of water (discharge, stage, water temperature, groundwater, waves, flow) and of a road
+- the temperature of one body of water and the quantities of a road
   (`road_surface_condition*`);
 - the layers of a station's own sky or ground (`cloud_*_layer1` to `4`, `frozen_ground_layer_*`,
   `thawing_thickness_*`);

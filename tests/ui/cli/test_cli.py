@@ -327,7 +327,7 @@ def _debug_lines_of_the_models(caplog: pytest.LogCaptureFixture) -> list[str]:
 @pytest.mark.parametrize(
     "argv",
     [
-        ["providers", "--provider=wsv", "--debug"],
+        ["providers", "--provider=smhi", "--debug"],
         ["restapi", "--debug"],
     ],
     ids=["providers", "restapi"],
@@ -363,7 +363,7 @@ def test_without_debug_the_level_of_the_package_is_left_alone(
     """A command without `--debug` leaves the level the host configured as it is (GH-3388)."""
     package_logger.setLevel(logging.WARNING)
 
-    result = CliRunner().invoke(cli, ["providers", "--provider=wsv"])
+    result = CliRunner().invoke(cli, ["providers", "--provider=smhi"])
 
     assert result.exit_code == 0, result.output
     assert package_logger.level == logging.WARNING
@@ -621,10 +621,10 @@ def test_cli_glossary() -> None:
 def test_cli_glossary_unit_type() -> None:
     """Test that filtering by unit type returns only parameters of that quantity."""
     runner = CliRunner()
-    result = runner.invoke(cli, ["glossary", "--unit-type=turbidity"])
+    result = runner.invoke(cli, ["glossary", "--unit-type=time"])
     assert result.exit_code == 0
     entries = json.loads(result.stdout)["parameters"]
-    assert [entry["name"] for entry in entries] == ["turbidity"]
+    assert [entry["name"] for entry in entries] == ["true_local_time_offset"]
 
 
 def test_cli_glossary_no_match(caplog: pytest.LogCaptureFixture) -> None:

@@ -68,7 +68,6 @@ class Wetterdienst:
             "observation": "wetterdienst.provider.hungaromet.observation.HungaroMetObservationRequest",
         },
         "imgw": {
-            "hydrology": "wetterdienst.provider.imgw.hydrology.ImgwHydrologyRequest",
             "meteorology": "wetterdienst.provider.imgw.meteorology.ImgwMeteorologyRequest",
         },
         "ipma": {
@@ -89,17 +88,8 @@ class Wetterdienst:
         "rmi": {
             "observation": "wetterdienst.provider.rmi.observation.RmiObservationRequest",
         },
-        "wsv": {
-            "pegel": "wetterdienst.provider.wsv.pegel.WsvPegelRequest",
-        },
-        "ea": {
-            "hydrology": "wetterdienst.provider.ea.hydrology.EAHydrologyRequest",
-        },
         "nws": {
             "observation": "wetterdienst.provider.nws.observation.NwsObservationRequest",
-        },
-        "eaufrance": {
-            "hubeau": "wetterdienst.provider.eaufrance.hubeau.HubeauRequest",
         },
         "geosphere": {
             "observation": "wetterdienst.provider.geosphere.observation.GeosphereObservationRequest",
@@ -172,8 +162,16 @@ class Wetterdienst:
         try:
             return cls.registry[provider][network]
         except KeyError as e:
-            msg = f"No API available for provider {provider} and network {network}."
+            msg = cls._removed(provider, network) or f"No API available for provider {provider} and network {network}."
             raise ApiNotFoundError(msg) from e
+
+    @classmethod
+    def _removed(cls, provider: str, network: str | None) -> str | None:
+        """Say that a provider or network was removed, for one that was."""
+        # imported here: the module reads the table of parameters, which the command line's shell completion does not
+        from wetterdienst.metadata.renamed import removed_network  # noqa: PLC0415
+
+        return removed_network(provider, network, has_networks=provider in cls.registry)
 
     @classmethod
     def _import(cls, provider: str, network: str) -> type[Any]:
@@ -452,5 +450,7 @@ class Wetterdienst:
         try:
             return list(cls.registry[provider].keys())
         except KeyError as e:
-            msg = f"No API available for provider {provider}. Available providers: {', '.join(cls.registry)}"
+            msg = cls._removed(provider, None) or (
+                f"No API available for provider {provider}. Available providers: {', '.join(cls.registry)}"
+            )
             raise ApiNotFoundError(msg) from e

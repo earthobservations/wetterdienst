@@ -428,7 +428,9 @@ test.describe('the page behind a modal dialog, held on iOS (GH-3761)', () => {
 
     await page.locator('.brand').click()
     await expect(page.getByTestId('ask')).toBeVisible()
-    const offsetOfHome = 2000
+    // well inside what the home page has to scroll: it gets shorter as it is redrawn (GH-5275)
+    const offsetOfHome = 1200
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), { message: 'the home page has room to scroll' }).toBeGreaterThan(offsetOfHome + 100)
     await page.evaluate(offset => window.scrollTo(0, offset), offsetOfHome)
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(offsetOfHome)
 
@@ -446,7 +448,7 @@ test.describe('the page behind a modal dialog, held on iOS (GH-3761)', () => {
     await expect.poll(() => bodyStyle(page)).toEqual({ position: '', top: '', overscroll: ['', ''], locked: false })
     expect(await page.evaluate(() => window.scrollY), 'About is not moved to the offset of the home page').toBeLessThanOrEqual(offsetOfAbout)
 
-    // and forward again: the home page is where it was left, 2000 (the router saved it as that, not as 0)
+    // and forward again: the home page is where it was left (the router saved it as that, not as 0)
     await page.goForward()
     await expect(page.getByTestId('ask')).toBeVisible()
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(offsetOfHome)

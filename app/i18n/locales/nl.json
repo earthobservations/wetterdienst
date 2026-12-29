@@ -1664,12 +1664,6 @@
       "text": "De bron zegt niet waar de stations van deze gegevens staan, dus er kan er geen bij een plaats worden gevonden.",
       "explorer": "Zet “{mode}” op “{modeStation}” en kies zelf de stations."
     },
-    "position-unplaced": {
-      "text": "De bron geeft voor een station een verkeerde positie, dus een zoekopdracht bij een plaats vindt het niet. Kies je het op naam, dan krijg je de gegevens wel."
-    },
-    "step-without-resolution": {
-      "text": "Sommige stations staan niet in de lijst, omdat het interval waarmee ze melden bij geen van de hier aangeboden resoluties past."
-    },
     "parameter-without-rows": {
       "text": "Voor deze periode zijn bij de gelezen stations geen waarden gevonden. Probeer een langere of andere periode. Bij maand- en jaarwaarden moet de periode de eerste dag van de maand of het jaar bevatten.",
       "unwindowed": "Bij de gelezen stations zijn geen waarden gevonden. Probeer een ander station of een andere parameter."

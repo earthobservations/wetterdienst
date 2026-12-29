@@ -1664,12 +1664,6 @@
       "text": "La source n'indique pas où se trouvent les stations de ces données, aucune ne peut donc être trouvée près d'un lieu.",
       "explorer": "Mets « {mode} » sur « {modeStation} » et choisis toi-même les stations."
     },
-    "position-unplaced": {
-      "text": "La source donne une position fausse pour une station, une recherche près d'un lieu ne la trouve donc pas. En la choisissant par son nom, tu obtiens quand même ses données."
-    },
-    "step-without-resolution": {
-      "text": "Certaines stations ne figurent pas dans la liste, car l'intervalle auquel elles transmettent ne correspond à aucune des résolutions proposées ici."
-    },
     "parameter-without-rows": {
       "text": "Aucune valeur n'a été trouvée pour cette période aux stations lues. Essaie une période plus longue ou différente. Pour les valeurs mensuelles et annuelles, la période doit inclure le premier jour du mois ou de l'année.",
       "unwindowed": "Aucune valeur n'a été trouvée aux stations lues. Essaie une autre station ou un autre paramètre."

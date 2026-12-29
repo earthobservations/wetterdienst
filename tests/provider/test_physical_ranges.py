@@ -90,6 +90,12 @@ def test_a_record_is_inside_the_range(parameter: str, value: float) -> None:
     assert out_of_range(_frame(parameter, value)).is_empty()
 
 
+def test_a_parameter_without_a_range_of_its_own_takes_that_of_its_unit_type() -> None:
+    """`radiation_global` has no row of its own: the range of its unit type catches a sentinel and passes a reading."""
+    assert not out_of_range(_frame("radiation_global", -999.0)).is_empty()
+    assert out_of_range(_frame("radiation_global", 10.0)).is_empty()
+
+
 def test_a_value_is_named_by_parameter_and_timestamp() -> None:
     """The rows found keep the parameter, the value and the timestamp, so that a failure says where to look."""
     found = out_of_range(_frame("temperature_air_mean_2m", 4.0, -999.0, None, 99.9, 5.0))
@@ -133,20 +139,6 @@ def test_a_misspelled_parameter_is_an_error_not_the_bound_of_a_family() -> None:
 def test_every_unit_type_has_a_range_or_says_it_has_none() -> None:
     """A unit type added to the converter is checked by name, or this test fails and says which."""
     assert set(UNIT_TYPE_RANGES) == set(get_args(UnitType))
-
-
-def test_a_dissolved_oxygen_reading_passes_and_a_sentinel_does_not() -> None:
-    """`concentration` is held to its definition, at least 0, and the parameter has no range of its own (GH-3246)."""
-    assert [name for name, parameter in PARAMETERS.items() if parameter.unit_type == "concentration"] == [
-        "oxygen_level"
-    ]
-    assert "oxygen_level" not in PARAMETER_RANGES
-    assert bounds_for("oxygen_level") == UNIT_TYPE_RANGES["concentration"]
-    # saturation at 0 °C, a summer reading and the supersaturation of an algal bloom
-    assert out_of_range(_frame("oxygen_level", 0.0, 8.7, 14.6, 21.0)).is_empty()
-    # a quantity with no record is held to its definition alone (GH-3681): a negative number is a sentinel
-    sentinels = [-9999.0, -999.0, -99.0, -1.0]
-    assert out_of_range(_frame("oxygen_level", *sentinels, 99.9)).get_column("value").to_list() == sentinels
 
 
 def test_every_canonical_parameter_resolves_to_a_range_or_none() -> None:

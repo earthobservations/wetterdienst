@@ -402,10 +402,8 @@ come before the `totals`, and in each series the dates (`first_timestamp`, `last
 series is searched from its own first value to its last, which is not the period of the station, nor the window: a
 station whose catalogue says 1883 may have values from 1999, and the lowest of those is the lowest of those.
 
-An extreme can be a faulty reading. The lowest daily flow of the Thames at Kingston is -135 m³/s, flagged
-`completeness:Incomplete`, and 826 of its daily values (read on 2026-11-24) are negative: read the `quality_flags` of the rows, ask
-`first=3` for the next ones, or filter the sign (`filter='value>=0'`) where a negative number is not possible. The
-options do not judge a reading; they find it. Where a row they put first carries a flag that marks it incomplete
+An extreme can be a faulty reading: read the `quality_flags` of the rows, ask `first=3` for the next ones, or filter
+the sign (`filter='value>=0'`) where a negative number is not possible. The options do not judge a reading; they find it. Where a row they put first carries a flag that marks it incomplete
 (`completeness:Incomplete`), suspect (`suspect:<check>`) or estimated (a code the provider words so), the answer says so in
 an `extreme-flagged` warning that names the station, the date, the value and the flag: for every row `first` keeps, and
 for the first row of each series where there is a `sort` alone; only where `sort` orders by `value` or by a parameter's
@@ -438,7 +436,7 @@ missing, which the answer says:
 | Member | What it says |
 | --- | --- |
 | `options` | the options as they were read (`first` and `by` as given, null for one not given) |
-| `window` | the window the request read; where it is null, everything the provider holds for the stations. A provider that needs a window (NOAA GHCN, EA) shows the one that was asked for |
+| `window` | the window the request read; where it is null, everything the provider holds for the stations. A provider that needs a window (NOAA GHCN) shows the one that was asked for |
 | `series[].name` | the name of the station, null where the provider has none |
 | `series[].first_timestamp`, `last_timestamp` | the timestamps of the first and the last value searched: the period the series was searched over |
 | `series[].searched` | the values searched: readings with a value, after the plausibility checks and the conversion of units, within the window |
@@ -465,7 +463,7 @@ What `expected` says, by case, with a window of the request:
 | no window | from `first_timestamp` to `last_timestamp`: only `gaps` can be missing |
 
 So a window that is wider than the data reads as incomplete on purpose: ask for the window you mean. A provider that
-requires a window (GHCN, EA) refuses a request without one; to search the whole record give one that spans it, such as
+requires a window (GHCN) refuses a request without one; to search the whole record give one that spans it, such as
 `timestamp=1883/2026`: an end year in the future is fine.
 
 The warnings of the block stay and say the rest: a file that was skipped (`file-skipped`), a source that fell back to

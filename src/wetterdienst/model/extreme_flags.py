@@ -3,12 +3,11 @@
 """Tell that an extreme an answer puts first is a reading the source or the library doubts (GH-4574).
 
 ``sort`` and ``first`` of ``values``, and the ``min`` and ``max`` of ``statistics``, are how a record is found, and a
-record is the one place where a faulty reading does the most harm: the lowest flow of the Thames at Kingston is
--135 m3/s, flagged ``Good,completeness:Incomplete`` by the Environment Agency, and an agent that read the answer
-headlined it. The flag is in ``quality_flags``, but nothing linked the row at the top to it. The warning
-``extreme-flagged`` does: it names the row, its value and its flag, on every surface that carries the warnings of an
-answer (the library and the command line log it, as they log every warning; REST and the MCP tools put it in
-``metadata.warnings``).
+record is the one place where a faulty reading does the most harm: the value at the top may be a sensor's fault, and
+an agent that reads the answer would headline it. The flag is in ``quality_flags``, but nothing linked the row at the
+top to it. The warning ``extreme-flagged`` does: it names the row, its value and its flag, on every surface that
+carries the warnings of an answer (the library and the command line log it, as they log every warning; REST and the MCP
+tools put it in ``metadata.warnings``).
 
 A reading counts as doubtful where its ``quality_flags`` hold one of three things, and the warning says which:
 
@@ -18,8 +17,8 @@ A reading counts as doubtful where its ``quality_flags`` hold one of three thing
     provider words as suspect, doubtful, poor or erroneous (``model/source_flags.py`` cites each), so the provider's
     verdicts are read there once, and not copied again here. A ``rejected:<check>`` is a null value and no extreme.
 ``incomplete``
-    The token ``completeness:Incomplete``: the value rests on incomplete data (the Environment Agency's own flag) or on
-    a window that had not closed (Frost and DMI, which the library marks). One token of the shared vocabulary of
+    The token ``completeness:Incomplete``: the value rests on a window that had not closed (Frost and DMI, which the
+    library marks). One token of the shared vocabulary of
     ``quality_flags``, read for every network, and the codes of a network's plain flag in ``EXTREME_FLAGS``.
 ``estimated``
     The codes a provider words as an estimate (``EXTREME_FLAGS``). Not in the map of ``model/source_flags.py``, which
@@ -89,16 +88,14 @@ class FlagRule:
     resolutions: tuple[str, ...] = ()
 
 
-_EA = "https://environment.data.gov.uk/hydrology/doc/reference"
-_EA_COMPLETENESS = "completeness: Whether the value is based on complete data or not. Complete, Incomplete"
+_FLAGS_DOCS = "https://wetterdienst.eobs.org/docs/data/quality-flags"
 _CHMI = "https://opendata.chmi.cz/meteorology/climate/historical_csv/metadata/meta4.csv"
-_HUBEAU = "https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs"
 _ECCC = "https://climate.weather.gc.ca/doc/Technical_Documentation.pdf"
 _NRCS = "https://wcc.sc.egov.usda.gov/reportGenerator/"
 
 #: by network, the codes that make an extreme read as incomplete or estimated, each cited with the provider's words.
-#: ``EVERY_NETWORK`` is the shared token ``completeness:Incomplete``: the Environment Agency writes it (its own flag),
-#: Frost and DMI have it written by the library for a month or a year that had not ended (``model/open_window.py``).
+#: ``EVERY_NETWORK`` is the shared token ``completeness:Incomplete``, which the library writes for Frost and DMI on a
+#: month or a year that had not ended (``model/open_window.py``), so what is cited is the library's own page.
 #: ``tests/model/test_extreme_flags.py`` holds the map to the legends of ``model/quality_legend.py``
 EXTREME_FLAGS: dict[str, tuple[FlagRule, ...]] = {
     EVERY_NETWORK: (
@@ -106,16 +103,8 @@ EXTREME_FLAGS: dict[str, tuple[FlagRule, ...]] = {
             meaning="incomplete",
             codes=("Incomplete",),
             kind="completeness",
-            url=_EA,
-            quote=_EA_COMPLETENESS,
-        ),
-    ),
-    "ea/hydrology": (
-        FlagRule(
-            meaning="estimated",
-            codes=("Estimated",),
-            url=_EA,
-            quote="quality: The quality of this reading: Good, Estimated, Suspect, Unchecked, Missing",
+            url=_FLAGS_DOCS,
+            quote="completeness:Incomplete: the month or year that had not ended, which the library marks",
         ),
     ),
     "chmi/observation": (
@@ -136,16 +125,6 @@ EXTREME_FLAGS: dict[str, tuple[FlagRule, ...]] = {
             url=_NRCS,
             quote="Quality Control flags: K Estimate Estimate; B Back Estimate Regression-based estimate for "
             "homogenizing collocated Snow Course and Snow Pillow data sets; X External Estimate External estimate",
-        ),
-    ),
-    "eaufrance/hubeau": (
-        FlagRule(
-            meaning="estimated",
-            codes=("30",),
-            resolutions=("5_minutes", "6_minutes", "10_minutes", "15_minutes", "hourly"),
-            url=_HUBEAU,
-            quote="code_qualification_obs: Qualification de la donnée d'observation hydrométrique. 7 valeurs "
-            "possibles : 0, 4, 8, 12, 16, 20, 30 (Neutre, Faible, Forte, Douteuse, Non qualifiée, Bonne, Estimée)",
         ),
     ),
     # the `I` of a monthly value is derived by the library from the counts of valid days of the collection by the rule

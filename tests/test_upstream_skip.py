@@ -9,11 +9,9 @@ import ssl
 from unittest.mock import MagicMock
 
 import pytest
-from aiohttp import ClientConnectorSSLError, ClientResponseError, RequestInfo, ServerDisconnectedError
+from aiohttp import ClientConnectorSSLError, ClientResponseError, ServerDisconnectedError
 from aiohttp.client_reqrep import ConnectionKey
 from fsspec.exceptions import FSTimeoutError
-from multidict import CIMultiDict, CIMultiDictProxy
-from yarl import URL
 
 import wetterdienst.provider.rmi.observation.api as rmi_api
 from tests import conftest
@@ -40,48 +38,12 @@ def test_a_request_upstream_did_not_answer_skips_the_test(error: Exception) -> N
         raise error
 
 
-def _status_at(url: str, status: int) -> ClientResponseError:
-    """Build the error of a response with this status, with the request it was answered to."""
-    request_info = RequestInfo(url=URL(url), method="GET", headers=CIMultiDictProxy(CIMultiDict()), real_url=URL(url))
-    return ClientResponseError(request_info=request_info, history=(), status=status)
-
-
-_EA_STATIONS = "https://environment.data.gov.uk/hydrology/id/stations.json"
-
-
-def test_a_403_from_the_environment_agency_skips_the_test() -> None:
-    """Test that the key-less EA API refusing a runner is an outage, not a credential refused (GH-2522)."""
-    with pytest.raises(pytest.skip.Exception, match="upstream did not answer"), skip_if_upstream_unavailable():
-        raise _status_at(_EA_STATIONS, 403)
-
-
-def test_a_403_from_the_environment_agency_is_read_through_the_download_error() -> None:
-    """Test that the 403 is told behind the `DownloadError` that `File.raise_if_exception` raises for it."""
-    error = DownloadError(_EA_STATIONS, "403, message='Forbidden'")
-    error.__cause__ = _status_at(_EA_STATIONS, 403)
-    assert conftest._is_upstream_outage(error)  # noqa: SLF001
-
-
-@pytest.mark.parametrize(
-    "error",
-    [
-        pytest.param(_status_at("https://opendata.aemet.es/opendata/api/x", 403), id="403 of another host"),
-        pytest.param(_status_at("https://environment.data.gov.uk.example.invalid/x", 403), id="403 of a lookalike"),
-        pytest.param(_status_at(_EA_STATIONS, 401), id="401 of the EA"),
-        pytest.param(_status_at(_EA_STATIONS, 404), id="404 of the EA"),
-    ],
-)
-def test_only_the_403_of_the_environment_agency_is_an_outage(error: Exception) -> None:
-    """Test that a 403 of any other host, and another 4xx of the EA, still fail the test."""
-    assert not conftest._is_upstream_outage(error)  # noqa: SLF001
-
-
 @pytest.mark.parametrize(
     "error",
     [
         pytest.param(AssertionError("listed twice"), id="assertion"),
         pytest.param(_response_error(400), id="400"),
-        pytest.param(FileNotFoundError("https://hubeau.eaufrance.fr/api"), id="404"),
+        pytest.param(FileNotFoundError("https://opendata.example.invalid/api"), id="404"),
         pytest.param(ValueError("unparseable"), id="value"),
         pytest.param(
             CredentialRejectedError("AEMET rejected the request. Check that WD_AUTH__AEMET contains a valid API key."),
@@ -161,7 +123,7 @@ def test_skip_if_upstream_unavailable_decorates_a_test_function() -> None:
     [
         pytest.param(FSTimeoutError(), True, id="timeout"),
         pytest.param(_response_error(503), True, id="503"),
-        pytest.param(FileNotFoundError("https://hubeau.eaufrance.fr/api"), False, id="404"),
+        pytest.param(FileNotFoundError("https://opendata.example.invalid/api"), False, id="404"),
         pytest.param(
             UpstreamMaintenanceError(
                 "data.gouv.fr is in maintenance (the request was redirected to sorry.data.gouv.fr)"

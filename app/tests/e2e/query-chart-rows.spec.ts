@@ -114,6 +114,8 @@ test.describe('the editor of the query page: Tab', () => {
     await write(page, 'SELECT * FROM wetterdienst.dwd.observation.')
     await page.keyboard.press('Control+Space')
     await expect(list).toContainText('daily')
+    // CodeMirror takes no key for a list that opened under 75 ms ago (`interactionDelay`, against accepting by accident): Tab would indent
+    await page.waitForTimeout(100)
     await page.keyboard.press('Tab')
     await expect(list).toHaveCount(0)
     await expect(page.locator('.cm-content')).toContainText('wetterdienst.dwd.observation.stations')

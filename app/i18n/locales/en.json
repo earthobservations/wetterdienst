@@ -1664,12 +1664,6 @@
       "text": "The source does not say where the stations of this data are, so none can be found near a place.",
       "explorer": "Set “{mode}” to “{modeStation}” and pick the stations yourself."
     },
-    "position-unplaced": {
-      "text": "The source gives a wrong position for a station, so a search near a place cannot find it. Choosing it by name still gives its data."
-    },
-    "step-without-resolution": {
-      "text": "Some stations are not listed, because the interval at which they report is none of the resolutions offered here."
-    },
     "parameter-without-rows": {
       "text": "No values were found for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year.",
       "unwindowed": "No values were found at the stations read. Try another station or parameter."

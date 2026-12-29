@@ -78,7 +78,12 @@ from typing import Any
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    'GET /api/v1/glossary: parameter unit_type (query): enum members "concentration", "conductivity", '
+    '"turbidity", "volume", "volume_per_time" were removed': (
+        "only the river networks, removed in 0.212.0 (GH-5282), measured it"
+    ),
+}
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 

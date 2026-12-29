@@ -244,12 +244,12 @@ its shape: the warning is in `metadata` of the JSON or in the header of the comp
 <details>
 <summary>How much of the glossary one call gets</summary>
 
-The whole table of 660 parameters is 151,712 characters of JSON or 98,536 of compact text.
+The whole table of 638 parameters is 147,737 characters of JSON or 96,353 of compact text.
 
 | Call | Entries or size |
 | --- | --- |
-| no filter | the first 169 as JSON, the first 255 as text |
-| `parameter=temperature` (212 parameters) | 47,060 characters as JSON, cut to 177 entries; 29,649 as text, whole |
+| no filter | the first 164 as JSON, the first 252 as text |
+| `parameter=temperature` (210 parameters) | 46,699 characters as JSON, cut to 177 entries; 29,450 as text, whole |
 
 A whole answer keeps no room for the note. The note says how many of how many entries are returned, in the glossary's
 order, and how to get the rest:

@@ -234,8 +234,8 @@ wetterdienst values --provider=dwd --network=observation \
 - `--plausibility=soft --plausibility-range=hard` is soft for everything but the range.
 - For forecasts (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) every check but `floor` and
   `limits` only flags values, even with `hard`.
-- `source` is the verdict of the source's own quality flag, such as GHCN-Daily `QFLAG`, Frost `qualityCode` 7, an
-  Environment Agency `Suspect` or DMI `validity:false`. It is soft by default. `hard` nulls it as
+- `source` is the verdict of the source's own quality flag, such as GHCN-Daily `QFLAG`, Frost `qualityCode` 7, a
+  Météo-France `2` or DMI `validity:false`. It is soft by default. `hard` nulls it as
   `rejected:source,raw:<text>`.
 - Where a source has two levels, its suspect level stays `suspect:source`: GHCNh `Suspect` and source 382 `R`,
   CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`.

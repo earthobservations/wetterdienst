@@ -5,9 +5,9 @@
 Each provider downloads a file with an expiry that follows what the file is: a settled one (the `historical` period
 of DWD, SMHI's `corrected-archive`, a MeteoSwiss `_historical` asset, a Met Office release's station-year file) for a
 week, one that is still written to (`recent`, `now`, `latest-months`) for five minutes; a day of LHMT and a year of
-Météo-France's SYNOP for five minutes until a grace period after they ended, and then for good; and Hub'Eau asks for
-URLs that do not change within the five minutes its answers are kept for. The downloads are recorded in place of
-made, with the expiry each was asked with.
+Météo-France's SYNOP for five minutes until a grace period after they ended, and then for good.
+The downloads are recorded in
+place of made, with the expiry each was asked with.
 """
 
 from __future__ import annotations
@@ -18,9 +18,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
-from itertools import pairwise
 from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qs, urlsplit
 
 import polars as pl
 import pytest
@@ -37,8 +35,6 @@ from wetterdienst.provider.dwd.observation import download as observation_downlo
 from wetterdienst.provider.dwd.observation.download import download_climate_observations_data
 from wetterdienst.provider.dwd.phenology import DwdPhenologyMetadata, DwdPhenologyRequest
 from wetterdienst.provider.dwd.phenology import api as phenology_api
-from wetterdienst.provider.eaufrance.hubeau import HubeauRequest
-from wetterdienst.provider.eaufrance.hubeau import api as hubeau_api
 from wetterdienst.provider.lhmt.observation import LhmtObservationRequest
 from wetterdienst.provider.lhmt.observation import api as lhmt_api
 from wetterdienst.provider.meteofrance.synop import api as synop_api
@@ -546,77 +542,3 @@ def test_lhmt_and_synop_ask_for_a_copy_before_the_end_of_the_grace_only_where_th
         dt.datetime(2026, 1, 8, tzinfo=UTC).timestamp(),
         None,
     ]
-
-
-# Hub'Eau: the URLs of the last 30 days are the same for as long as the answers are cached
-
-
-def _hubeau_urls(monkeypatch: pytest.MonkeyPatch, now: dt.datetime) -> list[str]:
-    urls: list[str] = []
-
-    def paged_rows(url: str, settings: Settings, *, ttl: CacheExpiry, timeout: int) -> list[dict]:  # noqa: ARG001
-        assert ttl is FIVE
-        urls.append(url)
-        return []
-
-    monkeypatch.setattr(hubeau_api, "_paged_rows", paged_rows)
-    # a page of 1000 observations: the 30 days of a 15 minute station are three chunks
-    monkeypatch.setattr(hubeau_api, "_VALUES_PAGE_SIZE", 1000)
-    _pin(monkeypatch, hubeau_api, now)
-    request = HubeauRequest(
-        parameters=[("15_minutes", "data", "stage")], start="2026-11-01", end="2026-11-02", settings=_settings()
-    )
-    values = stations_result(request, "15_minutes", "data", "1011000101").values()
-    values._collect_station_parameter_or_dataset("1011000101", request.parameters[0])  # noqa: SLF001
-    return urls
-
-
-def _window(url: str) -> tuple[dt.datetime, dt.datetime]:
-    query = parse_qs(urlsplit(url).query)
-    return (
-        dt.datetime.fromisoformat(query["date_debut_obs"][0]),
-        dt.datetime.fromisoformat(query["date_fin_obs"][0]),
-    )
-
-
-def test_hubeau_asks_the_same_urls_within_the_five_minutes_its_answers_are_kept_for(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The end of the window is rounded down to the start of the five minutes: no microsecond is in a URL."""
-    first = _hubeau_urls(monkeypatch, dt.datetime(2026, 11, 9, 12, 5, 0, 1, tzinfo=UTC))
-    later = _hubeau_urls(monkeypatch, dt.datetime(2026, 11, 9, 12, 9, 59, 999999, tzinfo=UTC))
-    next_window = _hubeau_urls(monkeypatch, dt.datetime(2026, 11, 9, 12, 10, 0, tzinfo=UTC))
-
-    assert len(first) == 3
-    assert first == later
-    assert first != next_window
-    # the same chunks, shifted by the five minutes
-    assert len(next_window) == len(first)
-    assert [_window(url) for url in next_window] == [
-        (start + dt.timedelta(minutes=5), end + dt.timedelta(minutes=5)) for start, end in map(_window, first)
-    ]
-
-
-def test_hubeau_window_covers_the_30_days_but_for_their_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The window is closed at the start of the five minutes `now` is in, and starts 30 minutes short of 30 days back.
-
-    Hub'Eau refuses a start older than 30 days (GH-5000).
-    """
-    now = dt.datetime(2026, 11, 9, 12, 7, 31, 123456, tzinfo=UTC)
-    windows = [_window(url) for url in _hubeau_urls(monkeypatch, now)]
-
-    assert len(windows) == 3
-    assert windows[0][0] == dt.datetime(2026, 10, 10, 12, 35, tzinfo=None)  # noqa: DTZ001
-    assert windows[-1][1] == dt.datetime(2026, 11, 9, 12, 5, tzinfo=None)  # noqa: DTZ001
-    # chunks that follow each other without a gap or an overlap
-    assert all(earlier[1] == later[0] for earlier, later in pairwise(windows))
-    assert now.replace(tzinfo=None) - windows[-1][1] < dt.timedelta(minutes=5)
-
-
-def test_hubeau_window_end_is_in_utc_whatever_the_zone_of_now() -> None:
-    """A `now` given in another zone is the same instant, and the same window."""
-    cest = dt.timezone(dt.timedelta(hours=2))
-    utc = dt.datetime(2026, 11, 9, 10, 7, 31, tzinfo=UTC)
-
-    window_end = hubeau_api._window_end  # noqa: SLF001
-    assert window_end(utc.astimezone(cest)) == window_end(utc) == dt.datetime(2026, 11, 9, 10, 5, tzinfo=None)  # noqa: DTZ001

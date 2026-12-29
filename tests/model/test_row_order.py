@@ -39,7 +39,6 @@ REPEATS = 10
         "noaa/ghcn daily/data",
         "noaa/ghcn daily/gusts",
         "noaa/ghcn daily/gust not reported",
-        "imgw/hydrology daily/hydrology",
     ],
 )
 def test_a_repeated_request_lists_rows_and_series_in_one_order(name: str, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -62,6 +62,11 @@ json.dump(found, sys.stdout)
 """
 
 
+#: the declarations of the networks removed whole in 0.212.0 (the river gauges): a request for one of them is refused
+#: for its network (`REMOVED_NETWORKS` of `renamed.py`), so no parameter of theirs is asked about
+_REMOVED_NETWORKS = {"EAHydrologyMetadata", "HubeauMetadata", "ImgwHydrologyMetadata", "WsvPegelMetadata"}
+
+
 def declared_in_release() -> dict[str, dict[str, list[str]]]:
     """Read the parameter names of every dataset of the release, by metadata declaration and `resolution/dataset`."""
     archive = subprocess.run(  # noqa: S603
@@ -101,6 +106,8 @@ def gone() -> dict[str, dict[str, list[str]]]:
     now = declared_now()
     result: dict[str, dict[str, list[str]]] = {}
     for metadata_name, datasets in sorted(declared_in_release().items()):
+        if metadata_name in _REMOVED_NETWORKS:
+            continue
         for old_key, names in sorted(datasets.items()):
             # a resolution renamed since (`6_hour`) is the same dataset, with RENAMED_RESOLUTIONS to say so
             resolution, dataset = old_key.split("/")
