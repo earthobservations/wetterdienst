@@ -65,14 +65,33 @@ function isCell(cell: unknown): cell is RecordedCell {
     && (error === null || error === undefined || typeof error === 'string')
 }
 
+/** The elements a chart of Vega is made of, and the few it may add */
+const SVG_ELEMENTS = new Set(['svg', 'g', 'path', 'line', 'rect', 'text', 'tspan', 'circle', 'polygon', 'polyline', 'title', 'desc', 'defs', 'clipPath', 'linearGradient', 'stop'])
+/** A tag as a serialiser writes it: a name, attributes in double quotes, and the end */
+const SVG_TAG = /<\/?([^\s/<>"'=]+)((?:\s+[^\s/<>"'=]+="[^"<]*")*)\s*\/?>/g
+
 /**
- * A picture the site may serve as a file of its own: an SVG with a plain name, of a size a chart has, and with nothing
- * that runs or loads where the file is opened by itself (the recording is data another job wrote)
+ * A picture the site may serve as a file of its own (the recording is data another job wrote): an SVG with a plain name, of a
+ * size a chart has, made of the elements a chart is made of, with no handler, no link out of the file and no character
+ * reference that could spell one. What the list does not name is refused, so that another spelling of a script is too
  */
 function isImage(image: unknown): image is RecordedImage {
   const { name, svg } = (image ?? {}) as Partial<RecordedImage>
-  return typeof name === 'string' && /^[\w-]+\.svg$/.test(name) && typeof svg === 'string' && svg.length <= MAX_IMAGE_CHARS
-    && svg.startsWith('<svg') && !/<script|<foreignObject|<!|\son\w+\s*=|javascript:|(?:href|src)\s*=\s*["'](?!#)/i.test(svg)
+  if (typeof name !== 'string' || !/^[\w-]+\.svg$/.test(name) || typeof svg !== 'string' || svg.length > MAX_IMAGE_CHARS || !svg.startsWith('<svg'))
+    return false
+  // the five references of XML itself
+  if (/&(?!(?:amp|lt|gt|quot|apos);)/.test(svg))
+    return false
+  for (const [, element, attributes] of svg.matchAll(SVG_TAG)) {
+    if (!SVG_ELEMENTS.has(element!))
+      return false
+    for (const [, attribute, value] of attributes!.matchAll(/([^\s=]+)="([^"]*)"/g)) {
+      if (/^on|^style$|(?:^|:)(?:href|src)$/i.test(attribute!) || /url\((?!#)/i.test(value!))
+        return false
+    }
+  }
+  // every `<` began a tag that was looked at
+  return !svg.replace(SVG_TAG, '').includes('<')
 }
 
 /**

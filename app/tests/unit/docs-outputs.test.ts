@@ -123,7 +123,7 @@ describe('splicing the outputs into the cells', () => {
 describe('the charts a cell wrote', () => {
   const base = { file: 'usage/page.md', routeOf: () => undefined }
   const page = '```{code-cell}\nprint(1)\n```\n'
-  const chart = { name: 'chart.svg', svg: '<svg xmlns="http://www.w3.org/2000/svg"><path href="#a"/></svg>' }
+  const chart = { name: 'chart.svg', svg: '<svg xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#a)"><path d="M0 0" aria-label="t &lt; 1"/><text>a &amp; b</text></g></svg>' }
   const lookupOf = (images: unknown, hash = 'd287bb7f9d15abdc') =>
     outputLookup({ version: 1, pages: { 'usage/page.md': [{ index: 0, line: 1, hash, output: '', error: null, images: images as never }] } })
 
@@ -138,7 +138,7 @@ describe('the charts a cell wrote', () => {
   it('takes only a plain SVG: nothing that runs or loads where the file is opened by itself', () => {
     const images = (entry: unknown) => lookupOf([entry]).images('usage/page.md', 0, 'd287bb7f9d15abdc')
     expect(images(chart)).toEqual([chart])
-    for (const svg of ['<svg><script>x()</script></svg>', '<svg onload="x()"/>', '<svg><a href="https://example.org"/></svg>', '<svg><image xlink:href="//example.org/x"/></svg>', '<svg><foreignObject/></svg>', '<html/>', `<svg>${'x'.repeat(MAX_IMAGE_CHARS)}</svg>`])
+    for (const svg of ['<svg><script>x()</script></svg>', '<svg onload="x()"/>', '<svg><a href="https://example.org"/></svg>', '<svg><image xlink:href="//example.org/x"/></svg>', '<svg><foreignObject/></svg>', '<html/>', '<svg xmlns:x="http://www.w3.org/2000/svg"><x:script>x()</x:script></svg>', '<svg><a><set attributeName="href" to="java&#115;cript:x()"/></a></svg>', '<svg><style>@import url(//example.org/x.css);</style></svg>', '<svg><path style="fill:red"/></svg>', '<svg><path fill="url(//example.org/x)"/></svg>', '<svg><!-- c --></svg>', '<svg><![CDATA[x]]></svg>', '<svg><path d=x onload=y></svg>', `<svg>${'x'.repeat(MAX_IMAGE_CHARS)}</svg>`])
       expect(images({ name: 'chart.svg', svg })).toEqual([])
     expect(images({ name: '../chart.svg', svg: chart.svg })).toEqual([])
     expect(images(null)).toEqual([])

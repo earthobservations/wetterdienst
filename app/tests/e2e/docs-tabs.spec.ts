@@ -127,7 +127,7 @@ test('an old link to a heading the home or the Quickstart no longer has leads to
   await page.goto('/docs#do-something')
   await expect(page.locator('#common-tasks')).toBeInViewport()
   await page.goto('/docs/usage/quickstart#the-same-request-on-the-command-line')
-  await expect(page.locator('#your-first-request')).toBeInViewport()
+  await expect(page.locator('#the-same-without-python')).toBeInViewport()
 })
 
 // a phone, and the two widths of a window at which the example has a column of its own
