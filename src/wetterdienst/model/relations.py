@@ -172,6 +172,9 @@ SUNSHINE: tuple[str, ...] = ("sunshine_duration",)
 #: - **HungaroMet**, `daily/data`: ``t`` is the mean of the day from 23 UTC to 23 UTC (the fixed CET day) while ``tn``
 #:   and ``tx`` are the extremes from 18 UTC to 18 UTC: at 13704 on 2021-02-10 ``tn`` is 0.0, ``t`` -0.1 and ``tx`` 0.9.
 #:   The mean is left out, the maximum and the minimum, both of 18 to 18 UTC, stay.
+#: - **CHMI**, `10_minutes`: the two are of one window, but ``Fprum``, the mean, is written in whole m/s at some
+#:   stations and ``Fmax``, the gust, in tenths, so the rounded mean is above the gust: 82 of 4,463 readings at Cheb
+#:   (0-20000-0-11406) in August 2025, by up to 0.3 m/s, none at Praha-Ruzyně and Brno-Tuřany (GH-4979).
 NOT_ONE_WINDOW: dict[tuple[str, str], dict[str, frozenset[str]]] = {
     ("meteofrance/observation", "daily"): {
         "air temperature (2 m)": frozenset(
@@ -187,6 +190,7 @@ NOT_ONE_WINDOW: dict[tuple[str, str], dict[str, frozenset[str]]] = {
         "air temperature (2 m)": frozenset({"temperature_air_mean_2m", "temperature_air_mean_minmax_2m"})
     },
     ("hungaromet/observation", "daily"): {"air temperature (height not stated)": frozenset({"temperature_air_mean"})},
+    ("chmi/observation", "10_minutes"): {"wind speed (interval)": frozenset({"wind_speed_mean"})},
 }
 
 

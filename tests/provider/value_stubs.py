@@ -43,6 +43,8 @@ from wetterdienst.metadata.period import Period
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.provider.aemet.observation import AemetObservationRequest
 from wetterdienst.provider.aemet.observation import api as aemet_api
+from wetterdienst.provider.chmi.observation import ChmiObservationRequest
+from wetterdienst.provider.chmi.observation import api as chmi_api
 from wetterdienst.provider.dmi.observation import DmiObservationRequest
 from wetterdienst.provider.dmi.observation import api as dmi_api
 from wetterdienst.provider.dwd.derived import DwdDerivedRequest
@@ -360,6 +362,35 @@ def _ipma(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFr
         options=_options(drop_nulls),
     )
     return request.filter_by_station_id("1200579").values().all().df
+
+
+def _chmi_wind(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    # the gust and its direction of Praha-Ruzyně (0-20000-0-11518), 27 to 29 September 1992, as the daily files write
+    # them: the 28th has a gust of 0.0 beside the direction 0.0, a calm (GH-4979). CHMI has no other sentinel: a
+    # missing value is an empty VALUE with the QUALITY 4 (meta4.csv: `Missing`; the daily T files of 14 stations have
+    # 41,993 of 1,410,190 rows empty, all of them with QUALITY 4), no cell holds text that is no number, and the
+    # extremes sampled of every element are readings (station 0-20000-0-11414, 2026-10-12)
+    head = "STATION,ELEMENT,TIMEFUNC,DT,VALUE,FLAG,QUALITY,\n"
+    days = ("1992-09-27", "1992-09-28", "1992-09-29")
+    bodies = {
+        f"-{element}.csv": (
+            head
+            + "".join(
+                f"0-20000-0-11518,{element},00:00,{day}T00:00Z,{value},,0.0,\n"
+                for day, value in zip(days, values, strict=True)
+            )
+        ).encode()
+        for element, values in (("Fmax", ("6.1", "0.0", "12.2")), ("Dmax", ("100.0", "0.0", "20.0")))
+    }
+    serve(monkeypatch, chmi_api, bodies)
+    request = ChmiObservationRequest(
+        parameters=[("daily", "data", "wind_gust_max"), ("daily", "data", "wind_direction_gust_max")],
+        start=_day(1992, 9, 27),
+        end=_day(1992, 9, 29),
+        settings=_settings(),
+        options=_options(drop_nulls),
+    )
+    return stations_result(request, "daily", "data", "0-20000-0-11518").values().all().df
 
 
 def _hungaromet_wind(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
@@ -3073,6 +3104,13 @@ def _rmi_daily(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.D
 
 STUBS = [
     ValueStub(
+        "chmi/observation daily/data",
+        _chmi_wind,
+        reading=("wind_direction_gust_max", 100.0),
+        tokens=(("wind_direction_gust_max", "0.0", None),),
+        flagged=(("wind_direction_gust_max", None, "0,raw:0.0"),),
+    ),
+    ValueStub(
         "hungaromet/observation 10_minutes/data",
         _hungaromet_wind,
         reading=("wind_speed_mean", 0.8),
@@ -4029,17 +4067,6 @@ STUBS = [
 # keeps the list honest, and `test_a_reader_that_maps_a_sentinel_has_a_stub` finds a reader of this list that has
 # taken up the helper
 NO_STUB = {
-    "chmi/observation": (
-        "the files write an empty VALUE for a missing one, with the QUALITY 4 (meta4.csv: `Missing`): the daily T "
-        "files of 14 stations (0-20000-0-11406, 11433, 11457, 11502, 11519, 11546, 11609, 11636, 11653, 11679, "
-        "11693, 11723, 11766, 11787) have 41,993 of 1,410,190 rows empty, all of them with QUALITY 4, and no cell "
-        "holds text that is no number. The extremes of every daily, monthly, yearly, 10 minute and hourly element "
-        "sampled (station 0-20000-0-11414, 2026-10-12) are readings (daily H tops at 100, SRA at 238.5 mm). The "
-        "10 minute T, H, P and F of Cheb (0-20000-0-11406, 2024-01-01 to 2024-01-07, 4,036 rows) and the hourly Td, "
-        "SRA1H and P of January 2024 (2,235 rows) hold no value outside the physical range (2026-10-19). The hourly "
-        "P_hm (GH-3413) of 2025 of two stations (0-20000-0-11406, "
-        "0-20000-0-11520; 17,520 rows, read 2026-10-25) has no empty value and none outside 989 to 1045 hPa"
-    ),
     "dwd/alerts": "no timeseries",
     "dwd/storm_cells": "no timeseries",
     "dwd/phenology": (
