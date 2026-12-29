@@ -28,8 +28,7 @@ import threading
 import time
 from dataclasses import dataclass
 from typing import Literal
-
-from yarl import URL
+from urllib.parse import urlsplit
 
 #: how long a host is not asked
 PAUSE_SECONDS = 30.0
@@ -116,11 +115,18 @@ class HostBreaker:
         """
         if not self.enabled:
             return False
-        parsed = URL(url)
+        try:
+            parsed = urlsplit(url)
+            host_of_url = parsed.hostname
+            port = parsed.port or {"http": 80, "https": 443}.get(parsed.scheme)
+        except ValueError:
+            # no url a connection is made to
+            return False
         with self._lock:
             now = self._now()
             return any(
-                key[:2] == (parsed.host, parsed.port)
+                # the key holds the host as the connector has it, whose case may be the url's
+                (key[0].lower(), key[1]) == (host_of_url, port)
                 and host.failures >= _THRESHOLD
                 # one that `admit` would forget says nothing about the host now
                 and (host.probe is not None or now < host.open_until + _FORGET_SECONDS)

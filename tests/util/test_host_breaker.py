@@ -504,3 +504,27 @@ def test_a_host_that_failed_long_ago_is_not_taken_for_shut(clock: list[float]) -
     assert not host_breaker.shut("https://example.org/a")
     clock[0] += 6 * 3600
     assert not host_breaker.shut("https://example.com/a")
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://example.invalid/a", "http://example.invalid:8080/a", "http://Example.INVALID/a", "http://[::1]:9/a"],
+    ids=["https without a port", "http with one", "upper case", "ipv6"],
+)
+def test_a_url_is_shut_by_what_the_connector_notes(
+    url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
+) -> None:
+    """The key of a connection and the url that is asked for name the same host."""
+
+    async def resolved(*_args: object, **_kwargs: object) -> list:
+        return []
+
+    gate = threading.Event()
+    gate.set()
+    monkeypatch.setattr(TCPConnector, "_resolve_host", resolved)
+    with _connections(monkeypatch, gate):
+        for _ in range(2):
+            clock[0] += 1
+            download_file(url, tmp_path, ttl=CacheExpiry.NO_CACHE, attempts=1)
+    assert len(host_breaker._hosts) == 1
+    assert host_breaker.shut(url)
