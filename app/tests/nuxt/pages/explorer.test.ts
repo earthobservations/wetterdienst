@@ -1975,7 +1975,13 @@ describe('explorer Page before any input (GH-4868)', () => {
     // the page has written its address
     await vi.waitFor(() => expect(useRouter().currentRoute.value.query.mode).toBe('station'))
     expect(useRouter().currentRoute.value.query).toMatchObject({ provider: 'imgw', network: 'hydrology' })
-    expect((wrapper.findComponent(ExplorerPage).vm as any).parameterSelectionState.selection.network).toBeUndefined()
+    const vm = wrapper.findComponent(ExplorerPage).vm as any
+    expect(vm.parameterSelectionState.selection.network).toBeUndefined()
+
+    // the reader chooses the network that is there: the address follows
+    ;(wrapper.findComponent({ name: 'ParameterSelection' }).vm as any).network = 'meteorology'
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.network).toBe('meteorology'))
+    expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(false)
   })
 
   it('chooses the options that are the only ones, starts with the last days and hands Show\'s result the focus', async () => {
