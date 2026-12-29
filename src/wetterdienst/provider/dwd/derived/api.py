@@ -52,6 +52,7 @@ from wetterdienst.provider.dwd.observation.stationslexikon import with_wmo_id
 from wetterdienst.provider.dwd.observation.wigos import DWD_DERIVED_WIGOS_SCHEME
 from wetterdienst.util.network import File, download_file, list_remote_files_fsspec
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -579,6 +580,7 @@ class DwdDerivedValues(TimeseriesValues):
                 if isinstance(downloaded_file.content, Exception):
                     continue
 
+                start_reading()
                 df = _get_data_from_file(
                     downloaded_file=downloaded_file,
                     skip_rows=DwdDerivedValues._N_ROWS_TO_SKIP.get(
@@ -689,6 +691,7 @@ class DwdDerivedValues(TimeseriesValues):
                 dataset_identifier = f"{dataset.resolution.value.name}/{dataset.name}/{station_id}/{period.value}"
                 log.info(f"No data downloaded for {dataset_identifier}. Skipping period.")
                 continue
+            start_reading()
             period_df = parse_climate_derived_data(filenames_and_files, dataset)
             written[rank] = [file.last_modified for file in filenames_and_files]
             parameter_data.append(period_df.with_columns(pl.lit(rank, dtype=pl.UInt8).alias(_PERIOD_RANK)))

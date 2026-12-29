@@ -38,6 +38,7 @@ from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.network import download_file, drop_unreadable_cached_file, list_remote_files_fsspec
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -398,6 +399,7 @@ class DwdSwsmosValues(TimeseriesValues):
             return pl.DataFrame()
 
         settings = cast("Settings", self._sr.request.settings)
+        start_reading()
         df = self._run_frame(settings)
         if df.is_empty() or "ID" not in df.columns:
             return pl.DataFrame()

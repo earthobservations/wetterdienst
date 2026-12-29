@@ -30,6 +30,7 @@ from wetterdienst.util.network import (
     skip_cause_of_failure,
 )
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -228,6 +229,7 @@ class SmhiObservationValues(TimeseriesValues):
                         f"Failed to fetch SMHI parameter {name_original} for station {station_id}: {payload}",
                     )
                 continue
+            start_reading()
             try:
                 df = parse_smhi_csv(payload.decode("utf-8-sig"))
             except Exception as exc:  # noqa: BLE001

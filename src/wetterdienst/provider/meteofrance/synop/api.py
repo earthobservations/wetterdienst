@@ -31,6 +31,7 @@ from wetterdienst.provider.meteofrance.synop.metadata import MeteoFranceSynopMet
 from wetterdienst.util.archive import gunzip
 from wetterdienst.util.network import cached_copy_is_held, download_file
 from wetterdienst.util.response_warnings import note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -347,6 +348,7 @@ class MeteoFranceSynopValues(TimeseriesValues):
                 note_skipped_download(file.skip_cause)
                 log.warning(f"Failed to download {file.url}: {file.content}")
                 continue
+            start_reading()
             df = pl.read_csv(gunzip(file), separator=";", schema=_SYNOP_CSV_SCHEMA, columns=read_columns)
             df = df.filter(pl.col("geo_id_wmo").eq(station_id))
             if not df.is_empty():

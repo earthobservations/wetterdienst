@@ -46,6 +46,7 @@ from wetterdienst.util.response_warnings import (
     note_skipped_download,
     note_source_fallback,
 )
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Iterator, Sequence
@@ -657,6 +658,7 @@ def _download_daily_file(url: str, station_id: str, settings: Settings, *, prima
         if file.is_rate_limited:
             file.raise_if_exception()
         return _DailyFile(file)
+    start_reading()
     try:
         return _DailyFile(file, frame=_daily_rows(file.content))
     except (pl.exceptions.PolarsError, ValueError):
@@ -748,6 +750,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
             return pl.DataFrame()
         # the files hold every element of the station with five columns of codes each, of which only what is read is
         # parsed: the parameters asked for and those a check reads beside them (GH-4997)
+        start_reading()
         read = grouped_read()
         parameters = [
             parameter.name_original for parameter in dataset if read is None or parameter.name_original in read

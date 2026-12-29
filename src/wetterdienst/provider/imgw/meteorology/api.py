@@ -34,6 +34,7 @@ from wetterdienst.util.geo import convert_dms_string_to_dd
 from wetterdienst.util.network import File, download_file, drop_unreadable_download, naming_unreadable_download
 from wetterdienst.util.polars_util import read_csv_without_header
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, warn_response
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -670,6 +671,7 @@ class ImgwMeteorologyValues(TimeseriesValues[DatasetModel]):
         data = []
         file_schema = self._file_schema[parameter_or_dataset.resolution.value][parameter_or_dataset.name]
         for file in files:
+            start_reading()
             with naming_unreadable_download():
                 df = self._parse_file(
                     file=file,

@@ -23,7 +23,7 @@ from wetterdienst.model.station_ids import wmo_id_of_wigos_expr
 from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read, merge_duplicate_readings
 from wetterdienst.provider.meteoswiss.observation.metadata import MeteoswissObservationMetadata
 from wetterdienst.util.network import download_file, drop_unreadable_download, fetchable_link
-from wetterdienst.util.row_claim import claim_rows
+from wetterdienst.util.row_claim import claim_rows, start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
@@ -254,6 +254,7 @@ class MeteoswissObservationValues(TimeseriesValues):
             csv_file.raise_if_exception()
             if isinstance(csv_file.content, Exception):
                 continue
+            start_reading()
             file_df = pl.read_csv(
                 csv_file.content,
                 separator=";",

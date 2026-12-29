@@ -41,6 +41,7 @@ from wetterdienst.util.network import (
     naming_unreadable_download,
 )
 from wetterdienst.util.response_warnings import warn_response
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -245,6 +246,7 @@ class ChmiObservationValues(TimeseriesValues):
             for url in urls:
                 content = self._download(url, settings, station_id)
                 if content is not None:
+                    start_reading()
                     with naming_unreadable_download():
                         df = parse_chmi_values_subdaily(content, element=element)
                     if not df.is_empty():
@@ -254,6 +256,7 @@ class ChmiObservationValues(TimeseriesValues):
         content = self._download(url, settings, station_id)
         if content is None:
             return []
+        start_reading()
         with naming_unreadable_download():
             if layout == "daily":
                 df = parse_chmi_values_daily(content, element=element, timefunc=element_config[1])

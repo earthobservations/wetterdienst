@@ -17,6 +17,14 @@ hold in all, however many requests there are: a request that would pass it waits
   the larger of that and what those files hold (`ui.limits.estimate_largest_station_rows_read`, GH-4946). A route that
   holds little (`providers`, `glossary`, a streamed listing) reserves nothing, and neither does an answer of at most
   `UNCOUNTED_ROWS`: a small request is never queued, and what is not counted is bounded by the cap.
+- **What reading large files takes is held while they are read, not while they are downloaded** (GH-4997). For a
+  provider that says what its reader holds (`TimeseriesRequest._peak_rows_of`), the request reserves up front only the
+  rows it returns, or, where more, `BODY_SHARE` of what the read takes for the bodies of the downloads
+  (`BODY_ROWS_AT_MOST` at most). The rest is held from the moment the reader has its files (`start_reading`) until the
+  station is read and shaped (`done_reading`). These second waits are served in their own order, and one is admitted
+  whatever the room where no other request is reading: so it never waits for what waits for it. A request that reads
+  waits for no rows, so every read ends. What is held may then pass the budget by the reading of one request. A provider
+  that reads files whole (`_reads_whole_files`) reserves all of it up front, as before.
 - **The reservation is the request's, and ends with it.** The middleware (`ui.middleware`) gives each request a
   `RowTicket` in a context variable, as it gives it a `Cancellation`, and takes the rows back when the task of the
   request is done, whatever ended it: an answer, an error, the client that left, a stream that was cut, a cancellation,
@@ -72,6 +80,9 @@ UNCOUNTED_ROWS = 10_000
 WAIT_SHARE = 0.5
 #: seconds a request may wait where the server has no timeout
 WAIT_WITHOUT_TIMEOUT = 30.0
+#: what the downloaded bodies hold, as a share of what reading them takes, and the most that is counted for them
+BODY_SHARE = 0.2
+BODY_ROWS_AT_MOST = 100_000
 #: the threads of the pool a handler runs in (anyio's default, which the server does not change), and the threads of it
 #: that the requests that wait leave to the routes that are not counted, and to the chunks of a stream
 POOL_THREADS = 40
@@ -120,6 +131,9 @@ class RowBudget:
         self._condition = threading.Condition()
         self._held = 0
         self._queue: deque[_Waiter] = deque()
+        #: the rows held by requests that read now, part of `_held`, and those that wait to read, in order
+        self._reading = 0
+        self._readers: deque[RowTicket] = deque()
 
     @property
     def held(self) -> int:
@@ -184,21 +198,68 @@ class RowBudget:
         """Make the ticket hold `rows` at least, at once and whatever the room: what it holds already is read.
 
         No wait, so no two requests that raise can wait for each other. What is held may pass the budget until the
-        request is over, and those that wait, wait for that.
+        station is read, where the ticket plans its reads, else until the request is over, and those that wait, wait
+        for that.
         """
         with self._condition:
-            if ticket.closed or rows <= ticket.held:
+            more = rows - ticket.held - ticket.reading
+            if ticket.closed or more <= 0:
                 return
-            self._held += rows - ticket.held
-            ticket.held = rows
+            self._held += more
+            if not ticket.planned:
+                ticket.held += more
+                return
+            self._reading += more
+            ticket.reading += more
+
+    def start_reading(self, ticket: RowTicket, cancellation: Cancellation | None) -> float:
+        """Hold what the ticket planned for reading, waiting for room, and give the seconds it waited.
+
+        The ticket waits in the order it came and is admitted whatever the room where no other one reads, so there is
+        always one that goes on. There is no 503: the request has downloaded its files already, and its timeout and a
+        client that left end the wait (`WorkAbandoned`).
+        """
+        started = time.monotonic()
+        with self._condition:
+            if ticket.closed or ticket.reading or not ticket.planned:
+                return 0.0
+            self._readers.append(ticket)
+            try:
+                while True:
+                    if ticket.closed or (cancellation is not None and cancellation.is_set()):
+                        self._abandon(cancellation, "closed")
+                    if ticket.reading:
+                        return time.monotonic() - started
+                    fits = self._held + ticket.planned <= ticket.total
+                    if self._readers[0] is ticket and (fits or not self._reading):
+                        self._held += ticket.planned
+                        self._reading += ticket.planned
+                        ticket.reading = ticket.planned
+                        return time.monotonic() - started
+                    self._condition.wait(POLL_SECONDS)
+            finally:
+                self._readers.remove(ticket)
+                # the next one in line may fit as well
+                self._condition.notify_all()
+
+    def done_reading(self, ticket: RowTicket) -> None:
+        """Give back what the ticket holds for reading, which wakes the requests that wait."""
+        with self._condition:
+            if not ticket.reading:
+                return
+            self._held -= ticket.reading
+            self._reading -= ticket.reading
+            ticket.reading = 0
+            self._condition.notify_all()
 
     def give_back(self, ticket: RowTicket) -> None:
         """Release what the ticket holds and take it out of the queue, which wakes the requests that wait."""
         with self._condition:
             ticket.closed = True
             self._queue = deque(waiter for waiter in self._queue if waiter.ticket is not ticket)
-            self._held -= ticket.held
-            ticket.held = 0
+            self._held -= ticket.held + ticket.reading
+            self._reading -= ticket.reading
+            ticket.held = ticket.reading = 0
             self._condition.notify_all()
 
     def _admit(self, waiter: _Waiter) -> None:
@@ -242,7 +303,7 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
 class RowTicket:
     """What one request holds of the budget and how it waits for more; made by the middleware, one for each request."""
 
-    __slots__ = ("_budget", "_cancellation", "_reserved", "_total", "closed", "held")
+    __slots__ = ("_budget", "_cancellation", "_reserved", "closed", "held", "planned", "reading", "total")
 
     def __init__(self, budget: RowBudget, cancellation: Cancellation | None) -> None:
         """Make a ticket of `budget`; the wait ends where `cancellation` is set."""
@@ -251,17 +312,30 @@ class RowTicket:
         #: whether the request has reserved: it does so once, the first reservation holds for the request
         self._reserved = False
         #: the budget as the request's limit check read it, 0 before and where there is none
-        self._total = 0
+        self.total = 0
+        #: the rows to hold while large files are read, and those held for it now
+        self.planned = 0
+        self.reading = 0
         #: whether the request is over and holds nothing more
         self.closed = False
         #: the rows held
         self.held = 0
 
-    def reserve(self, rows: int, limits: Limits) -> None:
-        """Hold `rows` for this request until it is over, waiting for the room if need be; see the module's text."""
+    def reserve(self, rows: int, limits: Limits, *, read: int = 0) -> None:
+        """Hold `rows` for this request until it is over, waiting for the room if need be; see the module's text.
+
+        `read` is what reading large files takes, where it is held only while they are read.
+        """
         total = limits.max_rows_in_flight
-        self._total = total
-        if self._reserved or not total or rows <= uncounted_rows(total):
+        self.total = total
+        if self._reserved or not total:
+            return
+        if read > max(rows, uncounted_rows(total)):
+            rows = max(rows, min(int(read * BODY_SHARE), BODY_ROWS_AT_MOST))
+            # a request alone is never refused: the two together are the budget at most
+            self.planned = max(min(read, total) - min(rows, total), 0)
+        # one that reads later takes its turn now, however little it holds until then: it must not pass those that wait
+        if rows <= uncounted_rows(total) and not self.planned:
             return
         self._reserved = True
         timeout = limits.timeout or None
@@ -283,10 +357,20 @@ class RowTicket:
 
     def claim(self, rows: int) -> None:
         """Hold `rows` in all for this request without waiting, the whole budget at most (`util.row_claim`)."""
-        if self._total and rows > uncounted_rows(self._total):
+        if self.total and rows > uncounted_rows(self.total):
             # a reservation after it would take what is held for nothing
             self._reserved = True
-            self._budget.raise_to(self, min(rows, self._total))
+            self._budget.raise_to(self, min(rows, self.total))
+
+    def start_reading(self) -> None:
+        """Hold what reading takes, once the files are downloaded (`util.row_claim`)."""
+        waited = self._budget.start_reading(self, self._cancellation)
+        if waited >= _LOGGED_WAIT:
+            log.info(f"Request {current_request_id()} waited {waited:.1f} seconds to read {self.planned:,} rows.")
+
+    def done_reading(self) -> None:
+        """Give back what reading took (`util.row_claim`)."""
+        self._budget.done_reading(self)
 
     def release(self) -> None:
         """Give the rows back, and refuse any reservation after; once, whatever ended the request."""
@@ -296,7 +380,7 @@ class RowTicket:
 _TICKET: contextvars.ContextVar[RowTicket | None] = contextvars.ContextVar("wetterdienst_row_ticket", default=None)
 
 
-def hold_rows(rows: int, limits: Limits) -> None:
+def hold_rows(rows: int, limits: Limits, *, read: int = 0) -> None:
     """Reserve the rows the request being served holds at its peak, waiting for room; nothing where it has no ticket.
 
     The limit checks of the routes call it with the estimate of what the request holds, after the stations are
@@ -304,7 +388,7 @@ def hold_rows(rows: int, limits: Limits) -> None:
     """
     ticket = _TICKET.get()
     if ticket is not None:
-        ticket.reserve(rows, limits)
+        ticket.reserve(rows, limits, read=read)
 
 
 @contextmanager
@@ -312,7 +396,7 @@ def ticketed(ticket: RowTicket) -> Generator[RowTicket]:
     """Run what is started inside, and its threads that copy the context, with `ticket` as the request's."""
     token = _TICKET.set(ticket)
     try:
-        with claiming(ticket.claim):
+        with claiming(ticket):
             yield ticket
     finally:
         _TICKET.reset(token)

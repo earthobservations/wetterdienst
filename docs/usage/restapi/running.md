@@ -200,6 +200,14 @@ A reader that holds much more than the rows it returns is counted by what readin
 that is 100,000 rows or more (about 100 MB). The largest station of the request counts, or the rows returned where those
 are more. The estimate uses the parameters, the record in the station list and the window; nothing is downloaded for it.
 
+A request holds this only while it reads: from the moment the files of a station are downloaded until the station is read
+and shaped, and not while the next file arrives or a client takes its answer. Until then it holds the rows it returns or,
+where more, a fifth of the count for the downloaded files (100,000 at most). So a slow download keeps nobody else out.
+Where the count does not fit at that moment, the request waits, in the order it came; one is let read however little room
+there is, so none waits for ever, and what is held can then pass the budget by the reading of one request. This wait ends
+with the timeout of the request (a 504) or with a client that left, never with a 503. DWD observation is not counted so:
+it reserves what it reads before it downloads anything.
+
 | Network | Counted rows, for one station |
 | --- | --- |
 | `noaa/ghcn` hourly | 8,760 a year of record, at most 20 years, 1 to 2.4 times that by the number of parameters; and 8,760 a year of window and parameter |
@@ -214,9 +222,7 @@ are more. The estimate uses the parameters, the record in the station list and t
 | `meteofrance/synop` | 500,000 (a window reaching 2025 or later), else 250,000 |
 | `imgw/meteorology` daily, not `synop` | 100,000, and 30,000 more for each further year before 2001 in the window |
 
-- More than the budget counts as the whole budget: such a request is served alone, not refused. With the default
-  budget that is every hourly or 6 minute request to `meteofrance/observation`, which reads files of a whole department
-  (up to 4 GB of memory for one request was measured; the budget cannot bound what one request holds).
+- More than the budget counts as the whole budget: such a request is served alone, not refused.
 - `hungaromet/observation` is counted by its rows until it has to read its archives again, whole, which only some
   parameters need (a sensor that never changes, say). It then claims a row for each 500 bytes of them without waiting,
   as waiting with rows held could leave two requests waiting for each other. A claim passes the queue: such requests
@@ -241,7 +247,8 @@ are more. The estimate uses the parameters, the record in the station list and t
   They read one station after the other, so the files are not added up.
 - A `shape=wide` row counts 0.4 rows for each of its parameters, from one measurement.
 - A request holds what it reserved until the client has taken the answer. Where that is the whole budget (a long
-  stream, or a small answer read from large files), a slow client of a stream, or of an answer of more than 256 KiB,
+  stream, or a small answer of DWD observation read from large files), a slow client of a stream, or of an answer of more
+  than 256 KiB,
   turns every request over 10,000 rows into a 503 after its wait. The [stall timeout](limits.md#a-client-that-stops-reading) cuts a client that stops. A host that serves long
   records as streams needs a larger budget.
 

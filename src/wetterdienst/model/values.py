@@ -79,6 +79,7 @@ from wetterdienst.util.response_warnings import (
     records_warnings,
     warn_response,
 )
+from wetterdienst.util.row_claim import done_reading
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
@@ -831,6 +832,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # the request this walk is for may have had its answer given up (a timeout, a client that left): the work
             # ends here, between two stations, and not at the last of them (GH-4429)
             check_cancelled()
+            # what the last station's files took to read is free, whatever became of it
+            done_reading()
             station_id = cast("str", station_id)
             if self._skips_station(station_id, df_station_meta):
                 continue
@@ -904,6 +907,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 df, search = df.head(0), None
             else:
                 df, search = self._choose_rows(selection, searched, df)
+            # before the rows are handed on: what a client takes its time over holds no file any more
+            done_reading()
             yield ValuesResult(
                 stations=self._sr,
                 df=df,
@@ -914,6 +919,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         else:
             if self._tells_stations_walked:
                 yield self._stations_walked(len(groups), stations_collected, len(groups))
+        done_reading()
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)
         check_cancelled()

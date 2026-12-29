@@ -29,8 +29,10 @@ from wetterdienst.ui.middleware import RequestContextMiddleware
 from wetterdienst.ui.problems import ProblemError, ProblemKind
 from wetterdienst.ui.row_budget import RowBudget, RowTicket, hold_rows, ticketed
 from wetterdienst.ui.streaming import stream_response
+from wetterdienst.util import network
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned
 from wetterdienst.util.cancellation import check as check_cancellation
+from wetterdienst.util.row_claim import claiming
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -858,7 +860,8 @@ def _reached(n: int) -> Any:  # noqa: ANN401
     """Stand in for the stations in reach of a point, `n` of them."""
     from types import SimpleNamespace  # noqa: PLC0415
 
-    return SimpleNamespace(df=pl.DataFrame({"station_id": [str(i) for i in range(n)]}))
+    df = pl.DataFrame({"station_id": [str(i) for i in range(n)]})
+    return SimpleNamespace(df=df, request=SimpleNamespace(_reads_whole_files=False))
 
 
 def test_the_checks_of_interpolate_and_summarize_reserve_the_rows_of_the_window(
@@ -1122,3 +1125,194 @@ def test_a_request_whose_work_was_told_to_stop_is_given_no_rows_even_where_there
         ticket.reserve(_BIG, _limits())
 
     assert budget.held == 0
+
+
+def _staged(budget: RowBudget, *, read: int, cancellation: Cancellation | None = None, **changes: Any) -> RowTicket:  # noqa: ANN401
+    """Make the ticket of a request that holds what reading takes only while it reads."""
+    ticket = _ticket(budget, cancellation)
+    ticket.reserve(24, _limits(**changes), read=read)
+    return ticket
+
+
+def test_a_read_is_held_from_its_start_to_its_end_and_the_bodies_from_the_reservation() -> None:
+    """The download holds the bodies only: a share of the read, `BODY_ROWS_AT_MOST` at most."""
+    budget = RowBudget()
+    ticket = _staged(budget, read=400_000, max_rows_in_flight=500_000)
+    bodies = min(int(400_000 * row_budget.BODY_SHARE), row_budget.BODY_ROWS_AT_MOST)
+    assert (ticket.held, ticket.planned, budget.held) == (bodies, 400_000 - bodies, bodies)
+
+    ticket.start_reading()
+    ticket.start_reading()
+    assert budget.held == 400_000
+    ticket.done_reading()
+    ticket.done_reading()
+    assert budget.held == bodies
+    ticket.start_reading()
+    ticket.release()
+    assert budget.held == 0
+
+
+def test_a_lone_read_is_not_held_back_though_it_passes_the_budget() -> None:
+    """Where no other request reads, one reads whatever the room: it never waits for a request that waits for it."""
+    budget = RowBudget()
+    ticket = _staged(budget, read=_TOTAL)
+    others = _ticket(budget)
+    others.reserve(_TOTAL - ticket.held, _limits())
+
+    ticket.start_reading()
+
+    assert budget.held == _TOTAL + ticket.planned
+    ticket.release()
+    others.release()
+    assert budget.held == 0
+
+
+def test_reads_wait_their_turn_and_go_on_as_others_end() -> None:
+    """Three reads that do not fit together: the first reads, the others follow in the order they came."""
+    budget = RowBudget()
+    tickets = [_staged(budget, read=_TOTAL) for _ in range(3)]
+    order: list[int] = []
+    tickets[0].start_reading()
+
+    def read(index: int) -> None:
+        tickets[index].start_reading()
+        order.append(index)
+        tickets[index].done_reading()
+
+    threads = []
+    for index in (1, 2):
+        thread, _ = _in_thread(lambda index=index: read(index))
+        threads.append(thread)
+        _until(lambda index=index: len(budget._readers) == index, "reader in line")  # noqa: SLF001
+    assert order == []
+
+    tickets[0].done_reading()
+    for thread in threads:
+        thread.join(_HANG)
+
+    assert order == [1, 2]
+    for ticket in tickets:
+        ticket.release()
+    assert budget.held == 0
+
+
+@pytest.mark.parametrize("ended", ["client-left", "released"])
+def test_a_request_that_waits_to_read_is_ended_with_its_work(ended: str) -> None:
+    """The client that left and the end of the request end the wait, and nothing is held for the read."""
+    budget = RowBudget()
+    cancellation = Cancellation()
+    first = _staged(budget, read=_TOTAL)
+    second = _staged(budget, read=_TOTAL, cancellation=cancellation)
+    first.start_reading()
+
+    thread, outcome = _in_thread(second.start_reading)
+    _until(lambda: len(budget._readers) == 1, "reader in line")  # noqa: SLF001
+    if ended == "released":
+        second.release()
+    else:
+        cancellation.set(ended)
+    thread.join(_HANG)
+
+    assert [type(error) for error in outcome] == [WorkAbandoned]
+    assert (second.reading, len(budget._readers)) == (0, 0)  # noqa: SLF001
+    second.release()
+    first.release()
+    assert budget.held == 0
+
+
+def test_a_claim_of_a_read_is_given_back_with_it_and_any_other_with_the_request() -> None:
+    """What a reader that reads again claims is part of its read, and stays where the request plans no reads."""
+    budget = RowBudget()
+    staged = _staged(budget, read=100_000, max_rows_in_flight=500_000)
+    staged.start_reading()
+    staged.claim(170_000)
+    assert budget.held == 170_000
+    staged.done_reading()
+    assert budget.held == 20_000
+    staged.release()
+
+    plain = _ticket(budget)
+    plain.reserve(20_000, _limits())
+    plain.claim(70_000)
+    plain.done_reading()
+    assert budget.held == 70_000
+    plain.release()
+    assert budget.held == 0
+
+
+def test_a_request_that_reads_later_does_not_pass_those_that_wait() -> None:
+    """Few rows until it reads, but it reads then: it waits its turn like any other."""
+    budget = RowBudget()
+    first = _ticket(budget)
+    first.reserve(_BIG, _limits())
+    second = _ticket(budget)
+    thread, outcome = _in_thread(lambda: second.reserve(_BIG, _limits()))
+    _until(lambda: budget.waiting == 1, "request in line")
+    third = _ticket(budget)
+    later, _ = _in_thread(lambda: third.reserve(24, _limits(), read=40_000))
+    _until(lambda: budget.waiting == 2, "request in line")
+
+    first.release()
+    thread.join(_HANG)
+    later.join(_HANG)
+
+    assert outcome == [None]
+    assert (second.held, third.held, third.planned) == (_BIG, 8_000, 32_000)
+    second.release()
+    third.release()
+    assert budget.held == 0
+
+
+class _Recorded:
+    """Note what is claimed of the request, in order."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def claim(self, rows: int) -> None:  # noqa: ARG002
+        self.calls.append("claim")
+
+    def start_reading(self) -> None:
+        self.calls.append("start")
+
+    def done_reading(self) -> None:
+        self.calls.append("done")
+
+
+def test_the_walk_gives_back_what_a_station_took_to_read_before_it_hands_on_its_rows(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A client that takes its time over a chunk of a stream holds no file of the station any more."""
+    from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider  # noqa: PLC0415
+    from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
+
+    SlowProvider(monkeypatch, tmp_path)
+    stations = DwdObservationRequest(parameters=[("daily", "climate_summary")]).filter_by_station_id(STATIONS[:2])
+    recorded = _Recorded()
+    at_each_result = []
+
+    with claiming(recorded):
+        for _ in stations.values().query():
+            at_each_result.append(recorded.calls[-1])
+
+    assert at_each_result == ["done", "done"]
+    assert recorded.calls[-1] == "done"
+
+
+def test_a_download_gives_back_what_was_read_before(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """What a file took to read is not kept from others while the next file arrives, which may take long."""
+
+    def no_filesystem(**_kwargs: object) -> None:
+        msg = "nothing is downloaded here"
+        raise OSError(msg)
+
+    monkeypatch.setattr(network.NetworkFilesystemManager, "get", no_filesystem)
+    recorded = _Recorded()
+    with claiming(recorded), pytest.raises(OSError, match="nothing is downloaded"):
+        network.download_file("https://example.invalid/file", cache_dir=tmp_path, ttl=network.CacheExpiry.NO_CACHE)
+    assert recorded.calls == ["done"]
+    recorded.calls.clear()
+    with claiming(recorded):
+        network.download_files([], cache_dir=tmp_path, ttl=network.CacheExpiry.NO_CACHE)
+    assert recorded.calls == ["done"]

@@ -94,6 +94,7 @@ from wetterdienst.util.listing_cache import (
 )
 from wetterdienst.util.provider_hosts import clean_host, hosts_of_provider, provider_of
 from wetterdienst.util.response_warnings import SkipCause
+from wetterdienst.util.row_claim import done_reading
 
 if TYPE_CHECKING:
     from types import SimpleNamespace
@@ -4124,6 +4125,8 @@ def download_file(
     # the answer of the request this is for may be gone (`util.cancellation`): a file is not begun for it. Asked here,
     # before anything is opened, locked or written, and never inside the download, so a file that is begun is finished
     check_cancelled()
+    # no file that was parsed is kept from others while this one arrives, which may take long (`util.row_claim`)
+    done_reading()
     filesystem = NetworkFilesystemManager.get(
         cache_dir=cache_dir,
         cache_expiry=ttl,
@@ -5202,6 +5205,8 @@ def download_files(
     # what is wanted, not what will happen: which of these the cache answers is not known until each
     # one has been asked, and the line below says it once they all have
     log.info(f"Fetching {len(urls)} {noun}.")
+    # here, as the pool's threads run in no copy of this context
+    done_reading()
     limited: list[File] = []
     # the pool's threads run in no copy of this context: the cancellation is taken here, and a file that has not begun
     # when the answer of the request is gone is not begun

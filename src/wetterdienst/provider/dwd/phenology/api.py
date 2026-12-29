@@ -39,6 +39,7 @@ from wetterdienst.provider.dwd.phenology.metadata import (
     DwdPhenologyMetadata,
 )
 from wetterdienst.util.network import download_file, list_remote_files_fsspec
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
@@ -270,6 +271,7 @@ class DwdPhenologyValues(TimeseriesValues):
             file.raise_if_exception()
             if not isinstance(file.content, Exception):
                 self._written[key] = file.last_modified
+                start_reading()
                 df = _parse_values(
                     file.content.read(), DWD_PHENOLOGY_OBJECT_IDS[dataset.name], self._requested_station_ids()
                 )

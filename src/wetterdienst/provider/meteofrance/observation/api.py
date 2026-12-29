@@ -39,6 +39,7 @@ from wetterdienst.util.network import (
     fetchable_link,
 )
 from wetterdienst.util.response_warnings import note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -1085,6 +1086,7 @@ class MeteoFranceObservationValues(TimeseriesValues):
         # as complete (GH-2461). Raised before any bucket is parsed, as each can run to 100+ MB
         _raise_if_climate_download_failed(files_by_url)
         dfs = []
+        start_reading()
         for resource in matches:
             file = files_by_url[resource["url"]]
             if isinstance(file.content, Exception):
