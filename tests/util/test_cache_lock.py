@@ -470,9 +470,12 @@ def test_a_successful_hold_ends_the_period_of_a_marked_directory(
 def test_the_period_of_a_marked_directory_runs_out_and_a_holder_that_is_still_there_is_waited_for_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A minute (here a fraction of a second) later the holder may have been stuck for that long and be gone, or not."""
-    monkeypatch.setattr(network, "_CACHE_LOCK_TIMEOUT_SECONDS", 0.3)
-    monkeypatch.setattr(network, "_CACHE_LOCK_CONTENDED_SECONDS", 0.6)
+    """A minute later the holder may have been stuck for that long and be gone, or not.
+
+    The period is let pass by moving its end into the past, not by sleeping: a period short enough to sleep through can
+    run out between two calls on a busy machine.
+    """
+    monkeypatch.setattr(network, "_CACHE_LOCK_TIMEOUT_SECONDS", 1.0)
     storage = _storage(tmp_path)
     source = _source()
     source.pipe_file("/third.txt", b"x")
@@ -483,17 +486,22 @@ def test_the_period_of_a_marked_directory_runs_out_and_a_holder_that_is_still_th
         started = time.monotonic()
         mine.cat_file("/mine.txt")  # waits, and marks
         first = time.monotonic() - started
+        marked_until = network._cache_dirs_contended_until[storage]  # noqa: SLF001
+        marked_at_most = time.monotonic() + network._CACHE_LOCK_CONTENDED_SECONDS  # noqa: SLF001
+        marked_at_least = started + network._CACHE_LOCK_CONTENDED_SECONDS  # noqa: SLF001
         started = time.monotonic()
         mine.cat_file("/theirs.txt")  # marked: only tried
         marked = time.monotonic() - started
-        time.sleep(0.7)
+        network._cache_dirs_contended_until[storage] -= network._CACHE_LOCK_CONTENDED_SECONDS  # noqa: SLF001
         started = time.monotonic()
         mine.cat_file("/third.txt")  # the period is over: waits again
         again = time.monotonic() - started
 
-    assert first >= 0.25
-    assert marked < 0.2
-    assert again >= 0.25
+    assert first >= 0.9
+    # the mark lasts the whole period from the wait that gave up, and a call inside it does not wait at all
+    assert marked_at_least <= marked_until <= marked_at_most
+    assert marked < 0.9
+    assert again >= 0.9
 
 
 def test_inside_the_period_a_load_only_tries_and_a_hold_ends_it(
