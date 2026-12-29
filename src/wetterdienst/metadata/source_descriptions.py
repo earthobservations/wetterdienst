@@ -312,8 +312,9 @@ _NRCS_STO_DEPTH = (
 # What the description of each HungaroMet product says of its fields: the Hungarian `Leiras_*-hu.pdf` in each directory
 # of https://odp.met.hu/climate/observations_hungary/ (read 2026-12-21, translated; there is no English one), and where
 # it gives no window or a different one, what the files show: every "measured" below was compared with the 10-minute,
-# hourly and daily files of the same stations (GH-4803, the evidence is in `docs/data/time_reference.md`). The source
-# states no height of any sensor, so the names have none. The `Q_*` column beside each field is "reserved for
+# hourly and daily files of the same stations (GH-4803; the evidence is in
+# `docs/data/time_reference/hungaromet.md`).
+# The source states no height of any sensor, so the names have none. The `Q_*` column beside each field is "reserved for
 # development" and empty in every file read, so it is not returned.
 _HM_10M_END = (
     " The stamp is UTC and the end of the 10 minutes it covers (measured against the hourly sums and extremes)."

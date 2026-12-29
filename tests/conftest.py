@@ -2,6 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Fixtures for tests."""
 
+import datetime as dt
 import errno
 import faulthandler
 import importlib.util
@@ -385,6 +386,20 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _polars_knows_the_date_types() -> None:
+    """Have polars learn `date` and `datetime` before any test freezes the clock (GH-5249).
+
+    polars looks the two classes up in `datetime` at the first value it is handed and keeps what it found. Where that
+    first value came under `freezegun.freeze_time` it keeps freezegun's classes: every later `date` of the process is
+    one it does not know: "cannot create expression literal for value of type date".
+    """
+    import polars as pl  # noqa: PLC0415
+
+    pl.Series([dt.date(2000, 1, 1)])
+    pl.Series([dt.datetime(2000, 1, 1, tzinfo=dt.UTC)])
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _worker_unique_cache_dir(tmp_path_factory: pytest.TempPathFactory, worker_id: str) -> None:
     """Give each pytest-xdist worker its own cache directory.
 
@@ -401,6 +416,14 @@ def _worker_unique_cache_dir(tmp_path_factory: pytest.TempPathFactory, worker_id
     os.environ["WD_CACHE_DIR"] = str(cache)
     yield
     del os.environ["WD_CACHE_DIR"]
+
+
+@pytest.fixture(autouse=True)
+def _no_drop_held_back() -> None:
+    """Forget the cached copies an earlier test dropped: a copy is dropped once in five minutes (GH-5248)."""
+    from wetterdienst.util import network  # noqa: PLC0415
+
+    network._unreadable_dropped.clear()  # noqa: SLF001
 
 
 @pytest.fixture(autouse=True)

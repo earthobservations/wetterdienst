@@ -13,7 +13,7 @@
 - At most principal stations since July 1961, a day runs from 06:01 UTC of the date to 06:00 UTC of the next day.
 - At stations that report once a day, it is the calendar day.
 
-More in [Time zones and reference times](../../../time_reference.md#eccc).
+More in [Time zones and reference times](../../../time_reference/eccc.md).
 
 ## datasets
 

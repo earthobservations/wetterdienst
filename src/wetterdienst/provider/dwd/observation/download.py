@@ -52,7 +52,7 @@ MEZ_EMD_SOIL_SOURCE = "Daten der Erdbodentemperatur aus dem Archiv des eMD"
 #: the stamps (first and last, both included, as written) that equal the report of the hour before in NOAA ISD and
 #: correlate best at one hour before with the mean of the neighbouring stations that are UTC. The label of the stations
 #: with a plain `Stundenwerte in MEZ` period does not tell: at most of them the values are UTC (the scan of all of them
-#: is in docs/data/time_reference.md). Only spans whose bounds were read hour by hour (the end of Nürnberg's by the
+#: is in docs/data/time_reference/dwd.md). Only spans whose bounds were read hour by hour (the end of Nürnberg's by the
 #: pattern of the others) and that are as good as the first are here (Bremen, at 88.2 %, by the maintainer's
 #: decision); the others, which change the clock inside the period or are only partly identical to ISD
 #: (Regensburg-Oberhub 04104, Stötten 04887, Lübeck-Blankensee 03086, ...), are returned as written.

@@ -12,7 +12,7 @@
 
 The Environment Agency does not state the hours of a day. In the data, a value dated `D` covers 09:00 UTC of `D` to 09:00 UTC of the next day.
 
-More in [Time zones and reference times](../../../time_reference.md#ea).
+More in [Time zones and reference times](../../../time_reference/ea.md).
 
 ## datasets
 

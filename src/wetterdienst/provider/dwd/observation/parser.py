@@ -445,7 +445,7 @@ WOZ_COLUMN = "woz"
 # the terms 01, 04, ..., 22 MEZ, GH-3029), and the air temperature stamps `MEZ_BY_COMPARISON` names (Diepholz, Nürnberg,
 # Frankfurt/Main, Trier-Petrisberg and Bremen, in blocks of whole days). Only these: the plain `Stundenwerte in MEZ`
 # of 160 stations is UTC in the values in most of the months ISD tells apart (6,021 against 141 at lag -1,
-# docs/data/time_reference.md) and no rule on the file tells the others. The periods come from
+# docs/data/time_reference/dwd.md) and no rule on the file tells the others. The periods come from
 # `ProductFile.mez_md_spans`, per parameter as `TT_TU` and `RF_TU` have their own table of periods at 42 stations and
 # one stamp column cannot carry two clocks, so the shift is made after the wide frame is unpivoted
 # (`DwdObservationValues._tidy_up_df`), from one boolean column per parameter named here. The rows are flagged

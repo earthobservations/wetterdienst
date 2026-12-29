@@ -12,6 +12,7 @@ import bz2
 import datetime as dt
 import gzip
 import io
+import json
 import tarfile
 import threading
 import time
@@ -28,6 +29,7 @@ import pytest
 
 from wetterdienst.exceptions import DownloadError, MetaFileFormatError
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.provider.aemet.observation import api as aemet
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
 from wetterdienst.provider.dwd.pollen import api as pollen
 from wetterdienst.provider.dwd.radar import api as radar_api
@@ -513,3 +515,93 @@ def test_a_reader_that_is_used_again_does_not_keep_the_dropped_run(server: Threa
 
     assert reader.get_station_forecast("01001").get_column("ttt").to_list() == [280.0]
     assert server.hits[_RUN] == 2
+
+
+# --- the cooldown is the drop's own (GH-5248) -----------------------------------------------------------------------
+
+
+def _fetch(url: str, cache: Path) -> bytes:
+    file = download_file(url, cache_dir=cache, ttl=CacheExpiry.TWELVE_HOURS)
+    file.raise_if_exception()
+    return file.content.read()  # ty: ignore[unresolved-attribute]
+
+
+def test_every_caller_of_a_drop_is_held_to_the_cooldown(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """A provider that goes on sending a bad body is asked for it once more in the cooldown, not by every call."""
+    server.bodies["/table"] = b"page"
+    url = _url(server, "/table")
+
+    def _read_and_drop() -> bool:
+        _fetch(url, tmp_path)
+        return network.drop_cached_file(url, tmp_path, CacheExpiry.TWELVE_HOURS)
+
+    assert [_read_and_drop() for _ in range(4)] == [True, False, False, False]
+    assert server.hits["/table"] == 2
+    _cooldown_over()
+    assert [_read_and_drop() for _ in range(3)] == [True, False, False]
+    assert server.hits["/table"] == 3
+
+
+def test_a_failure_the_provider_reports_is_dropped_every_time(server: ThreadingHTTPServer, tmp_path: Path) -> None:
+    """`cooldown=False`: such an answer is kept no more than a failed status is."""
+    server.bodies["/envelope"] = b"estado 429"
+    url = _url(server, "/envelope")
+
+    for _ in range(3):
+        _fetch(url, tmp_path)
+        assert network.drop_cached_file(url, tmp_path, CacheExpiry.TWELVE_HOURS, cooldown=False)
+
+    assert server.hits["/envelope"] == 3
+
+
+@pytest.mark.parametrize("options", [{"cache_disable": True}, {"ttl": CacheExpiry.NO_CACHE}], ids=["off", "no-cache"])
+def test_a_drop_where_nothing_is_cached_holds_nothing_back(tmp_path: Path, options: dict) -> None:
+    """Nothing was held, so nothing is remembered of it."""
+    arguments = {"ttl": CacheExpiry.TWELVE_HOURS, **options}
+
+    assert not network.drop_cached_file("http://127.0.0.1:9/x", tmp_path, **arguments)
+    assert network._unreadable_dropped == {}  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("body", "downloads"),
+    # a page is no word of AEMET's, and is held like any other; its own report of a failure is not
+    [
+        (b"<html>maintenance</html>", 2),
+        (b'{"estado": 200}', 2),
+        (b"{}", 2),
+        (b'{"estado": 429, "descripcion": "wait"}', 5),
+    ],
+    ids=["page", "no-link", "no-estado", "rate-limit"],
+)
+def test_an_aemet_envelope_that_is_merely_no_good_is_held_to_the_cooldown(
+    server: ThreadingHTTPServer, tmp_path: Path, body: bytes, downloads: int
+) -> None:
+    """A maintenance page or an envelope without a link is not downloaded by every request (GH-5248)."""
+    server.bodies["/envelope"] = body
+    settings = Settings(cache_dir=tmp_path, auth={"aemet": "key"})
+
+    for _ in range(5):
+        assert isinstance(aemet._fetch_datos(_url(server, "/envelope"), settings, CacheExpiry.TWELVE_HOURS), Exception)  # noqa: SLF001
+
+    assert server.hits["/envelope"] == downloads
+
+
+@pytest.mark.parametrize(
+    ("body", "downloads"),
+    [(b"<html>maintenance</html>", 2), (b'{"estado": 200}', 2), (b'{"estado": 429, "descripcion": "wait"}', 5)],
+    ids=["page", "envelope", "rate-limit"],
+)
+def test_an_aemet_datos_body_is_held_unless_it_is_a_report(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: bytes, downloads: int
+) -> None:
+    """AEMET's own report in place of the data is dropped every time; a page is held to the cooldown (GH-5248)."""
+    server.bodies["/datos"] = body
+    server.bodies["/envelope"] = json.dumps({"estado": 200, "datos": _url(server, "/datos")}).encode()
+    monkeypatch.setattr(aemet, "fetchable_link", lambda link, _base: link)
+    settings = Settings(cache_dir=tmp_path, auth={"aemet": "key"})
+
+    for _ in range(5):
+        assert isinstance(aemet._fetch_datos(_url(server, "/envelope"), settings, CacheExpiry.TWELVE_HOURS), Exception)  # noqa: SLF001
+
+    assert server.hits["/datos"] == downloads
