@@ -169,6 +169,7 @@ from wetterdienst.ui.limits import (
     estimate_largest_station_rows,
     estimate_largest_station_rows_read,
     estimate_point_rows,
+    estimate_point_rows_read,
     estimate_rows,
     limits_of,
     selected_station_count,
@@ -2474,24 +2475,26 @@ def _geo_limit_check(limits: Limits, kind: Kind, pending: list[int]) -> Callable
                 cast("dt.datetime | None", request.end),
             )
             check_point_rows(rows, limits)
-            # the readings of the stations around the point are polars columns, lighter than a row of an answer: the
-            # window's rows are what is reserved, not a multiple of them by the stations read (not measured separately)
             pending.append(rows)
 
     return check
 
 
-def _geo_reach_check(limits: Limits, distance: str, pending: list[int]) -> Callable[[int], None]:
+def _geo_reach_check(limits: Limits, distance: str, kind: Kind, pending: list[int]) -> Callable[[StationsResult], None]:
     """Give the check of `interpolate` and `summarize` of the stations within the radius around the point.
 
     `distance` is the name of the field that sets the radius of the endpoint, which a refusal names. It reserves the
-    rows `_geo_limit_check` left in `pending`, once the request is known to be within reach.
+    rows of the window, which `_geo_limit_check` left in `pending`, or what the station files hold while they are read
+    where that is more (GH-4998), once the request is known to be within reach.
     """
 
-    def check(count: int) -> None:
-        check_stations_in_reach(count, limits, distance=distance)
+    def check(stations: StationsResult) -> None:
+        check_stations_in_reach(stations.df.get_column("station_id").n_unique(), limits, distance=distance)
         while pending:
-            hold_rows(pending.pop(), limits)
+            rows = pending.pop()
+            if limits.max_rows_in_flight:
+                rows = max(rows, estimate_point_rows_read(stations, interpolated=kind == "interpolation"))
+            hold_rows(rows, limits)
 
     return check
 
@@ -3655,7 +3658,7 @@ def _geo_values(
             settings=settings,
             options=options,
             check=_geo_limit_check(limits, kind, pending),
-            check_reach=_geo_reach_check(limits, distance, pending),
+            check_reach=_geo_reach_check(limits, distance, kind, pending),
         )
     except (AssertionError, HTTPException):
         # a request its model should have refused reached the lookup: our bug, which FastAPI answers

@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING
 from wetterdienst.ui.problems import ProblemError, ProblemKind, current_request_id
 from wetterdienst.util import cancellation as cancellation_module
 from wetterdienst.util.logging import get_one_line_logger
+from wetterdienst.util.row_claim import claiming
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -179,6 +180,18 @@ class RowBudget:
                     raise _busy(rows, total, waited=seconds)
                 self._condition.wait(min(remaining, POLL_SECONDS))
 
+    def raise_to(self, ticket: RowTicket, rows: int) -> None:
+        """Make the ticket hold `rows` at least, at once and whatever the room: what it holds already is read.
+
+        No wait, so no two requests that raise can wait for each other. What is held may pass the budget until the
+        request is over, and those that wait, wait for that.
+        """
+        with self._condition:
+            if ticket.closed or rows <= ticket.held:
+                return
+            self._held += rows - ticket.held
+            ticket.held = rows
+
     def give_back(self, ticket: RowTicket) -> None:
         """Release what the ticket holds and take it out of the queue, which wakes the requests that wait."""
         with self._condition:
@@ -220,7 +233,8 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
         f"(`WD_RESTAPI_MAX_ROWS_IN_FLIGHT`, {total:,}), and this request would hold about {rows:,}: {why}. "
         "A request is counted by the files it reads where those hold more than the rows it returns. "
         "This one was not started: retry it after the time `Retry-After` gives, or ask for fewer rows (a shorter "
-        "`timestamp` window, fewer parameters or stations)."
+        "`timestamp` window, fewer parameters or stations), which lowers what is read only where the files are cut "
+        "by them."
     )
     return ProblemError(503, detail, ProblemKind.SERVER_BUSY)
 
@@ -228,7 +242,7 @@ def _busy(rows: int, total: int, *, waited: float | None = None, waiting: int | 
 class RowTicket:
     """What one request holds of the budget and how it waits for more; made by the middleware, one for each request."""
 
-    __slots__ = ("_budget", "_cancellation", "_reserved", "closed", "held")
+    __slots__ = ("_budget", "_cancellation", "_reserved", "_total", "closed", "held")
 
     def __init__(self, budget: RowBudget, cancellation: Cancellation | None) -> None:
         """Make a ticket of `budget`; the wait ends where `cancellation` is set."""
@@ -236,6 +250,8 @@ class RowTicket:
         self._cancellation = cancellation
         #: whether the request has reserved: it does so once, the first reservation holds for the request
         self._reserved = False
+        #: the budget as the request's limit check read it, 0 before and where there is none
+        self._total = 0
         #: whether the request is over and holds nothing more
         self.closed = False
         #: the rows held
@@ -244,6 +260,7 @@ class RowTicket:
     def reserve(self, rows: int, limits: Limits) -> None:
         """Hold `rows` for this request until it is over, waiting for the room if need be; see the module's text."""
         total = limits.max_rows_in_flight
+        self._total = total
         if self._reserved or not total or rows <= uncounted_rows(total):
             return
         self._reserved = True
@@ -263,6 +280,13 @@ class RowTicket:
         )
         if waited >= _LOGGED_WAIT:
             log.info(f"Request {current_request_id()} waited {waited:.1f} seconds for {min(rows, total):,} rows.")
+
+    def claim(self, rows: int) -> None:
+        """Hold `rows` in all for this request without waiting, the whole budget at most (`util.row_claim`)."""
+        if self._total and rows > uncounted_rows(self._total):
+            # a reservation after it would take what is held for nothing
+            self._reserved = True
+            self._budget.raise_to(self, min(rows, self._total))
 
     def release(self) -> None:
         """Give the rows back, and refuse any reservation after; once, whatever ended the request."""
@@ -288,6 +312,7 @@ def ticketed(ticket: RowTicket) -> Generator[RowTicket]:
     """Run what is started inside, and its threads that copy the context, with `ticket` as the request's."""
     token = _TICKET.set(ticket)
     try:
-        yield ticket
+        with claiming(ticket.claim):
+            yield ticket
     finally:
         _TICKET.reset(token)

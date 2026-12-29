@@ -3702,11 +3702,11 @@ def get_interpolate(
     options: Options | None = None,
     *,
     check: Callable[[TimeseriesRequest], None] | None = None,
-    check_reach: Callable[[int], None] | None = None,
+    check_reach: Callable[[StationsResult], None] | None = None,
 ) -> InterpolatedValuesResult:
     """Get interpolated values based on request.
 
-    `check` is given the request before any value is downloaded, and `check_reach` the number of stations within
+    `check` is given the request before any value is downloaded, and `check_reach` the stations within
     the radius of the request, once the stations are ranked against the point and before any value is downloaded.
     """
     r = _get_stations_request(api=api, request=request, timestamp=request.timestamp, settings=settings, options=options)
@@ -3737,7 +3737,7 @@ def get_summarize(
     options: Options | None = None,
     *,
     check: Callable[[TimeseriesRequest], None] | None = None,
-    check_reach: Callable[[int], None] | None = None,
+    check_reach: Callable[[StationsResult], None] | None = None,
 ) -> SummarizedValuesResult:
     """Get summarized values based on request, with the checks of `get_interpolate`."""
     r = _get_stations_request(api=api, request=request, timestamp=request.timestamp, settings=settings, options=options)

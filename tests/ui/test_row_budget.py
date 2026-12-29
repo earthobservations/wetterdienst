@@ -14,6 +14,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
 import pytest
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
@@ -853,20 +854,28 @@ def test_the_check_of_values_refuses_before_it_reserves() -> None:
     assert budget.held == 0
 
 
+def _reached(n: int) -> Any:  # noqa: ANN401
+    """Stand in for the stations in reach of a point, `n` of them."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    return SimpleNamespace(df=pl.DataFrame({"station_id": [str(i) for i in range(n)]}))
+
+
 def test_the_checks_of_interpolate_and_summarize_reserve_the_rows_of_the_window(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The point routes read the stations around the point, as many rows as the window of the estimate has."""
     monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
     monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
+    monkeypatch.setattr(restapi, "estimate_point_rows_read", lambda *_args, **_kwargs: 0)
     limits = _limits(max_rows=100_000)
     pending: list[int] = []
     check = restapi._geo_limit_check(limits, "interpolation", pending)  # noqa: SLF001
-    reach = restapi._geo_reach_check(limits, "estimate_radius", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "estimate_radius", "interpolation", pending)  # noqa: SLF001
 
     def run(_: RowTicket) -> None:
         check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
-        reach(1)
+        reach(_reached(1))
 
     held = _held_by(run)
 
@@ -877,14 +886,15 @@ def test_a_budget_without_a_row_limit_still_holds_what_the_point_routes_read(mon
     """With `WD_RESTAPI_MAX_ROWS=0` the budget is still kept: it bounds memory, which the row limit no longer does."""
     monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
     monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
+    monkeypatch.setattr(restapi, "estimate_point_rows_read", lambda *_args, **_kwargs: 0)
     limits = _limits(max_rows=0)
     pending: list[int] = []
     check = restapi._geo_limit_check(limits, "summary", pending)  # noqa: SLF001
-    reach = restapi._geo_reach_check(limits, "estimate_radius", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "estimate_radius", "summary", pending)  # noqa: SLF001
 
     def run(_: RowTicket) -> None:
         check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
-        reach(1)
+        reach(_reached(1))
 
     held = _held_by(run)
 
@@ -895,10 +905,11 @@ def test_a_point_request_is_refused_for_its_stations_before_it_waits_for_rows(mo
     """The rows of `interpolate` are reserved once the stations in reach are counted: a 400 does not wait."""
     monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
     monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
+    monkeypatch.setattr(restapi, "estimate_point_rows_read", lambda *_args, **_kwargs: 0)
     pending: list[int] = []
     limits = _limits(max_rows=100_000, max_stations=2)
     check = restapi._geo_limit_check(limits, "interpolation", pending)  # noqa: SLF001
-    reach = restapi._geo_reach_check(limits, "estimate_radius", pending)  # noqa: SLF001
+    reach = restapi._geo_reach_check(limits, "estimate_radius", "interpolation", pending)  # noqa: SLF001
     budget = RowBudget()
     ticket = _ticket(budget)
 
@@ -906,9 +917,9 @@ def test_a_point_request_is_refused_for_its_stations_before_it_waits_for_rows(mo
         check(type("Request", (), {"start": None, "end": None})())  # ty: ignore[invalid-argument-type]
         assert budget.held == 0
         with pytest.raises(ProblemError) as refused:
-            reach(3)
+            reach(_reached(3))
         assert (refused.value.status_code, budget.held) == (400, 0)
-        reach(2)
+        reach(_reached(2))
 
     assert budget.held == 70_000
 
@@ -1003,6 +1014,7 @@ def test_the_station_of_a_geo_request_is_counted_in_reach_before_it_waits_for_ro
 
     monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
     monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
+    monkeypatch.setattr(restapi, "estimate_point_rows_read", lambda *_args, **_kwargs: 0)
     limits = _limits(max_rows=100_000, max_stations=2)
     budget = RowBudget()
     holder = _ticket(budget)
@@ -1010,7 +1022,7 @@ def test_the_station_of_a_geo_request_is_counted_in_reach_before_it_waits_for_ro
 
     def get(**kwargs: Any) -> None:  # noqa: ANN401
         kwargs["check"](SimpleNamespace(start=None, end=None))
-        kwargs["check_reach"](3)
+        kwargs["check_reach"](_reached(3))
 
     request = SimpleNamespace(latitude=None, longitude=None, station="01048")
     started = time.monotonic()

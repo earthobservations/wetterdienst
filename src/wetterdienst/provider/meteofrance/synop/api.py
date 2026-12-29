@@ -33,7 +33,11 @@ from wetterdienst.util.network import cached_copy_is_held, download_file
 from wetterdienst.util.response_warnings import note_skipped_download
 
 if TYPE_CHECKING:
+    import datetime as dt
+    from collections.abc import Sequence
+
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -389,6 +393,24 @@ class MeteoFranceSynopRequest(TimeseriesRequest):
 
     metadata = MeteoFranceSynopMetadata
     _values = MeteoFranceSynopValues
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what a year's file holds: every station, read whole, one year after the other (GH-4997).
+
+        Measured, peak over idle, the file of 2025 (71 MB unpacked): about 470 MB; that of 2026 is larger, and those
+        before 2025 less than half as large.
+        """
+        start, end = window
+        # no year's file is read for a window before the archive or still to come
+        if not reads or (start is not None and start.year > now.year) or (end is not None and end.year < 1996):
+            return 0
+        newest = end.year if end else now.year
+        return 500_000 if newest >= 2025 else 250_000
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

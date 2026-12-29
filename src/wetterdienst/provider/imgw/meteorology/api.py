@@ -36,8 +36,10 @@ from wetterdienst.util.polars_util import read_csv_without_header
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, warn_response
 
 if TYPE_CHECKING:
+    import datetime as dt
     from collections.abc import Sequence
 
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -922,6 +924,33 @@ class ImgwMeteorologyRequest(TimeseriesRequest):
         "river",
         "short_code",
     )
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what reading the daily files holds: one archive of every station at a time (GH-4997).
+
+        Measured, peak over idle, synthetic archives of 250 stations: about 100 MB for a year, and no more for ten years
+        of the monthly archives, which hold the record from 2001. Before that an archive holds a year, and what is
+        kept of each adds about 30 MB.
+        """
+        start, end = window
+        rows = 0
+        for read in reads:
+            dataset = read.parameters[0].dataset
+            if dataset.resolution.value != Resolution.DAILY or dataset.name == "synop":
+                continue
+            first = start.year if start else (read.start.year if read.start else 1951)
+            last = min(end.year if end else now.year, now.year)
+            # a window still to come, or before the archives, which begin in 1951, reads none
+            if first > last or last < 1951:
+                continue
+            yearly_archives = max(min(last, 2000) - max(first, 1951) + 1, 0)
+            rows += 100_000 + 30_000 * max(yearly_archives - 1, 0)
+        return rows
 
     def _all(self) -> pl.LazyFrame:
         """Get all available stations: every dataset the whole catalogue, the synop one the synop stations only."""

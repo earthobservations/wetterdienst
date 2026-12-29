@@ -32,8 +32,10 @@ from wetterdienst.util.network import (
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
+    import datetime as dt
     from collections.abc import Iterable, Sequence
 
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -264,6 +266,27 @@ class SmhiObservationRequest(TimeseriesRequest):
 
     metadata = SmhiObservationMetadata
     _values = SmhiObservationValues
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the whole records of the parameters hold, read and kept together (GH-4997).
+
+        Measured, peak over idle, 60 hourly years: about 330 MB for one parameter and 1.6 GB for all nine; the daily
+        records of 120 years about 110 MB for the dataset.
+        """
+        rows = 0.0
+        for read in reads:
+            per_year = {Resolution.HOURLY: 8760, Resolution.DAILY: 365}.get(
+                read.parameters[0].dataset.resolution.value, 0
+            )
+            # a direction reads the series of its speed as well
+            series = sum(len(_series_names(parameter.name_original)) for parameter in read.parameters)
+            rows += read.years(now, at_most=60) * per_year * (0.3 + 0.3 * series)
+        return round(rows)
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import polars as pl
 
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.fetch_ahead import FilesAhead
 from wetterdienst.model.listing_gap import ListingGap
@@ -58,7 +59,7 @@ if TYPE_CHECKING:
 
     from typing_extensions import Unpack
 
-    from wetterdienst import Period
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.model.result import ValuesResult
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
@@ -755,6 +756,28 @@ class DwdDerivedRequest(TimeseriesRequest):
     _datasets_without_positions = frozenset({"monthly/climate_correction_factor"})
     # and no name either: they are found by their id alone
     _datasets_without_names = frozenset({"monthly/climate_correction_factor"})
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the files of a station hold: the whole record, every column (GH-4997).
+
+        Measured, peak over idle: 45 hourly years of radiation about 390 MB, 35 daily years of soil temperature about
+        140 MB. The monthly and technical datasets are small.
+        """
+        rows = 0.0
+        for read in reads:
+            dataset = read.parameters[0].dataset
+            # the files of `recent` alone hold about a year and a half
+            at_most = 45 if Period.HISTORICAL in self._periods_of(dataset) else 2
+            if dataset.resolution.value == Resolution.HOURLY:
+                rows += read.years(now, at_most=at_most) * 9000
+            elif dataset.resolution.value == Resolution.DAILY:
+                rows += read.years(now, at_most=at_most) * 4000
+        return round(rows)
 
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:
         """Give no span for the monthly datasets, whose recent directories hold years.

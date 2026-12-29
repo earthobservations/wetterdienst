@@ -25,9 +25,10 @@ from wetterdienst.provider.meteoswiss.observation.metadata import MeteoswissObse
 from wetterdienst.util.network import download_file, drop_unreadable_download, fetchable_link
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
+    from collections.abc import Collection, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -330,6 +331,37 @@ class MeteoswissObservationRequest(TimeseriesRequest):
     _values = MeteoswissObservationValues
 
     _station_endpoint = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_stations.csv"
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the 10 minute files of a station hold, which are downloaded and read whole (GH-4997).
+
+        The `historical` files hold a decade each and those that overlap the window are read, `recent` and `now` with
+        them. Measured, peak over idle, one day: a decade for one parameter 310 to 375 MB, for the dataset about 550 MB.
+        The files of the coarser resolutions stay under about 100 MB.
+        """
+        start, end = window
+        rows = 0.0
+        for read in reads:
+            if read.parameters[0].dataset.resolution.name != "10_minutes":
+                continue
+            this_year = dt.datetime(now.year, 1, 1, tzinfo=dt.UTC)
+            # a window may reach any year, which a date cannot hold ten years past
+            first = dt.datetime(max(start.year // 10 * 10, 1), 1, 1, tzinfo=dt.UTC) if start else None
+            last = (
+                min(dt.datetime(min(end.year // 10 * 10 + 10, now.year + 1), 1, 1, tzinfo=dt.UTC), now) if end else now
+            )
+            if read.start is not None:
+                first = max(first, read.start) if first else read.start
+            readings = max((last - (first or last)).days, 0) * 144
+            if last < this_year:
+                readings += (now - this_year).days * 144
+            rows += readings * min(0.65 + 0.02 * (len(read.parameters) - 1), 1.1)
+        return round(rows)
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

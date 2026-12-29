@@ -45,6 +45,7 @@ from wetterdienst.util.response_warnings import warn_response
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -394,6 +395,23 @@ class ChmiObservationRequest(TimeseriesRequest):
         *TimeseriesRequest._base_columns,  # noqa: SLF001
         "gh_id",
     )
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the daily files hold: one per parameter, each the whole record, kept together (GH-4997).
+
+        Measured, peak over idle, a station since 1921: about 60 MB for one parameter and 280 MB for the dataset. The
+        files of the other resolutions hold a month or little.
+        """
+        rows = 0.0
+        for read in reads:
+            if read.parameters[0].dataset.resolution.value == Resolution.DAILY:
+                rows += read.years(now, at_most=100) * 365 * 0.7 * len(read.parameters)
+        return round(rows)
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

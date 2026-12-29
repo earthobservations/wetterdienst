@@ -41,7 +41,11 @@ from wetterdienst.util.network import (
 from wetterdienst.util.response_warnings import note_skipped_download
 
 if TYPE_CHECKING:
+    import datetime as dt
+    from collections.abc import Sequence
+
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -1163,6 +1167,33 @@ class MeteoFranceObservationRequest(TimeseriesRequest):
 
     metadata = MeteoFranceObservationMetadata
     _values = MeteoFranceObservationValues
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the department files hold, each read whole for every station of the department (GH-4997).
+
+        Measured on real files, peak over idle: hourly 250 MB to 2.5 GB, 6 minutes 2.5 to 4.3 GB, daily 200 MB to
+        1.7 GB for the files up to 2024, monthly about 100 MB. The daily files of the years since 2025 are small. More
+        than the whole budget is served alone.
+        """
+        start, _ = window
+        rows = 0
+        # the files are chosen by their years: none is read for a later year
+        if start is not None and start.year > now.year:
+            return rows
+        for read in reads:
+            resolution = read.parameters[0].dataset.resolution.name
+            if resolution in ("6_minutes", "hourly"):
+                rows = max(rows, 1_200_000)
+            elif resolution == "daily" and (start is None or start.year < now.year - 1):
+                rows = max(rows, 1_000_000)
+            elif resolution == "monthly":
+                rows = max(rows, 100_000)
+        return rows
 
     def _all(self) -> pl.LazyFrame:
         # one catalogue for every dataset: the core copies it over the request's datasets
