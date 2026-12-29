@@ -98,9 +98,20 @@ Both messages say at which stations the nulls are: the first few with their coun
 ```python
 import polars as pl
 
+from wetterdienst import Options
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=["hourly/moisture/pressure_air_site"],
+    start="2024-01-01",
+    end="2024-01-31",
+    options=Options(drop_nulls=False),  # keep the rows a hard check made null
+)
+values = request.filter_by_station_id("01048").values().all()
+
 flags = pl.col("quality_flags")
 
-# the numbers a hard check rejected (the value is null: use `drop_nulls=False`, or the wide shape)
+# the numbers a hard check rejected (the value is null)
 rejected = values.df.filter(flags.str.contains(r"(^|,)rejected:"))
 # the check that rejected each, and the number the source wrote
 rejected.select(
