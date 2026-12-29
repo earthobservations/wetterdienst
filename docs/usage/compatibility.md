@@ -553,7 +553,7 @@ in a major release. The mechanism states the rule and does not enforce it.
 
 ## How a break is announced
 
-1. The entry in `CHANGELOG.md` under `[Unreleased]` and then the release, marked **Breaking**, says what changed, what it
+1. The changelog entry, a file of `changelog.d/` until the release puts it into `CHANGELOG.md`, marked **Breaking**, says what changed, what it
    means for a caller, what to use instead, and ends with the issue as `(GH-####)`. The
    [migration page](migrating.md) gets a row or a line only
    where many people meet the break.

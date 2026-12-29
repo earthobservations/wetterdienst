@@ -43,12 +43,12 @@ Every error of `/api/v1` and `/api` is a JSON problem ([RFC 9457](https://www.rf
 | 503 | no connection to the provider, or the server is busy | yes |
 | 504 | the provider or the server ran out of time | yes |
 
-A 502, 503 or 504 carries `Retry-After`, 30 seconds. The server limits no rate and sends no 429; a proxy may, and the
-[web app](../../web-app/run-your-own.md#rate-limit) does
+A 502, 503 or 504 carries `Retry-After`: 30 seconds, but `upstream-quota-exhausted` says its own wait (below). The
+server limits no rate and sends no 429; a proxy may, and the [web app](../../web-app/run-your-own.md#rate-limit) does
 (`urn:wetterdienst:problem:rate-limited`).
 
 <details>
-<summary>The longer Retry-After, and the app's own problems</summary>
+<summary>The quota's Retry-After, and the app's own problems</summary>
 
 - `upstream-quota-exhausted` carries the wait the provider sent (`Retry-After` as seconds or a date, `RateLimit-Reset`,
   `X-RateLimit-Reset`; not if it is not positive or past a day), else 60 seconds for a 429 and 600 for a quota known to

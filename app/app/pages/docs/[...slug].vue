@@ -5,6 +5,7 @@ import { canonicalUrl } from '#shared/utils/seo'
 import DocsCodeBlock from '~/components/DocsCodeBlock.vue'
 import DocsInlineCode from '~/components/DocsInlineCode.vue'
 import DocsTab from '~/components/DocsTab.vue'
+import DocsTable from '~/components/DocsTable.vue'
 import DocsTabs from '~/components/DocsTabs.vue'
 import LiveEstimateNotLoaded from '~/components/LiveEstimateNotLoaded.vue'
 
@@ -158,7 +159,7 @@ const [DefineActions, ReuseActions] = createReusableTemplate()
 // component, as the content's renderer loads an async component itself before it draws the page, and one that fails there fails all of it)
 const LiveEstimate = defineAsyncComponent({ loader: () => import('~/components/DocsLiveEstimate.vue'), errorComponent: LiveEstimateNotLoaded })
 const DocsLiveEstimate = (props: { mode: string }) => h(LiveEstimate, { mode: props.mode })
-const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab, 'docs-live-estimate': DocsLiveEstimate }
+const contentComponents = { 'pre': DocsCodeBlock, 'code': DocsInlineCode, 'table': DocsTable, 'docs-tabs': DocsTabs, 'docs-tab': DocsTab, 'docs-live-estimate': DocsLiveEstimate }
 const WORDS = { page: 'Copy page', copied: 'Copied', copy: 'Copy as Markdown', markdown: 'View as Markdown', edit: 'Edit on GitHub', path: 'Breadcrumb', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 // the toast is not part of the page: it is drawn by the app's toaster, outside the page's `lang="en"`, and announced through a live region that takes no

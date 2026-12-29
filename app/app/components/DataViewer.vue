@@ -12,6 +12,7 @@ import type { DetailStation } from '~/utils/value-details'
 import type { StationProgress } from '~/utils/values-stream'
 import { h } from 'vue'
 import ExplorerChart from '~/components/ExplorerChart.vue'
+import ExplorerEstimateMap from '~/components/ExplorerEstimateMap.vue'
 import LimitNotice from '~/components/LimitNotice.vue'
 import QueryPanel from '~/components/QueryPanel.vue'
 import ResponseWarnings from '~/components/ResponseWarnings.vue'
@@ -26,7 +27,7 @@ import { formatDate } from '~/utils/format'
 import { limitRefusal } from '~/utils/limit-refusal'
 import { processingNote } from '~/utils/processing-note'
 import { creditLines, termsOfProvider } from '~/utils/provider-credit'
-import { estimateRows, hasNoReadingsYet, untilToday, windowForRefusal } from '~/utils/row-window'
+import { estimateRows, hasNoReadingsYet, listRecords, untilToday, windowForRefusal } from '~/utils/row-window'
 import { timestampDate } from '~/utils/timestamp'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { valueDetails } from '~/utils/value-details'
@@ -163,7 +164,7 @@ const refusalContext = computed((): RefusalContext => {
   const point = stationSelection.value.mode !== 'station'
   return {
     resolution: parameterSelection.value.resolution,
-    records: point ? [{}] : stations.map(station => ({ start_timestamp: station.start_timestamp, end_timestamp: station.end_timestamp })),
+    records: point ? [{}] : listRecords(stations, parameterSelection.value.provider, parameterSelection.value.network),
     stationCount: point ? 0 : stations.length,
     parameterCount: parameterSelection.value.parameters.length,
     tidy: point || props.settings.shape !== 'wide',
@@ -1319,6 +1320,14 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
         </template>
       </p>
       <ResponseWarnings v-if="!valuesPending && answerWarnings.length" :id="warningsId" :warnings="answerWarnings" :request="sentRequest ?? undefined" class="my-2" />
+
+      <!-- the stations of an interpolation or a summary on a map (GH-5204), of the rows as fetched; kept while the next answer is on its way, so that it stays open -->
+      <ExplorerEstimateMap
+        v-if="rowsDerived && allValues.length > 0 && rowsRequest"
+        v-show="!valuesPending"
+        :mode="rowsMode === 'summary' ? 'summary' : 'interpolation'" :query="rowsRequest.query" :rows="allValues" :facts="valuesData?.metadata?.parameters ?? []" :made="valuesData?.metadata?.request" :updated="valuesData?.metadata?.data_updated_at"
+        class="mb-3"
+      />
 
       <!-- Content -->
       <UCard ref="card" data-tour="result" tabindex="-1" role="group" :aria-labelledby="dataTitleId" :aria-describedby="!valuesPending && answerWarnings.length ? warningsId : undefined" class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-ring)" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">

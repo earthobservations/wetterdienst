@@ -61,6 +61,17 @@ def station_offsets(content: bytes) -> dict[str, float]:
     }
 
 
+def local_date_ends(content: bytes) -> list[tuple[str, dt.datetime]]:
+    """Give the id and the end, in UTC, of the stations of `/stations` whose end is a date (written at midnight)."""
+    ends = []
+    for entry in _load(content):
+        station_id, value, offset = entry.get("stationId"), entry.get("endDate"), entry.get("dataTimeZone")
+        end = _local(value, float(offset) if isinstance(offset, int | float) else None)
+        if station_id is not None and end is not None and str(value).endswith(" 00:00"):
+            ends.append((str(station_id), end))
+    return ends
+
+
 def parse_awdb_stations(content: bytes) -> pl.DataFrame:
     """Parse ``/stations`` into one row per station.
 
