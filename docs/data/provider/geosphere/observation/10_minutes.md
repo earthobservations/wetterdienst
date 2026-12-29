@@ -3,7 +3,7 @@
 ```{provider-resolution} geosphere/observation/10_minutes
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-10min)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-10min)
 
 ## Datasets
 
@@ -12,4 +12,4 @@ At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-10
 ```{provider-dataset} geosphere/observation/10_minutes/data
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-10min)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-10min)

@@ -3,7 +3,7 @@
 ```{provider-resolution} geosphere/observation/daily
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1d)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-1d)
 
 ## Which day a value covers
 
@@ -24,4 +24,4 @@ More in [Time zones and reference times](../../../time_reference/geosphere.md).
 ```{provider-dataset} geosphere/observation/daily/data
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1d)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-1d)

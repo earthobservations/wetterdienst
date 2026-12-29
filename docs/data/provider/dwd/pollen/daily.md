@@ -3,7 +3,7 @@
 ```{provider-resolution} dwd/pollen/daily
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json)
+At the source: [source](https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json)
 
 ## Which day a value covers
 
@@ -18,4 +18,4 @@ More in [Time zones and reference times](../../../time_reference/dwd.md).
 ```{provider-dataset} dwd/pollen/daily/data
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json)
+At the source: [source](https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json)

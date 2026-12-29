@@ -69,53 +69,53 @@ At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/o
 ```{provider-dataset} dwd/observation/10_minutes/urban_precipitation
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/precipitation/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/precipitation/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/precipitation/)
 
 ### urban_pressure
 
 ```{provider-dataset} dwd/observation/10_minutes/urban_pressure
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/pressure/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/pressure/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/pressure/)
 
 ### urban_solar
 
 ```{provider-dataset} dwd/observation/10_minutes/urban_solar
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/solar/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/solar/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/solar/)
 
 ### urban_temperature_air
 
 ```{provider-dataset} dwd/observation/10_minutes/urban_temperature_air
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/air_temperature/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/air_temperature/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/air_temperature/)
 
 ### urban_temperature_extreme
 
 ```{provider-dataset} dwd/observation/10_minutes/urban_temperature_extreme
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/extreme_temperature/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/extreme_temperature/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/extreme_temperature/)
 
 ### urban_temperature_soil
 
 ```{provider-dataset} dwd/observation/10_minutes/urban_temperature_soil
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/soil_temperature/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/soil_temperature/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/soil_temperature/)
 
 ### urban_wind
 
 ```{provider-dataset} dwd/observation/10_minutes/urban_wind
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/wind/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/wind/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/wind/)
 
 ### urban_wind_extreme
 
 ```{provider-dataset} dwd/observation/10_minutes/urban_wind_extreme
 ```
 
-At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/extreme_wind/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/extreme_wind/)
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate_urban/10_minutes/extreme_wind/)

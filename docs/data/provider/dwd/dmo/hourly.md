@@ -3,7 +3,7 @@
 ```{provider-resolution} dwd/dmo/hourly
 ```
 
-At the source: [source folder](https://www.dwd.de/DE/leistungen/met_verfahren_ptp_dmo/met_verfahren_ptp_dmo.html)
+At the source: [source](https://www.dwd.de/DE/leistungen/met_verfahren_ptp_dmo/met_verfahren_ptp_dmo.html)
 
 ## Datasets
 

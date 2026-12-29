@@ -67,7 +67,14 @@ export async function titleAnchors(file: string, title: string): Promise<string[
  */
 export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   // one heading for three datasets, now one for each (GH-5029)
-  'data/provider/dwd/derived/monthly.md': { cooling_degreehours: 'cooling_degreehours_13' },
+  // and the numbered anchors of the two datasets after it, which count the dataset sections
+  'data/provider/dwd/derived/monthly.md': {
+    'cooling_degreehours': 'cooling_degreehours_13',
+    'metadata-3': 'climate_correction_factor',
+    'parameters-2': 'climate_correction_factor',
+    'metadata-4': 'soil',
+    'parameters-3': 'soil',
+  },
   'index.md': {
     'two-ways-in': 'pick-how-you-want-to-work',
     'install-and-make-a-first-request': 'pick-how-you-want-to-work',

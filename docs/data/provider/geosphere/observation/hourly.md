@@ -3,7 +3,7 @@
 ```{provider-resolution} geosphere/observation/hourly
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1h)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-1h)
 
 ## Datasets
 
@@ -12,4 +12,4 @@ At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1h
 ```{provider-dataset} geosphere/observation/hourly/data
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1h)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-1h)

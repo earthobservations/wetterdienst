@@ -3,7 +3,7 @@
 ```{provider-resolution} geosphere/observation/monthly
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1m)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-1m)
 
 ## Datasets
 
@@ -12,4 +12,4 @@ At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1m
 ```{provider-dataset} geosphere/observation/monthly/data
 ```
 
-At the source: [source folder](https://data.hub.geosphere.at/dataset/klima-v2-1m)
+At the source: [source](https://data.hub.geosphere.at/dataset/klima-v2-1m)

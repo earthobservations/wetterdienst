@@ -11,7 +11,6 @@ At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/o
 
 ```{provider-dataset} dwd/observation/hourly/cloud_type
 cloud_cover_total: From 0 to 8.
-cloud_cover_total_measurement_method: A code, see below.
 cloud_type_layer1: A code, see below.
 cloud_cover_layer1: From 0 to 8.
 cloud_type_layer2: A code, see below.

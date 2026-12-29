@@ -3,7 +3,7 @@
 ```{provider-resolution} nws/observation/hourly
 ```
 
-At the source: [source folder](https://www.weather.gov/documentation/services-web-api)
+At the source: [source](https://www.weather.gov/documentation/services-web-api)
 
 ## Datasets
 
@@ -12,4 +12,4 @@ At the source: [source folder](https://www.weather.gov/documentation/services-we
 ```{provider-dataset} nws/observation/hourly/data
 ```
 
-At the source: [source folder](https://www.weather.gov/documentation/services-web-api) · [description](https://www.weather.gov/documentation/services-web-api)
+At the source: [source](https://www.weather.gov/documentation/services-web-api)

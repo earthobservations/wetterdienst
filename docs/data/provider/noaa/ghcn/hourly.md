@@ -3,7 +3,7 @@
 ```{provider-resolution} noaa/ghcn/hourly
 ```
 
-At the source: [source folder](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/index.html)
+At the source: [source](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/index.html)
 
 ## Datasets
 
@@ -12,4 +12,4 @@ At the source: [source folder](https://www.ncei.noaa.gov/oa/global-historical-cl
 ```{provider-dataset} noaa/ghcn/hourly/data
 ```
 
-At the source: [source folder](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/index.html) · [description](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf)
+At the source: [source](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/index.html) · [description](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf)
