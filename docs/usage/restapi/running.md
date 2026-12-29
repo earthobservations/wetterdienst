@@ -202,9 +202,9 @@ are more. The estimate uses the parameters, the record in the station list and t
 
 | Network | Counted rows, for one station |
 | --- | --- |
-| `noaa/ghcn` hourly | 8,760 a year of record, at most 20 years; 1 to 2.4 times that by the number of parameters |
+| `noaa/ghcn` hourly | 8,760 a year of record, at most 20 years, 1 to 2.4 times that by the number of parameters; and 8,760 a year of window and parameter |
 | `noaa/ghcn` daily | 4,000 a year of the station's whole record, of any element, at most 200 years |
-| `meteoswiss/observation` 10 minutes | 0.65 to 1.1 a 10 minute step of the decade files the window reads and of this year |
+| `meteoswiss/observation` 10 minutes | 0.65 to 1.1 a 10 minute step of the decade files the window reads and of this year; and a row for each reading of the window and parameter |
 | `dwd/phenology` | 300,000 where the `historical` file is read |
 | `dwd/swsmos` | 240,000 |
 | `dwd/derived` | 9,000 (hourly) or 4,000 (daily) a year of record, at most 45 years, 2 with `periods=recent` |
@@ -221,6 +221,8 @@ are more. The estimate uses the parameters, the record in the station list and t
   parameters need (a sensor that never changes, say). It then claims a row for each 500 bytes of them without waiting,
   as waiting with rows held could leave two requests waiting for each other. A claim passes the queue: such requests
   can all read at once, up to the cap, also while others wait, and those wait until what is held has room for them.
+- `meteoswiss` claims a row for each of the file, without waiting, where it has to read every row of 10 minute files
+  again for a sensor that never changes.
 - Not counted, as measured or expected under about 100 MB: `dwd/mosmix`, `dwd/dmo`, `dwd/poi`, `dwd/pollen`,
   `dwd/uvi`, `metoffice`, `eccc`, the other resolutions of the networks above, and the providers that answer with the
   window asked for (`aemet`, `dmi`, `fmi`, `geosphere`, `knmi`, `lhmt`, `metno`, `nrcs`, `nws`, `rmi`, `ipma`).

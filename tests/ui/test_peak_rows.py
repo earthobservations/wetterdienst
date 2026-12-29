@@ -19,6 +19,7 @@ import pytest
 
 from tests.provider.hungaromet.observation import fixtures
 from tests.provider.hungaromet.observation.test_api import _serve_hourly, _values
+from tests.provider.meteoswiss.observation import test_window as meteoswiss
 from tests.ui.test_rows_estimate import _stations_of
 from wetterdienst.metadata.period import Period
 from wetterdienst.provider.chmi.observation import ChmiObservationRequest
@@ -32,6 +33,7 @@ from wetterdienst.provider.imgw.meteorology import ImgwMeteorologyRequest
 from wetterdienst.provider.meteofrance.observation import MeteoFranceObservationRequest
 from wetterdienst.provider.meteofrance.synop import MeteoFranceSynopRequest
 from wetterdienst.provider.meteoswiss.observation import MeteoswissObservationRequest
+from wetterdienst.provider.meteoswiss.observation import api as meteoswiss_api
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
 from wetterdienst.provider.noaa.ghcn import api as ghcn_api
 from wetterdienst.provider.smhi.observation import SmhiObservationRequest
@@ -167,7 +169,23 @@ def test_a_window_of_any_year_is_estimated(
 ) -> None:
     """A window reaching the ends of the calendar is counted by what there can be, and raises nothing."""
     request = api(parameters=parameters, start=window[0], end=window[1])
-    assert estimate_largest_station_rows_read(_stations_of(request, start=_day(1980), end=_day(2025))) < 2_000_000
+    assert estimate_largest_station_rows_read(_stations_of(request, start=_day(1980), end=_day(2025))) < 5_000_000
+
+
+@pytest.mark.parametrize(
+    ("api", "parameters", "long"),
+    [
+        (NoaaGhcnRequest, [("hourly", "data", "temperature_air_2m")], 165_000),
+        (MeteoswissObservationRequest, [("10_minutes", "data", "temperature_air_2m")], 700_000),
+    ],
+)
+def test_the_rows_of_a_long_window_come_on_top_of_what_the_file_holds(
+    api: type[TimeseriesRequest], parameters: list[tuple[str, ...]], long: int
+) -> None:
+    """Their readers hold little of the file for a day, and the more the longer the window is."""
+    day = _read(api, parameters, since=2000, window=(2001, 2001))
+    decades = _read(api, parameters, since=2000, window=(2001, 2024))
+    assert decades - day > long
 
 
 def test_imgw_counts_the_yearly_archives_and_no_more_for_the_monthly_ones() -> None:
@@ -401,3 +419,13 @@ def test_a_claim_is_the_size_of_the_archives_unpacked(monkeypatch: pytest.Monkey
     hungaromet_api._claim_whole_archives([archive(60_000_000), archive(1_000_000), (None, None, b"<html>busy</html>")])  # noqa: SLF001
 
     assert claims == [122_000]
+
+
+def test_reading_every_meteoswiss_row_again_is_claimed_from_the_rows_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pressure that stays the same for years is judged by the whole record, which the request did not reserve."""
+    claimed: list[int] = []
+    monkeypatch.setattr(meteoswiss_api, "claim_rows", claimed.append)
+    stamps = meteoswiss._hours(dt.datetime(2001, 1, 1, tzinfo=_UTC), dt.datetime(2013, 1, 1, tzinfo=_UTC))  # noqa: SLF001
+    body = meteoswiss._csv([(stamp, meteoswiss._cells("5.5", stamp, "951.3")) for stamp in stamps])  # noqa: SLF001
+    meteoswiss._values(monkeypatch, ["pressure_air_site_mean"], meteoswiss.JUNE, meteoswiss.JUNE, body)  # noqa: SLF001
+    assert claimed == [body.count(b"\n") - 1]

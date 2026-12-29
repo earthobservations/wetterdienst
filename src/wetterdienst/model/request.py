@@ -474,6 +474,16 @@ class DatasetRead(NamedTuple):
         end = end if end.tzinfo else end.replace(tzinfo=dt.UTC)
         return min(max((end - start).days / 365.25, 0.0), at_most)
 
+    def window_years(
+        self, window: tuple[dt.datetime | None, dt.datetime | None], now: dt.datetime, *, at_most: float
+    ) -> float:
+        """Give the years of the record that the window of the request holds, `at_most` where neither states a start."""
+        starts = [at if at.tzinfo else at.replace(tzinfo=dt.UTC) for at in (self.start, window[0]) if at]
+        ends = [at if at.tzinfo else at.replace(tzinfo=dt.UTC) for at in (self.end, window[1], now) if at]
+        if not starts:
+            return at_most
+        return min(max((min(ends) - max(starts)).days / 365.25, 0.0), at_most)
+
 
 @dataclass(kw_only=True)
 class TimeseriesRequest:

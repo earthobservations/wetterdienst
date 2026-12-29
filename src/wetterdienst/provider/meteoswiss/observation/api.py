@@ -23,6 +23,7 @@ from wetterdienst.model.station_ids import wmo_id_of_wigos_expr
 from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read, merge_duplicate_readings
 from wetterdienst.provider.meteoswiss.observation.metadata import MeteoswissObservationMetadata
 from wetterdienst.util.network import download_file, drop_unreadable_download, fetchable_link
+from wetterdienst.util.row_claim import claim_rows
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
@@ -315,6 +316,10 @@ class MeteoswissObservationValues(TimeseriesValues):
             )
             if not names:
                 break
+            if wider.start is None and df.height >= 100_000:
+                # every row is read again, for a sensor that never changes say: measured, one parameter of a decade
+                # peaked at 600 MB against 375 MB for another, which the request has not reserved (GH-4997)
+                claim_rows(df.height)
             # `names` are in lower case, as the rows name them; the columns are as the files write them
             again = readings(wider, [column for column in parameters if column.lower() in names])
             rows = pl.concat([rows.filter(~pl.col("parameter").is_in(names)), again])
@@ -338,11 +343,12 @@ class MeteoswissObservationRequest(TimeseriesRequest):
         window: tuple[dt.datetime | None, dt.datetime | None],
         now: dt.datetime,
     ) -> int:
-        """Estimate what the 10 minute files of a station hold, which are downloaded and read whole (GH-4997).
+        """Estimate what reading the 10 minute files of a station holds (GH-4997).
 
-        The `historical` files hold a decade each and those that overlap the window are read, `recent` and `now` with
-        them. Measured, peak over idle, one day: a decade for one parameter 310 to 375 MB, for the dataset about 550 MB.
-        The files of the coarser resolutions stay under about 100 MB.
+        The `historical` files hold a decade each and those that overlap the window are downloaded, `recent` and `now`
+        with them. Measured, peak over idle: a decade for one parameter of one day 310 to 375 MB, for the dataset about
+        550 MB, and for one parameter of 1,500 days about 490 MB, of 3,000 days about 690 MB: the rows of the window
+        come on top. The files of the coarser resolutions stay under about 100 MB.
         """
         start, end = window
         rows = 0.0
@@ -361,6 +367,9 @@ class MeteoswissObservationRequest(TimeseriesRequest):
             if last < this_year:
                 readings += (now - this_year).days * 144
             rows += readings * min(0.65 + 0.02 * (len(read.parameters) - 1), 1.1)
+            rows += (
+                read.window_years(window, now, at_most=readings / (365.25 * 144)) * 365.25 * 144 * len(read.parameters)
+            )
         return round(rows)
 
     def _all(self) -> pl.LazyFrame:
