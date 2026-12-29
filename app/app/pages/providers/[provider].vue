@@ -66,6 +66,10 @@ const otherName = computed(() => {
   return other === heading.value ? undefined : other
 })
 
+// On a phone the heading is as large as its longest word allows, and no word of it is broken: that word's length is in the style,
+// and a long one gives the title the width beside the flag too (see the style below)
+const longestWord = computed(() => Math.max(1, ...heading.value.split(/[\s-]+/).map(word => word.length)))
+
 // the sentence at the head of the page (`providers.summary`): the provider's networks and parameters in numbers, and the kinds of data they are
 const totalParameters = computed(() => provider.value?.networks.reduce((sum, network) => sum + network.parameters, 0) ?? 0)
 const kindsText = computed(() => provider.value ? providerKindsText(provider.value, (key, values) => t(key, values ?? {})) : '')
@@ -87,7 +91,8 @@ function toolTile(key: Exclude<ProviderToolKey, 'warnings'>): Pick<Section, 'lab
 const WARNINGS: { label: string, icon: string, tile: Tile } = { label: 'warnings.chip', icon: 'i-ph-warning-fill', tile: 'map' }
 const tools = computed(() => (provider.value ? providerTools(provider.value) : []).map((tool: ProviderTool) => {
   const look = tool.key === 'warnings' ? WARNINGS : toolTile(tool.key)
-  return { ...tool, label: t(look.label), icon: look.icon, tile: look.tile }
+  // several links of a provider's measurements are named by what each network holds, not all by "Measurements"
+  return { ...tool, label: t(tool.label ?? look.label), code: tool.label ? undefined : tool.network, icon: look.icon, tile: look.tile }
 }))
 
 // the station history is a DWD observation page (it restricts itself to the network)
@@ -150,6 +155,9 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
     </div>
     <template v-else>
       <PageHeader
+        class="provider-header"
+        :style="{ '--title-chars': longestWord }"
+        :data-long-title="longestWord > 12 ? '' : undefined"
         :title="heading"
         :lede="otherName"
         section="/providers"
@@ -178,7 +186,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               <!-- no prefetch: the row is on the first screen, and would fetch the code of every tool it names with the page -->
               <NuxtLink :to="localePath(tool.to)" no-prefetch class="provider-tool">
                 <ToolTile :tile="tool.tile" :icon="tool.icon" size="1.75rem" />
-                <span>{{ tool.label }}<template v-if="tool.network"> · <code>{{ tool.network }}</code></template></span>
+                <span>{{ tool.label }}<template v-if="tool.code"> · <code>{{ tool.code }}</code></template></span>
               </NuxtLink>
             </li>
           </ul>
@@ -371,6 +379,25 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 </template>
 
 <style>
+/* A phone's heading of a provider: "Hydrometeorological" does not fit at the size of a page's title, and was broken in the middle. The
+   title takes the size at which its longest word (`--title-chars` letters, about 0.62 em each in this weight) fits its column, and is
+   never hyphenated. */
+@media (width < 40rem) {
+  .provider-header :has(> .page-title) {
+    flex: 1;
+    container-type: inline-size;
+  }
+  .provider-header .page-title {
+    font-size: min(1.875rem, 100cqi / (var(--title-chars) * 0.62));
+    hyphens: manual;
+  }
+  /* a long word has the whole width, the flag above it */
+  .provider-header[data-long-title] :has(> * > .page-title) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+}
 .provider-tool {
   display: inline-flex;
   align-items: center;

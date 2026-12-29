@@ -399,4 +399,11 @@ describe('provider Page', () => {
     expect(wrapper.find('h1').text()).toBe('EUMETNET')
     expect(wrapper.find('[data-testid="provider-tools"]').exists()).toBe(false)
   })
+
+  it('names several measurement networks by what they hold', async () => {
+    served = () => networksAnswer({ imgw: { hydrology: {}, meteorology: {} } })
+    const wrapper = await mountProvider('imgw')
+
+    expect(wrapper.find('[data-testid="provider-tools"]').findAll('a').map(a => a.text())).toEqual(['Water levels', 'Weather'])
+  })
 })

@@ -46,11 +46,11 @@ describe('providerTools', () => {
     ])
   })
 
-  it('tells the observation networks apart where none is the main one', () => {
+  it('tells the observation networks apart, by what they hold, where none is the main one', () => {
     const imgw = provider('imgw', [['hydrology', 'observation'], ['meteorology', 'observation']])
-    expect(providerTools(imgw).map(tool => [tool.network, tool.to])).toEqual([
-      ['hydrology', '/explorer?provider=imgw&network=hydrology'],
-      ['meteorology', '/explorer?provider=imgw&network=meteorology'],
+    expect(providerTools(imgw).map(tool => [tool.network, tool.label, tool.to])).toEqual([
+      ['hydrology', 'home.kindHydrologyTitle', '/explorer?provider=imgw&network=hydrology'],
+      ['meteorology', 'settings.unitsWeather', '/explorer?provider=imgw&network=meteorology'],
     ])
   })
 

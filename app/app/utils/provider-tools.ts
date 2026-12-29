@@ -15,6 +15,17 @@ export interface ProviderTool {
   to: string
   /** The network, where the provider has more than one link of this tool and they must be told apart */
   network?: string
+  /** With `network`: the i18n key of what that network holds, in words; a network without one is named by its code */
+  label?: string
+}
+
+/**
+ * What an observation network holds, for a provider that has several and none named `observation`: the link says this instead of the
+ * network's code. `tests/ui/test_app_provider_tools.py` holds that each such network of the registry is named here.
+ */
+export const NETWORK_LABELS: Readonly<Record<string, string>> = {
+  hydrology: 'home.kindHydrologyTitle',
+  meteorology: 'settings.unitsWeather',
 }
 
 /** The tools that read one network of one provider, each with the address that opens it on that network */
@@ -57,7 +68,7 @@ export function providerTools(provider: Provider): ProviderTool[] {
   const measurements = measured.map((network): ProviderTool => ({
     key: 'measurements',
     to: explorerAddress(provider.provider, network.network),
-    ...(measured.length > 1 ? { network: network.network } : {}),
+    ...(measured.length > 1 ? { network: network.network, label: NETWORK_LABELS[network.network] } : {}),
   }))
   return [...own, ...measurements].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
 }
