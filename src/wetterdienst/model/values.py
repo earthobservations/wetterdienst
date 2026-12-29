@@ -1489,6 +1489,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             df = self._process_dataset(station_id, dataset, parameters)
             if not df.is_empty():
                 data.append(df)
+        if data:
+            # held again where the files of a later dataset gave it back and brought none (`util.row_claim`)
+            start_reading()
         return pl.concat(data) if data else pl.DataFrame(schema=LONG_SCHEMA)
 
     def _process_dataset(  # noqa: C901

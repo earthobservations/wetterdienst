@@ -156,7 +156,12 @@ class RowBudget:
         The cap of requests leaves them out: they do no work. Those that wait to read were let in already, so there can
         be more of them than may wait, and the rest count against the cap, which keeps the threads within the pool.
         """
-        return min(len(self._queue) + len(self._readers), self._max_waiting)
+        return min(self.queued, self._max_waiting)
+
+    @property
+    def queued(self) -> int:
+        """Give every request that waits for rows now, for the metrics."""
+        return len(self._queue) + len(self._readers)
 
     def take(
         self,

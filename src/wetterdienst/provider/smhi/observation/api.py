@@ -190,6 +190,9 @@ class SmhiObservationValues(TimeseriesValues):
             (speed,) = beside
             # the speed of the same reading, which a station without it leaves null: a 0 beside it is no calm
             speeds = self._read_series(station_id, speed, resolution, settings)
+            # where the speed has no file its downloads gave back what the direction took to read, which is worked on
+            # now (`util.row_claim`)
+            start_reading()
             if speeds.is_empty():
                 df = df.with_columns(pl.lit(None, dtype=pl.String).alias(SPEED_BESIDE))
             else:

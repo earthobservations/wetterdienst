@@ -1327,6 +1327,7 @@ def test_a_request_that_waits_to_read_is_left_out_of_the_cap_as_far_as_requests_
     _until(lambda: len(budget._readers) == 2, "readers in line")  # noqa: SLF001
 
     assert budget.waiting == row_budget.waiters_allowed(1) == 1
+    assert budget.queued == 2
     for ticket in tickets:
         ticket.release()
     for thread in threads:
