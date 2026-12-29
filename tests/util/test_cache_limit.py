@@ -10,6 +10,7 @@ a blob is made old with `os.utime` and no test waits for time to pass.
 from __future__ import annotations
 
 import contextlib
+import errno
 import itertools
 import json
 import logging
@@ -2039,8 +2040,11 @@ def test_an_old_lock_does_not_shorten_the_wait_of_another_expiry_where_a_store_h
     assert opened == [{}]
 
 
-def test_a_copy_that_is_being_replaced_is_kept_however_long_the_new_one_takes(tmp_path: Path) -> None:
-    """A pass during a slow fetch leaves the old copy, which is served where the fetch then breaks (GH-4973)."""
+@pytest.mark.parametrize("volume_full", [False, True], ids=["to the cache", "into memory, the volume full"])
+def test_a_copy_that_is_being_replaced_is_kept_however_long_the_new_one_takes(
+    tmp_path: Path, *, volume_full: bool
+) -> None:
+    """A pass during a slow fetch leaves the old copy for a caller to fall back to where the fetch breaks (GH-4973)."""
     asked = threading.Semaphore(0)
     send = threading.Semaphore(0)
     requests = []
@@ -2072,6 +2076,8 @@ def test_a_copy_that_is_being_replaced_is_kept_however_long_the_new_one_takes(tm
         download_file(url, tmp_path, TTL, attempts=1)
         storage = _storage(tmp_path)
         blob = _blob_of(storage, url)
+        if volume_full:
+            network._note_cache_unwritable(storage, OSError(errno.ENOSPC, "No space left on device"))  # noqa: SLF001
         files = []
         fetch = threading.Thread(
             target=lambda: files.append(download_file(url, tmp_path, TTL, attempts=1, refetch_before=time.time() + 60)),

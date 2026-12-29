@@ -688,8 +688,11 @@ async def _within_time(seconds: float) -> AsyncGenerator[None]:
         raise DownloadRefusedError(msg) from None
 
 
-async def _read_capped(response: ClientResponse, max_bytes: int) -> bytes:
-    """Read the body of a response, refusing it past ``max_bytes``: at once if it says so, as it arrives if not."""
+async def _read_capped(response: ClientResponse, max_bytes: int, in_use: Path | None = None) -> bytes:
+    """Read the body of a response, refusing it past ``max_bytes``: at once if it says so, as it arrives if not.
+
+    The copy that is being replaced (`in_use`) is kept noted as used while the body arrives.
+    """
     if response.content_length is not None and response.content_length > max_bytes:
         raise _too_large(max_bytes)
     chunks = []
@@ -699,6 +702,8 @@ async def _read_capped(response: ClientResponse, max_bytes: int) -> bytes:
         if received > max_bytes:
             raise _too_large(max_bytes)
         chunks.append(chunk)
+        if in_use is not None:
+            _note_use(in_use)
     return b"".join(chunks)
 
 
@@ -1546,7 +1551,7 @@ class HTTPFileSystem(_HTTPFileSystem):
         max_bytes = kwargs.pop("max_bytes", None)
         # where a cache that cannot be written reads a file whole: there is nothing to count it on as it arrives
         kwargs.pop("progress", None)
-        kwargs.pop("in_use", None)
+        in_use = kwargs.pop("in_use", None)
         if start is not None or end is not None:
             return await super()._cat_file(url, start=start, end=end, **kwargs)
         max_bytes = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
@@ -1555,7 +1560,7 @@ class HTTPFileSystem(_HTTPFileSystem):
         session = await self.set_session()
         async with _within_time(MAX_DOWNLOAD_SECONDS), session.get(self.encode_url(url), **kw) as response:
             self._raise_not_found_for_status(response, url)
-            payload = await _read_capped(response, max_bytes)
+            payload = await _read_capped(response, max_bytes, in_use)
         _remember_last_modified(self.last_modified_of, url, _last_modified_of(seen))
         return payload
 

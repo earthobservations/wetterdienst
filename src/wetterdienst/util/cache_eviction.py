@@ -17,7 +17,8 @@ none) gets an empty one when it is read. A file that is being read is
 safe by that and by the platform: a reader that has it open keeps reading it where files may be removed that are open
 (POSIX), and where they may not (Windows) the removal is refused and the file is left. One that a reader finds gone
 between its check and its open is fetched again, once (`_LockedWholeFileCacheFileSystem._open`). A copy that is being
-replaced, which is what a caller falls back to, is noted as used while the new body arrives (`util.network._SizeGuard`).
+replaced, which is what a caller falls back to, is noted as used while its own new body arrives (`util.network`): not
+while the other files of a batch still do.
 
 **When.** There is no thread: a pass is made by the request that finds it due, in `NetworkFilesystemManager.get`, so it
 is a cost of that request (0.08 s to look at 10,000 files, 0.3 s to remove a tenth of them, measured on a laptop).
