@@ -158,12 +158,12 @@ test.describe('the comparison of two stations', () => {
     await expect(link).toHaveAttribute('href', '/compare?side=dwd/observation/00011')
   })
 
-  test('is linked from the explorer for two to four stations of DWD, the first two being the sides', async ({ page, baseURL }) => {
+  test('is linked from the explorer for two to four stations of DWD, all of them being sides', async ({ page, baseURL }) => {
     await mockBackend(page, baseURL!)
     const explorer = (stations: string) => `/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&mode=station&stations=${stations}`
     await page.goto(explorer('00011,00044,00071'))
     const link = page.getByTestId('explorer-open-compare')
-    await expect(link).toHaveAttribute('href', '/compare?side=dwd/observation/00011&side=dwd/observation/00044')
+    await expect(link).toHaveAttribute('href', '/compare?side=dwd/observation/00011&side=dwd/observation/00044&side=dwd/observation/00071')
     // one station is nothing to compare with, five are more than the page's four
     await page.goto(explorer('00011'))
     await expect(page.getByText('Donaueschingen').first()).toBeVisible()
@@ -172,6 +172,33 @@ test.describe('the comparison of two stations', () => {
     await expect(page.getByText('Alfhausen').first()).toBeVisible()
     await expect(page.getByTestId('explorer-open-compare')).toHaveCount(0)
   })
+})
+
+test.describe('the comparison of four stations (GH-4871)', () => {
+  const FOUR = `${LINK}&side=dwd/observation/00433&side=dwd/observation/05792`
+
+  test('shows them in one table and takes the differences from the side chosen, kept in the link', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await page.goto(FOUR)
+    const table = page.getByTestId('compare-table')
+    await expect(table.getByRole('columnheader')).toHaveCount(5)
+    await page.getByTestId('compare-reference').getByRole('combobox').click()
+    await page.getByRole('option', { name: 'B Hamburg-Fuhlsbüttel' }).click()
+    await expect(page).toHaveURL(/ref=b/)
+    await expect(table.getByRole('columnheader').nth(1)).toContainText('A − B')
+  })
+
+  for (const language of ['en', 'de-hh', 'lb', 'pl', 'fr'] as const) {
+    test(`fits 320 px in ${language}, one block for each measure`, async ({ page, baseURL }) => {
+      await page.setViewportSize({ width: 320, height: 800 })
+      await mockBackend(page, baseURL!)
+      await page.goto(localizedPath(language, FOUR))
+      await expect(page.getByTestId('compare-table').locator('tbody')).toHaveCount(7)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      const region = page.getByTestId('compare-table').locator('..')
+      expect(await region.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+    })
+  }
 })
 
 // the result in the languages whose words are the longest, at 320 px: no sideways scroll, and the table and the honesty block inside the page

@@ -1,8 +1,8 @@
 import type { CompareMethodTexts } from './types'
 
 export const compareMethod: CompareMethodTexts = {
-  title: 'Comparing two stations or places',
-  summary: 'The comparison puts the monthly values of two stations of the German Weather Service (DWD) side by side over the years in which both have a complete record, and says what differs besides the weather. It makes no value of its own for a place and adjusts none for height.',
+  title: 'Comparing stations or places',
+  summary: 'The comparison puts the monthly values of two to four stations of the German Weather Service (DWD) side by side over the years in which all have a complete record, and says what differs besides the weather. It makes no value of its own for a place and adjusts none for height.',
   sections: [
     {
       id: 'compare-data',
@@ -22,7 +22,7 @@ export const compareMethod: CompareMethodTexts = {
       id: 'compare-years',
       title: 'Which years count',
       paragraphs: [
-        'A year counts for a measure only if both stations have a value for all twelve of its months. A month that is missing at either station takes the year out for both, so the year and every one of its months rest on the same years. Each measure is counted on its own: one can have fewer years than another, and its row says how many. The years named in the heading are the most any measure has.',
+        'A year counts for a measure only if every station compared has a value for all twelve of its months. A month that is missing at one station takes the year out for all, so the year and every one of its months rest on the same years. Each measure is counted on its own: one can have fewer years than another, and its row says how many. The years named in the heading are the most any measure has. A station added to two can therefore only take years away: the page then says how many the first two share and how many are left with each station added.',
         'This is stricter than the rules of the World Meteorological Organization for a climate normal, which allow some missing values. It is easy to state and the count is shown. Loosening it would be a decision of its own.',
       ],
     },
@@ -31,7 +31,7 @@ export const compareMethod: CompareMethodTexts = {
       title: 'The figures',
       paragraphs: [
         'The figure of a year is made from its twelve months. For a temperature it is the mean of the twelve monthly means, each month counting as much as any other, which is how DWD makes its own annual values. For precipitation, sunshine duration, frost days and summer days it is the sum of the twelve months. The figure of a station is the mean of its yearly figures over the shared years, and the figure of a month the mean of that month over the same years.',
-        'The difference A − B is the figure of A minus the figure of B, made from the numbers before they are rounded, so it is the mean of the yearly differences over the shared years. It is given only over data both stations have: a missing value is never taken for zero. A difference of temperatures is a number of kelvin.',
+        'With two sides the difference A − B is the figure of A minus the figure of B. With three or four, one side is the reference, A unless you choose another, and each other side shows its figure minus the reference\'s, so B − A has the sign opposite to A − B. A difference is made from the numbers before they are rounded, so it is the mean of the yearly differences over the shared years. It is given only over data all stations have: a missing value is never taken for zero. A difference of temperatures is a number of kelvin.',
       ],
     },
     {
@@ -45,8 +45,8 @@ export const compareMethod: CompareMethodTexts = {
       id: 'compare-limits',
       title: 'What is not done',
       paragraphs: [
-        'No value is adjusted for height or surroundings: the two places are at their heights, and the page tells the difference. It adds the rule of thumb that the air is about 0.65 K cooler for every 100 m of height, as a rule and not as a correction; it is wrong in inversions and in valleys. The page does not say which place is warmer or wetter, it gives the numbers and their basis.',
-        'Moves of a station and changes of instruments are not looked at, and the values are as DWD publishes them, not homogenised: a step in a record can be a move. The page is no statistical test of whether two places differ.',
+        'No value is adjusted for height or surroundings: the places are at their heights, and the page tells the difference. It adds the rule of thumb that the air is about 0.65 K cooler for every 100 m of height, as a rule and not as a correction; it is wrong in inversions and in valleys. The page does not say which place is warmer or wetter, it gives the numbers and their basis.',
+        'Moves of a station and changes of instruments are not looked at, and the values are as DWD publishes them, not homogenised: a step in a record can be a move. The page is no statistical test of whether places differ.',
       ],
     },
   ],

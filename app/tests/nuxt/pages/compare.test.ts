@@ -364,15 +364,15 @@ describe('two stations of a link', () => {
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await shown(wrapper)
     const records = recordsOfAnswer(statisticsAnswer(['03379', '01975'], { timestamp: '1991/2020' }), ['03379', '01975'])
-    const rollups = rollUpAll(records.months.get('03379')!, records.months.get('01975')!, { from: 1991, to: 2020 })
+    const rollups = rollUpAll([records.months.get('03379')!, records.months.get('01975')!], { from: 1991, to: 2020 })
     expect(overlapOf(rollups, { from: 1991, to: 2020 }).shared).toBe(30)
     const rows = wrapper.findAll('[data-testid="compare-table"] tbody tr')
     expect(rows).toHaveLength(COMPARE_MEASURES.length)
     const temperature = rollups[0]!
     const cells = rows[0]!.findAll('td').map(cell => cell.text())
-    expect(cells[0]).toBe(temperature.year.a!.toFixed(1))
-    expect(cells[1]).toBe(temperature.year.b!.toFixed(1))
-    expect(cells[2]!.replace('\u00A0', ' ')).toContain(`${temperature.year.difference! > 0 ? '+' : ''}${temperature.year.difference!.toFixed(1)} K`)
+    expect(cells[0]).toBe(temperature.year[0]!.toFixed(1))
+    expect(cells[1]).toBe(temperature.year[1]!.toFixed(1))
+    expect(cells[2]!.replace('\u00A0', ' ')).toContain(`${temperature.year[0]! > temperature.year[1]! ? '+' : ''}${(temperature.year[0]! - temperature.year[1]!).toFixed(1)} K`)
     // the sign is spelled out for a screen reader
     expect(rows[0]!.find('td.font-medium .sr-only').text()).toMatch(/^A is \d\.\d K (higher|lower) than B$/)
     expect(rows[0]!.find('th').text()).toContain('Air temperature, mean of the year')
@@ -716,5 +716,55 @@ describe('a station chosen under a place while the browser is still asked for th
     fix!()
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/19912'])
+  })
+})
+
+const FOUR = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433&side=dwd/observation/05792'
+const THREE = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433'
+
+describe('the comparison of three and four sides (GH-4871)', () => {
+  it('asks once for all of them, and shows a column for each with the difference from the reference under it', async () => {
+    const wrapper = await mountCompare(THREE)
+    await shown(wrapper)
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.stations).toBe('00433,01975,03379')
+    const heads = wrapper.findAll('[data-testid="compare-table"] thead th').map(head => head.text())
+    expect(heads).toHaveLength(4)
+    expect(heads[1]).toContain('reference')
+    expect(heads[2]).toContain('B − A')
+    expect(heads[3]).toContain('C − A')
+    // the made-up Hamburg is 0.4 K colder than Munich
+    expect(wrapper.find('[data-testid="compare-row-temperatureMean"] [data-testid="compare-cell-b"] .sr-only').text()).toBe('B is 0.4 K lower than A')
+    expect(byId(wrapper, 'compare-swap').exists()).toBe(false)
+  })
+
+  it('takes the differences from the side the link names', async () => {
+    const wrapper = await mountCompare(`${THREE}&ref=b`)
+    await shown(wrapper)
+    expect(wrapper.find('[data-testid="compare-row-temperatureMean"] [data-testid="compare-cell-a"] .sr-only').text()).toBe('A is 0.4 K higher than B')
+    expect(queryOfRoute().ref).toBe('b')
+  })
+
+  it('says how many years each added side costs', async () => {
+    const wrapper = await mountCompare(FOUR)
+    await shown(wrapper)
+    // Zugspitze has twelve full years of 1991-2020
+    expect(byId(wrapper, 'compare-left').text()).toContain('Shared years of A and B: 30. With C (Berlin-Tempelhof): 30. With D (Zugspitze): 12.')
+  })
+
+  it('adds a side up to four and takes it away again, keeping what was compared', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-add').trigger('click')
+    expect(byId(wrapper, 'compare-side-c').exists()).toBe(true)
+    // a side still to be chosen changes nothing of the comparison and asks for nothing
+    expect(byId(wrapper, 'compare-table').exists()).toBe(true)
+    expect(asked).toHaveLength(1)
+    await byId(wrapper, 'compare-add').trigger('click')
+    expect(byId(wrapper, 'compare-add').exists()).toBe(false)
+    await byId(wrapper, 'compare-remove-d').trigger('click')
+    await byId(wrapper, 'compare-remove-c').trigger('click')
+    expect(byId(wrapper, 'compare-remove-a').exists()).toBe(false)
+    expect(byId(wrapper, 'compare-swap').exists()).toBe(true)
   })
 })

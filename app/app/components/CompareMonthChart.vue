@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { barOf, linePath, monthScale, tickDigits, yOf } from '~/utils/compare-chart'
+import { SIDE_LETTERS } from '~/utils/compare-link'
+import { SIDE_MARKS } from '~/utils/compare-marks'
 import { formatNumber } from '~/utils/format'
 
-// One small chart of the comparison (GH-4826): the twelve months of a measure, side A and side B beside each other. Bars for a total (rain, sunshine, days) and a line with
-// a mark for each month for a mean (a temperature). Nothing rests on colour: A is solid with round marks, B is hatched (bars) or dashed with square marks (lines), and the
-// sides are named by their letters in the legend above the charts. A month with no figure is a gap and never a zero. The chart is a picture with a text alternative: the same
-// values are in the table behind it (`ChartTable`), and a measure with no figure draws nothing and says so.
+// One small chart of the comparison (GH-4826, GH-4871): the twelve months of a measure, the sides beside each other. A line with a mark for each month for a mean (a
+// temperature). For a total (rain, sunshine, days) bars where there are two sides, A solid and B hatched; with three or four, where bars get too thin to read on a
+// phone, a mark on a stem for each side. Nothing rests on colour: each side has its own mark and dashes, and is named by its letter in the legend above the chart. A
+// month with no figure is a gap and never a zero. The chart is a picture with a text alternative: the same values are in the table behind it (`ChartTable`), and a
+// measure with no figure draws nothing and says so.
 const props = defineProps<{
   /** The chart's accessible name: the measure and the unit, and what the chart shows */
   label: string
   kind: 'bars' | 'lines'
-  /** The twelve months, January first; null where there is no figure */
-  a: readonly (number | null)[]
-  b: readonly (number | null)[]
+  /** By side, A first, the twelve months, January first; null where there is no figure */
+  series: readonly (readonly (number | null)[])[]
   /** The initial letters of the months, January first */
   months: readonly string[]
   unit: string
@@ -25,23 +27,36 @@ const HEIGHT = 176
 const MARGIN = { left: 40, right: 8, top: 10, bottom: 24 }
 const plot = { width: WIDTH - MARGIN.left - MARGIN.right, height: HEIGHT - MARGIN.top - MARGIN.bottom }
 
-const hasData = computed(() => [...props.a, ...props.b].some(value => value !== null))
-const scale = computed(() => monthScale([...props.a, ...props.b], props.kind === 'bars'))
+const values = computed(() => props.series.flat())
+const hasData = computed(() => values.value.some(value => value !== null))
+const scale = computed(() => monthScale(values.value, props.kind === 'bars'))
 const y = (value: number) => yOf(value, scale.value, MARGIN.top, plot.height)
 /** The middle of each month's slot */
 const centres = computed(() => props.months.map((_, index) => MARGIN.left + (index + 0.5) * (plot.width / 12)))
-const slot = computed(() => plot.width / 12)
-const barWidth = computed(() => Math.max(2, slot.value * 0.34))
+const slot = plot.width / 12
+const barWidth = Math.max(2, slot * 0.34)
 const digits = computed(() => tickDigits(scale.value))
 const tick = (value: number) => formatNumber(value, formatLanguage.value, digits.value)
 
-const bars = computed(() => props.kind === 'bars'
-  ? (['a', 'b'] as const).flatMap(side => props[side].map((value, index) => value === null
+/** Each side's class, mark and dashes */
+const styles = computed(() => props.series.map((_, index) => {
+  const letter = SIDE_LETTERS[index]!
+  return { name: `cc-${letter.toLowerCase()}`, ...SIDE_MARKS[letter] }
+}))
+
+const bars = computed(() => props.kind === 'bars' && props.series.length === 2
+  ? props.series.flatMap((side, at) => side.map((value, index) => value === null
       ? null
-      : { side, index, x: centres.value[index]! + (side === 'a' ? -barWidth.value - 0.5 : 0.5), ...barOf(value, scale.value, MARGIN.top, plot.height) }).filter(bar => bar !== null))
+      : { at, index, x: centres.value[index]! + (at === 0 ? -barWidth - 0.5 : 0.5), ...barOf(value, scale.value, MARGIN.top, plot.height) }).filter(bar => bar !== null))
+  : [])
+/** The marks of a chart of totals with more than two sides: each side's beside the others within the month, on a stem from the zero line */
+const points = computed(() => props.kind === 'bars' && props.series.length > 2
+  ? props.series.flatMap((side, at) => side.map((value, index) => value === null
+      ? null
+      : { at, index, x: centres.value[index]! + (at - (props.series.length - 1) / 2) * (slot * 0.23), y: y(value) }).filter(point => point !== null))
   : [])
 const lines = computed(() => props.kind === 'lines'
-  ? (['a', 'b'] as const).map(side => ({ side, path: linePath(props[side], centres.value, y), points: props[side].map((value, index) => value === null ? null : { x: centres.value[index]!, y: y(value) }).filter(point => point !== null) }))
+  ? props.series.map((side, at) => ({ at, path: linePath(side, centres.value, y), points: side.map((value, index) => value === null ? null : { x: centres.value[index]!, y: y(value) }).filter(point => point !== null) }))
   : [])
 /** The zero line, where the scale has one inside it (a temperature below zero) */
 const zeroY = computed(() => scale.value.min < 0 && scale.value.max > 0 ? y(0) : null)
@@ -75,22 +90,29 @@ const patternId = useId()
         <g class="cc-text" text-anchor="middle">
           <text v-for="(name, index) in months" :key="index" :x="centres[index]" :y="HEIGHT - 7">{{ name }}</text>
         </g>
-        <g v-if="kind === 'bars'">
+        <g v-if="bars.length">
           <rect
-            v-for="bar in bars" :key="`${bar.side}${bar.index}`"
+            v-for="bar in bars" :key="`${bar.at}-${bar.index}`"
             :x="bar.x" :y="bar.y" :width="barWidth" :height="bar.height"
-            :class="bar.side === 'a' ? 'cc-a-fill' : 'cc-b-bar'"
-            :fill="bar.side === 'a' ? undefined : `url(#${patternId})`"
+            :class="bar.at === 0 ? 'cc-a-fill' : 'cc-b-bar'"
+            :fill="bar.at === 0 ? undefined : `url(#${patternId})`"
             stroke-width="1.2"
           />
         </g>
+        <g v-else-if="points.length">
+          <g v-for="point in points" :key="`${point.at}-${point.index}`" :class="styles[point.at]!.name" class="cc-point">
+            <line :x1="point.x" :x2="point.x" :y1="y(0)" :y2="point.y" stroke-width="1" class="cc-line" />
+            <g class="cc-mark">
+              <CompareMarker :shape="styles[point.at]!.shape" :x="point.x" :y="point.y" :r="2.7" />
+            </g>
+          </g>
+        </g>
         <g v-else>
-          <g v-for="line in lines" :key="line.side" :class="line.side === 'a' ? 'cc-a' : 'cc-b'">
-            <path :d="line.path" fill="none" stroke-width="2" :stroke-dasharray="line.side === 'a' ? undefined : '5 3'" class="cc-line" />
-            <template v-for="(point, index) in line.points" :key="index">
-              <circle v-if="line.side === 'a'" :cx="point.x" :cy="point.y" r="3" class="cc-a-fill" />
-              <rect v-else :x="point.x - 3" :y="point.y - 3" width="6" height="6" class="cc-b-fill" />
-            </template>
+          <g v-for="line in lines" :key="line.at" :class="styles[line.at]!.name">
+            <path :d="line.path" fill="none" stroke-width="2" :stroke-dasharray="styles[line.at]!.dash" class="cc-line" />
+            <g class="cc-mark">
+              <CompareMarker v-for="(point, index) in line.points" :key="index" :shape="styles[line.at]!.shape" :x="point.x" :y="point.y" :r="3" />
+            </g>
           </g>
         </g>
       </template>
@@ -100,8 +122,6 @@ const patternId = useId()
 
 <style scoped>
 .compare-chart {
-  --cc-a: var(--compare-a);
-  --cc-b: var(--compare-b);
   font-family: inherit;
 }
 .cc-grid line {
@@ -117,21 +137,33 @@ const patternId = useId()
   fill: var(--app-chart-text-muted);
   font-size: 11px;
 }
-.cc-a .cc-line,
-.cc-a-fill {
-  stroke: var(--cc-a);
+.cc-a {
+  --cc: var(--compare-a);
+}
+.cc-b {
+  --cc: var(--compare-b);
+}
+.cc-c {
+  --cc: var(--compare-c);
+}
+.cc-d {
+  --cc: var(--compare-d);
+}
+.cc-line {
+  stroke: var(--cc);
+}
+.cc-mark {
+  fill: var(--cc);
 }
 .cc-a-fill {
-  fill: var(--cc-a);
-}
-.cc-b .cc-line,
-.cc-b-stroke {
-  stroke: var(--cc-b);
+  fill: var(--compare-a);
+  stroke: var(--compare-a);
 }
 .cc-b-fill {
-  fill: var(--cc-b);
+  fill: var(--compare-b);
 }
+.cc-b-stroke,
 .cc-b-bar {
-  stroke: var(--cc-b);
+  stroke: var(--compare-b);
 }
 </style>

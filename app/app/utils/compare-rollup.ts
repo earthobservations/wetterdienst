@@ -1,25 +1,25 @@
 import type { CompareMeasure, MeasureId } from './compare-measures'
 import { COMPARE_MEASURES } from './compare-measures'
 
-// The roll-up of a comparison of two stations (GH-4826): from the monthly values of each side to a month and a year over the years that
-// both have. Pure: numbers in, numbers out, no request and no text, so that every rule of it is held by a test that works a case out by hand.
+// The roll-up of a comparison of two to four stations (GH-4826, GH-4871): from the monthly values of each side to a month and a year over the years that
+// all have. Pure: numbers in, numbers out, no request and no text, so that every rule of it is held by a test that works a case out by hand.
 //
 // The rule that a value is paired is the backend's own, which the page asks `statistics` for (`by=year,month`, `max_missing=0`): a group
 // that is `complete` rests on the month's one value, and a month is a number only where it is complete. A month that is not a number is a gap,
 // and a month that the answer has no group for (before the station's first value or after its last) is one too.
 //
-//   - A year counts with all twelve months present on both sides. A year in which either side lacks a month is left out of the year and of
+//   - A year counts with all twelve months present on every side. A year in which any side lacks a month is left out of the year and of
 //     every month of the roll-up of that measure, so the twelve months and the year rest on the same years (stricter than WMO-No. 1203 allows
 //     for a normal; easy to say, and the count is shown).
 //   - The year of a mean (a temperature) is the mean of its twelve monthly means, a month counting as much as any other, which is how DWD makes its
 //     own annual values (checked against them: within the rounding of a month, 0.005 K, for München-Stadt and Hamburg-Fuhlsbüttel 1991 to 2020); the
 //     year of a total (precipitation, sunshine, the frost and summer days) is the sum of its twelve months.
 //   - The figure of a side is the mean of that yearly figure over the shared years, and a month's figure the mean of that month over the same
-//     years. The difference is A minus B of those figures, made from the numbers before they are rounded, so it is the mean of the yearly
-//     differences of the years both have.
+//     years. A difference is one of those figures minus another, made from the numbers before they are rounded, so it is the mean of the yearly
+//     differences of the years all have (which sides it is taken between is `differencePairs`).
 //   - A measure with fewer than `MIN_SHARED_YEARS` shared years has no figures: it is said, not hidden, and no number is made of fewer years.
 
-/** The fewest years both sides must have for a figure to be given (the number of years of a climate normal's usable record) */
+/** The fewest years all sides must have for a figure to be given (the number of years of a climate normal's usable record) */
 export const MIN_SHARED_YEARS = 20
 
 /** The longest and the shortest period the page compares, in years: the first is what one request holds, the second what a figure needs */
@@ -43,25 +43,42 @@ export const periodLength = (window: PeriodYears): number => window.to - window.
 
 /** What is known of one side of a measure over the years of the window */
 export interface SideRollup {
-  /** The years of the window in which this side has all twelve months, whatever the other has */
+  /** The years of the window in which this side has all twelve months, whatever the others have */
   completeYears: number[]
-  /** The years of the window in which it lacks a month (the other side may have them) */
+  /** The years of the window in which it lacks a month (the others may have them) */
   lackedYears: number[]
 }
 
 export interface MeasureRollup {
   measure: MeasureId
   window: PeriodYears
-  /** The years of the window both sides have all twelve months of: what every figure rests on */
+  /** The years of the window all sides have all twelve months of: what every figure rests on */
   sharedYears: number[]
-  a: SideRollup
-  b: SideRollup
+  /** In the order of the sides, as are `year` and `months` */
+  sides: SideRollup[]
   /** Whether there are `MIN_SHARED_YEARS` shared years or more: with fewer no figure is given */
   usable: boolean
-  /** The figure of each side for the year and the difference A - B; null where the measure is not usable */
-  year: { a: number | null, b: number | null, difference: number | null }
-  /** The figure of each side for each of the twelve months (January first) and the difference; all null where the measure is not usable */
-  months: { a: (number | null)[], b: (number | null)[], difference: (number | null)[] }
+  /** The figure of each side for the year; null where the measure is not usable */
+  year: (number | null)[]
+  /** The figure of each side for each of the twelve months (January first); all null where the measure is not usable */
+  months: (number | null)[][]
+}
+
+/**
+ * Which sides a difference is taken between, as `[minuend, subtrahend]` indices: with two sides A minus B; with more, every other side minus the
+ * reference, which is its difference from the reference (GH-4871)
+ */
+export function differencePairs(count: number, reference = 0): [number, number][] {
+  if (count === 2)
+    return [[0, 1]]
+  return Array.from({ length: count }, (_, index) => index).filter(index => index !== reference).map(index => [index, reference])
+}
+
+/** A difference of two figures, null where either is missing */
+export function differenceOf(values: readonly (number | null)[], [minuend, subtrahend]: readonly [number, number]): number | null {
+  const a = values[minuend]
+  const b = values[subtrahend]
+  return a === null || a === undefined || b === null || b === undefined ? null : a - b
 }
 
 /** The twelve values of a year of a side, or null where one is a gap */
@@ -84,44 +101,27 @@ export function yearFigure(measure: Pick<CompareMeasure, 'year'>, months: readon
 
 const mean = (numbers: readonly number[]): number => numbers.reduce((total, value) => total + value, 0) / numbers.length
 
-/** The roll-up of one measure over a window, from the monthly values of the two sides */
-export function rollUp(measure: CompareMeasure, a: MonthValues, b: MonthValues, window: PeriodYears): MeasureRollup {
-  const side = (): SideRollup => ({ completeYears: [], lackedYears: [] })
-  const sides = { a: side(), b: side() }
-  const shared: { year: number, a: number[], b: number[] }[] = []
+/** The roll-up of one measure over a window, from the monthly values of each side */
+export function rollUp(measure: CompareMeasure, values: readonly MonthValues[], window: PeriodYears): MeasureRollup {
+  const sides: SideRollup[] = values.map(() => ({ completeYears: [], lackedYears: [] }))
+  /** The twelve months of each side, for each year all have */
+  const shared: { year: number, sides: number[][] }[] = []
   for (let year = window.from; year <= window.to; year++) {
-    const monthsA = twelveMonths(a, year)
-    const monthsB = twelveMonths(b, year)
-    ;(monthsA ? sides.a.completeYears : sides.a.lackedYears).push(year)
-    ;(monthsB ? sides.b.completeYears : sides.b.lackedYears).push(year)
-    if (monthsA && monthsB)
-      shared.push({ year, a: monthsA, b: monthsB })
+    const months = values.map(side => twelveMonths(side, year))
+    months.forEach((found, index) => (found ? sides[index]!.completeYears : sides[index]!.lackedYears).push(year))
+    if (months.every(found => found !== null))
+      shared.push({ year, sides: months as number[][] })
   }
   const usable = shared.length >= MIN_SHARED_YEARS
-  const nothing = (): (number | null)[] => Array.from<number | null>({ length: 12 }).fill(null)
-  const result: MeasureRollup = {
+  return {
     measure: measure.id,
     window,
     sharedYears: shared.map(entry => entry.year),
-    a: sides.a,
-    b: sides.b,
+    sides,
     usable,
-    year: { a: null, b: null, difference: null },
-    months: { a: nothing(), b: nothing(), difference: nothing() },
+    year: values.map((_, side) => usable ? mean(shared.map(entry => yearFigure(measure, entry.sides[side]!))) : null),
+    months: values.map((_, side) => Array.from({ length: 12 }, (_, month) => usable ? mean(shared.map(entry => entry.sides[side]![month]!)) : null)),
   }
-  if (!usable)
-    return result
-  const yearA = mean(shared.map(entry => yearFigure(measure, entry.a)))
-  const yearB = mean(shared.map(entry => yearFigure(measure, entry.b)))
-  result.year = { a: yearA, b: yearB, difference: yearA - yearB }
-  for (let index = 0; index < 12; index++) {
-    const monthA = mean(shared.map(entry => entry.a[index]!))
-    const monthB = mean(shared.map(entry => entry.b[index]!))
-    result.months.a[index] = monthA
-    result.months.b[index] = monthB
-    result.months.difference[index] = monthA - monthB
-  }
-  return result
 }
 
 /** One side of a comparison, as the roll-up reads it: its months of every measure */
@@ -130,8 +130,8 @@ export type SideMonths = Partial<Record<MeasureId, MonthValues>>
 const NO_MONTHS: MonthValues = new Map()
 
 /** The roll-up of every measure of the page, in its order */
-export function rollUpAll(a: SideMonths, b: SideMonths, window: PeriodYears): MeasureRollup[] {
-  return COMPARE_MEASURES.map(measure => rollUp(measure, a[measure.id] ?? NO_MONTHS, b[measure.id] ?? NO_MONTHS, window))
+export function rollUpAll(sides: readonly SideMonths[], window: PeriodYears): MeasureRollup[] {
+  return COMPARE_MEASURES.map(measure => rollUp(measure, sides.map(side => side[measure.id] ?? NO_MONTHS), window))
 }
 
 /** What the heading of a comparison says of the years: the measure that has the most shared years stands for the rest */
@@ -141,9 +141,8 @@ export interface Overlap {
   years: number
   /** The most years any measure has in common (the heading's count) */
   shared: number
-  /** The years of the window the measure that has the most lacks on side A, and on side B, whether or not the other side lacks them too */
-  lackedA: number[]
-  lackedB: number[]
+  /** By side, the years of the window the measure that has the most lacks on it, whether or not another side lacks them too */
+  lacked: number[][]
   /** Whether any measure has enough shared years to give a figure */
   usable: boolean
 }
@@ -159,8 +158,7 @@ export function overlapOf(rollups: readonly MeasureRollup[], window: PeriodYears
     window,
     years: periodLength(window),
     shared: best?.sharedYears.length ?? 0,
-    lackedA: best?.a.lackedYears ?? [],
-    lackedB: best?.b.lackedYears ?? [],
+    lacked: best?.sides.map(side => side.lackedYears) ?? [],
     usable: rollups.some(rollup => rollup.usable),
   }
 }

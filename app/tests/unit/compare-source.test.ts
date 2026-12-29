@@ -61,10 +61,9 @@ describe('the answer', () => {
   it('has an incomplete group as a gap, which takes the year out of the roll-up of that measure for both sides', () => {
     const records = recordsOfAnswer(answer, ['03379', '01975'])
     expect(records.months.get('03379')!.precipitation!.get(monthKey(1999, 7))).toBeNull()
-    const rollup = rollUp(COMPARE_MEASURES[3]!, records.months.get('03379')!.precipitation!, records.months.get('01975')!.precipitation!, { from: 1991, to: 2020 })
+    const rollup = rollUp(COMPARE_MEASURES[3]!, [records.months.get('03379')!.precipitation!, records.months.get('01975')!.precipitation!], { from: 1991, to: 2020 })
     expect(rollup.sharedYears).toHaveLength(29)
-    expect(rollup.a.lackedYears).toEqual([1999])
-    expect(rollup.b.lackedYears).toEqual([])
+    expect(rollup.sides.map(side => side.lackedYears)).toEqual([[1999], []])
   })
 
   it('leaves out a series of a parameter the page did not ask for', () => {

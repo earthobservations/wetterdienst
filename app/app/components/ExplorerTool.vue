@@ -12,7 +12,7 @@ import LoadingProgress from '~/components/LoadingProgress.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
-import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
+import { COMPARE_NETWORK, comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange, listRecords } from '~/utils/row-window'
@@ -532,8 +532,8 @@ const modeOptions = computed(() => [
 ])
 
 /**
- * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary (the comparison takes the first two),
- * none otherwise (the comparison says where a station has no monthly values)
+ * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary, none otherwise (the comparison says where
+ * a station has no monthly values)
  */
 const compareStationIds = computed(() => {
   const picked = stationSelectionState.value
@@ -541,7 +541,7 @@ const compareStationIds = computed(() => {
   if (picked.mode !== 'station' || `${provider}/${network}` !== COMPARE_NETWORK || dataset !== 'climate_summary')
     return null
   const ids = picked.selection.stations.map(station => station.station_id)
-  return ids.length >= MAX_SIDES && ids.length <= 4 ? ids : null
+  return ids.length >= MIN_SIDES && ids.length <= MAX_SIDES ? ids : null
 })
 
 // show mode/station/datasource cards once a dataset is chosen; parameters are needed only for the actual fetch

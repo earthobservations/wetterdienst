@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
+import type { SideLetter } from '~/utils/compare-link'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { NearStation } from '~/utils/place-stations'
 import SavePlace from '~/components/SavePlace.vue'
@@ -11,7 +12,9 @@ import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { stationShortLabel } from '~/utils/station'
 
 const props = defineProps<{
-  letter: 'A' | 'B'
+  letter: SideLetter
+  /** Whether the side can be taken away: with more than two sides */
+  removable?: boolean
   stations: Station[]
   loading: boolean
   failed: boolean
@@ -32,6 +35,7 @@ const emit = defineEmits<{
   /** A station chosen under the place, which stays the side's place */
   pickNear: [station: Station]
   pickPlace: [place: PlaceMatch]
+  remove: []
 }>()
 
 /** What the list of the stations is asked for, for the other names of a place (GH-5108) */
@@ -104,9 +108,15 @@ function chooseNear(station: Station) {
 
 <template>
   <section :aria-labelledby="headingId" class="flex flex-col gap-3" :data-testid="`compare-side-${letter.toLowerCase()}`">
-    <h3 :id="headingId" class="font-bold">
-      <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
-    </h3>
+    <div class="flex items-center justify-between gap-2">
+      <h3 :id="headingId" class="font-bold">
+        <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
+      </h3>
+      <UButton
+        v-if="removable" icon="i-ph-x" color="neutral" variant="ghost" size="sm" :aria-label="t('compare.removeSide', { letter })"
+        :data-testid="`compare-remove-${letter.toLowerCase()}`" @click="emit('remove')"
+      />
+    </div>
     <StationPicker
       ref="picker"
       tool="compare"

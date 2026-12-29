@@ -1,28 +1,40 @@
 <script setup lang="ts">
-// The mark of a side of the comparison (GH-4826), drawn as the chart draws it: A a solid line with a round mark or a solid bar, B a dashed line with a square mark or
-// a hatched bar, in the colours of the two sides (`--compare-a`, `--compare-b`). It stands beside the name of the side in a chart's legend, the head of its column in the
-// table, the heading of its picker and the short line above the table, so that A and B look the same wherever they are. The mark is a picture (`aria-hidden`): the text
-// beside it, the letter and the name, is what is read. In forced colours the colours are the system's and the shapes tell A from B.
-withDefaults(defineProps<{
-  side: 'A' | 'B'
-  /** A line with a mark (the lines of a chart, the table and the headings) or a bar (the legend of a chart of bars) */
-  shape?: 'line' | 'bar'
+import type { SideLetter } from '~/utils/compare-link'
+import { SIDE_MARKS } from '~/utils/compare-marks'
+
+// The mark of a side of the comparison (GH-4826, GH-4871), drawn as the chart draws it: a line with the side's dashes and mark; a bar, solid for A and hatched for
+// B, where two sides stand as bars; a mark on a stem where three or four stand as points. In the colours of the sides (`--compare-a` to `--compare-d`). It stands
+// beside the name of the side in a chart's legend, the head of its column in the table, the heading of its picker and the short line above the table, so that a
+// side looks the same wherever it is. The mark is a picture (`aria-hidden`): the text beside it, the letter and the name, is what is read. The shapes and the
+// dashes tell the sides apart without colour.
+const props = withDefaults(defineProps<{
+  side: SideLetter
+  /** A line with a mark (the lines of a chart, the table and the headings), a bar or a point on a stem (the legend of a chart of bars) */
+  shape?: 'line' | 'bar' | 'point'
   /** The text beside the mark: a station's name, or a heading */
   name?: string
   /** Whether the letter of the side is written before the name */
   letter?: boolean
 }>(), { shape: 'line', name: '', letter: true })
 
+const mark = computed(() => SIDE_MARKS[props.side])
 const patternId = useId()
 </script>
 
 <template>
-  <span class="compare-key inline-flex min-w-0 items-center gap-1.5" :class="side === 'A' ? 'compare-key-a' : 'compare-key-b'" :data-side="side">
+  <span class="compare-key inline-flex min-w-0 items-center gap-1.5" :class="`compare-key-${side.toLowerCase()}`" :data-side="side">
     <svg class="compare-key-mark shrink-0" width="28" height="12" viewBox="0 0 28 12" aria-hidden="true" focusable="false">
       <template v-if="shape === 'line'">
-        <line x1="1" y1="6" x2="27" y2="6" stroke-width="2" :stroke-dasharray="side === 'B' ? '5 3' : undefined" class="compare-key-line" />
-        <circle v-if="side === 'A'" cx="14" cy="6" r="3.2" class="compare-key-fill" />
-        <rect v-else x="10.8" y="2.8" width="6.4" height="6.4" class="compare-key-fill" />
+        <line x1="1" y1="6" x2="27" y2="6" stroke-width="2" :stroke-dasharray="mark.dash" class="compare-key-line" />
+        <g class="compare-key-fill">
+          <CompareMarker :shape="mark.shape" :x="14" :y="6" :r="3.2" />
+        </g>
+      </template>
+      <template v-else-if="shape === 'point'">
+        <line x1="14" y1="6" x2="14" y2="12" stroke-width="1.5" class="compare-key-line" />
+        <g class="compare-key-fill">
+          <CompareMarker :shape="mark.shape" :x="14" :y="5" :r="3.6" />
+        </g>
       </template>
       <template v-else>
         <defs>
@@ -45,6 +57,12 @@ const patternId = useId()
 }
 .compare-key-b {
   --mark: var(--compare-b);
+}
+.compare-key-c {
+  --mark: var(--compare-c);
+}
+.compare-key-d {
+  --mark: var(--compare-d);
 }
 .compare-key-line {
   stroke: var(--mark);
