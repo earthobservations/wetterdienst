@@ -19,9 +19,7 @@ from wetterdienst.model.quality_legend import LEGENDS, RAW, quality_legend
 PROVIDER_DIR = Path(wetterdienst.__file__).parent / "provider"
 
 #: the networks whose `quality_flags` are not built by `join_quality_flags`, and where they come from instead
-NOT_JOINED = {
-    "eaufrance/hubeau": "Hub'Eau's code_qualification_obs, written as a plain whole number",
-}
+NOT_JOINED: dict[str, str] = {}
 
 
 #: what a reader names when a plausibility check judges its values: the rules of `model/quality_flags.py`, which a

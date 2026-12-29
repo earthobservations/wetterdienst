@@ -315,7 +315,7 @@ app = FastAPI(
     summary="Open weather data for humans",
     description=dedent(
         f"""\
-        Weather, climate and hydrology data from national weather services (DWD, NOAA, ECCC and many more) through
+        Weather and climate data from national weather services (DWD, NOAA, ECCC and many more) through
         one interface: find a station with `stations`, read its measurements with `values`, or estimate a point
         between stations with `interpolate` and `summarize`.
 

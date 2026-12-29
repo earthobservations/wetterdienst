@@ -19,17 +19,16 @@ from wetterdienst.model.values import TimeseriesValues, _declared_parameter_name
 from wetterdienst.options import Options
 from wetterdienst.provider.dwd.observation import DwdObservationMetadata, DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
-from wetterdienst.provider.wsv.pegel import WsvPegelRequest
-from wetterdienst.provider.wsv.pegel.api import WsvPegelValues
+from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
+from wetterdienst.provider.geosphere.observation.api import GeosphereObservationValues
 from wetterdienst.settings import Settings
 from wetterdienst.util.response_warnings import begin_response, count_response_warning, recorded_warnings
 
 
 def _values(parameters: list[tuple[str, str, str]]) -> TimeseriesValues:
     """Build a values object for the given parameters without touching the network."""
-    # WSV is read by a window (`date_required`), and the reader refuses a request without one (GH-3562)
-    request = WsvPegelRequest(parameters=parameters, start="2020-01-01", end="2020-01-02")
-    return WsvPegelValues(
+    request = GeosphereObservationRequest(parameters=parameters, start="2020-01-01", end="2020-01-02")
+    return GeosphereObservationValues(
         _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
@@ -58,69 +57,75 @@ def _long(rows: list[tuple[str, str, str, int, float]]) -> pl.DataFrame:
 def test_widen_df_keeps_resolutions_on_their_own_rows() -> None:
     """Test that two resolutions do not share a row, and neither shares the other's values.
 
-    Resolution is what defines the time axis, so a 15-minute series and an hourly one do not have
+    Resolution is what defines the time axis, so a 10-minute series and an hourly one do not have
     the same timestamps to begin with. Keying the wide row on the date alone put both resolutions'
-    values on every row that shared a timestamp, so an hourly row reported a 15-minute reading.
+    values on every row that shared a timestamp, so an hourly row reported a 10-minute reading.
     """
     df = _long(
         [
-            ("15_minutes", "data", "stage", 0, 1.0),
-            ("15_minutes", "data", "stage", 15, 2.0),
-            ("hourly", "data", "temperature_air", 0, 20.0),
+            ("10_minutes", "data", "temperature_air_2m", 0, 1.0),
+            ("10_minutes", "data", "temperature_air_2m", 10, 2.0),
+            ("hourly", "data", "wind_speed_mean", 0, 20.0),
         ],
     )
 
-    result = _values([("15_minutes", "data", "stage"), ("hourly", "data", "temperature_air")])._widen_df(df)  # noqa: SLF001
+    values = _values([("10_minutes", "data", "temperature_air_2m"), ("hourly", "data", "wind_speed_mean")])
+
+    result = values._widen_df(df)  # noqa: SLF001
 
     result = result.sort("resolution", "timestamp")
-    assert result.get_column("resolution").to_list() == ["15_minutes", "15_minutes", "hourly"]
-    assert result.get_column("stage").to_list() == [1.0, 2.0, None]
-    assert result.get_column("temperature_air").to_list() == [None, None, 20.0]
+    assert result.get_column("resolution").to_list() == ["10_minutes", "10_minutes", "hourly"]
+    assert result.get_column("temperature_air_2m").to_list() == [1.0, 2.0, None]
+    assert result.get_column("wind_speed_mean").to_list() == [None, None, 20.0]
 
 
 def test_widen_df_keeps_a_timestamp_one_parameter_is_missing() -> None:
     """Test that a parameter with no reading leaves a null rather than removing the timestamp.
 
     The parameter frames used to be joined inner, one after another, so the frame came out as the
-    timestamps every requested parameter happened to share. A 15-minute series joined against an
-    hourly one lost three readings in four -- readings that had been asked for and downloaded.
+    timestamps every requested parameter happened to share. A 10-minute series joined against an
+    hourly one lost five readings in six -- readings that had been asked for and downloaded.
     """
     df = _long(
         [
-            ("15_minutes", "data", "stage", 0, 1.0),
-            ("15_minutes", "data", "stage", 15, 2.0),
-            ("15_minutes", "data", "discharge", 0, 9.0),
+            ("10_minutes", "data", "temperature_air_2m", 0, 1.0),
+            ("10_minutes", "data", "temperature_air_2m", 10, 2.0),
+            ("10_minutes", "data", "precipitation_amount", 0, 9.0),
         ],
     )
 
-    result = _values([("15_minutes", "data", "stage"), ("15_minutes", "data", "discharge")])._widen_df(df)  # noqa: SLF001
+    values = _values([("10_minutes", "data", "temperature_air_2m"), ("10_minutes", "data", "precipitation_amount")])
+
+    result = values._widen_df(df)  # noqa: SLF001
 
     result = result.sort("timestamp")
-    assert result.get_column("stage").to_list() == [1.0, 2.0]
-    # discharge has no reading at 00:15 and must not take the whole timestamp out with it
-    assert result.get_column("discharge").to_list() == [9.0, None]
+    assert result.get_column("temperature_air_2m").to_list() == [1.0, 2.0]
+    # precipitation has no reading at 00:15 and must not take the whole timestamp out with it
+    assert result.get_column("precipitation_amount").to_list() == [9.0, None]
 
 
 def test_widen_df_gives_each_parameter_its_own_quality_flags_column() -> None:
     """Test that a reading's flags go next to its value as `<parameter>_quality_flags` (GH-2018, GH-2758)."""
     df = _long(
         [
-            ("15_minutes", "data", "stage", 0, 1.0),
-            ("15_minutes", "data", "stage", 15, 2.0),
-            ("15_minutes", "data", "discharge", 0, 9.0),
+            ("10_minutes", "data", "temperature_air_2m", 0, 1.0),
+            ("10_minutes", "data", "temperature_air_2m", 10, 2.0),
+            ("10_minutes", "data", "precipitation_amount", 0, 9.0),
         ],
     ).with_columns(quality_flags=pl.Series(["Good", "Suspect", None], dtype=pl.String))
 
-    result = _values([("15_minutes", "data", "stage"), ("15_minutes", "data", "discharge")])._widen_df(df)  # noqa: SLF001
+    values = _values([("10_minutes", "data", "temperature_air_2m"), ("10_minutes", "data", "precipitation_amount")])
+
+    result = values._widen_df(df)  # noqa: SLF001
 
     result = result.sort("timestamp")
-    assert result.get_column("stage_quality_flags").to_list() == ["Good", "Suspect"]
+    assert result.get_column("temperature_air_2m_quality_flags").to_list() == ["Good", "Suspect"]
     # a flag is null where its parameter has no reading, as the value is, and where the reading has no flag
-    assert result.get_column("discharge_quality_flags").to_list() == [None, None]
-    assert result.schema["stage_quality_flags"] == pl.String
+    assert result.get_column("precipitation_amount_quality_flags").to_list() == [None, None]
+    assert result.schema["temperature_air_2m_quality_flags"] == pl.String
     # one column replaces the former `_quality` and `_quality_flag` pair
     assert not [column for column in result.columns if column.endswith(("_quality", "_quality_flag"))]
-    assert result.columns.index("stage_quality_flags") == result.columns.index("stage") + 1
+    assert result.columns.index("temperature_air_2m_quality_flags") == result.columns.index("temperature_air_2m") + 1
 
 
 def test_a_provider_that_publishes_no_flag_still_returns_the_column() -> None:
@@ -425,7 +430,7 @@ def test_actual_percentage_counts_readings_that_miss_the_grid() -> None:
     """Test that a station reporting off the hour is counted as reporting.
 
     Completion joined onto the grid exactly, so a gauge reporting at seven minutes past matched no
-    row and came back as a column of nulls -- a good third of Hubeau's hourly stations scored zero
+    row and came back as a column of nulls -- a good third of one provider's hourly stations scored zero
     and were skipped for it. The count no longer asks where in the hour a reading fell.
     """
     start_date = dt.datetime(2026, 1, 1, 0, tzinfo=ZoneInfo("UTC"))
@@ -603,39 +608,15 @@ def test_actual_percentage_reads_the_fallback_window_off_the_dataset_it_measures
 def test_actual_percentage_matches_a_parameter_name_in_the_provider_own_casing() -> None:
     """Test that a provider emitting its own casing is not counted as having sent nothing.
 
-    WSV reports `w` where its metadata declares `W`. Matched exactly, every WSV station scored
+    A provider may report `TT_TU` where its metadata declares `tt_tu`. Matched exactly, every station of it scored
     zero on a parameter it had delivered in full and was skipped over it.
     """
     start_date = dt.datetime(2026, 1, 1, 0, tzinfo=ZoneInfo("UTC"))
     end_date = dt.datetime(2026, 1, 1, 1, tzinfo=ZoneInfo("UTC"))
-    request = WsvPegelRequest(
-        parameters=[("15_minutes", "data", "stage")],
-        start=start_date,
-        end=end_date,
-    )
-    values = WsvPegelValues(
-        _sr=StationsResult(
-            request=request,
-            df=pl.DataFrame(),
-            _df_all=pl.DataFrame(),
-            _stations_filter=StationsFilter.ALL,
-        ),
-    )
-    dates = pl.datetime_range(start_date, end_date, interval="15m", eager=True)
-    df = pl.DataFrame(
-        {
-            "station_id": ["48900237"] * len(dates),
-            "resolution": ["15_minutes"] * len(dates),
-            "dataset": ["data"] * len(dates),
-            "parameter": ["w"] * len(dates),  # the metadata declares `W`
-            "timestamp": dates,
-            "value": [1.0] * len(dates),
-            "quality_flags": [None] * len(dates),
-        },
-        schema_overrides={"quality_flags": pl.String},
-    )
+    dates = [start_date, end_date]
+    df = _hourly_long(dates).with_columns(pl.col("parameter").str.to_uppercase())
 
-    assert _percentage(values, df) == 1.0
+    assert _percentage(_hourly_values(start_date, end_date), df) == 1.0
 
 
 def _stub_dwd_daily(

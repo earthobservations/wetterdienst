@@ -1981,8 +1981,6 @@ _OVERVIEW_NAMES = {
     "chmi": "CHMI",
     "dmi": "DMI",
     "dwd": "DWD",
-    "ea": "EA",
-    "eaufrance": "Eaufrance",
     "eccc": "ECCC",
     "fmi": "FMI",
     "geosphere": "Geosphere",
@@ -2000,7 +1998,6 @@ _OVERVIEW_NAMES = {
     "nws": "NWS",
     "rmi": "RMI",
     "smhi": "SMHI",
-    "wsv": "WSV",
 }
 
 

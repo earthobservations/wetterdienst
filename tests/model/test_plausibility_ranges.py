@@ -74,9 +74,8 @@ def _datasets(network: str) -> list:
         ("snow_depth_new", "monthly", (0.0, 6200.0)),
         ("precipitation_amount_normal", "monthly", (0.0, 10000.0)),
         ("sunshine_duration_normal", "monthly", (0.0, 744.0)),  # 31 days of 24 h; it was 2,678,400 s
-        # the offset of solar time and a wave period stay in seconds, the unit of the type `time`
+        # the offset of solar time stays in seconds, the unit of the type `time`
         ("true_local_time_offset", "daily", (-45000.0, 45000.0)),
-        ("wave_period", "hourly", (0.0, INF)),
         # a sum of radiation in MJ/m² (the bounds were 100, 500, 6,000, 186,000, 2,200,000 J/cm²; 1 MJ/m² = 100 J/cm²)
         ("radiation_global", "10_minutes", (0.0, 1.0)),
         ("radiation_global", "hourly", (0.0, 5.0)),
@@ -93,14 +92,10 @@ def _datasets(network: str) -> list:
         # DMI's slightly negative hours and days (-0.3 kPa at 06193 at 06:00 UTC on 2025-07-25)
         ("vapor_pressure_deficit_mean", "hourly", (-10.0, 200.0)),
         ("temperature_dew_point_2m", "hourly", (-100.0, 60.0)),
-        # a bearing, in degrees from magnetic north for WSV's current (MGN, as WSV confirmed in GH-3364)
-        ("flow_direction", "5_minutes", (0.0, 360.0)),
         ("radiation_global_intensity_mean", "hourly", (0.0, 2000.0)),
         # a family without a record is held to its definition: at least 0, no upper end
-        ("oxygen_level", "hourly", (0.0, INF)),
         ("soil_moisture_grass_sand_00cm_60cm", "daily", (0.0, INF)),
         ("radiation_sky_long_wave", "daily", (0.0, INF)),
-        ("volume_reservoir", "daily", (0.0, INF)),
     ],
 )
 def test_the_bounds_the_maintainer_decided(name: str, resolution: str, expected: tuple[float, float]) -> None:
@@ -140,14 +135,8 @@ def test_the_other_humidities_keep_the_bounds_of_their_own(name: str, expected: 
 @pytest.mark.parametrize(
     "name",
     [
-        # hydrology gauges have a datum of their own, and a tidal river runs backwards (D7)
-        "stage",
-        "stage_max",
-        "discharge",
-        "discharge_mean",
-        "groundwater_level",
+        # a height at a river gauge has a datum of its own (D7)
         "distance_river_gauge_height",
-        "flow_speed",
         # derived quantities follow from checked inputs (D8)
         "temperature_wind_chill",
         "temperature_humidex",

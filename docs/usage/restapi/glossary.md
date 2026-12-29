@@ -95,7 +95,7 @@ All are optional. Without any, the answer lists every parameter. Quality flags a
 
   Only the parameters whose name contains this text, in any case. Example: `parameter=radiation`
 
-- **`unit_type`** · one of `angle`, `concentration`, `conductivity`, `degree_day`, `degree_hour`, `dimensionless`, `duration`, `energy_per_area`, `fraction`, `length_day`, `length_long`, `length_medium`, `length_short`, `length_tiny`, `mass_per_volume`, `power_per_area`, `precipitation`, `precipitation_intensity`, `pressure`, `significant_weather`, `speed`, `temperature`, `temperature_difference`, `time`, `turbidity`, `volume`, `volume_per_time`, `wind_scale` · optional
+- **`unit_type`** · one of `angle`, `degree_day`, `degree_hour`, `dimensionless`, `duration`, `energy_per_area`, `fraction`, `length_day`, `length_long`, `length_medium`, `length_short`, `length_tiny`, `mass_per_volume`, `power_per_area`, `precipitation`, `precipitation_intensity`, `pressure`, `significant_weather`, `speed`, `temperature`, `temperature_difference`, `time`, `wind_scale` · optional
 
   Only the parameters of this quantity. Combines with `parameter`. Example: `unit_type=temperature`
 

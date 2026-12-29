@@ -27,8 +27,7 @@ value that is a defect of the source and never a record (but for the 1 % floor o
 A quantity with neither a record nor a definition that bounds it above is held to its definition alone, at least 0, and
 has no upper end. A quantity that is derived from others (wind chill, humidex, evaporation, the forecast errors
 ``error_absolute_*``, the net radiation of DMO) or that is a code or a flag is not checked: its inputs are, and a code
-has no range. Nor are hydrology gauges: a stage, a discharge, a groundwater level, a distance to the gauge and a flow
-speed have a datum of their own, and a tidal river runs backwards.
+has no range. Nor is the distance to a river gauge, which has a datum of its own.
 
 No WMO guide sets a fixed table for every provider: the limits of WMO-No. 488 (2010, updated 2017) Appendix VI.2 are for
 the 1-minute values of an automatic weather station and cut records the Archive lists (wind speed 75 m/s against 95 m/s
@@ -92,9 +91,9 @@ The sources, by quantity:
   least 0. The bounds are in MJ/m², the unit of the type ``energy_per_area``: 1 MJ/m² is 100 J/cm².
 - Degree days: the heating of a day is at most the 25 °C base plus the air record (D), 115, a month 3,600, a year
   42,100; the cooling of a day is the air bound (60 °C) less a base of 15 °C, 45, rounded up to 50 (D), a month 1,600,
-  a year 18,300. A degree hour, a volume, a conductivity, a turbidity and a dissolved substance are at least 0 (D).
+  a year 18,300. A degree hour is at least 0 (D).
 - Counts: of days at most 31 in a month and 366 otherwise, of hours 744 in a month and 8,784 otherwise (D); the days
-  of a month 28 to 31 and its hours 672 to 744. A pH is 0 to 14 (D).
+  of a month 28 to 31 and its hours 672 to 744.
 - Visibility 0 to 200 km (N, ISD 160 km, MADIS 160.9 km), the height of a cloud 0 to 25 km (N, ISD 22 km), absolute
   humidity 0 to 40 g/m³ (D, saturated air at the dew point record holds 39.5), the offset of solar time from UTC 12
   hours and the equation of time (D).
@@ -211,14 +210,9 @@ PARAMETER_RANGES: dict[str, Range] = {
     "radiation_global_uncertainty": None,
     "radiation_long_wave_net_last_3h": None,
     "radiation_short_wave_net_last_3h": None,
-    "flow_speed": None,
-    # the direction the current flows towards: WSV's unit MGN is degrees from magnetic north, 0 to 359 (WSV's answer to
-    # #3364), a bearing as the direction of the wind
-    "flow_direction": Bounds(0.0, 360.0),
     # the days and hours a month has
     "count_days_in_month": Bounds(28.0, 31.0),
     "count_hours_in_month": Bounds(672.0, 744.0),
-    "ph_value": Bounds(0.0, 14.0),
     # a change over three hours: MADIS 0 to 30.5, WMO-No. 305 (1993) 9 hPa
     "pressure_air_site_delta_last_3h": Bounds(-50.0, 50.0),
     # the station pressure: Everest 330 hPa, WMO-No. 305 (1993) erroneous below 300 and above 1100
@@ -287,13 +281,7 @@ PARAMETER_RANGES: dict[str, Range] = {
     "vapor_pressure_deficit_mean": Bounds(-10.0, 200.0),
     "visibility_index": None,
     "visibility_measurement_method": None,
-    # the quantities of a body of water or a structure, at least 0
-    "clearance_height": _NON_NEGATIVE,
     "water_film_thickness": _NON_NEGATIVE,
-    "wave_height_max": _NON_NEGATIVE,
-    "wave_height_significant": _NON_NEGATIVE,
-    "wave_period": _NON_NEGATIVE,
-    "volume_reservoir": _NON_NEGATIVE,
 }
 
 #: by the start of a canonical name; the first that matches wins, so a prefix that starts another comes after it
@@ -312,10 +300,6 @@ PREFIX_RANGES: tuple[tuple[str, Range], ...] = (
     ("error_absolute_", None),
     ("evaporation_", None),
     ("evapotranspiration", None),
-    # hydrology: a datum of its own, and a tidal river runs backwards
-    ("stage", None),
-    ("discharge", None),
-    ("groundwater_level", None),
     ("distance_river_gauge", None),
     # DWD's `Jultag`, the day of the year of the reference year, negative before it and above 366 after it
     ("phenology_", Bounds(-200.0, 550.0)),
@@ -373,8 +357,6 @@ _ENERGY_BY_SPAN: dict[str, Bounds] = {
 #: its own bound (or none) by name above. Every unit type is named, so that a new one fails the test that says so
 UNIT_TYPE_RANGES: dict[str, Range] = {
     "angle": None,
-    "concentration": _NON_NEGATIVE,  # dissolved oxygen
-    "conductivity": _NON_NEGATIVE,
     "degree_day": None,
     "degree_hour": _NON_NEGATIVE,
     "dimensionless": None,
@@ -398,9 +380,6 @@ UNIT_TYPE_RANGES: dict[str, Range] = {
     # an error in kelvin, signed (the `error_absolute_temperature_*` of MOSMIX, GH-3688): no reading, no bound
     "temperature_difference": None,
     "time": _NON_NEGATIVE,
-    "turbidity": _NON_NEGATIVE,
-    "volume": _NON_NEGATIVE,
-    "volume_per_time": None,
     "wind_scale": None,
 }
 

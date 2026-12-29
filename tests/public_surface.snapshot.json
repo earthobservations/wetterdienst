@@ -101,13 +101,10 @@
     "dwd/storm_cells",
     "dwd/swsmos",
     "dwd/uvi",
-    "ea/hydrology",
-    "eaufrance/hubeau",
     "eccc/observation",
     "fmi/observation",
     "geosphere/observation",
     "hungaromet/observation",
-    "imgw/hydrology",
     "imgw/meteorology",
     "ipma/observation",
     "knmi/observation",
@@ -121,8 +118,7 @@
     "nrcs/snotel",
     "nws/observation",
     "rmi/observation",
-    "smhi/observation",
-    "wsv/pegel"
+    "smhi/observation"
   ],
   "TimeseriesRequest": {
     "__init__": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
@@ -164,13 +160,10 @@
     "dwd/storm_cells": "(*, timestamp=None, latitude=None, longitude=None, distance=None, left=None, bottom=None, right=None, top=None, min_severity=None, track=True, geometry='outline', settings=None)",
     "dwd/swsmos": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise', issue=...)",
     "dwd/uvi": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
-    "ea/hydrology": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
-    "eaufrance/hubeau": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "eccc/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "fmi/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "geosphere/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "hungaromet/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
-    "imgw/hydrology": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "imgw/meteorology": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "ipma/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "knmi/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
@@ -184,8 +177,7 @@
     "nrcs/snotel": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "nws/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
     "rmi/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
-    "smhi/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')",
-    "wsv/pegel": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')"
+    "smhi/observation": "(*, parameters, start=None, end=None, settings=..., periods=None, options=None, on_unknown='raise')"
   },
   "request_exports": {
     "aemet/observation": "wetterdienst.provider.aemet.observation.AemetObservationRequest",
@@ -204,13 +196,10 @@
     "dwd/storm_cells": "wetterdienst.provider.dwd.storm_cells.DwdStormCellsRequest",
     "dwd/swsmos": "wetterdienst.provider.dwd.swsmos.DwdSwsmosRequest",
     "dwd/uvi": "wetterdienst.provider.dwd.uvi.DwdUviRequest",
-    "ea/hydrology": "wetterdienst.provider.ea.hydrology.EAHydrologyRequest",
-    "eaufrance/hubeau": "wetterdienst.provider.eaufrance.hubeau.HubeauRequest",
     "eccc/observation": "wetterdienst.provider.eccc.observation.EcccObservationRequest",
     "fmi/observation": "wetterdienst.provider.fmi.observation.FmiObservationRequest",
     "geosphere/observation": "wetterdienst.provider.geosphere.observation.GeosphereObservationRequest",
     "hungaromet/observation": "wetterdienst.provider.hungaromet.observation.HungaroMetObservationRequest",
-    "imgw/hydrology": "wetterdienst.provider.imgw.hydrology.ImgwHydrologyRequest",
     "imgw/meteorology": "wetterdienst.provider.imgw.meteorology.ImgwMeteorologyRequest",
     "ipma/observation": "wetterdienst.provider.ipma.observation.IpmaObservationRequest",
     "knmi/observation": "wetterdienst.provider.knmi.observation.KnmiObservationRequest",
@@ -224,8 +213,7 @@
     "nrcs/snotel": "wetterdienst.provider.nrcs.snotel.NrcsSnotelRequest",
     "nws/observation": "wetterdienst.provider.nws.observation.NwsObservationRequest",
     "rmi/observation": "wetterdienst.provider.rmi.observation.RmiObservationRequest",
-    "smhi/observation": "wetterdienst.provider.smhi.observation.SmhiObservationRequest",
-    "wsv/pegel": "wetterdienst.provider.wsv.pegel.WsvPegelRequest"
+    "smhi/observation": "wetterdienst.provider.smhi.observation.SmhiObservationRequest"
   },
   "point_lookups": {
     "dwd/kostra": "(*, latitude, longitude, duration=None, return_period=None, version='2020', settings=None)"

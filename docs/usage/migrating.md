@@ -39,7 +39,6 @@ The default units of several quantities changed in 0.183.0. The factors are for 
 | humidity, cloud cover, probabilities and other shares | 0 to 1 | percent | multiply by 100 |
 | sunshine, precipitation and leaf wetness duration | seconds | hours | divide by 3,600 |
 | radiation sums | J/cm² | MJ/m² | divide by 100 |
-| water level (`stage`), wave height, clearance | cm | m | divide by 100 |
 | road water film (`dwd/road`) | cm | mm | multiply by 10 |
 
 `unit_targets` can bring most old units back, for example `{"fraction": "decimal"}`. Bounds in `value_limits` are in
@@ -48,8 +47,6 @@ the new units.
 The table's factor does not fit every dataset. Among the exceptions are:
 
 - `metno/frost` daily and monthly `sunshine_duration` stored before 0.162.0 is in hours already: leave it.
-- `ea/hydrology` river levels stored before 0.153.0, as `groundwater_level*`, are in metres already: only rename them
-  to `stage*`.
 
 Some were wrong before. For values stored with a release before 0.150.0:
 
@@ -200,7 +197,6 @@ Some are **not** refused:
 
 - A name the source itself uses still works, and comes back under the new name. Examples: `wind_speed` of
   `metno/frost` hourly and `visibility` of `nws/observation`. Check code that looks for the old name in the answer.
-- `groundwater_level` of `ea/hydrology` `15_minutes` now gives borehole loggers, not river levels. Ask for `stage`.
 
 These renames are met most often:
 

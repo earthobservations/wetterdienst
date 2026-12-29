@@ -157,7 +157,6 @@ NO_HINT = [
     # a parameter that declares no aggregation is no maximum, no minimum and no sum
     ("rmi", "observation", "daily/data/wind_speed_max", "daily/data/wind_speed"),
     ("rmi", "observation", "daily/data/pressure_min", "daily/data/pressure_air_site"),
-    ("imgw", "hydrology", "daily/hydrology/discharge_sum", "daily/hydrology/discharge"),
 ]
 
 
@@ -181,7 +180,7 @@ KEPT_HINT = [
     ("metno", "frost", "daily/data/mean(surface_air_pressur", "'daily/data/pressure_air_site_mean'"),
     # `precipitation_amount` states no statistic, its Frost code `sum(precipitation_amount P1D)` does
     ("metno", "frost", "daily/data/sum(precipitation_amoun", "'daily/data/precipitation_amount'"),
-    ("ea", "hydrology", "daily/data/discharg_max", "'daily/data/discharge_max'"),
+    ("smhi", "observation", "daily/data/temperatur_air_max_2m", "'daily/data/temperature_air_max_2m'"),
     ("dwd", "observation", "daily/climate_summary/temperature_air_max", "'temperature_air_max_2m'"),
     ("dwd", "observation", "daily/climate_summary/temperature_air_mean", "'temperature_air_mean_2m'"),
     ("rmi", "observation", "daily/data/temperature_air_max", "'daily/data/temperature_air_max_2m'"),
@@ -198,8 +197,6 @@ KEPT_HINT = [
     # a stated mean is carried by a parameter that declares no aggregation: main's hint stays
     ("rmi", "observation", "daily/data/wind_speed_mean", "'daily/data/wind_speed'"),
     ("rmi", "observation", "daily/data/pressure_mean", "'daily/data/pressure_air_site'"),
-    ("imgw", "hydrology", "daily/hydrology/discharge_mean", "'daily/hydrology/discharge'"),
-    ("imgw", "hydrology", "daily/hydrology/stage_mean", "'daily/hydrology/stage'"),
     ("ipma", "observation", "hourly/data/wind_speed_mean", "'hourly/data/wind_speed'"),
     ("geosphere", "observation", "hourly/data/temperature_air_mean", "'hourly/data/temperature_air_2m'"),
 ]

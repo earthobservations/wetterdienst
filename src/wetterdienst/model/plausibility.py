@@ -231,7 +231,6 @@ COVERAGE: dict[str, dict[str, tuple[str, ...]]] = {
         "fmi/observation": ("*",),
         "geosphere/observation": ("*",),
         "hungaromet/observation": ("*",),
-        "imgw/hydrology": ("*",),
         "imgw/meteorology": ("*",),
         "ipma/observation": ("*",),
         "knmi/observation": ("*",),
@@ -246,7 +245,6 @@ COVERAGE: dict[str, dict[str, tuple[str, ...]]] = {
         "nws/observation": ("*",),
         "rmi/observation": ("*",),
         "smhi/observation": ("*",),
-        "wsv/pegel": ("*",),
     },
     "elevation": {
         "aemet/observation": ("*",),
@@ -292,7 +290,6 @@ COVERAGE: dict[str, dict[str, tuple[str, ...]]] = {
         "nws/observation": ("*",),
         "rmi/observation": ("*",),
         "smhi/observation": ("*",),
-        "wsv/pegel": ("*",),
     },
     # every observation network that serves a parameter of the table of jumps (`model/rate_of_change.py`, GH-3681) at 10
     # minutes, an hour or a day
@@ -319,7 +316,6 @@ COVERAGE: dict[str, dict[str, tuple[str, ...]]] = {
         "nws/observation": ("*",),
         "rmi/observation": ("*",),
         "smhi/observation": ("*",),
-        "wsv/pegel": ("*",),
     },
     # every observation network that has two parameters of the table of relations (`model/relations.py`, GH-3681) in
     # one file, or a sunshine duration and a position of the station

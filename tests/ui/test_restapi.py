@@ -308,8 +308,6 @@ def test_providers_lists_every_provider_and_its_networks(client: TestClient) -> 
         "chmi",
         "dmi",
         "dwd",
-        "ea",
-        "eaufrance",
         "eccc",
         "fmi",
         "geosphere",
@@ -327,7 +325,6 @@ def test_providers_lists_every_provider_and_its_networks(client: TestClient) -> 
         "nws",
         "rmi",
         "smhi",
-        "wsv",
     }
     dwd = {network["network"]: network for network in data["dwd"]["networks"]}
     assert list(dwd) == [
@@ -394,9 +391,9 @@ def test_glossary_all(client: TestClient) -> None:
 
 def test_glossary_unit_type(client: TestClient) -> None:
     """Test that filtering by unit type returns only parameters of that quantity."""
-    response = client.get("/api/glossary", params={"unit_type": "turbidity"})
+    response = client.get("/api/glossary", params={"unit_type": "time"})
     assert response.status_code == 200
-    assert [entry["name"] for entry in response.json()["parameters"]] == ["turbidity"]
+    assert [entry["name"] for entry in response.json()["parameters"]] == ["true_local_time_offset"]
 
 
 def test_glossary_unknown_unit_type(client: TestClient) -> None:
@@ -2865,8 +2862,8 @@ def test_stations_schema_admits_null_core_columns_and_provider_columns(client: T
 
 
 @pytest.mark.remote
-def test_mcp_stations_tool_wsv_null_elevation() -> None:
-    """The stations MCP tool returns WSV stations, whose elevation is null (GH-2226).
+def test_mcp_stations_tool_null_elevation() -> None:
+    """The stations MCP tool returns DWD's pollen regions, whose elevation is null (GH-2226).
 
     FastMCP validates a tool result against the output schema derived from the endpoint's
     `response_model`; with `elevation` typed as a number it failed with "None is not of type 'number'".
@@ -2886,10 +2883,10 @@ def test_mcp_stations_tool_wsv_null_elevation() -> None:
             result = await client.call_tool(
                 "stations",
                 {
-                    "provider": "wsv",
-                    "network": "pegel",
-                    "parameters": "15_minutes/data/stage",
-                    "stations": "48900237",
+                    "provider": "dwd",
+                    "network": "pollen",
+                    "parameters": "daily/data",
+                    "stations": "124",
                     # the tool answers compact by default (GH-4513); the output schema is the JSON's
                     "format": "json",
                 },
@@ -2898,15 +2895,15 @@ def test_mcp_stations_tool_wsv_null_elevation() -> None:
 
     data = asyncio.run(_call())
     (station,) = data["result"]["stations"]
-    assert station["station_id"] == "48900237"
+    assert station["station_id"] == "124"
     assert station["elevation"] is None
 
 
 def test_ogc_feature_properties_schema_allows_provider_station_columns() -> None:
     """The GeoJSON feature properties schema admits the station columns a provider adds.
 
-    A feature carries the columns its provider declares beyond the core ones, such as WSV's
-    `gauge_zero`, so the served schema must not read as a closed list of the core columns.
+    A feature carries the columns its provider declares beyond the core ones, such as IMGW's
+    `short_code`, so the served schema must not read as a closed list of the core columns.
     """
     from wetterdienst.ui.restapi import app  # noqa: PLC0415
 

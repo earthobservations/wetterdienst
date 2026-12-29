@@ -49,9 +49,7 @@ the provider, which quotes the terms.
 | [AEMET](aemet/index.md#license) | cite AEMET, do not distort the data, give the date of the last update where the original has one; a `429` exists, no number is stated |
 | [DMI](dmi/index.md#license) | "fair use": filter, do not poll needlessly, cache; may throttle an address that strains the services |
 | [DWD](dwd/index.md#license) | credit "immediately next to the information"; a changed warning loses the source line; no guaranteed service level |
-| [EA](ea/index.md#license) | one request in flight at a time for bulk downloads; 2,000,000 rows a call at most; may limit concurrency per address |
 | [ECCC](eccc/index.md#license) | contact them at 86,400 requests a day or more; no local archive from GeoMet (use Datamart); a meaningful `User-Agent` |
-| [Eaufrance](eaufrance/index.md#license) | request a subset with the filters, prefer the bulk exports for whole datasets; no number |
 | [FMI](fmi/index.md#license) | 20,000 requests a day, 600 per 5 minutes (Download Service) |
 | [GeoSphere Austria](geosphere/index.md#license) | 5 requests a second, 240 an hour; at most 1,000,000 values a request |
 | [HungaroMet](hungaromet/index.md#license) | cite the source accurately and say where the data was changed; the data is raw, may be late or missing, and is used at your own risk; no limit on requests stated |
@@ -66,7 +64,7 @@ the provider, which quotes the terms.
 | [NWS](nws/index.md#license) | a `User-Agent` is required; an unpublished rate limit |
 | [RMI](rmi/index.md#license) | credit RMI "immediately next to the information", a central list of sources for processed data |
 | [SMHI](smhi/index.md#license) | documented APIs only, no needless or mass downloads, use time-limited caching, may block an address |
-| [Météo-France](meteofrance/index.md#license), [NOAA](noaa/index.md#license), [CHMI](chmi/index.md#license), [WSV](wsv/index.md#license) | nothing beyond the licence on the pages read |
+| [Météo-France](meteofrance/index.md#license), [NOAA](noaa/index.md#license), [CHMI](chmi/index.md#license) | nothing beyond the licence on the pages read |
 
 Whether a limit counts callers or addresses is mostly not said. LHMT counts "from one IP address". ECCC speaks of "you
 or your application", FMI of "user specific request limitations", GeoSphere of "A users requests", and NWS only says
@@ -90,7 +88,6 @@ cache.
     of a DWD forecast that no longer change;
   - no expiry for a period that no longer changes (the days before today of LHMT, the years before last of
     Météo-France's observations, the years before this one of its synop), five minutes for the current one;
-  - not kept at all: the values of WSV and the station lookups of EA (its readings are kept five minutes);
   - one week for the historical archives of HungaroMet, one hour for its `recent` ones and five minutes for its `now` ones;
   - catalogues (station lists, file indexes, metadata) are kept twelve hours, a few listings a minute or an hour.
 - **What goes.** An entry past its lifetime is read again, and removed from the disk by the first download of a
@@ -117,9 +114,8 @@ What the licences ask about changes differs. CC BY asks to "indicate if changes 
 what was done, and a CSV or a spreadsheet written without `with_metadata=True` does not carry it (see
 [licences and credit lines](licenses.md#what-wetterdienst-does-to-the-data)). Whether the note is enough for a licence is
 for you and the licence to say; our reading is that it says what the licence asks to be said, where the answer carries
-it. Etalab 2.0 (Météo-France, Eaufrance) asks for the source and the date of the last update of the information, and that
-the reuse does not mislead about them; the answers carry the date as `data_updated_at` where the provider states one
-(Eaufrance states none). IMGW (CC BY-NC-ND 4.0) and LHMT (CC BY-SA 4.0) are the two networks whose licence also
+it. Etalab 2.0 (Météo-France) asks for the source and the date of the last update of the information, and that
+the reuse does not mislead about them; the answers carry the date as `data_updated_at` where the provider states one. IMGW (CC BY-NC-ND 4.0) and LHMT (CC BY-SA 4.0) are the two networks whose licence also
 concerns derivatives, which each provider's page says what we know of.
 
 ## The hosted instance
@@ -134,7 +130,7 @@ without an account. What that means for the data:
   block and in `X-Wetterdienst-*` headers (the web app does not show them yet, see
   [#3799](https://github.com/earthobservations/wetterdienst/issues/3799)).
 - **It caches for everyone.** One cache serves all callers, so where a network keeps its values (above), a file is
-  downloaded once per lifetime however many ask; WSV's values and EA's station lookups are downloaded for each question.
+  downloaded once per lifetime however many ask.
   The server sends no `Cache-Control` for values and stations; see [Caching](../../usage/restapi/caching.md).
 - **It limits what costs something.** The web app counts requests per client (300 in 300 seconds by default, see
   [Rate limit](../../web-app/run-your-own.md#rate-limit)); there is no limit that follows a provider's own limit.
@@ -182,7 +178,6 @@ with the terms of its provider.
 | `tests/provider/dmi/observation/` | four JSON files of DMI readings and parameter lists (hourly, daily, monthly and annual values), 85 kB | DMI, CC BY 4.0, "© DMI (Danish Meteorological Institute)" |
 | `tests/provider/knmi/observation/files/` | five real answers of KNMI's EDR API (De Bilt and Schiphol, a day to a year of each resolution) cut to the variables the provider maps, and the rows the Open Data files route made of them before GH-3928, 10 CSV files, 247 kB | KNMI, CC BY 4.0, "© KNMI" |
 | `tests/provider/hungaromet/observation/files/` | eleven CSV files of the archives of four stations (13711 and 36100 in 2026, 13704 in 2002 to 2025, the rain gauge 13600 in 2008 to 2025): the header and a few rows of each, byte for byte, with the rows of the station lists in `tests/provider/hungaromet/observation/fixtures.py`, 20 kB | HungaroMet, terms of the Meteorological Data Repository, "Database: Meteorological Data Repository, HungaroMet Nonprofit Zrt."; the files are unchanged |
-| `tests/provider/eaufrance/hubeau/` | the 691 timestamps of one station's stage (H502301401, 2026-10-18 to 2026-11-17), as Hub'Eau's real time observations gave them, 16 kB | Eaufrance, Etalab Open Licence 2.0, credit "Eaufrance" |
 | `tests/provider/noaa/ghcn/` | two CSV files of GHCN-Daily elements (rows of the per-station files), 0.9 kB | NOAA NCEI, CC0 1.0 |
 | `tests/provider/station_catalogue_stubs.py`, `tests/provider/value_stubs.py`, `tests/provider/dwd/road/stub_workbook.py` and the inline text of the tests of each provider | rows of the real station lists and of real values, a few per network, in the provider's own format; some rows are edited (below) | the licence and credit line of that provider on [licences and credit lines](licenses.md) |
 | IMGW rows of the same files and of `tests/provider/imgw/` | a few dozen rows of station lists and daily values, some of them edited | IMGW, CC BY-NC-ND 4.0; credit: „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy” and „Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone” |

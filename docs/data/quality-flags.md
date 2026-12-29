@@ -4,8 +4,7 @@ Every reading has one string column, `quality_flags` (in the wide shape `<parame
 holding the flags its source publishes for it. It is null where the source gives none, which is the
 case for every provider not listed below. Interpolated and summarized results have no such column, as
 they are made of several stations' readings. The sources call the field by many names (DWD `QN`,
-MIDAS `MESQL`, ECCC `Flag`, SMHI `Kvalitet`, GHCN `QFLAG`, NWS `qualityControl`, Frost `qualityCode`, Hubeau
-`code_qualification_obs`, Météo-France `Q<parameter>`) and the meaning of a code differs from provider to
+MIDAS `MESQL`, ECCC `Flag`, SMHI `Kvalitet`, GHCN `QFLAG`, NWS `qualityControl`, Frost `qualityCode`, Météo-France `Q<parameter>`) and the meaning of a code differs from provider to
 provider, so a code from one says nothing about one from another; none is a scale of better and worse
 unless the table says so.
 
@@ -33,7 +32,7 @@ unless the table says so.
   minute is one of a day), so a value that is only odd stays. `raw:` without `rejected:` before it is the source's own
   code (`-999`, `---`), which no check judged.
 - A code of a source's own flag that the documentation words as erroneous, suspect or doubtful (`QFLAG` `X`, Frost `7`,
-  an Environment Agency `Suspect`, DMI `validity:false`, ...) is judged by the check `source`, which is `soft` by default:
+  a Météo-France `2`, DMI `validity:false`, ...) is judged by the check `source`, which is `soft` by default:
   the value is kept and the token is `suspect:source` after the source's own flags (`X,measurement:T,source:0,suspect:source`),
   and where it is `hard` the value is null and the token `rejected:source,raw:<text>`, but for the milder level of a source that has
   two (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`), which stays `suspect:source`. The codes of each provider, with the
@@ -57,13 +56,11 @@ The first table lists the plain codes and the further kinds; the `raw:` tokens a
 | RMI | the validation of the value in `qc_flags`: `1` validated, `0` not validated |
 | IMGW meteorology | the status column beside the value: `8` no measurement (value null), `9` the phenomenon did not occur (value 0), `Z` a collective total (`o_d` only); `11` is this library's own, for a day absent from a month that is present (`daily/precipitation`, value 0). Blank status is null |
 | HungaroMet | null (apart from the `raw:` tokens): the `Q_<parameter>` column beside each value is "fejlesztésre fenntartva" (reserved for development) and empty in every file |
-| IMGW hydrology, WSV, FMI, KNMI, IPMA, LHMT, MeteoSwiss, AEMET, Météo-France synop | null (apart from the `suspect:`/`rejected:` and `raw:` tokens) |
+| FMI, KNMI, IPMA, LHMT, MeteoSwiss, AEMET, Météo-France synop | null (apart from the `suspect:`/`rejected:` and `raw:` tokens) |
 | Geosphere | the `<parameter>_flag` of the klima-v2 datasets (10 minutes, hourly, daily, monthly), code list q21 in the [datasets' metadata](https://dataset.api.hub.geosphere.at/v1/station/historical/klima-v2-1d/metadata), written as a whole number (the source writes `20.0` in a column that has gaps): `0` ungeprüfte Daten, `10` automatisch geprüft, `11` automatisch geprüft (verändert), `12` automatisch geprüft (original), `20` manuell geprüft (unbekannt), `21` manuell geprüft (verändert), `22` manuell geprüft (original); null where the source's flag is empty ("undefiniert"), so a value without one has no such token. The flag of the reduced air pressure (`pred`) of the hourly dataset is not documented with a code list: its value is written as the source gives it. Not a scale |
 | DMI | `qcStatus`: `manual` quality controlled by DMI's climatologists, `none` not controlled; then `validity:true` or `validity:false`, whether the climatologists consider the value valid ("Invalid data is generally not correct"; mostly Greenland); then `n:<count>`, the number of readings the value was computed from (`noValuesInCalculation`; a daily value of fewer than 4, a monthly of fewer than 14 and a yearly of fewer than 183 is `suspect:source`, unless the period had not ended); then `completeness:Incomplete` for a monthly or annual value of the month or year still running (the readings so far; DMI marks none); a daily value of a day that has not ended is not returned |
-| Hubeau (Eaufrance) | `code_qualification_obs`: `0` neutre, `4` faible, `8` forte, `12` douteuse, `16` non qualifiée, `20` bonne, `30` estimée (the seven values of the [Hub'Eau API documentation](https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs)) |
 | MET Norway Frost | `qualityCode`: `0` controlled and found O.K., `1` controlled and corrected or interpolated, `2` slightly uncertain, not controlled, `4` slightly uncertain, not corrected, `5` very uncertain, not corrected, `6` very uncertain, model data, `7` erroneous, not corrected; then `completeness:Incomplete` on a monthly value whose window had not closed when it was served (the month so far, partial: the calendar month closes at its end, the `PT6H` sum at 06 UTC and the `PT18H` extremes at 18 UTC of its last day, [details](provider/metno/frost/index.md#windows-that-have-not-closed)). Frost marks no such value, so this library does; a closed window has no token, and a daily value of an open window is not returned |
 | ECCC | the `*_FLAG` letter of the value: `M` missing, `E` estimated, `T` trace, ... (null for monthly) |
-| EA hydrology | the reading's `quality`: `Good`, `Estimated`, `Suspect`, `Unchecked`, `Missing`; then `completeness:Complete` or `completeness:Incomplete`, whether the value is based on complete data (`Good,completeness:Complete`). Only daily readings carry it, and not all of them; a reading without one has the quality alone |
 | Météo-France observation | the `Q<parameter>` code: `9` filtered, `0` protected, `1` validated, `2` doubtful |
 | NOAA GHCN daily | `QFLAG,measurement:MFLAG,source:SFLAG` of the value's attributes: the check it failed (`X` bounds, `G` gap, ...), how the value was made (`T` trace, ...) and where it came from (`0` U.S. Cooperative Summary of the Day, ...), as in the GHCN-Daily `readme.txt` |
 | NOAA GHCN hourly (GHCNh) | `QUALITY,measurement:MEASUREMENT,source:SOURCE`: the `<element>_Quality_Code` of the value as the file writes it, case included (`q` and `Q` differ), kept for a suspect or erroneous value too, then its `<element>_Measurement_Code` (how the value was made, by element and by source as Table 2 of the documentation lists it: `N` a normal and `C` a calm wind, `D` a derived relative humidity or wet bulb, `0` to `8` the tendency of the 3-hour pressure change, `T` or `2` a trace of precipitation, `1` and `2` of a snow depth, ...) and its `<element>_Source_Code` (the data source, `335`, `223`, ... as `ghcnh-source-list.pdf` lists it); a code the file leaves blank, or writes `Null` (sources 245 and 367), is left out, so `4,source:335` has no measurement code. The meaning of the quality code (and of the measurement code) depends on the element's source, as Table 3 of the [GHCNh documentation](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf) lists it. Sources 313, 314, 315, 322, 335, 343, 344, 346: `0` passed gross limits, `1` passed all checks, `2` suspect, `3` erroneous, `4` to `7` the same four from an NCEI data source, `9` passed gross limits if the element is present; sources 220, 221, 222, 223, 347, 348: `0` not checked, `1` good, `2` suspect, `3` erroneous, `4` calculated, `5` removed. Sources 345 and 382 have codes of their own, and some sources have codes Table 3 does not list (`0` and `1` of source 401). A letter is mostly a check of the integration run on temperature, dew point, station and sea level pressure, wind direction and wind speed (`c` climatological outlier, `s` spike, `f` frequent value, `o` odd cluster, ...); on a derived humidity or wet bulb `f` is a suspect input and `o` a relative humidity out of range; `A`, `P`, `U` and the `q` of source 382 are legacy letters |
@@ -131,19 +128,18 @@ descriptions by `tests/model/test_dwd_qn_levels.py`.
 
 Where the source documents a closed set of codes the legend lists them, in the source's words: DWD (the levels
 above, with the description they are from; the DUETT levels of `dwd/derived`; the phenology levels, from the annual
-reporters' description), Hub'Eau (`code_qualification_obs`) and MET Norway Frost (`qualityCode`), each with its
-document, and CHMI, DMI, the Environment Agency, IMGW, Météo-France, RMI, the NWS (MADIS) and SMHI. For GHCN, ECCC
+reporters' description), and MET Norway Frost (`qualityCode`), each with its
+document, and CHMI, DMI, IMGW, Météo-France, RMI, the NWS (MADIS) and SMHI. For GHCN, ECCC
 and the Met Office the legend says whose codes they are (for MIDAS it names the document and says the five-digit flag
 is no scale) and lists no closed set, since the meaning depends on the element or the source, or is the five digits
 of a compound code.
 
 These networks have no quality flag of the source in this library, so the first token of their `quality_flags` is never
 one of its codes, and `metadata.quality.source_flag_note` says so, as a fact about the library: `dwd/mosmix`, `dwd/dmo`,
-`dwd/poi`, `dwd/pollen`, `dwd/swsmos`, `dwd/uvi`, AEMET, FMI, HungaroMet, IMGW hydrology, IPMA, KNMI, LHMT,
-MeteoSwiss, Météo-France synop and WSV. Whether the source publishes a flag is checked separately. Read on 2026-11-26 and found
-without one: FMI's WFS `timevaluepair` (time and value only), IMGW's daily hydrology files (stage, discharge and
-temperature, with `9999`/`NULL` for no data), IPMA's observation JSON, LHMT's observation JSON, Météo-France's `synop`
-CSV, WSV's PEGELONLINE measurements and HungaroMet's data files (a `Q_<parameter>` column beside each value, empty in every file read); MeteoSwiss OGD has none. AEMET and
+`dwd/poi`, `dwd/pollen`, `dwd/swsmos`, `dwd/uvi`, AEMET, FMI, HungaroMet, IPMA, KNMI, LHMT,
+MeteoSwiss and Météo-France synop. Whether the source publishes a flag is checked separately. Read on 2026-11-26 and found
+without one: FMI's WFS `timevaluepair` (time and value only), IPMA's observation JSON, LHMT's observation JSON, Météo-France's `synop`
+CSV and HungaroMet's data files (a `Q_<parameter>` column beside each value, empty in every file read); MeteoSwiss OGD has none. AEMET and
 KNMI need a key and were not read again, and the DWD forecast, report and warning-like products (`mosmix`, `dmo`, `poi`,
 `pollen`, `swsmos`, `uvi`) were not read again either; for them the note says only what the library carries. A source
 that publishes a flag the library does not read yet would be named in `SOURCE_FLAG_NOTES` of
@@ -164,9 +160,8 @@ A reading counts where its `quality_flags` hold one of:
 | Why | The token or code | Where it comes from |
 | --- | --- | --- |
 | `suspect` | `suspect:<check>` | the core's own verdict, in the mode `soft` (the default of `source`, `stuck`, `step` and `relations`). `suspect:source` is every code a provider words as suspect, doubtful, poor or erroneous (the [plausibility page](plausibility.md#the-sources-own-verdict-source) cites each), so those are not listed again here. A `rejected:<check>` is a null value and no extreme |
-| `incomplete` | `completeness:Incomplete`, any network | the Environment Agency's own flag (the [Hydrology API](https://environment.data.gov.uk/hydrology/doc/reference): "completeness: Whether the value is based on complete data or not. Complete, Incomplete"); the month or year that had not ended, which the library marks for Frost and DMI |
+| `incomplete` | `completeness:Incomplete`, any network | the month or year that had not ended, which the library marks for Frost and DMI |
 | `incomplete` | ECCC `I`, monthly data | the archive's flag for a month with missing days (Notes 25 and 26 of ECCC's [Technical Documentation](https://climate.weather.gc.ca/doc/Technical_Documentation.pdf)), which the library derives from the collection's counts of valid days |
-| `estimated` | Environment Agency `Estimated` | "quality: The quality of this reading: Good, Estimated, Suspect, Unchecked, Missing" |
 | `estimated` | CHMI `3`, in the 10 minute, hourly and daily files | `meta4.csv`: "3,Estimated/Odhadnutá hodnota" |
 | `estimated` | Hub'Eau `30` | `code_qualification_obs`: "(Neutre, Faible, Forte, Douteuse, Non qualifiée, Bonne, Estimée)", the seventh value |
 
@@ -203,7 +198,6 @@ contradicts, a model value below its floor); the others are the codes of the sou
 | ECCC | `0` in the daily `wind_gust_max`, a gust below the 31 km/h the stations report from, and in `wind_direction_gust_max` beside it (null); `0` in the hourly wind direction beside a speed of 0, a calm (null) |
 | Geosphere | `0` in the wind direction `dd`, a calm, all of them beside a speed of 0 (null); `-1` in the daily `precipitation_amount`, `snow_depth`, `snow_depth_manual` and `snow_depth_new`, none (0.0); the token is the text the response wrote, `raw:-1` or `raw:-1.0`, `raw:0` or `raw:0.0` (station 5904 writes `-1` in its 1991 rain and `-1.0` in 2024); `-1` of rain or new snow outside the daily layer is outside the range (null, `rejected:range,raw:-1`); a trace is written 0 and has no token |
 | HungaroMet | `-999` in every column (null); `-1`, `-2` and `-3` in the `snow_depth` of `daily/rain`, no depth (null); `0` in a wind direction beside a speed of 0, a calm (null) |
-| IMGW hydrology | `9999` in the stage, `99999.999` in the discharge, `99.9` and `9999` in the water temperature (null) |
 | IPMA | `-99.0` (null); `0` in the wind direction, the code "no direction", whatever the speed, or a code the eight points do not have (null) |
 | KNMI | `NaN`, the fill value (null); `-1` in `precipitation_amount` and `sunshine_duration`, a trace (0.0); `0` and `990` in the hourly wind direction, calm and variable (null); `9` in the hourly `cloud_cover_total` and the daily, monthly and annual `cloud_cover_total_mean`, the sky is invisible (null); `0` in the monthly and annual `wind_direction_mean`, calm or variable (null); the `-1` trace is read in the hourly and daily files only |
 | Met Office observation | `NA`, and any text that is no number (null); a day with an `NA` beside readings has the value of the readings; `0` in the hourly wind directions beside a speed of 0, a calm (null); `9` in the hourly `cloud_cover_total`, the sky is obscured (null) |

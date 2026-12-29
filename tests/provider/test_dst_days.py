@@ -11,12 +11,10 @@ Everything is served from the test, nothing leaves the machine.
 """
 
 import datetime as dt
-import json
 from io import BytesIO
 from zoneinfo import ZoneInfo
 
 import polars as pl
-import pytest
 
 from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import Resolution
@@ -24,83 +22,10 @@ from wetterdienst.provider.dmi.observation.api import DmiObservationValues
 from wetterdienst.provider.dwd.alerts.parser import _parse_datetime
 from wetterdienst.provider.dwd.observation.metadata import DwdObservationMetadata
 from wetterdienst.provider.dwd.observation.parser import parse_climate_observations_data
-from wetterdienst.provider.wsv.pegel import api as wsv_api
-from wetterdienst.provider.wsv.pegel.api import WsvPegelRequest
 from wetterdienst.util.network import File
 
 UTC = ZoneInfo("UTC")
 BERLIN = ZoneInfo("Europe/Berlin")
-
-
-def _wsv_day(day: dt.date) -> list[dict]:
-    """Return the 15-minute readings of a German civil day the way Pegelonline writes them, local with an offset."""
-    start = dt.datetime.combine(day, dt.time(), tzinfo=BERLIN)
-    end = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tzinfo=BERLIN)
-    # stepped in UTC and written in local time, so the day has the 92 or 100 readings it really has
-    instants = pl.datetime_range(
-        start.astimezone(UTC), end.astimezone(UTC), interval="15m", closed="left", time_zone="UTC", eager=True
-    )
-    return [
-        {"timestamp": instant.astimezone(BERLIN).isoformat(timespec="seconds"), "value": float(index)}
-        for index, instant in enumerate(instants)
-    ]
-
-
-@pytest.mark.parametrize(
-    ("day", "readings"),
-    [
-        (dt.date(2026, 3, 29), 92),  # 02:00 to 03:00 does not exist
-        (dt.date(2026, 10, 25), 100),  # 02:00 to 03:00 happens twice
-        (dt.date(2026, 7, 1), 96),
-    ],
-)
-def test_wsv_readings_of_a_clock_change_day_are_distinct_utc_instants(
-    monkeypatch: pytest.MonkeyPatch, day: dt.date, readings: int
-) -> None:
-    """Test that Pegelonline's local stamps with an offset come out as the 15-minute grid in UTC.
-
-    The stamps are legal time (CET/CEST) and each carries its UTC offset, which is what keeps the
-    repeated hour of autumn apart: the two 02:30 differ by their offset. Read as local time without
-    the offset they would collapse into one instant, and the library would drop one reading of each.
-    """
-    station = {
-        "number": "dst",
-        "shortname": "dst",
-        "km": 1.0,
-        "latitude": 50.0,
-        "longitude": 10.0,
-        "water": {"shortname": "TEST"},
-        "timeseries": [{"shortname": "W", "equidistance": 15, "unit": "cm", "characteristicValues": []}],
-    }
-    listing = json.dumps([station]).encode()
-    measurements = json.dumps(_wsv_day(day)).encode()
-
-    def _download(**kwargs: object) -> File:
-        url = str(kwargs["url"])
-        content = measurements if "/measurements.json" in url else listing
-        return File(url=url, content=BytesIO(content), status=200)
-
-    monkeypatch.setattr(wsv_api, "download_file", _download)
-    # the service holds the last 31 days, and a window that ended before them is not read (GH-4844)
-    monkeypatch.setattr(wsv_api, "_utc_now", lambda: dt.datetime.combine(day, dt.time(12), tzinfo=UTC))
-    midnight = dt.datetime.combine(day, dt.time(), tzinfo=BERLIN)
-    df = (
-        WsvPegelRequest(
-            parameters=[("15_minutes", "data", "stage")],
-            start=midnight.astimezone(UTC),
-            end=(midnight + dt.timedelta(days=1)).astimezone(UTC) - dt.timedelta(minutes=15),
-        )
-        .all()
-        .values()
-        .all()
-        .df
-    )
-    stamps = df.get_column("timestamp")
-    assert df.height == readings
-    assert stamps.n_unique() == readings
-    # one grid with no hole and no repeat, whatever the clock on the wall did
-    assert stamps.sort().diff().drop_nulls().unique().to_list() == [dt.timedelta(minutes=15)]
-    assert stamps.min() == midnight.astimezone(UTC)
 
 
 def test_dmi_stamps_of_the_clock_change_days_name_the_instants_they_say() -> None:

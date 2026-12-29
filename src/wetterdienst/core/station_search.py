@@ -64,6 +64,7 @@ from wetterdienst.exceptions import (
     RequestError,
     UpstreamError,
 )
+from wetterdienst.metadata.renamed import removed_network
 from wetterdienst.model.station_ids import (
     search_icao_id,
     search_wigos_id,
@@ -244,7 +245,9 @@ def _unlisted_message(
 ) -> str:
     """Say why `provider` and `network` select no network of the search, and which networks it can be narrowed to."""
     registry = Wetterdienst.registry
-    if provider is not None and provider not in registry:
+    if provider is not None and (removed := removed_network(provider, network, has_networks=provider in registry)):
+        what = removed
+    elif provider is not None and provider not in registry:
         what = f"No API available for provider '{provider}'."
     elif provider is not None and network is not None and network not in registry[provider]:
         what = f"No API available for provider '{provider}' and network '{network}'."

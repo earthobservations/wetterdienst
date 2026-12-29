@@ -9,7 +9,7 @@ Pick a provider and network, a resolution, dataset and parameters, then stations
 
 Where the backend does not answer the coverage of the network picked (it is busy or unreachable), the selection says "The data of this network could not be loaded." with a **Retry** that asks for it again and, once it is in, restores the resolution, dataset and parameters of the link or of the choice made; a network that has no such data (an answer of "not found") stays silent as before. A station list that no answer came to says "The stations could not be loaded.", under the picker and in the open search, with a **Retry**.
 
-A select with a single option (the network and dataset of `wsv`) has it chosen. Where a range of dates is required and no station says where its record begins (`wsv`, or a point), it starts with the last days, and a note says that the page filled them in: 3 for minute data (fewer with many stations or parameters), 30 for hourly and daily, a year for monthly, ten for annual. For stations whose records have all ended they are the last days of the record; a forecast starts today and runs ten days ahead. A required date that is missing is said when **Show** is pressed.
+A select with a single option (the network and dataset of `nws`) has it chosen. Where a range of dates is required and no station says where its record begins (`nws`, or a point), it starts with the last days, and a note says that the page filled them in: 3 for minute data (fewer with many stations or parameters), 30 for hourly and daily, a year for monthly, ten for annual. For stations whose records have all ended they are the last days of the record; a forecast starts today and runs ten days ahead. A required date that is missing is said when **Show** is pressed.
 
 ## The result
 

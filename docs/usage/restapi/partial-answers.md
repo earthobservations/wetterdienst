@@ -25,8 +25,6 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 | [`no-station-read`](../warnings.md#no-station-read) | the walk read no station |
 | [`station-skipped`](../warnings.md#station-skipped) | `min_coverage` dropped a station |
 | [`positions-unavailable`](../warnings.md#positions-unavailable) | a search by place where stations have no position |
-| [`position-unplaced`](../warnings.md#position-unplaced) | a station with an impossible position |
-| [`step-without-resolution`](../warnings.md#step-without-resolution) | a station reports at a step no resolution has |
 | [`parameter-without-rows`](../warnings.md#parameter-without-rows) | no values of a parameter asked for |
 | [`parameter-ended`](../warnings.md#parameter-ended) | the source stopped publishing it |
 | [`period-not-published`](../warnings.md#period-not-published) | a period is not published |
@@ -108,9 +106,9 @@ skipped directory is told on its own.
 <summary>Which providers tell a file they let go</summary>
 
 This is done for `aemet/observation`, `dwd/derived`, `dwd/observation`, `dwd/poi`, `dwd/pollen`, `dwd/road`,
-`dwd/swsmos`, `dwd/uvi`, `fmi/observation`, `hungaromet/observation`, `imgw/hydrology`, `imgw/meteorology`,
-`knmi/observation`, `meteofrance/observation`, `meteofrance/synop`, `metno/frost`, `noaa/ghcn`, `smhi/observation` and
-`wsv/pegel`; for any other provider a file it lets go without telling is not known.
+`dwd/swsmos`, `dwd/uvi`, `fmi/observation`, `hungaromet/observation`, `imgw/meteorology`,
+`knmi/observation`, `meteofrance/observation`, `meteofrance/synop`, `metno/frost`, `noaa/ghcn` and
+`smhi/observation`; for any other provider a file it lets go without telling is not known.
 
 So another warning may name a station whose file was let go.
 
@@ -118,7 +116,7 @@ A download that failed and was made again with success is no file let go. The pr
 level `WARNING`.
 
 What the source answers is no file let go either: a 404 for a station that does not report the parameter, Frost's 404
-and 412 for no data, an AEMET `estado` of 404, Pegelonline's 404 "Timeseries does not exist.", or a month file of
+and 412 for no data, an AEMET `estado` of 404, or a month file of
 `dwd/derived` that the index never listed.
 
 </details>

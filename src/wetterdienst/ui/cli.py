@@ -264,7 +264,7 @@ provider_opt = click.option(
     required=True,
     help=(
         "Data provider/organisation. List the provider/network combinations with: "
-        "wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws, geosphere"
+        "wetterdienst providers. Examples: dwd, eccc, noaa, nws, geosphere"
     ),
 )
 network_opt = click.option(
@@ -272,7 +272,7 @@ network_opt = click.option(
     type=click.STRING,
     shell_complete=_complete_network,
     required=True,
-    help="Data network of the provider. Examples: observation, mosmix, radar, ghcn, pegel, hydrology",
+    help="Data network of the provider. Examples: observation, mosmix, radar, ghcn, synop",
 )
 parameters_opt = click.option(
     "--parameters",
@@ -1224,7 +1224,7 @@ def _resolve_timestamp(timestamp: str | None, start: str | None, end: str | None
 # generated from the options themselves, and its examples in its epilog. The page this replaces
 # restated every option by hand, and named several that no longer existed (GH-2021)
 wetterdienst_help = """\
-Weather, climate and hydrology data from national weather services, in one interface.
+Weather and climate data from national weather services, in one interface.
 
 A typical session finds a provider's network, then a station, then reads its data:
 

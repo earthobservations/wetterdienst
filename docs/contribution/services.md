@@ -225,7 +225,7 @@ The provider hands over the stations of its catalogue and the core shapes them (
   logs one debug line per column with the count; a timestamp that is a string or an integer, or a missing `station_id`,
   is a `ProviderContractError`.
 - A column the request does not list in `_base_columns` is dropped, with a debug line naming it. A provider's own
-  columns (WSV's river kilometre) are kept only if the request lists them there, and a reader may not build one that
+  columns (IMGW's `short_code`) are kept only if the request lists them there, and a reader may not build one that
   `_base_columns` leaves out: the `station_column_findings` fixture of `tests/provider/conftest.py` fails the provider
   tests for it (a column the reader keeps on purpose and drops itself is named in `INTERMEDIATE_STATION_COLUMNS`).
   A column of a provider also gets its row in the table of
@@ -266,7 +266,7 @@ the long form does and drops any other, and does so before the units are convert
 naive timestamp is read as UTC and a zoned one is converted to it, so a source that writes local time is converted by
 the provider, which knows the zone. A `value` that is no number (a text such as `n/a`) is not an error: it becomes
 null, and the core logs one debug line per frame with the count. (A provider that reads its numbers through a declared
-schema, such as `pl.read_json(schema=...)` with Float64 in ECCC, NWS, EA and Hubeau, raises at the read on a text,
+schema, such as `pl.read_json(schema=...)` with Float64 in ECCC and NWS, raises at the read on a text,
 before the core sees it.) What cannot be made to fit is an error, `ProviderContractError`: a frame without
 `parameter`, `timestamp` or `value`, a `timestamp` that is a string or an integer, a `value` that is a list. Parse the
 text of a time stamp in the provider.

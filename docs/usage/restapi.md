@@ -1,6 +1,6 @@
 # REST API
 
-One HTTP API for the weather, climate and hydrology data of many national providers. The [web app](../web-app/index.md)
+One HTTP API for the weather and climate data of many national providers. The [web app](../web-app/index.md)
 and the [MCP server](mcp.md) use it, and the [command line](cli.md) renders through the same functions.
 Start it with `wetterdienst restapi`, or use the hosted one at [wetterdienst.eobs.org](https://wetterdienst.eobs.org).
 

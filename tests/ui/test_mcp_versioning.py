@@ -181,7 +181,7 @@ def test_the_endpoint_is_stateless_at_either_path(app: FastAPI, path: str) -> No
             assert "stations" in listed.text
             called = client.post(path, json=call, headers=given)
             assert called.status_code == 200
-            assert "clearance_height" in called.text
+            assert "climate_correction_factor" in called.text
         # there is no session to end, or a stream of the server's messages to open
         assert client.delete(path, headers={**HEADERS, "mcp-session-id": "x"}).status_code == 405
         assert client.get(path, headers={"Accept": "text/event-stream"}).status_code == 405
@@ -389,7 +389,7 @@ def test_the_id_is_neither_stored_nor_checked(app: FastAPI, path: str) -> None:
             assert "stations" in listed.text
             called = client.post(path, json=_TOOL_CALL, headers=given)
             assert called.status_code == 200
-            assert "clearance_height" in called.text
+            assert "climate_correction_factor" in called.text
             assert "mcp-session-id" not in called.headers
         # a second initialize that carries the id is a new one, not the continuation of a session
         again = client.post(path, json=_INITIALIZE, headers={**HEADERS, "mcp-session-id": issued})

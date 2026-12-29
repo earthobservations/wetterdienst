@@ -170,27 +170,6 @@ INSTANT_BY_REFERENCE_TIME: tuple[InstantEvidence, ...] = (
         section="knmi",
         network="observation",
     ),
-    # the Environment Agency's reference table names the series "instantaneous"
-    _entry(
-        "EAHydrologyMetadata",
-        "15_minutes",
-        "flow-i-900",
-        "page",
-        "Flow 15min instantaneous m3/s",
-        section="ea",
-        network="hydrology",
-        note=True,
-    ),
-    _entry(
-        "EAHydrologyMetadata",
-        "15_minutes",
-        "level-i-900",
-        "page",
-        "Level 15min instantaneous m",
-        section="ea",
-        network="hydrology",
-        note=True,
-    ),
     _entry(
         "MeteoFranceObservationMetadata",
         "daily",

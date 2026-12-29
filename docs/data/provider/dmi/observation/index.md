@@ -329,7 +329,7 @@ and the maintainer decided it for DMI on 2026-11-15 (GH-4087):
   once the day has ended.
 - A **monthly** or **annual** value of a period that has not ended is **returned**, marked `completeness:Incomplete` in
   `quality_flags` after the count and before `raw` (`none,validity:true,n:319,completeness:Incomplete`), with the same
-  warning. The mark is the one `metno/frost` writes and the Environment Agency's readings use. DMI writes only
+  warning. The mark is the one `metno/frost` writes. DMI writes only
   `Incomplete`, never `Complete`, so a period that has ended has no token, which is no claim that it is final. To keep
   the ended periods only, drop the rows whose `quality_flags` contain `completeness:Incomplete`, or end the window
   before the current month or year.

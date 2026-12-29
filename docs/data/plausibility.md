@@ -75,7 +75,7 @@ written as short as it goes (`4021.0` as `4021`).
 | `consistency` | a reading that another parameter of the same file contradicts | hard | DWD road: a road surface more than 20 K above the air of the same minute with the sun more than 6 degrees below the horizon, the air counting only where it passed `range` and is not marked suspect by DWD's own flag. Météo-France: the humidity of an hour whose dew point lies below 0 °C at a station without frost (the same hygrometer), and a `tn12` that is the text of the `tx12` beside it (a copy, no minimum) |
 | `floor` | a model value a little below the floor of its quantity | hard | DWD DMO and MOSMIX (a forecast, soft in every other built-in check, but `floor` corrects and does not reject, so it keeps its mode): ICON writes -0.02 mm for the precipitation of an hour, down to -0.10, and the radiation of a night below 0; MOSMIX-SNOW writes the snow depth of a melting snow at -0.01 and -0.02 m, and at -0.07 m in the run of 2026-11-18. **hard sets the floor**, 0.0, and keeps the number; soft keeps the number as the value. Only round-off is clipped: down to a tolerance for each quantity (an amount of precipitation 0.2 mm, a radiation sum 0.01 MJ/m2, a depth of snow 10 cm, a duration 0.02 h), which `FLOORS` of `model/judge.py` gives with the largest round-off read; a value further below is the range's (`suspect:range` on a forecast) |
 | `limits` | a reading outside the bounds **you** set for its parameter ([below](#bounds-of-your-own-limits)) | hard | Judges nothing until you set a bound (`Options(value_limits=...)`, `WD_TS_VALUE_LIMITS`, `--value-limits`, `value_limits` of REST), and then only the parameters you name. The bounds are in the unit the values come back in, and are a check of their own beside `range`, whose bounds they neither narrow nor widen: a value outside both carries both verdicts, as far as both are in one mode ([the tokens](#the-tokens)) |
-| `source` | a value the source itself marks as erroneous or doubtful in its own quality flag and returns | **soft** | The codes the provider's documentation words as a failed check, erroneous, suspect, doubtful or poor, per provider ([below](#the-sources-own-verdict-source)): GHCN-Daily `QFLAG`, GHCNh `Suspect`/`Erroneous`, the letters of its source 382, source 345's `3` and `o`/`f` of a derived humidity, Frost `qualityCode` 7, CHMI `Suspect` and `Poor`, Environment Agency `Suspect`, Météo-France `Q` 2, DMI `validity:false`, NWS/MADIS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, Met Office MIDAS status `1`. Soft keeps the value and writes `suspect:source`; hard nulls it and writes `rejected:source,raw:<text>`, except the suspect level of a source that has two (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`), which stays `suspect:source` |
+| `source` | a value the source itself marks as erroneous or doubtful in its own quality flag and returns | **soft** | The codes the provider's documentation words as a failed check, erroneous, suspect, doubtful or poor, per provider ([below](#the-sources-own-verdict-source)): GHCN-Daily `QFLAG`, GHCNh `Suspect`/`Erroneous`, the letters of its source 382, source 345's `3` and `o`/`f` of a derived humidity, Frost `qualityCode` 7, CHMI `Suspect` and `Poor`, Météo-France `Q` 2, DMI `validity:false`, NWS/MADIS `X`, `Q` and `B`, DWD road `1`, Met Office MIDAS status `1`. Soft keeps the value and writes `suspect:source`; hard nulls it and writes `rejected:source,raw:<text>`, except the suspect level of a source that has two (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`), which stays `suspect:source` |
 
 `stuck` is soft by default because it judges a series and not a value: identical readings are a sign of a stuck sensor
 and no proof, and what is found depends on what was read, which differs by network (see the caveats). `step` is soft
@@ -482,7 +482,7 @@ file, the check stands aside. The numbers are from the whole histories of 10 DWD
 - **A relation across two files.** A check never triggers a download. DWD observation holds the hourly air temperature
   and moisture, wind and wind extremes in different datasets: the hourly gust of `wind_extreme` is not held to the mean
   of `wind`, nor the 10-minute extremes of `temperature_extreme` to the mean of `temperature_air`. A dataset that a
-  provider collects a parameter at a time (**SMHI, WSV, the Environment Agency, Hub'Eau, IMGW's hydrology**) has no
+  provider collects a parameter at a time (**SMHI**) has no
   second parameter in the frame, and nothing is judged there.
 - **A gust held to the highest rolling mean of ten minutes**, though the gust of an interval is above every mean in it.
   DWD's 10-minute `wind_extreme` has both (`FX_10` and `FMX_10`), and the order fails in **137,356 of 9.8 million**
@@ -643,8 +643,8 @@ the main ones are:
 | everything else with no record | at least 0 | definition |
 
 Quantities that are **derived** from others (wind chill, humidex, evaporation, the net radiation of DMO and the forecast
-errors `error_absolute_*`), codes and flags, and the **hydrology gauges** (stage, discharge, groundwater level, distance
-to the gauge and flow speed: a datum of their own, and a tidal river runs backwards) have no bound. The direction of the current is a bearing, held to 0 to 360 degrees like the direction of the wind.
+errors `error_absolute_*`), codes and flags, and the distance to a river
+gauge (a datum of its own) have no bound.
 
 **Shangdi.** The one documented exceedance is Shangdi (Inner Mongolia, 1975-07-03): 401 mm in 60 minutes, which is in
 the lists of the Bureau of Meteorology and the NWS but not in the WMO table, so the bound of an hour is 350 mm and the
@@ -804,7 +804,7 @@ they are given in. A name that is the old name of a renamed parameter is read as
 ## The source's own verdict (`source`)
 
 Many sources mark a value as wrong in a quality flag of their own and return it all the same: a GHCN-Daily value that
-failed a check, a Frost value of quality code 7, an Environment Agency reading that is `Suspect`. The check `source`
+failed a check, a Frost value of quality code 7. The check `source`
 reads that verdict from `quality_flags`, where the reader has put the source's flag as the source wrote it, and applies
 the mode you chose:
 
@@ -833,8 +833,8 @@ words as a degree of uncertainty (Frost's "slightly uncertain" and "very uncerta
 `Suspect` and `Poor`, MADIS `Questioned` and `Rejected/erroneous`), both are in the map, each as a *suspect level* or an *erroneous level* code in the table: `soft`
 flags both as `suspect:source`, and `hard` nulls only the erroneous level, the code the source words as erroneous,
 failed or poor (GHCNh `Erroneous`, CHMI `Poor`, MADIS `Rejected/erroneous`), while the suspect level (GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`) stays
-`suspect:source` and is never nulled. A source that has one level only (GHCN-Daily `QFLAG`, Frost 7, EA `Suspect`,
-Météo-France 2, DMI `validity:false`, Hub'Eau 12, DWD road 1, MIDAS status 1) has it as the erroneous level, so `hard` nulls it. The source's own word stays in
+`suspect:source` and is never nulled. A source that has one level only (GHCN-Daily `QFLAG`, Frost 7,
+Météo-France 2, DMI `validity:false`, DWD road 1, MIDAS status 1) has it as the erroneous level, so `hard` nulls it. The source's own word stays in
 `quality_flags` beside the token, so a code is told from the other by the flag (`3,suspect:source` against
 `2,suspect:source`). A source that has no such wording is not in the map; a network has the check only where its reader
 returns the flag.
@@ -856,11 +856,9 @@ holds a code the map does not list (a letter the documentation does not word as 
 | `noaa/ghcn` | `hourly/data` | the same sources, for `temperature_wet_2m` only | suspect level: `f` Suspect or Error flags for 1 or more of the input measurements | the same table of the [GHCNh documentation](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf) |
 | `metno/frost` | `10_minutes/data`, `hourly/data`, `6_hours/data`, `daily/data`, `monthly/data`, `annual/data` | the plain first token (`qualityCode`) | `7` Erroneous, value is not corrected | [Frost data clarifications, Quality code](https://frost.met.no/dataclarifications.html#quality-code): "Frost tries to give the user a single value to represent the general quality of the observation. This value is set in the field qualityCode." `7 Erroneous, value is not corrected` |
 | `chmi/observation` | `10_minutes/data`, `hourly/data`, `daily/data` | the plain first token (`QUALITY`) | suspect level: `1` Suspect/Podezřelá hodnota; erroneous level: `2` Poor/Hodnota s nízkou kvalitou, podezřelá, zatím nepoužívat | [meta4.csv](https://opendata.chmi.cz/meteorology/climate/historical_csv/metadata/meta4.csv): `1,Suspect/Podezřelá hodnota`, `2,Poor/Hodnota s nízkou kvalitou, podezřelá, zatím nepoužívat` |
-| `ea/hydrology` | `15_minutes/data`, `daily/data` | the plain first token (`quality`) | `Suspect` | [Hydrology API reference, Readings](https://environment.data.gov.uk/hydrology/doc/reference#readings-section): "quality: The quality of this reading: Good, Estimated, Suspect, Unchecked, Missing" |
 | `meteofrance/observation` | `6_minutes/data`, `hourly/core`, `hourly/others`, `daily/core`, `daily/others`, `monthly/data` | the plain first token (`Q<parameter>`) | `2` donnée douteuse en cours de vérification (la donnée a été mise en doute par contrôle automatique) | the "descriptif" of each of the four products ([quotidiennes](https://static.data.gouv.fr/resources/donnees-climatologiques-de-base-quotidiennes/20260603-085232/climatologie-donnees-quotidiennes-descriptif-20260603.pdf), [horaires](https://static.data.gouv.fr/resources/donnees-climatologiques-de-base-horaires/20260603-085646/climatologie-donnees-horaires-descriptif-20260603.pdf), [mensuelles](https://static.data.gouv.fr/resources/donnees-climatologiques-de-base-mensuelles/20260603-085345/climatologie-donnees-mensuelles-descriptif-20260603.pdf), [6 minutes](https://static.data.gouv.fr/resources/donnees-climatologiques-de-base-6-minutes/20260401-151040/climatologie-donnees-6-minutes-descriptif-20250604.pdf)): "un code qualité est associé à la mesure (noté Qparamètre). Il qualifie l’état de validation de la donnée : ... 2 : donnée douteuse en cours de vérification (la donnée a été mise en doute par contrôle automatique)" |
 | `dmi/observation` | `hourly/data`, `daily/data`, `monthly/data`, `annual/data` | the token `validity:` | `false`: "Whether or not the value is considered valid by the climatologists. Invalid data is generally not correct" | [DMI climate data API, `stationValue`](https://www.dmi.dk/friedata/dokumentation/apis/climate-data-api-1): `properties.validity`. Its `qcStatus` (`manual`, `none`) says whether the value was controlled and is no verdict |
 | `nws/observation` | `hourly/data` | the plain first token (`qualityControl` of the quantity, MADIS's QC data descriptor) | suspect level: `Q` Questioned, passed level 1, failed 2 or 3; erroneous level: `X` Rejected/erroneous, failed level 1; `B` Subjective bad | [NWS API reference, `QuantitativeValue.qualityControl`](https://api.weather.gov/openapi.json): "For values in observation records, the quality control flag from the MADIS system. The definitions of these flags can be found at https://madis.ncep.noaa.gov/madis_sfc_qc_notes.shtml"; [MADIS surface QC notes](https://madis.ncep.noaa.gov/madis_sfc_qc_notes.shtml), "QC Data Descriptor Values": "X - Rejected/erroneous, failed level 1 Q - Questioned, passed level 1, failed 2 or 3 where level 1 = validity level 2 = internal consistency, temporal consistency, statistical spatial consistency checks level 3 = spatial consistency check ... G - Subjective good B - Subjective bad" |
-| `eaufrance/hubeau` | `5_minutes/data`, `6_minutes/data`, `10_minutes/data`, `15_minutes/data`, `hourly/data` | the plain first token (`code_qualification_obs`) | `12` Douteuse | [Hub'Eau hydrométrie API](https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs), `code_qualification_obs`: "Qualification de la donnée d'observation hydrométrique. 7 valeurs possibles : 0, 4, 8, 12, 16, 20, 30 (Neutre, Faible, Forte, Douteuse, Non qualifiée, Bonne, Estimée)"; the Sandre nomenclature 515 it points to words `12` as "Valeur douteuse" |
 | `dwd/road` | `15_minutes/data` | the plain first token, the station's own verdict on the sensor of the reading (`qualityInformationAwsData`, BUFR 0 33 005, read as `1` or `0`), for the wind, `temperature_air`, `humidity_relative`, `visibility` and the precipitation (not `temperature_surface` and `temperature_dew_point`, which the table names no bit for) | `1` Wind data suspect, Air temperature data suspect, Humidity data suspect, Ground temperature data suspect, Visibility data suspect, Precipitation data suspect | [WMO flag table 0 33 005, "Quality information (AWS data)"](https://github.com/wmo-im/BUFR4/blob/master/BUFRCREX_CodeFlag_en_33.csv): "2 Pressure data suspect; 3 Wind data suspect; 4 Air temperature data suspect; 5 Wet-bulb temperature data suspect; 6 Humidity data suspect; 7 Ground temperature data suspect; ... 14 Visibility data suspect; ... 18 Precipitation data suspect" |
 | `metoffice/observation` | `daily/rain`, `daily/temperature`, `daily/weather`, `hourly/rain`, `hourly/weather`, `hourly/wind`, `hourly/radiation`, `hourly/soil_temperature` | the third digit from the right of the plain first token (`MESQL`, `_q`): the status, `qc_status`, as the file writes it without leading zeros (`2176` is `02176`) | `1` Observed and suspect (i.e. has failed the latest QC check), or there are strong grounds for suspecting the accuracy of the observation | [MIDAS QC flags](https://dap.ceda.ac.uk/badc/ukmo-midas/metadata/doc/QC_J_flags.html): "This _q attribute is a five digit number (of the form MESQL), where each digit describes one aspect of the quality of a meteorological element. ... qc_status (code_id 8023) indicates the status of the data value. 0 Observed and not suspect 1 Observed and suspect (i.e. has failed the latest QC check), or there are strong grounds for suspecting the accuracy of the observation" |
 
@@ -896,7 +894,7 @@ the providers, and a test of each provider's reader pins its codes on a row of t
 - **Frost 2, 4, 5 and 6**: "slightly uncertain" and "very uncertain" are a degree of confidence, and `6` is model data.
   Frost's own word for a verdict is `7`, "Erroneous": "very uncertain" (`5`) says how sure the control was, not that
   the value failed, where Météo-France's "douteuse" and CHMI's "Suspect" say the control doubted the value itself.
-- **CHMI 3 to 5, EA `Estimated`, `Unchecked` and `Missing`**: an estimate, a value nobody checked and a missing value.
+- **CHMI 3 to 5**: an estimate, a value nobody checked and a missing value.
 - **DMI `qcStatus`**: `manual` and `none` say whether a climatologist controlled the value.
 - **NWS/MADIS `Z`, `C`, `S`, `V`, `G` and `T`**: how far a value got through the checks ("Preliminary, no QC", "Coarse
   pass", "Screened", "Verified"), "Subjective good", and a temperature returned for a virtual temperature that could
@@ -1088,7 +1086,6 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `range` | `fmi/observation` | `*` |
 | `range` | `geosphere/observation` | `*` |
 | `range` | `hungaromet/observation` | `*` |
-| `range` | `imgw/hydrology` | `*` |
 | `range` | `imgw/meteorology` | `*` |
 | `range` | `ipma/observation` | `*` |
 | `range` | `knmi/observation` | `*` |
@@ -1103,7 +1100,6 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `range` | `nws/observation` | `*` |
 | `range` | `rmi/observation` | `*` |
 | `range` | `smhi/observation` | `*` |
-| `range` | `wsv/pegel` | `*` |
 | `elevation` | `aemet/observation` | `*` |
 | `elevation` | `chmi/observation` | `*` |
 | `elevation` | `dwd/observation` | `*` |
@@ -1142,7 +1138,6 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `stuck` | `nws/observation` | `*` |
 | `stuck` | `rmi/observation` | `*` |
 | `stuck` | `smhi/observation` | `*` |
-| `stuck` | `wsv/pegel` | `*` |
 | `step` | `aemet/observation` | `*` |
 | `step` | `chmi/observation` | `*` |
 | `step` | `dmi/observation` | `*` |
@@ -1165,7 +1160,6 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `step` | `nws/observation` | `*` |
 | `step` | `rmi/observation` | `*` |
 | `step` | `smhi/observation` | `*` |
-| `step` | `wsv/pegel` | `*` |
 | `relations` | `aemet/observation` | `*` |
 | `relations` | `chmi/observation` | `*` |
 | `relations` | `dmi/observation` | `*` |
@@ -1195,8 +1189,6 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `source` | `chmi/observation` | `10_minutes/data`, `hourly/data`, `daily/data` |
 | `source` | `dmi/observation` | `hourly/data`, `daily/data`, `monthly/data`, `annual/data` |
 | `source` | `dwd/road` | `15_minutes/data` |
-| `source` | `ea/hydrology` | `15_minutes/data`, `daily/data` |
-| `source` | `eaufrance/hubeau` | `5_minutes/data`, `6_minutes/data`, `10_minutes/data`, `15_minutes/data`, `hourly/data` |
 | `source` | `meteofrance/observation` | `daily/core`, `daily/others`, `hourly/core`, `hourly/others`, `monthly/data`, `6_minutes/data` |
 | `source` | `metno/frost` | `10_minutes/data`, `hourly/data`, `6_hours/data`, `daily/data`, `monthly/data`, `annual/data` |
 | `source` | `metoffice/observation` | `daily/rain`, `daily/temperature`, `daily/weather`, `hourly/rain`, `hourly/weather`, `hourly/wind`, `hourly/radiation`, `hourly/soil_temperature` |
@@ -1219,7 +1211,7 @@ What no check covers, and why:
   relation is kept for the check even where nobody asked for it, and dropped after judging. Where the second parameter
   lives in another dataset, the check does not run. DWD observation holds its hourly `temperature_air` and `moisture` in
   two datasets, so the humidity of one is not held to the dew point of the other.
-- **Quantities with no bound.** The hydrology of Hub'Eau and the Environment Agency (apart from their `Douteuse` and `Suspect` readings, which `source` flags) judges nothing without bounds of your own, and no network
+- **Quantities with no bound.** No network
   judges its codes, the derived quantities and the gauges listed above: a number there stays as the source wrote it. The
   sources' own "erroneous" flags are judged by [`source`](#the-sources-own-verdict-source) where a provider is mapped,
   and are the source's own, returned as its flags, where it is not.
@@ -1325,7 +1317,7 @@ What no check covers, and why:
   value with the flag `1` and count it, it is a change: a road station with long stuck runs can be skipped where it was
   kept. So it is for the run rule of every other network and parameter (GH-3681), where a stuck run is left out of an
   interpolation and a summary, and a station that has only stuck readings in the window is skipped, as before it was
-  not: in the DWD data read, about 1,500 of 93 million judged readings, apart from the barometer constants. So it is for `step`: a reading flagged `suspect:step` is left out of an interpolation and a summary (a spike of 100 hPa in the pressure of a station is no pressure to interpolate), and a window whose readings are all flagged skips the station, which the readings read (a few hundred in millions) do not make. So it is for `relations`, with a cost the others do not have: **both** readings of a broken pair are left out, so a good air temperature beside a wrong dew point is no air to interpolate either (in the DWD data read, 796 hourly, 1,850 10-minute and 5 daily readings, of 93 million judged). So it is for `source`: a station of `noaa/ghcn`, `metno/frost`, `chmi/observation`, `ea/hydrology`,
+  not: in the DWD data read, about 1,500 of 93 million judged readings, apart from the barometer constants. So it is for `step`: a reading flagged `suspect:step` is left out of an interpolation and a summary (a spike of 100 hPa in the pressure of a station is no pressure to interpolate), and a window whose readings are all flagged skips the station, which the readings read (a few hundred in millions) do not make. So it is for `relations`, with a cost the others do not have: **both** readings of a broken pair are left out, so a good air temperature beside a wrong dew point is no air to interpolate either (in the DWD data read, 796 hourly, 1,850 10-minute and 5 daily readings, of 93 million judged). So it is for `source`: a station of `noaa/ghcn`, `metno/frost`, `chmi/observation`,
   `meteofrance/observation` or `dmi/observation` whose values the source flagged can be skipped where it was kept.
 - **A rejected value carries only the hard verdict.** Where a hard check nulls a value and a soft one also finds it
   suspect, the value is null and the token is `rejected:<hard checks>,raw:<number>`; the soft check is not listed. A

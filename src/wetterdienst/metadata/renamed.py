@@ -14,6 +14,47 @@ from typing import TYPE_CHECKING, Self
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, PARAMETER_ALIASES_IN_DATASET, ParameterAlias, all_aliases
 from wetterdienst.metadata.parameter_table import PARAMETERS
 
+#: the unit types of parameters only the river gauges had, removed in 0.212.0. A unit target that names one is left out
+REMOVED_UNIT_TYPES = frozenset({"concentration", "conductivity", "turbidity", "volume", "volume_per_time"})
+
+#: the networks removed in 0.212.0 (GH-5282), which served river gauges, and the provider of RivRetrieve that reads
+#: the same source
+REMOVED_NETWORKS: dict[tuple[str, str], str] = {
+    ("wsv", "pegel"): "de_pegelonline",
+    ("ea", "hydrology"): "uk_ea",
+    ("eaufrance", "hubeau"): "fr_hubeau",
+    ("imgw", "hydrology"): "pl_imgw",
+}
+
+
+def removed_network(provider: str, network: str | None, *, has_networks: bool = False) -> str | None:
+    """Say what became of a removed network, or of a provider whose networks were all removed, if it was.
+
+    Args:
+        provider: the provider asked for, in lower case
+        network: the network asked for, in lower case, or None where only the provider was named
+        has_networks: whether the registry still has the provider, whose other networks are no removal
+
+    Returns:
+        The message, or None for a name that was never removed
+
+    """
+    gone = {name: retriever for (of, name), retriever in REMOVED_NETWORKS.items() if of == provider}
+    if not gone:
+        return None
+    if network in gone:
+        asked, retriever = f"{provider}/{network}", gone[network]
+    elif not has_networks:
+        # the provider alone, or with a network it never had: each of these providers had one network
+        asked, retriever = provider, next(iter(gone.values()))
+    else:
+        return None
+    return (
+        f"{asked} was removed in 0.212.0, as wetterdienst reads weather and climate data. For river data use "
+        f"RivRetrieve (https://github.com/RivRetrieve/RivRetrieve), provider `{retriever}`."
+    )
+
+
 #: frame columns, old name to new
 RENAMED_COLUMNS: dict[str, str] = {
     "height": "elevation",  # GH-2024
@@ -57,7 +98,6 @@ RENAMED_PARAMETERS: dict[str, str] = {
     "thawing_thickness_bare_max_month": "thawing_thickness_bare_ground_max_month",
     "thawing_thickness_plantstock": "thawing_thickness_plant_cover",
     "thawing_thickness_plantstock_max_month": "thawing_thickness_plant_cover_max_month",
-    "wave_height_sign": "wave_height_significant",
     "wind_movement_24h": "wind_movement",
     # GH-2034: DWD's ausgestochene Schneehöhe, the sampled snow, read as snow beyond a range
     "snow_depth_excelled": "snow_depth_sampled",
@@ -314,10 +354,6 @@ RENAMED_PARAMETERS_IN_DATASET: dict[str, dict[tuple[str, str], dict[str, str]]] 
         ("daily", "soil"): {**_POTENTIAL_EVAPOTRANSPIRATION_TOTALS, **_WINTER_WHEAT_SOIL_MOISTURE},
         # GH-3168: the monthly ones were renamed before the daily ones, and the 0.139.0 names went unanswered
         ("monthly", "soil"): _POTENTIAL_EVAPOTRANSPIRATION_TOTALS,
-    },
-    # GH-2632, GH-3168: the river level the Environment Agency measures was `groundwater_level_max` and `_min`
-    "EAHydrologyMetadata": {
-        ("daily", "data"): {"groundwater_level_max": "stage_max", "groundwater_level_min": "stage_min"}
     },
 }
 
@@ -737,15 +773,6 @@ _WHAT_IT_IS_IN_DATASET: dict[str, dict[tuple[str, str], dict[str, str]]] = {
             "temperature_dew_point_2m": "temperature_dew_point",
             "temperature_dew_point_mean_2m": "temperature_dew_point",
         },
-    },
-    # PEGELONLINE's `LT` is "LUFTTEMPERATUR" and its documentation and its series state no height, so the 2 m of the old
-    # name was an assumption; the name was `temperature_air_mean_2m` in 0.139.0
-    "WsvPegelMetadata": {
-        (resolution, "data"): {
-            "temperature_air_2m": "temperature_air",
-            "temperature_air_mean_2m": "temperature_air",
-        }
-        for resolution in ("1_minute", "5_minutes", "10_minutes", "15_minutes", "hourly")
     },
     # SWSMOS's `TL` and `TD` are "Lufttemperatur" and "Taupunkttemperatur" and its sheet states no height, so the 2 m of
     # the old names was an assumption (as for the road and WSV above); the names were `..._mean_2m` in 0.139.0. `RC`

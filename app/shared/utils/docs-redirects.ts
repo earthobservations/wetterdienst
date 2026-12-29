@@ -60,9 +60,21 @@ const MOVED_RULES: readonly Rule[] = MOVED_PAGES.flatMap((moved) => {
   ]
 })
 
+// The pages of the river networks, removed in 0.212.0 (GH-5282): their folders, and their pages of the time reference
+const RIVER_PAGES = '(?:data/provider/(?:wsv|eaufrance|ea|imgw/hydrology)|data/time_reference/(?:wsv|eaufrance|ea))(?:/.*)?'
+
+/** The passage that stands for them; the server cannot see an anchor an old link had, and needs none */
+export const RIVER_DATA = `${HOME}/data/overview#river-data`
+
+const REMOVED_RULES: readonly Rule[] = [
+  { pattern: new RegExp(`^${RIVER_PAGES}\\.md$`), to: () => `${HOME}/data/overview.md` },
+  { pattern: new RegExp(`^${RIVER_PAGES}(?:\\.html)?$`), to: () => RIVER_DATA },
+]
+
 /** In order: the first rule that matches decides */
 const RULES: readonly Rule[] = [
   ...MOVED_RULES,
+  ...REMOVED_RULES,
   // files of Sphinx with no counterpart
   { pattern: /^(?:genindex|search|py-modindex|404)\.html$/, to: () => HOME },
   { pattern: /^(?:objects\.inv|searchindex\.js|\.buildinfo)$/, to: () => HOME },

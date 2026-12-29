@@ -24,7 +24,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, use_alias
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE, PARAMETERS
-from wetterdienst.metadata.renamed import RENAMED_PARAMETERS, RENAMED_RESOLUTIONS
+from wetterdienst.metadata.renamed import REMOVED_UNIT_TYPES, RENAMED_PARAMETERS, RENAMED_RESOLUTIONS
 from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, OLD_OPTIONS, RENAMED_OPTIONS, coverage_hint
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.limits import LIMITS_DESCRIPTION, Limit, checked_limit_names, with_normal_names
@@ -246,6 +246,9 @@ def _checked_unit_targets(values: dict[str, str]) -> dict[str, str]:
     if not values:
         # the default, which every instance is built with, so no converter is built for it
         return values
+    # a quantity removed with the river gauges is left out, not refused: the web app names every quantity it knows in
+    # each request, so one of an earlier release would have all its requests refused (GH-5282)
+    values = {key: unit for key, unit in values.items() if key not in REMOVED_UNIT_TYPES}
     unknown = sorted(values.keys() - _UNIT_CONVERTER_TARGETS)
     problems = UnitConverter().target_problems({key: unit for key, unit in values.items() if key not in unknown})
     if unknown:

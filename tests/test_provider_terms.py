@@ -30,10 +30,6 @@ _DATA_USE = _PROVIDER_DOCS / "data-use.md"
 #: the networks whose provider asks for no credit, with the words of its terms. A network is named here, or declares
 #: an `attribution`; it is never left empty by forgetting.
 ATTRIBUTION_NOT_ASKED: dict[tuple[str, str], str] = {
-    ("wsv", "pegel"): (
-        "PEGELONLINE puts the data under the licence DL-DE->Zero-2.0 ('Dies geschieht auf der Grundlage der Lizenz "
-        "DL-DE->Zero-2.0', https://pegelonline.wsv.de/gast/nutzungsbedingungen, read 2026-11-06), which asks for none"
-    ),
     ("nws", "observation"): (
         "'All of the information presented via the API is intended to be open data, free to use for any purpose' "
         "(https://www.weather.gov/documentation/services-web-api, read 2026-11-06); it names no credit"
@@ -174,7 +170,6 @@ def test_the_credit_sentences_of_imgw_are_beside_its_rows_in_the_notice_and_in_t
     # in the code the sentences are broken after the dash, to keep a line short
     for path in (
         "tests/provider/imgw/meteorology/test_api.py",
-        "tests/provider/imgw/hydrology/test_api.py",
         "tests/provider/station_catalogue_stubs.py",
         "tests/provider/value_stubs.py",
     ):

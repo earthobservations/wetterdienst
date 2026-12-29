@@ -23,8 +23,6 @@ def test_unit_converter_targets_defaults(unit_converter: UnitConverter) -> None:
     unit_converter_targets_defaults = {k: v.name for k, v in unit_converter.targets.items()}
     assert unit_converter_targets_defaults == {
         "angle": "degree",
-        "concentration": "milligram_per_liter",
-        "conductivity": "microsiemens_per_centimeter",
         "dimensionless": "dimensionless",
         "duration": "hour",
         "energy_per_area": "megajoule_per_square_meter",
@@ -44,9 +42,6 @@ def test_unit_converter_targets_defaults(unit_converter: UnitConverter) -> None:
         "temperature": "degree_celsius",
         "temperature_difference": "degree_kelvin",
         "time": "second",
-        "turbidity": "nephelometric_turbidity",
-        "volume": "cubic_meter",
-        "volume_per_time": "cubic_meter_per_second",
         "wind_scale": "beaufort",
         "degree_day": "degree_celsius_day",
         "degree_hour": "degree_celsius_hour",
@@ -114,21 +109,6 @@ def test_unit_converter_lambda_dimensionless(unit_converter: UnitConverter) -> N
         ("kilogram_per_cubic_meter", "gram_per_cubic_meter", 0.042, 42),
         ("milligram_per_liter", "kilogram_per_cubic_meter", 42, 0.042),
         ("kilogram_per_cubic_meter", "milligram_per_liter", 0.042, 42),
-        # conductivity; 1 S/cm == 100 S/m and 1 µS/cm == 1e-4 S/m, so every cm<->m pair moves the
-        # value by 100 in the direction that makes the shorter length the larger number
-        ("siemens_per_meter", "siemens_per_meter", 42, 42),
-        ("siemens_per_meter", "microsiemens_per_meter", 42, 42000000),
-        ("microsiemens_per_meter", "siemens_per_meter", 42000000, 42),
-        ("microsiemens_per_centimeter", "siemens_per_meter", 1633, 0.1633),
-        ("siemens_per_meter", "microsiemens_per_centimeter", 0.1633, 1633),
-        ("microsiemens_per_centimeter", "microsiemens_per_meter", 1633, 163300),
-        ("microsiemens_per_meter", "microsiemens_per_centimeter", 163300, 1633),
-        ("microsiemens_per_centimeter", "siemens_per_centimeter", 1633, 0.001633),
-        ("siemens_per_centimeter", "microsiemens_per_centimeter", 0.001633, 1633),
-        ("siemens_per_centimeter", "siemens_per_meter", 0.001633, 0.1633),
-        ("siemens_per_meter", "siemens_per_centimeter", 0.1633, 0.001633),
-        ("siemens_per_centimeter", "microsiemens_per_meter", 0.001633, 163300),
-        ("microsiemens_per_meter", "siemens_per_centimeter", 163300, 0.001633),
         # energy_per_area
         ("joule_per_square_centimeter", "joule_per_square_centimeter", 42, 42),
         ("joule_per_square_centimeter", "joule_per_square_meter", 42, 420000),
@@ -219,14 +199,6 @@ def test_unit_converter_lambda_dimensionless(unit_converter: UnitConverter) -> N
         ("minute", "hour", 42, 0.7),
         ("hour", "second", 42, 151200),
         ("hour", "minute", 42, 2520),
-        # volume
-        ("cubic_meter", "cubic_meter", 10_809_186, 10_809_186),
-        ("cubic_meter", "cubic_hectometer", 10_809_186, 10.809186),
-        ("cubic_hectometer", "cubic_meter", 10.809186, 10_809_186),
-        # volume_per_time
-        ("cubic_meter_per_second", "cubic_meter_per_second", 42, 42),
-        ("cubic_meter_per_second", "liter_per_second", 42, 42000),
-        ("liter_per_second", "cubic_meter_per_second", 42000, 42),
         # degree_day
         ("degree_celsius_day", "degree_celsius_day", 42, 42),
         ("degree_kelvin_day", "degree_kelvin_day", 42, 42),
@@ -551,12 +523,6 @@ _SI: dict[str, dict[str, tuple[float, float]]] = {
         "kilogram_per_cubic_meter": (1, 0),
     },
     # S/m
-    "conductivity": {
-        "microsiemens_per_centimeter": (1e-4, 0),
-        "microsiemens_per_meter": (1e-6, 0),
-        "siemens_per_centimeter": (100, 0),
-        "siemens_per_meter": (1, 0),
-    },
     # J/m²
     "energy_per_area": {
         "joule_per_square_centimeter": (1e4, 0),
@@ -602,16 +568,11 @@ _SI: dict[str, dict[str, tuple[float, float]]] = {
     },
     # s
     "time": {"second": (1, 0), "minute": (60, 0), "hour": (3600, 0)},
-    # m³
-    "volume": {"cubic_meter": (1, 0), "cubic_hectometer": (1e6, 0)},
-    # m³/s
-    "volume_per_time": {"liter_per_second": (1e-3, 0), "cubic_meter_per_second": (1, 0)},
     # K day and K hour: a sum of temperature differences, so a scale and never an offset
     "degree_day": {"degree_celsius_day": (1, 0), "degree_kelvin_day": (1, 0), "degree_fahrenheit_day": (5 / 9, 0)},
     "degree_hour": {"degree_celsius_hour": (1, 0), "degree_kelvin_hour": (1, 0), "degree_fahrenheit_hour": (5 / 9, 0)},
 }
 # the types that share their list of units with another one
-_SI["concentration"] = _SI["mass_per_volume"]
 _SI["length_tiny"] = _SI["length_medium"] = _SI["length_long"] = _SI["length_short"]
 _SI["duration"] = _SI["time"]
 # types with one unit, which no conversion can get wrong
@@ -620,7 +581,6 @@ _SI_NOTHING_TO_CONVERT = {
     "length_day",
     "significant_weather",
     "temperature_difference",
-    "turbidity",
     "wind_scale",
 }
 
@@ -779,21 +739,8 @@ def test_the_moved_parameters_have_the_unit_type_of_the_decision_of_gh_3702() ->
         "true_local_time_offset",
         "wave_period",
     }
-    lengths = {
-        name
-        for name in types
-        if name.startswith(("stage", "wave_height_")) or name in {"clearance_height", "distance_river_gauge_height"}
-    }
-    assert lengths == {
-        "stage",
-        "stage_max",
-        "stage_mean",
-        "stage_min",
-        "wave_height_max",
-        "wave_height_significant",
-        "clearance_height",
-        "distance_river_gauge_height",
-    }
+    lengths = {name for name in types if name == "distance_river_gauge_height"}
+    assert lengths == {"distance_river_gauge_height"}
     for name in lengths:
         assert types[name] == "length_medium", name
     assert types["water_film_thickness"] == "length_tiny"

@@ -438,7 +438,7 @@ missing, which the answer says:
 | Member | What it says |
 | --- | --- |
 | `options` | the options as they were read (`first` and `by` as given, null for one not given) |
-| `window` | the window the request read; where it is null, everything the provider holds for the stations. A provider that needs a window (NOAA GHCN, EA) shows the one that was asked for |
+| `window` | the window the request read; where it is null, everything the provider holds for the stations. A provider that needs a window (NOAA GHCN) shows the one that was asked for |
 | `series[].name` | the name of the station, null where the provider has none |
 | `series[].first_timestamp`, `last_timestamp` | the timestamps of the first and the last value searched: the period the series was searched over |
 | `series[].searched` | the values searched: readings with a value, after the plausibility checks and the conversion of units, within the window |
@@ -465,7 +465,7 @@ What `expected` says, by case, with a window of the request:
 | no window | from `first_timestamp` to `last_timestamp`: only `gaps` can be missing |
 
 So a window that is wider than the data reads as incomplete on purpose: ask for the window you mean. A provider that
-requires a window (GHCN, EA) refuses a request without one; to search the whole record give one that spans it, such as
+requires a window (GHCN) refuses a request without one; to search the whole record give one that spans it, such as
 `timestamp=1883/2026`: an end year in the future is fine.
 
 The warnings of the block stay and say the rest: a file that was skipped (`file-skipped`), a source that fell back to
