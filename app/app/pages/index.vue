@@ -5,8 +5,8 @@ import { gaveUpWaiting } from '~/utils/within-deadline'
 const { t } = useI18n()
 const localePath = useAppLocalePath()
 
-// The tools, as tiles (app/utils/sections.ts): the first thing the home page offers, beside
-// the sentence that says what the site is. Explorer is a first-class entry point here (not hidden behind an
+// The tools, as tiles (app/utils/sections.ts): the first thing the home page offers, beside the sentence that says what
+// the site is (on a phone, after the questions). Explorer is a first-class entry point here (not hidden behind an
 // "advanced" section): it is made approachable through the Explorer's guided Simple mode.
 const TITLES: Record<string, string> = {
   forecast: 'home.forecastTitle',
@@ -135,9 +135,9 @@ const dataKinds = computed(() => [
         <h2 class="sr-only">
           {{ t('home.tasksTitle') }}
         </h2>
-        <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <ul class="grid grid-cols-2 gap-4">
           <!-- five cards in two columns: the last stands alone in its row, so it is the width of the two, which reads as meant -->
-          <li v-for="task in tasks" :key="task.key" class="sm:[&:last-child:nth-child(odd)]:col-span-2">
+          <li v-for="task in tasks" :key="task.key" class="[&:last-child:nth-child(odd)]:col-span-2">
             <NuxtLink :to="localePath(task.to)" class="tool-card group">
               <ToolTile :tile="task.tile" :icon="task.icon" size="3rem" />
               <span class="tool-card-title">

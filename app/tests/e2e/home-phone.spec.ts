@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { gotoWaitsForHydration } from './hydration'
 
-// GH-4876: on a phone the questions come before the tools, two tiles to a row, and what is read and tabbed through is what is seen; a
-// computer keeps the tools beside the sentence. Both are in the page, and CSS shows one of them.
+// GH-4876: on a phone the questions come before the tools, two tiles to a row, and only the tools that are seen are there
+// to a reader and the keyboard (the order in the page is held by `tests/nuxt/pages/index.test.ts`); a computer keeps the
+// tools beside the sentence. Both are in the page, and CSS shows one of them.
 gotoWaitsForHydration(test)
 
 test.describe('the home page on a phone', () => {
