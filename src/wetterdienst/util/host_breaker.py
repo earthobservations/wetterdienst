@@ -28,6 +28,7 @@ import threading
 import time
 from dataclasses import dataclass
 from typing import Literal
+from urllib.parse import urlsplit
 
 #: how long a host is not asked
 PAUSE_SECONDS = 30.0
@@ -104,6 +105,33 @@ class HostBreaker:
                 return None, None
             host.probe, host.probe_since = next(self._probes), now
             return None, host.probe
+
+    def shut(self, url: str) -> bool:
+        """Tell whether the host of a url is one that is not asked now, or by one try at a time.
+
+        A download of it is not waited for by the next (`util.single_flight`): that try may take the client's whole
+        timeout, where one that asks for itself is refused at once or after `PROBE_WAIT_SECONDS`. The price is that a
+        host that has just come back can be asked for one file by each who waited for that try.
+        """
+        if not self.enabled:
+            return False
+        try:
+            parsed = urlsplit(url)
+            host_of_url = parsed.hostname
+            port = parsed.port or {"http": 80, "https": 443}.get(parsed.scheme)
+        except ValueError:
+            # no url a connection is made to
+            return False
+        with self._lock:
+            now = self._now()
+            return any(
+                # the key holds the host as the connector has it, whose case may be the url's
+                (key[0].lower(), key[1]) == (host_of_url, port)
+                and host.failures >= _THRESHOLD
+                # one that `admit` would forget says nothing about the host now
+                and (host.probe is not None or now < host.open_until + _FORGET_SECONDS)
+                for key, host in self._hosts.items()
+            )
 
     def trying(self, key: Key) -> bool:
         """Tell whether a try of a half open host is under way, whose result is worth waiting for.
