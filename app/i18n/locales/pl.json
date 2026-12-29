@@ -664,7 +664,18 @@
     "howMeasured": "Jak to się mierzy?",
     "topicFilter": "Tylko „{topic}”",
     "clearTopic": "Pokaż wszystkie parametry",
-    "docsLink": "Słownik w dokumentacji"
+    "docsLink": "Słownik w dokumentacji",
+    "networks": {
+      "toggle": "Które sieci go mają?",
+      "loading": "Wyszukiwanie sieci …",
+      "failed": "Nie udało się wczytać sieci.",
+      "none": "Żadna sieć nie ma tego parametru.",
+      "count": "{count} sieć | {count} sieci | {count} sieci",
+      "worldwide": "Cały świat",
+      "openAt": "Otwórz w Eksploratorze:",
+      "open": "Otwórz w Eksploratorze: {parameter}, {resolution}, {network}",
+      "showAll": "Pokaż wszystkie ({count})"
+    }
   },
   "measurement": {
     "title": "Jak mierzy się pogodę",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "Skonfigurowany dostawca „{provider}” nie jest dostępny dla tego backendu.",
     "networkRestrictionUnavailable": "Skonfigurowana sieć „{network}” nie jest dostępna dla tego dostawcy.",
     "backendUnreachable": "Nie udało się połączyć z backendem, więc nie można wyświetlić dostawców.",
-    "networkDataFailed": "Nie udało się wczytać danych tej sieci."
+    "networkDataFailed": "Nie udało się wczytać danych tej sieci.",
+    "datasetsWith": "{parameter} występuje w kilku zbiorach danych: {datasets}. Wybierz jeden."
   },
   "stationSelection": {
     "loading": "Ładowanie stacji …",

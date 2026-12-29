@@ -664,7 +664,18 @@
     "howMeasured": "Hoe wordt dit gemeten?",
     "topicFilter": "Alleen “{topic}”",
     "clearTopic": "Toon alle parameters",
-    "docsLink": "Woordenlijst in de documentatie"
+    "docsLink": "Woordenlijst in de documentatie",
+    "networks": {
+      "toggle": "Welke netwerken hebben deze?",
+      "loading": "Netwerken worden gezocht …",
+      "failed": "De netwerken konden niet worden geladen.",
+      "none": "Geen enkel netwerk heeft deze parameter.",
+      "count": "{count} netwerk | {count} netwerken",
+      "worldwide": "Wereldwijd",
+      "openAt": "Openen in de Explorer:",
+      "open": "{parameter}, {resolution}, van {network} openen in de Explorer",
+      "showAll": "Alle {count} tonen"
+    }
   },
   "measurement": {
     "title": "Hoe het weer wordt gemeten",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "De geconfigureerde aanbieder “{provider}” is niet beschikbaar voor deze backend.",
     "networkRestrictionUnavailable": "Het geconfigureerde netwerk “{network}” is niet beschikbaar voor deze aanbieder.",
     "backendUnreachable": "De backend is niet bereikbaar, dus kunnen de aanbieders niet worden getoond.",
-    "networkDataFailed": "De gegevens van dit netwerk konden niet worden geladen."
+    "networkDataFailed": "De gegevens van dit netwerk konden niet worden geladen.",
+    "datasetsWith": "{parameter} staat in meerdere datasets: {datasets}. Kies er een."
   },
   "stationSelection": {
     "loading": "Stations laden …",

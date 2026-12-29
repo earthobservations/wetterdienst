@@ -664,7 +664,18 @@
     "howMeasured": "¿Cómo se mide esto?",
     "topicFilter": "Solo «{topic}»",
     "clearTopic": "Mostrar todos los parámetros",
-    "docsLink": "Glosario en la documentación"
+    "docsLink": "Glosario en la documentación",
+    "networks": {
+      "toggle": "¿Qué redes lo tienen?",
+      "loading": "Buscando las redes …",
+      "failed": "No se han podido cargar las redes.",
+      "none": "Ninguna red tiene este parámetro.",
+      "count": "{count} red | {count} redes",
+      "worldwide": "Todo el mundo",
+      "openAt": "Abrir en el Explorador:",
+      "open": "Abrir en el Explorador {parameter}, {resolution}, de {network}",
+      "showAll": "Mostrar las {count}"
+    }
   },
   "measurement": {
     "title": "Cómo se mide el tiempo atmosférico",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "El proveedor configurado «{provider}» no está disponible en este backend.",
     "networkRestrictionUnavailable": "La red configurada «{network}» no está disponible para este proveedor.",
     "backendUnreachable": "No se pudo contactar con el backend, así que no se pueden mostrar los proveedores.",
-    "networkDataFailed": "No se pudieron cargar los datos de esta red."
+    "networkDataFailed": "No se pudieron cargar los datos de esta red.",
+    "datasetsWith": "{parameter} está en varios conjuntos de datos: {datasets}. Elige uno."
   },
   "stationSelection": {
     "loading": "Cargando estaciones …",

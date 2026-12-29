@@ -664,7 +664,18 @@
     "howMeasured": "Woans warrt dat meten?",
     "topicFilter": "Blots „{topic}“",
     "clearTopic": "All Parameter wiesen",
-    "docsLink": "Glossar in de Dokumentatschoon"
+    "docsLink": "Glossar in de Dokumentatschoon",
+    "networks": {
+      "toggle": "Welke Nettwarken hebbt em?",
+      "loading": "De Nettwarken warrt söcht …",
+      "failed": "De Nettwarken kunnen nich laadt warrn.",
+      "none": "Keen Nettwark hett dissen Parameter.",
+      "count": "{count} Nettwark | {count} Nettwarken",
+      "worldwide": "Op de ganze Welt",
+      "openAt": "In'n Explorer apenmaken:",
+      "open": "{parameter}, {resolution}, vun {network} in'n Explorer apenmaken",
+      "showAll": "All {count} wiesen"
+    }
   },
   "measurement": {
     "title": "So warrt Wedder meten",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "De instellte Anbeder „{provider}“ is bi dit Backend nich verfögbar.",
     "networkRestrictionUnavailable": "Dat instellte Nettwark „{network}“ is för disse Anbeder nich verfögbar.",
     "backendUnreachable": "Dat Backend weer nich to recken, dorüm laat sik de Anbeder nich wiesen.",
-    "networkDataFailed": "De Daten vun dit Nettwark kunnen nich laadt warrn."
+    "networkDataFailed": "De Daten vun dit Nettwark kunnen nich laadt warrn.",
+    "datasetsWith": "{parameter} steckt in mehr Datensätz: {datasets}. Söök een ut."
   },
   "stationSelection": {
     "loading": "Stationen warrt laadt …",

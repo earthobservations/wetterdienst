@@ -664,7 +664,18 @@
     "howMeasured": "Hvordan måles det?",
     "topicFilter": "Kun “{topic}”",
     "clearTopic": "Vis alle parametre",
-    "docsLink": "Ordliste i dokumentationen"
+    "docsLink": "Ordliste i dokumentationen",
+    "networks": {
+      "toggle": "Hvilke netværk har den?",
+      "loading": "Finder netværk …",
+      "failed": "Netværkene kunne ikke indlæses.",
+      "none": "Intet netværk har denne parameter.",
+      "count": "{count} netværk | {count} netværk",
+      "worldwide": "Hele verden",
+      "openAt": "Åbn i Explorer:",
+      "open": "Åbn {parameter}, {resolution}, fra {network} i Explorer",
+      "showAll": "Vis alle {count}"
+    }
   },
   "measurement": {
     "title": "Sådan måles vejret",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "Den konfigurerede udbyder “{provider}” er ikke tilgængelig for denne backend.",
     "networkRestrictionUnavailable": "Det konfigurerede netværk “{network}” er ikke tilgængeligt for denne udbyder.",
     "backendUnreachable": "Backenden kan ikke nås, så udbyderne kan ikke vises.",
-    "networkDataFailed": "Data for dette netværk kunne ikke indlæses."
+    "networkDataFailed": "Data for dette netværk kunne ikke indlæses.",
+    "datasetsWith": "{parameter} findes i flere datasæt: {datasets}. Vælg ét."
   },
   "stationSelection": {
     "loading": "Indlæser stationer …",

@@ -664,7 +664,18 @@
     "howMeasured": "Jak se to měří?",
     "topicFilter": "Jen „{topic}“",
     "clearTopic": "Zobrazit všechny parametry",
-    "docsLink": "Slovník v dokumentaci"
+    "docsLink": "Slovník v dokumentaci",
+    "networks": {
+      "toggle": "Které sítě ho mají?",
+      "loading": "Vyhledávání sítí …",
+      "failed": "Sítě se nepodařilo načíst.",
+      "none": "Tento parametr nemá žádná síť.",
+      "count": "{count} síť | {count} sítě | {count} sítí",
+      "worldwide": "Celosvětově",
+      "openAt": "Otevřít v Průzkumníku:",
+      "open": "Otevřít v Průzkumníku: {parameter}, {resolution}, {network}",
+      "showAll": "Zobrazit všechny ({count})"
+    }
   },
   "measurement": {
     "title": "Jak se měří počasí",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "Nakonfigurovaný poskytovatel „{provider}“ není u tohoto backendu dostupný.",
     "networkRestrictionUnavailable": "Nakonfigurovaná síť „{network}“ není u tohoto poskytovatele dostupná.",
     "backendUnreachable": "Backend není dostupný, proto nelze zobrazit poskytovatele.",
-    "networkDataFailed": "Data této sítě se nepodařilo načíst."
+    "networkDataFailed": "Data této sítě se nepodařilo načíst.",
+    "datasetsWith": "{parameter} je ve více datových sadách: {datasets}. Vyber jednu."
   },
   "stationSelection": {
     "loading": "Načítání stanic …",

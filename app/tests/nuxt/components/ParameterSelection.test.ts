@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
 import { ParameterSelection } from '#components'
-import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
+import { coverageAnswer, dailyClimateSummaryCoverage } from '../fixtures/coverage'
 import { networksAnswer } from '../fixtures/providers'
 
 // The component starts its /api/providers request without awaiting it in setup -- awaiting would
@@ -335,6 +335,47 @@ describe('parameterSelection Component', () => {
     expect((await kindOf('mosmix')).kind).toBe('forecast')
     clearNuxtData()
     expect((await kindOf('observation')).kind).toBe('observation')
+  })
+})
+
+// A link of the glossary names a parameter and no dataset (GH-4875)
+describe('parameterSelection with a parameter and no dataset', () => {
+  const parameter = (name: string) => ({ name, name_original: name, unit_type: 'temperature', unit: 'degree_celsius', description: '' })
+  const coverage = (datasets: Record<string, string[]>) => coverageAnswer({
+    daily: { description: null, datasets: Object.fromEntries(Object.entries(datasets).map(([name, parameters]) => [name, { description: null, parameters: parameters.map(parameter) }])) },
+  } as ProviderNetworkCoverageResponse)
+  const link = { provider: 'dwd', network: 'observation', resolution: 'daily', parameters: ['snow_depth'] }
+  let datasets: Record<string, string[]> = {}
+  async function mountLink() {
+    clearNuxtData()
+    registerEndpoint('/api/coverage', () => coverage(datasets))
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } }))
+    const wrapper = await mountReady({ modelValue: { ...link }, autoSelectSingle: true })
+    return wrapper.vm as any
+  }
+
+  it('takes the one dataset that has it', async () => {
+    datasets = { kl: ['temperature_air_max_2m', 'snow_depth'], solar: ['sunshine_duration'] }
+    const vm = await mountLink()
+    expect(vm.dataset).toBe('kl')
+    expect(vm.parameters).toEqual(['snow_depth'])
+  })
+
+  it('asks the reader where several have it, and keeps the parameter for the one chosen', async () => {
+    datasets = { kl: ['temperature_air_max_2m', 'snow_depth'], solar: ['sunshine_duration'], water_equivalent: ['snow_depth'] }
+    const vm = await mountLink()
+    await vm.$nextTick()
+    expect([vm.resolution, vm.dataset]).toEqual(['daily', undefined])
+    expect(vm.datasetHint).toContain('several datasets')
+    vm.dataset = 'water_equivalent'
+    await vi.waitFor(() => expect(vm.parameters).toEqual(['snow_depth']))
+    expect(vm.datasetHint).toBe('')
+  })
+
+  it('keeps it for the only dataset of a resolution too', async () => {
+    datasets = { kl: ['temperature_air_max_2m', 'snow_depth'] }
+    const vm = await mountLink()
+    expect(vm.parameters).toEqual(['snow_depth'])
   })
 })
 

@@ -664,7 +664,18 @@
     "howMeasured": "Wéi gëtt dat gemooss?",
     "topicFilter": "Nëmmen „{topic}“",
     "clearTopic": "All Parameter weisen",
-    "docsLink": "Glossar an der Dokumentatioun"
+    "docsLink": "Glossar an der Dokumentatioun",
+    "networks": {
+      "toggle": "Wéi eng Netzwierker hunn en?",
+      "loading": "D'Netzwierker ginn gesicht …",
+      "failed": "D'Netzwierker konnten net geluede ginn.",
+      "none": "Keen Netzwierk huet dëse Parameter.",
+      "count": "{count} Netzwierk | {count} Netzwierker",
+      "worldwide": "Weltwäit",
+      "openAt": "Am Explorer opmaachen:",
+      "open": "{parameter}, {resolution}, vun {network} am Explorer opmaachen",
+      "showAll": "All {count} weisen"
+    }
   },
   "measurement": {
     "title": "Wéi d'Wieder gemooss gëtt",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "Den agestallten Ubidder „{provider}“ ass fir dëse Backend net disponibel.",
     "networkRestrictionUnavailable": "Dat agestallt Netzwierk „{network}“ ass fir dësen Ubidder net disponibel.",
     "backendUnreachable": "De Backend war net erreechbar, dofir kënnen d'Ubidder net ugewise ginn.",
-    "networkDataFailed": "D'Date vun dësem Netzwierk konnten net geluede ginn."
+    "networkDataFailed": "D'Date vun dësem Netzwierk konnten net geluede ginn.",
+    "datasetsWith": "{parameter} ass a méi Datesätz: {datasets}. Wiel een aus."
   },
   "stationSelection": {
     "loading": "Statioune gi gelueden …",

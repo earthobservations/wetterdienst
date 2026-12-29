@@ -300,6 +300,26 @@ const paramItems = computed(() => params.value.map(p => ({
   description: parameterDescriptions.value[p] ?? '',
 })))
 
+// The parameters a link asked for that wait for the reader to choose the dataset
+const wanted = ref<string[]>([])
+function datasetsWith(names: readonly string[]): string[] {
+  if (!providerNetworkCoverage.value || !resolution.value)
+    return []
+  const entries = providerNetworkCoverage.value[resolution.value as Resolution]?.datasets ?? {}
+  return datasets.value.filter((name) => {
+    const has = new Set(entries[name]?.parameters.map((p: CoverageParameter) => p.name))
+    return names.every(parameter => has.has(parameter))
+  })
+}
+const datasetHint = computed<string>(() => {
+  if (dataset.value || !wanted.value.length)
+    return ''
+  const holders = datasetsWith(wanted.value)
+  return holders.length > 1
+    ? t('parameterSelection.datasetsWith', { parameter: wanted.value.map(parameterLabel).join(', '), datasets: holders.map(datasetLabel).join(', ') })
+    : ''
+})
+
 // Initialize from query params and validate step by step
 // What the parent handed over when initialization first ran: a retry of a failed request restores from it, not from
 // what the parent holds by then
@@ -372,11 +392,22 @@ async function initializeFromProps(resume = false) {
     return
   }
 
-  // Step 4: Validate dataset
-  if (initial.dataset && datasets.value.includes(initial.dataset)) {
-    dataset.value = initial.dataset
+  // Step 4: Validate dataset. A link may name parameters and no dataset (the glossary's, GH-4875): the one dataset of the
+  // resolution that has them all is taken. Where several have them, the reader chooses, and the parameters wait for the choice
+  let datasetAsked = initial.dataset
+  if (!datasetAsked && initial.parameters?.length) {
+    const holders = datasetsWith(initial.parameters)
+    if (holders.length === 1)
+      datasetAsked = holders[0]
+    else
+      wanted.value = initial.parameters
+  }
+  if (datasetAsked && datasets.value.includes(datasetAsked)) {
+    dataset.value = datasetAsked
   }
   else {
+    // the resets of the choices above run first, while they are still this restore's
+    await nextTick()
     isInitializing.value = false
     emitInitial()
     return
@@ -435,6 +466,7 @@ watch(provider, () => {
   if (isInitializing.value)
     return
   restoreAfterRetry = false
+  wanted.value = []
   network.value = undefined
   resolution.value = undefined
   dataset.value = undefined
@@ -445,6 +477,7 @@ watch(network, () => {
   if (isInitializing.value)
     return
   restoreAfterRetry = false
+  wanted.value = []
   resolution.value = undefined
   dataset.value = undefined
   parameters.value = []
@@ -457,6 +490,7 @@ watch(network, () => {
 watch(resolution, () => {
   if (isInitializing.value)
     return
+  wanted.value = []
   dataset.value = undefined
   parameters.value = []
 })
@@ -465,7 +499,8 @@ watch(dataset, async () => {
   if (isInitializing.value)
     return
   await nextTick()
-  parameters.value = [...params.value]
+  const asked = wanted.value.filter(p => params.value.includes(p))
+  parameters.value = asked.length ? asked : [...params.value]
 })
 
 // Another run carries other parameters: the ones it does not carry leave the selection, and a
@@ -617,7 +652,7 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
       <UFormField :label="t('parameterSelection.resolutionLabel')" :help="resolutionDescription">
         <USelect ref="resolutionSelect" v-model="resolution" :items="resolutionItems" :placeholder="t('parameterSelection.selectResolution')" :disabled="!network || networkCoveragePending" class="w-full" :class="{ 'needs-input': activeField === 'resolution' }" />
       </UFormField>
-      <UFormField :label="t('parameterSelection.datasetLabel')" :help="datasetDescription">
+      <UFormField :label="t('parameterSelection.datasetLabel')" :help="datasetHint || datasetDescription">
         <USelect v-model="dataset" :items="datasetItems" :placeholder="t('parameterSelection.selectDataset')" :disabled="!resolution || networkCoveragePending" class="w-full" :class="{ 'needs-input': activeField === 'dataset' }" />
       </UFormField>
       <UFormField v-if="props.showParameters !== false" :label="t('parameterSelection.parametersLabel')">

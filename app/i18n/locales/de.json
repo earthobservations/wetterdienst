@@ -664,7 +664,18 @@
     "howMeasured": "Wie wird das gemessen?",
     "topicFilter": "Nur „{topic}“",
     "clearTopic": "Alle Parameter zeigen",
-    "docsLink": "Glossar in der Dokumentation"
+    "docsLink": "Glossar in der Dokumentation",
+    "networks": {
+      "toggle": "Welche Netze haben ihn?",
+      "loading": "Netze werden gesucht …",
+      "failed": "Die Netze konnten nicht geladen werden.",
+      "none": "Kein Netz hat diesen Parameter.",
+      "count": "{count} Netz | {count} Netze",
+      "worldwide": "Weltweit",
+      "openAt": "Im Explorer öffnen:",
+      "open": "{parameter}, {resolution}, von {network} im Explorer öffnen",
+      "showAll": "Alle {count} anzeigen"
+    }
   },
   "measurement": {
     "title": "So wird Wetter gemessen",
@@ -1179,7 +1190,8 @@
     "providerRestrictionUnavailable": "Der konfigurierte Anbieter „{provider}“ ist bei diesem Backend nicht verfügbar.",
     "networkRestrictionUnavailable": "Das konfigurierte Netzwerk „{network}“ ist für diesen Anbieter nicht verfügbar.",
     "backendUnreachable": "Das Backend ist nicht erreichbar, daher lassen sich die Anbieter nicht auflisten.",
-    "networkDataFailed": "Die Daten dieses Netzwerks konnten nicht geladen werden."
+    "networkDataFailed": "Die Daten dieses Netzwerks konnten nicht geladen werden.",
+    "datasetsWith": "{parameter} steckt in mehreren Datensätzen: {datasets}. Wähle einen."
   },
   "stationSelection": {
     "loading": "Stationen werden geladen …",

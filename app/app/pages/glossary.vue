@@ -89,14 +89,26 @@ const entries = computed<GlossaryEntry[]>(() => {
   // screen once those are translated
   return matching.sort((a, b) => collator.value.compare(parameterLabel(a.name), parameterLabel(b.name)))
 })
+// The parameter whose networks are shown, one at a time (GH-4875): `?parameter=` keeps it in the address, to be shared
+const opened = computed(() => typeof route.query.parameter === 'string' ? route.query.parameter : undefined)
+const router = useRouter()
+async function toggleNetworks(name: string, event: Event) {
+  const button = event.currentTarget as HTMLElement
+  // without the hash, which the router would scroll back to
+  await router.replace({ query: { ...route.query, parameter: opened.value === name ? undefined : name }, hash: '' })
+  await nextTick()
+  // the entry closed above this one may have taken it off the screen
+  button.scrollIntoView({ block: 'nearest' })
+}
+
 // An entry the search of the header leads to (`/glossary#temperature_dew_point`, GH-3790): once the list is there the page
 // scrolls to it, shows it as the one the reader came for (the focus is on it, which is its mark) and keeps the list as it is. An
 // entry that the field or the unit hides is shown: the link names it
 const reveal = useRevealHash()
-async function revealNamed() {
-  if (!glossary.value || !route.hash)
+async function revealNamed(hash: string = route.hash) {
+  if (!glossary.value || !hash)
     return
-  let name = route.hash.slice(1)
+  let name = hash.slice(1)
   try {
     name = decodeURIComponent(name)
   }
@@ -110,11 +122,20 @@ async function revealNamed() {
     unitType.value = undefined
   }
   await nextTick()
-  reveal(route.hash)
+  reveal(hash)
 }
 // not while the page is set up: the server's page has no hash, and the browser's first render must be the server's (GH-4668)
-watch([glossary, () => route.hash], revealNamed)
-onMounted(revealNamed)
+watch([glossary, () => route.hash], () => revealNamed())
+// the page arrived at: the entry the address names by its anchor, else the one it opens. Not again when a button opens one
+let arrived = false
+async function revealArrived() {
+  if (arrived || !glossary.value)
+    return
+  arrived = true
+  await revealNamed(route.hash || (opened.value ? `#${encodeURIComponent(opened.value)}` : ''))
+}
+watch(glossary, revealArrived)
+onMounted(revealArrived)
 </script>
 
 <template>
@@ -195,6 +216,18 @@ onMounted(revealNamed)
             <p class="text-xs font-mono text-gray-500 dark:text-gray-400 mt-1">
               {{ entry.name }}
             </p>
+            <p class="text-sm mt-1">
+              <button
+                type="button"
+                class="min-h-6 text-primary-700 dark:text-primary-500 underline hover:no-underline text-left cursor-pointer"
+                :aria-expanded="opened === entry.name"
+                data-testid="glossary-networks-toggle"
+                @click="toggleNetworks(entry.name, $event)"
+              >
+                {{ t('glossary.networks.toggle') }}<span class="sr-only">: {{ parameterLabel(entry.name) }}</span>
+              </button>
+            </p>
+            <GlossaryNetworks v-if="opened === entry.name" :parameter="entry.name" class="mt-2" />
             <p v-if="topicOfParameter(entry.name)" class="text-sm mt-1">
               <NuxtLink :to="localePath(measurementPath(topicOfParameter(entry.name)!))" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
                 {{ t('glossary.howMeasured') }}<span class="sr-only">: {{ parameterLabel(entry.name) }}</span>

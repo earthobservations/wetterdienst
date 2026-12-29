@@ -31,8 +31,8 @@ registerEndpoint('/api/glossary', () => hangs ? new Promise(() => {}) : glossary
 // The page no longer awaits `/api/glossary` in setup -- awaiting suspended the whole route and
 // made its own loading state unreachable -- so mountSuspended() returns while the request is still
 // out. Every assertion here is about what the answer renders, so wait for it.
-async function mountGlossary() {
-  const wrapper = await mountSuspended(GlossaryPage)
+async function mountGlossary(route?: string) {
+  const wrapper = await mountSuspended(GlossaryPage, route ? { route } : {})
   await vi.waitFor(() => expect((wrapper.vm as any).pending).toBe(false), { timeout: 5000 })
   return wrapper
 }
@@ -220,5 +220,33 @@ describe('glossary Page', () => {
     expect(labels).toContain('Energy per area')
     expect(labels).not.toContain('energy per area')
     expect(labels).toContain('Temperature')
+  })
+})
+
+describe('glossary Page, the networks of a parameter (GH-4875)', () => {
+  const buttons = (wrapper: Awaited<ReturnType<typeof mountGlossary>>) => wrapper.findAll('[data-testid="glossary-networks-toggle"]')
+
+  it('keeps the opened parameter in the address, one at a time', async () => {
+    clearNuxtData()
+    served = entries
+    const wrapper = await mountGlossary('/glossary?q=s')
+    onTestFinished(() => wrapper.unmount())
+    const replace = vi.spyOn(useRouter(), 'replace')
+    onTestFinished(() => replace.mockRestore())
+    await buttons(wrapper)[0]!.trigger('click')
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith({ query: { q: 's', parameter: 'temperature_air_mean_2m' }, hash: '' }))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="glossary-networks"]')).toHaveLength(1), { timeout: 5000 })
+    await buttons(wrapper)[0]!.trigger('click')
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith({ query: { q: 's', parameter: undefined }, hash: '' }))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="glossary-networks"]')).toHaveLength(0), { timeout: 5000 })
+  })
+
+  it('opens the parameter the address names', async () => {
+    clearNuxtData()
+    served = entries
+    const wrapper = await mountGlossary('/glossary?parameter=temperature_air_mean_2m')
+    onTestFinished(() => wrapper.unmount())
+    expect(wrapper.find('[data-testid="glossary-networks-toggle"][aria-expanded="true"]').text()).toContain('2')
+    expect(wrapper.findAll('[data-testid="glossary-networks"]')).toHaveLength(1)
   })
 })
