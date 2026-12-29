@@ -450,6 +450,11 @@ def answer_cut_to_window() -> Generator[None]:
         ANSWER_WINDOW.reset(token)
 
 
+def local_date_end_key(station_id: str, end: dt.datetime) -> str:
+    """Name an end of a station list that is a local date (`TimeseriesRequest._local_date_ends`)."""
+    return f"{station_id}@{round(end.timestamp() * 1_000_000)}"
+
+
 @dataclass(kw_only=True)
 class TimeseriesRequest:
     """Core class for timeseries information of a source."""
@@ -598,6 +603,11 @@ class TimeseriesRequest:
     # it wrong costs a spurious warning, never a dropped argument -- which is what the per-provider
     # `periods` field it replaces used to cost.
     _selects_by_period: ClassVar[bool] = False
+
+    #: the ends of the station list that are a date of the station's local clock, published as the UTC instant its day
+    #: begins (`2013-06-11T05:00Z` in Eastern Standard Time), each as `local_date_end_key` names it. The whole of that
+    #: day holds readings, which the row estimate of the REST API counts (GH-5231). Filled by `_all`
+    _local_date_ends: frozenset[str] = field(default=frozenset(), init=False, repr=False, compare=False)
 
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:  # noqa: ARG002
         """Say how far back the `recent` release of a dataset reaches, as a margin over what it holds.

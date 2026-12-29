@@ -20,6 +20,7 @@ from tests.ui.test_operations import _selection_of, _values_result_of_shape
 from wetterdienst import Settings, Wetterdienst
 from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import count_readings
+from wetterdienst.model.request import local_date_end_key
 from wetterdienst.model.result import StationsFilter
 from wetterdienst.provider.dwd.dmo import DwdDmoRequest
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
@@ -27,6 +28,8 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.pollen import DwdPollenRequest
 from wetterdienst.provider.dwd.swsmos import DwdSwsmosRequest
 from wetterdienst.provider.dwd.uvi import DwdUviRequest
+from wetterdienst.provider.eccc.observation import EcccObservationRequest
+from wetterdienst.provider.nrcs.snotel import NrcsSnotelRequest
 from wetterdienst.settings import RESTAPI_MAX_ROWS_IN_FLIGHT
 from wetterdienst.ui import restapi
 from wetterdienst.ui.limits import (
@@ -796,3 +799,50 @@ def test_the_files_of_the_station_past_one_that_may_have_closed_are_counted() ->
     assert _station_ids_read(stations, stations.df, by_list_end=True).len() == 2
     assert estimate_largest_station_rows_read(stations) == estimate_largest_station_rows_read(second_alone) > 0
     assert estimate_rows(stations) == 2
+
+
+@pytest.mark.parametrize("local_date", [True, False], ids=["date", "instant"])
+@pytest.mark.parametrize(
+    ("request_class", "parameters", "end", "window"),
+    [
+        # the last local day of a station in Eastern Standard Time, and of one in Pacific Standard Time
+        (
+            EcccObservationRequest,
+            "hourly/data",
+            dt.datetime(2013, 6, 11, 5, tzinfo=_UTC),
+            (dt.datetime(2013, 6, 11, 6, tzinfo=_UTC), dt.datetime(2013, 6, 12, 4, tzinfo=_UTC)),
+        ),
+        (
+            NrcsSnotelRequest,
+            "hourly/snowpack",
+            dt.datetime(2013, 6, 11, 8, tzinfo=_UTC),
+            (dt.datetime(2013, 6, 11, 9, tzinfo=_UTC), dt.datetime(2013, 6, 12, 7, tzinfo=_UTC)),
+        ),
+    ],
+    ids=["eccc", "snotel"],
+)
+def test_the_last_local_day_of_a_closed_station_is_counted(
+    request_class: type[TimeseriesRequest],
+    parameters: str,
+    end: dt.datetime,
+    window: tuple[dt.datetime, dt.datetime],
+    local_date: bool,  # noqa: FBT001
+) -> None:
+    """A list that writes a local date ends where the last day begins, and the day holds readings (GH-5231)."""
+    request = request_class(parameters=parameters, start=window[0], end=window[1])
+    stations = _stations_of(request, 1, start=dt.datetime(2000, 1, 1, tzinfo=_UTC), end=end)
+    if local_date:
+        request._local_date_ends = frozenset({local_date_end_key(stations.df["station_id"].item(), end)})  # noqa: SLF001
+
+    assert estimate_rows(stations) == (23 * len(stations.parameters) if local_date else 0)
+
+
+def test_a_day_of_a_daily_list_of_local_dates_is_not_counted_twice() -> None:
+    """A daily reading is stamped at midnight UTC of its date, so the end of the list already holds it (GH-5231)."""
+    end = dt.datetime(2013, 6, 11, 8, tzinfo=_UTC)
+    window = (dt.datetime(2013, 6, 12, tzinfo=_UTC), dt.datetime(2013, 6, 20, tzinfo=_UTC))
+    request = NrcsSnotelRequest(parameters="daily/snowpack", start=window[0], end=window[1])
+    stations = _stations_of(request, 1, start=dt.datetime(2000, 1, 1, tzinfo=_UTC), end=end)
+    request._local_date_ends = frozenset({local_date_end_key(stations.df["station_id"].item(), end)})  # noqa: SLF001
+
+    assert estimate_rows(stations) == 0
