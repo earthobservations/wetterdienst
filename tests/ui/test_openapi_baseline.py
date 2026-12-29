@@ -1312,3 +1312,26 @@ def test_a_default_beside_a_union_is_not_held_against_a_value() -> None:
 
     assert _map_change(of_strings, _with_member(of_strings, "a", {"default": 5})) == ([], [])
     assert _map_change({"type": "object", "additionalProperties": {"default": "b"}}, of_strings)[1] == []
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        pytest.param({"type": "object", "additionalProperties": True}, id="map"),
+        pytest.param({"type": "string"}, id="string"),
+        pytest.param({"type": "array", "items": _ref("Settings")}, id="list"),
+    ],
+)
+def test_a_field_titled_like_a_component_is_not_taken_for_it(rest: dict[str, Any]) -> None:
+    """`settings: Settings | str` that is `settings: str` is a narrowed answer, though pydantic titles it `Settings`."""
+    documents = []
+    for settings in ({"anyOf": [_ref("Settings"), rest]}, rest):
+        document = _document()
+        document["components"]["schemas"]["Settings"] = {"type": "object", "properties": {"x": {"type": "string"}}}
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = {
+            "type": "object",
+            "properties": {"settings": {**copy.deepcopy(settings), "title": "Settings"}},
+        }
+        documents.append(document)
+
+    assert breaking_changes(*documents) == []

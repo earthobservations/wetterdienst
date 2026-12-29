@@ -52,7 +52,8 @@ the map (of the pattern its name matches, where the map has `patternProperties`;
 members that are a map now, is told by the members that are gone. An object that said nothing of the values under its
 keys is no map: of a request it may not be closed (`additionalProperties: false`), and an answer of it that has fixed
 members now is none. Once its values are held to something they are compared as those of a typed map are (an answer's
-`true` is not): a request is told of an enum or a required member, a request and an answer of a format.
+`true`, and an object with no `additionalProperties`, are not): a request is told of an enum or a required member, a
+request and an answer of a format.
 
 A `format` is part of the type of a member (GH-4892): `date-time` makes a generated client read a string as a date, so
 one that is added, changed or taken away is a finding, of a request and of a response. The one exception: a request map
@@ -263,7 +264,8 @@ def _schema(
         if pair in seen:
             return []
         seen |= {pair}
-    raw_old, raw_new = old_node, new_node
+    # a node that stands in for a union has the title of its field, which is not the name of a component
+    raw_old, raw_new = ({k: v for k, v in node.items() if k != "title"} for node in (old_node, new_node))
     old_node, new_node = old.resolve(old_node), new.resolve(new_node)
     old_alternatives = old_node.get("anyOf") or old_node.get("oneOf")
     new_alternatives = new_node.get("anyOf") or new_node.get("oneOf")
@@ -523,7 +525,8 @@ def _map(
     """Compare what stands under any key of an object, of a map: one with a schema for `additionalProperties`.
 
     `true`, `{}`, a schema of annotations alone and no `additionalProperties` at all say nothing of a value, so such an
-    object is no map: it may become one of fixed members. What its values are held to now is still compared (GH-4916).
+    object is no map: it may become one of fixed members. What the values of `{}`, of annotations alone or of a
+    request's `true` are held to now is still compared (GH-4916).
     """
     values, new_values = old_node.get("additionalProperties"), new_node.get("additionalProperties")
     new_type = _type_of(new_node)
