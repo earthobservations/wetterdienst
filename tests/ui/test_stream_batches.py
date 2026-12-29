@@ -15,6 +15,7 @@ from tests.ui.test_metrics import _series, fresh_mcp, served  # noqa: F401
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from tests.ui.test_work_stops_at_timeout import STATIONS, SlowProvider, _params, slow  # noqa: F401
 from wetterdienst.model.result import ValuesResult
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui import streaming
 from wetterdienst.util.datetime import timestamps_to_string
 
@@ -128,14 +129,24 @@ def test_a_stream_of_many_batches_is_counted_as_one_request(
     slow: SlowProvider,  # noqa: ARG001
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The metrics count the request and its rows once, however many chunks its answer has."""
-    monkeypatch.setattr(streaming, "ROWS_BATCH", 1)
+    """The metrics count a request once, however many chunks each of its stations is written in."""
+
+    def five_days(*_args: object, **_kwargs: object) -> pl.DataFrame:
+        days = [dt.datetime(2000, 1, day, tzinfo=_UTC) for day in range(1, 6)]
+        return pl.DataFrame(
+            {"timestamp": days, "parameter": ["tmk"] * 5, "value": [0.1] * 5},
+            schema_overrides={"timestamp": pl.Datetime("us", "UTC")},
+        )
+
+    monkeypatch.setattr(DwdObservationRequest._values, "_collect_station_parameter_or_dataset", five_days)  # noqa: SLF001
+    monkeypatch.setattr(streaming, "ROWS_BATCH", 2)
     client, scrape, _ = served
 
     response = client.get("/api/v1/values", params=_params(STATIONS[:3], format="ndjson"))
 
     assert response.status_code == 200
-    assert len(response.content.splitlines()) == 5
+    # the head, five rows of each of three stations, the end
+    assert len(response.content.splitlines()) == 17
     requests = _series(scrape(), "wetterdienst_requests_total")
     assert list(requests.values()) == [1]
     assert 'status="200"' in next(iter(requests))

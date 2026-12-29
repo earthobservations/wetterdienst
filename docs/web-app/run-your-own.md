@@ -72,7 +72,8 @@ station (446,824 rows of `daily/kl`, cached, so that the provider was asked once
 
 `ndjson` is written a long station 2,000 rows at a time and holds about what `csv` does: a station of 390,000 rows,
 read from a local stand-in for the source, peaked 240 MB over an idle server as `ndjson` and 250 MB as `csv` (macOS;
-about 0.7 GB as `ndjson` when the whole station was written at once).
+about 0.7 GB as `ndjson` when the whole station was written at once). These figures include reading and parsing what
+the source sent, unlike the table's.
 
 So **a row takes about 1 KB** (a row of the JSON body is 200 bytes), a quarter of it as `csv`. A server with no other
 bound takes, at its peak, the cap times the rows of an answer times 1 KB: the old defaults, 32 requests of 500,000
