@@ -140,6 +140,27 @@ def test_a_parameter_no_network_has_lists_none(monkeypatch: pytest.MonkeyPatch) 
     assert glossary(parse(text))["entries"] == get_glossary(parameter="snow_depth")
 
 
+def test_a_network_that_cannot_be_imported_is_left_out_and_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The warning names the module that is missing, and none of the paths the error's text has."""
+    resolve = Wetterdienst.resolve
+
+    def broken(provider: str, network: str) -> Any:  # noqa: ANN401
+        if (provider, network) == ("dwd", "observation"):
+            msg = "No module named 'h5py' in /srv/secret"
+            raise ModuleNotFoundError(msg, name="h5py")
+        return resolve(provider, network)
+
+    monkeypatch.setattr(Wetterdienst, "resolve", broken)
+
+    answer = _rest(parameter="snow_depth")
+
+    (entry,) = [e for e in answer["parameters"] if e["name"] == "snow_depth"]
+    assert ("dwd", "observation") not in [(n["provider"], n["network"]) for n in entry["networks"]]
+    (warning,) = answer["metadata"]["warnings"]
+    assert warning["code"] == "network-not-importable"
+    assert warning["message"].endswith("cannot be imported on this server: the module 'h5py' is missing")
+
+
 def test_a_name_no_parameter_has_is_told_with_a_hint() -> None:
     """An answer of no entry says why, with the closest name, and names the glossary as where the names are."""
     answer = _rest(parameter="snow_debth")

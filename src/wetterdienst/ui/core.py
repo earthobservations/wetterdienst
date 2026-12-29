@@ -3088,12 +3088,14 @@ def _networks_with(parameter: str) -> list[GlossaryNetwork]:
             try:
                 metadata = Wetterdienst.resolve(provider, network).metadata
             except ImportError as e:
+                # the module alone: the text of an `ImportError` names a path of the server (GH-3086)
                 log.info(f"{provider}/{network} cannot be imported: {e}")
+                missing = f": the module '{e.name}' is missing" if isinstance(e, ModuleNotFoundError) and e.name else ""
                 warn_response(
                     log,
                     "network-not-importable",
                     f"{provider}/{network} is left out of the networks of '{parameter}', it cannot be imported on this "
-                    "server",
+                    f"server{missing}",
                 )
                 continue
             resolutions = [
