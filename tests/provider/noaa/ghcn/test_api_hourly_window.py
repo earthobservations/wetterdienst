@@ -21,7 +21,7 @@ from wetterdienst import Settings
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest, api
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
 UTC = dt.UTC
 STATION = "ACM00078861"
@@ -138,10 +138,31 @@ def test_only_the_columns_of_what_is_read_are_parsed(monkeypatch: pytest.MonkeyP
     ]
 
 
-def test_a_line_with_more_fields_than_the_header_is_still_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+def _overfull_and_cut(body: bytes) -> bytes:
+    line = body.split(b"\n")[1]
+    return body + b"\n" + line + b"|1|2|3\n" + line[:30]
+
+
+def _open_quote(body: bytes) -> bytes:
+    head, first, rest = body.split(b"\n", 2)
+    fields = first.split(b"|")
+    # a column that a request for the temperature does not read
+    fields[head.split(b"|").index(b"visibility")] = b'"1'
+    return b"\n".join([head, b"|".join(fields), rest])
+
+
+@pytest.mark.parametrize(
+    "garble",
+    [
+        pytest.param(lambda body: body + b"\n" + body.split(b"\n")[1] + b"|1|2", id="a-line-too-long"),
+        pytest.param(_overfull_and_cut, id="beside-a-cut-line"),
+    ],
+)
+def test_a_line_with_more_fields_than_the_header_is_still_refused(
+    monkeypatch: pytest.MonkeyPatch, garble: Callable[[bytes], bytes]
+) -> None:
     """A garbled body is no file to read some columns of: it is refused, as when every column was read."""
-    body = _file()
-    serve(monkeypatch, api, {f"GHCNh_{STATION}": body + b"\n" + body.split(b"\n")[1] + b"|1|2"})
+    serve(monkeypatch, api, {f"GHCNh_{STATION}": garble(_file())})
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data", "temperature_air_2m")],
         start=RUN_START,
@@ -149,4 +170,17 @@ def test_a_line_with_more_fields_than_the_header_is_still_refused(monkeypatch: p
         settings=Settings(cache_disable=True),
     )
     with pytest.raises(pl.exceptions.ComputeError, match="more fields"):
+        stations_result(request, "hourly", "data", STATION).values().all()
+
+
+def test_a_quote_that_is_not_closed_is_still_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rows after it are not left out without a word."""
+    serve(monkeypatch, api, {f"GHCNh_{STATION}": _open_quote(_file())})
+    request = NoaaGhcnRequest(
+        parameters=[("hourly", "data", "temperature_air_2m")],
+        start=RUN_START,
+        end=RUN_END,
+        settings=Settings(cache_disable=True),
+    )
+    with pytest.raises(pl.exceptions.ComputeError):
         stations_result(request, "hourly", "data", STATION).values().all()

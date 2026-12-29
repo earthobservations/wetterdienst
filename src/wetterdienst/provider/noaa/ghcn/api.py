@@ -417,6 +417,10 @@ def _cuts(dataset: DatasetModel, start: dt.datetime | None, end: dt.datetime | N
     The rows beside the window as far as the longest run of the dataset reaches, which say whether a run is long enough
     anywhere near the window: where one is, the reporting step it is judged at is needed, that of the calendar year of
     its first reading, so the whole years are read; and where they cannot tell it either, every row.
+
+    `step` judges a reading against the last one before it that is no spike, and is given the two days of
+    `_NEIGHBOURS` to find it: a series that alternates by more than its limit for weeks up to a window is judged
+    against the first reading of the cut instead.
     """
     everything = _Cut(None, None, None)
     if start is None or end is None:
@@ -438,8 +442,9 @@ def _ghcnh_columns(content: BytesIO, parameters: Collection[str]) -> list[str] |
     Each element with its codes, the speed beside a direction (a 0 beside a speed of 0 is a calm, GH-2794) and, for the
     precipitation, the report type that says which report closes its hour (GH-2841).
 
-    None reads every column: for a body with more separators than its lines have fields, which a read of some columns
-    would take without a word and a read of all refuses.
+    None reads every column, for a body that is not regular: a quote, or a count of separators that is not that of the
+    header for every line. A read of some columns takes a line with too many fields without a word, and loses the rows
+    after a quote that is not closed; a read of all refuses them.
     """
     wanted = {"STATION", "DATE"}
     for parameter in parameters:
@@ -452,7 +457,7 @@ def _ghcnh_columns(content: BytesIO, parameters: Collection[str]) -> list[str] |
     content.seek(0)
     body = content.getvalue()
     lines = body.count(b"\n") + (not body.endswith(b"\n"))
-    if body.count(b"|") > (len(header) - 1) * lines:
+    if b'"' in body or body.count(b"|") != (len(header) - 1) * lines:
         return None
     return [column for column in header if column in wanted]
 
