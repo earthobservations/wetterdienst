@@ -3925,8 +3925,11 @@ def silence_timeout(seconds: float) -> ClientTimeout:
     Not a total (a slow link may take longer to fetch a large file, as long as it is not silent), as the numeric
     timeout of the client kwargs, which is 30 seconds by default, is not (GH-2258); for a source that is asked first
     and may hang, so that a second source is read in time (`noaa/ghcn` `daily`, GH-4230).
+
+    `connect` as well as `sock_connect`: only `connect` covers the name lookup, the TLS handshake and the `CONNECT` of
+    an HTTPS proxy (GH-5279). It counts a wait for a free pooled connection too, as the default timeout does.
     """
-    return ClientTimeout(sock_connect=seconds, sock_read=seconds)
+    return ClientTimeout(connect=seconds, sock_connect=seconds, sock_read=seconds)
 
 
 def download_file(
