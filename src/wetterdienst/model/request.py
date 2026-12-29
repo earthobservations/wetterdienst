@@ -89,6 +89,7 @@ from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.names import match_names, names_holding
 from wetterdienst.util.network import dropping_unreadable_downloads
 from wetterdienst.util.place_names import match_place_names
+from wetterdienst.util.progress import progress_status
 from wetterdienst.util.python import to_list
 from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, records_warnings, warn_response
 
@@ -1196,7 +1197,10 @@ class TimeseriesRequest:
 
         """
         # a file of the cache that the provider could not read is dropped from it (GH-4957)
-        with dropping_unreadable_downloads():
+        with (
+            progress_status(cast("Settings", self.settings), "reading the station list"),
+            dropping_unreadable_downloads(),
+        ):
             df = self._all()
             result = df.collect(background=False)
         if not isinstance(result, pl.DataFrame):

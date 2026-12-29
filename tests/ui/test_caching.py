@@ -890,13 +890,29 @@ def test_readiness_is_a_problem_kind_with_its_status_and_a_probe_not_a_tool() ->
 # -- a full cache disk (GH-4904)
 
 
+def _join_probes() -> None:
+    """Wait for the threads of the probes that are still writing."""
+    for thread in threading.enumerate():
+        if thread.name == "ready-probe":
+            thread.join()
+
+
 @pytest.fixture
-def _no_probe_kept() -> Iterator[None]:
-    """Let each test meet a server that has not probed its disk yet."""
+def _no_probe_kept(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Let each test meet a server that has not probed its disk yet, and have its checks wait for the probe.
+
+    The check waits `PROBE_WAIT_SECONDS` for the probe's thread and then answers what it knew before, which on a slow
+    disk (GH-5240) is not what a test asks about: here it waits for the thread itself, without a limit. A test of the
+    wait sets its own.
+    """
     from wetterdienst.ui import readiness  # noqa: PLC0415
 
+    # a probe of an earlier test that still writes would have the next check answer without probing
+    _join_probes()
     readiness._probed = None  # noqa: SLF001
+    monkeypatch.setattr(readiness, "PROBE_WAIT_SECONDS", None)
     yield
+    _join_probes()
     readiness._probed = None  # noqa: SLF001
 
 
@@ -1002,6 +1018,7 @@ def test_the_probe_is_kept_for_a_short_time_and_asked_again_after(
 
     monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
     (tmp_path / "cache").mkdir()
+    real_fsync = os.fsync
     probes = _full_disk(monkeypatch)
     now = [1000.0]
     monkeypatch.setattr("wetterdienst.ui.readiness.time.monotonic", lambda: now[0])
@@ -1014,9 +1031,7 @@ def test_the_probe_is_kept_for_a_short_time_and_asked_again_after(
     assert len(probes) == 1
     now[0] += 1
     # the disk has room again: said once the probe is asked again, and not before
-    monkeypatch.undo()
-    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setattr("wetterdienst.ui.readiness.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("wetterdienst.ui.readiness.os.fsync", real_fsync)
     assert client.get("/ready").json() == {"status": "ready"}
 
 

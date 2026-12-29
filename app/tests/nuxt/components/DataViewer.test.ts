@@ -19,6 +19,9 @@ import { providersAnswer } from '../fixtures/providers'
 // Arrow table DuckDB gives, every statement loading the table at once. It gives no result schema,
 // which the check of an edited query reads
 const duckdb = vi.hoisted(() => ({ answer: async (_sql: string): Promise<Record<string, unknown>[]> => [] }))
+// the files of the engine are read before it is started (`utils/engine-files.ts`), which the test's environment has no server for
+vi.mock('~/utils/engine-files', () => ({ readEngineFiles: vi.fn(async () => {}) }))
+
 vi.mock('@duckdb/duckdb-wasm', () => ({
   getPlatformFeatures: async () => ({ wasmExceptions: true }),
   ConsoleLogger: class {},

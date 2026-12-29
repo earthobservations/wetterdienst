@@ -297,6 +297,8 @@ already).
 - Without one, compare `metadata.request.stations.ids` (up to 100, padded: `1048` is `01048`) with yours, or ask
   `stations` for it without `timestamp`.
 - The `history` block lists the stations of the request.
+- Where the stations were selected by a point (`latitude` and `longitude` with `rank` or `distance`), each station of
+  `values` and `history` has `distance`, its kilometres from the point.
 - `interpolate` and `summarize` list the stations once for each dataset, each with `distance` (km) and
   `elevation_difference` (m); the GeoJSON always lists them. The rows name their stations by id (`taken_station_ids`,
   `taken_station_id`), see [Interpolation](../interpolation.md#which-stations-an-answer-was-made-from). A CSV holds the

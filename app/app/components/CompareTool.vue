@@ -237,7 +237,7 @@ const failure = ref('')
 /** The answers kept for the visit, by the stations and the years: a swap, a switch of the view or a return to a pair shown before asks nothing */
 const answers = new Map<string, CompareRecords>()
 let generation = 0
-/** The request of the load that is on screen, which Cancel and the next load that asks give up */
+/** The request of the latest load, which Cancel and the next load give up, one that asks for nothing as well (GH-5213) */
 let loading: AbortController | null = null
 
 const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
@@ -253,6 +253,9 @@ async function load(keep = false, compared = false) {
   const years = askedPeriod.value
   const key = requestKey.value
   const mine = ++generation
+  // whatever was asked for before is read by nobody: it is stopped, so that the server does not read on for it
+  loading?.abort()
+  loading = null
   if (!ids || !years || !key) {
     records.value = null
     status.value = 'idle'
@@ -265,14 +268,11 @@ async function load(keep = false, compared = false) {
     status.value = 'done'
     return
   }
-  let signal: AbortSignal | undefined
   if (!keep) {
     status.value = 'loading'
     failure.value = ''
-    loading?.abort()
-    loading = new AbortController()
-    signal = loading.signal
   }
+  const { signal } = loading = new AbortController()
   try {
     const read = await fetchCompareRecords((url, options) => compareFetch(url, { ...options, signal }), [...ids].sort(), years)
     if (mine !== generation || (keep && (read.notRead.length || (compared && hasOutage(read)))))

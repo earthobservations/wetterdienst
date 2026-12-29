@@ -35,6 +35,13 @@ export interface RowLimits {
 /** The limits of a server that sets none of its own (`RESTAPI_MAX_*` of `wetterdienst.settings`). */
 export const DEFAULT_ROW_LIMITS: Readonly<RowLimits> = { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000 }
 
+/**
+ * How long before now the end in a station list may lie and the station still be counted as
+ * reporting, as the server counts it (`_LIST_END_LAG` of `ui/limits.py`): a list's end lags the data.
+ */
+const LIST_END_LAG = 7 * DAY
+const LIST_END_LAGS: Partial<Record<Resolution, number>> = { monthly: 62 * DAY, annual: 732 * DAY }
+
 /** The minutes between two readings of a resolution: none for `subdaily`, which names no interval. */
 const STEP_MINUTES: Partial<Record<Resolution, number>> = {
   '1_minute': 1,
@@ -100,6 +107,16 @@ export function countReadings(resolution: Resolution, start: number, end: number
   if (resolution === 'annual')
     return to.getUTCFullYear() - anchor.getUTCFullYear() + 1
   return (to.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + to.getUTCMonth() - anchor.getUTCMonth() + 1
+}
+
+/**
+ * The instant up to which the rows of a station are counted, from the end its list states, as the
+ * server counts it (`_counted_end`): a date (an end at midnight UTC) to the end of its day, and one no
+ * more than the lag of the resolution before now to now, or to the end of its day where that is later.
+ */
+function countedEnd(end: number, resolution: Resolution, now: number): number {
+  const last = end % DAY === 0 ? end + DAY - 1 : end
+  return last + (LIST_END_LAGS[resolution] ?? LIST_END_LAG) >= now ? Math.max(last, now) : last
 }
 
 /** A station's record as the station list has it: where its readings begin and end, null where it publishes none. */
@@ -170,6 +187,8 @@ function rangeBounds(range: DateWindow | undefined): { start: number, end: numbe
  * the request, times the parameters (once for each timestamp in the wide shape). An upper bound: a
  * station that has less data than its record makes the answer smaller.
  *
+ * The end a list states is counted as `countedEnd` says, as it lags the data.
+ *
  * A station without a start of its record is counted within the window where there is one, and
  * otherwise adds nothing and is counted as `unknown`: the server assumes a start from the periods of
  * the dataset, which the page does not know. Nor does one without an end know where it ends: it
@@ -186,7 +205,8 @@ export function estimateRows(input: RowEstimateInput): RowEstimate {
   let last = -Infinity
   for (const record of input.records) {
     const recordStart = record.start_timestamp ? timestampDate(record.start_timestamp)?.getTime() : undefined
-    const recordEnd = record.end_timestamp ? timestampDate(record.end_timestamp)?.getTime() : undefined
+    const listEnd = record.end_timestamp ? timestampDate(record.end_timestamp)?.getTime() : undefined
+    const recordEnd = listEnd === undefined ? undefined : countedEnd(listEnd, input.resolution, now)
     let start = recordStart ?? bounds?.start
     if (start === undefined) {
       unknown++

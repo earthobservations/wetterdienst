@@ -12,6 +12,9 @@ import { HARDENING } from '~/utils/query-hardening'
 const browser = vi.hoisted(() => ({ features: async () => ({ wasmExceptions: true }) }))
 // the files the panel starts DuckDB from, which Vite turns into URLs of the app (`?url`); the Node build has no use for them
 const started = vi.hoisted(() => ({ workers: [] as unknown[], modules: [] as unknown[] }))
+// the files of the engine are read before it is started (`utils/engine-files.ts`), which the test's environment has no server for
+vi.mock('~/utils/engine-files', () => ({ readEngineFiles: vi.fn(async () => {}) }))
+
 vi.mock('@duckdb/duckdb-wasm', async () => {
   const { nodeDuckDB } = await import('../../duckdb-node')
   return {

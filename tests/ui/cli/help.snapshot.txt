@@ -15,7 +15,7 @@ Usage: wetterdienst [OPTIONS] COMMAND [ARGS]...
   Run `wetterdienst COMMAND --help` for a command's options and examples.
 
 Options:
-  -v, --version  Show the version and exit.
+  -V, --version  Show the version and exit.
   --help         Show this message and exit.
 
 Commands:
@@ -90,9 +90,12 @@ Options:
                                   the data) beside the --target file as <file>.metadata.json. A
                                   .json or .geojson file holds it already; a .csv file does not.
                                   Needs --target. Default: false
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
   Examples:
@@ -132,15 +135,18 @@ Usage: wetterdienst auth [OPTIONS]
   whether the credentials are `configured`. The exit code is 0 whatever `valid` is: read the answer.
 
 Options:
-  --provider TEXT  Data provider/organisation. List the provider/network combinations with:
-                   wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws,
-                   geosphere  [required]
-  --network TEXT   Data network of the provider. Examples: observation, mosmix, radar, ghcn, pegel,
-                   hydrology  [required]
-  --debug BOOLEAN  Log at debug level. Default: false
-  --quiet BOOLEAN  Log errors and warnings about the answer only: no progress. Not with --debug.
-                   Default: false
-  --help           Show this message and exit.
+  --provider TEXT      Data provider/organisation. List the provider/network combinations with:
+                       wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws,
+                       geosphere  [required]
+  --network TEXT       Data network of the provider. Examples: observation, mosmix, radar, ghcn,
+                       pegel, hydrology  [required]
+  --debug BOOLEAN      Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN  Only errors and warnings about the answer. -q takes no value. Not with -v or
+                       --debug. Default: false
+  -v, --verbose        Write log lines instead of the live progress bar of a terminal, as where
+                       stderr is a file or a pipe. Twice (-vv): at debug level, as --debug. Not with
+                       -q.
+  --help               Show this message and exit.
 
   Examples:
 
@@ -193,9 +199,12 @@ Options:
   --format [json|compact]  Output format: json, or compact (a header and a table for each dataset
                            with a row for each parameter, a fraction of the characters of the JSON).
                            Default: json
-  --debug BOOLEAN          Log at debug level. Default: false
-  --quiet BOOLEAN          Log errors and warnings about the answer only: no progress. Not with
-                           --debug. Default: false
+  --debug BOOLEAN          Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN      Only errors and warnings about the answer. -q takes no value. Not with -v
+                           or --debug. Default: false
+  -v, --verbose            Write log lines instead of the live progress bar of a terminal, as where
+                           stderr is a file or a pipe. Twice (-vv): at debug level, as --debug. Not
+                           with -q.
   --help                   Show this message and exit.
 
   Examples:
@@ -215,19 +224,22 @@ Usage: wetterdienst fields [OPTIONS]
   DWD observation only: no other provider publishes such a description. The answer is JSON.
 
 Options:
-  --provider TEXT     Data provider/organisation. List the provider/network combinations with:
-                      wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws,
-                      geosphere  [required]
-  --network TEXT      Data network of the provider. Examples: observation, mosmix, radar, ghcn,
-                      pegel, hydrology  [required]
-  --resolution TEXT   Resolution name, e.g. daily or hourly.  [required]
-  --dataset TEXT      Dataset name, e.g. climate_summary or precipitation.  [required]
-  --period TEXT       Period name, e.g. historical, recent or now.  [required]
-  --language [en|de]  Language of the field descriptions. Default: en
-  --debug BOOLEAN     Log at debug level. Default: false
-  --quiet BOOLEAN     Log errors and warnings about the answer only: no progress. Not with --debug.
-                      Default: false
-  --help              Show this message and exit.
+  --provider TEXT      Data provider/organisation. List the provider/network combinations with:
+                       wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws,
+                       geosphere  [required]
+  --network TEXT       Data network of the provider. Examples: observation, mosmix, radar, ghcn,
+                       pegel, hydrology  [required]
+  --resolution TEXT    Resolution name, e.g. daily or hourly.  [required]
+  --dataset TEXT       Dataset name, e.g. climate_summary or precipitation.  [required]
+  --period TEXT        Period name, e.g. historical, recent or now.  [required]
+  --language [en|de]   Language of the field descriptions. Default: en
+  --debug BOOLEAN      Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN  Only errors and warnings about the answer. -q takes no value. Not with -v or
+                       --debug. Default: false
+  -v, --verbose        Write log lines instead of the live progress bar of a terminal, as where
+                       stderr is a file or a pipe. Twice (-vv): at debug level, as --debug. Not with
+                       -q.
+  --help               Show this message and exit.
 
 
 $ wetterdienst glossary --help
@@ -256,9 +268,12 @@ Options:
   --format [json|compact]         Output format: json, or compact (a header and a table of the
                                   parameters with a row for each, two fifths to three quarters
                                   smaller than the JSON). Default: json
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
 
@@ -296,9 +311,12 @@ Options:
                            is always there. Default: false
   --with-stations BOOLEAN  Include the stations of the request in JSON or compact output. Default:
                            false
-  --debug BOOLEAN          Log at debug level. Default: false
-  --quiet BOOLEAN          Log errors and warnings about the answer only: no progress. Not with
-                           --debug. Default: false
+  --debug BOOLEAN          Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN      Only errors and warnings about the answer. -q takes no value. Not with -v
+                           or --debug. Default: false
+  -v, --verbose            Write log lines instead of the live progress bar of a terminal, as where
+                           stderr is a file or a pipe. Twice (-vv): at debug level, as --debug. Not
+                           with -q.
   --help                   Show this message and exit.
 
   Examples:
@@ -415,9 +433,12 @@ Options:
                                   ids (taken_station_id, taken_station_ids) say which gave a value;
                                   compact always lists the stations, and has them in basis. GeoJSON
                                   always lists them. Default: false
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
   Examples:
@@ -464,9 +485,12 @@ Options:
                                   run alone. Default: short
   --format [json|compact]         Output format: json, or compact (a header and a table of the runs,
                                   a fraction of the characters of the JSON). Default: json
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
 
@@ -508,9 +532,12 @@ Options:
                                of the characters of the JSON). Default: json
   --pretty BOOLEAN             Pretty-print JSON with 4-space indentation, as REST's pretty=true.
                                Default: false
-  --debug BOOLEAN              Log at debug level. Default: false
-  --quiet BOOLEAN              Log errors and warnings about the answer only: no progress. Not with
-                               --debug. Default: false
+  --debug BOOLEAN              Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN          Only errors and warnings about the answer. -q takes no value. Not
+                               with -v or --debug. Default: false
+  -v, --verbose                Write log lines instead of the live progress bar of a terminal, as
+                               where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                               --debug. Not with -q.
   --help                       Show this message and exit.
 
   Examples:
@@ -550,9 +577,12 @@ Options:
   --format [json|compact]  Output format: json, or compact (a header and the tables of the
                            providers, their licences and their networks, about half the characters
                            of the JSON). Default: json
-  --debug BOOLEAN          Log at debug level. Default: false
-  --quiet BOOLEAN          Log errors and warnings about the answer only: no progress. Not with
-                           --debug. Default: false
+  --debug BOOLEAN          Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN      Only errors and warnings about the answer. -q takes no value. Not with -v
+                           or --debug. Default: false
+  -v, --verbose            Write log lines instead of the live progress bar of a terminal, as where
+                           stderr is a file or a pipe. Twice (-vv): at debug level, as --debug. Not
+                           with -q.
   --help                   Show this message and exit.
 
 
@@ -591,7 +621,8 @@ Usage: wetterdienst restapi [OPTIONS]
 Options:
   --listen TEXT     Listen address as host:port. Default: 127.0.0.1:7890
   --reload BOOLEAN  Reload the service when a source file changes, for development. Default: false
-  --debug BOOLEAN   Log at debug level. Default: false
+  --debug BOOLEAN   Log at debug level, as -vv does. Default: false
+  -v, --verbose     Twice (-vv): log at debug level, as --debug. Once, the log is as without it.
   --help            Show this message and exit.
 
   Examples:
@@ -645,9 +676,12 @@ Options:
                                Default: json
   --pretty BOOLEAN             Pretty-print JSON with 4-space indentation, as REST's pretty=true.
                                Default: false
-  --debug BOOLEAN              Log at debug level. Default: false
-  --quiet BOOLEAN              Log errors and warnings about the answer only: no progress. Not with
-                               --debug. Default: false
+  --debug BOOLEAN              Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN          Only errors and warnings about the answer. -q takes no value. Not
+                               with -v or --debug. Default: false
+  -v, --verbose                Write log lines instead of the live progress bar of a terminal, as
+                               where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                               --debug. Not with -q.
   --help                       Show this message and exit.
 
   Examples:
@@ -766,9 +800,12 @@ Options:
                                   Excel, JSON, GeoJSON and the other bare types) and adds those
                                   parts to the block in a Parquet, NetCDF or Zarr file; a database
                                   --target is refused. Default: false
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
   Examples:
@@ -906,9 +943,12 @@ Options:
                                   the characters of the JSON). Default: json
   --pretty BOOLEAN                Pretty-print JSON with 4-space indentation, as REST's pretty=true.
                                   Default: false
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
   Examples:
@@ -990,9 +1030,12 @@ Options:
                                   the data) beside the --target file as <file>.metadata.json. A
                                   .json or .geojson file holds it already; a .csv file does not.
                                   Needs --target. Default: false
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
   Examples:
@@ -1106,9 +1149,12 @@ Options:
                                   ids (taken_station_id, taken_station_ids) say which gave a value;
                                   compact always lists the stations, and has them in basis. GeoJSON
                                   always lists them. Default: false
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
   Examples:
@@ -1366,9 +1412,12 @@ Options:
   --with-stations BOOLEAN         Include in the JSON written to stdout the stations that have rows,
                                   one entry per dataset. GeoJSON and compact always list them.
                                   Default: false
-  --debug BOOLEAN                 Log at debug level. Default: false
-  --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
-                                  with --debug. Default: false
+  --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
+  -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
+                                  with -v or --debug. Default: false
+  -v, --verbose                   Write log lines instead of the live progress bar of a terminal, as
+                                  where stderr is a file or a pipe. Twice (-vv): at debug level, as
+                                  --debug. Not with -q.
   --help                          Show this message and exit.
 
   Examples:

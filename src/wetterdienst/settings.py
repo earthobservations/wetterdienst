@@ -558,6 +558,9 @@ class Settings(BaseSettings):
 
     cache_disable: bool = Field(default=False)
     cache_dir: Path = Field(default_factory=default_cache_dir)
+    # a live progress bar on stderr while a request is read (GH-5212), for scripts and notebooks. The command line
+    # decides for itself (a bar in a terminal), and the REST API and MCP server show none, whatever this says
+    progress: bool = Field(default=False)
     fsspec_client_kwargs: dict[str, Any] = Field(default_factory=_default_fsspec_client_kwargs)
     auth: Auth = Field(default_factory=Auth)
     use_certifi: bool = Field(default=False)
@@ -652,6 +655,7 @@ class Settings(BaseSettings):
             *,
             cache_disable: bool = ...,
             cache_dir: str | Path = ...,
+            progress: bool = ...,
             fsspec_client_kwargs: Mapping[str, Any] = ...,
             auth: Auth | Mapping[str, Any] = ...,
             use_certifi: bool = ...,

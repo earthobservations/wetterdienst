@@ -78,7 +78,7 @@ wetterdienst only writes Zarr.
 | `replace` | drop the table or file and write anew |
 | `append` | add rows to the table (not for files) |
 | `fail` | raise an error |
-| `skip` | do nothing |
+| `skip` | write nothing, and log a warning that says so (`--quiet` leaves it out) |
 
 The default is `replace` on a result (`StationsResult`, `ValuesResult`, anything with a frame) and on the command line.
 `values().to_target(...)` defaults to `fail`, as it fills one table station by station rather than writing one frame.
