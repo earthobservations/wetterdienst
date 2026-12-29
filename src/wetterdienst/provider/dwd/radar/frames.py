@@ -45,6 +45,7 @@ from wetterdienst.provider.dwd.radar.rv import (
     image_frame,
     read_field,
 )
+from wetterdienst.util.archive import tar_is_finished
 from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.network import (
     NetworkFilesystemManager,
@@ -467,11 +468,15 @@ class DwdRadarFrames:
         url = run_url(run)
         if len(tar) > MAX_TAR_BYTES:
             raise DownloadError(url, "the file is larger than a run of the composite is")
+        body = BytesIO(tar)
         try:
-            with tarfile.open(fileobj=BytesIO(tar), mode="r:") as archive:
+            with tarfile.open(fileobj=body, mode="r:") as archive:
                 names = archive.getnames()
+                finished = tar_is_finished(body, archive)
         except tarfile.TarError as e:
             raise DownloadError(url, "the file is not a readable tar archive") from e
+        if not finished:
+            raise DownloadError(url, "the archive is cut short, its end is missing")
         if member_name(run, 0) not in names:
             raise DownloadError(url, "the archive does not hold the analysis of its run")
 
