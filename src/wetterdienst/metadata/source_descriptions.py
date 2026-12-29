@@ -5155,7 +5155,10 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
     "ChmiObservationMetadata": {
         ("10_minutes", "data"): "Ten-minute data of all automated meteorological stations, from 2018 on.",
         ("hourly", "data"): "Hourly data of all automated meteorological stations, from 2018 on.",
-        ("daily", "data"): "Daily and observation-time data of a station over its whole period of measurement.",
+        ("daily", "data"): (
+            "Daily values of a station (temperature, precipitation, humidity, pressure, wind, snow, sunshine) over "
+            "its whole period of measurement."
+        ),
         ("monthly", "data"): (
             "Monthly precipitation totals and means of the daily mean, maximum and minimum temperature."
         ),
