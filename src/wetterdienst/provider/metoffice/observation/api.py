@@ -184,7 +184,7 @@ def _parse_file(parse: Callable[[bytes], pl.DataFrame], content: bytes, url: str
 class MetOfficeObservationValues(TimeseriesValues):
     """Values class for Met Office (MIDAS Open) observation data."""
 
-    def _token(self, settings: Settings) -> str | None:
+    def _token(self, settings: Settings) -> str:
         # get_ceda_token caches the minted token in-process until shortly before its own expiry, so
         # calling this once per station (as the values collection does) reuses one token rather than
         # re-minting per station (see download.py).
@@ -455,8 +455,7 @@ class MetOfficeObservationRequest(TimeseriesRequest):
             midas_dataset = dataset.name_original
             content = None
             headers = {**settings.fsspec_client_kwargs.get("headers", {})}
-            if token:
-                headers["Authorization"] = f"Bearer {token}"
+            headers["Authorization"] = f"Bearer {token}"
             file = download_file(
                 url=_station_metadata_url(midas_dataset, version),
                 cache_dir=settings.cache_dir,

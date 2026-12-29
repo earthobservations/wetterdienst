@@ -64,8 +64,8 @@ def _data_section(content: bytes, *, na_is_null: bool = True) -> pl.DataFrame:
     try:
         start = lines.index("data") + 1
     except ValueError:
-        # an outage page answered with a 200 reads as a file without data, so nothing else would see that it is kept
-        # (GH-4957); the answer stays as it was
+        # an outage page answered with a 200 reads as a file without data here, so nothing else would see that it is
+        # kept (GH-4957); the provider asks `has_table` first and raises (GH-5313)
         drop_unreadable_download(ValueError("no data section"))
         return pl.DataFrame()
     end = next((i for i in range(start, len(lines)) if lines[i].strip() == "end data"), len(lines))

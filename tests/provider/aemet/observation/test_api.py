@@ -10,6 +10,7 @@ from collections.abc import Callable
 from http import HTTPStatus
 from io import BytesIO
 from itertools import pairwise
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
@@ -1426,3 +1427,18 @@ def test_aemet_observation_stations_raise_for_an_empty_inventory(monkeypatch: py
     """`[]` is no inventory, and was polars' `ColumnNotFoundError` (GH-5313)."""
     with pytest.raises(DownloadError, match="lists no station"):
         _stations(monkeypatch, b"[]").all()
+
+
+def test_aemet_observation_stations_keep_neither_answer_of_an_empty_inventory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The envelope names the "datos" link, so it is dropped with the empty list (GH-5313)."""
+    dropped: list[str] = []
+    monkeypatch.setattr(aemet_api, "_fetch_datos", lambda *_args, **_kwargs: b"[]")
+    monkeypatch.setattr(aemet_api, "drop_cached_file", lambda url, *_args, **_kwargs: dropped.append(url))
+    request = AemetObservationRequest(
+        parameters=[("daily", "data")], settings=Settings(auth={"aemet": "key"}, cache_dir=tmp_path)
+    )
+    with pytest.raises(DownloadError):
+        request.all()
+    assert dropped == [request._endpoint]  # noqa: SLF001

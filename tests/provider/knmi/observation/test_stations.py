@@ -348,3 +348,13 @@ def test_dates_of_a_closed_station_that_cannot_be_read_are_a_download_error(clos
     closed.raw = b"<html>maintenance</html>"
     with pytest.raises(DownloadError, match="no CoverageJSON"):
         _stations(tmp_path, "daily")
+
+
+@pytest.mark.parametrize("status", [400, 413])
+def test_dates_of_a_closed_station_that_are_refused_are_a_download_error(
+    closed: EdrStub, tmp_path: Path, status: int
+) -> None:
+    """Only a 404 says that the API has no data for a station: anything else would list closed ones as open."""
+    closed.always = status
+    with pytest.raises(DownloadError):
+        _stations(tmp_path, "daily")

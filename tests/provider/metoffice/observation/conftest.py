@@ -6,6 +6,10 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def _ceda_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Configure stand-in CEDA credentials, without which a request raises `CredentialMissingError`."""
-    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
+def _ceda_credentials(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Configure stand-in CEDA credentials, without which a request raises `CredentialMissingError`.
+
+    A remote test keeps the real ones, or is skipped without any.
+    """
+    if not request.node.get_closest_marker("remote"):
+        monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")

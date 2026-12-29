@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import logging
+from http import HTTPStatus
 from typing import TYPE_CHECKING, cast
 
 import polars as pl
@@ -62,8 +62,6 @@ if TYPE_CHECKING:
 
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
-
-log = logging.getLogger(__name__)
 
 #: How long the list of the stations and the list of those that are open are kept: a station that is opened or closed is
 #: in them within half a day
@@ -125,7 +123,9 @@ def _last_stamps(file: File, url: str) -> dict[str, dt.datetime]:
     """Read the last stamp with a value of each station of an answer of the API (none for a station without one)."""
     ends: dict[str, dt.datetime] = {}
     try:
-        for coverage in json.load(cast("BytesIO", file.content))["coverages"]:
+        document = json.load(cast("BytesIO", file.content))
+        # a request of one station may be answered with its coverage alone, as the values reader allows
+        for coverage in [document] if document.get("type") == "Coverage" else document["coverages"]:
             times = coverage["domain"]["axes"]["t"]["values"]
             held = [
                 index
@@ -136,7 +136,7 @@ def _last_stamps(file: File, url: str) -> dict[str, dt.datetime]:
                 ends[public_station_id(coverage["eumetnet:locationId"])] = dt.datetime.strptime(
                     times[held[-1]], _STAMP_FORMAT
                 ).replace(tzinfo=dt.UTC)
-    except (ValueError, KeyError, TypeError, IndexError) as error:
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
         drop_unreadable_download(error, file=file)
         msg = "KNMI's EDR API answered with something that is no CoverageJSON"
         raise DownloadError(_without_url_secrets(url), msg) from error
@@ -145,6 +145,20 @@ def _last_stamps(file: File, url: str) -> dict[str, dt.datetime]:
 
 def _parameters(resolution: str) -> list[str]:
     return [parameter.name_original for dataset in KnmiObservationMetadata[resolution] for parameter in dataset]
+
+
+def _fetch_dates(url: str, settings: Settings) -> File | None:
+    """Ask for values that date a station, None for a 404: the API has no data for it, so its end is not known.
+
+    Any other failure raises (GH-5313), a 400 or 413 included: the list would answer a closed station as open.
+    """
+    file = fetch(url, settings, _ENDS_EXPIRY)
+    raise_if_unanswered(file)
+    if not isinstance(file.content, Exception):
+        return file
+    if file.status != HTTPStatus.NOT_FOUND:
+        file.raise_if_exception()
+    return None
 
 
 def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[str, dt.datetime]:
@@ -162,9 +176,8 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
         url = request_url(
             COLLECTION_BY_RESOLUTION[Resolution.MONTHLY], wsis[start : start + size], monthly, chunk, Resolution.MONTHLY
         )
-        file = fetch(url, settings, _ENDS_EXPIRY)
-        raise_if_unanswered(file)
-        if not isinstance(file.content, Exception):
+        file = _fetch_dates(url, settings)
+        if file is not None:
             months.update(_last_stamps(file, url))
     daily = _parameters("daily")
     ended = to_stamp(floor(now, Resolution.DAILY), Resolution.DAILY)
@@ -178,9 +191,8 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
         url = request_url(
             COLLECTION_BY_RESOLUTION[Resolution.DAILY], [by_wsi[station]], daily, Chunk(month, last), Resolution.DAILY
         )
-        file = fetch(url, settings, _ENDS_EXPIRY)
-        raise_if_unanswered(file)
-        if not isinstance(file.content, Exception):
+        file = _fetch_dates(url, settings)
+        if file is not None:
             ends[station] = max(month, _last_stamps(file, url).get(station, month))
     return ends
 
