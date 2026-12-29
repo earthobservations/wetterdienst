@@ -247,7 +247,8 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const page = first.get(file)!
     const parsed = await parseBody(page.body)
     const own = headingsIn(parsed)
-    readSections.set(file, sectionsIn(parsed))
+    // (the start pages of the providers fold their sections away, GH-5029: their headings are results all the same)
+    readSections.set(file, sectionsIn(parsed, /^data\/provider\/.+\/index\.md$/.test(file)))
     headings.set(file, own)
     // the title is a heading of the page too (the header gives it an id), numbered as the first heading of its text
     const titleId = (await headingsOf(`# ${page.title || file}`))[0]?.id ?? ''

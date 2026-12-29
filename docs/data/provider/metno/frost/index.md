@@ -105,7 +105,7 @@ asking.
 
 ## Stations
 
-The list is Frost's catalogue of sources, closed stations included. A station's dates are those of its data, where Frost lists a series for it. 58 stations with data are in no list of Frost's and cannot be requested.
+The list is Frost's catalogue of sources, closed stations, foreign ones and moving platforms (ships, rigs) included. A station's dates are those of its data, where Frost lists a series for it. 58 stations with data are in no list of Frost's and cannot be requested.
 
 <details>
 <summary>What the list holds, how its dates are read, and the stations that cannot be reached</summary>
@@ -322,11 +322,11 @@ depth, its monthly mean and the annual precipitation sum `PT6H`; the rest `PT0H`
 </details>
 
 <details>
-<summary>History: some values changed with these choices (2026-11-07), with counts and dates</summary>
+<summary>History: what changed for precipitation and temperature extremes (2026-11-07)</summary>
 
 #### What changes
 
-Some values changed with that choice.
+Some values of the daily and monthly precipitation sum changed with the choice of its series.
 
 Counted from the readings Frost had on 2026-11-07, for the stations that wetterdienst served then. Its list was Frost's
 catalogue of `SensorSystem` sources valid now (`/sources`, 2,234 stations), which left out the closed ones that Frost's
@@ -387,7 +387,7 @@ sums from 2018-05-03 on.
 
 #### What changes
 
-Some values changed with that choice.
+Some values of the daily maximum and minimum temperature changed with the choice of their series.
 
 Counted from the readings Frost had on 2026-11-07, for the stations of the station list as it was then (Frost's `/sources`
 catalogue of the stations valid now, see above: a station of the time-series listing that was not in it answered
@@ -501,7 +501,7 @@ incomplete data); Frost writes only `Incomplete`, never `Complete`. To keep the 
 
 ## Codes and missing values
 
-Frost writes codes among its values. `-1` in a precipitation sum means no precipitation: it is returned as `0.0`, or as `null` where the data do not bear that out (6-hourly and hourly before 1982, and one daily station). The other codes are decoded too. A value from a code carries it as a `raw:` token in `quality_flags`.
+Frost writes codes among its values. `-1` in a precipitation sum means no precipitation: it is returned as `0.0`, or as `null` where the data do not bear that out (6-hourly and hourly before 1982, one daily station) or Frost states nothing (10-minute, monthly and annual sums). The other codes are decoded too. A value from a code carries it as a `raw:` token in `quality_flags`, but for a snow depth of `0` (less than 0.5 cm).
 
 <details>
 <summary>The code -1 of the precipitation sums</summary>

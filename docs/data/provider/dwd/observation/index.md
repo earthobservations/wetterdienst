@@ -428,7 +428,7 @@ or have a look at the example program [dwd_obs_climate_summary_describe_fields.p
 
 #### Details
 
-#### Validation and uncertainty estimate
+##### Validation and uncertainty estimate
 
 Data are provided as observed, without homogenisation.
 
@@ -448,7 +448,7 @@ to investigate the records of the station history which are provided together wi
 the data. Note that in the 1990s many stations had the transition from manual to
 automated stations, entailing possible changes in certain statistical properties.
 
-#### Additional information
+##### Additional information
 
 Where periods overlap, the historical value is taken before the recent and the now one.
 
@@ -471,7 +471,7 @@ As an example, these sections display different means of
 quality designations related to ``daily``/``hourly`` and
 ``10_minutes`` resolutions/products.
 
-#### Daily and hourly quality
+##### Daily and hourly quality
 
 The levels of daily and hourly data:
 
@@ -504,7 +504,7 @@ Quality level (column header: ``QN_``):
     10- ROUTINE control finished, respective corrections finished
 ```
 
-#### 10 minutes quality
+##### 10 minutes quality
 
 The levels of 10-minute data:
 

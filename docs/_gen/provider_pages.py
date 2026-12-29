@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from os.path import commonprefix
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -189,21 +188,19 @@ def _notes(body: str, dataset: DatasetModel, argument: str) -> dict[str, str]:
 def _shared(descriptions: dict[str, str]) -> tuple[dict[str, str], list[str]]:
     """Take what several descriptions say after their first colon out of them, to say it once.
 
-    A description that says the same with something put in the middle (the formula of the mean temperature) keeps what
-    was put in. Give the descriptions and the notes, each marked in the descriptions it belongs to.
+    Only a text that is word for word the same is shared, and not where the colon stands inside a parenthesis. Give the
+    descriptions and the notes, each marked in the descriptions it belongs to.
     """
-    tails = {name: text.partition(": ")[2] for name, text in descriptions.items()}
-    counts = Counter(tail for tail in tails.values() if len(tail) >= SHARED_LENGTH)
-    notes = [tail for tail, count in counts.items() if count > 1]
+    parts = {name: text.partition(": ") for name, text in descriptions.items()}
+    tails = {
+        name: tail
+        for name, (head, _, tail) in parts.items()
+        if len(tail) >= SHARED_LENGTH and head.count("(") == head.count(")")
+    }
+    notes = [tail for tail, count in Counter(tails.values()).items() if count > 1]
     out = dict(descriptions)
     for mark, note in zip(NOTE_MARKS, notes, strict=False):
-        for name, tail in tails.items():
-            start = len(commonprefix([note, tail]))
-            end = len(commonprefix([note[start:][::-1], tail[start:][::-1]]))
-            if start + end != len(note):
-                continue
-            own = tail[start : len(tail) - end].strip(" ;,()")
-            out[name] = descriptions[name].partition(": ")[0] + (f" ({own})" if own else "") + f".{mark}"
+        out.update({name: f"{parts[name][0]}.{mark}" for name, tail in tails.items() if tail == note})
     return out, [f"{mark} {note[0].upper()}{note[1:]}" for mark, note in zip(NOTE_MARKS, notes, strict=False)]
 
 

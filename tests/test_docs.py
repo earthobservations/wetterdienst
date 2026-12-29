@@ -560,9 +560,10 @@ def test_docs_parameter_descriptions_match_the_model() -> None:
         documented = _documented_descriptions(path)
         # a generated table writes a shared part of the descriptions under it and adds to a description
         # (`test_generated_descriptions_keep_what_the_model_says` holds those)
-        if provider_pages.DIRECTIVE.search(path.read_text(encoding="utf8")):
-            continue
+        generated = _generated_dataset_names(path)
         for dataset in resolution:
+            if dataset.name in generated:
+                continue
             for parameter in dataset.parameters:
                 # `quality` is compared like anything else: the presence test below requires the 25
                 # rows that exist to be keyed right, so leaving their text alone would have been the
@@ -627,7 +628,7 @@ def test_docs_parameter_units_name_the_quantity_the_model_declares() -> None:
     for provider, network, resolution, path in _documented_resolutions():
         documented = _documented_units(path)
         # a generated table leaves the cell of a quantity without a unit empty
-        generated = provider_pages.DIRECTIVE.search(path.read_text(encoding="utf8")) is not None
+        generated = _generated_dataset_names(path)
         for dataset in resolution:
             for parameter in dataset.parameters:
                 key = (dataset.name, parameter.name, parameter.name_original)
@@ -635,7 +636,7 @@ def test_docs_parameter_units_name_the_quantity_the_model_declares() -> None:
                 for shown in documented.get(key, []):
                     if shown in (unit.name, unit.symbol) or (shown, parameter.unit) in _UNIT_SPELLINGS:
                         continue
-                    if generated and not shown and unit.symbol == "-":
+                    if dataset.name in generated and not shown and unit.symbol == "-":
                         continue
                     wrong.append(
                         f"{provider}/{network}/{resolution.name}/{dataset.name} {parameter.name}: "
@@ -933,6 +934,12 @@ def _metadata_tables(path: Path) -> Iterator[dict[str, str]]:
     if prop is not None:
         yield {"name": datasets[0] if datasets else _NO_SECTION, **prop}
     yield from _generated_datasets(path)
+
+
+def _generated_dataset_names(path: Path) -> set[str]:
+    """Give the datasets of a page whose table of parameters is generated."""
+    directives = provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8"))
+    return {argument.rsplit("/", 1)[1] for name, argument, _ in directives if name == "provider-dataset"}
 
 
 def _generated_datasets(path: Path) -> Iterator[dict[str, str]]:
@@ -2283,11 +2290,7 @@ def test_provider_facts_name_the_setting_of_every_network_that_needs_a_key() -> 
 
 
 def test_generated_descriptions_keep_what_the_model_says() -> None:
-    """Test that a cell of a generated table, with the note it is marked with, says all the model's description does."""
-
-    def letters(text: str) -> str:
-        return re.sub(r"[\s;,().:]", "", text).casefold()
-
+    """Test that a cell of a generated table, with the note it is marked with, says what the model says."""
     wrong = []
     for path in sorted(COVERAGE.glob("**/*.md")):
         for name, argument, body in provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8")):
@@ -2302,16 +2305,13 @@ def test_generated_descriptions_keep_what_the_model_says() -> None:
             model = next(d for r in metadata if r.name == resolution for d in r if d.name == dataset)
             for parameter in model.parameters:
                 cell = cells[parameter.name].removesuffix(added.get(parameter.name, "")).strip()
-                said = parameter.description or ""
+                said = " ".join((parameter.description or "").split()).replace("|", "\\|")
                 if cell and cell[-1] in notes:
-                    note = letters(notes[cell[-1]])
-                    head, _, tail = said.partition(": ")
-                    own = re.search(r"^[^(]+(?: \((.*)\))?\.?$", cell[:-1])
-                    inserted = letters(own[1] or "") if own else ""
-                    held = letters(cell[:-1]).startswith(letters(head))
-                    ok = held and letters(tail).replace(inserted, "", 1) == note
+                    note = notes[cell[-1]]
+                    cell = f"{cell[:-1].removesuffix('.')}: {note[0].lower()}{note[1:]}"
+                    ok = cell.casefold() == said.casefold()
                 else:
-                    ok = cell.rstrip(".") == " ".join(said.split()).replace("|", "\\|").rstrip(".")
+                    ok = cell.rstrip(".") == said.rstrip(".")
                 if not ok:
                     wrong.append(f"{argument} {parameter.name}: {cell!r} for {said!r}")
     assert not wrong, "\n".join(wrong)

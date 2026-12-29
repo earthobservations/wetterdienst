@@ -45,18 +45,26 @@ function flat(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-/** The blocks of a page in order, those of the parts it lays out (`::div`) among them: a heading in one starts a section like any other */
-function blocks(nodes: readonly Node[]): Node[] {
-  return nodes.flatMap(node => node.type === 'element' && node.tag === 'div' ? blocks(node.children ?? []) : [node])
+/**
+ * The blocks of a page in order, those of the parts it lays out (`::div`) and of its folds among them: a heading in one starts a section like any
+ * other. With `folds`, the parts of a fold are blocks too, and a `####` in one is where a section that was folded away has its heading
+ * (GH-5029), one of the third level here
+ */
+function blocks(nodes: readonly Node[], folds: boolean, inFold = false): Node[] {
+  return nodes.flatMap((node) => {
+    if (node.type === 'element' && (node.tag === 'div' || (folds && node.tag === 'details')))
+      return blocks(node.children ?? [], folds, inFold || node.tag === 'details')
+    return inFold && node.type === 'element' && node.tag === 'h4' ? [{ ...node, tag: 'h3' }] : [node]
+  })
 }
 
-/** The text before the first heading of a parsed page, and its `##` and `###` sections, as the page is rendered */
-export function sectionsIn(body: Node): { lead: string, sections: DocsSection[] } {
+/** The text before the first heading of a parsed page, and its `##` and `###` sections, as the page is rendered; with `folds`, the folded ones too */
+export function sectionsIn(body: Node, folds = false): { lead: string, sections: DocsSection[] } {
   // the words of a section, cut to `TEXT_LIMIT`, and those of its variants of an example, which are all searched: the same request in each
   // way is short, and the later ways would be cut off
   const lead = { words: '', variants: '', issues: new Set<string>() }
   const found: (Omit<DocsSection, 'text'> & typeof lead)[] = []
-  for (const node of blocks(body.children ?? [])) {
+  for (const node of blocks(body.children ?? [], folds)) {
     const depth = node.type === 'element' ? /^h([23])$/.exec(node.tag ?? '')?.[1] : undefined
     if (depth) {
       found.push({ id: String(node.props?.id ?? ''), depth: Number(depth) as 2 | 3, heading: flat(textOf(node)), words: '', variants: '', issues: new Set() })
@@ -175,6 +183,11 @@ export function qualifiedTitles(pages: ReadonlyArray<{ route: string, title: str
   }
   const depth = new Map(pages.map(page => [page.route, 0]))
   const label = (route: string) => chains.get(route)!.slice(-1 - depth.get(route)!).join(' / ')
+  // `Daily data` alone does not say whose: a provider's page of that shape is always told by the pages above it (GH-5029)
+  for (const page of pages) {
+    if (page.route.startsWith('/docs/data/provider/') && page.title.endsWith(' data'))
+      depth.set(page.route, Math.min(2, chains.get(page.route)!.length - 1))
+  }
   for (let again = true; again;) {
     again = false
     const count = new Map<string, number>()
