@@ -638,7 +638,7 @@ def _said_of_other_resolutions(
 def _one_dataset_prefix(kind: str, dataset: DatasetModel | None) -> str:
     """Write `resolution/dataset/` of a parameter's dataset where its resolution has no other dataset, else nothing.
 
-    At such a resolution (Geosphere's and the EA's `daily/data`, SMHI's) the dataset of a request is no choice, so
+    At such a resolution (Geosphere's `daily/data`, SMHI's) the dataset of a request is no choice, so
     what a caller gets wrong is the parameter, and what it needs to write is the whole string: a model that is told
     `precipitation_amount` writes `precipitation_amount`, a name that is no request, and goes to `coverage` (GH-4575).
     A resolution of several datasets keeps the bare name: the caller has to choose the dataset.
