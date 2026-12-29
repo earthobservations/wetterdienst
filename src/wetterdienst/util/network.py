@@ -396,8 +396,8 @@ def as_outage(error: Exception, url: str) -> Exception:
     For a provider that cannot go through `File.raise_if_exception` because a missing file is part
     of its protocol -- a station that does not report a parameter (a 404), a timestamp that is not
     published yet -- and answers an empty result for that, but must not answer one for a source that
-    did not answer (GH-2965). The failures that are no answer are the ones `_worth_retrying` asks
-    again for: a timeout, a dropped connection, a body cut short, a 5xx. They come back as the
+    did not answer (GH-2965). The failures that are no answer are the ones `_is_outage` names: a
+    timeout, a dropped connection, a body cut short, a 5xx. They come back as the
     `DownloadError` `File.raise_if_exception` would raise, naming the file and with the failure as
     its `__cause__`. A failed connection is the `NoInternetError` it already is.
 
@@ -417,7 +417,7 @@ def as_outage(error: Exception, url: str) -> Exception:
     if isinstance(error, NoInternetError):
         return error
     refused = (ClientSSLError, ssl.SSLError, RedirectRefusedError, DownloadRefusedError)
-    if _worth_retrying(error) or isinstance(error, refused) or _is_rate_limited(error):
+    if _is_outage(error) or isinstance(error, refused) or _is_rate_limited(error):
         failure = _download_error(error, url)
         failure.__cause__ = error
         return failure
@@ -1461,7 +1461,7 @@ class _HostSilentError(TimeoutError):
     """Not tried: the host did not accept a connection a moment ago (`util.host_breaker`)."""
 
 
-#: on an error whose chain is cut (`download_file` raises it `from None`), the reason the breaker refused it with
+#: on an error whose chain is cut (raised `from None`), the reason the breaker refused it with
 _NOT_ASKED_ATTRIBUTE = "wd_not_asked"
 
 
@@ -1476,6 +1476,15 @@ def _not_asked(error: BaseException | None) -> str | None:
         seen.add(id(error))
         error = error.__cause__ or error.__context__
     return None
+
+
+def not_tried(error: object) -> bool:
+    """Whether a download was not tried because its host did not connect a moment ago: not to be asked again now.
+
+    For a provider with a retry loop of its own around `download_file`, which would wait between tries that are all
+    refused (`File.content`).
+    """
+    return isinstance(error, BaseException) and _not_asked(error) is not None
 
 
 def _refused_or_unreachable(error: ClientConnectorError) -> bool:
@@ -1507,11 +1516,16 @@ class _BreakerConnector(TCPConnector):
         if kind is not None:
             raise self._not_tried(req, kind)
         _connecting_since.set(None)
+        started = host_breaker.started()
         try:
             connection = await super().connect(req, traces, timeout)
         except ClientConnectorError as error:
             if _refused_or_unreachable(error):
-                host_breaker.failed(key, "refused", probe=probe)
+                host_breaker.failed(key, "refused", probe=probe, began=started)
+                probe = False
+            elif isinstance(error, ClientSSLError) or isinstance(error.os_error, ConnectionResetError):
+                # it was reached
+                host_breaker.succeeded(key)
                 probe = False
             raise
         except TimeoutError:
@@ -1519,7 +1533,7 @@ class _BreakerConnector(TCPConnector):
             limit = timeout.sock_connect or timeout.connect
             # begun, and given most of its time: not cut short by what the request had spent waiting before
             if began is not None and limit and time.monotonic() - began >= limit / 2:
-                host_breaker.failed(key, "timeout", probe=probe)
+                host_breaker.failed(key, "timeout", probe=probe, began=started)
                 probe = False
             raise
         else:
@@ -3532,8 +3546,11 @@ def _worth_retrying(error: Exception) -> bool:
     the listings raise the ``ssl.SSLError`` underneath, which is none of the exceptions below. Both are
     decided here.
     """
-    if _not_asked(error) is not None:
-        return False
+    return _not_asked(error) is None and _is_outage(error)
+
+
+def _is_outage(error: Exception) -> bool:
+    """Whether a failure is the source not answering, one of those that are asked again unless the breaker refused."""
     if isinstance(error, (ClientSSLError, ssl.SSLError)):
         return _is_transient_tls_failure(error)
     # ClientPayloadError is a body that stopped arriving mid-read, which is the same kind of blip
@@ -3650,10 +3667,7 @@ def _list_with_retries(list_once: Callable[[], _T], url: str) -> _T:
         # fsspec lets out as it is takes the same way
         failed = e
     except Exception as e:
-        if not (
-            _worth_retrying_listing(e)
-            or isinstance(e, (ClientResponseError, RedirectRefusedError, DownloadRefusedError))
-        ):
+        if not (_is_outage(e) or isinstance(e, (ClientResponseError, RedirectRefusedError, DownloadRefusedError))):
             raise
         failed = e
     if offline is not None:
@@ -4178,9 +4192,6 @@ def download_file(
                     # scrubbed here as well as on the way out, because stamina's retry hook logs
                     # ``repr(caused_by)`` on the first failure -- and that repr renders the request
                     # info, header and all, before any of the handlers below are reached
-                    if reason := _not_asked(e):
-                        # `from None` cuts the chain the reason is told by
-                        setattr(e, _NOT_ASKED_ATTRIBUTE, reason)
                     raise _without_credentials(e, sent_credentials=sent_credentials) from None
                 # a copy that was there when asked about can be gone, or expired, by the time it is opened (a pass of
                 # the cache limit), and the read then fetched it (GH-4971)
@@ -4877,6 +4888,9 @@ def _without_credentials(error: _E, *, sent_credentials: bool) -> _E:
     response error whose request info holds one is scrubbed, and its traceback dropped, whatever
     ``sent_credentials`` says (GH-2592).
     """
+    # whoever raises it `from None` cuts the chain the breaker's reason is told by
+    if reason := _not_asked(error):
+        setattr(error, _NOT_ASKED_ATTRIBUTE, reason)
     error = _without_url_queries(error)
     if isinstance(error, ClientConnectorError):
         error = _without_proxy_credentials(error)

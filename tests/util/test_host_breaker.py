@@ -23,7 +23,13 @@ from wetterdienst.settings import Settings
 from wetterdienst.ui.core import timed_out
 from wetterdienst.util import host_breaker as host_breaker_module
 from wetterdienst.util.host_breaker import PAUSE_SECONDS, HostBreaker, host_breaker
-from wetterdienst.util.network import download_file, list_remote_files_fsspec, post_file
+from wetterdienst.util.network import (
+    as_outage,
+    download_file,
+    list_remote_files_fsspec,
+    not_tried,
+    post_file,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -40,7 +46,12 @@ KEY = ("example.com", 443, None)
 def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """Give the time of the breaker, which the test moves by adding to it."""
     now = [1000.0]
-    monkeypatch.setattr(HostBreaker, "_now", staticmethod(lambda: now[0]))
+
+    def tick() -> float:
+        now[0] += 0.001
+        return now[0]
+
+    monkeypatch.setattr(HostBreaker, "_now", staticmethod(tick))
     return now
 
 
@@ -265,3 +276,49 @@ def test_the_server_turns_it_on_and_off(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("WD_RESTAPI_HOST_BREAKER", "false")
     with testclient.TestClient(app):
         assert not host_breaker.enabled
+
+
+def _wait_out(key: tuple[str, int, None], clock: list[float]) -> None:
+    host_breaker.failed(key, "timeout")
+    clock[0] += 1
+    host_breaker.failed(key, "timeout")
+
+
+def test_connections_that_were_under_way_together_count_as_one(clock: list[float]) -> None:
+    """A blip that cuts parallel downloads does not open the host."""
+    began = [host_breaker.started() for _ in range(4)]
+    clock[0] += 1
+    for start in began:
+        host_breaker.failed(KEY, "refused", began=start)
+    assert host_breaker.admit(KEY) == (None, False)
+    clock[0] += 1
+    host_breaker.failed(KEY, "refused", began=host_breaker.started())
+    assert host_breaker.admit(KEY) == ("refused", False)
+
+
+def test_an_open_host_that_nobody_tried_is_forgotten(clock: list[float]) -> None:
+    """Hours later every request may connect, not one at a time."""
+    _wait_out(KEY, clock)
+    clock[0] += 6 * 3600
+    assert [host_breaker.admit(KEY) for _ in range(3)] == [(None, False)] * 3
+
+
+@pytest.mark.parametrize("opened_before", [False, True])
+def test_a_silent_host_is_an_outage_and_never_no_data(
+    opened_before: bool,  # noqa: FBT001
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`as_outage` and a listing tell a refusal of the breaker as the timeout it stands for."""
+    url = "http://127.0.0.1:9/a"
+    with _connections(monkeypatch):
+        if opened_before:
+            _get(url, tmp_path, timeout=0.2)
+        file = _get(url, tmp_path, timeout=0.2)
+        outage = as_outage(file.content, url)
+        assert isinstance(outage, DownloadError)
+        assert timed_out(outage)
+        with pytest.raises(DownloadError) as listed:
+            list_remote_files_fsspec("http://127.0.0.1:9/dir/", _settings(tmp_path), CacheExpiry.NO_CACHE)
+        assert timed_out(listed.value)
+        assert not_tried(_get(url, tmp_path, timeout=0.2).content)

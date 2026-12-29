@@ -8,9 +8,10 @@ a row the host is **open** for `PAUSE_SECONDS`: a request to it fails at once, a
 one connection is let through (**half open**): it closes the breaker if it is made, and opens it again if it fails in
 the same way. The others still fail at once while it is being tried.
 
-Only a connection counts. A host that answers, with whatever status (a 5xx on one address, a 429), and one that is
-slow to send what it has accepted to send, are alive. So do a certificate that does not verify and a name that does
-not resolve, which fail at once anyway.
+Only a connection counts, the TLS handshake and the name lookup of one that runs out of time included. A host that
+answers, with whatever status (a 5xx on one address, a 429), or is slow to send its answer is alive, as is one that
+refuses a certificate or resets; a name that does not resolve fails at once and is not counted. Failures of
+connections that were under way together count as one: a blip that cuts parallel downloads is one blip.
 
 Off unless the server turns it on (`enable`, the lifespan of `ui.restapi`, which serves MCP too): the library and the
 command line ask every time, as their caller decides when to ask again. The state is that of the process.
@@ -29,7 +30,8 @@ PAUSE_SECONDS = 30.0
 #: the failed connections in a row that open it: a download makes two attempts, so one that fails for good does, and a
 #: single refused connection, which the second attempt gets past, does not
 _THRESHOLD = 2
-#: a failure this long ago is not "in a row" with the next one: more than two attempts of the default timeout take
+#: a failure this long ago is not "in a row" with the next one: more than two attempts of the default timeout take.
+#: A host whose pause has been over for this long is forgotten too
 _FORGET_SECONDS = 90.0
 #: the most hosts remembered at once; the oldest goes first
 _MAX_HOSTS = 256
@@ -79,6 +81,10 @@ class HostBreaker:
             host = self._hosts.get(key) if self.enabled else None
             if host is None or host.failures < _THRESHOLD:
                 return None, False
+            if not host.probing and self._now() >= host.open_until + _FORGET_SECONDS:
+                # nobody came to try it: what it did that long ago says nothing about it now
+                del self._hosts[key]
+                return None, False
             if host.probing or self._now() < host.open_until:
                 return host.kind, False
             host.probing = True
@@ -89,12 +95,22 @@ class HostBreaker:
         with self._lock:
             self._hosts.pop(key, None)
 
-    def failed(self, key: Key, kind: Kind, *, probe: bool = False) -> None:
-        """Note a connection that was refused or not accepted in time."""
+    def started(self) -> float:
+        """Give the time a connection is begun at, which `failed` takes."""
+        return self._now()
+
+    def failed(self, key: Key, kind: Kind, *, probe: bool = False, began: float | None = None) -> None:
+        """Note a connection that was refused or not accepted in time.
+
+        One that was begun before the last failure of the host was under way with that one and is not counted again.
+        """
         with self._lock:
             if not self.enabled:
                 return
             now = self._now()
+            last = self._hosts.get(key)
+            if last is not None and not probe and began is not None and began <= last.failed_at:
+                return
             host = self._hosts.pop(key, None)
             if host is None or (host.failures < _THRESHOLD and now - host.failed_at > _FORGET_SECONDS):
                 host = _Host(failures=0, failed_at=now, kind=kind)
