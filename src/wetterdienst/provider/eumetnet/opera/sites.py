@@ -2,7 +2,8 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """OPERA radar sites.
 
-The list in `sites.json.gz` is the database of EUMETNET OPERA: credit it to EUMETNET OPERA and name its source page,
+The list in `sites.json.gz` is the database of EUMETNET OPERA, with the positions of `POSITION_CORRECTIONS` written
+over it: credit it to EUMETNET OPERA and name its source page,
 `OPERA_SOURCE_URL`, where you copy or publish it. EUMETNET OPERA gave its permission in November 2026 for wetterdienst
 to use the list and pass it on; the licence of the list is still being decided at OPERA and none is stated here
 (GH-4200).
@@ -32,6 +33,15 @@ OPERA_SOURCE_URL = (
 )
 #: the line the `radar` command writes to stderr beside the sites
 OPERA_CREDIT_LINE = f"Radar sites: {OPERA_CREDIT}, {OPERA_SOURCE_URL}"
+
+#: positions that OPERA's list states wrong, by ODIM code, written over it where the list is built (GH-4911).
+#: The source is Deutscher Wetterdienst, "Metadaten zu den Radaren des Radarverbunds des DWD" (Stand 25.04.2018,
+#: https://www.dwd.de/DE/derdwd/messnetz/atmosphaerenbeobachtung/_functions/HaeufigGesucht/koordinaten-radarverbund.pdf),
+#: and `/where` of the site's own sweep files states the same (read 2026-12-29). OPERA has both about 130 m off.
+POSITION_CORRECTIONS: dict[str, dict[str, float]] = {
+    "defld": {"latitude": 51.311197, "longitude": 8.801998},  # Flechtdorf
+    "deeis": {"latitude": 49.540667, "longitude": 12.402788},  # Eisberg
+}
 
 
 class OperaRadarSites:
@@ -198,7 +208,8 @@ class OperaRadarSitesGenerator:
         def filter_and_convert(elements: list[dict]) -> Iterator[dict[str, int | float | bool | None]]:
             for element in elements:
                 if element["location"] and element["latitude"] and element["longitude"]:
-                    yield convert_types(element)
+                    converted = convert_types(element)
+                    yield converted | POSITION_CORRECTIONS.get(converted.get("odimcode") or "", {})
 
         return list(filter_and_convert(data))
 

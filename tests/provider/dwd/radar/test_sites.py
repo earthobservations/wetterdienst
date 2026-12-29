@@ -3,6 +3,7 @@
 """Tests for radar sites."""
 
 import polars as pl
+import pytest
 
 from wetterdienst.provider.dwd.radar.api import DwdRadarSites
 from wetterdienst.provider.dwd.radar.sites import DwdRadarSite, DwdRadarSitesGenerator
@@ -84,3 +85,39 @@ def test_radar_sites_generator_shape_table() -> None:
             "longitude": 10.046899,
         },
     ]
+
+
+# WGS 84 latitude and longitude of the radar sites as DWD states them: "Metadaten zu den Radaren des Radarverbunds des
+# DWD" (Stand 25.04.2018). `/where` of the sweep files of Flechtdorf and Eisberg states the same (read 2026-12-29)
+_DWD_POSITIONS = {
+    "deasb": (53.564011, 6.748292),
+    "deboo": (54.004381, 10.046899),
+    "dedrs": (51.124639, 13.768639),
+    "deeis": (49.540667, 12.402788),
+    "deess": (51.405649, 6.967111),
+    "defbg": (47.873611, 8.003611),
+    "defld": (51.311197, 8.801998),
+    "dehnr": (52.460083, 9.694533),
+    "deisn": (48.174705, 12.101779),
+    "demem": (48.042145, 10.219222),
+    "deneu": (50.500114, 11.135034),
+    "denhb": (50.109656, 6.548328),
+    "deoft": (49.984745, 8.712933),
+    "depro": (52.648667, 13.858212),
+    "deros": (54.17566, 12.058076),
+    "detur": (48.585379, 9.782675),
+    "deumd": (52.160096, 11.176091),
+}
+
+
+@pytest.mark.parametrize(("odim_code", "position"), _DWD_POSITIONS.items(), ids=_DWD_POSITIONS.keys())
+def test_radar_sites_stand_where_dwd_states_them(odim_code: str, position: tuple[float, float]) -> None:
+    """The list holds each DWD site within 0.0003 degrees (about 30 m) of DWD's own position (GH-4911)."""
+    site = DwdRadarSites().by_odim_code(odim_code)
+
+    assert (site["latitude"], site["longitude"]) == pytest.approx(position, abs=3e-4)
+
+
+def test_radar_sites_the_positions_cover_every_site() -> None:
+    """Every radar of the enumeration has a stated position."""
+    assert {f"de{site.value}" for site in DwdRadarSite} == set(_DWD_POSITIONS)
