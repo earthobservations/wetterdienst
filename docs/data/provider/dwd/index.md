@@ -187,6 +187,9 @@ the [Official Copyright](https://www.dwd.de/EN/service/legal_notice/legal_notice
 before using the data. Every answer of the REST API names the licence and the credit line in its
 [response metadata](../../../usage/restapi/answers.md).
 
+<details>
+<summary>What DWD's rules for naming the source say</summary>
+
 The rules for acknowledging the DWD (read 2026-11-06) say the source details are due for data "used without
 alteration" and also "if extracts of the data/services are used or if the data format is changed"; "In the event of more
 advanced alterations or any processing, layout redesigns or other adaptation of the data/services, the DWD at least
@@ -200,6 +203,8 @@ reading of "not changed"; that is not DWD's. The
 cannot be guaranteed" for opendata.dwd.de. DWD states no limit on requests on the pages read; the library fetches the
 files of the next four stations while it parses one (`fetch_ahead`), and the page on
 [what it does with the data](../data-use.md#how-it-asks-the-provider) says what else it does.
+
+</details>
 
 ```{toctree}
 :hidden:
