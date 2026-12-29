@@ -30,7 +30,7 @@ export const tileCounts = () => ({ wanted: wanted.size, downloaded: downloaded.s
  * @param zoom The zoom level the pictures show; the levels passed on the way there are never in one
  */
 export async function serveTiles(page: Page, zoom: number): Promise<void> {
-  await page.route(url => url.hostname.endsWith('tile.openstreetmap.org'), async (route) => {
+  await page.route(url => url.hostname === 'tile.openstreetmap.org' || url.hostname.endsWith('.tile.openstreetmap.org'), async (route) => {
     const tile = new URL(route.request().url()).pathname
     if (tile.split('/')[1] !== String(zoom))
       return route.fulfill({ contentType: 'image/png', body: STAND_IN })
