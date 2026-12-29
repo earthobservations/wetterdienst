@@ -705,7 +705,6 @@ export const datasets: Record<string, string> = {
   cooling_degreehours_16: 'Gradtimer til køling (16 °C)',
   cooling_degreehours_18: 'Gradtimer til køling (18 °C)',
   climate_correction_factor: 'Klimakorrektionsfaktor',
-  hydrology: 'Hydrologi',
   climate: 'Klima',
   synop: 'SYNOP',
   data: 'Observationer',

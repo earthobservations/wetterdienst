@@ -705,7 +705,6 @@ export const datasets: Record<string, string> = {
   cooling_degreehours_16: 'Killgradstonnen (16 °C)',
   cooling_degreehours_18: 'Killgradstonnen (18 °C)',
   climate_correction_factor: 'Klimakorrekturfaktor',
-  hydrology: 'Hydrologie',
   climate: 'Klima',
   synop: 'SYNOP',
   data: 'Observatiounen',

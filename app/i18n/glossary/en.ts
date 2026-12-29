@@ -734,7 +734,6 @@ export const datasets: Record<string, string> = {
   cooling_degreehours_18: 'Cooling degree hours (18 °C)',
   climate_correction_factor: 'Climate correction factor',
   // IMGW (Poland)
-  hydrology: 'Hydrology',
   climate: 'Climate',
   synop: 'SYNOP',
   // Generic (NOAA, Geosphere, ECCC, …)

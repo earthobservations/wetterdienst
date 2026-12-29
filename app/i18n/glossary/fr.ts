@@ -705,7 +705,6 @@ export const datasets: Record<string, string> = {
   cooling_degreehours_16: 'Degrés-heures de refroidissement (16 °C)',
   cooling_degreehours_18: 'Degrés-heures de refroidissement (18 °C)',
   climate_correction_factor: 'Facteur de correction climatique',
-  hydrology: 'Hydrologie',
   climate: 'Climat',
   synop: 'SYNOP',
   data: 'Observations',
