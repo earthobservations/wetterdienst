@@ -58,7 +58,7 @@ def test_a_proxy_that_never_answers_the_connect_is_given_up(
 
     thread = threading.Thread(target=get, daemon=True)
     thread.start()
-    # without the limit aiohttp waits its default of five minutes
+    # without the limit only `MAX_DOWNLOAD_SECONDS`, an hour, ends it
     thread.join(30)
     assert not thread.is_alive()
     assert asked[0].startswith(b"CONNECT ncei.invalid:443")
