@@ -25,7 +25,6 @@
     "tasksTitle": "Co chceš udělat?",
     "forecastTitle": "Předpověď počasí",
     "forecastDesc": "Podívej se na vícedenní předpověď pro tvou oblast.",
-    "stripesTitle": "Pruhy oteplování",
     "stripesDesc": "Oteplování tvého regionu zobrazené jako barevné pruhy.",
     "explorerTitle": "Prozkoumat data",
     "explorerDesc": "Najdi stanice na mapě a získej měření.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Poskytovatelé",
+    "toolsTitle": "Co tu můžeš dělat",
     "subtitle": "Kdo data zveřejňuje, pod jakou licencí a co který poskytovatel nabízí",
     "searchPlaceholder": "Hledej název, zemi nebo kód…",
     "allKinds": "Všechny druhy dat",

@@ -23,7 +23,17 @@ export interface RecordedCell {
   hash: string
   output: string
   error: string | null
+  /** The charts the cell wrote, as SVG files */
+  images?: RecordedImage[]
 }
+
+export interface RecordedImage {
+  name: string
+  svg: string
+}
+
+/** A chart of a year of daily values is some 150 kB */
+export const MAX_IMAGE_CHARS = 500_000
 
 export interface OutputsDocument {
   version: 1
@@ -55,6 +65,37 @@ function isCell(cell: unknown): cell is RecordedCell {
     && (error === null || error === undefined || typeof error === 'string')
 }
 
+/** The elements a chart of Vega is made of, and the few it may add */
+const SVG_ELEMENTS = new Set(['svg', 'g', 'path', 'line', 'rect', 'text', 'tspan', 'circle', 'polygon', 'polyline', 'title', 'desc', 'defs', 'clipPath', 'linearGradient', 'stop'])
+/** A tag as a serialiser writes it: a name, attributes in double quotes, and the end */
+const SVG_TAG = /<\/?([^\s/<>"'=]+)((?:\s+[^\s/<>"'=]+="[^"<]*")*)\s*\/?>/g
+
+/**
+ * A picture the site may serve as a file of its own (the recording is data another job wrote): an SVG with a plain name, of a
+ * size a chart has, made of the elements a chart is made of, with no handler, no link out of the file and no character
+ * reference that could spell one. What the list does not name is refused, so that another spelling of a script is too
+ */
+function isImage(image: unknown): image is RecordedImage {
+  const { name, svg } = (image ?? {}) as Partial<RecordedImage>
+  if (typeof name !== 'string' || !/^[\w-]+\.svg$/.test(name) || typeof svg !== 'string' || svg.length > MAX_IMAGE_CHARS || !svg.startsWith('<svg'))
+    return false
+  // the five references of XML itself
+  if (/&(?!(?:amp|lt|gt|quot|apos);)/.test(svg))
+    return false
+  for (const [, element, attributes] of svg.matchAll(SVG_TAG)) {
+    if (!SVG_ELEMENTS.has(element!))
+      return false
+    for (const [, attribute, value] of attributes!.matchAll(/([^\s=]+)="([^"]*)"/g)) {
+      // a browser reads a presentation attribute as CSS: `mask`, `filter` and `cursor` load what they name, a backslash
+      // spells `url` another way, and `image-set` needs no `url` at all
+      if (/^on|^(?:style|mask|filter|cursor)$|(?:^|:)(?:href|src)$/i.test(attribute!) || /\\|url\((?!#)|(?:image|image-set|src)\(/i.test(value!))
+        return false
+    }
+  }
+  // every `<` began a tag that was looked at
+  return !svg.replace(SVG_TAG, '').includes('<')
+}
+
 /**
  * The text a page shows of an output: the control characters a terminal writes are taken out (a carriage return would end a
  * line for the Markdown parser), and what is longer than a reader wants is cut at the end of a line (a line longer than all of
@@ -76,14 +117,18 @@ export function shownOutput(output: string): string {
 export interface OutputLookup {
   /** The output to put after the cell, or undefined: none recorded, recorded for other code, or recorded as failed */
   (file: string, index: number, hash: string): string | undefined
+  /** The charts to put after the cell, under the same conditions */
+  images: (file: string, index: number, hash: string) => RecordedImage[]
   /** What the lookups found, for the report of the build */
   stats: { shown: number, stale: number, failed: number }
 }
 
 export function outputLookup(document: OutputsDocument | undefined): OutputLookup {
   const stats = { shown: 0, stale: 0, failed: 0 }
+  const recorded = (file: string, index: number) =>
+    (document && Object.hasOwn(document.pages, file) ? document.pages[file] : undefined)?.find(cell => cell.index === index)
   const lookup = ((file: string, index: number, hash: string) => {
-    const cell = (document && Object.hasOwn(document.pages, file) ? document.pages[file] : undefined)?.find(recorded => recorded.index === index)
+    const cell = recorded(file, index)
     if (!cell)
       return undefined
     if (cell.hash !== hash) {
@@ -99,6 +144,12 @@ export function outputLookup(document: OutputsDocument | undefined): OutputLooku
     stats.shown++
     return shownOutput(cell.output)
   }) as OutputLookup
+  lookup.images = (file, index, hash) => {
+    const cell = recorded(file, index)
+    if (!cell || cell.hash !== hash || cell.error || !Array.isArray(cell.images))
+      return []
+    return cell.images.filter(isImage)
+  }
   lookup.stats = stats
   return lookup
 }

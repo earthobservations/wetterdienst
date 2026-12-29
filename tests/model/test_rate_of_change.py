@@ -25,7 +25,7 @@ from wetterdienst.model.plausibility import Plausibility
 from wetterdienst.model.rate_of_change import RESOLUTIONS, RULES, StepRule, rule_for
 
 UTC = dt.UTC
-PAGE = Path(__file__).parent.parent.parent / "docs" / "data" / "plausibility.md"
+PAGE = Path(__file__).parent.parent.parent / "docs" / "data" / "plausibility" / "judging.md"
 SOFT = Plausibility()
 HARD = Plausibility(step="hard")
 STEPS = {"10_minutes": dt.timedelta(minutes=10), "hourly": dt.timedelta(hours=1), "daily": dt.timedelta(days=1)}

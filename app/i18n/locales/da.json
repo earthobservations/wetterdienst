@@ -25,7 +25,6 @@
     "tasksTitle": "Hvad vil du gerne gøre?",
     "forecastTitle": "Vejrudsigt",
     "forecastDesc": "Se en flerdages udsigt for dit område.",
-    "stripesTitle": "Opvarmningsstriber",
     "stripesDesc": "Din regions opvarmning vist som farverige striber.",
     "explorerTitle": "Udforsk data",
     "explorerDesc": "Find stationer på kortet og hent målinger.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Udbydere",
+    "toolsTitle": "Det kan du gøre her",
     "subtitle": "Hvem der udgiver dataene, under hvilken licens, og hvad hver udbyder tilbyder",
     "searchPlaceholder": "Søg efter navn, land eller kode…",
     "allKinds": "Alle slags data",

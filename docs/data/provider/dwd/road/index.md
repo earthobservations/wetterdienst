@@ -48,7 +48,7 @@ temperature data suspect" and the others are quantities the network does not rep
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the default is
 `soft`, which keeps the value and writes `1,suspect:source`, so interpolation and summaries leave it
 out. The check `consistency` already leaves an air temperature that carries `1` out of its comparison with the road
-surface. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+surface. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 ```{toctree}
 :hidden:

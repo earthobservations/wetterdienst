@@ -269,6 +269,7 @@ from wetterdienst.ui.streaming import (
 from wetterdienst.util.cancellation import partial_answers
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
+from wetterdienst.util.host_breaker import host_breaker
 from wetterdienst.util.hosts import is_loopback, loopback_allowed_hosts, split_listen_address
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.response_warnings import (
@@ -442,6 +443,14 @@ class _RefuseInvalidSettings:
                 message = "\n".join(["Refusing to start, the settings are invalid:", *problems])
                 await send({"type": "lifespan.startup.failed", "message": message})
                 return
+            # for the server only (GH-4902), and here, with the settings known to be good: a process that only imports
+            # this module asks every host every time
+            host_breaker.enable(enabled=Settings().restapi_host_breaker)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                host_breaker.enable(enabled=False)
+            return
         await self.app(scope, receive, send)
 
 

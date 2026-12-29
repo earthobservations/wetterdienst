@@ -12,13 +12,14 @@ name: Tests
 # tests/test_docs.py checks the pages under docs against the metadata model and the settings, and
 # tests/test_docs_samples.py runs their code samples against the command line and the REST API -
 # and three root files: the README is doctested and CITATION.cff is tied to it and to the changelog.
-# The suite also reaches into the app, in five places: tests/metadata/test_resolution.py reads the
+# The suite also reaches into the app, in six places: tests/metadata/test_resolution.py reads the
 # resolution union in app/shared/types/api.ts, to catch a resolution that gained a name here but
 # not there, tests/model/test_app_unit_target_defaults.py reads app/tests/unit/unit-target-defaults.json,
 # the app's default unit of each type, and tests/ui/test_app_get_this_data.py reads
 # app/tests/fixtures/data-request-snippets.json, the Python and command snippets of the app's "Get this data", and
 # tests/core/test_interpolate_leave_one_out.py reads the two utils and the fixture of the live example's comparison, and
-# tests/test_app_height_correction.py reads the app's copy of the backend's height correction. Those
+# tests/test_app_height_correction.py reads the app's copy of the backend's height correction, and
+# tests/ui/test_app_provider_tools.py the networks the app's provider pages link a tool for. Those
 # entries are the whole of the app it reads - a test that starts reading more has to widen them. The translation catalogs under app/i18n and the home page were read here too,
 # until app/tests/e2e/i18n-coverage.spec.ts began asking a running backend the same questions.
 on:
@@ -40,12 +41,16 @@ on:
       # tests/test_app_height_correction.py holds the app's copy of the height correction to the backend
       - 'app/app/utils/height-correction.json'
       - 'app/app/utils/height-correction.ts'
+      # tests/ui/test_app_provider_tools.py holds the networks the provider pages link a tool for to the registry
+      - 'app/app/utils/provider-tools.ts'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
       # tests/test_changelog.py holds the script that puts the entry files together; the files themselves have changelog.yml
       - 'scripts/changelog.py'
+      # tests/test_check_dwd_speed.py holds the check a remote job starts with
+      - 'scripts/check_dwd_speed.py'
       - 'CITATION.cff'
       # tests/ui/test_mcp_benchmark_cases.py and test_mcp_benchmark_scripts.py hold the manual MCP benchmark (its
       # runbook, cases, prompt and scripts) to the code and to itself; it is run by hand, so nothing else would
@@ -76,12 +81,16 @@ on:
       # tests/test_app_height_correction.py holds the app's copy of the height correction to the backend
       - 'app/app/utils/height-correction.json'
       - 'app/app/utils/height-correction.ts'
+      # tests/ui/test_app_provider_tools.py holds the networks the provider pages link a tool for to the registry
+      - 'app/app/utils/provider-tools.ts'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
       # tests/test_changelog.py holds the script that puts the entry files together; the files themselves have changelog.yml
       - 'scripts/changelog.py'
+      # tests/test_check_dwd_speed.py holds the check a remote job starts with
+      - 'scripts/check_dwd_speed.py'
       - 'CITATION.cff'
       # tests/ui/test_mcp_benchmark_cases.py and test_mcp_benchmark_scripts.py hold the manual MCP benchmark (its
       # runbook, cases, prompt and scripts) to the code and to itself; it is run by hand, so nothing else would
@@ -128,7 +137,8 @@ jobs:
     # at 60 minutes with 39 to 96 % of the tests done (GH-5112). At the speed seen most of them would have ended within
     # 90, the slowest would not. Except on Windows, the call of a remote test is held to 10 minutes, or what the test
     # names (`tests/conftest.py`, GH-5205), so that one slow provider takes less of the job's time; a run that is slow
-    # all over still ends here. A macOS leg is slower and has 120
+    # all over still ends here. A macOS leg is slower and has 120. A runner that DWD serves far too slowly ends at
+    # its start (`scripts/check_dwd_speed.py`, GH-5285)
     timeout-minutes: ${{ startsWith(matrix.os, 'macos-') && 120 || 90 }}
 
     strategy:
@@ -159,6 +169,8 @@ jobs:
     env:
       OS: ${{ matrix.os }}
       PYTHON: ${{ matrix.python-version }}
+      # the same number as `timeout-minutes` above
+      JOB_MINUTES: ${{ startsWith(matrix.os, 'macos-') && 120 || 90 }}
 
     defaults:
       run:
@@ -167,6 +179,9 @@ jobs:
     # no `name`: where the job is skipped (a push to main) the matrix is not expanded, and a name made of it is shown as its
     # text; without one GitHub writes `remote (ubuntu-latest, 3.15)` for a leg and `remote` for the skipped job
     steps:
+      - name: Note when the job began
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Acquire sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,6 +190,13 @@ jobs:
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: ${{ env.PYTHON }}
+
+      # before anything is installed: a runner that DWD serves at a hundredth of the usual speed ends here, with the
+      # reason in the summary, instead of at the job's limit (GH-5285). The tests of the other providers do not run
+      # either: a rerun gets another runner
+      - name: Check the download speed from DWD
+        timeout-minutes: 3
+        run: uv run --no-project python scripts/check_dwd_speed.py
 
       # h5py has no 3.15 wheel yet and is built from source, which needs the HDF5 headers
       - name: Install HDF5 headers (Ubuntu, Python 3.15 only)
@@ -233,7 +255,9 @@ jobs:
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__KNMI_EDR: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && secrets.WD_AUTH__KNMI_EDR || '' }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
+        # pytest stops five minutes before the job's limit (`timeout-minutes` above) and says what has failed (GH-5285)
         run: |
+          export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))
           uv run poe test
 
   # Resolve every *direct* dependency to the lowest version its specifier allows and run the
@@ -251,12 +275,17 @@ jobs:
 
     env:
       UV_RESOLUTION: lowest-direct
+      # the same number as `timeout-minutes` above
+      JOB_MINUTES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 90 }}
 
     defaults:
       run:
         shell: bash
 
     steps:
+      - name: Note when the job began
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Acquire sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -266,6 +295,12 @@ jobs:
         with:
           # oldest supported Python, where the oldest dependency releases are still available
           python-version: "3.11"
+
+      # as in the matrix above, and only where this job runs the remote tests
+      - name: Check the download speed from DWD
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        timeout-minutes: 3
+        run: uv run --no-project python scripts/check_dwd_speed.py
 
       - name: Install project
         run: uv sync
@@ -296,6 +331,7 @@ jobs:
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
         run: |
+          export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))
           uv run poe test
 
   # `-m "not remote"` is documented as the offline selection and the suite refuses non-local names
@@ -366,6 +402,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libhdf5-dev pkg-config
 
+      # tests/test_docs_javascript.py runs the JavaScript samples of the documentation in node (GH-4872)
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
       - name: Install project
         run: uv sync
 
@@ -387,5 +430,7 @@ jobs:
       - name: Run the offline selection
         env:
           UV_NO_SYNC: ${{ matrix.polars && '1' || '0' }}
+          # a job that sets node up does not skip the tests that need it
+          WETTERDIENST_TESTS_REQUIRE_NODE: "1"
         run: |
           uv run poe "test:offline"
