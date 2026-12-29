@@ -245,6 +245,14 @@ describe('convertMyst', () => {
     expect(bad.problems).toEqual(['usage/page.md: docs:library/core.md#nowhere names a heading that is not there'])
   })
 
+  it('fails the check for a relative link that is no page: a label, or a page without its `.md`', () => {
+    const result = convertMyst('[a](filter-by-region) [b](restapi#errors)\n', base)
+    expect(result.problems).toEqual([
+      'usage/page.md: filter-by-region is no page of the documentation',
+      'usage/page.md: restapi#errors is no page of the documentation',
+    ])
+  })
+
   it('fails the check for a page, a heading or an anchor that is not there', () => {
     const anchors = new Map([['usage/restapi.md', ['errors']], ['usage/page.md', ['here']]])
     const result = convertMyst('[a](restapi.md#nowhere) [b](missing.md) [c](#gone)\n', { ...base, anchorsOf: file => anchors.get(file) })

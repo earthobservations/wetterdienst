@@ -234,8 +234,15 @@ def default_kind(status_code: int) -> ProblemKind:
     return ProblemKind.REQUEST_REFUSED if status_code < 500 else ProblemKind.INTERNAL_ERROR
 
 
+#: the phrases RFC 9110 renamed, which `HTTPStatus` of Python 3.11 and 3.12 still has the old way: pinned, so that the
+#: `title` of a problem is the same on every Python
+_PHRASES = {413: "Content Too Large", 414: "URI Too Long", 416: "Range Not Satisfiable", 422: "Unprocessable Content"}
+
+
 def status_phrase(status_code: int) -> str:
     """Give the phrase of a status, as RFC 9457 asks of the `title` of a problem."""
+    if status_code in _PHRASES:
+        return _PHRASES[status_code]
     try:
         return HTTPStatus(status_code).phrase
     except ValueError:

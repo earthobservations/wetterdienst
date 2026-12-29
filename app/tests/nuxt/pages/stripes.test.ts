@@ -2317,3 +2317,43 @@ describe('stripes Page record too short, and a kind that is none', () => {
     expect((wrapper.vm as any).kind).toBe(expected)
   })
 })
+
+// A load that the reader's next step leaves behind is stopped, so that the server does not read on for nobody (GH-5213)
+describe('stripes Page load left behind (GH-5213)', () => {
+  const first = { station_id: '1048', name: 'Berlin-Tempelhof', region: 'Berlin', start_timestamp: '1950-01-01', end_timestamp: '2020-01-01' }
+  const second = { ...first, station_id: '3987', name: 'Potsdam' }
+
+  it.each([
+    ['Reset', (vm: any) => vm.clearStripes()],
+    ['another station', (vm: any) => { vm.selectedStation = second }],
+    ['another kind', (vm: any) => { vm.kind = 'precipitation' }],
+    ['another source', (vm: any) => { vm.source = 'ghcn' }],
+  ])('is aborted on %s', async (_what, act) => {
+    registerEndpoint('/api/stations', () => ({ stations: [first, second] }))
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    onTestFinished(() => release())
+    let asked = 0
+    registerEndpoint('/api/values', asValues(async () => {
+      asked++
+      await held
+      return { series: { station: first }, ...answerOf(TWO_YEARS) }
+    }))
+    const wrapper = await mountSuspended(StripesPage, { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    const vm = wrapper.vm as any
+    await new Promise(resolve => setTimeout(resolve, 50))
+    vm.selectedStation = first
+    await wrapper.vm.$nextTick()
+    await wrapper.findAll('button').find(b => b.text() === 'Show')!.trigger('click')
+    await vi.waitFor(() => expect(asked).toBe(1))
+    const request = vm.fetching as AbortController
+    expect(request.signal.aborted).toBe(false)
+    act(vm)
+    await wrapper.vm.$nextTick()
+    expect(request.signal.aborted).toBe(true)
+    expect(vm.isLoading).toBe(false)
+  })
+})

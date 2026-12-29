@@ -38,7 +38,15 @@ from tests.baselines.common import DIRECTORY, read, write
 BASELINE = DIRECTORY / "cli.baseline.json"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a script
-ACCEPTED_BREAKS: dict[str, str] = {}
+#: `-v` is the verbosity of a command, as elsewhere; the version is `-V` (and `--version`)
+_V_IS_VERBOSE = "`-v` before a command is refused, naming `-V` for the version (GH-5212)"
+ACCEPTED_BREAKS: dict[str, str] = {
+    "wetterdienst: -v: count changed from False to True": _V_IS_VERBOSE,
+    "wetterdienst: -v: flag_value changed from True to None": _V_IS_VERBOSE,
+    "wetterdienst: -v: is_flag changed from True to False": _V_IS_VERBOSE,
+    "wetterdienst: -v: min became 0": _V_IS_VERBOSE,
+    "wetterdienst: -v: type changed from boolean to integer range": _V_IS_VERBOSE,
+}
 
 #: the keys of an option that are compared as they are: a change is a finding
 _SAME = ("param_type_name", "nargs", "multiple", "is_flag", "count", "envvar", "flag_value")

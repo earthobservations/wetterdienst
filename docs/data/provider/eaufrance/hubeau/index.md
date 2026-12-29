@@ -8,7 +8,7 @@ river network, covering roughly the last 30 days. The network includes the overs
 Guadeloupe, Martinique, Guyane, La Réunion and Mayotte — whose station codes begin with a digit
 where metropolitan ones begin with the letter of their hydrographic basin.
 
-Two parameters are available — water level (`stage`) and discharge (`flow`) — served from the
+Two parameters are available — water level (`stage`) and discharge (`discharge`) — served from the
 `hydrometrie/observations_tr` ("temps réel") endpoint as JSON, with station metadata coming
 from the `hydrometrie/referentiel/stations` endpoint and each station's elevation, the altitude of
 its hydrometric site, from `hydrometrie/referentiel/sites`. The API is key-less; no authentication
@@ -87,6 +87,14 @@ correctly by its interval even though its timestamps do not land on the wall-clo
 A station whose cadence changes (one was half-hourly until 2026-10-22 and quarter-hourly since)
 is listed under the new one once its recent records settle on it. A station that settles on a
 step no resolution covers, such as a half-hourly one, is served under no resolution; see below.
+
+## The first lookup is slow
+
+Hub'Eau publishes no recording interval, so wetterdienst measures it for every station before it can list them. The
+answers it measures from are cached, and it measures again every 6 hours.
+
+With nothing cached, a lookup can take longer than the 60 seconds the REST API and the MCP tools give a request. The
+answer is then a 504 `request-timeout`. Ask again: what was downloaded is in the cache.
 
 ## Stations at a step no resolution has
 

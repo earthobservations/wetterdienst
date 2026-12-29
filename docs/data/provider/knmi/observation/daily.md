@@ -7,6 +7,12 @@
 | name          | daily |
 | original name | daily |
 
+## Which day a value covers
+
+A day is the UTC day, 00 to 24 UTC of the date.
+
+More in [Time zones and reference times](../../../time_reference.md#knmi).
+
 ## datasets
 
 ### data

@@ -388,14 +388,19 @@ function keepStripes(): () => void {
   }
 }
 
+/** Stops the load under way: nobody is shown its answer, and the server would read on for it (GH-5213) */
+function dropFetch() {
+  fetchesStarted++
+  fetching.value?.abort()
+  isLoading.value = false
+}
+
 /** Gives up the values under way (GH-5211): the request stops, its answer is not shown, and the form and what was on the screen are as they were */
 const showRow = ref<HTMLElement | null>(null)
 async function cancelStripes() {
-  fetchesStarted++
-  fetching.value?.abort()
+  dropFetch()
   settled?.()
   settled = null
-  isLoading.value = false
   refetchShownAfter = false
   // the button that gave the load up goes with it: the focus goes to Show, which started it and can again
   await nextTick()
@@ -474,9 +479,8 @@ function clearStripes() {
   shown = null
   shownState.value = null
   refetchShownAfter = false
-  // a fetch still under way shows nothing, and its failure is not told
-  fetchesStarted++
-  isLoading.value = false
+  // a fetch still under way is stopped: it shows nothing, and its failure is not told
+  dropFetch()
   fetchError.value = null
   fetchRefused.value = false
   fetchMirrorNote.value = ''
@@ -503,10 +507,8 @@ endYear.value = stripesYearFromQuery(initialQuery.end_year)
 
 // a fetch under way is for the station chosen before: it is stopped, and its answer shows nothing
 watch(() => selectedStation.value?.station_id, () => {
-  if (!isLoading.value)
-    return
-  fetchesStarted++
-  isLoading.value = false
+  if (isLoading.value)
+    dropFetch()
 })
 
 watch([kind, source], (_, [, sourceBefore]) => {
