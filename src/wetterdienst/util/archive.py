@@ -93,6 +93,41 @@ def gunzip(file: File, *, limit: int | None = None) -> bytes:
         return read_unpacked(stream, url=file.url, limit=limit)
 
 
+def gunzip_lines(file: File, *, limit: int | None = None, block: int = _CHUNK) -> Iterator[bytes]:
+    """Unpack a gzip file of CSV in blocks of whole lines, each beginning with its first line, the header.
+
+    For a file that unpacks to more than is to be held: no more than a block and what is read of the next is. The
+    errors are those of `gunzip`, and the ``limit`` is of the whole unpacked file. A block is not cut inside quotes, and
+    a file of no line but its header, or of nothing at all, is given as it is.
+    """
+    limit = ceiling(limit)
+    header = b""
+    buffer = bytearray()
+    total = 0
+    given = False
+    with gzip.GzipFile(fileobj=_body(file), mode="rb") as stream:
+        while chunk := stream.read(_CHUNK):
+            total += len(chunk)
+            if total > limit:
+                raise too_large(file.url, limit)
+            buffer += chunk
+            if not header:
+                if not (end := buffer.find(b"\n") + 1):
+                    continue
+                header = bytes(buffer[:end])
+                del buffer[:end]
+            if len(buffer) < block:
+                continue
+            cut = buffer.rfind(b"\n") + 1
+            # an odd number of quotes: the last line end is inside a quoted field
+            if cut and buffer.count(b'"', 0, cut) % 2 == 0:
+                yield header + buffer[:cut]
+                given = True
+                del buffer[:cut]
+    if buffer or not given:
+        yield header + bytes(buffer)
+
+
 def bunzip2(content: bytes, *, url: str, limit: int | None = None) -> bytes:
     """Unpack bz2 bytes, with the errors of `bz2.decompress`: `ValueError` for a cut stream, `OSError` for bad data.
 

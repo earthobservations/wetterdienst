@@ -24,6 +24,7 @@ from wetterdienst.exceptions import DownloadError, InvalidParameterError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.schema import LONG_SCHEMA
 from wetterdienst.provider.meteofrance.observation import MeteoFranceObservationRequest, api
+from wetterdienst.util import archive
 from wetterdienst.util.network import File, RedirectRefusedError, UpstreamMaintenanceError
 
 if TYPE_CHECKING:
@@ -1693,3 +1694,20 @@ def test_meteofrance_observation_api_the_humidity_and_the_dew_point_are_nulled_t
     assert by_parameter["temperature_dew_point_2m"].get_column("quality_flags").to_list() == [
         "9,rejected:range,raw:-21.6"
     ]
+
+
+def test_meteofrance_observation_api_a_file_read_in_blocks_gives_the_rows_of_the_station(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rows of one station are found in whichever block of the department file holds them (GH-5297)."""
+    monkeypatch.setattr(api, "_BLOCK_BYTES", 1000)
+    monkeypatch.setattr(archive, "_CHUNK", 256)
+    hours = [f"20240101{hour:02d}" for hour in range(24)]
+    rows = [
+        {"NUM_POSTE": station, "AAAAMMJJHH": hour, "T": f"{number}.5", "QT": "1"}
+        for number, hour in enumerate(hours)
+        for station in ("97411001", "31069001", "31069002")
+    ]
+    _serve_climate(monkeypatch, {"HOR_departement_31_periode_2020-2024": _climate_gz("hourly", "core", rows)})
+    df = _values("hourly", "core", "temperature_air_2m", "31069001", _utc(2024, 1, 1), _utc(2024, 1, 1, 23))
+    assert df["value"].to_list() == [number + 0.5 for number in range(24)]

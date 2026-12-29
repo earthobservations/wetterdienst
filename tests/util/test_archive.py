@@ -15,7 +15,16 @@ from io import BytesIO
 import pytest
 
 from wetterdienst.exceptions import DownloadError
-from wetterdienst.util.archive import MAX_UNPACKED_BYTES, bunzip2, gunzip, open_tar, open_zip, read_unpacked
+from wetterdienst.util import archive
+from wetterdienst.util.archive import (
+    MAX_UNPACKED_BYTES,
+    bunzip2,
+    gunzip,
+    gunzip_lines,
+    open_tar,
+    open_zip,
+    read_unpacked,
+)
 from wetterdienst.util.network import File
 
 URL = "https://example.invalid/data/file.bin?token=SECRET"
@@ -247,3 +256,44 @@ def test_a_tar_archive_with_links_is_refused() -> None:
         archive_.addfile(link)
     with pytest.raises(DownloadError, match="holds links"):
         open_tar(BytesIO(buffer.getvalue()), url=URL, limit=LIMIT)
+
+
+def _gz_file(body: bytes) -> File:
+    return File(url="https://example.org/a.csv.gz", content=BytesIO(gzip.compress(body)), status=200)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(b"a;b\n" + b"".join(b"%d;x\n" % number for number in range(1000)), id="lines"),
+        pytest.param(b"a;b\n" + b"1;x\n" * 500 + b"2;y", id="no-last-line-end"),
+        pytest.param(b"a;b\n" + b'1;"x\ny"\n' * 500, id="quoted-line-ends"),
+        pytest.param(b"a;b\n", id="header-only"),
+        pytest.param(b"a;b", id="header-without-line-end"),
+        pytest.param(b"", id="empty"),
+    ],
+)
+def test_gunzip_lines_gives_whole_lines_under_the_header(monkeypatch: pytest.MonkeyPatch, body: bytes) -> None:
+    """The blocks, without the header of all but the first, are the file."""
+    monkeypatch.setattr(archive, "_CHUNK", 7)
+    blocks = list(gunzip_lines(_gz_file(body), block=64))
+    header = body[: body.find(b"\n") + 1]
+    assert all(block.startswith(header) for block in blocks)
+    assert blocks[0] + b"".join(block[len(header) :] for block in blocks[1:]) == body
+    assert all(block.count(b'"') % 2 == 0 for block in blocks)
+    assert all(block.endswith(b"\n") for block in blocks[:-1])
+    assert len(blocks) > 1 or len(body) < 200
+
+
+def test_gunzip_lines_holds_the_whole_file_to_the_limit() -> None:
+    """The ceiling is of the file and not of a block."""
+    with pytest.raises(DownloadError, match="unpacks to more than"):
+        list(gunzip_lines(_gz_file(b"a\n" + b"1\n" * 1000), limit=100, block=16))
+
+
+def test_gunzip_lines_raises_on_a_file_that_is_cut_short() -> None:
+    """As `gunzip` does."""
+    file = _gz_file(b"a\n" + b"1\n" * 1000)
+    file.content = BytesIO(file.content.getvalue()[:-12])
+    with pytest.raises(EOFError):
+        list(gunzip_lines(file, block=16))
