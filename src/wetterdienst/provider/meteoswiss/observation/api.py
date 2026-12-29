@@ -114,7 +114,7 @@ def _columns(content: BytesIO, parameters: Collection[str] | None) -> list[str] 
     """
     if parameters is None:
         return None
-    header = pl.read_csv(content, separator=";", encoding="windows-1252", n_rows=0).columns
+    header = pl.read_csv(content, separator=";", encoding="windows-1252", n_rows=0, infer_schema=False).columns
     content.seek(0)
     body = content.getvalue()
     separators = len(header) - 1
