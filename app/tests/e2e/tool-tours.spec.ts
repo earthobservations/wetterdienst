@@ -85,6 +85,9 @@ for (const [device, viewport] of Object.entries(sizes)) {
         await open(page, baseURL!, path)
         const start = page.getByTestId('tour-start')
         await expect(start).toHaveCount(1)
+        // the History writes the source it starts with into its address once its lists are in, which may be after the button
+        if (tool === 'history')
+          await expect(page).toHaveURL(/\?provider=dwd&network=observation$/)
         const address = page.url()
         const remembered = () => page.evaluate(() => JSON.stringify(Object.entries(window.localStorage).filter(([key]) => key !== 'nuxt-color-mode').sort()))
         const before = await remembered()
