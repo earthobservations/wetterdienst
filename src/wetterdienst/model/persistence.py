@@ -38,7 +38,7 @@ GH-3681 and kept from GH-3680. Two limits of a coarser step are own derivations 
 pressure (HadISD's span in days for a streak of hourly values, read as a count of daily values) and the 20 identical
 values of a daily temperature (Durre's TMAX and TMIN rule, applied to every daily temperature). Zahumenský's 60
 minutes are 6 readings at 10 minutes, and 18 (3 hours) as the research tripled them; both lie inside what working
-sensors do (``docs/data/plausibility.md`` has the numbers).
+sensors do (``docs/data/plausibility/judging.md`` has the numbers).
 
 The reporting step. A source that writes whole degrees holds one value for longer than one that writes tenths, so most
 limits have three counts, for the step the series is reported at: **fine** (tenths, hundredths), **half** (the 0.5 of
@@ -59,7 +59,7 @@ normal night value); cloud cover; soil temperature; the maximum and the minimum 
 amounts of an interval (the rain of an hour); the resolutions of 1, 5, 6 and 15 minutes, 6 hours, a subdaily report, a
 month and a year; the forecasts and the derived quantities.
 
-The run is judged in the series the core is handed (``docs/data/plausibility.md``, "The limit of a run").
+The run is judged in the series the core is handed (``docs/data/plausibility/judging.md``, "The limit of a run").
 """
 
 from __future__ import annotations

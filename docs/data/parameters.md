@@ -18,6 +18,12 @@ to what the parameter actually is. The quality marks some sources publish with t
 and the entries below only name them for the provider tables to link to: they come back in the `quality_flags` column of
 the values, which [Quality flags](quality-flags.md) explains.
 
+Each parameter has one name that means the same for every provider. To look one up:
+
+- [the glossary](#glossary): what a name means and its unit type;
+- [reading the provider tables](#reading-the-provider-tables): what their columns say;
+- [the statistic in a name](#the-statistic-in-a-name): mean, minimum, maximum, sum, and the names that were renamed.
+
 ## Metadata Model
 
 Import the provider specific metadata model like:

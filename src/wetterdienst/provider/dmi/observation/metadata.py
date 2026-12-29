@@ -277,8 +277,8 @@ _SOIL_TEMPERATURE = {
 #
 # DMI's climatologists do not check `temp_grass`, `leaf_moisture` and `vapour_pressure_deficit_mean` (DMI customer
 # service, 2026-11-12; their records carry `qcStatus` `none`), so their values can be wrong. The library marks no
-# value for that: `qcStatus` is no verdict (`docs/data/plausibility.md`, the check `source`), and the range check
-# of the table judges them like any other quantity (GH-3762).
+# value for that: `qcStatus` is no verdict (`docs/data/plausibility/judging.md`, the check `source`), and the range
+# check of the table judges them like any other quantity (GH-3762).
 #
 # The air temperature at grass height, "5-20 cm over terrain": the mean of the hour (`temp_grass_mean_past1h`). Not
 # quality controlled by DMI (see above).

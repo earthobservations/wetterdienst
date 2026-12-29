@@ -32,7 +32,7 @@ from wetterdienst.model.source_flags import (
 )
 
 ROOT = Path(__file__).parent.parent.parent
-PLAUSIBILITY_PAGE = ROOT / "docs" / "data" / "plausibility.md"
+PLAUSIBILITY_PAGE = ROOT / "docs" / "data" / "plausibility" / "judging.md"
 PROVIDER_PAGES = ROOT / "docs" / "data" / "provider"
 
 PLAIN_FLAGS = SourceFlags(datasets=("a/b",), codes=(SourceCode("X", "failed bounds check"),), url="u", quote="q")
@@ -428,7 +428,7 @@ _SUSPECT_LIST = re.compile(r"GHCNh `Suspect` and (?:source )?382 `R`(?P<rest>(?:
 #: and the legend of the token `suspect:`. A list written in another form is not found by the expression above, and the
 #: count of the lists is what tells
 _LISTING_FILES: dict[str, int | None] = {
-    "docs/data/plausibility.md": 2,
+    "docs/data/plausibility/judging.md": 2,
     "docs/data/quality-flags.md": 1,
     "docs/data/special_values.md": 1,
     "docs/usage/cli/read.md": 1,

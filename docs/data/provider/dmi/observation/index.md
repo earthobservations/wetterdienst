@@ -189,7 +189,7 @@ DMI says of `temp_grass`, `temp_soil_30`, `leaf_moisture` and `vapour_pressure_d
 by DMI's climatologists. As a result, data can be erronous", and their records carry `qcStatus` `none`. DMI customer
 service said the same of `temp_grass`, `leaf_moisture` and `vapour_pressure_deficit_mean` on 2026-11-12. The library
 marks no value for that, as `qcStatus` is no verdict (see
-[the check `source`](../../../plausibility.md#the-sources-own-verdict-source)). The library holds the five new
+[the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source)). The library holds the five new
 parameters to the table of ranges like any other quantity (snow cover 0 to 100 %, leaf wetness the span and 5 % more,
 the deficit -10 to 200 hPa, the temperatures those of their families), so what lies outside is null with
 `rejected:range` and the number kept as `raw:`; values that cannot be real and lie inside are among what it returns.
@@ -274,7 +274,7 @@ progress at the Faroe and Greenland stations 06014, 06009, 04390, 04208 and 0420
 
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the
 default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
-out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 ## The count behind a value (`n`)
 

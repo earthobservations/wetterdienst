@@ -186,7 +186,7 @@ Options(value_limits={"temperature_air_mean_2m": (-30, 45)})
   `WD_TS_PLAUSIBILITY__RANGE=soft`, `--plausibility-range=soft` or `&plausibility_range=soft`. A check you do not name
   keeps its mode.
 - The checks and their default modes are under [Quality flags and checks](python-api/read.md#quality-flags-and-checks),
-  their rules under [Plausibility checks](../data/plausibility.md).
+  their rules under [How each check judges](../data/plausibility/judging.md).
 - A forecast network (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`) is only flagged, except by the
   checks `floor` and `limits`.
 - `value_limits` are the bounds that the check `limits` judges by: `plausibility_limits` sets its mode, and a value

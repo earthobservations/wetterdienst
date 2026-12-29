@@ -41,7 +41,7 @@ readings the API gave for 2024-01-01 (read 2026-11-02), 1,378 were `Good`, 563 `
 
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the
 default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
-out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 ```{toctree}
 :hidden:
