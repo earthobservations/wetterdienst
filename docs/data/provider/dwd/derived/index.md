@@ -126,6 +126,8 @@ answered (2026-11-22); `dwd/derived` was not read again then ([GH-3258](https://
 
 ## Data notes
 
+Where DWD's own documents and station lists need care.
+
 <details>
 <summary>DWD's sheets, station positions and station numbers</summary>
 

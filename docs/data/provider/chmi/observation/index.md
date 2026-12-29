@@ -1,6 +1,86 @@
 # Observation
 
-## Overview
+Measurements of the weather stations in Czechia, from 10-minute to annual values.
+
+```{provider-facts} chmi/observation
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 at Praha-Karlov:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.chmi.observation import ChmiObservationRequest
+
+request = ChmiObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("0-20000-0-11519").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=chmi \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=0-20000-0-11519 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=chmi" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=0-20000-0-11519" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "chmi",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "0-20000-0-11519",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Station ids** are WIGOS ids, such as `0-20000-0-11519`.
+- **10-minute and hourly** need a date range and begin with 2018.
+- **Daily values** are one per day and element; the fixed-hour readings in the files are not served.
+- **Long records:** daily values reach back over a station's whole period.
+
+## Datasets
+
+```{provider-matrix} chmi/observation
+```
+
+<details>
+<summary>Stations, files, codes and quality verdict</summary>
+
+#### Overview
 
 CHMI's open-data portal provides access to historical climate observations from the
 Czech Hydrometeorological Institute's station network across Czechia at 10-minute, hourly,
@@ -53,7 +133,7 @@ CHMI's station catalogue (`meta1.csv`) also lists two stations abroad, Reykjavik
 (`0-20000-0-04030`) and Marambio Base in Antarctica (`0-20000-0-89055`). The portal has no file
 for them in any resolution (checked 2026-10-29), so they are left out of the station lists.
 
-## The source's own verdict (`source`)
+#### The source's own verdict (`source`)
 
 The daily, hourly and 10 minute files give every value a `QUALITY`, the plain flag of `quality_flags`, which CHMI explains in
 [`meta4.csv`](https://opendata.chmi.cz/meteorology/climate/historical_csv/metadata/meta4.csv) (read 2026-11-02). The check
@@ -68,6 +148,8 @@ the test of the mapping is a row written as `meta4.csv` words it.
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`, except
 for the milder level `Suspect`, which stays `suspect:source`; the default is `soft`, which keeps the value and writes
 `suspect:source` for both, so interpolation, summaries and `min_coverage` leave it out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+
+</details>
 
 ## License
 

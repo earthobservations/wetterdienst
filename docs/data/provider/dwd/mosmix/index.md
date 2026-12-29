@@ -142,6 +142,8 @@ is the same however often the run is read, and `retrieved_at` less `data_updated
 
 ## How values read
 
+Three things to know when you compare MOSMIX values with other data.
+
 <details>
 <summary>Negative round-off, the pressure error and the 24-hour mean temperature</summary>
 

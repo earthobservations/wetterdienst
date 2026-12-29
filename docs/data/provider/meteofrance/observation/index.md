@@ -1,6 +1,85 @@
 # Observation
 
-## Overview
+Météo-France's basic climatological data of several thousand stations in France and its overseas territories.
+
+```{provider-facts} meteofrance/observation
+```
+
+## A first request
+
+The daily maximum temperature of the first week of July 2024 at Paris-Montsouris (station `75114001`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.meteofrance.observation import MeteoFranceObservationRequest
+
+request = MeteoFranceObservationRequest(
+    parameters=[
+        "daily/core/temperature_air_max_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("75114001").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=meteofrance \
+  --network=observation \
+  --parameters=daily/core/temperature_air_max_2m \
+  --stations=75114001 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=meteofrance" \
+  -d "network=observation" \
+  -d "parameters=daily/core/temperature_air_max_2m" \
+  -d "stations=75114001" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "meteofrance",
+  "network": "observation",
+  "parameters": "daily/core/temperature_air_max_2m",
+  "stations": "75114001",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Two datasets:** hourly and daily values are split into `core` and `others`.
+- **Region** is the code of the département.
+- **Rejected values:** some are judged implausible and are null ([checks](#plausibility-checks)).
+
+## Datasets
+
+```{provider-matrix} meteofrance/observation
+```
+
+<details>
+<summary>Stations, datasets and plausibility checks</summary>
+
+#### Overview
 
 "Données climatologiques de base", covering a much larger network of several thousand stations across
 metropolitan France and overseas territories, sharded by French department. Station identity, coordinates and
@@ -20,7 +99,7 @@ and not the name, and the registry does not tell Corsica's two départements apa
   source publishes one unsplit file per department/period covering all ~100 parameters
 - **6_minutes**: a single dataset, covering only precipitation (the only parameter published at this resolution)
 
-## Plausibility checks
+#### Plausibility checks
 
 Three [checks](../../../plausibility.md) judge values here that are hard by default: `range`, the one table of bounds of
 every provider and a temperature below 0 °C (the air at 2 m, its extremes and the dew point) at a station of Guadeloupe,
@@ -51,6 +130,8 @@ par contrôle automatique)." ([quotidiennes](https://static.data.gouv.fr/resourc
 read 2026-11-02). Soft keeps the value and writes `2,suspect:source`; `hard` nulls it, `2,rejected:source,raw:<text>`, with
 the text of the file as `raw:`. The codes `9`, `0` and `1` are no doubt and are not read. A `2` is rare: the daily file of département 75 (`Q_75_latest-2025-2026_RR-T-Vent`, 3,228 rows, read 2026-11-02) holds the codes 9, 1, 0 and blank and no 2, so the test of the mapping is a row written after the documents. The synop network has no such flag.
 See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+
+</details>
 
 ```{toctree}
 :hidden:

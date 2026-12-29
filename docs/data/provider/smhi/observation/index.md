@@ -1,6 +1,85 @@
 # Observation
 
-## Overview
+Measurements of the weather stations in Sweden, 1-minute, hourly, daily and monthly.
+
+```{provider-facts} smhi/observation
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 in Stockholm (station `98230`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.smhi.observation import SmhiObservationRequest
+
+request = SmhiObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("98230").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=smhi \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=98230 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=smhi" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=98230" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "smhi",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "98230",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **History:** the checked archive and the latest months are merged for you.
+- **1-minute** values cover only the latest day.
+- **Quality:** `G` is a checked value, `Y` may be unchecked, suspect or aggregated ([more](#quality-flag)).
+
+## Datasets
+
+```{provider-matrix} smhi/observation
+```
+
+<details>
+<summary>Periods and the quality flag</summary>
+
+#### Overview
 
 SMHI's Open Data platform provides access to 1-minute, hourly, daily and monthly
 observation values from SMHI's meteorological station network across Sweden. No API
@@ -19,7 +98,7 @@ Not every station measures every parameter — a station/parameter combination t
 SMHI doesn't have simply contributes no rows, the same as a station reporting no data
 for a requested date range.
 
-## Quality flag
+#### Quality flag
 
 Every value comes with SMHI's `Kvalitet` code in `quality_flags`, as the file writes it. Per SMHI (customer
 service, by mail, 2026-11-19): `G` is a verdict on a value after it was checked. `Y` is mostly that too, but it is also
@@ -31,6 +110,8 @@ with some caution. Not even `G` is a guarantee. Before 2010 only every third hou
 wetterdienst returns the code and does not judge `Y`: it mixes unchecked, suspect and aggregated values, so it is no
 verdict that the value failed a check. The reasoning is in
 [plausibility](../../../plausibility.md#the-sources-own-verdict-source).
+
+</details>
 
 ## License
 

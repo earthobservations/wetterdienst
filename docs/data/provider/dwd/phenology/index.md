@@ -173,6 +173,8 @@ winter wheat and winter rape (annual reporters), hazel (both reporter groups) an
 
 ## Periods and licence
 
+The record comes in two periods, under DWD's open data terms.
+
 <details>
 <summary>What <code>historical</code> and <code>recent</code> hold, and DWD's terms</summary>
 

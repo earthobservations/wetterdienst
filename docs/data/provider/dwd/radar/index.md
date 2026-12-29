@@ -41,6 +41,8 @@ for result in request.query():
 
 ## Datasets
 
+Composites over Germany and products of the single radar sites, in several file formats.
+
 <details>
 <summary>The radar products and their formats</summary>
 
@@ -192,6 +194,8 @@ and `hdf5/filter_polarimetric`).
 </details>
 
 ## REST API
+
+The REST API serves the frames of the rain loop for a map.
 
 <details>
 <summary>Radar frames on the REST API</summary>

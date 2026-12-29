@@ -171,6 +171,14 @@ describe('the previous and next page', () => {
     expect(before('/docs/usage/quickstart')).toBe('/docs')
   })
 
+  it('name the network of a resolution page, whose own title is the same under every network', () => {
+    expect(neighbours(GROUPS, '/docs/data/provider/dwd/observation')[1]).toEqual({ title: 'Observation, daily', path: '/docs/data/provider/dwd/observation/daily' })
+    expect(neighbours(GROUPS, '/docs/data/provider/noaa')[1]!.title).toBe('GHCN')
+    expect(neighbours(GROUPS, '/docs/data/provider/noaa/ghcn')[1]!.title).toBe('GHCN, hourly')
+    // the menu and the path above the title have the page's own title
+    expect(walkOrder(GROUPS).find(page => page.path === '/docs/data/provider/noaa/ghcn/hourly')!.title).toBe('hourly')
+  })
+
   it('name the overview of a part of what: the walk says "Overview of the web app"', () => {
     const walk = walkOrder(GROUPS)
     expect(walk.find(page => page.path === '/docs/web-app')!.title).toBe('Overview of the web app')

@@ -70,6 +70,8 @@ The [MCP](../../../../usage/mcp.md) tool `storm_cells`:
 
 ## Datasets
 
+One product: a row for each thunderstorm cell of a radar scan.
+
 <details>
 <summary>The product and what a scan is</summary>
 
@@ -231,6 +233,8 @@ show the newest scan up to ten minutes late. A scan is a file named for its time
 </details>
 
 ## Output and interfaces
+
+A result can be a data frame or a file, and every interface gives it.
 
 <details>
 <summary>Data frames, files, command line, REST, MCP and licence</summary>

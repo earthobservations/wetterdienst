@@ -1,9 +1,96 @@
 # KNMI
 
+The Royal Netherlands Meteorological Institute (KNMI) publishes observations through its Data Platform.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Netherlands |
+| API key | needed, set as `WD_AUTH__KNMI_EDR` |
+| Licence | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Credit line | © KNMI |
+| In a request | `provider="knmi"` and a `network` |
+
+<!-- /facts -->
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 at De Bilt (station `06260`), with your key in `WD_AUTH__KNMI_EDR`:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.knmi.observation import KnmiObservationRequest
+
+request = KnmiObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("06260").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=knmi \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=06260 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=knmi" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=06260" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "knmi",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "06260",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Key:** a free EDR API key is needed; a key of KNMI's Open Data API is refused.
+- **Quota:** 1,000 requests an hour for a registered key.
+- **Keys are personal** and are not to be shared ([terms](#license)).
+
+## Networks
+
+Stations' measurements are read as the network [observation](observation/index.md).
+
+<details>
+<summary>What the provider publishes</summary>
+
 Royal Netherlands Meteorological Institute (Koninklijk Nederlands Meteorologisch
 Instituut)
 
-## Overview
+#### Overview
 
 KNMI publishes observations from the Dutch weather station network through its Data
 Platform, covering 10-minute, hourly, daily, monthly and annual resolution. Access requires a free EDR API key,
@@ -14,12 +101,17 @@ library reads) and provide via the `WD_AUTH__KNMI_EDR` environment variable (or
 Data API, which the former `auth.knmi` setting held until 0.186.0, is refused by the API, and the old setting is
 ignored with a warning.
 
+</details>
+
 ## License
 
 KNMI data is published as open data through the
 [KNMI Data Platform](https://dataplatform.knmi.nl/), where each of the five datasets read here
 (10-minute, hourly, daily, monthly and annual in-situ observations) lists its licence as
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+<details>
+<summary>The terms in detail</summary>
 
 The platform's [fair use policy](https://developer.dataplatform.knmi.nl/fair-use) (read 2026-11-06) asks of a caller:
 
@@ -50,6 +142,8 @@ window of one station is a few requests of the EDR API, whose quota is 1,000 an 
 request, ten years of 10-minute values 120; a query of more than 1,000 is refused before it starts), where the files it replaced took one for each time step. Nothing is read
 from a bulk dataset. Whether a shared instance is within the policy was put to KNMI in November 2026 and no
 answer has come yet; see [what it does with the data](../data-use.md#keys-and-credentials).
+
+</details>
 
 ```{toctree}
 :hidden:

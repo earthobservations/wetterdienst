@@ -68,6 +68,8 @@ The [MCP](../../../../usage/mcp.md) tool `alerts`:
 
 ## Datasets
 
+Warnings come by municipality or by district, in several languages.
+
 <details>
 <summary>The products, granularity and place</summary>
 
@@ -231,6 +233,8 @@ print(result.snapshot)  # UTC production time of the selected snapshot
 </details>
 
 ## Output and interfaces
+
+A result can be a data frame or a file, and every interface gives it.
 
 <details>
 <summary>Data frames, files, command line and REST</summary>

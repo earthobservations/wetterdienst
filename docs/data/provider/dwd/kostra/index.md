@@ -73,6 +73,8 @@ The [MCP](../../../../usage/mcp.md) tool `kostra`:
 
 ## Datasets
 
+KOSTRA comes in two versions; both give depth, intensity and uncertainty of a heavy rain.
+
 <details>
 <summary>The two versions</summary>
 
@@ -266,6 +268,8 @@ It was checked against DWD when it was written:
 </details>
 
 ## Licence and limits
+
+The data is under CC BY 4.0, and the values are statistics of a grid cell.
 
 <details>
 <summary>Licence, and what is not here</summary>

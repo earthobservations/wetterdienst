@@ -1,6 +1,85 @@
 # Observation
 
-## Overview
+Measurements of the automatic, wind and rain stations in Hungary, from 10-minute to monthly values.
+
+```{provider-facts} hungaromet/observation
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 in Budapest (station `44121`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest
+
+request = HungaroMetObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("44121").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=hungaromet \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean \
+  --stations=44121 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=hungaromet" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean" \
+  -d "stations=44121" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "hungaromet",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean",
+  "stations": "44121",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **History** begins in 2002.
+- **Hourly values before December 2020** differ from later ones ([more](#hourly-values-before-2020-12-01)).
+- **Sensor heights** are not stated, so the air temperature is `temperature_air`.
+
+## Datasets
+
+```{provider-matrix} hungaromet/observation
+```
+
+<details>
+<summary>The products, parameters, missing values and requests</summary>
+
+#### Overview
 
 The observations of the stations of HungaroMet, read from the files of its Meteorological Data Repository,
 `https://odp.met.hu/climate/observations_hungary/` (see [the terms of use](../index.md#license), which the data is
@@ -43,7 +122,7 @@ the archive is written (`recent` begins again on 1 January), and a window of tha
 HungaroMet's description states the update by the kind of station (daily for the stations of the automatic network, monthly for
 the rain gauges).
 
-## Parameters
+#### Parameters
 
 Every column of the files is read except those named below; the name of a parameter is the library's own canonical name
 and the original name is the source's column (`t`, `ta`, `rau`, ...). The sensor heights are not stated in the files
@@ -77,13 +156,13 @@ Not read, with the reason:
 | `rf1`, `rf2` | the form of the precipitation (a code) | no canonical parameter for a code of form |
 | `Q_*` | the quality code of each value | "fejlesztésre fenntartva" (reserved for development): empty in every file |
 
-## Missing values
+#### Missing values
 
 A missing value is `-999` in every column, which is null here with the text as the last token of `quality_flags`
 (`raw:-999`). The snow depth of the rain stations (`rh`) is a depth in centimetres or a code: `-3` patches of snow, `-2`
 under 0.5 cm, `-1` not measurable; these three are null with their text (`raw:-3`), and `0` is no snow (or none known).
 
-## Hourly values before 2020-12-01
+#### Hourly values before 2020-12-01
 
 The hourly files hold two kinds of value. The values of the hour (`r`, `ta`, `tn`, `tx`, `fx`, `f` and `sr`) are over
 the hour that ends at the stamp at every date. The instantaneous values (`t`, `p`, `u`, `v`, `fs`, `fsd` and the soil
@@ -94,7 +173,7 @@ belongs to is 20 minutes earlier than the stamp for the older data. The sea leve
 instantaneous values of the hour too, which could not be measured against the 10-minute files before 2020-12-01 (`p0` has no
 10-minute value, `tviz` is read at one station), so the shift is not stated for them.
 
-## Request pattern
+#### Request pattern
 
 The reader fetches only the
 archives of the stations asked for and of the periods the window reaches (and `recent` for a station that has closed,
@@ -116,6 +195,8 @@ its old name and answer empty for up to 12 hours. The closed station whose `rece
 list is the one of the `historical` archive. The stations of a window in a past year are those that have a `historical`
 archive: a station that has only a `recent` one (the rain gauges that opened lately have no other) is found for a window
 of the current year only. A closed station with only a `recent` archive is not known to exist.
+
+</details>
 
 ```{toctree}
 :hidden:
