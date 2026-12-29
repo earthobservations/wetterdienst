@@ -14,7 +14,7 @@ holding the flags its source publishes for it, and what wetterdienst itself foun
 | Token | What it says |
 | --- | --- |
 | `T`, `Good`, `3` | the source's quality flag, as it writes it |
-| `kind:code` (`measurement:T`) | a further kind of flag of the source |
+| `kind:code` (`measurement:T`) | a further kind of flag, of the source or (`zone:`, some `completeness:`) of this library |
 | `suspect:<check>` | a check of wetterdienst, or the source's own verdict, doubts the value; it is kept (the mode `soft`) |
 | `rejected:<check>,raw:<number>` | the value is set to null (the mode `hard`; the check `floor` sets 0.0) |
 | `raw:<text>` | the text the source wrote for a missing or special value |
@@ -98,7 +98,7 @@ The first table lists the plain codes and the further kinds; the `raw:` tokens a
 | DWD mosmix, dmo, poi, swsmos, radar and the other DWD networks | null (apart from the `suspect:`/`rejected:` and `raw:` tokens) |
 | Met Office observation | the MIDAS `*_q` flag `MESQL`, a five digit compound code; not a scale |
 | RMI | the validation of the value in `qc_flags`: `1` validated, `0` not validated |
-| IMGW meteorology | `8` no measurement (value null), `9` the phenomenon did not occur (value 0), `Z` a collective total (`o_d` only), `11` a day absent from a month; blank is null |
+| IMGW meteorology | `8` no measurement (value null), `9` the phenomenon did not occur (value 0), `Z` a collective total (`o_d` only), `11` a day absent from a month (value 0, this library's own); blank is null |
 | HungaroMet | null (apart from the `raw:` tokens) |
 | IMGW hydrology, WSV, FMI, KNMI, IPMA, LHMT, MeteoSwiss, AEMET, Météo-France synop | null (apart from the `suspect:`/`rejected:` and `raw:` tokens) |
 | Geosphere | the `<parameter>_flag`, code list q21: `0` unchecked, `10` to `12` checked automatically, `20` to `22` checked manually. Not a scale |
@@ -110,7 +110,7 @@ The first table lists the plain codes and the further kinds; the `raw:` tokens a
 | Météo-France observation | the `Q<parameter>` code: `9` filtered, `0` protected, `1` validated, `2` doubtful |
 | NOAA GHCN daily | `QFLAG,measurement:MFLAG,source:SFLAG` |
 | NOAA GHCN hourly (GHCNh) | `QUALITY,measurement:MEASUREMENT,source:SOURCE` |
-| CHMI | daily, 10 minutes, hourly: `QUALITY` `0` to `5`, then `element:FLAG`; monthly and annual: `interrupted:I`, `repeat:*` |
+| CHMI | daily, 10 minutes, hourly: `QUALITY` `0` to `5`, then `element:FLAG`; monthly and annual: `interrupted:I` |
 | NRCS SNOTEL | `qcFlag`, then `qa:` and `qaFlag` (`V,qa:P`) |
 | NWS | the MADIS `qualityControl` flag: `Z`, `C`, `S`, `V`, `X`, `Q`, `G`, `B`, `T` |
 | SMHI | `Kvalitet`: `G` checked and approved, `Y` not checked, suspect or aggregated |
@@ -342,7 +342,7 @@ An answer's legend (`metadata.quality.legend`) says what the codes mean, as far 
 
 | The legend | Providers |
 | --- | --- |
-| lists the codes, in the source's words | DWD, Hub'Eau, MET Norway Frost, CHMI, DMI, the Environment Agency, IMGW, Météo-France, RMI, the NWS (MADIS), SMHI |
+| lists the codes, in the source's words | DWD, Hub'Eau, MET Norway Frost, CHMI, DMI, the Environment Agency, IMGW, Météo-France, RMI, the NWS (MADIS), SMHI, GeoSphere, NRCS SNOTEL |
 | says whose codes they are, and lists no closed set | GHCN, ECCC, the Met Office |
 | has no code of the source: `metadata.quality.source_flag_note` says so | `dwd/mosmix`, `dwd/dmo`, `dwd/poi`, `dwd/pollen`, `dwd/swsmos`, `dwd/uvi`, AEMET, FMI, HungaroMet, IMGW hydrology, IPMA, KNMI, LHMT, MeteoSwiss, Météo-France synop, WSV |
 

@@ -221,7 +221,7 @@ them (`plausibility_limits` sets its mode, and `rejected:limits` or `suspect:lim
 | --- | --- |
 | **bounds** | `(low, high)`, both ends included in what is plausible. Either may be `None` (`null`) for no bound at that end, but not both. `low` may not exceed `high`, and a bound is a finite number: NaN and infinity are refused |
 | **names** | a canonical parameter name (`temperature_air_mean_2m`), which holds in every dataset that serves it, or `resolution/dataset/parameter` (`daily/climate_summary/temperature_air_mean_2m`), which holds in that dataset only. The dataset is named as a request names it: `daily/kl/...`, the source's own names and any casing work. Where both name a parameter, the one with the dataset wins **as a whole**: its pair is used and the other pair is not combined with it |
-| **unit** | the unit of the values the request returns: `unit_targets` if you ask for one (`(-22, 113)` for degrees Fahrenheit), the default unit of the quantity otherwise (a humidity is a percent, `(0, 90)`), and the unit of the source with `convert_units` off. The core converts the bounds to the canonical unit and judges the reading there, as it does for the table, before it is rounded for the answer |
+| **unit** | the unit of the values the request returns: `unit_targets` if you ask for one (`(-22, 113)` for degrees Fahrenheit), the default unit of the quantity otherwise (a humidity is a percent, `(0, 90)`), and the unit of the source with `convert_units` off. The core converts the bounds to the canonical unit and judges the reading there, as it does for [the table of ranges](#the-table-of-ranges), before it is rounded for the answer |
 | **mode** | `plausibility={"limits": ...}`: **hard** by default (`rejected:limits,raw:<number>`, the value null), **soft** keeps the value and flags it `suspect:limits`. A bare `plausibility="soft"` covers it like every check |
 | **a name that is none** | an error, never ignored: a typo would be indistinguishable from having set no bound. A name that is a parameter but that your request does not read does nothing, so one set of bounds can serve requests for any network |
 
@@ -708,9 +708,7 @@ and 88 % of it is judged).
 
 The daily temperature has no reading flagged: GHCN-Daily's 25 K is a spike no station of these ten has made.
 
-The readings flagged are, by what they look like: a **0.0** between other values, which DWD wrote for a missing value in the whole-degree decades of the hourly `moisture` (184 of the 380 temperatures, 316 of the 1,120 dew points); a **sign or a digit** that is wrong (5.5 °C between -5.0 and -6.3, 15.4 between 5.6 and 4.8; 33 of the 38 site pressures differ from their neighbours by a multiple of 10 hPa, within 1.5); a **sensor that fails**: the Zugspitze's thermometer alternated between -20.2 and 15.1 °C for 89 readings on 2001-05-31 and 06-01, and Arkona's wrote values down to -85.2 °C in September 1993 (26 readings).
-
-Neither `range` (-90 to 60 °C) nor `stuck` finds them.
+The readings flagged are, by what they look like: a **0.0** between other values, which DWD wrote for a missing value in the whole-degree decades of the hourly `moisture` (184 of the 380 temperatures, 316 of the 1,120 dew points); a **sign or a digit** that is wrong (5.5 °C between -5.0 and -6.3, 15.4 between 5.6 and 4.8; 33 of the 38 site pressures differ from their neighbours by a multiple of 10 hPa, within 1.5); a **sensor that fails**: the Zugspitze's thermometer alternated between -20.2 and 15.1 °C for 89 readings on 2001-05-31 and 06-01, and Arkona's wrote values down to -85.2 °C in September 1993 (26 readings). Neither `range` (-90 to 60 °C) nor `stuck` finds them.
 
 The cases that are **probably good**, the known false positives, are two: the hourly mean **wind speed of the Zugspitze** (141 of the 167, in storms, 38.5 m/s one hour and 7.8 the next in November 1983), and the **dew point of the two summit stations** (612 of the 1,120, a value derived from the temperature and the humidity in cold dry air that swings 8 K and back); the rest of the wind and dew point flags are at lowland stations and are mostly errors (a dew point of 0.0 or -59 between values of 10).
 
@@ -949,7 +947,7 @@ to the gauge and flow speed: a datum of their own, and a tidal river runs backwa
 <details>
 <summary>How a bound is chosen</summary>
 
-Every network is judged against it, wherever its parameters have a bound. A bound is the first of these that exists, rounded outward to a round number (31.2 is 40, 1,144 is 1,150, 1,825 is 1,850, 26,470 is 30,000; the irradiance of 2,000 W/m² lies between the 1,600 of WMO-No. 488 and the 2,141 of BSRN), so that it finds a value that is a defect of the source and never a record:
+Every network is judged against the table, wherever its parameters have a bound. A bound is the first of these that exists, rounded outward to a round number (31.2 is 40, 1,144 is 1,150, 1,825 is 1,850, 26,470 is 30,000; the irradiance of 2,000 W/m² lies between the 1,600 of WMO-No. 488 and the 2,141 of BSRN), so that it finds a value that is a defect of the source and never a record:
 
 1. the extreme the WMO World Weather and Climate Extremes Archive lists
    ([table of 31 July 2025](https://public.wmo.int/sites/default/files/2025-07/Table_Records_25Jul2025.pdf));
@@ -959,7 +957,7 @@ Every network is judged against it, wherever its parameters have a bound. A boun
 
 A quantity that has neither a record nor a definition that bounds it above is held to its definition alone: at least 0,
 and no upper end. The module `wetterdienst.model.plausibility_ranges` holds every bound with its source in its docstring;
-the main ones are:
+the main ones are in the table above.
 
 **Shangdi.** The one documented exceedance is Shangdi (Inner Mongolia, 1975-07-03): 401 mm in 60 minutes, which is in
 the lists of the Bureau of Meteorology and the NWS but not in the WMO table, so the bound of an hour is 350 mm and the
@@ -1075,18 +1073,18 @@ the mode you chose:
 <!-- source:end -->
 
 The tests hold this table to the map of the code (`wetterdienst.model.source_flags.SOURCE_FLAGS`) and to the pages of
-the providers, and a test of each provider's reader pins its codes on a row of the source. What is **not** read, and why:
+the providers, and a test of each provider's reader pins its codes on a row of the source.
 
 </details>
 
 <details>
 <summary>Which codes count, the default, and the count behind a DMI value</summary>
 
-It is soft by default, and the only check but `stuck` that is, because the verdict is the source's and not the library's: it is no number outside what a sensor can produce, and a source's own scale (a code that says a value was corrected, a value not controlled) is not for the library to read as a rejection: it is never in the map, and nulling what the source flagged is for you to ask.
+It is soft by default, as `stuck`, `step` and `relations` are, here because the verdict is the source's and not the library's: it is no number outside what a sensor can produce, and a source's own scale (a code that says a value was corrected, a value not controlled) is not for the library to read as a rejection: it is never in the map, and nulling what the source flagged is for you to ask.
 
 A forecast network is judged soft in `source` as in every check but `floor` and `limits`; none of the forecast networks (DWD MOSMIX, DMO and SWSMOS) has a flag of its own that marks a value, so the check judges nothing there.
 
-**Which codes count.** One rule for every provider, and every code is the provider's own, taken from its documentation and cited in the table below with the wording and the page: *a code is in the map where the documentation words it as the verdict that the value failed a check, is erroneous, suspect, doubtful or of poor quality.*
+**Which codes count.** One rule for every provider, and every code is the provider's own, taken from its documentation and cited in the table above with the wording and the page: *a code is in the map where the documentation words it as the verdict that the value failed a check, is erroneous, suspect, doubtful or of poor quality.*
 
 What the documentation words as a degree of uncertainty (Frost's "slightly uncertain" and "very uncertain", codes 2, 4 and 5), as a treatment (estimated, corrected, interpolated), as a missing value, or as no control at all (`Unchecked`, DMI's `qcStatus` `none`) is no verdict and is not read.
 
@@ -1166,7 +1164,7 @@ It covers the averages, extremes and sums of the hourly values of a day and of t
 
 ## Where each check runs
 
-`range`, `elevation`, `stuck`, `step` and `relations` run on every network that serves a quantity of their tables; `source` where a provider's flag is mapped; `limits` wherever you set a bound.
+`range` and `elevation` run on every network that serves a quantity of their tables, `stuck`, `step` and `relations` on the observation networks among them, `consistency` and `floor` only for the providers that have such a rule, `source` where a provider's flag is mapped, and `limits` wherever you set a bound.
 
 <details>
 <summary>Network by network</summary>

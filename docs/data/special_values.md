@@ -39,7 +39,7 @@ direction follows one of the two rules below: the calm, or the no-direction code
 
 ## Wind
 
-A wind direction of 0 is null beside a speed of 0 (a **calm**), or where the source means "no direction" by it (a
+A wind direction of 0 is null beside a speed of 0 (a **calm**), or where the source means "no direction" by it or its data shows it is no bearing (a
 **no-direction code**). Beside a wind that blows it stays, as a source may write north as 0.
 
 | situation | rule | providers |
@@ -173,13 +173,13 @@ sentinel number), where the reader maps it itself. A check in `soft` mode keeps 
 | a number padded with blanks | read | all (the core) |
 | a value outside the physical range of its parameter that is no code (check `range`) | hard: null, `rejected:range,raw:<number>` as the source wrote it, in its unit; soft: the value, `suspect:range` | every network that has a quantity in the one table of ranges |
 | a station pressure that does not fit the station's elevation (check `elevation`) | hard: null, `rejected:elevation,raw:<number>` as the source wrote it; soft: the value, `suspect:elevation` | every network that serves a station pressure |
-| a temperature below 0 C in French tropical territories, where there is no frost (check `range`; the humidity beside such a dew point is `consistency`) | hard: null, `rejected:range,raw:<number>` (humidity: `rejected:consistency,raw:<number>`); soft: the value, `suspect:range` or `suspect:consistency` | Météo-France observation and synop |
+| a temperature below 0 C in the French territories without frost (listed below) (check `range`; the humidity beside such a dew point is `consistency`) | hard: null, `rejected:range,raw:<number>` (humidity: `rejected:consistency,raw:<number>`); soft: the value, `suspect:range` or `suspect:consistency` | Météo-France observation and synop |
 | a sensor stuck or dead over a period (check `stuck`, soft by default) | soft: the value, `suspect:stuck`; hard: null, `rejected:stuck,raw:<value>` | every observation network |
 | a jump from the reading before, or away from both neighbours and back (check `step`, soft by default) | soft: the value, `suspect:step`; hard: null, `rejected:step,raw:<value>` | every observation network |
 | a value inside every range that is no reading, beside another of its minute (check `consistency`) | hard: null, `rejected:consistency,raw:<value>`; soft: the value, `suspect:consistency` | DWD road (a road surface temperature more than 20 K above the air temperature of its minute with the sun more than 6 degrees below the horizon) |
 | a sensor that holds one value for six hours (check `stuck`) | soft: the value, `suspect:stuck`; hard: null, `rejected:stuck,raw:<value>` | DWD road (air, dew point and road surface temperature; a precipitation intensity of one value above zero) |
 | a value the source flags missing | null, the flag | CHMI `4`, EA `Missing`, ECCC `M`, IMGW meteorology `8` |
-| a value the source's own flag marks erroneous or doubtful (check `source`, soft by default) | soft: the value, `suspect:source`; hard: null, `rejected:source,raw:<text>` | GHCN `QFLAG` and GHCNh, Frost `7`, CHMI `1` and `2`, EA `Suspect`, Météo-France `2`, DMI `validity:false`, NWS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, MIDAS status `1`, GHCNh `o`, `f` and source 345's `3` |
+| a value the source's own flag marks erroneous or doubtful (check `source`, soft by default) | soft: the value, `suspect:source`; hard: null, `rejected:source,raw:<text>` (a suspect level stays `suspect:source`, see below) | GHCN `QFLAG` and GHCNh, Frost `7`, CHMI `1` and `2`, EA `Suspect`, Météo-France `2`, DMI `validity:false`, NWS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, MIDAS status `1`, GHCNh `o`, `f` and source 345's `3` |
 | a value the source flags suspect or invalid, with no check yet | the value, with the flag | RMI `validated`, SMHI `Y` (neither is a verdict, see [what is not read](plausibility.md#the-sources-own-verdict-source)) |
 
 <details>
@@ -198,9 +198,9 @@ null there, and one debug line per frame says how many: that count is the floor 
 **Range**
 
 - The one table of ranges is `wetterdienst.model.plausibility_ranges`, the same for every provider.
-- Such as DMI and RMI (4021 °C, a rain beyond the records), a relative humidity below 1 % (an exact 0.0 of DWD's urban
-  10-minute data, 0.1 of DWD road).
-- DWD observation (a wind speed below 0 or above 115 m/s; `pressure_air_site` outside 300 to 1100 hPa,
+- It finds, for example, at DMI and RMI (4021 °C, a rain beyond the records), a relative humidity below 1 % (an exact 0.0 of DWD's urban
+  10-minute data, 0.1 of DWD road), and at
+  DWD observation (a wind speed below 0 or above 115 m/s; `pressure_air_site` outside 300 to 1100 hPa,
   `pressure_air_sea_level` outside 850 to 1100 hPa).
 - Météo-France synop (`pres`, `pmer`, the temperatures and the dew point, and `rr1` to `rr24` beyond the records) and
   Geosphere (a `-1` of rain outside the daily code).
@@ -278,7 +278,7 @@ These values are returned as the source writes them, with no token:
 
 **Sunshine**
 
-- Above that `range` rejects it; a station's sensor known to be stuck, RMI, is `stuck`'s.
+- A duration above the span plus 5 % is rejected by `range`; a station's sensor known to be stuck, RMI, is `stuck`'s.
 
 </details>
 
