@@ -14,9 +14,9 @@ import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { COMPARE_NETWORK, comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
-import { startWithinFiles } from '~/utils/file-window'
+import { recordsWithinFiles, startWithinFiles } from '~/utils/file-window'
 import { placeOfQuery } from '~/utils/place-link'
-import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange, listRecords } from '~/utils/row-window'
+import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange, listRecords, spanWindow } from '~/utils/row-window'
 import { MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { requestUnitTargets } from '~/utils/unit-targets'
@@ -206,7 +206,7 @@ const showRequired = ref(false)
 // the dates are the last days the page filled in, where no station says when its record begins: said under the fields, as they are no choice of the reader's
 const datesFilled = ref(false)
 // the window the page chose and the user has not touched: what the note under the date fields says
-const defaultWindow = ref<FittingWindow | null>(null)
+const defaultWindow = ref<Pick<FittingWindow, 'unit' | 'count'> | null>(null)
 const serverLimits = useServerLimits()
 
 const initialStationIds = ref<string[]>(stationIdsFromQuery(initialQuery))
@@ -676,7 +676,6 @@ function startDateRange() {
   else if (dateRangeRequired.value) {
     // a range is asked for, and no station says where its record begins (GH-4868)
     startLastDays()
-    defaultWindow.value = null
   }
   else {
     // what the page started before no longer holds, and nothing is the user's
@@ -689,10 +688,13 @@ function startDateRange() {
     if (starts.length) {
       const startDate = starts.reduce((a, b) => a < b ? a : b)
       const endDate = records.map(record => record.end ?? today).reduce((a, b) => a > b ? a : b)
-      const within = startWithinFiles({ provider, network, resolution, records, stationCount: records.length, parameterCount: parameters.length, maxFiles: serverLimits.value.max_files, startDate, endDate })
-      if (within !== startDate) {
+      const input = { provider, network, resolution, records, stationCount: records.length, parameterCount: parameters.length, maxFiles: serverLimits.value.max_files, startDate, endDate }
+      if (!recordsWithinFiles(input)) {
+        // with dates, every station is read over them: the range is sized as the server counts that
+        const within = startWithinFiles(input)
         range.startDate = within
         range.endDate = endDate
+        defaultWindow.value = spanWindow(within, endDate, resolution)
       }
     }
   }
@@ -720,9 +722,10 @@ function keepWithinFiles() {
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
   })
-  if (start !== dateRange.startDate) {
+  if (resolution && start !== dateRange.startDate) {
     dateRange.startDate = start
-    defaultWindow.value = null
+    // said under the fields, as a window cut for its rows is: nobody is to take it for the whole record
+    defaultWindow.value = spanWindow(start, dateRange.endDate, resolution)
   }
 }
 
@@ -733,6 +736,8 @@ function startLastDays() {
   const stations = mode === 'station' ? selection.stations : []
   const ends = stations.map(station => station.end_timestamp ? Date.parse(station.end_timestamp.slice(0, 10)) : Number.NaN)
   const ended = ends.length && ends.every(Number.isFinite) ? Math.min(Math.max(...ends), Date.now()) : undefined
+  // whatever was said of the range before is not said of this one
+  defaultWindow.value = null
   const chosen = lastDaysRange({ resolution, stationCount: mode === 'station' ? stations.length : 1, parameterCount: parameters.length, tidy: mode !== 'station' || dataSettings.value.shape !== 'wide', future: kind === 'forecast', maxRows: serverLimits.value.max_rows, now: ended })
   dateRange.startDate = chosen.startDate
   dateRange.endDate = chosen.endDate

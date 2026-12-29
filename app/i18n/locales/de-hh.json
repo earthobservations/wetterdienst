@@ -1322,7 +1322,7 @@
     "errEndRequired": "Enndatum is nödig",
     "errEndAfterStart": "Enndatum mutt na dat Anfangsdatum liggen",
     "errExceedsLimit": "Schätte {count} Weerten överschrieden dat Limit vun {max}. Grenz den Tietruum bitte in.",
-    "defaultNote": "Standard-Tietruum: de niegsten Daten ({span}, rund {rows} Reegen), dormit de Server se up eenmal schicken kann.",
+    "defaultNote": "Standard-Tietruum: de niegsten Daten ({span}), wiel een Anfraag bloots so veel faat.",
     "defaultNoteClear": "Wisch den Tietruum, wenn du allens afragen wullt.",
     "filledNote": "Disse Datumsangaven hett de Siet indragen. Änner se, wenn du na en annern Tietruum fragen wullt.",
     "clear": "Tietruum wischen"

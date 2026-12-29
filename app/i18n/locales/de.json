@@ -1322,7 +1322,7 @@
     "errEndRequired": "Enddatum ist erforderlich",
     "errEndAfterStart": "Enddatum muss nach dem Startdatum liegen",
     "errExceedsLimit": "Geschätzte {count} Werte überschreiten das Limit von {max}. Bitte den Zeitraum eingrenzen.",
-    "defaultNote": "Voreingestellter Zeitraum: die neuesten Daten ({span}, etwa {rows} Zeilen), damit der Server sie auf einmal senden kann.",
+    "defaultNote": "Voreingestellter Zeitraum: die neuesten Daten ({span}), weil eine Anfrage nur so viel fasst.",
     "defaultNoteClear": "Lösche den Zeitraum, um alles abzufragen.",
     "filledNote": "Diese Datumsangaben hat die Seite eingetragen. Ändere sie, um einen anderen Zeitraum abzufragen.",
     "clear": "Zeitraum löschen"

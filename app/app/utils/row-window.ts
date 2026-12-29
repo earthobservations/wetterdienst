@@ -463,6 +463,13 @@ export function windowForRefusal(input: RefusalWindowInput): FittingWindow | nul
   return labelledAsServed(window, { ...rest, range })
 }
 
+/** The range from one day to another as the note under the date fields says it: in whole units, never more than it holds */
+export function spanWindow(startDate: string, endDate: string, resolution: Resolution): Pick<FittingWindow, 'unit' | 'count'> {
+  const day = (text: string) => dayOf(new Date(`${text}T00:00:00Z`))
+  const { unit, count } = wholeSpanWindow({ start: day(startDate), end: day(endDate) }, resolution, 0)
+  return { unit, count }
+}
+
 /**
  * The window that holds the whole span, from its first day to its last. Its label is the unit that
  * reaches back exactly to the span's start (the largest first; days always do, so they are not tried

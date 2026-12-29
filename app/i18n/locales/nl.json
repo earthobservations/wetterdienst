@@ -1322,7 +1322,7 @@
     "errEndRequired": "Einddatum is vereist",
     "errEndAfterStart": "Einddatum moet na de begindatum liggen",
     "errExceedsLimit": "Geschatte {count} waarden overschrijden de limiet van {max}. Beperk het datumbereik.",
-    "defaultNote": "Standaardbereik: de nieuwste gegevens ({span}, ongeveer {rows} rijen), zodat de server ze in één keer kan versturen.",
+    "defaultNote": "Standaardbereik: de nieuwste gegevens ({span}), omdat één verzoek maar zoveel aankan.",
     "defaultNoteClear": "Wis het datumbereik om alles op te vragen.",
     "filledNote": "De pagina heeft deze datums ingevuld. Wijzig ze om een andere periode op te vragen.",
     "clear": "Datumbereik wissen"

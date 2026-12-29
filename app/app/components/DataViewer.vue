@@ -23,7 +23,7 @@ import { stackSvgs } from '~/utils/explorer-image'
 import { LARGE_THRESHOLD, pointCount, trendOf } from '~/utils/explorer-model'
 import { EXPLORER_ENDPOINTS, explorerEndpoint, explorerQuery } from '~/utils/explorer-request'
 import { tableUnits, unitLookup } from '~/utils/explorer-units'
-import { startWithinFiles } from '~/utils/file-window'
+import { recordsWithinFiles, startWithinFiles } from '~/utils/file-window'
 import { formatDate } from '~/utils/format'
 import { limitRefusal } from '~/utils/limit-refusal'
 import { processingNote } from '~/utils/processing-note'
@@ -306,7 +306,7 @@ const limitNotice = computed(() => {
     const startDate = range?.startDate ?? (starts.length ? starts.reduce((a, b) => a < b ? a : b) : undefined)
     if (!startDate)
       return true
-    return startWithinFiles({
+    const input = {
       provider: String(request.query.provider),
       network: String(request.query.network),
       resolution: context.resolution,
@@ -316,7 +316,8 @@ const limitNotice = computed(() => {
       maxFiles: serverLimits.value.max_files,
       startDate,
       endDate: range?.endDate ?? new Date().toISOString().slice(0, 10),
-    }) === startDate
+    }
+    return range?.startDate ? startWithinFiles(input) === startDate : recordsWithinFiles(input)
   }
   const window = refusal.limit === 'rows' && context.resolution
     ? windowForRefusal({

@@ -131,7 +131,8 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     const years = (Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000 / 365.25
     expect(years).toBeGreaterThan(19)
     expect(years).toBeLessThan(19.2)
-    expect(vm.defaultWindow).toBeNull()
+    // said under the fields, so that nobody takes it for the whole record
+    await vi.waitFor(() => expect(note(wrapper)).toContain('Default range: the newest data (19 years), because one request can take only so much.'))
   })
 
   it('keeps the last days of stations without a record within the files of one request', async () => {
@@ -146,7 +147,8 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     vm.stationSelectionState.selection.stations = list
     await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY))
     // a day to a file and 100 stations: nine days each
-    expect((Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000).toBe(8)
+    expect((Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000).toBe(9)
+    await vi.waitFor(() => expect(note(wrapper)).toContain('the newest data (10 days), because one request'))
   })
 
   it('starts the newest window that fits where the whole record of the selection is more than one answer', async () => {
@@ -158,7 +160,7 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     expect(startDate! > '1980-01-01' && startDate! < '1995-01-01').toBe(true)
     // said under the fields, as a status the fields are described by
     await vi.waitFor(() => expect(note(wrapper)).toContain('Default range: the newest data ('))
-    expect(note(wrapper)).toMatch(/about 4\d\d,000 rows/)
+    expect(note(wrapper)).toContain('because one request can take only so much')
     expect(note(wrapper)).toContain('Clear the date range to ask for everything')
     const status = wrapper.find('[data-testid="default-range-note"]')
     expect(status.attributes('role')).toBe('status')
