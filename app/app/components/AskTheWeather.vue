@@ -513,6 +513,11 @@ function onTown(match: PlaceMatch) {
 // "Manage" is in the place dialog, the panel on the page: it is asked for once the dialog is gone, which has given the focus back to the place button by then
 const manager = useSavedPlacesManager()
 let manageNext = false
+// a dialog opened again before it had left has no "Manage" pending: its next close is that of its own choice
+watch(placeOpen, (open) => {
+  if (open)
+    manageNext = false
+})
 function onManage() {
   manageNext = true
   placeOpen.value = false

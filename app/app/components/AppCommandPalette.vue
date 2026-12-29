@@ -14,7 +14,7 @@ import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
 import { rankOfDocs } from '~/utils/docs-search'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfSaved, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
 import { defaultFirst, draftOfTown, originOf, samePlace, savedPlaceLine } from '~/utils/saved-places'
 import { wordCount } from '~/utils/search-index'
 import { COMPARE, EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
@@ -335,23 +335,30 @@ watch(query, () => {
   allSaved.value = false
 })
 
-/** The entries that answer the text, the default one first, with how well the best one does: all of them where nothing is typed in the place mode, none where nothing is typed in the search */
-const savedMatches = computed(() => {
+/**
+ * The entries that answer the text: all of them, the default one first, where nothing is typed in the place mode (none in the search), else the ones
+ * that match it, the best first and those that match alike the default one first
+ */
+const savedMatches = computed<SavedPlace[]>(() => {
   const typed = query.value.trim()
-  if (!typed && !placeMode.value)
-    return { entries: [], score: 0 }
+  const ordered = defaultFirst(savedPlaces.value, defaultId.value)
+  if (!typed)
+    return placeMode.value ? ordered : []
   // by the reader's name and the place's own, not by the region or the words of the line under it
-  const scored = defaultFirst(savedPlaces.value, defaultId.value)
-    .map(entry => ({ entry, score: typed ? scoreOf({ id: entry.id, label: entry.name, keywords: originOf(entry) }, typed) : 0 }))
+  return ordered
+    .map(entry => ({ entry, score: scoreOfSaved([entry.name, originOf(entry)], typed) }))
     .filter((match): match is { entry: SavedPlace, score: number } => match.score !== null)
-  return { entries: scored.map(match => match.entry), score: Math.max(0, ...scored.map(match => match.score)) }
+    .sort((a, b) => b.score - a.score)
+    .map(match => match.entry)
 })
+/** The ones that are listed, which are the ones a town or a station is left out for: one over the limit is listed too, as `limitItems` has it */
+const savedShown = computed(() => allSaved.value || savedMatches.value.length <= GROUP_LIMITS.saved! + 1 ? savedMatches.value : savedMatches.value.slice(0, GROUP_LIMITS.saved!))
 
 const savedGroup = computed<PaletteGroup[]>(() => {
-  const { entries, score } = savedMatches.value
-  if (!entries.length)
+  const total = savedMatches.value.length
+  if (!total)
     return []
-  const items: PaletteItem[] = entries.map(entry => ({
+  const items: PaletteItem[] = savedShown.value.map(entry => ({
     id: `saved-${entry.id}`,
     label: entry.name,
     mark: t('savedPlaces.starred'),
@@ -359,26 +366,28 @@ const savedGroup = computed<PaletteGroup[]>(() => {
     icon: 'i-ph-star-fill',
     ...(placeMode.value ? { run: () => emit('saved', entry) } : { to: savedPlaceLink(entry) }),
   }))
-  const more = (): PaletteItem => ({
-    id: 'more-saved',
-    label: t('savedPlaces.showAll', { total: entries.length }),
-    icon: 'i-ph-arrow-down',
-    more: true,
-    keepOpen: true,
-    run: () => {
-      allSaved.value = true
-    },
-  })
-  return [{ id: 'saved', label: t('savedPlaces.listLabel'), rank: rankOfSaved(score), total: entries.length, items: allSaved.value ? items : limitItems(items, GROUP_LIMITS.saved!, more) }]
+  if (items.length < total) {
+    items.push({
+      id: 'more-saved',
+      label: t('savedPlaces.showAll', { total }),
+      icon: 'i-ph-arrow-down',
+      more: true,
+      keepOpen: true,
+      run: () => {
+        allSaved.value = true
+      },
+    })
+  }
+  return [{ id: 'saved', label: t('savedPlaces.listLabel'), rank: RANK.saved, total, items }]
 })
 
 /** Whether a town OpenStreetMap has is one of the saved places that are listed, which is not listed a second time */
 function isSavedTown(town: PlaceMatch): boolean {
   const draft = draftOfTown(town)
-  return !!draft && savedMatches.value.entries.some(entry => samePlace(entry, draft))
+  return !!draft && savedShown.value.some(entry => samePlace(entry, draft))
 }
 /** The ids of DWD's measuring stations among the saved places that are listed */
-const savedStationIds = computed(() => new Set(savedMatches.value.entries.flatMap(entry => entry.kind === 'station' && entry.station?.provider === PLACE_NETWORK.provider && entry.station.network === PLACE_NETWORK.network ? [entry.station.id] : [])))
+const savedStationIds = computed(() => new Set(savedShown.value.flatMap(entry => entry.kind === 'station' && entry.station?.provider === PLACE_NETWORK.provider && entry.station.network === PLACE_NETWORK.network ? [entry.station.id] : [])))
 
 // ---- the groups ----------------------------------------------------------------------------------------------------
 

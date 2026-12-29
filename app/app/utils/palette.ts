@@ -98,7 +98,7 @@ export function scoreOf(item: PaletteItem, query: string): number | null {
  */
 export const RANK = {
   point: 3,
-  /** A saved place whose name, or a word of it, starts with the text: before the places and stations, which are 1 at most (GH-5325) */
+  /** A saved place that matches (`scoreOfSaved`), which is one whose name, or a word of it, starts with the text: before the places and stations, which are 1 at most (GH-5325) */
   saved: 1.05,
   /** A text that is the name of an item (`dark`, `deutsch`) or of its group (`language`, `theme`) */
   exact: 1.5,
@@ -233,9 +233,17 @@ export function orderGroups(groups: PaletteGroup[]): PaletteGroup[] {
     .map(({ group }) => group)
 }
 
-/** The rank of the saved places that match a text, by the best of their `scoreOf` */
-export function rankOfSaved(score: number): number {
-  return score >= 2 ? RANK.saved : rankOfScore(score)
+/**
+ * How well a saved place answers a text, by the names it has (the reader's and the town's or station's own): null unless a word of one of them starts
+ * with the text, so that `ulm` is no match of `Kulmbach` and Enter never takes a saved place for the middle of its name; 4 where a name is the text
+ */
+export function scoreOfSaved(names: readonly string[], query: string): number | null {
+  const scores = names.map((label) => {
+    const item = { id: label, label }
+    return isName(item, query) ? 4 : scoreOf(item, query) ?? 0
+  })
+  const best = Math.max(0, ...scores)
+  return best >= 2 ? best : null
 }
 
 /** How many results each group of the words of the app shows before its "more" */

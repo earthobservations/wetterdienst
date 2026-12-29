@@ -15,7 +15,7 @@ import { SAVED_PLACE_NAME_MAX, SAVED_PLACES_MAX, savedPlaceLine } from '~/utils/
 // The panel is a disclosure that follows its button in the tab order (not a popover or a dialog), as the stored
 // position's control is. Everything it says is in a polite status that is in the tree from the start. A full list that a
 // Save control found asks it to open (`useSavedPlacesManager`).
-defineProps<{
+const props = defineProps<{
   /** The panel alone, without the dropdown and its buttons: "Ask the weather" chooses in its place dialog, which also asks for the panel (GH-5325) */
   panelOnly?: boolean
 }>()
@@ -177,6 +177,9 @@ function closePanel() {
   manageOpen.value = false
   renaming.value = null
   manageButton.value?.$el.focus()
+  // with no dropdown, whose next choice clears it, what was said of an edit would stay on the page
+  if (props.panelOnly)
+    status.value = ''
   emit('closed')
 }
 
@@ -188,9 +191,12 @@ watch(() => places.value.length, (count) => {
 
 // a Save control that found the list full asks for the panel (GH-4793): it opens, and the focus goes to it
 async function openRequested() {
-  if (!manager.requested.value || !places.value.length)
+  if (!manager.requested.value)
     return
+  // a list that has been emptied meanwhile (another tab) has no panel, and the request is over: it must not open on a later page
   manager.requested.value = false
+  if (!places.value.length)
+    return
   manageOpen.value = true
   await nextTick()
   panel.value?.focus()

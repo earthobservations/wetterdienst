@@ -74,7 +74,7 @@ The button does not offer a second entry for what the list has already: the same
 
 The dropdown "Saved places" in the station searches only chooses an entry and manages the list (rename, reorder, default, remove); it is not there while nothing is saved.
 
-The [place dialog of Ask the weather](ask-the-weather.md#places) lists the saved places as it opens, the default one first, each marked with a star; **Manage saved places** below the list opens the same panel on the page. While you type, there and in the search of the header, the saved places whose name (yours or the place's own) matches come before the towns and stations, which do not list them a second time. Five are shown and **Show all saved places** lists the rest. In the search of the header a saved station of a network the map shows opens the map with it picked; a saved town, and a station of any other network, open the map at that point.
+The [place dialog of Ask the weather](ask-the-weather.md#places) lists the saved places as it opens, the default one first, each marked with a star; **Manage saved places** below the list opens the same panel on the page. While you type, there and in the search of the header, the saved places of which a word of a name (yours or the place's own) starts with what you typed come before the towns and stations, which do not list them a second time. Five are shown and **Show all saved places** lists the rest. In the search of the header a saved station of a network the map shows opens the map with it picked; a saved town, and a station of any other network, open the map at that point.
 
 ## Settings and units
 

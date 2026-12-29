@@ -1,7 +1,7 @@
 import type { PaletteGroup } from '../../app/utils/palette'
 import type { Hit } from '../../app/utils/search-index'
 import { describe, expect, it } from 'vitest'
-import { countsByGroup, filterGroups, fold, foldSpelled, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '../../app/utils/palette'
+import { countsByGroup, filterGroups, fold, foldSpelled, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '../../app/utils/palette'
 
 // What the search finds (GH-3518, AppCommandPalette.vue)
 
@@ -268,5 +268,15 @@ describe('an item that is named with its umlauts written out (GH-5114)', () => {
     const group = { id: 'tools', label: 'Tools', items: [item('Zürich airport'), item('Zürich')] }
     expect(rankOfItems(group, 'zuerich')).toBe(RANK.exact)
     expect(filterGroups([group], 'zuerich')[0]!.items.map(entry => entry.label)).toEqual(['Zürich', 'Zürich airport'])
+  })
+})
+
+describe('a saved place as a match (GH-5325)', () => {
+  it('matches by the start of a word of either name, the name itself above the rest', () => {
+    expect(scoreOfSaved(['Hamburg'], 'hamburg')).toBe(4)
+    expect(scoreOfSaved(['Hamburg-Altona'], 'hamburg')).toBe(3)
+    expect(scoreOfSaved(['Oma in Bad Tölz'], 'toelz')).toBe(2)
+    expect(scoreOfSaved(['Work', 'Köln'], 'koeln')).toBe(4)
+    expect(scoreOfSaved(['Kulmbach'], 'ulm')).toBeNull()
   })
 })

@@ -9,7 +9,7 @@ import { dayValues, rainValues, summerValues } from '../../e2e/accessibility/ask
 import { providersAnswer } from '../fixtures/providers'
 
 // "Ask the weather" with the saved places (GH-4618): the place it starts at is the default entry of the list, the
-// place that `wd-place` kept is taken over once, the dropdown chooses an entry (a station as it is, a town or another
+// place that `wd-place` kept is taken over once, the place dialog chooses an entry (a station as it is, a town or another
 // network's station by its position, with the station nearest to it), and a link names one place and writes no list.
 
 const requests: Array<{ path: string, query: URLSearchParams }> = []
@@ -745,7 +745,32 @@ describe('the place dialog (GH-5325)', () => {
     expect(document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent!.trim()).toBe('Saved places')
   })
 
-  it('finds them by the reader\'s name and the place\'s own, without accents, and lists a saved station once', async () => {
+  it('puts the name the text is before a default that only starts with it, and none for the middle of a name', async () => {
+    const list = useSavedPlaces()
+    list.save({ ...toelzWithStation, name: 'Hamburg-Altona' })
+    list.save({ ...toelzWithStation, name: 'Hamburg', latitude: 53.55 })
+    list.save({ ...toelzWithStation, name: 'Kulmbach', latitude: 50.1 })
+    const { wrapper } = await mountAsk()
+    await openDialog(wrapper)
+    await type('hamburg')
+    expect(named()).toEqual(['Saved place, Hamburg', 'Saved place, Hamburg-Altona'])
+    await type('ulm')
+    expect(named().filter(name => name!.startsWith('Saved place'))).toEqual([])
+  })
+
+  it('lists a saved station and a saved town once, once the search has answered', async () => {
+    const list = useSavedPlaces()
+    list.save({ ...hamburgEntry, id: undefined, name: 'Andechs', station: { provider: 'dwd', network: 'observation', id: '00125' } } as never)
+    const { wrapper } = await mountAsk()
+    await openDialog(wrapper)
+    await type('andechs')
+    // the stations of the backend (the stub answers the station of Andechs) are asked for after a pause
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.get('name') === 'andechs')).toBe(true))
+    await flushPromises()
+    expect(named()).toEqual(['Saved place, Andechs'])
+  })
+
+  it('finds them by the reader\'s name and the place\'s own, without accents and with the umlaut written out', async () => {
     const list = useSavedPlaces()
     list.save({ ...hamburgEntry, name: 'Büro', origin: 'Arkona' })
     list.save(toelzWithStation)
@@ -755,6 +780,9 @@ describe('the place dialog (GH-5325)', () => {
     expect(named()).toEqual(['Saved place, Büro'])
     await type('arko')
     expect(named()).toEqual(['Saved place, Büro'])
+    list.save({ ...toelzWithStation, name: 'Work', origin: 'Köln' })
+    await type('koeln')
+    expect(named()).toEqual(['Saved place, Work'])
   })
 
   it('shows five of many and the rest on a press, which leaves the dialog open', async () => {
