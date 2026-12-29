@@ -646,6 +646,7 @@
   "tests/provider/meteoswiss/observation/test_api.py::test_meteoswiss_observation_decade_file_follows_utc_year[2010-01-01T00:30:00+02:00-2010-01-01T01:00:00+02:00]": [["MeteoswissObservationValues hourly/data", "d9b22919", 1, "8495ee1274d922db"]],
   "tests/provider/meteoswiss/observation/test_api.py::test_meteoswiss_observation_decade_file_zone_behind_utc": [["MeteoswissObservationValues hourly/data", "d9b22919", 1, "6551b7344699e620"]],
   "tests/provider/meteoswiss/observation/test_api.py::test_meteoswiss_observation_decade_files_span_the_new_year": [["MeteoswissObservationValues hourly/data", "d9b22919", 2, "b641ebd7502daa14"]],
+  "tests/provider/meteoswiss/observation/test_window.py::test_a_cell_that_is_no_finite_number_does_not_end_a_run": [["MeteoswissObservationValues hourly/data", "d9b22919", 8759, "e7d46e833d744af1"]],
   "tests/provider/meteoswiss/observation/test_window.py::test_a_file_that_repeats_the_stamps_does_not_hide_a_run": [["MeteoswissObservationValues hourly/data", "d9b22919", 8760, "d008a5e444ef8cbc"]],
   "tests/provider/meteoswiss/observation/test_window.py::test_a_run_is_judged_at_the_step_of_its_year": [["MeteoswissObservationValues hourly/data", "d9b22919", 8760, "d008a5e444ef8cbc"]],
   "tests/provider/meteoswiss/observation/test_window.py::test_a_run_of_readings_hours_apart_is_seen_whole": [["MeteoswissObservationValues hourly/data", "d9b22919", 3664, "b4a778dfe4cbd1e7"]],

@@ -222,6 +222,17 @@ def test_a_run_read_again_for_its_year_is_read_as_the_core_reads_it(
     assert df["quality_flags"].unique().to_list() == [None]
 
 
+def test_a_cell_that_is_no_finite_number_does_not_end_a_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An ``inf`` in the run is no reading, as to the core: the run around it is judged by its year."""
+    start = dt.datetime(2001, 4, 16, tzinfo=UTC)
+    lines = _run_in_a_year_of_whole_degrees().split(b"\n")
+    at = next(number for number, line in enumerate(lines) if line.startswith(b"BER;16.04.2001 15:00;"))
+    lines[at] = lines[at].replace(b";13.3;", b";inf;")
+    df = _values(monkeypatch, ["temperature_air_mean_2m"], start, start + 30 * HOUR, b"\n".join(lines))
+    assert df.height == 30
+    assert df["quality_flags"].unique().to_list() == [None]
+
+
 def test_an_outage_page_as_the_only_file_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """It is no file without readings."""
     page = b"<html>\n<body>maintenance</body>\n</html>\n"
