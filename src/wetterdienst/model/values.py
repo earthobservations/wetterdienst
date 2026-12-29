@@ -58,6 +58,7 @@ from wetterdienst.model.schema import (
     WIDE_VALUE_DTYPE,
     wide_schema,
 )
+from wetterdienst.model.station_order import describe_other_matches
 from wetterdienst.model.station_window import NAMED_BY_ID, station_ids_read, warn_left_out, warn_no_station_read
 from wetterdienst.model.unit import UnitConverter
 from wetterdienst.util.cancellation import answer_is_due
@@ -811,6 +812,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # `min_coverage` tells a station with a reading, all null, by `station-skipped` (`_leave_out_emptied`)
             nulls_dropped=self._sr.options.drop_nulls_effective and self._sr.options.min_coverage is None,
             left_out=self._left_out_of_estimate,
+            other_matches=self._other_matches(),
         )
         # mapping of original to humanized parameter names is always the same
         hpm = self._create_humanized_parameters_mapping() if self._sr.options.humanize else None
@@ -918,6 +920,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # only a walk read to its end says what it found: a failure raised before it, and one that is stopped is silent
         rows.warn(rank_filled=stations_collected == self._sr._rank)  # noqa: SLF001
 
+    def _other_matches(self) -> str:
+        """Name the stations a name matched as well as those read, empty for any other selection (GH-4874)."""
+        request = self._sr.request
+        df = request._record_bounds(self._sr._df_all)  # noqa: SLF001
+        return describe_other_matches(df, self._sr._equal_matches, local_date_ends=request._local_date_ends)  # noqa: SLF001
+
     def _stations_walked(self, position: int, collected: int, stations: int) -> ValuesResult:
         """Give the `StationsWalked` of this point of the walk, in the place of a result among those it yields."""
         rank = self._sr._rank  # noqa: SLF001
@@ -1021,7 +1029,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             log,
             "station-skipped",
             f"station {station_id} is skipped as percentage of actual values ({percentage}) "
-            f"is below threshold ({self._sr.options.min_coverage}).",
+            f"is below threshold ({self._sr.options.min_coverage}).{rows.take_other_matches()}",
             level=logging.INFO,
         )
 

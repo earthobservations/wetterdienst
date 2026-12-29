@@ -147,7 +147,13 @@ def names_holding(query: str, names: Sequence[str | None]) -> set[int]:
     )
 
 
-def match_names(query: str, names: Sequence[str | None], threshold: float) -> list[tuple[int, float]]:
+def match_names(
+    query: str,
+    names: Sequence[str | None],
+    threshold: float,
+    *,
+    preference: Sequence[tuple[int, ...]] | None = None,
+) -> list[tuple[int, float]]:
     """Score the names against the query, best match first: a name that holds it whole, then the rest.
 
     The score is rapidfuzz's ``WRatio`` (a weighted composite of ratio, partial, token-sort and token-set
@@ -169,20 +175,36 @@ def match_names(query: str, names: Sequence[str | None], threshold: float) -> li
     ``filter_by_name`` keeps the best ``rank`` stations.
 
     Within each of the two groups, ``WRatio`` gives every name that holds a short query the same score (90, the
-    partial ratio weighted down), so among equal scores the name closer to the query as a whole comes first, by
-    ``fuzz.ratio`` of the same folded forms (``Saarland`` -> ``Rheinland-Pfalz und Saarland: Saarland`` before
-    ``Rheinland-Pfalz und Saarland: Rhein, Pfalz, Nahe und Mosel``). Only a tie on both is left in the order of
-    the names.
+    partial ratio weighted down). Among equal scores the smaller ``preference`` of the name comes first, where
+    one is given (`wetterdienst.model.station_order`: a station that reports, a longer record), then the name
+    closer to the query as a whole, by ``fuzz.ratio`` of the same folded forms (``Saarland`` ->
+    ``Rheinland-Pfalz und Saarland: Saarland`` before ``Rheinland-Pfalz und Saarland: Rhein, Pfalz, Nahe und
+    Mosel``). Only a tie on all is left in the order of the names.
 
     Args:
         query: The name asked for.
         names: The names to match it against, nulls allowed.
         threshold: The least score, from 0 to 1, a name must reach (a name that holds the query as words reaches
             any below 1).
+        preference: A key for each name, the smaller the better, that orders names of an equal score.
 
     Returns:
         The index into ``names`` and the score (0 to 100) of every name that reaches the threshold.
 
+    """
+    return [(index, score) for index, score, _ in rank_names(query, names, threshold, preference=preference)]
+
+
+def rank_names(
+    query: str,
+    names: Sequence[str | None],
+    threshold: float,
+    *,
+    preference: Sequence[tuple[int, ...]] | None = None,
+) -> list[tuple[int, float, tuple[bool, float]]]:
+    """Give what `match_names` gives, each with its tier: names of one tier match the query equally well.
+
+    The tier is whether the name holds the query and its ``WRatio`` score.
     """
     cutoff = threshold * 100
     query_plain, query_spelled = fold_name(query)
@@ -209,5 +231,16 @@ def match_names(query: str, names: Sequence[str | None], threshold: float) -> li
                 fuzz.WRatio(query_spelled, pair[1], processor=fuzz_utils.default_process),
             )
     closeness = _closeness(query_plain, query_spelled, folded, best)
-    ranked = sorted(best.items(), key=lambda match: (match[0] not in whole, -match[1], -closeness[match[0]], match[0]))
-    return [(index, max(score, cutoff) if index in whole else score) for index, score in ranked]
+    ranked = sorted(
+        best.items(),
+        key=lambda match: (
+            match[0] not in whole,
+            -match[1],
+            preference[match[0]] if preference is not None else (),
+            -closeness[match[0]],
+            match[0],
+        ),
+    )
+    return [
+        (index, max(score, cutoff) if index in whole else score, (index in whole, score)) for index, score in ranked
+    ]

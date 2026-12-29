@@ -674,11 +674,12 @@ def test_a_bare_pretty_does_not_swallow_the_option_after_it() -> None:
 def test_a_name_is_matched_among_the_stations_of_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
     """The best matches of a name for a window are taken among the stations that have a record in it.
 
-    The five best matches of "Berlin" are closed, and the sixth is not: matched first and windowed after,
-    the listing came back empty, as a window of today, while a current station matches the name.
+    The five best matches of "Berlin" (stations of exactly that name) are closed, and the sixth is not: matched
+    first and windowed after, the listing came back empty, as a window of today, while a current station matches the
+    name.
     """
     closed = [
-        (f"1000{n}", f"Berlin-Alt {n}", dt.datetime(1900, 1, 1, tzinfo=UTC), dt.datetime(1950, 1, 1, tzinfo=UTC))
+        (f"1000{n}", "Berlin", dt.datetime(1900, 1, 1, tzinfo=UTC), dt.datetime(1950, 1, 1, tzinfo=UTC))
         for n in range(5)
     ]
     current = [("20000", "Berlin-Tempelhof-Flughafen-Wetterwarte", dt.datetime(1950, 1, 1, tzinfo=UTC), _YESTERDAY)]
