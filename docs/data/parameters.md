@@ -6,34 +6,36 @@ kernelspec:
 
 # Parameters
 
-The data that is provided via `wetterdienst` and its implemented services comes in all kinds of different shapes. Every
-provider publishes its own parameter codes, so each one is mapped onto a canonical parameter name that means the same
-thing everywhere. Those names, and the unit type each of them implies, live in a single table
-(`wetterdienst.metadata.parameter_table`) that every provider's metadata is tested against, so a name cannot mean two
-different quantities depending on who reported it.
-
-The glossary below lists them all. The provider pages link into it, so from any provider's parameter table you can jump
-to what the parameter actually is. The quality marks some sources publish with their readings (`quality`,
-`quality_wind`, ...) are no parameters, so the glossary of the REST API, the CLI and the MCP server does not list them
-and the entries below only name them for the provider tables to link to: they come back in the `quality_flags` column of
-the values, which [Quality flags](quality-flags.md) explains.
-
 Each parameter has one name that means the same for every provider. To look one up:
 
 - [the glossary](#glossary): what a name means and its unit type;
 - [reading the provider tables](#reading-the-provider-tables): what their columns say;
 - [the statistic in a name](#the-statistic-in-a-name): mean, minimum, maximum, sum, and the names that were renamed.
 
+<details>
+<summary>Where the names come from</summary>
+
+The data that is provided via `wetterdienst` and its implemented services comes in all kinds of different shapes. Every
+provider publishes its own parameter codes, so each one is mapped onto a canonical parameter name that means the same
+thing everywhere.
+
+Those names, and the unit type each of them implies, live in a single table (`wetterdienst.metadata.parameter_table`)
+that every provider's metadata is tested against, so a name cannot mean two different quantities depending on who
+reported it.
+
+The glossary below lists them all. The provider pages link into it, so from any provider's parameter table you can jump
+to what the parameter actually is.
+
+The quality marks some sources publish with their readings (`quality`, `quality_wind`, ...) are no parameters, so the
+glossary of the REST API, the CLI and the MCP server does not list them and the entries below only name them for the
+provider tables to link to: they come back in the `quality_flags` column of the values, which [Quality
+flags](quality-flags.md) explains.
+
+</details>
+
 ## Metadata Model
 
 Import the provider specific metadata model like:
-
-You can inspect the metadata model of the services to see the available parameters and their descriptions. The metadata 
-model is a Pydantic model with all its functionality so you can also extract a JSON schema.
-
-Each parameter carries only what the provider itself knows -- the canonical `name`, the provider's own `name_original`
-and the `unit` it publishes in. The unit type is not repeated here because it follows from the canonical name; look it
-up in the glossary below, or in `wetterdienst.metadata.parameter_table`.
 
 ```{code-cell}
 ---
@@ -45,6 +47,18 @@ from wetterdienst.provider.dwd.observation import DwdObservationMetadata
 metadata = DwdObservationMetadata.model_dump_json(indent=2)
 print(metadata)
 ```
+
+<details>
+<summary>What the model carries</summary>
+
+You can inspect the metadata model of the services to see the available parameters and their descriptions. The metadata 
+model is a Pydantic model with all its functionality so you can also extract a JSON schema.
+
+Each parameter carries only what the provider itself knows -- the canonical `name`, the provider's own `name_original`
+and the `unit` it publishes in. The unit type is not repeated here because it follows from the canonical name; look it
+up in the glossary below, or in `wetterdienst.metadata.parameter_table`.
+
+</details>
 
 ## Reading the provider tables
 
@@ -58,6 +72,9 @@ The parameter tables of the provider pages have five columns:
 | unit | the unit the provider publishes the value in; `-` is dimensionless. The values come back in the unit of the quantity's target (see [Units](../usage/units.md)) unless conversion is switched off |
 | constraints | the range the quantity has by its definition, see below |
 
+<details>
+<summary>What the constraints mean, and what the library enforces</summary>
+
 **`constraints` is information for the reader, not a rule the library applies.** It is prose: nothing in the model
 holds it, so a value outside it is not removed, flagged or refused, and a test can only hold the cells to one
 grammar: `-` where none is stated, bounds as `>=lo` and `<=hi` joined by a comma (`>=0,<=100` for a percentage), and a
@@ -69,10 +86,15 @@ reads a few centimetres below its zero (MeteoSwiss' gauge at station PLF reads -
 
 What the library does enforce is another thing and is not this column. A source writes a missing value as a number
 outside every range (`-999`); the provider's reader maps it to null and keeps the text the source wrote in the
-`quality_flags` of the reading (`raw:-999`). Where a source also has values no instrument can produce (4021 degrees
-for a daily maximum), the values core nulls those too, against one table of ranges that is the same for every provider and depends on
-the resolution where the bound grows with the span, generous since it is there to catch a defect and not a record
-([plausibility](plausibility.md)). Both are told in [Quality flags](quality-flags.md).
+`quality_flags` of the reading (`raw:-999`).
+
+Where a source also has values no instrument can produce (4021 degrees for a daily maximum), the values core nulls those
+too, against one table of ranges that is the same for every provider and depends on the resolution where the bound grows
+with the span, generous since it is there to catch a defect and not a record ([plausibility](plausibility.md)).
+
+Both are told in [Quality flags](quality-flags.md).
+
+</details>
 
 ## The statistic in a name
 
@@ -82,7 +104,7 @@ moisture ...) says in its name which statistic the number is, and the rule is th
 | name | what the number is | example |
 | --- | --- | --- |
 | no word | a reading at one moment, or a source that states no statistic | `temperature_air_2m`, `wind_speed` |
-| `_mean` | the mean of the row's own interval (the hour of an hourly row, the day of a daily one), as the source states it, in its own words or in its own field name (`*_mittel`, `średni*`, `*media`, `avg`) | `temperature_air_mean_2m`, `wind_speed_mean` |
+| `_mean` | the mean of the row's own interval (the hour of an hourly row, the day of a daily one), as the source states it | `temperature_air_mean_2m`, `wind_speed_mean` |
 | `_mean_last_10min` | the mean of a window shorter than the interval, stated by the source | `wind_speed_mean_last_10min` |
 | `_max`, `_min` | the largest or smallest value of the interval | `temperature_air_max_2m`, `wind_gust_max` |
 | a statistic after the whole name | a statistic of the daily statistics | `temperature_air_max_2m_mean` |
@@ -91,19 +113,30 @@ moisture ...) says in its name which statistic the number is, and the rule is th
 | a part of the day after the extreme | the extreme within 30 minutes or within the night, where the plain `_max` or `_min` is that of the whole interval | `precipitation_amount_max_30min`, `temperature_air_min_0_05m_night` |
 
 The statistic comes straight after the quantity and before the height, depth or ground cover
-(`temperature_soil_mean_loamy_sand_0_05m`), and before a window (`temperature_air_mean_2m_last_24h`). A total over
-the interval (`precipitation_amount`, `sunshine_duration`, `radiation_global`) carries no word: it is a total by
-nature. A source that says nothing about the statistic keeps the plain name, so a plain name never claims a mean
-the source does not state. `tests/metadata/test_mean_names.py` holds the rule to the source's own description and
-field name. The rule was applied to temperature first (GH-2651, GH-2657) and to the other quantities with GH-3151;
-the renames of that change are listed below.
+(`temperature_soil_mean_loamy_sand_0_05m`), and before a window (`temperature_air_mean_2m_last_24h`).
+
+<details>
+<summary>The rest of the rule</summary>
+
+A total over the interval (`precipitation_amount`, `sunshine_duration`, `radiation_global`) carries no word: it is a
+total by nature. A source that says nothing about the statistic keeps the plain name, so a plain name never claims a
+mean the source does not state. `tests/metadata/test_mean_names.py` holds the rule to the source's own description and
+field name.
+
+The rule was applied to temperature first (GH-2651, GH-2657) and to the other quantities with GH-3151; the renames of
+that change are listed below.
+
+A source states a mean in its own words or in its own field name (`*_mittel`, `średni*`, `*media`, `avg`).
 
 A plain name says nothing about the statistic, so a provider may state it for a row where its source does (GH-3134).
 `instant` is a single reading, not a statistic over a window: a mean over at most 5 minutes counts as one, as the
-1-minute means of FMI, KNMI and DWD's urban stations do (GH-2660). The description of the row says when the reading
-was taken (at 06:00 UTC, at midday), and the `timestamp_position` of the dataset, where it is `instant`, that it is at
-the timestamp. A row whose source states nothing, or only where the timestamp sits (a forecast step, a report time),
-declares none (null: not stated). A name that states a statistic (`_mean`, `_max`, `count_`) cannot be overridden by a provider.
+1-minute means of FMI, KNMI and DWD's urban stations do (GH-2660).
+
+The description of the row says when the reading was taken (at 06:00 UTC, at midday), and the `timestamp_position` of
+the dataset, where it is `instant`, that it is at the timestamp. A row whose source states nothing, or only where the
+timestamp sits (a forecast step, a report time), declares none (null: not stated).
+
+A name that states a statistic (`_mean`, `_max`, `count_`) cannot be overridden by a provider.
 
 A name that was renamed is refused with the new name in the message (`'wind_speed' was renamed to
 'wind_speed_mean' in this dataset`), and the plain name stays where the source states no mean. The old names of a
@@ -111,14 +144,20 @@ request, of the `parameter` column, of the wide column names and of `Options(est
 ones to change: a distance given for `wind_speed` applies to the rows that are still plain `wind_speed` and not to
 `wind_speed_mean`.
 
+</details>
+
 ### Aggregation and timestamp position in the answers
 
 `coverage` gives every parameter an `aggregation` and a `timestamp_position`, and the `metadata` block of every answer
-that has one gives them in `metadata.parameters` (with `with_metadata`); `glossary` gives
-the `aggregation` of the name only, since it knows no dataset, and `coverage` has the one of each provider. Both are
-always there, and **`null` means the source does not state it**: not a reading, not a mean. The `aggregation` is the
-name's value where the name states a statistic, else what the provider declares for the row, and says alone what the
-value is. The `timestamp_position` says where the timestamp sits in the row's interval, whatever the value is.
+that has one gives them in `metadata.parameters` (with `with_metadata`); `glossary` gives the `aggregation` of the name
+only, since it knows no dataset, and `coverage` has the one of each provider.
+
+<details>
+<summary>How an answer says it</summary>
+
+Both are always there, and **`null` means the source does not state it**: not a reading, not a mean. The `aggregation`
+is the name's value where the name states a statistic, else what the provider declares for the row, and says alone what
+the value is. The `timestamp_position` says where the timestamp sits in the row's interval, whatever the value is.
 
 ```{aggregation-definitions}
 ```
@@ -130,9 +169,16 @@ The position of a parameter is its own where its dataset's parameters differ, el
 [Time reference](time_reference.md), which keeps the evidence. The two sets are closed from 1.0.0: a member is not added
 to either after that. The definitions above are the ones of the code, rendered at the docs build.
 
+</details>
+
 ### Renamed for the rule
 
 #### Wind
+
+Wind parameters that got a statistic or a window in their name.
+
+<details>
+<summary>Old and new names</summary>
 
 | old name | new name | rows |
 | --- | --- | --- |
@@ -217,8 +263,14 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 | smhi/observation | hourly/data | `3` | `wind_direction_last_10min` | `wind_direction_mean_last_10min` |
 | smhi/observation | hourly/data | `4` | `wind_speed_last_10min` | `wind_speed_mean_last_10min` |
 
+</details>
 
 #### Humidity, pressure, cloud cover and visibility
+
+The same for humidity, pressure, cloud cover and visibility.
+
+<details>
+<summary>Old and new names</summary>
 
 | old name | new name | rows |
 | --- | --- | --- |
@@ -319,8 +371,14 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 | rmi/observation | hourly/data | `humidity_rel_shelter_avg` | `humidity_relative` | `humidity_relative_mean` |
 | smhi/observation | 1_minute/data | `51` | `visibility` | `visibility_mean` |
 
+</details>
 
 #### Irradiance, soil moisture, snow depth, precipitation intensity and Beaufort
+
+The same for these five quantities.
+
+<details>
+<summary>Old and new names</summary>
 
 | old name | new name | rows |
 | --- | --- | --- |
@@ -383,18 +441,26 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 | rmi/observation | daily/data | `short_wave_from_sky_avg` | `radiation_global_intensity` | `radiation_global_intensity_mean` |
 | rmi/observation | hourly/data | `short_wave_from_sky_avg` | `radiation_global_intensity` | `radiation_global_intensity_mean` |
 
+</details>
 
 #### DWD POI and NWS: a mean the source gives in other words
 
 Two sources state a mean without the word, and had kept the plain name (GH-3134, 0.186.0):
 
+<details>
+<summary>The names and how to read them</summary>
+
 - DWD POI's three irradiances of the preceding hour, `global_radiation_last_hour` ("Globalstrahlung (letzte Stunde)"),
   `diffuse_solar_radiation_last_hour` ("Diffuse Strahlung (letzte Stunde)") and `direct_solar_radiation_last_hour`
-  ("Direkte Strahlung (letzte Stunde)"), in W/m2. DWD gives the energy of the hour (J/cm2 in the 10-minute data) and
-  the column is that energy over the 3600 s of the hour: the global and the diffuse one equal the 10-minute J/cm2 of
-  the hour times 10000 over 3600 within 0.9 W/m2 at 250 of 250 hourly values of 10 stations. An energy over the
-  seconds of the hour is the hour's mean power, so the three take `_mean` like every other irradiance of a stated
-  mean. DWD itself does not use the word.
+  ("Direkte Strahlung (letzte Stunde)"), in W/m2.
+
+  DWD gives the energy of the hour (J/cm2 in the 10-minute data) and the column is that energy over the 3600 s of the
+  hour: the global and the diffuse one equal the 10-minute J/cm2 of the hour times 10000 over 3600 within 0.9 W/m2 at
+  250 of 250 hourly values of 10 stations.
+
+  An energy over the seconds of the hour is the hour's mean power, so the three take `_mean` like every other irradiance
+  of a stated mean. DWD itself does not use the word.
+
 - NWS's `visibility`: the ASOS User's Guide, 4.2.2, "ASOS computes a running 10-minute harmonic mean once per minute"
   of the 1-minute visibilities. It is a mean over a window shorter than the hourly row, so it keeps the window
   (`_mean_last_10min`) as the wind of the same dataset does, and the plain `visibility` stays where a source states
@@ -410,12 +476,18 @@ Two sources state a mean without the word, and had kept the plain name (GH-3134,
 Values and units are unchanged. A request for an old POI name is refused with the new one named. `visibility` is also
 the field name of the NWS API, so a request for it still selects the row, and the values come back under the new name.
 
+</details>
+
 ### Renamed for what the number is
 
-GH-2614 asked of each row whether its name says what the source's number is, and not only its statistic. Four names
-did not, and then more (below). A name that is no longer declared by a dataset is refused with the new one named, as above, and a dataset that
-keeps the old name for another row (`snow_depth` of the daily DWD rows, `precipitation_amount_max` of the monthly and
-annual DMI rows) still answers to it there.
+GH-2614 asked of each row whether its name says what the source's number is, and not only its statistic.
+
+<details>
+<summary>Which names, and why</summary>
+
+Four names did not, and then more (below). A name that is no longer declared by a dataset is refused with the new one
+named, as above, and a dataset that keeps the old name for another row (`snow_depth` of the daily DWD rows,
+`precipitation_amount_max` of the monthly and annual DMI rows) still answers to it there.
 
 | network | resolution/dataset | field | old name | new name | what the number is |
 | --- | --- | --- | --- | --- | --- |
@@ -426,18 +498,27 @@ annual DMI rows) still answers to it there.
 | geosphere/observation | daily/data | `tsmin` | `temperature_air_min_0_05m` | `temperature_air_min_0_05m_night` | Geosphere: "Lufttemperatur 5cm Nachtminimum (18 UTC Vortag bis 6 UTC)" |
 | dmi/observation | daily/data | `max_precip_30m` | `precipitation_amount_max` | `precipitation_amount_max_30min` | the largest 30 minutes of the day, counted from 23:31 local time of the previous day |
 
-The two DMO names are net balances, positive downward into the surface. Read off the 3-hourly ICON run of
-2026-10-20 00 UTC (5,894 stations): `RadS3` is 0.87 of the global radiation `Rad3h` at the median where that is above
-50 J/cm² (never more than 0.95), which is the share the surface absorbs, and 99.7 % of the 182,714 values of `RadL3` are
-negative, down to -3,573 kJ/m², because the surface emits more long-wave radiation than the sky returns. The unit of
-each stays as it was declared, `rads3` in J/cm² and `radl3` in kJ/m², which differ inside one file; with the default
-unit targets both come back in MJ/m². The 10-minute and hourly `tsmin` of Geosphere stay
+The two DMO names are net balances, positive downward into the surface.
+
+Read off the 3-hourly ICON run of 2026-10-20 00 UTC (5,894 stations): `RadS3` is 0.87 of the global radiation `Rad3h` at
+the median where that is above 50 J/cm² (never more than 0.95), which is the share the surface absorbs, and 99.7 % of
+the 182,714 values of `RadL3` are negative, down to -3,573 kJ/m², because the surface emits more long-wave radiation
+than the sky returns.
+
+The unit of each stays as it was declared, `rads3` in J/cm² and `radl3` in kJ/m², which differ inside one file; with the
+default unit targets both come back in MJ/m². The 10-minute and hourly `tsmin` of Geosphere stay
 `temperature_air_min_0_05m`: they are the minimum of their interval.
+
+</details>
 
 #### The road stations and IPMA
 
-Three more names say what the number is, and two of them take back a statistic (0.164.0, GH-2614). The road
-temperatures lose a height the source never gave, and a plain name stands for a source that states none.
+Three more names say what the number is, and two of them take back a statistic (0.164.0, GH-2614).
+
+<details>
+<summary>Old and new names</summary>
+
+The road temperatures lose a height the source never gave, and a plain name stands for a source that states none.
 
 | network | resolution/dataset | field | old name | new name | what the number is |
 | --- | --- | --- | --- | --- | --- |
@@ -449,18 +530,25 @@ temperatures lose a height the source never gave, and a plain name stands for a 
 
 No station group of the road messages states 2 m (read 2026-10-21), and `temperature_air_2m` stays the name of the
 screen height. The height is in the provider's description of the two fields, not in the name, and the 0.139.0 names
-`temperature_air_mean_2m` and `temperature_dew_point_mean_2m` of the road dataset are answered with the new ones. The
-road humidity was `humidity_relative_mean` from 0.160.0 (GH-3151, the 27th row of the table above, now 26): its
+`temperature_air_mean_2m` and `temperature_dew_point_mean_2m` of the road dataset are answered with the new ones.
+
+The road humidity was `humidity_relative_mean` from 0.160.0 (GH-3151, the 27th row of the table above, now 26): its
 description said "mean humidity", the BUFR template states none. Every other dataset keeps the old names for its own
 rows.
+
+</details>
 
 #### Geosphere: nine means that kept the plain name
 
 The Geosphere descriptions of GH-3136 wrote the source's own words, and nine of them state a mean while their rows
-carried the plain name of a reading (0.165.0, GH-2614). The source is the German `description` of each parameter in
-`/v1/station/historical/<resource>/metadata` (read 2026-10-21). The `_mean` names are the ones the other providers'
-means have. The rows of the same fields that state no mean keep their name (the hourly `p`, `sh`, `ddx` and `ffx`, the
-10-minute `p`, `rf` and `ffx`, the daily `sh`).
+carried the plain name of a reading (0.165.0, GH-2614).
+
+<details>
+<summary>Old and new names</summary>
+
+The source is the German `description` of each parameter in `/v1/station/historical/<resource>/metadata` (read
+2026-10-21). The `_mean` names are the ones the other providers' means have. The rows of the same fields that state no
+mean keep their name (the hourly `p`, `sh`, `ddx` and `ffx`, the 10-minute `p`, `rf` and `ffx`, the daily `sh`).
 
 | network | resolution/dataset | field | old name | new name | what the number is |
 | --- | --- | --- | --- | --- | --- |
@@ -477,12 +565,18 @@ means have. The rows of the same fields that state no mean keep their name (the 
 Values and units are unchanged. A request for an old name in these datasets is refused with the new one named, and the
 old names stay valid in the datasets whose source states no mean.
 
+</details>
+
 #### WSV: the air temperature, and three series that no station has
 
 PEGELONLINE's `LT` is `LUFTTEMPERATUR` (`LUFTTEMPERATUR ROHDATEN` at most stations), in °C, and the service states no
-height for it, so the 2 m of the name was an assumption (0.166.0, GH-3242). Three declared parameters are gone because
-`stations.json?timeseries=<shortname>` answers 0 stations for each of their shortnames (786 stations on the list of
-2026-10-21; 61 of them have an `LT` series), so no request could return a value.
+height for it, so the 2 m of the name was an assumption (0.166.0, GH-3242).
+
+<details>
+<summary>Old and new names</summary>
+
+Three declared parameters are gone because `stations.json?timeseries=<shortname>` answers 0 stations for each of their
+shortnames (786 stations on the list of 2026-10-21; 61 of them have an `LT` series), so no request could return a value.
 
 | network | resolution/dataset | field | old name | new name | what the number is |
 | --- | --- | --- | --- | --- | --- |
@@ -496,18 +590,28 @@ height for it, so the 2 m of the name was an assumption (0.166.0, GH-3242). Thre
 `precipitation_intensity` stay names of the datasets of the other providers that declare them. Values and units of the
 air temperature are unchanged, and the request for the old name is refused with the new one named.
 
+</details>
+
 #### DWD SWSMOS and DWD derived: names that did not say what the source's number is
 
-Nine names of two networks (DWD SWSMOS, DWD derived) were changed before 1.0 (0.166.0, GH-3263). Values and units are
-unchanged, and a request for an old name is refused with the new one named.
+Nine names of two networks (DWD SWSMOS, DWD derived) were changed before 1.0 (0.166.0, GH-3263).
+
+<details>
+<summary>Old and new names</summary>
+
+Values and units are unchanged, and a request for an old name is refused with the new one named.
 
 - DWD's SWSMOS sheet (`swis_swsmos_beschreibung.pdf`) says "Lufttemperatur" and "Taupunkttemperatur" and states no
   height, so `_2m` was an assumption (MOSMIX's `TTT` is 2 m; SWSMOS's `TL` is not said to be). The 0.139.0 names
   `temperature_air_mean_2m` and `temperature_dew_point_mean_2m` are answered with the new ones too.
+
 - The road condition of SWSMOS (`RC`, from the METRo road model) and that of the road stations (BUFR 0 20 241) are
-  different code tables under what was one name: a caller reading `road_surface_condition` = 2 got "moist" from the
-  one and "wet" from the other. The SWSMOS forecast is `road_surface_condition_forecast`; `dwd/road` keeps
-  `road_surface_condition`. The two are different parameters in the glossary, and each description lists its own codes.
+  different code tables under what was one name: a caller reading `road_surface_condition` = 2 got "moist" from the one
+  and "wet" from the other. The SWSMOS forecast is `road_surface_condition_forecast`; `dwd/road` keeps
+  `road_surface_condition`.
+
+  The two are different parameters in the glossary, and each description lists its own codes.
+
 - The derived sheets of DWD say "Wintergetreide" ("winter cereals" in English) and no wheat.
 
 | network | resolution/dataset | field | old name | new name | what the number is |
@@ -527,18 +631,28 @@ CHMI's daily `Fmax` ("Max rychlost", with `Dmax`, "Směr Fmax", its direction) w
 `wind_speed_max` in 0.166.0 (GH-3264), because the source says "maximum speed" and nothing of a gust, and is
 `wind_gust_max` again (GH-4863): the day's value equals the highest of the day's 10-minute `Fmax` readings on 14 of 14
 days at Praha-Ruzyně and Brno-Tuřany (12 to 18 August 2025) and is 1.4 to 2.2 times the highest 10-minute mean
-(`Fprum`), so it is the day's strongest gust. The name `wind_speed_max` is refused in the dataset with that hint.
+(`Fprum`), so it is the day's strongest gust.
+
+The name `wind_speed_max` is refused in the dataset with that hint.
+
+</details>
 
 #### DWD POI: the direct radiation is the irradiance perpendicular to the sun's rays
 
 POI's `direct_solar_radiation_last_hour` ("Direkte Strahlung (letzte Stunde)", W/m2) states no surface, and it is not
-the component on a horizontal surface: the file of 2026-10-23 shows it above the global radiation of the same hour at the
-French stations (07280 Dijon at 09 UTC on 2026-10-22: 603 against 297 W/m2; 07761 Ajaccio: 454 against 373), which a
-part of the global radiation cannot be. Multiplied by the sine of the sun's elevation (20 and 26 degrees on average over
-the hour) it is 209 and 198 W/m2 and stays below the global value in all six daytime reports of the two stations. That
-is the direct normal irradiance, which WMO-No. 8 (chapter 7.2) has a pyrheliometer measure with its receiving surface
-"normal to the solar direction". The name says so (0.169.0, GH-3263). The `_normal` of a name is a climatological
-normal everywhere else (`sunshine_duration_normal`), so the perpendicular plane is spelt out.
+the component on a horizontal surface: the file of 2026-10-23 shows it above the global radiation of the same hour at
+the French stations (07280 Dijon at 09 UTC on 2026-10-22: 603 against 297 W/m2; 07761 Ajaccio: 454 against 373), which a
+part of the global radiation cannot be.
+
+<details>
+<summary>Old and new names</summary>
+
+Multiplied by the sine of the sun's elevation (20 and 26 degrees on average over the hour) it is 209 and 198 W/m2 and
+stays below the global value in all six daytime reports of the two stations.
+
+That is the direct normal irradiance, which WMO-No. 8 (chapter 7.2) has a pyrheliometer measure with its receiving
+surface "normal to the solar direction". The name says so (0.169.0, GH-3263). The `_normal` of a name is a
+climatological normal everywhere else (`sunshine_duration_normal`), so the perpendicular plane is spelt out.
 
 | network | resolution/dataset | field | old name | new name | what the number is |
 | --- | --- | --- | --- | --- | --- |
@@ -547,6 +661,8 @@ normal everywhere else (`sunshine_duration_normal`), so the perpendicular plane 
 Values and units are unchanged, and a request for the old name is refused with the new one named. To get the component
 on a horizontal surface, multiply the values by the cosine of the solar zenith angle.
 
+</details>
+
 #### Met Office: the direct radiation is the energy perpendicular to the sun's rays
 
 The MIDAS table `RO` (the radiation observations of the Met Office, read 2026-10-23 at
@@ -554,10 +670,15 @@ The MIDAS table `RO` (the radiation observations of the Met Office, read 2026-10
 coming directly from the sun but not from the rest of the sky", "measured using a pyrheliometer, which is like a
 pyranometer but with a tube attached to the front of the sensing element", mounted on a tracker, and adds: "The direct
 irradiance figure (to complicate things) is however the value coming directly from the sun itself but measured at normal
-incidence." Its unit is "Kjoules/ sq metre over the observation period", here the hour. The global and the diffuse
-radiation of the same table are those "on a horizontal surface". So the number is the energy of the hour on a plane
-perpendicular to the sun's rays, and no component on a horizontal surface. The name says so (0.173.0, GH-3316). The
-table also says that MIDAS holds no direct radiation past December 1997 and that only 3 stations ever reported it.
+incidence." Its unit is "Kjoules/ sq metre over the observation period", here the hour.
+
+<details>
+<summary>Old and new names</summary>
+
+The global and the diffuse radiation of the same table are those "on a horizontal surface". So the number is the energy
+of the hour on a plane perpendicular to the sun's rays, and no component on a horizontal surface. The name says so
+(0.173.0, GH-3316). The table also says that MIDAS holds no direct radiation past December 1997 and that only 3 stations
+ever reported it.
 
 | network | resolution/dataset | field | old name | new name | what the number is |
 | --- | --- | --- | --- | --- | --- |
@@ -567,6 +688,8 @@ Values and units are unchanged, and a request for the old name is refused with t
 horizontal surface, multiply the values by the cosine of the solar zenith angle at the middle of the hour; that is only
 an approximation, as the sun moves during the hour (the same table warns that the diffuse radiation cannot be calculated
 accurately from hourly direct and global figures).
+
+</details>
 
 ## Glossary
 
