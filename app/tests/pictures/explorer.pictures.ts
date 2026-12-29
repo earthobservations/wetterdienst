@@ -17,8 +17,10 @@ const OUT = join(process.cwd(), 'public', 'shots', 'explorer')
 const RECORDED = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'pictures', 'zinnwald-values.json'), 'utf8'))
 // the real stations around it, for the map
 const STATIONS = JSON.parse(readFileSync(join(process.cwd(), 'tests', 'pictures', 'zinnwald-stations.json'), 'utf8')).stations
-const path = (parameters: string) => '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary'
-  + `&parameters=${parameters}&mode=station&stations=05779&startDate=2002-08-01&endDate=2002-08-31`
+function path(parameters: string) {
+  return '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary'
+    + `&parameters=${parameters}&mode=station&stations=05779&startDate=2002-08-01&endDate=2002-08-31`
+}
 const PATH = path('temperature_air_mean_2m,precipitation_amount')
 const COVERAGE = {
   daily: {
