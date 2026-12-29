@@ -1522,11 +1522,11 @@ class _BreakerConnector(TCPConnector):
         except ClientConnectorError as error:
             if _refused_or_unreachable(error):
                 host_breaker.failed(key, "refused", probe=probe, began=started)
-                probe = False
+                probe = None
             elif isinstance(error, ClientSSLError) or isinstance(error.os_error, ConnectionResetError):
                 # it was reached
                 host_breaker.succeeded(key)
-                probe = False
+                probe = None
             raise
         except TimeoutError:
             began = _connecting_since.get()
@@ -1534,15 +1534,15 @@ class _BreakerConnector(TCPConnector):
             # begun, and given most of its time: not cut short by what the request had spent waiting before
             if began is not None and limit and time.monotonic() - began >= limit / 2:
                 host_breaker.failed(key, "timeout", probe=probe, began=started)
-                probe = False
+                probe = None
             raise
         else:
             host_breaker.succeeded(key)
-            probe = False
+            probe = None
             return connection
         finally:
-            if probe:
-                host_breaker.released(key)
+            if probe is not None:
+                host_breaker.released(key, probe)
 
     @staticmethod
     def _not_tried(req: ClientRequest, kind: Kind) -> Exception:

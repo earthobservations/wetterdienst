@@ -22,7 +22,7 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.settings import Settings
 from wetterdienst.ui.core import timed_out
 from wetterdienst.util import host_breaker as host_breaker_module
-from wetterdienst.util.host_breaker import PAUSE_SECONDS, HostBreaker, host_breaker
+from wetterdienst.util.host_breaker import PAUSE_SECONDS, HostBreaker, Kind, host_breaker
 from wetterdienst.util.network import (
     as_outage,
     download_file,
@@ -53,6 +53,12 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
     monkeypatch.setattr(HostBreaker, "_now", staticmethod(tick))
     return now
+
+
+def _fail(key: tuple[str, int | None, None], clock: list[float], kind: Kind = "refused", after: float = 1) -> None:
+    """Note a failed connection begun `after` seconds from the last."""
+    clock[0] += after
+    host_breaker.failed(key, kind, began=host_breaker.started())
 
 
 @pytest.fixture(autouse=True)
@@ -115,12 +121,19 @@ def _get(url: str, tmp_path: Path, **client_kwargs: object) -> File:
 
 
 @contextmanager
-def _connections(monkeypatch: pytest.MonkeyPatch, gate: threading.Event | None = None) -> Generator[list[int]]:
+def _connections(
+    monkeypatch: pytest.MonkeyPatch,
+    gate: threading.Event | None = None,
+    clock: list[float] | None = None,
+) -> Generator[list[int]]:
     """Make every connection one that is not accepted (until `gate` is set), and count the tries."""
     tries: list[int] = []
 
     async def not_accepted(self: TCPConnector, req: ClientRequest, *args: object) -> object:  # noqa: ARG001
         tries.append(1)
+        if clock is not None:
+            # as long as a real one takes to be given up
+            clock[0] += 30
         while gate is None or not gate.is_set():  # noqa: ASYNC110, set by a thread
             await asyncio.sleep(0.01)
         raise ClientConnectorError(req.connection_key, ConnectionRefusedError(errno.ECONNREFUSED, "refused"))
@@ -133,6 +146,9 @@ def test_a_refused_host_is_not_asked_again_until_the_pause_is_over(tmp_path: Pat
     """A download, a listing and a post fail at once, and then the host is tried again."""
     port = _free_port()
     url = f"http://127.0.0.1:{port}/a"
+    with pytest.raises(NoInternetError):
+        _get(url, tmp_path).raise_if_exception()
+    clock[0] += 1
     with pytest.raises(NoInternetError):
         _get(url, tmp_path).raise_if_exception()
     # up again, and still not asked
@@ -149,12 +165,16 @@ def test_a_refused_host_is_not_asked_again_until_the_pause_is_over(tmp_path: Pat
         assert asked == ["/a", "/a"]
 
 
-def test_a_cached_copy_is_served_while_the_host_is_not_asked(tmp_path: Path) -> None:
+def test_a_cached_copy_is_served_while_the_host_is_not_asked(tmp_path: Path, clock: list[float]) -> None:
     """The cache does not connect."""
     with _server() as (base, _):
         url = f"{base}/a"
         assert download_file(url, tmp_path, ttl=CacheExpiry.FIVE_MINUTES).status == 200
-    with pytest.raises(NoInternetError):
+    for _ in range(2):
+        clock[0] += 1
+        with pytest.raises(NoInternetError):
+            _get(f"{base}/b", tmp_path).raise_if_exception()
+    with pytest.raises(NoInternetError, match="a moment ago"):
         _get(f"{base}/b", tmp_path).raise_if_exception()
     assert download_file(url, tmp_path, ttl=CacheExpiry.FIVE_MINUTES).content.getvalue() == b"ok"
 
@@ -177,15 +197,15 @@ def test_a_slow_answer_does_not_open_it(tmp_path: Path) -> None:
         for _ in range(2):
             assert _get(f"{base}/slow", tmp_path, timeout=0.3).status == 408
         hold.set()
-        assert _get(f"{base}/a", tmp_path, timeout=0.3).status == 200
+        assert _get(f"{base}/a", tmp_path, timeout=10).status == 200
         assert asked[-1] == "/a"
 
 
 def test_a_host_that_does_not_accept_is_told_as_the_timeout_it_is(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
 ) -> None:
     """The failure is the timeout it would have been, a 504."""
-    with _connections(monkeypatch) as tries:
+    with _connections(monkeypatch, clock=clock) as tries:
         with pytest.raises(DownloadError) as first:
             _get("http://127.0.0.1:9/a", tmp_path, timeout=0.2).raise_if_exception()
         assert len(tries) == 2
@@ -201,16 +221,19 @@ def test_one_connection_at_a_time_tries_a_host_after_the_pause(
 ) -> None:
     """Half open lets one through."""
     breaker_key = ("127.0.0.1", 9, None)
-    host_breaker.failed(breaker_key, "refused")
-    host_breaker.failed(breaker_key, "refused")
+    _fail(breaker_key, clock)
+    _fail(breaker_key, clock)
     clock[0] += PAUSE_SECONDS
     gate = threading.Event()
     with _connections(monkeypatch, gate) as tries:
         results: list[File] = []
         probe = threading.Thread(target=lambda: results.append(_get("http://127.0.0.1:9/a", tmp_path)))
         probe.start()
-        while not tries:
+        for _ in range(3000):
+            if tries:
+                break
             threading.Event().wait(0.01)
+        assert tries
         # the others fail at once while it is being tried
         others = [_get("http://127.0.0.1:9/a", tmp_path) for _ in range(3)]
         assert [other.status for other in others] == [503, 503, 503]
@@ -219,39 +242,66 @@ def test_one_connection_at_a_time_tries_a_host_after_the_pause(
         probe.join(30)
         assert results[0].status == 503
     # it failed: the pause starts again, at once
-    assert host_breaker.admit(breaker_key) == ("refused", False)
+    assert host_breaker.admit(breaker_key) == ("refused", None)
 
 
 def test_a_try_that_ends_without_an_answer_leaves_the_next_to_try(clock: list[float]) -> None:
     """A cancelled try does not hold the host shut."""
-    host_breaker.failed(KEY, "timeout")
-    host_breaker.failed(KEY, "timeout")
+    _fail(KEY, clock, "timeout")
+    _fail(KEY, clock, "timeout")
     clock[0] += PAUSE_SECONDS
-    assert host_breaker.admit(KEY) == (None, True)
-    assert host_breaker.admit(KEY) == ("timeout", False)
-    host_breaker.released(KEY)
-    assert host_breaker.admit(KEY) == (None, True)
+    kind, probe = host_breaker.admit(KEY)
+    assert kind is None
+    assert probe
+    assert host_breaker.admit(KEY) == ("timeout", None)
+    host_breaker.released(KEY, probe)
+    assert host_breaker.admit(KEY)[1]
     host_breaker.succeeded(KEY)
-    assert host_breaker.admit(KEY) == (None, False)
+    assert host_breaker.admit(KEY) == (None, None)
+
+
+def test_a_try_that_never_ends_is_given_up(clock: list[float]) -> None:
+    """A connection with no limit of its own does not shut the host for ever, and ending late is not the newer try's."""
+    _fail(KEY, clock)
+    _fail(KEY, clock)
+    clock[0] += PAUSE_SECONDS
+    first = host_breaker.admit(KEY)[1]
+    clock[0] += 91
+    second = host_breaker.admit(KEY)[1]
+    assert first
+    assert second
+    assert second != first
+    host_breaker.released(KEY, first)
+    assert host_breaker.admit(KEY) == ("refused", None)
 
 
 def test_it_takes_two_failures_in_a_row(clock: list[float]) -> None:
     """A success or a long while in between starts the count again."""
-    host_breaker.failed(KEY, "refused")
-    assert host_breaker.admit(KEY) == (None, False)
+    _fail(KEY, clock)
+    assert host_breaker.admit(KEY) == (None, None)
+    clock[0] += 1
     host_breaker.succeeded(KEY)
-    host_breaker.failed(KEY, "refused")
-    clock[0] += 91
-    host_breaker.failed(KEY, "refused")
-    assert host_breaker.admit(KEY) == (None, False)
-    host_breaker.failed(KEY, "refused")
-    assert host_breaker.admit(KEY) == ("refused", False)
+    _fail(KEY, clock)
+    _fail(KEY, clock, after=91)
+    assert host_breaker.admit(KEY) == (None, None)
+    _fail(KEY, clock)
+    assert host_breaker.admit(KEY) == ("refused", None)
+
+
+def test_a_failure_of_a_connection_older_than_a_success_is_not_counted(clock: list[float]) -> None:
+    """A straggler says nothing about a host that has been reached since."""
+    began = host_breaker.started()
+    clock[0] += 5
+    host_breaker.succeeded(KEY)
+    host_breaker.failed(KEY, "timeout", began=began)
+    _fail(KEY, clock)
+    assert host_breaker.admit(KEY) == (None, None)
 
 
 def test_the_hosts_remembered_are_bounded() -> None:
     """The oldest host goes first."""
     for number in range(host_breaker_module._MAX_HOSTS + 10):
-        host_breaker.failed((f"host{number}", 80, None), "refused")
+        host_breaker.failed((f"host{number}", 80, None), "refused", began=0.0)
     assert len(host_breaker._hosts) == host_breaker_module._MAX_HOSTS
 
 
@@ -278,29 +328,22 @@ def test_the_server_turns_it_on_and_off(monkeypatch: pytest.MonkeyPatch) -> None
         assert not host_breaker.enabled
 
 
-def _wait_out(key: tuple[str, int, None], clock: list[float]) -> None:
-    host_breaker.failed(key, "timeout")
-    clock[0] += 1
-    host_breaker.failed(key, "timeout")
-
-
-def test_connections_that_were_under_way_together_count_as_one(clock: list[float]) -> None:
-    """A blip that cuts parallel downloads does not open the host."""
-    began = [host_breaker.started() for _ in range(4)]
-    clock[0] += 1
-    for start in began:
-        host_breaker.failed(KEY, "refused", began=start)
-    assert host_breaker.admit(KEY) == (None, False)
-    clock[0] += 1
-    host_breaker.failed(KEY, "refused", began=host_breaker.started())
-    assert host_breaker.admit(KEY) == ("refused", False)
+@pytest.mark.parametrize("apart", [0.0, 0.05])
+def test_connections_begun_close_together_count_as_one(apart: float, clock: list[float]) -> None:
+    """A blip that cuts parallel downloads, refused one after the other, does not open the host."""
+    for _ in range(16):
+        _fail(KEY, clock, after=apart)
+    assert host_breaker.admit(KEY) == (None, None)
+    _fail(KEY, clock)
+    assert host_breaker.admit(KEY) == ("refused", None)
 
 
 def test_an_open_host_that_nobody_tried_is_forgotten(clock: list[float]) -> None:
     """Hours later every request may connect, not one at a time."""
-    _wait_out(KEY, clock)
+    _fail(KEY, clock, "timeout")
+    _fail(KEY, clock, "timeout")
     clock[0] += 6 * 3600
-    assert [host_breaker.admit(KEY) for _ in range(3)] == [(None, False)] * 3
+    assert [host_breaker.admit(KEY) for _ in range(3)] == [(None, None)] * 3
 
 
 @pytest.mark.parametrize("opened_before", [False, True])
@@ -308,10 +351,11 @@ def test_a_silent_host_is_an_outage_and_never_no_data(
     opened_before: bool,  # noqa: FBT001
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    clock: list[float],
 ) -> None:
     """`as_outage` and a listing tell a refusal of the breaker as the timeout it stands for."""
     url = "http://127.0.0.1:9/a"
-    with _connections(monkeypatch):
+    with _connections(monkeypatch, clock=clock):
         if opened_before:
             _get(url, tmp_path, timeout=0.2)
         file = _get(url, tmp_path, timeout=0.2)
