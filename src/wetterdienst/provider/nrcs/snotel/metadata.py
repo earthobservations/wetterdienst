@@ -125,7 +125,7 @@ _NrcsSnotelMetadataSpec = {
         url="https://www.usa.gov/publicdomain/label/1.0/",
     ),
     "attribution": "Source: USDA Natural Resources Conservation Service (NRCS), National Water and Climate Center",
-    "url": "https://www.nrcs.usda.gov/wps/portal/wcc/home/snowClimateMonitoring/snowpack/snotel/",
+    "url": "https://www.nrcs.usda.gov/programs-initiatives/sswsf-snow-survey-and-water-supply-forecasting-program",
     "kind": "observation",
     "extent": {
         "scope": "national",

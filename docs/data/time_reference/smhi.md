@@ -82,7 +82,7 @@ SMHI timestamps in UTC. Which hours a daily value covers depends on the paramete
 
   Source time zone: UTC. Verified: yes.
 
-  Source: 'Lufttemperatur;min, 1 gång per dygn' with row '2026-06-01 18:00:01;2026-06-02 18:00:00;2026-06-02' (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/19/station/98230/period/latest-months/data.csv); same layout for max (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/20/station/98230/period/latest-months/data.csv)
+  Source: 'Lufttemperatur;min, 1 gång per dygn' with row '2026-06-01 18:00:01;2026-06-02 18:00:00;2026-06-02' (`https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/19/station/98230/period/latest-months/data.csv`); same layout for max (`https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/20/station/98230/period/latest-months/data.csv`)
 
   In full: end (temperature\_air\_max\_2m, temperature\_air\_min\_2m: 18:00 UTC D-1 to 18:00 UTC D, labelled D).
 
