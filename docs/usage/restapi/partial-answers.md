@@ -99,7 +99,8 @@ skipped directory is told on its own.
   body, an unparseable body an unreadable one, a directory with files and no run a file the reader cannot use, an empty
   or missing one an empty directory.
 - `knmi/observation` tells a closed station whose dates the API refused: its values are not affected, but it is listed
-  without an `end_timestamp`, as if still open.
+  without an `end_timestamp`, as if still open. Every answer that reads KNMI's station list carries it while the refusal
+  lasts, values of other stations included.
 - `dwd/pollen` and `dwd/uvi` tell a region or place the file does not hold as a file with no forecast of the station,
   which a retry does not change.
 

@@ -367,6 +367,28 @@ def test_dates_that_are_refused_for_most_closed_stations_are_a_download_error(
         _stations(tmp_path, "daily")
 
 
+def test_dates_that_are_refused_for_two_of_three_closed_stations_are_a_download_error(
+    closed: EdrStub, tmp_path: Path
+) -> None:
+    """More than half is most: the third, which the API would answer, does not change that."""
+    # the two lists, then the monthly values of the three at once and of the first two alone
+    closed.statuses.extend([None, None, 400, 400, 400])
+    with pytest.raises(DownloadError, match="most of the closed stations"):
+        _stations(tmp_path, "daily")
+
+
+def test_values_are_answered_with_the_warning_where_a_station_is_refused(closed: EdrStub, tmp_path: Path) -> None:
+    """The refusal of one station's dates leaves the values of another alone (GH-5313)."""
+    closed.statuses.extend([None, None, 400, None, 400])
+    request = _request(
+        tmp_path, "daily", start=dt.datetime(2020, 8, 2, tzinfo=UTC), end=dt.datetime(2020, 8, 20, tzinfo=UTC)
+    )
+    result = request.filter_by_station_id("06206").values().all()
+    assert not result.df.is_empty()
+    (warning,) = [warning for warning in result.warnings if warning["code"] == "file-skipped"]
+    assert warning["stations"] == ["06210"]
+
+
 @pytest.mark.parametrize("status", [400, 413, 422])
 @pytest.mark.parametrize("refused_at", ["monthly", "daily"])
 def test_a_closed_station_whose_dates_are_refused_is_listed_without_its_end(

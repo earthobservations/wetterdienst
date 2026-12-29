@@ -24,7 +24,9 @@ listing).
 
 Two requests for the lists, one for the monthly values of the closed stations and one for the daily values of each, for
 the stations of every resolution. Both lists are kept for 12 hours and the ends for a week (a fact that changes when a
-station closes, which the list of those that are open shows within the day).
+station closes, which the list of those that are open shows within the day). A refused request for several stations is
+asked for each alone, and a refusal is not kept: while the API refuses a station, every read of the list asks for it
+again (two requests where the monthly values are refused, one where the daily ones are).
 """
 
 from __future__ import annotations
