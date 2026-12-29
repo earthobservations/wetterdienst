@@ -1178,3 +1178,32 @@ def test_a_closed_enum_beside_objects_in_a_union_is_still_told_as_grown() -> Non
     assert breaking_changes(baseline, _grown(baseline, "components", "schemas", "Aggregation")) == [
         f'{_ANSWER}.aggregation: the closed enum gained the members "c"'
     ]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(_ref("Node"), id="a-map-of-itself"),
+        pytest.param({"anyOf": [{"type": "string"}, _ref("Node")]}, id="a-union-with-itself"),
+    ],
+)
+def test_a_key_named_in_a_recursive_map_ends_and_passes(value: dict[str, Any]) -> None:
+    """A key of a map that holds itself may be named with the map's value, and the comparison ends."""
+    node = {"type": "object", "additionalProperties": value}
+    documents = []
+    for properties in ({}, {"child": value}):
+        document = _document()
+        document["components"]["schemas"]["Node"] = {**node, "properties": copy.deepcopy(properties)}
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Node")
+        documents.append(document)
+
+    assert breaking_changes(*documents) == []
+
+
+def test_values_that_are_only_described_are_no_types() -> None:
+    """A schema of a title alone holds a value to nothing: it is no type of a map's values."""
+    described = {"type": "object", "additionalProperties": {"title": "Anything"}}
+    fixed = {"type": "object", "properties": {"a": {"type": "string"}}}
+
+    assert _map_change(described, fixed) == ([], [])
+    assert _map_change(_STRINGS, described)[0] == [f"{_ANSWER}: the values under its keys are no longer typed"]

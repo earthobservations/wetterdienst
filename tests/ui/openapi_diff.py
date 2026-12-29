@@ -520,38 +520,67 @@ def _map(
 ) -> list[str]:
     """Compare what stands under any key of an object, of a map: one with a schema for `additionalProperties`.
 
-    `true`, `{}` and no `additionalProperties` at all say nothing of a value, so such an object is no map (GH-4916).
+    `true`, `{}`, a schema of a title or a description alone and no `additionalProperties` at all say nothing of a
+    value, so such an object is no map (GH-4916).
     """
     values, new_values = old_node.get("additionalProperties"), new_node.get("additionalProperties")
     new_type = _type_of(new_node)
     # an answer that is no object any more (`object | null` that is `null`) has no keys to speak of
     if new_type is not None and "object" not in _as_set(new_type):
         return []
-    if not isinstance(values, dict) or not values:
+    if not _says_something(values):
         # a request that took any key and takes none now
         if asked and values is not False and new_values is False:
             return [f"{where}: is no longer an object of any key"]
         return []
-    old_properties, new_properties = old_node.get("properties", {}), new_node.get("properties", {})
+    new_properties = new_node.get("properties", {})
     found = []
-    if isinstance(new_values, dict) and new_values:
+    if _says_something(new_values):
         found += _schema(old, new, f"{where}{{}}", values, new_values, asked=asked, seen=seen)
     elif new_values is False or (new_properties and new_values is None):
         return [f"{where}: is no longer an object of any key"]
     elif not asked:
         found.append(f"{where}: the values under its keys are no longer typed")
+    return found + _named_keys(old, new, where, old_node, new_node, asked=asked, seen=seen)
+
+
+def _named_keys(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Hold each member added beside a map's keys to what its key held before (GH-4916)."""
+    values, patterns = old_node["additionalProperties"], old_node.get("patternProperties", {})
+    old_properties, new_properties = old_node.get("properties", {}), new_node.get("properties", {})
+    found = []
     # a key that has a member of its own now: whoever reads or sends the map meets it as one of the values
-    patterns = old_node.get("patternProperties", {})
     for name in sorted(new_properties.keys() - old_properties.keys()):
         value = next((schema for pattern, schema in patterns.items() if re.search(pattern, name)), values)
+        member, inner = new_properties[name], seen
+        # the guard of a recursive schema, which `_schema` cannot keep once the references are followed here
+        if "$ref" in value and "$ref" in member:
+            pair = (value["$ref"], member["$ref"])
+            if pair in seen:
+                continue
+            inner = seen | {pair}
         # the default of a member says what stands for it where it is left out, not what a value of it may be
         value, member = (
             {key: of for key, of in node.items() if key != "default"}
-            for node in (old.resolve(value), new.resolve(new_properties[name]))
+            for node in (old.resolve(value), new.resolve(member))
         )
-        if _schema(old, new, where, value, member, asked=asked, seen=seen):
+        if _schema(old, new, where, value, member, asked=asked, seen=inner):
             found.append(f"{where}: member {name} is no value of the map it was added to")
     return found
+
+
+def _says_something(values: Any) -> bool:  # noqa: ANN401
+    """Say whether an `additionalProperties` holds a value to anything: a schema of more than annotations."""
+    return isinstance(values, dict) and bool(values.keys() - {"title", "description", "examples"})
 
 
 def _default(where: str, old_node: dict[str, Any], new_node: dict[str, Any]) -> list[str]:
