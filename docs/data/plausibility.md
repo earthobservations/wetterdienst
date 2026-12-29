@@ -40,17 +40,17 @@ every stubbed source with every check soft.
 
 The two kinds sit after the source's own flags and before `raw:`, which stays the last token.
 
-| case | `quality_flags` | value |
+| case | value | `quality_flags` |
 | --- | --- | --- |
-| soft | `3,suspect:range` | kept |
-| hard | `3,rejected:range,raw:4021` | null (the floor for `floor`) |
-| a missing-value code of the source | `3,raw:-999` | null, or the documented meaning |
-| several checks, soft | `suspect:range+stuck` | kept |
-| several checks, hard | `rejected:range+stuck,raw:4021` | null |
-| a relation, soft (both readings of the pair) | `10,suspect:relations` | kept |
-| a relation, hard (both readings of the pair) | `3,rejected:relations,raw:4.9` | null |
-| the source's own verdict, soft | `X,measurement:T,source:0,suspect:source` | kept |
-| the source's own verdict, hard | `Suspect,rejected:source,raw:0.359` | null |
+| soft | kept | `3,suspect:range` |
+| hard | null (the floor for `floor`) | `3,rejected:range,raw:4021` |
+| a missing-value code of the source | null, or the documented meaning | `3,raw:-999` |
+| several checks, soft | kept | `suspect:range+stuck` |
+| several checks, hard | null | `rejected:range+stuck,raw:4021` |
+| a relation, soft (both readings of the pair) | kept | `10,suspect:relations` |
+| a relation, hard (both readings of the pair) | null | `3,rejected:relations,raw:4.9` |
+| the source's own verdict, soft | kept | `X,measurement:T,source:0,suspect:source` |
+| the source's own verdict, hard | null | `Suspect,rejected:source,raw:0.359` |
 
 <details>
 <summary>Several checks on one value, what a REST warning counts, and selecting rows by flag</summary>
