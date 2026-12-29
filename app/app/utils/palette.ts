@@ -41,6 +41,8 @@ export interface PaletteGroup {
    * then keep `GROUP_ORDER`.
    */
   rank?: number
+  /** How many results there are where the group shows only some of them and has no page for the rest, which the live region says (GH-5325) */
+  total?: number
   /** The words a text names the whole group by (`language`, `theme`): a text that is one of them is an exact match for the group's actions */
   names?: string[]
 }
@@ -286,6 +288,6 @@ export function itemOfHit(hit: Hit, icon: string, lang?: string): PaletteItem {
 }
 
 /** How the live region says what there is: the number of results, then the number in each group (`label`, the group's name) */
-export function countsByGroup(groups: PaletteGroup[], say: (group: string, count: number) => string): string {
-  return groups.map(group => say(group.label, group.items.filter(item => !item.more).length)).join('. ')
+export function countsByGroup(groups: PaletteGroup[], say: (group: string, count: number, total?: number) => string): string {
+  return groups.map(group => say(group.label, group.items.filter(item => !item.more).length, group.total)).join('. ')
 }

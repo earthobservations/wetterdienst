@@ -369,7 +369,7 @@ const savedGroup = computed<PaletteGroup[]>(() => {
       allSaved.value = true
     },
   })
-  return [{ id: 'saved', label: t('savedPlaces.listLabel'), rank: rankOfSaved(score), items: allSaved.value ? items : limitItems(items, GROUP_LIMITS.saved!, more) }]
+  return [{ id: 'saved', label: t('savedPlaces.listLabel'), rank: rankOfSaved(score), total: entries.length, items: allSaved.value ? items : limitItems(items, GROUP_LIMITS.saved!, more) }]
 })
 
 /** Whether a town OpenStreetMap has is one of the saved places that are listed, which is not listed a second time */
@@ -794,6 +794,11 @@ watch(activeId, async (id) => {
     document.getElementById(id)?.scrollIntoView({ block: 'nearest' })
 })
 
+/** How the live region says what a group holds: the number, and of how many where only some are shown */
+function sayGroup(group: string, count: number, total?: number): string {
+  return total && total > count ? t('shell.resultsOf', { group, count, total }) : t('shell.resultsIn', { group, count })
+}
+
 const status = computed(() => {
   // the greyed rows of the text before are listed until its answer is there: that is a search under way, never "0 results" (GH-4775); the search of every network
   // for an id says its own words, below
@@ -808,7 +813,10 @@ const status = computed(() => {
       return `${t('ask.placeFailed')}${placesSaid}`
     // the saved places are results before a text that is long enough to search
     const listed = currentGroups.value.flatMap(group => group.items).filter(item => !item.more).length
-    return query.value.trim().length < MIN_STATION_QUERY.value && !listed ? t('ask.placeHint') : `${t('shell.resultsCount', listed)}${placesSaid}`
+    // and of how many saved places these are some, as the rest is a press away
+    const saved = currentGroups.value.find(group => group.id === 'saved')
+    const shownOf = saved && saved.total! > saved.items.filter(item => !item.more).length ? `. ${countsByGroup([saved], sayGroup)}` : ''
+    return query.value.trim().length < MIN_STATION_QUERY.value && !listed ? t('ask.placeHint') : `${t('shell.resultsCount', listed)}${shownOf}${placesSaid}`
   }
   // the search of every network for an id takes seconds: said while it runs, and again when it is done by the count of what it found
   if (idSearch.value?.status === 'running' && idSearch.value.id === typedId.value?.id)
@@ -821,7 +829,7 @@ const status = computed(() => {
   // the count of the results, not of the "more" options that lead on from a group, then how many each group has
   const count = t('shell.resultsCount', currentGroups.value.flatMap(group => group.items).filter(item => !item.more).length)
   const typed = text.value.length
-  const groupsSaid = typed > 0 && currentCount.value ? `${count}. ${countsByGroup(currentGroups.value, (group, number) => t('shell.resultsIn', { group, count: number }))}` : count
+  const groupsSaid = typed > 0 && currentCount.value ? `${count}. ${countsByGroup(currentGroups.value, sayGroup)}` : count
   const said = typed > 0 && typed < MIN_STATION_QUERY.value ? `${groupsSaid}. ${t('shell.stationsHint')}` : groupsSaid
   // a list of stations that is still being read, or could not be, is said: the results may grow, or lack a network's
   const answer = typed >= MIN_STATION_QUERY.value ? stationAnswer.value : null

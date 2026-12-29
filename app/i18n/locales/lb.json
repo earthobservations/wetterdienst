@@ -393,6 +393,7 @@
     "placeOnMap": "Dëse Punkt op der Kaart weisen",
     "moreIn": "{count} méi an {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} vun {total}",
     "stationsForecast": "Statiounen: DWD-Prognos",
     "stationsMeasured": "Statiounen: DWD-Miessungen",
     "stationsGhcn": "Statiounen: NOAA GHCN deeglech",

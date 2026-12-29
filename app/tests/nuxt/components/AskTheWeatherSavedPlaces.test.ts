@@ -764,8 +764,11 @@ describe('the place dialog (GH-5325)', () => {
     const { wrapper } = await mountAsk()
     await openDialog(wrapper)
     expect(items()).toHaveLength(6)
+    const status = () => document.body.querySelector('[role="dialog"] [role="status"]')!.textContent!.trim()
+    expect(status()).toBe('5 results. Saved places: 5 of 8')
     items().at(-1)!.click()
     await vi.waitFor(() => expect(items()).toHaveLength(8))
+    expect(status()).toBe('8 results')
     expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
   })
 

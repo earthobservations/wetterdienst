@@ -228,4 +228,16 @@ test.describe('Ask the weather', () => {
     await first.click()
     await expect(page).toHaveURL(/\/map\?layer=measured&station=01975/)
   })
+
+  test('the header search opens the map at the point of a saved station whose network the map does not show', async ({ page, baseURL }) => {
+    await withSaved(page, [{ id: 'p5', kind: 'station', name: 'Ottawa office', region: null, latitude: 45.3833, longitude: -75.7167, station: { provider: 'eccc', network: 'observation', id: '4337' } }])
+    await backend(page, baseURL!)
+    await page.goto('/glossary')
+    await page.keyboard.press('Control+k')
+    await page.getByRole('dialog').getByRole('combobox').fill('ottawa')
+    const first = page.getByRole('dialog').getByRole('option').first()
+    await expect(first).toContainText('Saved place, Ottawa office')
+    await first.click()
+    await expect(page).toHaveURL(/\/map\?lat=45\.3833&lon=-75\.7167/)
+  })
 })

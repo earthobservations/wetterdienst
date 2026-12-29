@@ -393,6 +393,7 @@
     "placeOnMap": "Düssen Punkt op de Kaart wiesen",
     "moreIn": "{count} mehr in {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} vun {total}",
     "stationsForecast": "Stationen: DWD-Utsicht",
     "stationsMeasured": "Stationen: DWD-Meetweerten",
     "stationsGhcn": "Stationen: NOAA GHCN, daglich",

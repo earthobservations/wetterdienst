@@ -393,6 +393,7 @@
     "placeOnMap": "Zobrazit tento bod na mapě",
     "moreIn": "Dalších {count} v: {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} z {total}",
     "stationsForecast": "Stanice: předpověď DWD",
     "stationsMeasured": "Stanice: měření DWD",
     "stationsGhcn": "Stanice: NOAA GHCN denní",

@@ -393,6 +393,7 @@
     "placeOnMap": "Vis dette punkt på kortet",
     "moreIn": "{count} flere i {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} af {total}",
     "stationsForecast": "Stationer: DWD-udsigt",
     "stationsMeasured": "Stationer: DWD-målinger",
     "stationsGhcn": "Stationer: NOAA GHCN dagligt",
