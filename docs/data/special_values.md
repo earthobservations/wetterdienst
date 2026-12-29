@@ -67,8 +67,8 @@ always the business of the calm.
 
 **Providers whose source writes a calm**
 
-- AEMET (hourly), CHMI (daily, the gust direction beside the gust), DMI, DWD POI, FMI, Geosphere, KNMI (hourly), Met Office (hourly), Météo-France observation and
-  synop, MeteoSwiss, NOAA GHCN hourly, NWS, SMHI.
+- AEMET (hourly), CHMI (daily, the gust direction beside the gust), DMI, DWD POI, FMI, Geosphere, KNMI (hourly),
+  Met Office (hourly), Météo-France observation and synop, MeteoSwiss, NOAA GHCN hourly, NWS, SMHI.
 - DWD observation (10 minute and hourly `wind`, 10 minute `wind_extreme` beside the gust, the urban 10 minute `wind`,
   subdaily `wind` beside a force of 0).
 - ECCC (hourly; daily beside a gust of 0).

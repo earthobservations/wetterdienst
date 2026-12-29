@@ -60,12 +60,14 @@ Cheb, August 2025):
 
 - A 10-minute value is of the ten minutes that end at its timestamp. The gust's time, `Casmax`, fits the daily one only
   that way.
-- `F` and `Fprum` are two series of the mean wind, close to each other and not equal. CHMI states a statistic for
+- `F` and `Fprum` are two series of the wind speed, close to each other and not equal. CHMI states a statistic for
   `Fprum` ("prům", mean) and none for `F`, and does not say how either is averaged, nor over how many seconds a gust is.
   Cheb writes `Fprum` in whole m/s (August 2025, and January and November 2025).
 - A wind direction of 360 is north. `Dprum` writes north as 0 too.
-- A day whose gust is 0 is written with the gust direction 0, a calm: the direction is null, with `raw:0.0`. No 10-minute
-  speed of 0 was in the files read, and CHMI does not say how it writes a calm there, so nothing is mapped.
+- A day whose gust is 0 is written with the gust direction 0, a calm: the direction is null, with `raw:0.0`.
+- At 10 minutes `F` and `Fmax` are never 0 in the files read, and CHMI does not say how it writes a calm. `Fprum` is 0
+  where a light mean is rounded to whole m/s (368 of 4,464 readings at Cheb in August 2025), beside a gust above 0, so it
+  is no sign of a calm and nothing is mapped. A `Dprum` of 0 beside such an `Fprum` of 0 is therefore kept, as north.
 - CHMI's `meta3.csv` names a flag `V` ("Variable") of `D` and `Dmax`. It is handed on as `element:V` in
   `quality_flags`; no file read holds one, so what value stands beside it is not known.
 - `Casmax`, the time of the gust (10 minutes: seconds after the start of the ten minutes; daily: the clock time in
