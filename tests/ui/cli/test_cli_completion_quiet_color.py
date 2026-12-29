@@ -71,7 +71,8 @@ _DUMP_PROVIDERS = textwrap.dedent(
 _FORCE_COLOR = {"FORCE_COLOR": "1", "CLICOLOR_FORCE": "1", "TERM": "xterm-256color"}
 _ESC = "\x1b"
 _WARNING = "No parameter matches the given filters."
-_NOTHING = ["glossary", "--parameter", "zzzz-matches-nothing"]
+#: a name of another quantity than the filter asks for: nothing matches, and no warning of the answer says why
+_NOTHING = ["glossary", "--parameter", "temperature_air_mean_2m", "--unit-type", "speed"]
 
 
 def _answer_without_time(text: str) -> dict[str, Any]:

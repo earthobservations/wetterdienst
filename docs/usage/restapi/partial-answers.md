@@ -58,6 +58,7 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 | [`network-rate-limited`](../warnings.md#network-rate-limited) | `station-ids` got a 429 |
 | [`network-not-configured`](../warnings.md#network-not-configured) | `station-ids` lacks a credential |
 | [`station-file-unchecked`](../warnings.md#station-file-unchecked) | a station's file was not checked |
+| [`unknown-parameter`](../warnings.md#unknown-parameter) | `glossary` knows no such name |
 | [`network-not-importable`](../warnings.md#network-not-importable) | the server cannot import a network |
 | [`wmo-ids-unavailable`](../warnings.md#wmo-ids-unavailable) | stations listed without `wmo_id` |
 | [`wigos-ids-unavailable`](../warnings.md#wigos-ids-unavailable) | stations listed without `wigos_id` |

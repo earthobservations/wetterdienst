@@ -136,7 +136,8 @@ def test_a_small_answer_is_no_more_than_the_json_and_a_lone_entry_no_more_than_8
 
 def test_the_answer_is_the_first_line_a_header_a_table_and_the_end_line() -> None:
     """The header keys in order, one table `parameters`, the end line."""
-    entries = list(get_glossary(parameter="temperature_air_mean_2m", limit=3))
+    # a text that no name is the whole of: an entry named in full has a table of networks besides
+    entries = list(get_glossary(parameter="temperature_air_mean_2", limit=3))
 
     text, read = _round_trip(entries)
 
@@ -263,7 +264,7 @@ def test_the_reader_refuses_what_a_writer_must_never_make() -> None:
 
     with pytest.raises(FormatError, match="not an answer of glossary"):
         glossary(parse(text.replace("compact/1 glossary", "compact/1 values")))
-    with pytest.raises(FormatError, match="one table"):
+    with pytest.raises(FormatError, match="a table `parameters`"):
         glossary(parse(text.replace("## parameters", "## stations")))
     with pytest.raises(FormatError, match="never both"):
         glossary(parse(text.replace("# warnings: none", "# warnings: none\n# warning x: y")))

@@ -17,11 +17,13 @@ on:
       - 'app/shared/types/api.ts'
       - 'app/tests/unit/unit-target-defaults.json'
       - 'app/tests/fixtures/data-request-snippets.json'
+      - 'app/app/utils/provider-tools.ts'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
       - 'scripts/changelog.py'
+      - 'scripts/check_dwd_speed.py'
       - 'CITATION.cff'
       # tests/test_docs.py ties the extras the image installs to the ones docs/usage/docker.md lists
       - 'docker/Dockerfile'
@@ -42,11 +44,13 @@ on:
       - 'app/shared/types/api.ts'
       - 'app/tests/unit/unit-target-defaults.json'
       - 'app/tests/fixtures/data-request-snippets.json'
+      - 'app/app/utils/provider-tools.ts'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'README.md'
       - 'CHANGELOG.md'
       - 'scripts/changelog.py'
+      - 'scripts/check_dwd_speed.py'
       - 'CITATION.cff'
       # tests/test_docs.py ties the extras the image installs to the ones docs/usage/docker.md lists
       - 'docker/Dockerfile'
@@ -83,9 +87,15 @@ jobs:
     # the whole suite took up to 52 minutes; the offline selection runs as long as an offline test job
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 45 }}
     environment: codecov
+    env:
+      # the same number as `timeout-minutes` above
+      JOB_MINUTES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 45 }}
     permissions:
       contents: read
     steps:
+      - name: Note when the job began
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Acquire sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,6 +104,12 @@ jobs:
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           python-version: ${{ env.PYTHON }}
+
+      # as in tests.yml, and only where this job runs the remote tests (GH-5285)
+      - name: Check the download speed from DWD
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        timeout-minutes: 3
+        run: uv run --no-project python scripts/check_dwd_speed.py
 
       - name: Install project
         run: uv sync
@@ -118,7 +134,9 @@ jobs:
           WD_AUTH__METNO_FROST: ${{ secrets.WD_AUTH__METNO_FROST }}
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
-        run: uv run poe coverage:parallel
+        run: |
+          export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))
+          uv run poe coverage:parallel
 
       # runs after a failed `parallel` step, but not after a failed install: the environment is not there then, and
       # nothing that reads the keys may be the step that installs it
@@ -129,7 +147,9 @@ jobs:
           WD_AUTH__METNO_FROST: ${{ secrets.WD_AUTH__METNO_FROST }}
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
-        run: uv run poe coverage:cflakes
+        run: |
+          export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))
+          uv run poe coverage:cflakes
 
       # Two flags, since Codecov merges the uploads of a commit that share one: the offline selection
       # (every pull request and push to main) is `offline`, which codecov.yml reads for the project status

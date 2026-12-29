@@ -51,6 +51,9 @@ describe('the colours of the documentation\'s code blocks (GH-5029)', () => {
     xml: '<?xml version="1.0"?><a b="c"><!-- d -->e</a>',
     markdown: '# Heading\n\n**bold** _em_ `code` [link](http://x)\n\n> quote\n\n- item',
     sql: '-- c\nSELECT a, COUNT(*) FROM "t" WHERE b > 1 AND c = \'d\' GROUP BY a;',
+    // the `js` fences of the JavaScript page
+    // eslint-disable-next-line no-template-curly-in-string
+    javascript: '// c\nimport a from "b"\nclass C extends D { #p = null }\nasync function get(url, n = 1) {\n  const r = await fetch(`${url}?q=${n}`)\n  if (!r.ok && r.status !== 429) throw new Error("x")\n  for (const line of r.body.split(/\\n/)) console.log(JSON.parse(line), true, undefined, 1.5)\n}',
   }
 
   it('cover every token the grammars of the documentation draw', async () => {
@@ -67,6 +70,7 @@ describe('the colours of the documentation\'s code blocks (GH-5029)', () => {
         import('shiki/langs/xml.mjs'),
         import('shiki/langs/markdown.mjs'),
         import('shiki/langs/sql.mjs'),
+        import('shiki/langs/javascript.mjs'),
       ],
     })
     for (const [, colours, theme] of THEMES) {

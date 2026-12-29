@@ -203,15 +203,14 @@ class Plausibility(BaseModel):
 
 
 #: where each check runs: by check, the networks (`provider/network`) and their datasets (`resolution/dataset`), or `*`
-#: for every dataset of the network that has a parameter the check judges. The table of `docs/data/plausibility.md` is
-#: this, and `tests/test_docs_plausibility.py` holds the three to one another: the rules the readers declare, this and
-#: the page. `range`, `elevation`, `stuck` and `step` run on every network that has a quantity of their tables
-#: (GH-3681): the bounds, the runs and the jumps are the same for every provider (`model/plausibility_ranges.py`,
-#: `model/persistence.py`, `model/rate_of_change.py`).
-#: `relations` runs on every observation network that has two parameters of a relation in one dataset
-#: (`model/relations.py`, GH-3681).
-#: `limits` is in none (`CALLER_CHECKS`): it runs on any network, for the parameters the caller sets a bound for. A
-#: network that is in no list judges no value by the tables of the library
+#: for every dataset of the network that has a parameter the check judges. The table of
+#: `docs/data/plausibility/judging.md` is this, and `tests/test_docs_plausibility.py` holds the three to one another:
+#: the rules the readers declare, this and the page. `range`, `elevation`, `stuck` and `step` run on every network
+#: that has a quantity of their tables (GH-3681): the bounds, the runs and the jumps are the same for every provider
+#: (`model/plausibility_ranges.py`, `model/persistence.py`, `model/rate_of_change.py`). `relations` runs on every
+#: observation network that has two parameters of a relation in one dataset (`model/relations.py`, GH-3681). `limits`
+#: is in none (`CALLER_CHECKS`): it runs on any network, for the parameters the caller sets a bound for. A network
+#: that is in no list judges no value by the tables of the library
 COVERAGE: dict[str, dict[str, tuple[str, ...]]] = {
     "range": {
         "aemet/observation": ("*",),

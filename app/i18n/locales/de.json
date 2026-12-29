@@ -743,6 +743,7 @@
   },
   "providers": {
     "title": "Anbieter",
+    "toolsTitle": "Was du hier tun kannst",
     "subtitle": "Wer die Daten veröffentlicht, unter welcher Lizenz und was jeder Anbieter bietet",
     "searchPlaceholder": "Name, Land oder Code suchen…",
     "allKinds": "Alle Datenarten",

@@ -1359,23 +1359,23 @@ Compact text: tables of providers, licenses, networks and credentials.""",
     ),
     _ToolDescription(
         "glossary",
-        "5e906961217b",
+        "359fe90ad89a",
         """\
 Look up what a parameter measures and which unit it is returned in.
 
 Filter with parameter="radiation" (names containing that text) and/or unit_type="temperature" (every parameter of \
-one quantity). The vocabulary runs to several hundred parameters, so an unfiltered call is a large response and a \
-broad filter can still be a wide one (parameter="temperature" matches nearly two hundred): use limit to cap the \
-entries.
+one quantity). The vocabulary runs to several hundred parameters (parameter="temperature" matches nearly two \
+hundred): use limit to cap the entries.
 
 The quality marks of the sources (`quality`, `quality_wind`, ...) are not parameters: they come back in the \
-`quality_flags` column of the values. It knows nothing of providers (`coverage` says which parameters a network \
-offers); `unit` is of converted values, unconverted: `coverage`'s `unit_source`, else `unit`. `aggregation` \
-is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`, ...), `null` \
-for a plain name that states none: it is the canonical value, `coverage` has each provider's and the \
-`timestamp_position`.
+`quality_flags` column of the values. `coverage` lists a network's parameters; `unit` is of converted values, \
+unconverted: `coverage`'s `unit_source`, else `unit`. `aggregation` is what the name says the value is relative to \
+its interval (`mean`, `max`, `min`, `sum`, `count`, ...), `null` for a plain name that states none: it is the \
+canonical value, `coverage` has each provider's and the `timestamp_position`.
 
-Compact text: a table `parameters`. An answer over 40,000 characters is cut.""",
+A whole name as `parameter` also gives its `networks`: who has it.
+
+Compact text: tables `parameters`, `networks`. An answer over 40,000 characters is cut.""",
     ),
     _ToolDescription(
         "auth",

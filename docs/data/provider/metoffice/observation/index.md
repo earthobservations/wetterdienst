@@ -96,7 +96,7 @@ CEDA login, which was not used, so how often a status of `1` occurs in the files
 
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the default is
 `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
-out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 ## License
 

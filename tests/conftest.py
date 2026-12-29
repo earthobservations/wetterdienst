@@ -15,6 +15,7 @@ import socket
 import ssl
 import sys
 import threading
+import time
 import traceback
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
@@ -736,9 +737,10 @@ _REMOTE_TIME_LIMIT_AGAIN = 10
 _REAL_STDERR: TextIO | None = None
 
 
-def pytest_configure(config: pytest.Config) -> None:  # noqa: ARG001
+def pytest_configure(config: pytest.Config) -> None:
     """Keep the stderr of the process, which a test's output capture takes over from the first test on."""
-    global _REAL_STDERR  # noqa: PLW0603 -- one per process, set once
+    global _REAL_STDERR, _SESSION_CONFIG  # noqa: PLW0603 -- one per process, set once
+    _SESSION_CONFIG = config
     try:
         _REAL_STDERR = open(os.dup(2), "w", encoding="utf-8", closefd=True)  # noqa: PTH123, SIM115
     except OSError:  # no stderr to keep: the stacks then go where the capture sends them
@@ -763,6 +765,68 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     if frames.writing():
         pytest.fail("writing the frame snapshot needs the `sql` extra (DuckDB): this test records frames for it")
     pytest.skip("needs duckdb (the `sql` extra)")
+
+
+#: the tests that have started and not finished, which a session that is stopped names
+_RUNNING: dict[str, None] = {}
+#: set once the interrupt of the deadline has been taken, or the run is over
+_STOPPING = pytest.StashKey[threading.Event]()
+_SESSION_CONFIG: pytest.Config | None = None
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Stop the session at `WD_TEST_DEADLINE`, so that it says what has failed before the job is cancelled (GH-5285).
+
+    A job that runs into its limit is cancelled and prints no summary. The deadline is a time of day, in seconds
+    since 1970, so that one deadline holds for both runs of `poe test`; the workflow sets it a few minutes before
+    the job's limit. The session is interrupted as by Ctrl-C, which pytest answers with the failures so far.
+    Under xdist only the controlling process does this: it is the one that writes the summary.
+    """
+    deadline = os.environ.get("WD_TEST_DEADLINE")
+    if not deadline or hasattr(session.config, "workerinput"):
+        return
+    main = threading.main_thread().ident
+
+    taken = threading.Event()
+    session.config.stash[_STOPPING] = taken
+
+    def stop() -> None:
+        if taken.wait(max(float(deadline) - time.time(), 0)):
+            return
+        running = "".join(f"\n  {name}" for name in list(_RUNNING)) or " none"
+        stream = _REAL_STDERR or sys.__stderr__
+        stream.write(
+            "\n\nThe time for this run is up (WD_TEST_DEADLINE): the session is stopped before the job's limit, "
+            f"and tests are left that did not run. Running now:{running}\n\n"
+        )
+        stream.flush()
+        # again until pytest has taken it: a thread pool that is being left waits for its downloads, and click turns
+        # the interrupt of a command into its exit code
+        while not taken.is_set():
+            if hasattr(signal, "pthread_kill"):
+                signal.pthread_kill(main, signal.SIGINT)
+            else:  # Windows, where this wakes a `sleep` of the main thread as Ctrl-C does
+                signal.raise_signal(signal.SIGINT)
+            taken.wait(10)
+
+    threading.Thread(target=stop, daemon=True).start()
+    session.config.add_cleanup(taken.set)
+
+
+def pytest_keyboard_interrupt(excinfo: pytest.ExceptionInfo) -> None:  # noqa: ARG001
+    """Stop interrupting: a second interrupt would end the writing of the summary."""
+    if _SESSION_CONFIG is not None and (taken := _SESSION_CONFIG.stash.get(_STOPPING, None)):
+        taken.set()
+
+
+def pytest_runtest_logstart(nodeid: str) -> None:
+    """Note a test as running."""
+    _RUNNING[nodeid] = None
+
+
+def pytest_runtest_logfinish(nodeid: str) -> None:
+    """Note it as done."""
+    _RUNNING.pop(nodeid, None)
 
 
 class HungTestError(Exception):
