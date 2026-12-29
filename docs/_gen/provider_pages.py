@@ -161,7 +161,7 @@ def resolution(argument: str, body: str) -> str:  # noqa: ARG001
         out.append(model.description)
     table = ["| dataset to ask for | what is in it |", "| --- | --- |"]
     table += [f"| [`{model.name}/{d.name}`](#{d.name}) | {_cell(d.description or '')} |" for d in datasets]
-    out.append("\n".join(table))
+    out.append("\n".join(["<!-- dataset-table -->", "", *table, "", "<!-- /dataset-table -->"]))
     if model.name_original != model.name:
         out.append(f"The source calls this resolution `{model.name_original}`.")
     return "\n\n".join(out) + "\n"

@@ -4938,22 +4938,16 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
         ),
         ("annual", "climate_summary"): (
             "Historical annual station observations (temperature, precipitation, sunshine duration, wind and "
-            "cloud cover) for Germany (details missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
+            "cloud cover) for Germany."
         ),
         ("annual", "precipitation_indices"): (
             "Historical annual counts of days reaching precipitation heights of 0.1 to 20 mm and snow "
             "depths of 1 and 5 cm for Germany, derived from the daily precipitation observations."
         ),
-        ("annual", "precipitation_more"): (
-            "Historical annual precipitation observations for Germany (details missing, parameter "
-            "descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
+        ("annual", "precipitation_more"): "Historical annual precipitation observations for Germany.",
         ("annual", "weather_phenomena"): (
             "Counts of days with the weather phenomena fog, thunder, storm (strong wind), storm (stormier wind), "
-            "dew, glaze, graupel and hail for stations of Germany (details missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
+            "dew, glaze, graupel and hail for stations of Germany."
         ),
         ("daily", "climate_summary"): (
             "Daily station observations (temperature, pressure, precipitation, sunshine duration, etc.) for Germany."
@@ -4965,15 +4959,13 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
         ("daily", "temperature_soil"): "Daily station observations of soil temperature station data for Germany.",
         ("daily", "water_equivalent"): "Daily observations of snow height and water equivalent for Germany.",
         ("daily", "weather_phenomena"): (
-            "Daily weather events fog, thunder, storm (strong wind), storm (stormier wind), dew, glaze, hoar frost, "
-            "graupel and hail at stations of Germany (details missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
+            "Daily weather events fog, thunder, storm (strong wind), storm (stormier wind), dew, glaze, hoar "
+            "frost, graupel and hail at stations of Germany."
         ),
-        ("daily", "weather_phenomena_more"): (
-            "Daily (additional) weather events graupel, hail, fog and thunder at stations of Germany (details "
-            "missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
+        (
+            "daily",
+            "weather_phenomena_more",
+        ): "Daily (additional) weather events graupel, hail, fog and thunder at stations of Germany.",
         ("hourly", "cloud_type"): (
             "Hourly station observations of cloud cover, cloud type and cloud height in up to 4 layers for Germany."
         ),
@@ -5027,47 +5019,19 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
         ("monthly", "precipitation_more"): "Monthly precipitation observations for Germany.",
         ("monthly", "weather_phenomena"): (
             "Counts of days with the weather phenomena fog, thunder, storm (strong wind), storm (stormier wind), "
-            "dew, glaze, graupel and hail for stations of Germany (details missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
+            "dew, glaze, graupel and hail for stations of Germany."
         ),
-        ("subdaily", "cloudiness"): (
-            "Subdaily cloud cover and cloud density of stations in Germany (details missing, "
-            "parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
+        ("subdaily", "cloudiness"): "Subdaily cloud cover and cloud density of stations in Germany.",
         ("subdaily", "moisture"): (
-            "Subdaily vapor pressure, wet bulb temperature, ice on the wet bulb thermometer and relative "
-            "humidity of stations in Germany (details missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
+            "Subdaily vapor pressure, wet bulb temperature, ice on the wet bulb thermometer and relative humidity"
+            " of stations in Germany."
         ),
-        ("subdaily", "pressure"): (
-            "Air pressure at site of stations in Germany (details missing, parameter "
-            "descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
-        ("subdaily", "soil"): (
-            "Subdaily coded ground state of stations in Germany (details missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
-        ("subdaily", "temperature_air"): (
-            "Subdaily air temperature and humidity of stations in Germany (details missing, "
-            "parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
-        ("subdaily", "visibility"): (
-            "Visibility range of stations in Germany (details missing, parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
-        ("subdaily", "wind"): (
-            "Wind direction and wind force (beaufort) of stations in Germany (details missing, "
-            "parameter descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
-        ("subdaily", "wind_extreme"): (
-            "Subdaily extreme wind of stations in Germany (details missing, parameter "
-            "descriptions "
-            "[here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx))."
-        ),
+        ("subdaily", "pressure"): "Air pressure at site of stations in Germany.",
+        ("subdaily", "soil"): "Subdaily coded ground state of stations in Germany.",
+        ("subdaily", "temperature_air"): "Subdaily air temperature and humidity of stations in Germany.",
+        ("subdaily", "visibility"): "Visibility range of stations in Germany.",
+        ("subdaily", "wind"): "Wind direction and wind force (beaufort) of stations in Germany.",
+        ("subdaily", "wind_extreme"): "Subdaily extreme wind of stations in Germany.",
     },
     "DwdMosmixMetadata": {
         ("hourly", "small"): (

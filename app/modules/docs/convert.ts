@@ -112,7 +112,7 @@ interface Block {
  * the page reads there as it did. `<!-- tabs -->` holds the variants of an example; the others name a `div` the app's styles know
  * (`main.css`: `.docs-<name>`), and hold no note or warning.
  */
-const MARK = /^<!-- (\/)?(parameters|parameter-table|facts|example|intro|demo|cards|tasks|tabs) -->$/
+const MARK = /^<!-- (\/)?(parameters|parameter-table|facts|dataset-table|example|intro|demo|cards|tasks|tabs) -->$/
 
 /**
  * The marks around the live example of interpolation or summary (GH-5175): the opening one names which of the two it opens with. What stands
@@ -121,7 +121,7 @@ const MARK = /^<!-- (\/)?(parameters|parameter-table|facts|example|intro|demo|ca
 const LIVE_MARK = /^<!-- (?:live-estimate (interpolation|summary)|\/live-estimate) -->$/
 
 /** A line that was meant as one of the marks and is none: indented, or without the spaces. It would stay a comment that does nothing */
-const NEAR_MARK = /^<!--\/?(?:parameters|parameter-table|facts|example|intro|demo|cards|tasks|tabs|live-estimate)-->$/
+const NEAR_MARK = /^<!--\/?(?:parameters|parameter-table|facts|dataset-table|example|intro|demo|cards|tasks|tabs|live-estimate)-->$/
 
 /** The labels of the variants of an example and the name each is kept by: the reader's choice goes from page to page by it (GH-5029) */
 export const TAB_LABELS: Readonly<Record<string, string>> = { 'Python': 'python', 'Command line': 'cli', 'REST': 'rest', 'MCP': 'mcp' }

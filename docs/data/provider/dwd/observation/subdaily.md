@@ -19,8 +19,8 @@
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | cloudiness                                                                                                                                                                                                               |
 | original name | cloudiness                                                                                                                                                                                                               |
-| description   | Subdaily cloud cover and cloud density of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/cloudiness/)                                                                                                                |
+| description   | Subdaily cloud cover and cloud density of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/cloudiness/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -38,8 +38,8 @@
 |---------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | moisture                                                                                                                                                                                                                                                                              |
 | original name | moisture                                                                                                                                                                                                                                                                              |
-| description   | Subdaily vapor pressure, wet bulb temperature, ice on the wet bulb thermometer and relative humidity of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/moisture/)                                                                                                                                                                               |
+| description   | Subdaily vapor pressure, wet bulb temperature, ice on the wet bulb thermometer and relative humidity of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/moisture/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -59,8 +59,8 @@
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | pressure                                                                                                                                                                                               |
 | original name | pressure                                                                                                                                                                                               |
-| description   | Air pressure at site of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/pressure/)                                                                                                |
+| description   | Air pressure at site of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/pressure/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -77,8 +77,8 @@
 |---------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | soil                                                                                                                                                                                                            |
 | original name | soil                                                                                                                                                                                                            |
-| description   | Subdaily coded ground state of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/soil/)                                                                                                             |
+| description   | Subdaily coded ground state of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/soil/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -95,8 +95,8 @@
 |---------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | temperature_air                                                                                                                                                                                                         |
 | original name | air_temperature                                                                                                                                                                                                         |
-| description   | Subdaily air temperature and humidity of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/air_temperature/)                                                                                                          |
+| description   | Subdaily air temperature and humidity of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/air_temperature/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -113,8 +113,8 @@
 |---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | visibility                                                                                                                                                                                         |
 | original name | visibility                                                                                                                                                                                         |
-| description   | Visibility range of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/visibility/)                                                                                          |
+| description   | Visibility range of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/visibility/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -130,8 +130,8 @@
 |---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | wind                                                                                                                                                                                                                       |
 | original name | wind                                                                                                                                                                                                                       |
-| description   | Wind direction and wind force (beaufort) of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/wind/)                                                                                                                        |
+| description   | Wind direction and wind force (beaufort) of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/wind/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -148,8 +148,8 @@
 |---------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | wind_extreme                                                                                                                                                                                            |
 | original name | extreme_wind                                                                                                                                                                                            |
-| description   | Subdaily extreme wind of stations in Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/extreme_wind/)                                                                                             |
+| description   | Subdaily extreme wind of stations in Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/extreme_wind/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 

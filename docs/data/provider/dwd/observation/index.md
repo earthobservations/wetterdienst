@@ -582,7 +582,7 @@ page](../../../plausibility.md#where-each-check-runs).
 10_minutes.md
 hourly.md
 subdaily.md
-daily <daily.md>
+daily.md
 monthly.md
 annual.md
 ```

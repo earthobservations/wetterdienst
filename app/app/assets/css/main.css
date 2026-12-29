@@ -2124,6 +2124,30 @@ html[data-dialog-viewport] .app-vv-dialog {
   .docs-prose .docs-facts td:first-child {
     width: 6.5rem;
   }
+  /* the datasets of a data page: two columns leave the sentence a few letters, so the name stands over it */
+  .docs-prose .docs-dataset-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .docs-prose .docs-dataset-table :is(table, tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+  .docs-prose .docs-dataset-table tr {
+    border-bottom: 1px solid var(--ui-border);
+    padding-block: 0.625rem;
+  }
+  .docs-prose .docs-dataset-table td {
+    border: 0;
+    padding: 0.125rem 0;
+  }
+  .docs-prose .docs-dataset-table td :is(a, code) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .docs-prose .docs-parameter-table :is(th, td):nth-child(2) {
     min-width: 12rem;
   }

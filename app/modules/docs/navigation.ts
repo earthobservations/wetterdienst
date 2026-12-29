@@ -13,6 +13,15 @@ import type { DocsNavGroup, DocsNavNode } from '../../app/utils/docs-navigation'
 import type { Toctree } from './convert'
 import { entryTarget, entryTitle } from './tree'
 
+/** The page of a resolution of a provider's network */
+const RESOLUTION_PAGE = /^data\/provider\/[^/]+\/[^/]+\/(\d+_(?:minutes?|hours?)|hourly|subdaily|daily|monthly|annual)\.md$/
+
+/** The menu says a resolution in words (`10 minutes`, `Daily`), whatever the page's title or its toctree entry says (GH-5029) */
+function resolutionWords(file: string): string | undefined {
+  const name = RESOLUTION_PAGE.exec(file)?.[1]?.replace('_', ' ')
+  return name && name[0]!.toUpperCase() + name.slice(1)
+}
+
 export interface NavigationPage {
   title: string
   toctrees: readonly Toctree[]
@@ -32,7 +41,7 @@ export function buildNavigation(
 
   function nodeOf(file: string, title: string | null): DocsNavNode {
     const page = pages.get(file)!
-    const node: DocsNavNode = { title: title ?? page.title, path: routeOf(file) }
+    const node: DocsNavNode = { title: resolutionWords(file) ?? title ?? page.title, path: routeOf(file) }
     const below = entriesOf(file, page.toctrees.flatMap(toctree => toctree.entries))
     if (below.length)
       node.children = below

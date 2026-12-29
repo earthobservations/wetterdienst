@@ -40,8 +40,8 @@
 |---------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | climate_summary                                                                                                                                                                                                                                                        |
 | original name | kl                                                                                                                                                                                                                                                                     |
-| description   | Historical annual station observations (temperature, precipitation, sunshine duration, wind and cloud cover) for Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/annual/kl/)                                                                                                                                                                        |
+| description   | Historical annual station observations (temperature, precipitation, sunshine duration, wind and cloud cover) for Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/annual/kl/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -94,8 +94,8 @@
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | precipitation_more                                                                                                                                                                                           |
 | original name | more_precip                                                                                                                                                                                                  |
-| description   | Historical annual precipitation observations for Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/annual/more_precip/)                                                                                                     |
+| description   | Historical annual precipitation observations for Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/annual/more_precip/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
@@ -115,8 +115,8 @@
 |---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | name          | weather_phenomena                                                                                                                                                                                                                                                                                  |
 | original name | weather_phenomena                                                                                                                                                                                                                                                                                  |
-| description   | Counts of days with the weather phenomena fog, thunder, storm (strong wind), storm (stormier wind), dew, glaze, graupel and hail for stations of Germany (details missing, parameter descriptions [here](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/annual/weather_phenomena/)                                                                                                                                                                                     |
+| description   | Counts of days with the weather phenomena fog, thunder, storm (strong wind), storm (stormier wind), dew, glaze, graupel and hail for stations of Germany |
+| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/annual/weather_phenomena/) · [parameter descriptions](https://opendata.dwd.de/climate_environment/CDC/help/Abkuerzung_neu_Spaltenname_CDC_20171128.xlsx) |
 
 #### parameters
 
