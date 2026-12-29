@@ -284,4 +284,15 @@ describe('index Page', () => {
     const tools = wrapper.findAll('.home-tasks a').map(link => link.attributes('href'))
     expect(tools).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query'])
   })
+
+  // GH-4876: a phone's tools are a list of their own after the questions, so that the order read is the order seen; CSS shows one of the two
+  it('holds the tools a second time after the questions, for a phone', async () => {
+    const wrapper = await mountHome()
+    const hrefs = (selector: string) => wrapper.findAll(`${selector} a`).map(link => link.attributes('href'))
+    expect(hrefs('.home-phone-tools')).toEqual(hrefs('.home-tasks'))
+    const order = wrapper.findAll('.home-tasks, .home-ask, .home-phone-tools').map(el => el.classes().find(name => ['home-tasks', 'home-ask', 'home-phone-tools'].includes(name)))
+    expect(order).toEqual(['home-tasks', 'home-ask', 'home-phone-tools'])
+    expect(wrapper.find('.home-tasks').classes()).toContain('max-sm:hidden')
+    expect(wrapper.find('.home-phone-tools').classes()).toContain('sm:hidden')
+  })
 })
