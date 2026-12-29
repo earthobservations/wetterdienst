@@ -27,14 +27,8 @@ keywords = [
     # DWD
     "deutscher-wetterdienst",
     "dmo",
-    # Eaufrance Hubeau
-    "eaufrance-hubeau",
     # ECCC
     "environment-and-climate-change-canada",
-    # EA
-    "environmental-agency-uk",
-    # WSV
-    "federal-waterways-and-shipping-administration-germany",
     "forecast",
     # Geosphere Austria
     "geosphere-austria",
@@ -96,7 +90,6 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Atmospheric Science",
     "Topic :: Scientific/Engineering :: GIS",
     "Topic :: Scientific/Engineering :: Human Machine Interfaces",
-    "Topic :: Scientific/Engineering :: Hydrology",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Scientific/Engineering :: Interface Engine/Protocol Translator",
     "Topic :: Scientific/Engineering :: Visualization",

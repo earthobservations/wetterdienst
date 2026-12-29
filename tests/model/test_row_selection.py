@@ -362,21 +362,23 @@ def test_time_and_memory_do_not_grow_with_what_is_typed() -> None:
     worst = "month=" + "|".join(["12"] * MAX_LIST_ITEMS) + ("," + "value>=-1.5e-3") * (MAX_CONDITIONS - 1)
     assert len(worst) <= MAX_FILTER_LENGTH
     parse_filter(worst)
-    start = time.perf_counter()
-    for _ in range(2000):
-        parse_filter(worst)
-    per_parse = (time.perf_counter() - start) / 2000
+    # the best of several rounds, here and below: a busy machine slows a round down, never speeds one up
+    per_parse = min(_timed(lambda: parse_filter(worst)) for _ in range(5)) / 300
     assert per_parse < 0.002, per_parse
 
     # a text of any length over the cap is refused at once: the same time for 1 KB and for 10 MB
     timings = []
     for size in (10**3, 10**5, 10**7):
         text = "value<=1," * (size // 9)
-        start = time.perf_counter()
-        for _ in range(20):
-            with pytest.raises(RowSelectionError):
-                parse_filter(text)
-        timings.append(time.perf_counter() - start)
+
+        rounds = []
+        for _ in range(5):
+            start = time.perf_counter()
+            for _ in range(20):
+                with pytest.raises(RowSelectionError):
+                    parse_filter(text)
+            rounds.append(time.perf_counter() - start)
+        timings.append(min(rounds))
     assert max(timings) < 0.05, timings
 
     # memory stays flat over many parses of texts of every size

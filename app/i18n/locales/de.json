@@ -25,7 +25,6 @@
     "tasksTitle": "Was möchtest du tun?",
     "forecastTitle": "Wettervorhersage",
     "forecastDesc": "Mehrtägige Vorhersage für deinen Ort ansehen.",
-    "stripesTitle": "Klimastreifen",
     "stripesDesc": "Die Erwärmung deiner Region als farbige Streifen.",
     "explorerTitle": "Daten erkunden",
     "explorerDesc": "Stationen auf der Karte finden und Messwerte abrufen.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Anbieter",
+    "toolsTitle": "Was du hier tun kannst",
     "subtitle": "Wer die Daten veröffentlicht, unter welcher Lizenz und was jeder Anbieter bietet",
     "searchPlaceholder": "Name, Land oder Code suchen…",
     "allKinds": "Alle Datenarten",
@@ -1663,12 +1663,6 @@
     "positions-unavailable": {
       "text": "Die Quelle gibt nicht an, wo die Stationen dieser Daten liegen. Deshalb lässt sich keine in der Nähe eines Ortes finden.",
       "explorer": "Stelle „{mode}“ auf „{modeStation}“ und wähle die Stationen selbst aus."
-    },
-    "position-unplaced": {
-      "text": "Die Quelle gibt für eine Station eine falsche Position an, deshalb findet eine Suche in der Nähe eines Ortes sie nicht. Über ihren Namen bekommst du ihre Daten trotzdem."
-    },
-    "step-without-resolution": {
-      "text": "Einige Stationen stehen nicht in der Liste, weil ihr Meldeintervall zu keiner der hier angebotenen Auflösungen passt."
     },
     "parameter-without-rows": {
       "text": "Für diesen Zeitraum wurden bei den gelesenen Stationen keine Werte gefunden. Versuch einen längeren oder anderen Zeitraum. Bei Monats- und Jahreswerten muss der Zeitraum den ersten Tag des Monats oder Jahres enthalten.",

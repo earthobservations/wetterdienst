@@ -1030,7 +1030,7 @@ def estimate_text(
 # -------------------------------------------------------------------------------------------------------- stations
 
 #: the columns of a station row of the JSON that the listing writes first, in this order; the provider's own columns
-#: (`river`, `climate_id`, `gauge_zero`, ...) follow, and `distance` of a search by place last
+#: (`river`, `climate_id`, ...) follow, and `distance` of a search by place last
 _LISTING_COLUMNS = (
     "provider",
     "network",
@@ -2402,6 +2402,9 @@ def glossary_document(entries: Sequence[Mapping[str, Any]], warnings: Sequence[M
     a search by `unit_type` that holds only means). The header tells every warning, one line each, or `warnings: none`;
     the last line (`# end rows=N`) counts the entries. An answer with no entry has no table.
 
+    The `networks` of an entry are a table of their own, `networks`, under the attribute `# parameter: <name>`, a row
+    for each with its resolutions joined by `|`; a parameter no network has is that table with no row.
+
     """
     cells = {key: [_glossary_cell(entry.get(key)) for entry in entries] for key in _GLOSSARY_COLUMNS}
     present = [key for key in _GLOSSARY_COLUMNS if any(cells[key])]
@@ -2414,6 +2417,15 @@ def glossary_document(entries: Sequence[Mapping[str, Any]], warnings: Sequence[M
     if entries:
         rows = [[cells[key][i] for key in shown] for i in range(len(entries))]
         tables.append(Table("parameters", shown, rows, [(key, cells[key][0]) for key in lifted]))
+    for entry in entries:
+        if "networks" in entry:
+            # one entry has them, the one `parameter` names whole, so the table says which in its heading
+            rows = [
+                [cell(found["provider"]), cell(found["network"]), _list_cell(found["resolutions"])]
+                for found in entry["networks"]
+            ]
+            attributes = [("parameter", cell(entry["name"]))]
+            tables.append(Table("networks", ["provider", "network", "resolutions"], rows, attributes))
     return Document("glossary", header, tables, len(entries))
 
 

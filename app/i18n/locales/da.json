@@ -25,7 +25,6 @@
     "tasksTitle": "Hvad vil du gerne gøre?",
     "forecastTitle": "Vejrudsigt",
     "forecastDesc": "Se en flerdages udsigt for dit område.",
-    "stripesTitle": "Opvarmningsstriber",
     "stripesDesc": "Din regions opvarmning vist som farverige striber.",
     "explorerTitle": "Udforsk data",
     "explorerDesc": "Find stationer på kortet og hent målinger.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Udbydere",
+    "toolsTitle": "Det kan du gøre her",
     "subtitle": "Hvem der udgiver dataene, under hvilken licens, og hvad hver udbyder tilbyder",
     "searchPlaceholder": "Søg efter navn, land eller kode…",
     "allKinds": "Alle slags data",
@@ -1663,12 +1663,6 @@
     "positions-unavailable": {
       "text": "Kilden oplyser ikke, hvor stationerne for disse data ligger, så ingen kan findes nær et sted.",
       "explorer": "Sæt “{mode}” til “{modeStation}”, og vælg selv stationerne."
-    },
-    "position-unplaced": {
-      "text": "Kilden angiver en forkert position for en station, så en søgning nær et sted finder den ikke. Vælger du den efter navn, får du stadig dens data."
-    },
-    "step-without-resolution": {
-      "text": "Nogle stationer står ikke på listen, fordi det interval, de melder med, ikke svarer til nogen af opløsningerne her."
     },
     "parameter-without-rows": {
       "text": "Der blev ikke fundet værdier for denne periode ved de læste stationer. Prøv en længere eller anden periode. Ved måneds- og årsværdier skal perioden omfatte den første dag i måneden eller året.",

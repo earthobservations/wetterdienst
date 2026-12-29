@@ -71,7 +71,8 @@ _DUMP_PROVIDERS = textwrap.dedent(
 _FORCE_COLOR = {"FORCE_COLOR": "1", "CLICOLOR_FORCE": "1", "TERM": "xterm-256color"}
 _ESC = "\x1b"
 _WARNING = "No parameter matches the given filters."
-_NOTHING = ["glossary", "--parameter", "zzzz-matches-nothing"]
+#: a name of another quantity than the filter asks for: nothing matches, and no warning of the answer says why
+_NOTHING = ["glossary", "--parameter", "temperature_air_mean_2m", "--unit-type", "speed"]
 
 
 def _answer_without_time(text: str) -> dict[str, Any]:
@@ -143,7 +144,7 @@ def test_a_real_completion_offers_the_commands_and_the_options_and_is_quick() ->
 def test_a_provider_is_completed_from_the_registry() -> None:
     """`--provider` offers the keys of the registry, as typed so far, on every command that takes it."""
     assert _offered("wetterdienst values --provider d") == ["dmi", "dwd"]
-    assert _offered("wetterdienst coverage --provider eau") == ["eaufrance"]
+    assert _offered("wetterdienst coverage --provider meteos") == ["meteoswiss"]
     assert _offered("wetterdienst providers --provider zz") == []
     assert sorted(_offered("wetterdienst stations --provider ")) == sorted(Wetterdienst.get_provider_names())
 

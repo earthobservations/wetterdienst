@@ -541,7 +541,7 @@ a sea level pressure outside 850 to 1100 hPa. `elevation` (hard): a `pressure_ai
 (143 hPa below at sea level) to 75 hPa above it (`rejected:elevation,raw:1093.3`: the hourly `pressure` of 00433, 48 m,
 where 1007.5 hPa are expected). Three of the 19 readings of 00433 and 03032 beyond 75 hPa of the standard atmosphere (909.5, 910.1 and 908.5 hPa) lie between the
 margins and stay, for the check `step`, which flags them. `stuck` (**soft** by default):
-a run of consecutive readings of one value as long as the table of [the limit of a run](../../../plausibility.md#the-limit-of-a-run)
+a run of consecutive readings of one value as long as the table of [the limit of a run](../../../plausibility/judging.md#the-limit-of-a-run)
 says for the parameter, the resolution and the step the series is written at: of `pressure_air_site` and
 `pressure_air_site_mean` 72 hourly readings (5 days; 36 readings at 10 minutes, a limit the research for GH-3681 derives
 and no source publishes), the constant a station without a barometer writes; and, since GH-3681, of the air temperature,
@@ -551,14 +551,14 @@ the daily climate summary (5 days of a temperature or a pressure, the rain above
 value is kept and flagged `suspect:stuck`, and null with `rejected:stuck,raw:997.3` where the check is hard
 (`plausibility={"stuck": "hard"}`). The relative humidity and the wind direction are not judged: no source gives a
 limit, and DWD's hold one value for hundreds of hours in the weather. `step` (**soft** by default): a reading that differs
-from the one before it by more than the table of [the limits of a jump](../../../plausibility.md#the-limits-of-a-jump-step)
+from the one before it by more than the table of [the limits of a jump](../../../plausibility/judging.md#the-limits-of-a-jump-step)
 says (the later reading is flagged), or that jumps away from both neighbours and back (the middle one), for the air
 temperature and the dew point (hourly and 10 minutes: a spike of 8 K, a step of 20 K; daily: a spike of 25 K), the
 `pressure_air_site`, `pressure_air_site_mean` and sea level pressure (60 hPa) and the mean wind speed (a spike of 10 m/s,
 a step of 15 m/s). The relative humidity, the gusts and the soil temperature are not judged: their limits would flag
 fog, thunderstorms and the sun. The first reading of a series is never flagged, and a null or a missing hour between two
 readings leaves them unjudged. `relations` (**soft** by default): two readings of one dataset that contradict each other, **both** flagged
-`suspect:relations` ([the table](../../../plausibility.md#the-relations-of-one-row-relations)): in `climate_summary` the
+`suspect:relations` ([the table](../../../plausibility/judging.md#the-relations-of-one-row-relations)): in `climate_summary` the
 daily maximum is not below the mean nor the mean below the minimum of the air temperature, and the daily gust is not
 below the mean wind; the dew point is at most 0.2 K above the air temperature in the hourly `dew_point` and `moisture`
 and the 10-minute `temperature_air`; the 10-minute `temperature_extreme` has the maximum at 2 m and at 5 cm not below the
@@ -570,7 +570,7 @@ below the mean and 1 sunshine, none of the daily temperatures. The run of `stuck
 station whose historical file is constant and whose recent one is not is flagged for the stretch that is; a gap of more
 than four times the interval ends a run. The `-999` of every dataset and the other codes of the files are no check: they
 are null with `raw:` alone. The datasets each check covers are in the [table of the plausibility
-page](../../../plausibility.md#where-each-check-runs).
+page](../../../plausibility/judging.md#where-each-check-runs).
 
 </details>
 

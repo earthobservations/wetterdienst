@@ -23,8 +23,7 @@ from wetterdienst.util.response_warnings import note_open_window
 if TYPE_CHECKING:
     from wetterdienst.util.network import File
 
-#: the code of the token `completeness` for a value of a window that had not closed, the one the Environment Agency's
-#: own flag uses for a value based on incomplete data (`quality_legend.py`)
+#: the code of the token `completeness` for a value of a window that had not closed (`quality_legend.py`)
 INCOMPLETE = "Incomplete"
 
 
@@ -82,7 +81,8 @@ def tell_open_window(
     if open_window.is_empty():
         return
     inside = open_window.filter(pl.col("timestamp").is_between(start, end))
-    summary = inside.group_by("parameter").agg(pl.len().alias("count"), pl.col("closes").min())
+    # sorted: the warning names the parameters in the order they are noted (GH-5268)
+    summary = inside.group_by("parameter").agg(pl.len().alias("count"), pl.col("closes").min()).sort("parameter")
     for parameter, count, closes in summary.iter_rows():
         if parameter in names:
             note_open_window(names[parameter], count, closes, returned=returned)

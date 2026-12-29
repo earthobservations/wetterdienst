@@ -264,7 +264,7 @@ provider_opt = click.option(
     required=True,
     help=(
         "Data provider/organisation. List the provider/network combinations with: "
-        "wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws, geosphere"
+        "wetterdienst providers. Examples: dwd, eccc, noaa, nws, geosphere"
     ),
 )
 network_opt = click.option(
@@ -272,7 +272,7 @@ network_opt = click.option(
     type=click.STRING,
     shell_complete=_complete_network,
     required=True,
-    help="Data network of the provider. Examples: observation, mosmix, radar, ghcn, pegel, hydrology",
+    help="Data network of the provider. Examples: observation, mosmix, radar, ghcn, synop",
 )
 parameters_opt = click.option(
     "--parameters",
@@ -1224,7 +1224,7 @@ def _resolve_timestamp(timestamp: str | None, start: str | None, end: str | None
 # generated from the options themselves, and its examples in its epilog. The page this replaces
 # restated every option by hand, and named several that no longer existed (GH-2021)
 wetterdienst_help = """\
-Weather, climate and hydrology data from national weather services, in one interface.
+Weather and climate data from national weather services, in one interface.
 
 A typical session finds a provider's network, then a station, then reads its data:
 
@@ -2281,6 +2281,9 @@ def glossary(
     `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...), null for
     a plain name; `coverage` has the one of each parameter of a network.
 
+    The entry whose name is the whole of --parameter also lists its `networks` (provider, network and resolutions):
+    `wetterdienst glossary --parameter=snow_depth` says who measures snow depth.
+
     With --format=compact the same data is a text: a header and a table of the parameters, a row for each.
     """
     from wetterdienst import Settings
@@ -2292,8 +2295,9 @@ def glossary(
     Settings()
     entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit)
 
-    if not entries:
-        # an empty list is an answer, as `/api/glossary`'s 200 is, and no failure (GH-2635)
+    if not entries and not any(warning["code"] == "unknown-parameter" for warning in recorded_warnings()):
+        # an empty list is an answer, as `/api/glossary`'s 200 is, and no failure (GH-2635); a name no parameter has
+        # was told with its hint
         log.warning("No parameter matches the given filters.")
 
     if fmt.lower() == "compact":

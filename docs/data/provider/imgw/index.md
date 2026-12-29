@@ -81,8 +81,7 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 
 ## Networks
 
-- [meteorology](meteorology/index.md): the weather stations
-- [hydrology](hydrology/index.md): the gauges
+Weather stations' measurements are read as the network [meteorology](meteorology/index.md).
 
 <details>
 <summary>What the provider publishes</summary>
@@ -107,11 +106,11 @@ reading.
 ## License
 
 Wetterdienst reports [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) for all IMGW data, in the
-response metadata of both networks. IMGW-PIB told us in November 2026 that the data it classes as high-value are free
+response metadata. IMGW-PIB told us in November 2026 that the data it classes as high-value are free
 for any use under CC BY 4.0, and that all its other data are public-sector information under CC BY-NC-ND 4.0. It did
 not say which of the two the directory read here (`danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/`) is. The
 Polish open data portal dane.gov.pl catalogues that directory as CC BY-NC-ND 4.0 and not as high-value (dataset 926,
-last changed 2023-05-05), so wetterdienst applies that licence to all of it, meteorology and hydrology alike.
+last changed 2023-05-05), so wetterdienst applies that licence to all of it.
 
 <details>
 <summary>The terms in detail</summary>
@@ -145,6 +144,5 @@ high-value datasets.
 ```{toctree}
 :hidden:
 
-hydrology/index.md
 meteorology/index.md
 ```

@@ -493,8 +493,8 @@ out by the reader, and the next request after the closing time returns it.
   with the stations), not with `window-not-closed`. `values` is unchanged and still returns it marked (decided
   2026-11-08, GH-3883). Ask again once the window has closed, or end the window before the current period.
 
-The token `completeness` is the one the Environment Agency's hydrology readings already have (`Incomplete`: based on
-incomplete data); Frost writes only `Incomplete`, never `Complete`. To keep the closed periods alone, filter
+Of the token `completeness` (`Incomplete`: based on
+incomplete data), Frost writes only `Incomplete`, never `Complete`. To keep the closed periods alone, filter
 `quality_flags` for the token; to keep the current month or year out, ask for a request window that ends before it.
 
 </details>
@@ -680,7 +680,7 @@ mapping rests on the documentation and was not probed live.
 
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the
 default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
-out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 </details>
 

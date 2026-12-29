@@ -25,7 +25,6 @@
     "tasksTitle": "Co chcesz zrobić?",
     "forecastTitle": "Prognoza pogody",
     "forecastDesc": "Zobacz kilkudniową prognozę dla swojej okolicy.",
-    "stripesTitle": "Paski ocieplenia",
     "stripesDesc": "Ocieplenie Twojego regionu pokazane jako kolorowe paski.",
     "explorerTitle": "Eksploruj dane",
     "explorerDesc": "Znajdź stacje na mapie i pobierz pomiary.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Dostawcy",
+    "toolsTitle": "Co możesz tu zrobić",
     "subtitle": "Kto publikuje dane, na jakiej licencji i co oferuje każdy dostawca",
     "searchPlaceholder": "Szukaj nazwy, kraju lub kodu…",
     "allKinds": "Wszystkie rodzaje danych",
@@ -1663,12 +1663,6 @@
     "positions-unavailable": {
       "text": "Źródło nie podaje, gdzie leżą stacje z tymi danymi, więc nie da się znaleźć żadnej w pobliżu miejsca.",
       "explorer": "Ustaw „{mode}” na „{modeStation}” i samodzielnie wybierz stacje."
-    },
-    "position-unplaced": {
-      "text": "Źródło podaje błędne położenie jednej ze stacji, więc wyszukiwanie w pobliżu miejsca jej nie znajdzie. Po wybraniu jej po nazwie dane są nadal dostępne."
-    },
-    "step-without-resolution": {
-      "text": "Niektórych stacji nie ma na liście, ponieważ odstęp, w jakim raportują, nie odpowiada żadnej z oferowanych tu rozdzielczości."
     },
     "parameter-without-rows": {
       "text": "Dla tego okresu nie znaleziono wartości na odczytanych stacjach. Spróbuj dłuższego lub innego okresu. W przypadku wartości miesięcznych i rocznych okres musi obejmować pierwszy dzień miesiąca lub roku.",

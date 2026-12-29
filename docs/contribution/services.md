@@ -225,7 +225,7 @@ The provider hands over the stations of its catalogue and the core shapes them (
   logs one debug line per column with the count; a timestamp that is a string or an integer, or a missing `station_id`,
   is a `ProviderContractError`.
 - A column the request does not list in `_base_columns` is dropped, with a debug line naming it. A provider's own
-  columns (WSV's river kilometre) are kept only if the request lists them there, and a reader may not build one that
+  columns (IMGW's `short_code`) are kept only if the request lists them there, and a reader may not build one that
   `_base_columns` leaves out: the `station_column_findings` fixture of `tests/provider/conftest.py` fails the provider
   tests for it (a column the reader keeps on purpose and drops itself is named in `INTERMEDIATE_STATION_COLUMNS`).
   A column of a provider also gets its row in the table of
@@ -266,7 +266,7 @@ the long form does and drops any other, and does so before the units are convert
 naive timestamp is read as UTC and a zoned one is converted to it, so a source that writes local time is converted by
 the provider, which knows the zone. A `value` that is no number (a text such as `n/a`) is not an error: it becomes
 null, and the core logs one debug line per frame with the count. (A provider that reads its numbers through a declared
-schema, such as `pl.read_json(schema=...)` with Float64 in ECCC, NWS, EA and Hubeau, raises at the read on a text,
+schema, such as `pl.read_json(schema=...)` with Float64 in ECCC and NWS, raises at the read on a text,
 before the core sees it.) What cannot be made to fit is an error, `ProviderContractError`: a frame without
 `parameter`, `timestamp` or `value`, a `timestamp` that is a string or an integer, a `value` that is a list. Parse the
 text of a time stamp in the provider.
@@ -322,9 +322,9 @@ the numbers over in the unit of its source, and:
   read.
 - **declares no bounds**: the table `wetterdienst/model/plausibility_ranges.py` is the same for every provider, by
   canonical parameter name and, where the quantity grows with the span, by resolution, in the canonical unit (°C, hPa,
-  m/s, mm, MJ/m², a fraction in percent, a duration in hours, a wave period in seconds), and judges a new network's
+  m/s, mm, MJ/m², a fraction in percent, a duration in hours), and judges a new network's
   parameters as soon as they have a canonical name (`tests/test_docs_plausibility.py` holds the coverage table of
-  [the page](../data/plausibility.md) to it). A parameter the table has no bound for gets the one of its family, or of
+  [the page](../data/plausibility/judging.md) to it). A parameter the table has no bound for gets the one of its family, or of
   its unit type; a new quantity with a record is added to the table with its source (the WMO record rounded outward, then
   the definition, then a named source), once for all networks, and `tests/provider/physical_ranges.py` reads the same
   table for the provider tests. A bound a provider alone would want is not an entry: the rules it hands over (next
@@ -340,14 +340,18 @@ the numbers over in the unit of its source, and:
   station that did not work in a span of days). A relation needs its second parameter in the frame, so the dataset is
   `grouped`; the core never downloads one. Name the number each stub's reader rejects in `verdicts` (and the soft ones
   in `suspects`), and add the network and its datasets to `COVERAGE` in `wetterdienst/model/plausibility.py` and to the
-  table of `docs/data/plausibility.md`, which `tests/test_docs_plausibility.py` holds to what the core is told.
+  table of `docs/data/plausibility/judging.md`, which `tests/test_docs_plausibility.py` holds to what the core is told.
 
 ## Step 4: What a new provider brings with it
 
 The tests hold every provider to the same rules, and fail until a new one has what they look for:
 
-- **A provider page** under `docs/data/provider/<provider>/`, with its resolutions, datasets and the parameter tables,
-  and an entry in the [overview](../data/overview.md). `tests/test_docs.py` compares them with the metadata and the
+- **A provider page** under `docs/data/provider/<provider>/`, with its resolutions and datasets, and an entry in the
+  [overview](../data/overview.md). The key facts, the matrix of datasets and the parameter tables are not written by
+  hand: a page asks for them with the directives `{provider-facts}`, `{provider-matrix}`, `{provider-resolution}` and
+  `{provider-dataset}` (`docs/_gen/provider_pages.py`; copy an existing page), and a network that needs a key also needs
+  its setting in `AUTH_FIELDS` there. The generated tables are stored in `tests/metadata/generated_tables.snapshot.json`:
+  after an intended change run `uv run poe metadata:snapshot`. `tests/test_docs.py` compares them with the metadata and the
   registry, and the README states how many services there are.
 - **Its licence and credit line**: `license` and `attribution` in the metadata (Step 1). A provider that states no
   terms declares `"license": None` and is named with the reason in `LICENSE_NOT_STATED` of

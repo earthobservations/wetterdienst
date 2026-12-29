@@ -19,8 +19,6 @@ from wetterdienst import Settings
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.imgw import fileindex
 from wetterdienst.provider.imgw.fileindex import archive_expiry, download_archives
-from wetterdienst.provider.imgw.hydrology import api as hydrology_api
-from wetterdienst.provider.imgw.hydrology.api import ImgwHydrologyMetadata, ImgwHydrologyValues
 from wetterdienst.provider.imgw.meteorology import api as meteorology_api
 from wetterdienst.provider.imgw.meteorology.api import ImgwMeteorologyMetadata, ImgwMeteorologyValues
 from wetterdienst.util.network import File
@@ -36,22 +34,6 @@ STATION = "249180010"
 @pytest.fixture(autouse=True)
 def _pinned_now(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fileindex, "_now", lambda: NOW)
-
-
-def _hydrology(
-    monkeypatch: pytest.MonkeyPatch, resolution: str, names: list[str], window: tuple[dt.datetime, dt.datetime] | None
-) -> dict[str, CacheExpiry]:
-    """Give the expiry of each file name of a listing, as `_get_archives` of the hydrology values has it."""
-    files = [f"https://example.invalid/{name}" for name in names]
-    values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
-        start=window[0] if window else None,
-        end=window[1] if window else None,
-        settings=Settings(cache_disable=True),
-    )
-    monkeypatch.setattr(hydrology_api, "list_files_for_interval", lambda *_, **__: files)
-    archives = values._get_archives(getattr(ImgwHydrologyMetadata, resolution).hydrology)  # noqa: SLF001
-    return {url.rsplit("/", 1)[-1]: ttl for url, ttl in archives.items()}
 
 
 def _meteorology(
@@ -87,68 +69,6 @@ def test_an_archive_is_kept_12_hours_from_the_instant_its_period_ended() -> None
 def test_an_archive_whose_period_is_unknown_is_kept_five_minutes() -> None:
     """A period that could not be read fails safe."""
     assert archive_expiry(None, NOW) is FIVE
-
-
-@pytest.mark.parametrize(
-    ("resolution", "names", "expected"),
-    [
-        (
-            # the month of the name is a hydrological month: 2027/01 is November 2026, 2026/12 is October 2026
-            "daily",
-            ["codz_2022_05.zip", "codz_2026_12.zip", "codz_2027_01.zip", "codz_2027_02.zip"],
-            [TWELVE, TWELVE, FIVE, FIVE],
-        ),
-        # a year file ends with the November of its year in the file index; the years before it are final
-        ("daily", ["codz_2022.zip", "codz_2025.zip", "codz_2026.zip", "codz_2027.zip"], [TWELVE, TWELVE, FIVE, FIVE]),
-        ("monthly", ["mies_2022.zip", "mies_2025.zip", "mies_2026.zip", "mies_2027.zip"], [TWELVE, TWELVE, FIVE, FIVE]),
-    ],
-)
-def test_hydrology_keeps_the_archives_of_a_finished_period_12_hours(
-    monkeypatch: pytest.MonkeyPatch, resolution: str, names: list[str], expected: list[CacheExpiry]
-) -> None:
-    """A closed month or year is 12 hours, the one that is under way 5 minutes."""
-    assert _hydrology(monkeypatch, resolution, names, WINDOW) == dict(zip(names, expected, strict=True))
-
-
-@pytest.mark.parametrize("resolution", ["daily", "monthly"])
-def test_hydrology_keeps_an_archive_whose_name_has_no_period_five_minutes(
-    monkeypatch: pytest.MonkeyPatch, resolution: str
-) -> None:
-    """Without a window nothing selects by the period, and a name that has none is kept 5 minutes."""
-    names = ["codz_abc.zip" if resolution == "daily" else "mies_abc.zip", "codz_2022_05.zip"]
-    expiries = _hydrology(monkeypatch, resolution, names, None)
-    assert expiries[names[0]] is FIVE
-
-
-@pytest.mark.parametrize("name", ["codz_2022_ab.zip", "codz_2022_popr.zip", "codz_2022_05_x.zip", "codz_abc.zip"])
-def test_hydrology_refuses_a_daily_name_that_is_only_half_readable(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
-    """A year with a second token that is no month, or a third token, has no period: it is not read as a year file.
-
-    Read as one it would be selected, and kept 12 hours. With a window it is refused as it always was; without one it
-    is kept 5 minutes.
-    """
-    with pytest.raises(ValueError, match="Cannot read the period"):
-        _hydrology(monkeypatch, "daily", [name, "codz_2022_05.zip"], WINDOW)
-    assert _hydrology(monkeypatch, "daily", [name, "codz_2022_05.zip"], None) == {
-        name: FIVE,
-        "codz_2022_05.zip": TWELVE,
-    }
-
-
-@pytest.mark.parametrize(
-    ("now", "expected"),
-    [
-        # the hydrological month 01 of 2027 is November 2026, which ends 2026-12-01 00:00 UTC
-        (dt.datetime(2026, 11, 30, 23, 59, 59, 999999, tzinfo=UTC), FIVE),
-        (dt.datetime(2026, 12, 1, tzinfo=UTC), TWELVE),
-    ],
-)
-def test_hydrology_changes_the_expiry_at_the_end_of_the_period(
-    monkeypatch: pytest.MonkeyPatch, now: dt.datetime, expected: CacheExpiry
-) -> None:
-    """A microsecond before the period ends its archive is still written to, at the instant it ends it is final."""
-    monkeypatch.setattr(fileindex, "_now", lambda: now)
-    assert _hydrology(monkeypatch, "daily", ["codz_2027_01.zip"], WINDOW) == {"codz_2027_01.zip": expected}
 
 
 @pytest.mark.parametrize(
@@ -241,23 +161,8 @@ def _record_downloads(monkeypatch: pytest.MonkeyPatch) -> dict[str, CacheExpiry]
     return asked
 
 
-def test_hydrology_downloads_each_archive_with_the_expiry_of_its_period(monkeypatch: pytest.MonkeyPatch) -> None:
-    """What reaches the download is the expiry of the period of each URL, not one for all of them."""
-    asked = _record_downloads(monkeypatch)
-    names = ["codz_2022_05.zip", "codz_2027_01.zip"]
-    monkeypatch.setattr(hydrology_api, "list_files_for_interval", lambda *_, **__: [f"https://x/{n}" for n in names])
-    values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    settings = Settings(cache_disable=True)
-    values._sr = SimpleNamespace(  # ty: ignore[invalid-assignment]  # noqa: SLF001
-        start=WINDOW[0], end=WINDOW[1], settings=settings, request=SimpleNamespace(settings=settings)
-    )
-
-    assert values._collect_station_parameter_or_dataset("149180020", ImgwHydrologyMetadata.daily.hydrology).is_empty()  # noqa: SLF001
-    assert asked == {"https://x/codz_2022_05.zip": TWELVE, "https://x/codz_2027_01.zip": FIVE}
-
-
 def test_meteorology_downloads_each_archive_with_the_expiry_of_its_period(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The same for the meteorology: a closed month is 12 hours, the month under way 5 minutes."""
+    """What reaches the download is the expiry of each URL: a closed month is 12 hours, the one under way 5 minutes."""
     asked = _record_downloads(monkeypatch)
     names = ["2022_05_k.zip", "2026_11_k.zip"]
     monkeypatch.setattr(meteorology_api, "list_files_for_interval", lambda *_, **__: [f"https://x/{n}" for n in names])

@@ -116,7 +116,7 @@ answers alone. How far a station may be depends on the quantity:
 | air temperature, humidity, pressure, wind speed, sunshine and others that vary slowly | 40 km |
 | precipitation, new snow and visibility | 20 km (hourly), 15 km (minutes), 30 km (6-hourly, subdaily), 40 km (daily and coarser) |
 
-Wind directions, weather codes, counts of days, dates and a river's readings are not interpolated; the forecast
+Wind directions, weather codes, counts of days, dates and water temperatures are not interpolated; the forecast
 weather codes, most counts and the dates are [summarized](summarize.md). What else is left out, how elevation is handled and why an answer can
 be empty or null are under [Interpolation](../interpolation.md).
 

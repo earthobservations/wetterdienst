@@ -94,7 +94,7 @@ standard atmosphere does not allow at the station's elevation in the station lis
 at sea level) to 75 hPa above it. `consistency`: the humidity `u` of a
 row whose `td` is below 0 °C at a station without frost, and a `tn12` that is the text of the `tx12` beside it (a copy,
 no minimum); both second values are in the same dataset, which is collected whole. A rejected value is `rejected:<check>,raw:<number>`, and
-is kept as `suspect:<check>` where the check is soft. The checks that are soft by default also judge it: [`relations`](../../../plausibility.md#the-relations-of-one-row-relations) flags **both** readings of a dew point more than 0.2 K above the air temperature and of a gust of the last ten minutes below the mean wind of the same ten minutes.
+is kept as `suspect:<check>` where the check is soft. The checks that are soft by default also judge it: [`relations`](../../../plausibility/judging.md#the-relations-of-one-row-relations) flags **both** readings of a dew point more than 0.2 K above the air temperature and of a gust of the last ten minutes below the mean wind of the same ten minutes.
 
 </details>
 

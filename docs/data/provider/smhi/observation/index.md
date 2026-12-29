@@ -109,7 +109,7 @@ with some caution. Not even `G` is a guarantee. Before 2010 only every third hou
 
 wetterdienst returns the code and does not judge `Y`: it mixes unchecked, suspect and aggregated values, so it is no
 verdict that the value failed a check. The reasoning is in
-[plausibility](../../../plausibility.md#the-sources-own-verdict-source).
+[plausibility](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 </details>
 

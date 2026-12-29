@@ -18,6 +18,12 @@ to what the parameter actually is. The quality marks some sources publish with t
 and the entries below only name them for the provider tables to link to: they come back in the `quality_flags` column of
 the values, which [Quality flags](quality-flags.md) explains.
 
+Each parameter has one name that means the same for every provider. To look one up:
+
+- [the glossary](#glossary): what a name means and its unit type;
+- [reading the provider tables](#reading-the-provider-tables): what their columns say;
+- [the statistic in a name](#the-statistic-in-a-name): mean, minimum, maximum, sum, and the names that were renamed.
+
 ## Metadata Model
 
 Import the provider specific metadata model like:
@@ -42,26 +48,21 @@ print(metadata)
 
 ## Reading the provider tables
 
-The parameter tables of the provider pages have five columns:
+The parameter tables of the provider pages have four columns, built from the metadata of each provider:
 
 | Column | What it is |
 | --- | --- |
 | name | the canonical name, linked to the glossary below |
-| original name | the provider's own name of the field, accepted wherever the canonical name is |
 | description | what the field is, in the provider's words where it has them |
-| unit | the unit the provider publishes the value in; `-` is dimensionless. The values come back in the unit of the quantity's target (see [Units](../usage/units.md)) unless conversion is switched off |
-| constraints | the range the quantity has by its definition, see below |
+| unit | the unit the provider publishes the value in; empty for a quantity without one. The values come back in the unit of the quantity's target (see [Units](../usage/units.md)) unless conversion is switched off |
+| original name | the provider's own name of the field, accepted wherever the canonical name is |
 
-**`constraints` is information for the reader, not a rule the library applies.** It is prose: nothing in the model
-holds it, so a value outside it is not removed, flagged or refused, and a test can only hold the cells to one
-grammar: `-` where none is stated, bounds as `>=lo` and `<=hi` joined by a comma (`>=0,<=100` for a percentage), and a
-set of admissible codes as `∈ {0, 1, 2}`.
+A range or a list of codes that a page states, such as "From 0 to 8.", is information for the reader, not a rule the
+library applies. A reading can lie outside the definition of its quantity where the instrument or the water does it: a
+snow gauge reads a few centimetres below its zero (MeteoSwiss' gauge at station PLF reads -1 to -5 cm in 11 % of its
+hours).
 
-Read `>=0` as "by definition non-negative", not as "every value of this provider is". A reading can lie outside the
-definition where the instrument or the water does it: the discharge of a tidal river runs backwards, and a snow gauge
-reads a few centimetres below its zero (MeteoSwiss' gauge at station PLF reads -1 to -5 cm in 11 % of its hours).
-
-What the library does enforce is another thing and is not this column. A source writes a missing value as a number
+What the library does enforce is another thing. A source writes a missing value as a number
 outside every range (`-999`); the provider's reader maps it to null and keeps the text the source wrote in the
 `quality_flags` of the reading (`raw:-999`). Where a source also has values no instrument can produce (4021 degrees
 for a daily maximum), the values core nulls those too, against one table of ranges that is the same for every provider and depends on
@@ -470,25 +471,6 @@ means have. The rows of the same fields that state no mean keep their name (the 
 
 Values and units are unchanged. A request for an old name in these datasets is refused with the new one named, and the
 old names stay valid in the datasets whose source states no mean.
-
-#### WSV: the air temperature, and three series that no station has
-
-PEGELONLINE's `LT` is `LUFTTEMPERATUR` (`LUFTTEMPERATUR ROHDATEN` at most stations), in °C, and the service states no
-height for it, so the 2 m of the name was an assumption (0.166.0, GH-3242). Three declared parameters are gone because
-`stations.json?timeseries=<shortname>` answers 0 stations for each of their shortnames (786 stations on the list of
-2026-10-21; 61 of them have an `LT` series), so no request could return a value.
-
-| network | resolution/dataset | field | old name | new name | what the number is |
-| --- | --- | --- | --- | --- | --- |
-| wsv/pegel | every resolution/data | `LT` | `temperature_air_2m` | `temperature_air` | `LUFTTEMPERATUR`, in °C, with no height stated (the 0.139.0 name `temperature_air_mean_2m` is answered with the new one too) |
-| wsv/pegel | every resolution/data | `CL` | `chloride_concentration` | not served | on no station's list |
-| wsv/pegel | every resolution/data | `NIEDERSCHLAG` | `precipitation_amount` | not served | on no station's list |
-| wsv/pegel | every resolution/data | `NIEDERSCHLAGSINTENSITÄT` | `precipitation_intensity` | not served | on no station's list |
-
-`chloride_concentration` was declared by no other dataset and is gone from the glossary, and with it the misspelling
-`chlorid_concentration` that was renamed to it (an unknown parameter now). `precipitation_amount` and
-`precipitation_intensity` stay names of the datasets of the other providers that declare them. Values and units of the
-air temperature are unchanged, and the request for the old name is refused with the new one named.
 
 #### DWD SWSMOS and DWD derived: names that did not say what the source's number is
 

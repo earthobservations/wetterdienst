@@ -25,7 +25,6 @@
     "tasksTitle": "Cosa vuoi fare?",
     "forecastTitle": "Previsioni meteo",
     "forecastDesc": "Consulta una previsione di più giorni per la tua zona.",
-    "stripesTitle": "Strisce del riscaldamento",
     "stripesDesc": "Il riscaldamento della tua regione mostrato come strisce colorate.",
     "explorerTitle": "Esplora i dati",
     "explorerDesc": "Trova le stazioni sulla mappa e ottieni le misurazioni.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Fornitori",
+    "toolsTitle": "Cosa puoi fare qui",
     "subtitle": "Chi pubblica i dati, con quale licenza e che cosa offre ogni fornitore",
     "searchPlaceholder": "Cerca nome, paese o codice…",
     "allKinds": "Tutti i tipi di dati",
@@ -1663,12 +1663,6 @@
     "positions-unavailable": {
       "text": "La fonte non dice dove si trovano le stazioni di questi dati, quindi non se ne può trovare nessuna vicino a un luogo.",
       "explorer": "Imposta «{mode}» su «{modeStation}» e scegli tu le stazioni."
-    },
-    "position-unplaced": {
-      "text": "La fonte indica una posizione sbagliata per una stazione, quindi una ricerca vicino a un luogo non la trova. Scegliendola per nome ottieni comunque i suoi dati."
-    },
-    "step-without-resolution": {
-      "text": "Alcune stazioni non sono in elenco perché l'intervallo con cui trasmettono non corrisponde a nessuna delle risoluzioni offerte qui."
     },
     "parameter-without-rows": {
       "text": "Non sono stati trovati valori per questo periodo nelle stazioni lette. Prova un periodo più lungo o diverso. Per i valori mensili e annuali, il periodo deve includere il primo giorno del mese o dell'anno.",

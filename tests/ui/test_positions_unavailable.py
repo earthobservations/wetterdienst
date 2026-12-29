@@ -149,7 +149,7 @@ def test_rest_tells_an_estimate_by_a_point_that_the_stations_have_no_position(pa
 
 
 @pytest.mark.parametrize(
-    ("provider", "network"), [("dwd", "observation"), ("dwd", "mosmix"), ("dwd", "poi"), ("eaufrance", "hubeau")]
+    ("provider", "network"), [("dwd", "observation"), ("dwd", "mosmix"), ("dwd", "poi"), ("geosphere", "observation")]
 )
 def test_a_network_whose_stations_have_a_position_never_has_the_flag_down(provider: str, network: str) -> None:
     """The flag is down for a network that declares it and for none other."""
@@ -289,7 +289,7 @@ def test_the_datasets_without_positions_are_declared_by_derived_alone() -> None:
     assert DwdDerivedRequest._stations_have_positions is True  # noqa: SLF001
     assert DwdDerivedRequest._datasets_without_positions == {"monthly/climate_correction_factor"}  # noqa: SLF001
     assert DwdDerivedRequest._datasets_without_names == {"monthly/climate_correction_factor"}  # noqa: SLF001
-    for provider, network in [("dwd", "observation"), ("dwd", "mosmix"), ("dwd", "poi"), ("eaufrance", "hubeau")]:
+    for provider, network in [("dwd", "observation"), ("dwd", "mosmix"), ("dwd", "poi"), ("geosphere", "observation")]:
         assert Wetterdienst.resolve(provider, network)._datasets_without_positions == frozenset()  # noqa: SLF001
 
 

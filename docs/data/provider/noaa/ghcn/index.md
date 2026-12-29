@@ -69,7 +69,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 - **Station ids** are GHCN's 11 characters, such as `USW00094728`.
 - **Hourly** returns one reading per full hour ([more](#one-reading-an-hour)).
-- **Elevation 0.0** is often written for an unknown height, and is read as unknown ([more](#elevation-0-0-is-no-elevation)).
+- **Elevation 0.0** is often written for an unknown height, and is read as unknown ([more](#elevation-00-is-no-elevation)).
 - **Quality:** `quality_flags` holds NCEI's verdict ([more](#the-sources-own-verdict-source)).
 
 ## Datasets
@@ -343,7 +343,7 @@ of source 382 (deleted, missing, an accumulation).
 
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`, except
 for the milder level (`Suspect`, `R` of source 382 and `f` of a derived humidity), which stays `suspect:source`; the default is `soft`, which keeps the value and writes
-`suspect:source` for both, so interpolation, summaries and `min_coverage` leave it out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+`suspect:source` for both, so interpolation, summaries and `min_coverage` leave it out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 </details>
 

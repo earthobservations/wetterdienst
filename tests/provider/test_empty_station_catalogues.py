@@ -25,10 +25,6 @@ from wetterdienst.provider.dwd import catalogue as dwd_catalogue
 from wetterdienst.provider.dwd.dmo import DwdDmoRequest
 from wetterdienst.provider.dwd.dmo import api as dmo_api
 from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
-from wetterdienst.provider.ea.hydrology import EAHydrologyRequest
-from wetterdienst.provider.ea.hydrology import api as ea_api
-from wetterdienst.provider.eaufrance.hubeau import HubeauRequest
-from wetterdienst.provider.eaufrance.hubeau import api as hubeau_api
 from wetterdienst.provider.eccc.observation import EcccObservationRequest
 from wetterdienst.provider.eccc.observation import api as eccc_api
 from wetterdienst.provider.meteofrance.observation import MeteoFranceObservationRequest
@@ -53,11 +49,6 @@ if TYPE_CHECKING:
 
 def _json(body: Any) -> bytes:  # noqa: ANN401
     return json.dumps(body).encode("utf8")
-
-
-def _ea_hydrology(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    _serve(monkeypatch, ea_api, {"stations.json": _json({"items": []})})
-    return _stations(EAHydrologyRequest, ("15_minutes", "data"))
 
 
 def _eccc(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
@@ -99,35 +90,6 @@ def _smhi(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
 
     monkeypatch.setattr(smhi_api, "download_files", download_files)
     return _stations(SmhiObservationRequest, ("hourly", "data"))
-
-
-def _hubeau(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    _serve(monkeypatch, hubeau_api, {"referentiel/stations": _json({"data": []})})
-    return _stations(HubeauRequest, ("5_minutes", "data"))
-
-
-def _hubeau_nothing_to_measure(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    # a station that has published nothing is listed under no resolution, so the catalogue has a row and the request
-    # keeps none
-    station = {
-        "code_site": "F7000001",
-        "code_station": "F700000102",
-        "libelle_station": "La Seine à Paris - Austerlitz",
-        "longitude_station": 2.365510635,
-        "latitude_station": 48.84468962,
-        "altitude_ref_alti_station": 25.92,
-        "code_systeme_alti_site": 3,
-        "date_ouverture_station": "1990-01-01T00:00:00Z",
-        "date_fermeture_station": None,
-        "libelle_departement": "PARIS",
-    }
-    bodies = {
-        "referentiel/stations": _json({"data": [station]}),
-        "referentiel/sites": _json({"data": [{"code_site": "F7000001", "altitude_site": 26.0}]}),
-        "observations_tr": _json({"data": []}),
-    }
-    _serve(monkeypatch, hubeau_api, bodies)
-    return _stations(HubeauRequest, ("5_minutes", "data"))
 
 
 def _meteofrance_observation(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
@@ -200,11 +162,8 @@ CASES: dict[str, Callable[[pytest.MonkeyPatch], pl.DataFrame]] = {
     "dmi/observation": _dmi,
     "dwd/dmo, a list of the header alone": _dwd_dmo,
     "dwd/mosmix, a list of the header alone": _dwd_mosmix,
-    "ea/hydrology": _ea_hydrology,
     "eccc/observation, a list with no hourly station": _eccc,
     "smhi/observation": _smhi,
-    "eaufrance/hubeau": _hubeau,
-    "eaufrance/hubeau, a station with nothing to measure": _hubeau_nothing_to_measure,
     "meteofrance/observation": _meteofrance_observation,
     "meteofrance/synop": _meteofrance_synop,
     "meteoswiss/observation": _meteoswiss,

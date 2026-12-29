@@ -14,8 +14,6 @@ export const WORDED_CODES = [
   'no-station-read',
   'station-skipped',
   'positions-unavailable',
-  'position-unplaced',
-  'step-without-resolution',
   'parameter-without-rows',
   'parameter-ended',
   'deprecated-parameter',

@@ -1095,6 +1095,19 @@ def test_the_recording_holds_what_a_cell_prints_and_the_value_of_its_last_expres
     assert [item.page for item in outputs] == ["page.md"] * 3
 
 
+def test_the_recording_holds_the_charts_a_cell_writes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An SVG file a cell writes is in the recording, of that cell alone, which is where the page shows it."""
+    monkeypatch.chdir(tmp_path)
+    write = "from pathlib import Path\nPath('chart.svg').write_text('<svg/>')\nNone"
+    outputs, error = _record(tmp_path, f"```{{code-cell}}\n{write}\n```\n\n```{{code-cell}}\nprint(1)\n```\n")
+
+    assert error is None
+    assert [item.images for item in outputs] == [(("chart.svg", "<svg/>"),), ()]
+    cells = outputs_document(outputs)["pages"]["page.md"]
+    assert cells[0]["images"] == [{"name": "chart.svg", "svg": "<svg/>"}]
+    assert "images" not in cells[1]
+
+
 def test_the_recording_counts_every_cell_of_the_page_whatever_its_language(tmp_path: Path) -> None:
     """The place of a cell is the n-th ``{code-cell}`` of the page, which is how the build of the pages finds it."""
     outputs, _ = _record(tmp_path, "```{code-cell} bash\necho hi\n```\n\n```{code-cell}\nprint(1)\n```\n")
@@ -1347,6 +1360,8 @@ class CellOutput:
     code_hash: str
     output: str
     error: str | None = None
+    #: the SVG files the cell wrote into the working directory, as (name, text)
+    images: tuple[tuple[str, str], ...] = ()
 
 
 def cell_hash(code: str) -> str:
@@ -1489,6 +1504,7 @@ def _run_page(
         stdout = io.StringIO()
         shown: str | None = None
         failed: str | None = None
+        before = _charts() if outputs is not None else {}
         try:
             with _time_limit(_CELL_SECONDS if outputs is not None else None):
                 shown, failed = _run_statements(sample, namespace, stdout, failures)
@@ -1505,10 +1521,20 @@ def _run_page(
                 failures.append(f"{sample.where}: {named}")
             if failed:
                 failed = _without_the_machine(failed)[0] or "the error names the machine"
-            outputs.append(CellOutput(page, index, sample.line, cell_hash(sample.code), text, failed or named))
+            images = tuple(
+                (name, Path(name).read_text(encoding="utf8"))
+                for name, changed in sorted(_charts().items())
+                if before.get(name) != changed
+            )
+            outputs.append(CellOutput(page, index, sample.line, cell_hash(sample.code), text, failed or named, images))
             if recorded:
                 recorded()
     assert not failures, "\n".join(failures)
+
+
+def _charts() -> dict[str, tuple[int, int]]:
+    """Give the SVG files of the working directory, each with what changes when it is written."""
+    return {path.name: (path.stat().st_mtime_ns, path.stat().st_size) for path in Path.cwd().glob("*.svg")}
 
 
 def outputs_document(outputs: list[CellOutput]) -> dict[str, Any]:
@@ -1522,6 +1548,7 @@ def outputs_document(outputs: list[CellOutput]) -> dict[str, Any]:
                 "hash": item.code_hash,
                 "output": item.output,
                 "error": item.error,
+                **({"images": [{"name": name, "svg": svg} for name, svg in item.images]} if item.images else {}),
             },
         )
     return {"version": 1, "pages": pages}

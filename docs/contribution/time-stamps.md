@@ -66,8 +66,6 @@ A file named without a path is in the directory of the row's network, `src/wette
 
 A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/imgw/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
-- File pruning widened by 2 months (api.py) and per-file ranges from the hydrological year (api.py). (Rows: hydrology/daily (hydrology).)
-- Request bounds as for the daily hydrology values (inclusive). (Rows: hydrology/monthly (hydrology).)
 - Request bounds: naive start/end taken as UTC (model/request.py), rows kept with is\_between(start, end, closed='both') (model/values.py). (Rows: meteorology/daily (synop); meteorology/daily (climate); meteorology/daily (precipitation).)
 - File pruning by UTC month/year ranges (meteorology/api.py, fileindex.py). (Rows: meteorology/daily (synop); meteorology/daily (climate); meteorology/daily (precipitation).)
 - Files pruned by year ranges (api.py). (Rows: meteorology/monthly (synop); meteorology/monthly (climate, precipitation).)
@@ -98,25 +96,6 @@ A file named without a path is in the directory of the row's network, `src/wette
 A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/rmi/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
 - Output cut inclusively (model/values.py). (Rows: every observation row.)
-
-## wsv
-
-A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/wsv/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
-
-- The request window is applied afterwards, both ends inclusive. (Rows: every pegel row.)
-
-## ea
-
-A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/ea/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
-
-- Request bounds sent as zone-less \`mineq-dateTime\`/\`maxeq-dateTime\` with a 1-day margin each side (api.py), window applied afterwards, both ends inclusive. (Rows: hydrology/15_minutes.)
-- Until GH-2683 the stamps were kept as dated, 09:00 UTC for the mean. (Rows: hydrology/daily.)
-
-## eaufrance
-
-A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/eaufrance/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
-
-- The request window is applied afterwards, both ends inclusive. (Rows: every hubeau row.)
 
 ## geosphere
 

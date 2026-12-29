@@ -13,7 +13,7 @@ import time
 from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, LiteralString, cast
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, LiteralString, NotRequired, cast
 
 import polars as pl
 from pydantic import (
@@ -51,13 +51,12 @@ from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, RENAMED_OPTI
 from wetterdienst.metadata.unit_type import UnitType  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.model.group_statistics import MAX_MISSING, parse_statistics
 from wetterdienst.model.limits import LIMITS_DESCRIPTION_REST, Limit, with_aliases_resolved, with_normal_names
-from wetterdienst.model.metadata import parse_parameters, whole_datasets_kept
+from wetterdienst.model.metadata import parse_parameters, unknown_parameter_hint, whole_datasets_kept
 from wetterdienst.model.plausibility import CHECKS, Mode, default_mode, forecast_note, hard_means
 from wetterdienst.model.request import (
     DEFAULT_NAME_RANK,
     DEFAULT_NAME_RANK_LISTING,
     TimeseriesRequest,
-    answer_cut_to_window,
     require_window,
 )
 from wetterdienst.model.row_selection import (
@@ -84,7 +83,8 @@ from wetterdienst.provider.dwd.kostra.metadata import VERSIONS as KOSTRA_VERSION
 from wetterdienst.util.datetime import format_timestamp, parse_date_window, timestamp_parts
 from wetterdienst.util.geo import LATITUDE_MAX, LATITUDE_MIN, LONGITUDE_MAX, LONGITUDE_MIN
 from wetterdienst.util.logging import get_one_line_logger
-from wetterdienst.util.ui import read_list
+from wetterdienst.util.response_warnings import warn_response
+from wetterdienst.util.ui import read_list, shown_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Hashable
@@ -444,13 +444,13 @@ _ConvertUnitsField = Annotated[
     ),
 ]
 #: what `unit_targets` says of the quantities and their units, written from the registry of the converter so that it
-#: cannot drift (GH-4319); the six quantities that have one unit only (`dimensionless`, `length_day`,
-#: `significant_weather`, `temperature_difference`, `turbidity`, `wind_scale`) have no choice and are left out
+#: cannot drift (GH-4319); the five quantities that have one unit only (`dimensionless`, `length_day`,
+#: `significant_weather`, `temperature_difference`, `wind_scale`) have no choice and are left out
 _UNIT_TARGETS_DESCRIPTION = (
     "Custom unit targets as a mapping of quantity to unit, e.g. "
     "{'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. "
     "A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, "
-    "precipitation), `time` a wave period or an offset. "
+    "precipitation), `time` an offset. "
     "A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. "
     f"The units of each quantity that has a choice: {UnitConverter().unit_choices()}. "
     "An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
@@ -3030,6 +3030,15 @@ def get_auth(api: type[TimeseriesRequest] | StandaloneRequest, provider: str, ne
     return AuthAnswer(provider=provider, network=network, auth=requires_auth, configured=configured, valid=valid)
 
 
+class GlossaryNetwork(TypedDict):
+    """A network that has a parameter."""
+
+    provider: str
+    network: str
+    #: the resolutions whose datasets hold the parameter
+    resolutions: list[str]
+
+
 class GlossaryEntry(TypedDict):
     """One canonical parameter: what it measures and which unit it is returned in.
 
@@ -3054,6 +3063,48 @@ class GlossaryEntry(TypedDict):
             "states it (`instant`).",
         ),
     ]
+    networks: NotRequired[
+        Annotated[
+            list[GlossaryNetwork],
+            Field(description="The networks that have it, on the entry `parameter` names in full."),
+        ]
+    ]
+
+
+def _networks_with(parameter: str) -> list[GlossaryNetwork]:
+    """Give the networks whose metadata has `parameter`, by provider and network, each with its resolutions.
+
+    Read from the metadata of every network: nothing is downloaded. A network that cannot be imported is left out and
+    told as a warning, as `providers` does.
+    """
+    from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+
+    networks: list[GlossaryNetwork] = []
+    for provider, names in sorted(Wetterdienst.registry.items()):
+        for network in sorted(names):
+            if Wetterdienst.is_standalone(provider, network):
+                continue
+            try:
+                metadata = Wetterdienst.resolve(provider, network).metadata
+            except ImportError as e:
+                # the module alone: the text of an `ImportError` names a path of the server (GH-3086)
+                log.info(f"{provider}/{network} cannot be imported: {e}")
+                missing = f": the module '{e.name}' is missing" if isinstance(e, ModuleNotFoundError) and e.name else ""
+                warn_response(
+                    log,
+                    "network-not-importable",
+                    f"{provider}/{network} is left out of the networks of '{parameter}', it cannot be imported on this "
+                    f"server{missing}",
+                )
+                continue
+            resolutions = [
+                resolution.name
+                for resolution in metadata
+                if any(found.name == parameter for dataset in resolution for found in dataset)
+            ]
+            if resolutions:
+                networks.append(GlossaryNetwork(provider=provider, network=network, resolutions=resolutions))
+    return networks
 
 
 def get_glossary(
@@ -3078,6 +3129,11 @@ def get_glossary(
     short-circuit to a single entry: `humidity_relative` is both a parameter and the prefix of
     `humidity_relative_max` and `humidity_relative_min`, and hiding those would be the more
     surprising behaviour. Use `limit` to bound the result instead.
+
+    The entry whose name is the whole of `parameter` also lists its `networks`, the answer to "who has it": read from
+    the metadata of every network, which imports them, so the first such call of a process takes a moment
+    longer. `limit` keeps that entry.
+    A `parameter` that no name holds gives no entry and the warning `unknown-parameter`, with a hint.
 
     The unit reported is the one a values request returns with unit conversion on (the default), so the
     `unit_targets` option is honoured -- reporting the built-in default while `values` hands back Fahrenheit would
@@ -3117,8 +3173,23 @@ def get_glossary(
                 aggregation=canonical.aggregation,
             ),
         )
-        if limit is not None and len(entries) >= limit:
-            break
+    if limit is not None:
+        # a limit below 1, which only a Python caller can give, has always answered one entry
+        limit = max(limit, 1)
+        # the entry named in full stays, in place of the last: a name that only holds the text may stand before it
+        named = [entry for entry in entries[limit:] if entry["name"] in needles]
+        entries = [*entries[: limit - len(named)], *named]
+    for entry in entries:
+        if entry["name"] in needles:
+            entry["networks"] = _networks_with(entry["name"])
+    names = [canonical.name for canonical in PARAMETER_TABLE if not canonical.quality_flag]
+    if needle and not any(n in name for name in names for n in needles):
+        # a long text is matched by its start, which is longer than any name, and shown as messages show a caller's
+        warn_response(
+            log,
+            "unknown-parameter",
+            f"No parameter has '{shown_text(needle)}' in its name.{unknown_parameter_hint(needle[:100], names)}",
+        )
     return entries
 
 
@@ -3410,66 +3481,58 @@ def get_stations(
     settings: Settings,
     options: Options | None = None,
 ) -> StationsResult:
-    """Get stations based on request, by the one selection its model lets it make.
+    """Get stations based on request, by the one selection its model lets it make."""
+    r = _get_stations_request(api=api, request=request, timestamp=timestamp, settings=settings, options=options)
 
-    The answers that call it are cut to the window (`timestamp`) afterwards, a stations listing by
-    `limit_stations_to_window` and the values of the stations by what each holds in it, so a station the provider
-    lists without a position (`position-unplaced`) is told, for the whole list and for a search by place, only if it
-    survives the cut (`answer_cut_to_window`); one named by id or SQL is told whatever the cut does to it. Without
-    a window the cut is no cut.
-    """
-    with answer_cut_to_window():
-        r = _get_stations_request(api=api, request=request, timestamp=timestamp, settings=settings, options=options)
+    if getattr(request, "all", False):
+        return r.all()
 
-        if getattr(request, "all", False):
-            return r.all()
+    if request.stations:
+        return r.filter_by_station_id(request.stations)
 
-        if request.stations:
-            return r.filter_by_station_id(request.stations)
+    if (by_id := _filter_by_station_code(r, request)) is not None:
+        return by_id
 
-        if (by_id := _filter_by_station_code(r, request)) is not None:
-            return by_id
+    if region := getattr(request, "region", None):
+        return r.filter_by_region(region)
 
-        if region := getattr(request, "region", None):
-            return r.filter_by_region(region)
+    name: str | None = getattr(request, "name", None)
+    if name:
+        # the rank asked for, else the default of what is asked: the best few of a listing, the best
+        # match of a fetch, which is the one `filter_by_name` has too (GH-2635)
+        default_rank = DEFAULT_NAME_RANK_LISTING if isinstance(request, StationsRequest) else DEFAULT_NAME_RANK
+        name_rank: int = getattr(request, "rank", None) or default_rank
+        # a request for a window matches the name among the stations that have a record in it, which
+        # `filter_by_name` does of its own accord, so that the best match is not one that closed long
+        # ago while a current station of the same name has the readings, and the best few of a listing
+        # are not ones that closed either (GH-3026)
+        return r.filter_by_name(name, rank=name_rank, threshold=getattr(request, "name_threshold", 0.8))
 
-        name: str | None = getattr(request, "name", None)
-        if name:
-            # the rank asked for, else the default of what is asked: the best few of a listing, the best
-            # match of a fetch, which is the one `filter_by_name` has too (GH-2635)
-            default_rank = DEFAULT_NAME_RANK_LISTING if isinstance(request, StationsRequest) else DEFAULT_NAME_RANK
-            name_rank: int = getattr(request, "rank", None) or default_rank
-            # a request for a window matches the name among the stations that have a record in it, which
-            # `filter_by_name` does of its own accord, so that the best match is not one that closed long
-            # ago while a current station of the same name has the readings, and the best few of a listing
-            # are not ones that closed either (GH-3026)
-            return r.filter_by_name(name, rank=name_rank, threshold=getattr(request, "name_threshold", 0.8))
+    latitude: float | None = getattr(request, "latitude", None)
+    longitude: float | None = getattr(request, "longitude", None)
+    rank: int | None = getattr(request, "rank", None)
+    distance: float | None = getattr(request, "distance", None)
 
-        latitude: float | None = getattr(request, "latitude", None)
-        longitude: float | None = getattr(request, "longitude", None)
-        rank: int | None = getattr(request, "rank", None)
-        distance: float | None = getattr(request, "distance", None)
+    if latitude is not None and longitude is not None and rank is not None:
+        return r.filter_by_rank(latlon=(latitude, longitude), rank=rank)
 
-        if latitude is not None and longitude is not None and rank is not None:
-            return r.filter_by_rank(latlon=(latitude, longitude), rank=rank)
+    if latitude is not None and longitude is not None and distance is not None:
+        return r.filter_by_distance(latlon=(latitude, longitude), distance=distance)
 
-        if latitude is not None and longitude is not None and distance is not None:
-            return r.filter_by_distance(latlon=(latitude, longitude), distance=distance)
+    left: float | None = getattr(request, "left", None)
+    bottom: float | None = getattr(request, "bottom", None)
+    right: float | None = getattr(request, "right", None)
+    top: float | None = getattr(request, "top", None)
+    if left is not None and bottom is not None and right is not None and top is not None:
+        return r.filter_by_bbox(left=left, bottom=bottom, right=right, top=top)
 
-        left: float | None = getattr(request, "left", None)
-        bottom: float | None = getattr(request, "bottom", None)
-        right: float | None = getattr(request, "right", None)
-        top: float | None = getattr(request, "top", None)
-        if left is not None and bottom is not None and right is not None and top is not None:
-            return r.filter_by_bbox(left=left, bottom=bottom, right=right, top=top)
+    sql: str | None = getattr(request, "sql", None)
+    if sql:
+        return r.filter_by_sql(sql)
 
-        sql: str | None = getattr(request, "sql", None)
-        if sql:
-            return r.filter_by_sql(sql)
-
-        # not reached: the request models refuse a request that selects no stations, and say why
-        msg = f"{type(request).__name__} selects no stations"
-        raise AssertionError(msg)
+    # not reached: the request models refuse a request that selects no stations, and say why
+    msg = f"{type(request).__name__} selects no stations"
+    raise AssertionError(msg)
 
 
 def limit_stations_to_window(stations: StationsResult) -> StationsResult:

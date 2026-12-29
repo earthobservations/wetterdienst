@@ -328,7 +328,7 @@ def test_help_and_version_import_no_heavy_package(args: list[str], tmp_path: Pat
         pytest.param("wetterdienst values --value-limits", ["--value-limits"], id="limits"),
         # the limit already on the line is not read: reading it is the import of the model, for a TAB (GH-3809)
         pytest.param("wetterdienst values --value-limits a=1:2 --qu", ["--quiet"], id="limits-given"),
-        pytest.param("wetterdienst values --provider eau", ["eaufrance"], id="provider"),
+        pytest.param("wetterdienst values --provider meteos", ["meteoswiss"], id="provider"),
         pytest.param("wetterdienst values --provider = noaa --network ", ["ghcn"], id="network-of-provider"),
         pytest.param("wetterdienst values --network mosmi", ["mosmix"], id="network"),
     ],

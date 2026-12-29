@@ -25,7 +25,6 @@
     "tasksTitle": "Que souhaites-tu faire ?",
     "forecastTitle": "Prévisions météo",
     "forecastDesc": "Consulte des prévisions sur plusieurs jours pour ta région.",
-    "stripesTitle": "Bandes du réchauffement",
     "stripesDesc": "Le réchauffement de ta région sous forme de bandes colorées.",
     "explorerTitle": "Explorer les données",
     "explorerDesc": "Trouve des stations sur la carte et récupère des mesures.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Fournisseurs",
+    "toolsTitle": "Ce que tu peux faire ici",
     "subtitle": "Qui publie les données, sous quelle licence, et ce que propose chaque fournisseur",
     "searchPlaceholder": "Rechercher un nom, un pays ou un code…",
     "allKinds": "Tous les types de données",
@@ -1663,12 +1663,6 @@
     "positions-unavailable": {
       "text": "La source n'indique pas où se trouvent les stations de ces données, aucune ne peut donc être trouvée près d'un lieu.",
       "explorer": "Mets « {mode} » sur « {modeStation} » et choisis toi-même les stations."
-    },
-    "position-unplaced": {
-      "text": "La source donne une position fausse pour une station, une recherche près d'un lieu ne la trouve donc pas. En la choisissant par son nom, tu obtiens quand même ses données."
-    },
-    "step-without-resolution": {
-      "text": "Certaines stations ne figurent pas dans la liste, car l'intervalle auquel elles transmettent ne correspond à aucune des résolutions proposées ici."
     },
     "parameter-without-rows": {
       "text": "Aucune valeur n'a été trouvée pour cette période aux stations lues. Essaie une période plus longue ou différente. Pour les valeurs mensuelles et annuelles, la période doit inclure le premier jour du mois ou de l'année.",

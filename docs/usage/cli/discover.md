@@ -101,6 +101,12 @@ it has no `unit_source`.
 wetterdienst glossary --parameter=radiation --limit=3 --format=compact
 ```
 
+A whole name also lists the networks that have it. Who measures snow depth?
+
+```bash
+wetterdienst glossary --parameter=snow_depth
+```
+
 <!-- options: glossary -->
 <!-- parameters -->
 
@@ -122,10 +128,10 @@ wetterdienst glossary --parameter=radiation --limit=3 --format=compact
 <details>
 <summary>The quantities of <code>--unit-type</code></summary>
 
-`angle`, `concentration`, `conductivity`, `degree_day`, `degree_hour`, `dimensionless`, `duration`,
-`energy_per_area`, `fraction`, `length_day`, `length_long`, `length_medium`, `length_short`, `length_tiny`,
-`mass_per_volume`, `power_per_area`, `precipitation`, `precipitation_intensity`, `pressure`, `significant_weather`,
-`speed`, `temperature`, `temperature_difference`, `time`, `turbidity`, `volume`, `volume_per_time`, `wind_scale`.
+`angle`, `degree_day`, `degree_hour`, `dimensionless`, `duration`, `energy_per_area`, `fraction`, `length_day`,
+`length_long`, `length_medium`, `length_short`, `length_tiny`, `mass_per_volume`, `power_per_area`, `precipitation`,
+`precipitation_intensity`, `pressure`, `significant_weather`, `speed`, `temperature`, `temperature_difference`, `time`,
+`wind_scale`.
 
 </details>
 

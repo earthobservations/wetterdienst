@@ -10,7 +10,8 @@ import threading
 from contextvars import ContextVar
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import TYPE_CHECKING
+from io import BytesIO
+from typing import TYPE_CHECKING, NamedTuple
 
 import polars as pl
 import polars.selectors as cs
@@ -18,6 +19,7 @@ import polars.selectors as cs
 from wetterdienst.exceptions import DownloadError, NoInternetError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
+from wetterdienst.model.judge import longest_run, plan_for, runs_read_alike
 from wetterdienst.model.metadata import DatasetModel, group_parameters_by_dataset
 from wetterdienst.model.quality_flags import (
     SPEED_BESIDE,
@@ -28,7 +30,7 @@ from wetterdienst.model.quality_flags import (
     with_speed_beside,
 )
 from wetterdienst.model.request import TimeseriesRequest
-from wetterdienst.model.values import UPDATED, TimeseriesValues
+from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read
 from wetterdienst.provider.noaa.ghcn.metadata import (
     DAILY_PARAMETER_MULTIPLICATION_FACTORS,
     NoaaGhcnMetadata,
@@ -46,8 +48,7 @@ from wetterdienst.util.response_warnings import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
-    from io import BytesIO
+    from collections.abc import Collection, Iterable, Iterator
 
     from typing_extensions import Unpack
 
@@ -374,6 +375,188 @@ def _one_report_per_hour(df: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+#: what is read beside a window of the hourly files besides the longest run: the neighbours of a jump (GH-4997)
+_NEIGHBOURS = dt.timedelta(days=2)
+#: the days read before the first and after the last whole year of a cut, so that the runs and jumps of the first days
+#: of the year are told from the rows before them
+_EDGE = dt.timedelta(days=7)
+
+
+class _Cut(NamedTuple):
+    """The rows that are read of an hourly file, and the calendar years that hold them whole."""
+
+    start: dt.datetime | None
+    end: dt.datetime | None
+    #: the first and last year, None where every row is read and there is nothing to ask
+    years: tuple[int, int] | None
+
+
+def _months(start: dt.datetime, end: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
+    """Widen a span to whole calendar months, which `_closes_its_hour` reads the routine minute of."""
+    start, end = start.astimezone(dt.UTC), end.astimezone(dt.UTC)
+    first = dt.datetime(start.year, start.month, 1, tzinfo=dt.UTC)
+    year, month = divmod(end.year * 12 + end.month, 12)
+    if year > dt.MAXYEAR:
+        return first, dt.datetime.max.replace(tzinfo=dt.UTC)
+    return first, dt.datetime(year, month + 1, 1, tzinfo=dt.UTC) - dt.timedelta(seconds=1)
+
+
+def _shift(moment: dt.datetime, by: dt.timedelta) -> dt.datetime:
+    """Move a moment, to the end of the calendar where it would leave it."""
+    try:
+        return moment + by
+    except OverflowError:
+        return (
+            dt.datetime.max.replace(tzinfo=dt.UTC) if by > dt.timedelta(0) else dt.datetime.min.replace(tzinfo=dt.UTC)
+        )
+
+
+def _cuts(dataset: DatasetModel, start: dt.datetime | None, end: dt.datetime | None) -> list[_Cut]:
+    """Give what to read of an hourly file for a window, from the least to every row (GH-4997).
+
+    The rows beside the window as far as the longest run of the dataset reaches, which say whether a run is long enough
+    anywhere near the window: where one is, the reporting step it is judged at is needed, that of the calendar year of
+    its first reading, so the whole years are read; and where they cannot tell it either, every row.
+
+    `step` judges a reading against the last one before it that is no spike, and is given the two days of
+    `_NEIGHBOURS` to find it: where a series alternates by more than its limit for longer than that up to a window,
+    the flags of its first readings can differ from the whole record's.
+    """
+    everything = _Cut(None, None, None)
+    if start is None or end is None:
+        return [everything]
+    margin = longest_run(dataset) + _NEIGHBOURS
+    lower, upper = _months(_shift(start, -margin), _shift(end, margin))
+    # the years that the rows beside hold whole, none for a short window (the first is after the last then)
+    beside = _Cut(lower, upper, (_shift(lower, _EDGE).year + 1, _shift(upper, -_EDGE).year - 1))
+    years = _months(
+        _shift(dt.datetime(lower.year, 1, 1, tzinfo=dt.UTC), -_EDGE),
+        _shift(dt.datetime(upper.year, 12, 31, 23, 59, 59, tzinfo=dt.UTC), _EDGE),
+    )
+    return [beside, _Cut(*years, (lower.year, upper.year)), everything]
+
+
+def _ghcnh_columns(content: BytesIO, parameters: Collection[str]) -> list[str] | None:
+    """Name the columns of a GHCNh file that reading the parameters takes, of those the file has (GH-4997).
+
+    Each element with its codes, the speed beside a direction (a 0 beside a speed of 0 is a calm, GH-2794) and, for the
+    precipitation, the report type that says which report closes its hour (GH-2841).
+
+    None reads every column, for a body that is not regular: one with a quote, or with a line that does not have the
+    header's number of separators. A read of some columns takes a line with too many fields without a word, and loses
+    the rows after a quote that is not closed; a read of all refuses them.
+    """
+    wanted = {"STATION", "DATE"}
+    for parameter in parameters:
+        wanted |= {parameter, *(f"{parameter}_{code}" for code in ("Quality_Code", "Measurement_Code", "Source_Code"))}
+        if speed := GHCNH_WIND_SPEED_OF_DIRECTION.get(parameter):
+            wanted.add(speed)
+    if "precipitation" in parameters:
+        wanted.add("precipitation_Report_Type")
+    header = pl.read_csv(content, separator="|", has_header=True, n_rows=0, infer_schema=False).columns
+    content.seek(0)
+    body = content.getvalue()
+    # one line at a time, which `BytesIO` reads off the bytes it was given: a count of the whole body would let a line
+    # with too many fields make up for one with too few
+    separators = len(header) - 1
+    if b'"' in body or any(line.count(b"|") != separators for line in BytesIO(body)):
+        return None
+    return [column for column in header if column in wanted]
+
+
+def _judged_differently(
+    rows: pl.DataFrame, dataset: DatasetModel, window: tuple[dt.datetime, dt.datetime], years: tuple[int, int]
+) -> list[str]:
+    """Name the parameters whose rows of a window `stuck` may judge otherwise than in the whole file."""
+    start, end = window
+    near = (_shift(start, -_NEIGHBOURS), _shift(end, _NEIGHBOURS))
+    plan = plan_for("noaa/ghcn", dataset)
+    return [
+        name
+        for (name,), readings in rows.group_by("parameter", maintain_order=True)
+        if not runs_read_alike(readings, plan, years=years, near=near)
+    ]
+
+
+def _hourly_readings(df: pl.DataFrame, parameters: list[str]) -> pl.DataFrame:
+    """Make the long rows of a GHCNh file of the parameters, one for each full hour, with their codes as flags."""
+    # `<element>_Quality_Code` is what the source's own quality control made of the value, a code that Table 3 of
+    # the documentation lists per source, and `<element>_Source_Code` is that source (ghcnh-source-list.pdf), which
+    # says which list the code is read in. In the legacy sources 313, 314, 315, 322, 335, 343, 344, 346 `2` is
+    # "Suspect", `3` "Erroneous" and `1` "Passed all quality control checks"; in 220, 221, 222, 223, 347, 348 `2`
+    # and `3` are the same and `1` is "Good"; source 345 has its own (`1` "Issue", `3` "Error"). A letter is a check
+    # of the integration on six elements (`c` climatological outlier, `s` spike, `f` frequent value) or a legacy
+    # flag (`f` and `o` of a derived humidity, `A`, `P`, `U`, `q`). Sources Table 3 does not list occur too (`0` of
+    # source 401). The value stays as the file gives it, suspect or erroneous too (the core's check `source`
+    # judges it then), and the code travels with it
+    # through the unpivot as the field of a struct, written as the source writes it, case included (`q` and `Q`
+    # differ) (GH-2754).
+    # `<element>_Measurement_Code` says how the value was made (Table 2, by element and by source): `N` a normal
+    # and `C` a calm wind, `D` a derived humidity, `0` to `8` the tendency of the 3-hour pressure change, `T` or `2`
+    # a trace of precipitation (`T` is Table 1's wording, Table 2 gives `2` for most sources). Both
+    # follow the quality code as the tokens `measurement:` and `source:`, as in daily
+    # (`QFLAG,measurement:MFLAG,source:SFLAG`), as the file writes them (GH-2925). Elements this reader does not
+    # return write several codes in one cell (`06:4`, `M;N`), none of those returned does (8 stations read on
+    # 2026-10-15). `<element>_Report_Type` (`SAO`, `FM15`, ...) and `<element>_Source_Station_ID` are not returned.
+    # A code of `Null` is no code (sources 245 and 367 write it): left out.
+    # `precipitation` is a METAR's running total, which the reports of an hour repeat with growing amounts; only
+    # the report that closes the hour keeps it (`_closes_its_hour`, GH-2841). Every element is then thinned to one
+    # reading for each full hour (`_one_report_per_hour`, GH-3000)
+    closing = _closes_its_hour(df) if "precipitation" in parameters else False
+
+    def element(parameter: str) -> pl.Expr:
+        # the speed of the report travels with its direction, as the thinning below may take the two of an hour
+        # from different reports
+        speed = GHCNH_WIND_SPEED_OF_DIRECTION.get(parameter)
+        fields = pl.struct(
+            pl.col(parameter).alias("value"),
+            pl.col(f"{parameter}_Quality_Code").replace(GHCNH_NO_CODE, None).alias("quality"),
+            pl.col(f"{parameter}_Measurement_Code").replace(GHCNH_NO_CODE, None).alias("measurement"),
+            pl.col(f"{parameter}_Source_Code").replace(GHCNH_NO_CODE, None).alias("source"),
+            # a file without the speed of a direction fails as one without an element does: a calm is not to be told
+            (pl.col(speed) if speed else pl.lit(None, dtype=pl.String)).alias(SPEED_BESIDE),
+        )
+        return pl.when(closing).then(fields) if parameter == "precipitation" else fields
+
+    df = df.select("station_id", "timestamp", *(element(parameter).alias(parameter) for parameter in parameters))
+    df = df.unpivot(
+        index=["station_id", "timestamp"],
+        on=parameters,
+        variable_name="parameter",
+        value_name="value",
+    )
+    # GHCNh provides a ready-made ISO-8601 timestamp column; parse it directly rather than
+    # reconstructing from the separate year/month/day/hour/minute fields
+    df = df.with_columns(pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC"))
+    # the file holds every report of the station, which `hourly` is not: one reading for each parameter and full
+    # hour, stamped with the hour (GH-3000)
+    df = _one_report_per_hour(df)
+    df = df.with_columns(
+        pl.col("value").struct.field("quality"),
+        pl.col("value").struct.field("measurement"),
+        pl.col("value").struct.field("source"),
+        pl.col("value").struct.field(SPEED_BESIDE),
+        pl.col("value").struct.field("value"),
+        pl.col("parameter").str.to_lowercase(),
+    )
+    # a wind direction is 1 to 360 degrees and 0 for a calm wind ("000" is calm, per the documentation), which
+    # is no bearing beside a speed of 0 (GH-2794, GH-3222), yet the older reports write 999, mostly with the
+    # measurement code C (calm) but also on an hour with a wind speed of 4.1 m/s: no direction was given
+    # (GH-2672). The documentation names -9999 as the missing value of the precipitation value, which is the
+    # column "precipitation" (none seen so far)
+    value, raw = null_sentinels(
+        pl.col("value"),
+        Sentinel(GHCNH_NONE),
+        Sentinel(GHCNH_WIND_DIRECTION_MISSING, where=pl.col("parameter").eq("wind_direction")),
+        calm(pl.col(SPEED_BESIDE), where=pl.col("parameter").eq("wind_direction")),
+        Sentinel(GHCNH_PRECIPITATION_MISSING, where=pl.col("parameter").eq("precipitation")),
+    )
+    return df.with_columns(
+        value.alias("value"),
+        join_quality_flags(pl.col("quality"), measurement=pl.col("measurement"), source=pl.col("source"), raw=raw),
+    ).drop("quality", "measurement", "source", SPEED_BESIDE)
+
+
 def _with_a_row_for_every_day_and_element(df: pl.DataFrame, elements: list[str]) -> pl.DataFrame:
     """Give each day the station reported anything on a row for each element it ever reports, null where it did not.
 
@@ -383,9 +566,12 @@ def _with_a_row_for_every_day_and_element(df: pl.DataFrame, elements: list[str])
     who keeps the nulls is returned, is what it was. For every element of the dataset that the file has (the grouped
     dataset is collected whole); the core leaves out the ones that were not asked for.
     """
-    wanted = df.select("parameter").unique().filter(pl.col("parameter").is_in(elements))
-    days = df.select("station_id", "timestamp").unique()
-    return days.join(wanted, how="cross").join(df, on=["station_id", "timestamp", "parameter"], how="left")
+    # in the order of the file: `metadata.search.series` lists the elements as these rows first name them (GH-5268)
+    wanted = df.select("parameter").unique(maintain_order=True).filter(pl.col("parameter").is_in(elements))
+    days = df.select("station_id", "timestamp").unique(maintain_order=True)
+    return days.join(wanted, how="cross", maintain_order="left_right").join(
+        df, on=["station_id", "timestamp", "parameter"], how="left", maintain_order="left"
+    )
 
 
 def _daily_rows(content: BytesIO) -> pl.DataFrame:
@@ -559,7 +745,19 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
         file.raise_if_exception()
         if isinstance(file.content, Exception):
             return pl.DataFrame()
-        df = pl.read_csv(file.content, separator="|", has_header=True, infer_schema_length=0)
+        # the files hold every element of the station with five columns of codes each, of which only what is read is
+        # parsed: the parameters asked for and those a check reads beside them (GH-4997)
+        read = grouped_read()
+        parameters = [
+            parameter.name_original for parameter in dataset if read is None or parameter.name_original in read
+        ]
+        df = pl.read_csv(
+            file.content,
+            separator="|",
+            has_header=True,
+            infer_schema_length=0,
+            columns=_ghcnh_columns(file.content, parameters),
+        )
         # drop last line if it is a repeated header line
         if df.get_column("STATION").last() == "STATION":
             df = df[:-1, :]
@@ -576,81 +774,34 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
             # format, which no drop cures, a file that keeps being asked for is downloaded twice in its five minutes
             drop_unreadable_download(error, file=file)
             raise
-        parameters = [parameter.name_original for parameter in dataset]
-        # `<element>_Quality_Code` is what the source's own quality control made of the value, a code that Table 3 of
-        # the documentation lists per source, and `<element>_Source_Code` is that source (ghcnh-source-list.pdf), which
-        # says which list the code is read in. In the legacy sources 313, 314, 315, 322, 335, 343, 344, 346 `2` is
-        # "Suspect", `3` "Erroneous" and `1` "Passed all quality control checks"; in 220, 221, 222, 223, 347, 348 `2`
-        # and `3` are the same and `1` is "Good"; source 345 has its own (`1` "Issue", `3` "Error"). A letter is a check
-        # of the integration on six elements (`c` climatological outlier, `s` spike, `f` frequent value) or a legacy
-        # flag (`f` and `o` of a derived humidity, `A`, `P`, `U`, `q`). Sources Table 3 does not list occur too (`0` of
-        # source 401). The value stays as the file gives it, suspect or erroneous too (the core's check `source`
-        # judges it then), and the code travels with it
-        # through the unpivot as the field of a struct, written as the source writes it, case included (`q` and `Q`
-        # differ) (GH-2754).
-        # `<element>_Measurement_Code` says how the value was made (Table 2, by element and by source): `N` a normal
-        # and `C` a calm wind, `D` a derived humidity, `0` to `8` the tendency of the 3-hour pressure change, `T` or `2`
-        # a trace of precipitation (`T` is Table 1's wording, Table 2 gives `2` for most sources). Both
-        # follow the quality code as the tokens `measurement:` and `source:`, as in daily
-        # (`QFLAG,measurement:MFLAG,source:SFLAG`), as the file writes them (GH-2925). Elements this reader does not
-        # return write several codes in one cell (`06:4`, `M;N`), none of those returned does (8 stations read on
-        # 2026-10-15). `<element>_Report_Type` (`SAO`, `FM15`, ...) and `<element>_Source_Station_ID` are not returned.
-        # A code of `Null` is no code (sources 245 and 367 write it): left out.
-        # `precipitation` is a METAR's running total, which the reports of an hour repeat with growing amounts; only
-        # the report that closes the hour keeps it (`_closes_its_hour`, GH-2841). Every element is then thinned to one
-        # reading for each full hour (`_one_report_per_hour`, GH-3000)
-        closing = _closes_its_hour(df)
+        # only the rows the checks read for the window are reshaped, which the core's checks judge as they judge the
+        # whole record; where they would not, more is (GH-4997)
+        stamp = pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC")
 
-        def element(parameter: str) -> pl.Expr:
-            # the speed of the report travels with its direction, as the thinning below may take the two of an hour
-            # from different reports
-            speed = GHCNH_WIND_SPEED_OF_DIRECTION.get(parameter)
-            fields = pl.struct(
-                pl.col(parameter).alias("value"),
-                pl.col(f"{parameter}_Quality_Code").replace(GHCNH_NO_CODE, None).alias("quality"),
-                pl.col(f"{parameter}_Measurement_Code").replace(GHCNH_NO_CODE, None).alias("measurement"),
-                pl.col(f"{parameter}_Source_Code").replace(GHCNH_NO_CODE, None).alias("source"),
-                (pl.col(speed) if speed in df.columns else pl.lit(None, dtype=pl.String)).alias(SPEED_BESIDE),
-            )
-            return pl.when(closing).then(fields) if parameter == "precipitation" else fields
+        def readings(cut: _Cut, names: list[str]) -> pl.DataFrame:
+            kept = df if cut.start is None else df.filter(stamp.is_between(cut.start, cut.end))
+            return _hourly_readings(kept, names)
 
-        df = df.select("station_id", "timestamp", *(element(parameter).alias(parameter) for parameter in parameters))
-        df = df.unpivot(
-            index=["station_id", "timestamp"],
-            on=parameters,
-            variable_name="parameter",
-            value_name="value",
-        )
-        # GHCNh provides a ready-made ISO-8601 timestamp column; parse it directly rather than
-        # reconstructing from the separate year/month/day/hour/minute fields
-        df = df.with_columns(pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC"))
-        # the file holds every report of the station, which `hourly` is not: one reading for each parameter and full
-        # hour, stamped with the hour (GH-3000)
-        df = _one_report_per_hour(df)
-        df = df.with_columns(
-            pl.col("value").struct.field("quality"),
-            pl.col("value").struct.field("measurement"),
-            pl.col("value").struct.field("source"),
-            pl.col("value").struct.field(SPEED_BESIDE),
-            pl.col("value").struct.field("value"),
-            pl.col("parameter").str.to_lowercase(),
-        )
-        # a wind direction is 1 to 360 degrees and 0 for a calm wind ("000" is calm, per the documentation), which
-        # is no bearing beside a speed of 0 (GH-2794, GH-3222), yet the older reports write 999, mostly with the
-        # measurement code C (calm) but also on an hour with a wind speed of 4.1 m/s: no direction was given
-        # (GH-2672). The documentation names -9999 as the missing value of the precipitation value, which is the
-        # column "precipitation" (none seen so far)
-        value, raw = null_sentinels(
-            pl.col("value"),
-            Sentinel(GHCNH_NONE),
-            Sentinel(GHCNH_WIND_DIRECTION_MISSING, where=pl.col("parameter").eq("wind_direction")),
-            calm(pl.col(SPEED_BESIDE), where=pl.col("parameter").eq("wind_direction")),
-            Sentinel(GHCNH_PRECIPITATION_MISSING, where=pl.col("parameter").eq("precipitation")),
-        )
-        df = df.with_columns(
-            value.alias("value"),
-            join_quality_flags(pl.col("quality"), measurement=pl.col("measurement"), source=pl.col("source"), raw=raw),
-        ).drop("quality", "measurement", "source", SPEED_BESIDE)
+        start, end = self._sr.start, self._sr.end
+        first, *wider = _cuts(dataset, start, end)
+        rows = readings(first, parameters)
+        judged = parameters
+        years = first.years
+        for cut in wider:
+            if years is None:
+                break
+            # a request without a window has the one cut of every row, which has no years to ask about
+            window = cast("tuple[dt.datetime, dt.datetime]", (start, end))
+            judged = _judged_differently(rows.filter(pl.col("parameter").is_in(judged)), dataset, window, years)
+            if not judged:
+                break
+            # read again for these alone, the others are settled
+            rows = pl.concat([rows.filter(~pl.col("parameter").is_in(judged)), readings(cut, judged)])
+            years = cut.years
+        # in the order the dataset declares them, which `metadata.search.series` lists them in: the order the hours were
+        # thinned in depends on which rows were read
+        order = {name.lower(): position for position, name in enumerate(parameters)}
+        df = rows.sort(pl.col("parameter").replace_strict(order, return_dtype=pl.Int32), maintain_order=True)
         # when NCEI last wrote the file of the station travels with its rows (`_note_files_with_rows`, GH-2567)
         return self._note_files_with_rows(
             df.with_columns(pl.lit(file.last_modified, dtype=pl.Datetime("us", "UTC")).alias(UPDATED)), dataset

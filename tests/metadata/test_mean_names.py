@@ -64,9 +64,6 @@ _PLAIN_ON_PURPOSE = {
     # ("average of the underlying hourly values"), which `cloud_cover_total_mean` names (GH-3622)
     ("DmiObservationMetadata", "hourly", "data", "mean_cloud_cover"),
 }
-# a provider whose "average" is not evidence yet: PEGELONLINE publishes raw data at the equidistance of each station and
-# the audit of GH-2614 doubts the descriptions, so its rows wait for WSV's confirmation (GH-3151)
-_NOT_EVIDENCE = {"WsvPegelMetadata"}
 # rows named a mean whose description says only "mean sea level pressure", where "mean sea level" is a datum and no
 # statistic: the dataset pages of KNMI say that its daily observations are aggregated to monthly intervals (and the
 # monthly ones to annual intervals), and the daily `PG` is "calculated as a mean of the 24 pressure values of that day",
@@ -110,10 +107,7 @@ def test_a_source_that_states_a_mean_gets_the_mean_name() -> None:
     wrong = [
         f"{metadata} {resolution}/{dataset}/{name} [{original}]: the source states a mean, the name is plain"
         for metadata, resolution, dataset, name, original, states in _rows()
-        if states
-        and _quantity(name) == name
-        and metadata not in _NOT_EVIDENCE
-        and (metadata, resolution, dataset, original) not in _PLAIN_ON_PURPOSE
+        if states and _quantity(name) == name and (metadata, resolution, dataset, original) not in _PLAIN_ON_PURPOSE
     ]
     assert not wrong, "\n".join(wrong)
 

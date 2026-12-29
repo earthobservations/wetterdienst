@@ -268,7 +268,7 @@ DMI says of `temp_grass`, `temp_soil_30`, `leaf_moisture` and `vapour_pressure_d
 by DMI's climatologists. As a result, data can be erronous", and their records carry `qcStatus` `none`. DMI customer
 service said the same of `temp_grass`, `leaf_moisture` and `vapour_pressure_deficit_mean` on 2026-11-12. The library
 marks no value for that, as `qcStatus` is no verdict (see
-[the check `source`](../../../plausibility.md#the-sources-own-verdict-source)). The library holds the five new
+[the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source)). The library holds the five new
 parameters to the table of ranges like any other quantity (snow cover 0 to 100 %, leaf wetness the span and 5 % more,
 the deficit -10 to 200 hPa, the temperatures those of their families), so what lies outside is null with
 `rejected:range` and the number kept as `raw:`; values that cannot be real and lie inside are among what it returns.
@@ -353,7 +353,7 @@ progress at the Faroe and Greenland stations 06014, 06009, 04390, 04208 and 0420
 
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the
 default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
-out. See [the check `source`](../../../plausibility.md#the-sources-own-verdict-source).
+out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
 #### The count behind a value (`n`)
 
@@ -408,7 +408,7 @@ and the maintainer decided it for DMI on 2026-11-15 (GH-4087):
   once the day has ended.
 - A **monthly** or **annual** value of a period that has not ended is **returned**, marked `completeness:Incomplete` in
   `quality_flags` after the count and before `raw` (`none,validity:true,n:319,completeness:Incomplete`), with the same
-  warning. The mark is the one `metno/frost` writes and the Environment Agency's readings use. DMI writes only
+  warning. The mark is the one `metno/frost` writes. DMI writes only
   `Incomplete`, never `Complete`, so a period that has ended has no token, which is no claim that it is final. To keep
   the ended periods only, drop the rows whose `quality_flags` contain `completeness:Incomplete`, or end the window
   before the current month or year.

@@ -65,7 +65,7 @@ dataset is looked for in the resolutions you ask for. The forms of a name in `pa
 ## Time window
 
 `start` and `end` are an ISO 8601 string, a `date` or a `datetime`. Listing stations needs neither. Some datasets
-need both to read values (`date_required`, for example those of MET Norway Frost or the WSV gauges): without them
+need both to read values (`date_required`, for example those of MET Norway Frost): without them
 `stations.values()` raises `DateRequiredError`, a `ValueError`.
 
 | You write | It means |

@@ -60,7 +60,7 @@ for (const [scheme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(1
     useColorMode(scheme)
 
     test('has code whose every token has 4.5:1 on its block', async ({ page }) => {
-      for (const path of ['/docs/usage/quickstart', '/docs/usage/restapi', '/docs/web-app/embedding']) {
+      for (const path of ['/docs/usage/quickstart', '/docs/usage/restapi', '/docs/usage/restapi/javascript', '/docs/web-app/embedding']) {
         await page.goto(path)
         await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`))
         const worst = await worstToken(page)
@@ -183,7 +183,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: false })
 
   test('never scrolls the page sideways', async ({ page }) => {
-    for (const path of ['/docs', '/docs/usage/quickstart', '/docs/usage/restapi', '/docs/data/provider/dwd/observation', '/docs/data/parameters', '/docs/changelog', '/docs/web-app', '/docs/web-app/explorer', '/docs/web-app/embedding', '/docs/data/provider/wsv', '/docs/usage/warnings', '/docs/usage/python-api']) {
+    for (const path of ['/docs', '/docs/usage/quickstart', '/docs/usage/restapi', '/docs/data/provider/dwd/observation', '/docs/data/parameters', '/docs/changelog', '/docs/web-app', '/docs/web-app/explorer', '/docs/web-app/embedding', '/docs/data/provider/imgw', '/docs/data/overview', '/docs/usage/warnings', '/docs/usage/python-api']) {
       await page.goto(path)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0)
     }

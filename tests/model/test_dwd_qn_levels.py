@@ -204,7 +204,7 @@ def test_the_legend_of_the_other_dwd_networks_with_a_level_is_dwds_wording() -> 
         assert [[code.code, code.meaning] for code in plain.codes or []] == TRANSCRIPT[plain.documentation]
 
 
-@pytest.mark.parametrize("network", ["dwd/mosmix", "dwd/dmo", "fmi/observation", "knmi/observation", "wsv/pegel"])
+@pytest.mark.parametrize("network", ["dwd/mosmix", "dwd/dmo", "fmi/observation", "knmi/observation"])
 def test_a_network_without_a_flag_in_the_library_says_so(network: str) -> None:
     """Where the library carries no flag of the source the answer says so, as a fact about the library."""
     assert source_flag_note(*network.split("/")) == NO_SOURCE_FLAG
@@ -228,12 +228,11 @@ def test_the_note_is_said_exactly_where_the_legend_has_no_flag_of_the_source() -
 @pytest.mark.parametrize(
     ("network", "codes"),
     [
-        ("eaufrance/hubeau", {"0", "4", "8", "12", "16", "20", "30"}),
         ("metno/frost", {"0", "1", "2", "4", "5", "6", "7"}),
     ],
 )
 def test_a_provider_that_states_its_codes_lists_them_with_the_source(network: str, codes: set[str]) -> None:
-    """Hub'Eau and Frost document a closed set of codes; the legend gives them and where they are written."""
+    """Frost documents a closed set of codes; the legend gives them and where they are written."""
     plain = next(kind for kind in quality_legend(*network.split("/")) if kind.kind is None)
     assert {code.code for code in plain.codes or []} == codes
     assert plain.documentation is not None

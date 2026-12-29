@@ -25,7 +25,6 @@
     "tasksTitle": "What would you like to do?",
     "forecastTitle": "Weather forecast",
     "forecastDesc": "See a multi-day forecast for your location.",
-    "stripesTitle": "Warming stripes",
     "stripesDesc": "Your region's warming shown as colourful stripes.",
     "explorerTitle": "Explore data",
     "explorerDesc": "Find stations on the map and fetch measurements.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Providers",
+    "toolsTitle": "What you can do here",
     "subtitle": "Who publishes the data, under which licence, and what each provider offers",
     "searchPlaceholder": "Search name, country or code…",
     "allKinds": "All kinds of data",
@@ -1663,12 +1663,6 @@
     "positions-unavailable": {
       "text": "The source does not say where the stations of this data are, so none can be found near a place.",
       "explorer": "Set “{mode}” to “{modeStation}” and pick the stations yourself."
-    },
-    "position-unplaced": {
-      "text": "The source gives a wrong position for a station, so a search near a place cannot find it. Choosing it by name still gives its data."
-    },
-    "step-without-resolution": {
-      "text": "Some stations are not listed, because the interval at which they report is none of the resolutions offered here."
     },
     "parameter-without-rows": {
       "text": "No values were found for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year.",

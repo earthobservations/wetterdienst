@@ -76,14 +76,6 @@ Here's a quick overview of the data sources currently supported by `wetterdienst
         - quality-controlled climate data from stations in Denmark, Greenland and the Faroe Islands
         - hourly, daily, monthly and annual resolution
         - ~1060 stations; open data, no authentication required
-- EA (Environment Agency)
-    - Hydrology
-        - data of the river network of England
-        - parameters flow, river water level (stage) and groundwater level
-- Eaufrance
-    - Hubeau
-        - data of river network of France (continental)
-        - parameters flow and stage of rivers of last 30 days
 - ECCC (Environnement et Changement Climatique Canada / Environment and Climate Change Canada / Canada)
     - Historical Weather Observations
         - Historical (last ~180 years)
@@ -104,9 +96,6 @@ Here's a quick overview of the data sources currently supported by `wetterdienst
 - IMGW (Institute of Meteorology and Water Management)
     - Meteorology
         - meteorological data of polish weather stations
-        - daily and monthly summaries
-    - Hydrology
-        - hydrological data of polish river stations
         - daily and monthly summaries
 - IPMA (Instituto Português do Mar e da Atmosfera / Portuguese Institute for Sea and Atmosphere / Portugal)
     - Observation
@@ -172,8 +161,21 @@ Here's a quick overview of the data sources currently supported by `wetterdienst
         - observations from the Swedish station network
         - 1-minute, hourly, daily and monthly resolution
         - open data, no authentication required
-- WSV (Wasserstraßen- und Schifffahrtsverwaltung des Bundes / Federal Waterways and Shipping Administration)
-    - Pegelonline
-        - data of river network of Germany
-        - coverage of last 30 days
-        - parameters like stage, runoff and more related to rivers
+
+## River data
+
+wetterdienst reads weather and climate data. It has no river gauges: the networks that had them (`wsv/pegel`,
+`ea/hydrology`, `eaufrance/hubeau` and `imgw/hydrology`) were removed in 0.212.0. For river data use
+[RivRetrieve](https://github.com/RivRetrieve/RivRetrieve), an open-source Python package (MIT, Python 3.13 or later)
+that reads discharge, stage and water temperature from the agencies of many countries. It has no command line, REST API
+or web app.
+
+| Removed here | At RivRetrieve | Not there |
+| --- | --- | --- |
+| `wsv/pegel` (Germany, federal waterways) | `de_pegelonline` | groundwater, waves, conductivity, oxygen, turbidity, and the wind and air temperature at the gauges |
+| `ea/hydrology` (England) | `uk_ea` | groundwater |
+| `eaufrance/hubeau` (France) | `fr_hubeau` | |
+| `imgw/hydrology` (Poland) | `pl_imgw` | |
+
+A water temperature that a weather service measures is still here (`dwd/poi`, `knmi/observation`,
+`hungaromet/observation`), and so is the weather data of `imgw/meteorology`.

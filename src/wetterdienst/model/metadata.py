@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Any, Literal, NotRequired, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, NamedTuple, NotRequired, TypeVar, cast
 
 from pydantic import (
     BaseModel,
@@ -441,7 +441,7 @@ def _carries_the_statistic(model: _NamedModel, statistic: str) -> bool:
     `precipitation_amount` has no such word, and is a sum by its aggregation (and by its Frost code
     `sum(precipitation_amount P1D)`); `temperature_air_2m` is a reading, no statistic, so no name that states one is
     answered with it. A stated mean is also carried by a parameter that declares no aggregation and has no statistic
-    word (`wind_speed`, `discharge`): a source that does not say what its value is may well give the mean, and main's
+    word (`wind_speed`): a source that does not say what its value is may well give the mean, and main's
     hint stays for it. A stated minimum, maximum or sum is not carried by one.
     """
     words = {word for name in _names(model) for word in _statistic_words(name)}
@@ -638,7 +638,7 @@ def _said_of_other_resolutions(
 def _one_dataset_prefix(kind: str, dataset: DatasetModel | None) -> str:
     """Write `resolution/dataset/` of a parameter's dataset where its resolution has no other dataset, else nothing.
 
-    At such a resolution (Geosphere's and the EA's `daily/data`, SMHI's) the dataset of a request is no choice, so
+    At such a resolution (Geosphere's `daily/data`, SMHI's) the dataset of a request is no choice, so
     what a caller gets wrong is the parameter, and what it needs to write is the whole string: a model that is told
     `precipitation_amount` writes `precipitation_amount`, a name that is no request, and goes to `coverage` (GH-4575).
     A resolution of several datasets keeps the bare name: the caller has to choose the dataset.
@@ -980,6 +980,25 @@ def unknown_name_message(
     suggestion, names = _hint_and_names(kind, item, models, budget=budget, elsewhere=elsewhere)
     noun = "Resolution" if kind == "resolutions" else "Dataset"
     return f"{noun} '{item}' not found in {where}.{suggestion}{names}"
+
+
+class _CanonicalName(NamedTuple):
+    """A canonical parameter's name as the matcher reads a model: a name that no network's metadata qualifies."""
+
+    name: str
+    name_original: str
+
+
+def unknown_parameter_hint(item: str, names: Iterable[str]) -> str:
+    """Write what follows the refusal of a parameter's name that none of the canonical `names` has.
+
+    The hint and the closest names, as the message of a parameter a request does not find has them.
+    """
+    # the matcher reads the two names of a parameter alone, so these stand for parameters of no network
+    models = cast("list[ParameterModel]", [_CanonicalName(name, name) for name in names])
+    suggestion, listed = _hint_and_names("parameters", item, models)
+    # `coverage` lists a network's names, and this refusal is of no network
+    return f"{suggestion}{listed}".replace("; `coverage` lists them all", "")
 
 
 def is_quality_flag(parameter: ParameterModel) -> bool:

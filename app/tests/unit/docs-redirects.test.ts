@@ -23,6 +23,26 @@ describe('the old addresses of the documentation', () => {
     expect(docsRedirect(path)).toBe(to)
   })
 
+  // the river networks were removed (GH-5282): every address of their pages leads to the passage that says where river data is now
+  it.each([
+    'data/provider/wsv',
+    'data/provider/wsv/index.html',
+    'data/provider/wsv/pegel/1_minute',
+    'data/provider/ea/hydrology/daily.html',
+    'data/provider/eaufrance/hubeau',
+    'data/provider/imgw/hydrology/monthly',
+    'data/time_reference/wsv',
+    'data/time_reference/ea.html',
+    'data/time_reference/eaufrance',
+  ])('sends the removed page %s to the passage on river data', (path) => {
+    expect(docsRedirect(`/docs/${path}`)).toBe('/docs/data/overview#river-data')
+    expect(docsRedirect(`/docs/${path.replace(/\.html$/, '')}.md`)).toBe('/docs/data/overview.md')
+  })
+
+  it.each(['data/provider/eccc', 'data/provider/imgw', 'data/provider/imgw/meteorology/daily', 'data/time_reference/eccc'])('leaves %s alone', (path) => {
+    expect(docsRedirect(`/docs/${path}`)).toBeNull()
+  })
+
   // the one page of the web app was divided among the pages of the Web app section (GH-4672): its address, as Read the Docs sent it and as the
   // app had it, is the overview, which leads an old anchor on to the page that has the heading now (`docs-moved.test.ts`)
   it.each([

@@ -21,25 +21,25 @@ More in [Time zones and reference times](../../../time_reference/nrcs.md).
 ```{provider-dataset} nrcs/snotel/daily/snowpack
 ```
 
-At the source: [source](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data)
+At the source: `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data`
 
 ### precipitation
 
 ```{provider-dataset} nrcs/snotel/daily/precipitation
 ```
 
-At the source: [source](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data)
+At the source: `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data`
 
 ### temperature_air
 
 ```{provider-dataset} nrcs/snotel/daily/temperature_air
 ```
 
-At the source: [source](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data)
+At the source: `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data`
 
 ### temperature_soil
 
 ```{provider-dataset} nrcs/snotel/daily/temperature_soil
 ```
 
-At the source: [source](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data)
+At the source: `https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data`

@@ -85,7 +85,7 @@ At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/o
 <details>
 <summary>Codes of precipitation</summary>
 
-Codes (precipitation_indicator):
+Codes (precipitation_index):
 
 | code | meaning          |
 |------|------------------|

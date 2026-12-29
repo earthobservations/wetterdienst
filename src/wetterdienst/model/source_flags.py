@@ -3,8 +3,8 @@
 """The codes of a source's own quality flag that mark a value as erroneous or doubtful: the check ``source`` (GH-3677).
 
 Many sources return a value and say in a quality flag of their own that it is wrong or in doubt: GHCN-Daily's ``QFLAG``
-names the check a value failed, Frost's ``qualityCode`` is 7 for a value it calls erroneous, the Environment Agency
-writes ``Suspect``. A reader hands that flag over in ``quality_flags`` as the source wrote it
+names the check a value failed, Frost's ``qualityCode`` is 7 for a value it calls erroneous, CHMI writes
+``Suspect``. A reader hands that flag over in ``quality_flags`` as the source wrote it
 (``model/quality_flags.py``) and returns the value, and the core reads it here: a reading whose flag holds one of the
 codes below is judged by the check ``source``, which in the mode ``soft`` (the default) keeps the value and writes
 ``suspect:source``, and in the mode ``hard`` nulls it and writes ``rejected:source,raw:<text>`` (``model/judge.py``),
@@ -21,8 +21,8 @@ checks; CHMI's ``Suspect`` and ``Poor``; MADIS's ``Questioned`` and ``Rejected/e
 a derived humidity, where a derived wet bulb temperature has the ``f`` only) has both in the map, each code with its
 ``level``. In the mode ``soft`` both write ``suspect:source``. In the mode ``hard`` only
 the ``erroneous`` level (the code the source words as erroneous, failed or poor) nulls the value; the ``suspect`` level
-stays ``suspect:source``, and is never nulled. A source with one level only (GHCN-Daily's ``QFLAG``, Frost's 7, the
-Environment Agency's ``Suspect``, Météo-France's 2, DMI's ``validity:false``, Hub'Eau's 12, DWD road's 1, MIDAS's
+stays ``suspect:source``, and is never nulled. A source with one level only (GHCN-Daily's ``QFLAG``, Frost's 7,
+Météo-France's 2, DMI's ``validity:false``, DWD road's 1, MIDAS's
 status 1) has it as ``erroneous``.
 
 A code is read from the token of ``quality_flags`` that carries it: the plain first token (the source's ordinary quality
@@ -251,10 +251,8 @@ _GHCND = "https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt"
 _GHCNH = "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf"
 _FROST = "https://frost.met.no/dataclarifications.html#quality-code"
 _CHMI = "https://opendata.chmi.cz/meteorology/climate/historical_csv/metadata/meta4.csv"
-_EA = "https://environment.data.gov.uk/hydrology/doc/reference#readings-section"
 _DMI = "https://www.dmi.dk/friedata/dokumentation/apis/climate-data-api-1"
 _MADIS = "https://madis.ncep.noaa.gov/madis_sfc_qc_notes.shtml"
-_HUBEAU = "https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs"
 _WMO_0_33_005 = "https://github.com/wmo-im/BUFR4/blob/master/BUFRCREX_CodeFlag_en_33.csv"
 _MIDAS = "https://dap.ceda.ac.uk/badc/ukmo-midas/metadata/doc/QC_J_flags.html"
 #: the sources of GHCNh whose relative humidity and wet bulb temperature are derived from other measurements
@@ -274,8 +272,8 @@ _MF_CODE = (
 )
 
 #: by network, the flags whose codes the check ``source`` reads. Every code is the provider's own, cited with the
-#: wording of its documentation; the pages of the providers and ``docs/data/plausibility.md`` give them again, and
-#: ``tests/model/test_source_flags.py`` holds the three to one another.
+#: wording of its documentation; the pages of the providers and ``docs/data/plausibility/judging.md`` give them again,
+#: and ``tests/model/test_source_flags.py`` holds the three to one another.
 SOURCE_FLAGS: dict[str, tuple[SourceFlags, ...]] = {
     # GHCN-Daily: the quality flag of a value (`QFLAG`) is blank for a value that failed no check, and any letter says
     # the value failed one; the daily CSV returns the value with the flag
@@ -432,15 +430,6 @@ SOURCE_FLAGS: dict[str, tuple[SourceFlags, ...]] = {
             "5,Unknown/Kvalita neznámá",
         ),
     ),
-    # Environment Agency: the `quality` of a reading
-    "ea/hydrology": (
-        SourceFlags(
-            datasets=("15_minutes/data", "daily/data"),
-            codes=(SourceCode("Suspect", "Suspect"),),
-            url=_EA,
-            quote="quality: The quality of this reading: Good, Estimated, Suspect, Unchecked, Missing",
-        ),
-    ),
     # Météo-France: the validation code of a parameter, `Q<parameter>`, of the four descriptions of the base
     # climatological data; the synop network has none
     "meteofrance/observation": (
@@ -520,17 +509,6 @@ SOURCE_FLAGS: dict[str, tuple[SourceFlags, ...]] = {
             "where level 1 = validity, level 2 = internal consistency, temporal consistency, statistical spatial "
             "consistency checks, level 3 = spatial consistency check; G - Subjective good; B - Subjective bad; "
             "T - Virtual temperature could not be calculated, air temperature passing all QC checks has been returned",
-        ),
-    ),
-    # Hub'Eau: `code_qualification_obs`, the Sandre nomenclature 515 of the qualification of an observation
-    "eaufrance/hubeau": (
-        SourceFlags(
-            datasets=("5_minutes/data", "6_minutes/data", "10_minutes/data", "15_minutes/data", "hourly/data"),
-            codes=(SourceCode("12", "Douteuse"),),
-            url=_HUBEAU,
-            quote="code_qualification_obs: Qualification de la donnée d'observation hydrométrique. 7 valeurs "
-            "possibles : 0, 4, 8, 12, 16, 20, 30 (Neutre, Faible, Forte, Douteuse, Non qualifiée, Bonne, Estimée). "
-            "Sandre, nomenclature 515, 12 Douteuse: Valeur douteuse",
         ),
     ),
     # DWD road: the flag of the station (`qualityInformationAwsData`, BUFR 0 33 005) says, for each quantity, whether

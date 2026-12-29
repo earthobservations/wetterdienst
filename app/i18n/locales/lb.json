@@ -25,7 +25,6 @@
     "tasksTitle": "Wat wëlls du maachen?",
     "forecastTitle": "Wiederprognos",
     "forecastDesc": "Kuck eng Méideegprognos fir deng Géigend.",
-    "stripesTitle": "Erwiermungssträifen",
     "stripesDesc": "D'Erwiermung vun denger Regioun als faarweg Sträifen duergestallt.",
     "explorerTitle": "Daten entdecken",
     "explorerDesc": "Fann Statiounen op der Kaart a ruff Miessungen of.",
@@ -744,6 +743,7 @@
   },
   "providers": {
     "title": "Ubidder",
+    "toolsTitle": "Wat s du hei maache kanns",
     "subtitle": "Wien d'Date publizéiert, ënner wéi enger Lizenz a wat all Ubidder ubitt",
     "searchPlaceholder": "Numm, Land oder Code sichen…",
     "allKinds": "All Zorte vun Daten",
@@ -1663,12 +1663,6 @@
     "positions-unavailable": {
       "text": "D'Quell seet net, wou d'Statioune vun dësen Daten leien, dofir kann keng an der Géigend vun enger Plaz fonnt ginn.",
       "explorer": "Stell „{mode}“ op „{modeStation}“ a wiel d'Statioune selwer aus."
-    },
-    "position-unplaced": {
-      "text": "D'Quell gëtt fir eng Statioun eng falsch Positioun un, dofir fënnt eng Sich an der Géigend vun enger Plaz se net. Iwwer hiren Numm kriss du hir Daten awer."
-    },
-    "step-without-resolution": {
-      "text": "E puer Statioune stinn net an der Lëscht, well den Intervall, an deem si mellen, zu kenger vun den hei ugebuedenen Opléisunge passt."
     },
     "parameter-without-rows": {
       "text": "Fir dës Period goufe bei de geliesene Statioune keng Wäerter fonnt. Probéier eng méi laang oder aner Period. Bei Mount- a Joreswäerter muss d'Period den éischten Dag vum Mount oder Joer enthalen.",

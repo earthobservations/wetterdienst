@@ -329,7 +329,7 @@ def _malformed_parameter_tables(path: Path) -> list[str]:
     or shifted -- and a table whose header has no ``description`` column at all. Dropping any of them
     silently made the presence test report the opposite of what happened: a row plainly on the page
     came out as "declares X, which it does not document", or a whole table as "parses to no parameter
-    row at all". Forgetting a trailing ``constraints`` cell, leaving an unescaped ``|`` in a
+    row at all". Forgetting a trailing cell, leaving an unescaped ``|`` in a
     description, or omitting the column are all likelier slips than omitting a row, so the report has
     to name the real one. Every table in the tree has a ``description`` column and every row matches
     its header today.
@@ -645,71 +645,6 @@ def test_docs_parameter_units_name_the_quantity_the_model_declares() -> None:
     assert not wrong, "\n".join(_capped(wrong, 20, "the report"))
 
 
-# The one grammar of the `constraints` column: `-` for unconstrained, bounds as `>=lo` and `<=hi` joined by a
-# comma, and a set of admissible codes as `∈ {a, b, c}`. The model declares no range for a parameter, so the
-# cells are prose, and what a test can hold them to is that one bound is not written two ways (`0-100` beside
-# `>=0,<=100`), that an empty cell is no stand-in for `-`, and that a set is not escaped markup (GH-2006).
-_CONSTRAINT = re.compile(r"^(?:-|>=-?\d+(?:\.\d+)?(?:,<=-?\d+(?:\.\d+)?)?|<=-?\d+(?:\.\d+)?|∈ \{-?\d+(?:, -?\d+)*\})$")
-
-
-def test_docs_constraints_are_spelled_one_way() -> None:
-    """Test that every `constraints` cell is `-`, bounds like `>=0,<=100`, or a set like `∈ {0, 1}`."""
-    wrong = []
-    for provider, network, resolution, path in _documented_resolutions():
-        for (dataset, name, _original), shown in _documented_column(path, "constraints").items():
-            wrong.extend(
-                f"{provider}/{network}/{resolution.name}/{dataset} {name}: {cell!r}"
-                for cell in shown
-                if not _CONSTRAINT.match(cell)
-            )
-    assert not wrong, "\n".join(_capped(sorted(set(wrong)), 20, "the report"))
-
-
-def test_docs_change_parameters_are_not_constrained_to_be_positive() -> None:
-    """Test that a documented `*_delta_*` parameter is not constrained to `>=0`.
-
-    A change is negative when the quantity falls: the 3-hour pressure change of GHCNh reads -6.8 to 7.4 hPa at
-    Anchorage in 2023 (GH-2874), yet its row said `>=0`, which holds for an air pressure.
-    """
-    wrong = []
-    for provider, network, resolution, path in _documented_resolutions():
-        constraints = _documented_column(path, "constraints")
-        for dataset in resolution:
-            for parameter in dataset.parameters:
-                if "_delta_" not in parameter.name:
-                    continue
-                key = (dataset.name, parameter.name, parameter.name_original)
-                wrong.extend(
-                    f"{provider}/{network}/{resolution.name}/{dataset.name} {parameter.name}: docs {shown!r}"
-                    for shown in constraints.get(key, [])
-                    if ">=0" in shown
-                )
-    assert not wrong, "\n".join(_capped(wrong, 20, "the report"))
-
-
-def test_docs_stage_parameters_are_not_constrained_to_be_positive() -> None:
-    """Test that a documented `stage*` parameter is not constrained to `>=0`.
-
-    A stage is read against the datum of its gauge, so it is negative when the water stands below it: on
-    2026-10-22 nine of the 737 `wsv/pegel` gauges with a reading were below zero (Schillig -250 cm, Rotterdam
-    -35 cm), yet the row said `>=0` (GH-3242).
-    """
-    wrong = []
-    for provider, network, resolution, path in _documented_resolutions():
-        constraints = _documented_column(path, "constraints")
-        for dataset in resolution:
-            for parameter in dataset.parameters:
-                if not parameter.name.startswith("stage"):
-                    continue
-                key = (dataset.name, parameter.name, parameter.name_original)
-                wrong.extend(
-                    f"{provider}/{network}/{resolution.name}/{dataset.name} {parameter.name}: docs {shown!r}"
-                    for shown in constraints.get(key, [])
-                    if ">=0" in shown
-                )
-    assert not wrong, "\n".join(_capped(wrong, 20, "the report"))
-
-
 def _documented_unit_spellings(
     resolution: "ResolutionModel",
     path: Path,
@@ -811,12 +746,6 @@ def test_docs_parameter_units_keep_one_spelling_per_page() -> None:
     This is deliberately about one page's internal consistency and not about which spelling the tree
     prefers. `test_docs_parameter_units_name_the_quantity_the_model_declares` is what holds a cell to
     the model at all, and it accepts either spelling, which is what leaves the choice open.
-
-    The `-` this settles on for a dimensionless unit is the model's own symbol, and it is the same
-    glyph the `constraints` column uses for "unconstrained", so a row can read `| - | - |`. That is
-    the cost of the choice: the two columns are headed separately and each `-` is read in its own
-    column's terms, where the alternative -- long form everywhere -- would contradict the 66 pages
-    that write symbols and the symbol the model declares.
     """
     from wetterdienst.model.unit import UnitConverter  # noqa: PLC0415
 
@@ -2029,8 +1958,6 @@ _OVERVIEW_NAMES = {
     "chmi": "CHMI",
     "dmi": "DMI",
     "dwd": "DWD",
-    "ea": "EA",
-    "eaufrance": "Eaufrance",
     "eccc": "ECCC",
     "fmi": "FMI",
     "geosphere": "Geosphere",
@@ -2048,7 +1975,6 @@ _OVERVIEW_NAMES = {
     "nws": "NWS",
     "rmi": "RMI",
     "smhi": "SMHI",
-    "wsv": "WSV",
 }
 
 

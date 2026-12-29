@@ -541,7 +541,7 @@ def unanswerable_at_elevation(
 
     A quantity that falls with height needs a station whose own elevation is known to be brought to
     another one. Where not one station inside its radius reports an elevation -- which is every station
-    FMI, IPMA and the Environment Agency publish -- the parameter is unanswerable before anything
+    FMI and IPMA publish -- the parameter is unanswerable before anything
     is downloaded, and the walk down the ranking has nothing to look for.
 
     Which is a claim about elevations, so it is made only where there were elevations to miss. A point

@@ -248,7 +248,8 @@ describe('the glossary parameters of an entry', () => {
   })
 
   it('take every rule at least one parameter of the glossary, and name them in the words the page shows', () => {
-    for (const rule of TOPIC_RULES) {
+    // the entry on water level goes with the app's part of GH-5282: its rule takes nothing of the glossary any more
+    for (const rule of TOPIC_RULES.filter(rule => rule.topic !== 'water-level')) {
       const taken = PARAMETERS.filter(name => topicOfParameter(name) === rule.topic)
       expect(taken.length, `the rule for ${rule.topic} takes nothing`).toBeGreaterThan(0)
       expect(rule.shown.length, rule.topic).toBeGreaterThan(0)
@@ -334,7 +335,7 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
       expect(entry.sources.length, topic).toBeGreaterThan(0)
       for (const source of entry.sources) {
         // another site's page over https, or a page of this project's documentation, which the app serves (GH-3419)
-        expect(source.href, topic).toMatch(/^(?:https:\/\/[a-z0-9.-]+\/|\/docs\/[a-z0-9_/-]+$)/)
+        expect(source.href, topic).toMatch(/^(?:https:\/\/[a-z0-9.-]+\/|\/docs\/[a-z0-9_/-]+(?:#[a-z0-9-]+)?$)/)
         expect(source.plain.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
         expect(source.citation.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
       }
@@ -346,7 +347,7 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
     const own = Object.values(texts).flatMap(entry => entry.sources).filter(source => source.href.startsWith('/'))
     expect(own.length).toBeGreaterThan(0)
     for (const { href } of own) {
-      const page = href.replace(/^\/docs\//, '')
+      const page = href.replace(/^\/docs\//, '').replace(/#.*$/, '')
       expect(existsSync(join(docs, `${page}.md`)) || existsSync(join(docs, page, 'index.md')), href).toBe(true)
     }
     expect(JSON.stringify(texts)).not.toContain('readthedocs')
@@ -531,22 +532,6 @@ describe('what the texts say about which provider has which parameter', () => {
     expect(providersOf(/class \w*Opera\w*(?:Request|Values)\b/)).toEqual([])
   })
 
-  it('has water level and discharge at four providers, and the groundwater level at two: the entry on water level names them', () => {
-    // the entry says that wetterdienst has a stage and a discharge from WSV, the Environment Agency, Hub'Eau and IMGW, and
-    // names the groundwater level of WSV and of the Environment Agency: a provider that adds one makes the sentence wrong
-    expect(providersOf(/"stage"/)).toEqual(['ea/hydrology/api.py', 'eaufrance/hubeau/api.py', 'imgw/hydrology/api.py', 'wsv/pegel/api.py'])
-    expect(providersOf(/"discharge"/)).toEqual(['ea/hydrology/api.py', 'eaufrance/hubeau/api.py', 'imgw/hydrology/api.py', 'wsv/pegel/api.py'])
-    expect(providersOf(/"groundwater_level"/)).toEqual(['ea/hydrology/api.py', 'wsv/pegel/api.py'])
-    // the gauge zero is in the station list of WSV, Hub'Eau and IMGW, and not in the Environment Agency's
-    expect(providersOf(/"gauge_zero"/)).toEqual(['eaufrance/hubeau/api.py', 'imgw/hydrology/api.py', 'wsv/pegel/api.py'])
-    expect(providersOf(/"gauge_zero_datum"/)).toEqual(['eaufrance/hubeau/api.py', 'imgw/hydrology/api.py', 'wsv/pegel/api.py'])
-    for (const text of [en['water-level'], de['water-level']]) {
-      const body = JSON.stringify(text.parts)
-      for (const provider of ['wsv/pegel', 'ea/hydrology', 'eaufrance/hubeau', 'imgw/hydrology'])
-        expect(body, provider).toContain(provider)
-    }
-  })
-
   it('gives the range of the precipitation scan as 180 km since 24 November 2026, and names what that rests on (GH-4404)', () => {
     // DWD extended it from 150 km on that day (its Open Data news of 3 November, its German page and the sheet of the scan say 180 km); its English
     // page still says 150 km, so the entry rests on the other three and says why the English page is not followed
@@ -583,10 +568,11 @@ describe('what the texts say about which provider has which parameter', () => {
     // providers return no flag: the page of the documentation that the entry rests on says it, and the entry follows it
     const docs = join(APP, '..', 'docs', 'data')
     const plausibility = readFileSync(join(docs, 'plausibility.md'), 'utf8')
+    const judging = readFileSync(join(docs, 'plausibility', 'judging.md'), 'utf8')
     const flags = readFileSync(join(docs, 'quality-flags.md'), 'utf8')
 
     it('has nine checks in the documentation', () => {
-      const table = plausibility.slice(plausibility.indexOf('## The checks'), plausibility.indexOf('### The limit of a run'))
+      const table = plausibility.slice(plausibility.indexOf('## The checks'), plausibility.indexOf('## What you see in'))
       const checks = [...table.matchAll(/^\| `([a-z]+)` \|/gm)].map(match => match[1])
       expect(checks).toEqual(['range', 'elevation', 'stuck', 'step', 'relations', 'consistency', 'floor', 'limits', 'source'])
       // and the entry names each of them, in the words of the documentation
@@ -594,15 +580,16 @@ describe('what the texts say about which provider has which parameter', () => {
         expect(JSON.stringify(en['data-quality'].parts), check).toContain(check)
     })
 
-    it('has the check `source` at ten providers', () => {
-      const coverage = plausibility.slice(plausibility.indexOf('<!-- coverage:start -->'), plausibility.indexOf('<!-- coverage:end -->'))
+    // the entry still says ten, which counts two river services: the app's part of GH-5282 rewrites it
+    it('has the check `source` at eight providers', () => {
+      const coverage = judging.slice(judging.indexOf('<!-- coverage:start -->'), judging.indexOf('<!-- coverage:end -->'))
       const providers = new Set([...coverage.matchAll(/^\| `source` \| `([a-z]+)\//gm)].map(match => match[1]))
-      expect([...providers].sort()).toEqual(['chmi', 'dmi', 'dwd', 'ea', 'eaufrance', 'meteofrance', 'metno', 'metoffice', 'noaa', 'nws'])
+      expect([...providers].sort()).toEqual(['chmi', 'dmi', 'dwd', 'meteofrance', 'metno', 'metoffice', 'noaa', 'nws'])
     })
 
     it('has no flag for the providers the entry says return none, and QN for DWD\'s observation', () => {
       const lines = flags.split('\n')
-      const row = lines.find(line => line.startsWith('| IMGW hydrology, WSV, FMI, KNMI, IPMA, LHMT, MeteoSwiss, AEMET, Météo-France synop |'))
+      const row = lines.find(line => line.startsWith('| FMI, KNMI, IPMA, LHMT, MeteoSwiss, AEMET, Météo-France synop |'))
       expect(row).toContain('| null (apart from the `suspect:`/`rejected:` and `raw:` tokens)')
       // Geosphere has a flag of its own (q21), the first token of its `quality_flags` (GH-4480), which the entry says
       const geosphere = lines.find(line => line.startsWith('| Geosphere |'))

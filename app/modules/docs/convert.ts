@@ -42,6 +42,8 @@ export interface ConvertOptions {
   includeSections?: number
   /** The recorded output of the `index`-th `{code-cell}` of this page, of the code with this hash; undefined where there is none */
   cellOutput?: (file: string, index: number, hash: string) => string | undefined
+  /** The recorded charts of that cell, each with its file name and the address the build serves it at */
+  cellImages?: (file: string, index: number, hash: string) => { name: string, src: string }[]
   /** The route of a page below `docs/`, or undefined for a page that is not served */
   routeOf: (file: string) => string | undefined
   /** The anchors of the headings of a page below `docs/`, for the link check; undefined where the page is not known */
@@ -825,6 +827,8 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
         const output = opts.cellOutput?.(opts.file, index, cellHash(block.content))
         if (output)
           out.push(...outputBlock(output))
+        for (const image of opts.cellImages?.(opts.file, index, cellHash(block.content)) ?? [])
+          out.push('', `![Chart ${image.name}, drawn by the code above](${image.src})`)
         continue
       }
       if (name === 'include') {

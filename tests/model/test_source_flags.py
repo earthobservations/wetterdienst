@@ -32,7 +32,7 @@ from wetterdienst.model.source_flags import (
 )
 
 ROOT = Path(__file__).parent.parent.parent
-PLAUSIBILITY_PAGE = ROOT / "docs" / "data" / "plausibility.md"
+PLAUSIBILITY_PAGE = ROOT / "docs" / "data" / "plausibility" / "judging.md"
 PROVIDER_PAGES = ROOT / "docs" / "data" / "provider"
 
 PLAIN_FLAGS = SourceFlags(datasets=("a/b",), codes=(SourceCode("X", "failed bounds check"),), url="u", quote="q")
@@ -420,15 +420,15 @@ SUSPECT_NAMES = {
     ("nws/observation", "Q"): "MADIS `Questioned`",
 }
 #: the list of them that the CLI help, the OpenAPI document and the pages give, in the order they all give it: the
-#: plain flag of GHCNh, the letter of source 382, then the others, each named with its provider (`Hub'Eau `12``,
-#: `NWS/MADIS `X`` and `Météo-France `2`` would be read as more of the list), the last one after a comma or an `and`
+#: plain flag of GHCNh, the letter of source 382, then the others, each named with its provider (`NWS/MADIS `X`` and
+#: `Météo-France `2`` would be read as more of the list), the last one after a comma or an `and`
 _SUSPECT_LIST = re.compile(r"GHCNh `Suspect` and (?:source )?382 `R`(?P<rest>(?:(?:, | and )[A-Z][^,`()]*? `[^`]+`)*)")
 #: the files that name the suspect level, with the number of lists each holds: the pages, the Python strings that make
 #: the CLI help and the OpenAPI document, the snapshots of both (any number: one for every route that has the field),
 #: and the legend of the token `suspect:`. A list written in another form is not found by the expression above, and the
 #: count of the lists is what tells
 _LISTING_FILES: dict[str, int | None] = {
-    "docs/data/plausibility.md": 2,
+    "docs/data/plausibility/judging.md": 2,
     "docs/data/quality-flags.md": 1,
     "docs/data/special_values.md": 1,
     "docs/usage/cli/read.md": 1,
