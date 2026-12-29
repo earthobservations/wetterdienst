@@ -10,11 +10,11 @@
 
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/explorer/result-narrow-light.webp" width="780" height="1400">
-<img src="/shots/explorer/result-wide-light.webp" alt="The Explorer's chart of the daily rain and mean temperature at Zinnwald-Georgenfeld in August 2002: 312 mm of rain on 12 August" width="1100" height="760" loading="lazy">
+<img src="/shots/explorer/result-wide-light.webp" alt="The Explorer's chart of the daily rain and mean temperature at Zinnwald-Georgenfeld in August 2002: 312 mm of rain on 12 August" width="1100" height="760" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
 <source media="(max-width: 640px)" srcset="/shots/explorer/result-narrow-dark.webp" width="780" height="1400">
-<img src="/shots/explorer/result-wide-dark.webp" alt="The Explorer's chart of the daily rain and mean temperature at Zinnwald-Georgenfeld in August 2002: 312 mm of rain on 12 August" width="1100" height="760" loading="lazy">
+<img src="/shots/explorer/result-wide-dark.webp" alt="The Explorer's chart of the daily rain and mean temperature at Zinnwald-Georgenfeld in August 2002: 312 mm of rain on 12 August" width="1100" height="760" loading="lazy" :zoom="false">
 </picture>
 
 *Data in the pictures: Deutscher Wetterdienst.*
@@ -23,36 +23,36 @@
 
 ### Choose the data
 
-A provider and a network, then a resolution, a dataset and parameters.
+Provider, network, resolution, dataset, parameters.
 
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/explorer/data-narrow-light.webp" width="780" height="968">
-<img src="/shots/explorer/data-wide-light.webp" alt="The Data card: provider, network, resolution, dataset and parameters" width="1030" height="478" loading="lazy">
+<img src="/shots/explorer/data-wide-light.webp" alt="The Data card: provider, network, resolution, dataset and parameters" width="1030" height="478" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
 <source media="(max-width: 640px)" srcset="/shots/explorer/data-narrow-dark.webp" width="780" height="968">
-<img src="/shots/explorer/data-wide-dark.webp" alt="The Data card: provider, network, resolution, dataset and parameters" width="1030" height="478" loading="lazy">
+<img src="/shots/explorer/data-wide-dark.webp" alt="The Data card: provider, network, resolution, dataset and parameters" width="1030" height="478" loading="lazy" :zoom="false">
 </picture>
 
 ### Choose stations or a point
 
-Stations on the map or from the search, or a point for an interpolation or a summary.
+Stations from the map or search, or a point.
 
 ### Read the chart
 
-Press **Show**: the answer comes as a table and a chart, with [values details](#values-details) per station.
+Press **Show** for a table, a chart and [values details](#values-details).
 
 ### Take it with you
 
-Download it as CSV, JSON or GeoJSON, or take the request with [Get this data](#get-this-data).
+Download CSV, JSON or GeoJSON, or [Get this data](#get-this-data).
 
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/explorer/take-narrow-light.webp" width="748" height="1028">
-<img src="/shots/explorer/take-wide-light.webp" alt="The Get this data dialog with the request as Python" width="672" height="490" loading="lazy">
+<img src="/shots/explorer/take-wide-light.webp" alt="The Get this data dialog with the request as Python" width="672" height="490" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
 <source media="(max-width: 640px)" srcset="/shots/explorer/take-narrow-dark.webp" width="748" height="1028">
-<img src="/shots/explorer/take-wide-dark.webp" alt="The Get this data dialog with the request as Python" width="672" height="490" loading="lazy">
+<img src="/shots/explorer/take-wide-dark.webp" alt="The Get this data dialog with the request as Python" width="672" height="490" loading="lazy" :zoom="false">
 </picture>
 
 ## Example
@@ -66,12 +66,12 @@ Download it as CSV, JSON or GeoJSON, or take the request with [Get this data](#g
 
 | Mode | What you read |
 | --- | --- |
-| **Station** | the measurements of the stations |
-| **Interpolation** | the values of a point, estimated ([how](../usage/interpolation.md)) |
-| **Summary** | the nearest station with data at each timestamp |
+| **Station** | the stations' measurements |
+| **Interpolation** | a point, estimated ([how](../usage/interpolation.md)) |
+| **Summary** | the nearest station with data |
 
 <details>
-<summary>The three modes, as the app's About tells them</summary>
+<summary>The three modes</summary>
 
 ```{include} ../../app/i18n/about/explorer.en.md
 :start-after: without writing code.
@@ -81,7 +81,7 @@ Download it as CSV, JSON or GeoJSON, or take the request with [Get this data](#g
 </details>
 
 <details>
-<summary>Choosing, and what the page says when something cannot be loaded</summary>
+<summary>Choosing and loading errors</summary>
 
 Pick a provider and network, a resolution, dataset and parameters, then stations on the map. Three modes: **Station** reads the measurements of the stations, **Interpolation** estimates the values of a point (see [Interpolation & Summary](../usage/interpolation.md)), **Summary** takes the nearest station with data at each timestamp.
 
@@ -106,7 +106,7 @@ days ahead. A required date that is missing is said when **Show** is pressed.
 
 ## The result
 
-A data viewer with the table and the chart; what you do not get is said above it.
+The table and the chart.
 
 <details>
 <summary>Loading, units and warnings</summary>
@@ -123,7 +123,7 @@ What the backend says an answer is missing (its `metadata.warnings`, in English)
 
 ### Values details
 
-Count, min, max, mean and sum of each parameter and station.
+Statistics per parameter and station.
 
 <details>
 <summary>How they are worked out</summary>
@@ -145,7 +145,7 @@ The downloads do not carry the details.
 
 ## The tour
 
-**Show me how** leads you through the Explorer in six steps.
+**Show me how** is a six-step walk-through.
 
 <details>
 <summary>The tour in detail</summary>
@@ -160,7 +160,7 @@ Your own selection, result and view are kept and come back when the tour ends. E
 
 ## Maps of an interpolation and a summary
 
-A map sets the point, and another shows the stations behind a value.
+One sets the point, one shows its stations.
 
 <details>
 <summary>How the two maps work</summary>
@@ -181,7 +181,7 @@ reading then, if any); nothing is requested while the map is closed.
 
 ## Places
 
-A point can be found by the name of a place.
+Find a point by name.
 
 <details>
 <summary>What a place fills in</summary>
@@ -201,7 +201,7 @@ The link: `lat`, `lon` (as before), `placeName`, `placeRegion`.
 
 ## Get this data
 
-The request behind the rows, as a link, `curl`, Python, a command or a citation.
+The request as a link, `curl`, Python, a command or a citation.
 
 <details>
 <summary>The five ways</summary>
@@ -237,7 +237,7 @@ the days) and the Heavy rainfall have the same button, for their own request.
 
 ## Settings
 
-The library's request options are settings here too.
+The library's options, as settings.
 
 <details>
 <summary>Which settings, and where they are named</summary>
@@ -250,9 +250,9 @@ The Explorer offers the [options](../usage/settings.md#options) of the library a
 
 | A selection too large | What the Explorer does |
 | --- | --- |
-| before you ask | starts with the newest window that fits |
-| the server refuses it | says how much it is, and what to narrow |
-| you want all of it | offers a CSV that is streamed |
+| before asking | starts with the newest window that fits |
+| refused | says what to narrow |
+| refused station values | offers a streamed CSV, up to its limit |
 
 <details>
 <summary>The limits in detail</summary>
@@ -300,7 +300,7 @@ get more than a limit allows, see [Getting more than the limit](../usage/large-r
 ## Questions
 
 <details>
-<summary>Interpolation or Summary, limits, units and tips</summary>
+<summary>Modes, limits, units, tips</summary>
 
 ```{include} ../../app/i18n/about/explorer.en.md
 :start-after: ## Questions

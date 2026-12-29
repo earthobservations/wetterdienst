@@ -12,6 +12,8 @@ export default defineConfig({
   testIgnore: [],
   // no backend is asked: the answers are recorded
   globalSetup: undefined,
+  // only the server started here: a `BASE_URL` left in the shell would send the pictures to another host
+  use: { ...base.use, baseURL: `http://localhost:${process.env.E2E_PORT || '4000'}` },
   retries: 0,
   workers: 1,
   reporter: 'list',

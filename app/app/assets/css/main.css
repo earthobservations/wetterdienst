@@ -2566,3 +2566,14 @@ html[data-docs] body:has(.docs-home) {
 .dark .docs-shot-dark {
   display: block;
 }
+
+/* paper is white in either colour mode */
+@media print {
+  .dark .docs-shot-light {
+    display: block;
+  }
+
+  .dark .docs-shot-dark {
+    display: none;
+  }
+}
