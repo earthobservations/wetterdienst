@@ -593,6 +593,10 @@ class Settings(BaseSettings):
     # the requests under `/api` served at once (GH-3089), counted until the handler is done and the answer handed to
     # the server, else a 503 with `Retry-After`. 0 switches the cap off
     restapi_max_concurrent: int = Field(default=RESTAPI_MAX_CONCURRENT, ge=0)
+    # whether the REST API and the MCP tools stop asking, for 30 seconds, a host that refused a connection or did not
+    # accept one twice in a row (GH-4902, `util/host_breaker.py`): the requests to it fail at once and do not keep
+    # their place. The library and the command line always ask
+    restapi_host_breaker: bool = Field(default=True)
     # the `Host` names the REST API and the MCP endpoint answer to (GH-3087), a comma-separated list; any other `Host`
     # is a 400. Empty: any, which is what a server behind a proxy wants. `wetterdienst restapi` with a loopback
     # `--listen` sets it to the loopback names for its own process unless it is given
@@ -670,6 +674,7 @@ class Settings(BaseSettings):
             restapi_timeout: float = ...,
             restapi_stall_timeout: float = ...,
             restapi_max_concurrent: int = ...,
+            restapi_host_breaker: bool = ...,
             restapi_allowed_hosts: str | list[str] | tuple[str, ...] = ...,
             restapi_plotting: bool = ...,
             restapi_metrics_listen: str | None = ...,

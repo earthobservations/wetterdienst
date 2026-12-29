@@ -1,0 +1,267 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""The breaker of a host that does not connect (GH-4902), against local servers."""
+
+# ruff: noqa: SLF001
+
+from __future__ import annotations
+
+import asyncio
+import errno
+import socket
+import threading
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import TYPE_CHECKING
+
+import pytest
+from aiohttp import ClientConnectorError, TCPConnector
+
+from wetterdienst.exceptions import DownloadError, NoInternetError
+from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.settings import Settings
+from wetterdienst.ui.core import timed_out
+from wetterdienst.util import host_breaker as host_breaker_module
+from wetterdienst.util.host_breaker import PAUSE_SECONDS, HostBreaker, host_breaker
+from wetterdienst.util.network import download_file, list_remote_files_fsspec, post_file
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+    from pathlib import Path
+
+    from aiohttp import ClientRequest
+
+    from wetterdienst.util.network import File
+
+KEY = ("example.com", 443, None)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Give the time of the breaker, which the test moves by adding to it."""
+    now = [1000.0]
+    monkeypatch.setattr(HostBreaker, "_now", staticmethod(lambda: now[0]))
+    return now
+
+
+@pytest.fixture(autouse=True)
+def breaker() -> Generator[HostBreaker]:
+    """Turn the breaker on for a test, and leave it as the library has it."""
+    host_breaker.enable()
+    yield host_breaker
+    host_breaker.enable(enabled=False)
+
+
+@contextmanager
+def _server(status: int = 200, hold: threading.Event | None = None, port: int = 0) -> Generator[tuple[str, list[str]]]:
+    """Serve every request with `status`, once `hold` is set if given; give the base URL and the paths asked."""
+    asked: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            """Answer."""
+            asked.append(self.path)
+            if hold is not None:
+                hold.wait(30)
+            self.send_response(status)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        do_POST = do_GET  # noqa: N815
+
+        def log_message(self, *args: object) -> None:
+            """Say nothing."""
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}", asked
+    finally:
+        if hold is not None:
+            hold.set()
+        server.shutdown()
+        server.server_close()
+
+
+def _free_port() -> int:
+    """Give a port nothing listens on."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _settings(tmp_path: Path) -> Settings:
+    """Give settings without a cache."""
+    return Settings(cache_dir=tmp_path, cache_disable=True)
+
+
+def _get(url: str, tmp_path: Path, **client_kwargs: object) -> File:
+    """Download a file, cached nowhere."""
+    return download_file(url, tmp_path, ttl=CacheExpiry.NO_CACHE, client_kwargs=client_kwargs or None)
+
+
+@contextmanager
+def _connections(monkeypatch: pytest.MonkeyPatch, gate: threading.Event | None = None) -> Generator[list[int]]:
+    """Make every connection one that is not accepted (until `gate` is set), and count the tries."""
+    tries: list[int] = []
+
+    async def not_accepted(self: TCPConnector, req: ClientRequest, *args: object) -> object:  # noqa: ARG001
+        tries.append(1)
+        while gate is None or not gate.is_set():  # noqa: ASYNC110, set by a thread
+            await asyncio.sleep(0.01)
+        raise ClientConnectorError(req.connection_key, ConnectionRefusedError(errno.ECONNREFUSED, "refused"))
+
+    monkeypatch.setattr(TCPConnector, "_create_direct_connection", not_accepted)
+    yield tries
+
+
+def test_a_refused_host_is_not_asked_again_until_the_pause_is_over(tmp_path: Path, clock: list[float]) -> None:
+    """A download, a listing and a post fail at once, and then the host is tried again."""
+    port = _free_port()
+    url = f"http://127.0.0.1:{port}/a"
+    with pytest.raises(NoInternetError):
+        _get(url, tmp_path).raise_if_exception()
+    # up again, and still not asked
+    with _server(port=port) as (_, asked):
+        with pytest.raises(NoInternetError, match="refused a moment ago"):
+            _get(url, tmp_path).raise_if_exception()
+        with pytest.raises(NoInternetError, match="refused a moment ago"):
+            list_remote_files_fsspec(f"http://127.0.0.1:{port}/dir/", _settings(tmp_path), CacheExpiry.NO_CACHE)
+        assert post_file(url).status == 503
+        assert asked == []
+        clock[0] += PAUSE_SECONDS
+        assert _get(url, tmp_path).status == 200
+        assert _get(url, tmp_path).status == 200
+        assert asked == ["/a", "/a"]
+
+
+def test_a_cached_copy_is_served_while_the_host_is_not_asked(tmp_path: Path) -> None:
+    """The cache does not connect."""
+    with _server() as (base, _):
+        url = f"{base}/a"
+        assert download_file(url, tmp_path, ttl=CacheExpiry.FIVE_MINUTES).status == 200
+    with pytest.raises(NoInternetError):
+        _get(f"{base}/b", tmp_path).raise_if_exception()
+    assert download_file(url, tmp_path, ttl=CacheExpiry.FIVE_MINUTES).content.getvalue() == b"ok"
+
+
+@pytest.mark.parametrize("status", [404, 429, 500, 503])
+def test_an_answer_of_any_status_does_not_open_it(status: int, tmp_path: Path) -> None:
+    """A host that answers is alive."""
+    with _server(status=status) as (base, asked):
+        for _ in range(3):
+            assert _get(f"{base}/a", tmp_path).status == status
+        before = len(asked)
+        assert _get(f"{base}/a", tmp_path).status == status
+        assert len(asked) > before
+
+
+def test_a_slow_answer_does_not_open_it(tmp_path: Path) -> None:
+    """A slow file is not a dead host."""
+    hold = threading.Event()
+    with _server(hold=hold) as (base, asked):
+        for _ in range(2):
+            assert _get(f"{base}/slow", tmp_path, timeout=0.3).status == 408
+        hold.set()
+        assert _get(f"{base}/a", tmp_path, timeout=0.3).status == 200
+        assert asked[-1] == "/a"
+
+
+def test_a_host_that_does_not_accept_is_told_as_the_timeout_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The failure is the timeout it would have been, a 504."""
+    with _connections(monkeypatch) as tries:
+        with pytest.raises(DownloadError) as first:
+            _get("http://127.0.0.1:9/a", tmp_path, timeout=0.2).raise_if_exception()
+        assert len(tries) == 2
+        with pytest.raises(DownloadError, match="did not accept a connection a moment ago") as second:
+            _get("http://127.0.0.1:9/b", tmp_path, timeout=0.2).raise_if_exception()
+        assert len(tries) == 2
+    assert timed_out(first.value)
+    assert timed_out(second.value)
+
+
+def test_one_connection_at_a_time_tries_a_host_after_the_pause(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
+) -> None:
+    """Half open lets one through."""
+    breaker_key = ("127.0.0.1", 9, None)
+    host_breaker.failed(breaker_key, "refused")
+    host_breaker.failed(breaker_key, "refused")
+    clock[0] += PAUSE_SECONDS
+    gate = threading.Event()
+    with _connections(monkeypatch, gate) as tries:
+        results: list[File] = []
+        probe = threading.Thread(target=lambda: results.append(_get("http://127.0.0.1:9/a", tmp_path)))
+        probe.start()
+        while not tries:
+            threading.Event().wait(0.01)
+        # the others fail at once while it is being tried
+        others = [_get("http://127.0.0.1:9/a", tmp_path) for _ in range(3)]
+        assert [other.status for other in others] == [503, 503, 503]
+        assert len(tries) == 1
+        gate.set()
+        probe.join(30)
+        assert results[0].status == 503
+    # it failed: the pause starts again, at once
+    assert host_breaker.admit(breaker_key) == ("refused", False)
+
+
+def test_a_try_that_ends_without_an_answer_leaves_the_next_to_try(clock: list[float]) -> None:
+    """A cancelled try does not hold the host shut."""
+    host_breaker.failed(KEY, "timeout")
+    host_breaker.failed(KEY, "timeout")
+    clock[0] += PAUSE_SECONDS
+    assert host_breaker.admit(KEY) == (None, True)
+    assert host_breaker.admit(KEY) == ("timeout", False)
+    host_breaker.released(KEY)
+    assert host_breaker.admit(KEY) == (None, True)
+    host_breaker.succeeded(KEY)
+    assert host_breaker.admit(KEY) == (None, False)
+
+
+def test_it_takes_two_failures_in_a_row(clock: list[float]) -> None:
+    """A success or a long while in between starts the count again."""
+    host_breaker.failed(KEY, "refused")
+    assert host_breaker.admit(KEY) == (None, False)
+    host_breaker.succeeded(KEY)
+    host_breaker.failed(KEY, "refused")
+    clock[0] += 91
+    host_breaker.failed(KEY, "refused")
+    assert host_breaker.admit(KEY) == (None, False)
+    host_breaker.failed(KEY, "refused")
+    assert host_breaker.admit(KEY) == ("refused", False)
+
+
+def test_the_hosts_remembered_are_bounded() -> None:
+    """The oldest host goes first."""
+    for number in range(host_breaker_module._MAX_HOSTS + 10):
+        host_breaker.failed((f"host{number}", 80, None), "refused")
+    assert len(host_breaker._hosts) == host_breaker_module._MAX_HOSTS
+
+
+def test_the_library_asks_every_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Off, every download makes both attempts."""
+    host_breaker.enable(enabled=False)
+    with _connections(monkeypatch) as tries:
+        for _ in range(3):
+            _get("http://127.0.0.1:9/a", tmp_path, timeout=0.2)
+    assert len(tries) == 6
+
+
+def test_the_server_turns_it_on_and_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lifespan of the app sets it, by the setting."""
+    testclient = pytest.importorskip("fastapi.testclient")
+    from wetterdienst.ui.restapi import app  # noqa: PLC0415
+
+    host_breaker.enable(enabled=False)
+    with testclient.TestClient(app):
+        assert host_breaker.enabled
+    assert not host_breaker.enabled
+    monkeypatch.setenv("WD_RESTAPI_HOST_BREAKER", "false")
+    with testclient.TestClient(app):
+        assert not host_breaker.enabled

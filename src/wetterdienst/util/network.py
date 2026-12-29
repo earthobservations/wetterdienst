@@ -39,13 +39,16 @@ from urllib.parse import urljoin, urlparse, urlsplit, urlunsplit
 import stamina
 from aiohttp import (
     ClientConnectionError,
+    ClientConnectorDNSError,
     ClientConnectorError,
     ClientError,
     ClientPayloadError,
+    ClientRequest,
     ClientResponse,
     ClientResponseError,
     ClientSSLError,
     ClientTimeout,
+    TCPConnector,
     TraceConfig,
     TraceRequestEndParams,
     TraceRequestRedirectParams,
@@ -79,6 +82,7 @@ from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.cancellation import current as current_cancellation
 from wetterdienst.util.datetime import parse_http_date
+from wetterdienst.util.host_breaker import Kind, host_breaker
 from wetterdienst.util.limits import DEFAULT_MAX_DOWNLOAD_BYTES, cache_limit, download_ceiling
 from wetterdienst.util.listing_cache import (
     STORE_FILENAME,
@@ -92,6 +96,9 @@ from wetterdienst.util.response_warnings import SkipCause
 
 if TYPE_CHECKING:
     from types import SimpleNamespace
+
+    from aiohttp.connector import Connection
+    from aiohttp.tracing import Trace
 
     from wetterdienst.settings import Settings
     from wetterdienst.util.progress import ProgressBar
@@ -336,6 +343,8 @@ def _download_error(error: Exception, url: str) -> DownloadError:
         return rate_limited(url, retry_after_of_failure(error))
     if isinstance(error, ClientResponseError) and error.status:
         reason = f"{error.status}, message={error.message!r}"
+    elif not_asked := _not_asked(error):
+        reason = not_asked
     else:
         reason = str(error)
     if not reason or "://" in reason:
@@ -907,6 +916,10 @@ def _redirect_guard() -> TraceConfig:
             seen[_LAST_MODIFIED] = params.response.headers.get("Last-Modified")
             seen[_DATE] = params.response.headers.get("Date")
 
+    async def note_connecting(_session: object, _context: SimpleNamespace, _params: object) -> None:
+        _connecting_since.set(time.monotonic())
+
+    trace.on_connection_create_start.append(note_connecting)
     trace.on_request_start.append(remember_first_url)
     trace.on_request_redirect.append(check_redirect)
     trace.on_request_end.append(note_last_modified)
@@ -1435,6 +1448,97 @@ class FileDirCache(MutableMapping):
         )
 
 
+#: set by the trace of a session when a connection is begun for the request this task is at, with the time it was: a
+#: wait for a free connection of the pool is over by then, and says nothing about the host
+_connecting_since: ContextVar[float | None] = ContextVar("wetterdienst_connecting_since", default=None)
+
+
+class _HostRefusingError(ClientConnectorError):
+    """Not tried: the host refused a connection a moment ago (`util.host_breaker`)."""
+
+
+class _HostSilentError(TimeoutError):
+    """Not tried: the host did not accept a connection a moment ago (`util.host_breaker`)."""
+
+
+#: on an error whose chain is cut (`download_file` raises it `from None`), the reason the breaker refused it with
+_NOT_ASKED_ATTRIBUTE = "wd_not_asked"
+
+
+def _not_asked(error: BaseException | None) -> str | None:
+    """Give the reason of the breaker behind a failure, where it refused it: such a failure is not asked again."""
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        if isinstance(error, (_HostRefusingError, _HostSilentError)):
+            return str(error)
+        if reason := getattr(error, _NOT_ASKED_ATTRIBUTE, None):
+            return reason
+        seen.add(id(error))
+        error = error.__cause__ or error.__context__
+    return None
+
+
+def _refused_or_unreachable(error: ClientConnectorError) -> bool:
+    """Whether a connection failed because nothing accepts it, and not for a name, a certificate or a reset."""
+    if isinstance(error, (ClientSSLError, ClientConnectorDNSError)):
+        return False
+    cause = error.os_error
+    return isinstance(cause, (ConnectionRefusedError, TimeoutError)) or cause.errno in _NO_CONNECTION_ERRNOS
+
+
+_NO_CONNECTION_ERRNOS = frozenset(
+    {errno.ECONNREFUSED, errno.ETIMEDOUT, errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EHOSTDOWN},
+)
+
+
+class _BreakerConnector(TCPConnector):
+    """A `TCPConnector` that does not connect to a host that failed to lately (`util.host_breaker`).
+
+    It does nothing while the breaker is off. Here, and not around a download, because this is where a connection is
+    made: a copy from the cache never comes here, a listing, a post and a redirect to another host do.
+    """
+
+    async def connect(self, req: ClientRequest, traces: list[Trace], timeout: ClientTimeout) -> Connection:  # noqa: ASYNC109
+        if not host_breaker.enabled:
+            return await super().connect(req, traces, timeout)
+        proxy = req.proxy
+        key = (req.url.host or "", req.url.port, f"{proxy.host}:{proxy.port}" if proxy else None)
+        kind, probe = host_breaker.admit(key)
+        if kind is not None:
+            raise self._not_tried(req, kind)
+        _connecting_since.set(None)
+        try:
+            connection = await super().connect(req, traces, timeout)
+        except ClientConnectorError as error:
+            if _refused_or_unreachable(error):
+                host_breaker.failed(key, "refused", probe=probe)
+                probe = False
+            raise
+        except TimeoutError:
+            began = _connecting_since.get()
+            limit = timeout.sock_connect or timeout.connect
+            # begun, and given most of its time: not cut short by what the request had spent waiting before
+            if began is not None and limit and time.monotonic() - began >= limit / 2:
+                host_breaker.failed(key, "timeout", probe=probe)
+                probe = False
+            raise
+        else:
+            host_breaker.succeeded(key)
+            probe = False
+            return connection
+        finally:
+            if probe:
+                host_breaker.released(key)
+
+    @staticmethod
+    def _not_tried(req: ClientRequest, kind: Kind) -> Exception:
+        reason = "not asked again for a few seconds"
+        if kind == "timeout":
+            return _HostSilentError(f"{req.url.host} did not accept a connection a moment ago and is {reason}")
+        refused = ConnectionRefusedError(errno.ECONNREFUSED, f"refused a moment ago, {reason}")
+        return _HostRefusingError(req.connection_key, refused)
+
+
 class HTTPFileSystem(_HTTPFileSystem):
     """HTTPFileSystem with cache support."""
 
@@ -1479,7 +1583,9 @@ class HTTPFileSystem(_HTTPFileSystem):
                 if ssl_context is None:
                     msg = "Failed to create SSL context with certifi"
                     raise RuntimeError(msg)
-                client_kwargs["connector"] = aiohttp.TCPConnector(ssl=ssl_context)
+                client_kwargs["connector"] = _BreakerConnector(ssl=ssl_context)
+            elif "connector" not in client_kwargs:
+                client_kwargs["connector"] = _BreakerConnector()
             return aiohttp.ClientSession(**client_kwargs)
 
         kwargs["get_client"] = get_client_with_guard
@@ -3426,6 +3532,8 @@ def _worth_retrying(error: Exception) -> bool:
     the listings raise the ``ssl.SSLError`` underneath, which is none of the exceptions below. Both are
     decided here.
     """
+    if _not_asked(error) is not None:
+        return False
     if isinstance(error, (ClientSSLError, ssl.SSLError)):
         return _is_transient_tls_failure(error)
     # ClientPayloadError is a body that stopped arriving mid-read, which is the same kind of blip
@@ -4070,6 +4178,9 @@ def download_file(
                     # scrubbed here as well as on the way out, because stamina's retry hook logs
                     # ``repr(caused_by)`` on the first failure -- and that repr renders the request
                     # info, header and all, before any of the handlers below are reached
+                    if reason := _not_asked(e):
+                        # `from None` cuts the chain the reason is told by
+                        setattr(e, _NOT_ASKED_ATTRIBUTE, reason)
                     raise _without_credentials(e, sent_credentials=sent_credentials) from None
                 # a copy that was there when asked about can be gone, or expired, by the time it is opened (a pass of
                 # the cache limit), and the read then fetched it (GH-4971)

@@ -355,6 +355,13 @@ too long gets a 504. `0` switches a limit off. See
 
   Requests worked on at once.
 
+- **`restapi_host_breaker`** · `WD_RESTAPI_HOST_BREAKER` · default `True`
+
+  After two failed connections in a row (refused, or not accepted within the client timeout), a provider's host is not
+  asked for 30 seconds: requests that need it fail at once, with the 503 or 504 they would have had. Then one
+  connection tries it again. An answer with any status, a 429 or a slow one does not count. The REST API and the MCP
+  tools only; the library and the command line always ask.
+
 - **`restapi_timeout`** · `WD_RESTAPI_TIMEOUT` · default `60.0`
 
   Seconds until an answer must begin.
