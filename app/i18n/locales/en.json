@@ -25,7 +25,6 @@
     "tasksTitle": "What would you like to do?",
     "forecastTitle": "Weather forecast",
     "forecastDesc": "See a multi-day forecast for your location.",
-    "stripesTitle": "Warming stripes",
     "stripesDesc": "Your region's warming shown as colourful stripes.",
     "explorerTitle": "Explore data",
     "explorerDesc": "Find stations on the map and fetch measurements.",
