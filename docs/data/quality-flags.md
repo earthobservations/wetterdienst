@@ -503,8 +503,8 @@ A text with `rejected:<check>` before it is a number a [plausibility check](plau
 | MET Norway Frost | `-1` in the daily `precipitation_amount`, no precipitation (0.0 in every year, as Frost states; null for SN81930 up to 1993, a weekly reader whose `-1` is a day nobody read, GH-3820) |
 | MET Norway Frost | `-3` and `9` in `cloud_cover_total`, not estimated (null) |
 | MET Norway Frost | `-3` in `snow_depth`, not possible to measure (null) |
-| MET Norway Frost | `-3` in `wind_direction_mean_last_10min`, no unique direction when winds are weak (null) |
-| MET Norway Frost | `0` in `wind_direction_mean_last_10min` beside a speed of 0 of the same height, a calm (null); the code as Frost documents it |
+| MET Norway Frost | `-3` in `wind_direction_mean_last_10min`, no unique direction when winds are weak (null); the code as Frost documents it |
+| MET Norway Frost | `0` in `wind_direction_mean_last_10min` beside a speed of 0 of the same height, a calm (null) |
 | Météo-France observation | an hourly `PSTAT` that the standard atmosphere does not allow at the elevation of the station (null) |
 | Météo-France observation | a temperature below 0 C at a station of Guadeloupe, Martinique, Guyane, Mayotte, Wallis-et-Futuna, French Polynesia or the Îles Éparses, such as the `-20.0` of a Martinique hour, and the hourly `U` of an hour whose `TD` is such a dew point, the same hygrometer (null) |
 | Météo-France observation | `9` in the hourly cloud cover, the sky is invisible (null) |

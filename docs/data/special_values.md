@@ -40,7 +40,7 @@ direction follows one of the two rules below: the calm, or the no-direction code
 ## Wind
 
 A wind direction of 0 is null beside a speed of 0 (a **calm**), or where the source means "no direction" by it or its data shows it is no bearing (a
-**no-direction code**). Beside a wind that blows it stays, as a source may write north as 0.
+**no-direction code**). Any other 0 beside a wind that blows stays, as a source may write north as 0.
 
 | situation | rule | providers |
 | --- | --- | --- |

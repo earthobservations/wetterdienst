@@ -868,11 +868,11 @@ stated; each pair is judged at the days that have both values):
 
 | network, resolution | relation | judged | broken | what they are |
 | --- | --- | --- | --- | --- |
-| Météo-France `daily/core`, 36 stations, 2019 to 2025 | TX against TM; TM against TN; TX against TN (where TM is null); gust against mean wind | 17,563; 17,565; 2,749; 5,555 | 2; 6; 0; 0 | **not judged** since the windows differ (below): at Bordeaux-Mérignac (33281001), 2023-12-01, TX 9.3, TM 8.3, TN 8.5 (a reviewer found 9 days in 32,646 at 7 stations) |
+| Météo-France `daily/core`, 36 stations, 2019 to 2025 | TX against TM; TM against TN; TX against TN (where TM is null); gust against mean wind | 17,563; 17,565; 2,749; 5,555 | 2; 6; 0; 0 | **not judged** since the windows differ (above): at Bordeaux-Mérignac (33281001), 2023-12-01, TX 9.3, TM 8.3, TN 8.5 (a reviewer found 9 days in 32,646 at 7 stations) |
 | Météo-France `hourly/core`, 30 stations, September 2025 | TX against TN of the hour | 10,454 | 0 | |
 | Météo-France SYNOP, 40 stations, 2023 to October 2025 | dew point against air; gust against mean of ten minutes | 126,344; 87,708 | 0; 0 | |
 | NWS, 40 stations, one week | dew point against air | 3,841 | 0 | |
-| FMI `daily/data`, 40 stations, 2010 to 2023 | TX against TM; TM against TN | 65,317; 65,316 | 0; 3 | **not judged** (the mean is of P1D, the extremes of PT24H, below): 3 days of 0.1 K |
+| FMI `daily/data`, 40 stations, 2010 to 2023 | TX against TM; TM against TN | 65,317; 65,316 | 0; 3 | **not judged** (the mean is of P1D, the extremes of PT24H, above): 3 days of 0.1 K |
 | DMI `daily/data`, 40 stations | TX against TM; **TM against TN**; humidity and sea level pressure triples; gust and highest rolling mean against mean wind | 7,138; 7,138; 3,523 and 3,556; 6,647 and 6,651 | 0; **14**; 0; 0 | the 14 are one station, Vestervig (06051): a mean up to 2.2 K below the lowest hourly value of the day, which the source defines as the mean and the minimum of the same hours (kept, a real inconsistency) |
 | MeteoSwiss `daily/data`, 40 stations | triple at 2 m and 5 cm; gust against mean; sunshine | 67,438; 36,443; 69,170; 51,333 | 0 | |
 | Geosphere `daily/data`, 18 stations | max, (max + min) / 2, min; gust against mean; sunshine | 18,161; 18,140; 15,209 | 0; **13**; 0 | the 13 are one station (15300): a gust 0.2 to 0.3 m/s below the daily mean wind |
