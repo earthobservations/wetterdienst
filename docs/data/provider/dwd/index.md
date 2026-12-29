@@ -151,32 +151,7 @@ The data as offered by the DWD through ``wetterdienst`` includes:
 
 </details>
 
-## Date and licence
-
-<details>
-<summary>The update date of an answer, and DWD's terms</summary>
-
-#### Update date
-
-The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is what DWD
-states of when the data was last updated, by network:
-
-- **Files** (`observation`, `derived`, `phenology`, `poi`, `road`, and a `RadarResult` of `radar`): when DWD last wrote
-  the file or files the answer was built from, the `Last-Modified` of their download, the newest of those that have
-  rows in the answer. The daily archives of the observations are rewritten every day, so their date is that of the
-  rewrite and not a sign that a reading in them changed. An archive cached before the library kept the date has none
-  until its copy expires (12 hours at most) or the cache is cleared.
-- **Forecasts** (`mosmix`, `dmo`, `swsmos`): the model run the forecast is of, which the file states (`IssueTime`) or
-  its name does, and not when the run was published as a file. `pollen` and `uvi` have no run: it is when DWD last wrote
-  its file.
-- **Alerts**: the newest `sent` of the warnings in the answer.
-- **Storm cells**: when DWD wrote the file of the scan, about 5 minutes after the scan it is of.
-
-For a quick overview of the work of the DWD check the current
-[dwd report](https://www.dwd.de/SharedDocs/downloads/DE/allgemein/zahlen_und_fakten.pdf?__blob=publicationFile&v=14)
-(only in german language).
-
-#### License
+## License
 
 The German Weather Service publishes its open data under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), "providing the source is duly acknowledged":
@@ -200,6 +175,29 @@ reading of "not changed"; that is not DWD's. The
 cannot be guaranteed" for opendata.dwd.de. DWD states no limit on requests on the pages read; the library fetches the
 files of the next four stations while it parses one (`fetch_ahead`), and the page on
 [what it does with the data](../data-use.md#how-it-asks-the-provider) says what else it does.
+
+<details>
+<summary>The update date of an answer</summary>
+
+#### Update date
+
+The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is what DWD
+states of when the data was last updated, by network:
+
+- **Files** (`observation`, `derived`, `phenology`, `poi`, `road`, and a `RadarResult` of `radar`): when DWD last wrote
+  the file or files the answer was built from, the `Last-Modified` of their download, the newest of those that have
+  rows in the answer. The daily archives of the observations are rewritten every day, so their date is that of the
+  rewrite and not a sign that a reading in them changed. An archive cached before the library kept the date has none
+  until its copy expires (12 hours at most) or the cache is cleared.
+- **Forecasts** (`mosmix`, `dmo`, `swsmos`): the model run the forecast is of, which the file states (`IssueTime`) or
+  its name does, and not when the run was published as a file. `pollen` and `uvi` have no run: it is when DWD last wrote
+  its file.
+- **Alerts**: the newest `sent` of the warnings in the answer.
+- **Storm cells**: when DWD wrote the file of the scan, about 5 minutes after the scan it is of.
+
+For a quick overview of the work of the DWD check the current
+[dwd report](https://www.dwd.de/SharedDocs/downloads/DE/allgemein/zahlen_und_fakten.pdf?__blob=publicationFile&v=14)
+(only in german language).
 
 </details>
 
