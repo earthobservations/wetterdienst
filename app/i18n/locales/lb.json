@@ -744,6 +744,7 @@
   },
   "providers": {
     "title": "Ubidder",
+    "toolsTitle": "Wat s du hei maache kanns",
     "subtitle": "Wien d'Date publizéiert, ënner wéi enger Lizenz a wat all Ubidder ubitt",
     "searchPlaceholder": "Numm, Land oder Code sichen…",
     "allKinds": "All Zorte vun Daten",

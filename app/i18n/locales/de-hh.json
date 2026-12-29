@@ -744,6 +744,7 @@
   },
   "providers": {
     "title": "Anbeder",
+    "toolsTitle": "Wat du hier maken kannst",
     "subtitle": "Wokeen de Daten rutgifft, ünner welke Lizenz un wat elk Anbeder to beden hett",
     "searchPlaceholder": "Na Naam, Land oder Code söken …",
     "allKinds": "All Oorden vun Daten",
