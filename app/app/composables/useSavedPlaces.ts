@@ -42,14 +42,14 @@ export type RestoreResult = 'restored' | 'full' | 'exists'
 export function useSavedPlaces() {
   /** Whether the browser kept the list the last time it was written: false in a window that does not let a page store anything, where the list is the visit's */
   const kept = useState('saved-places-kept', () => true)
-  function onRefused() {
-    kept.value = false
+  function onWrite(written: boolean) {
+    kept.value = written
   }
   const list = useState<SavedPlaceList>('saved-places', () => import.meta.client
-    ? readSavedPlaces(true, onRefused)
+    ? readSavedPlaces(true, onWrite)
     : { places: [], defaultId: null })
 
-  /** Takes what the browser holds now as the list, where it keeps it (`kept`) and can be asked; the list as it is where nothing differs */
+  /** Takes what the browser holds now as the list, where it keeps it (`kept`) and can be asked; the list as it is where it reads the same */
   function refresh() {
     const held = kept.value ? heldSavedPlaces() : null
     if (held && JSON.stringify(held) !== JSON.stringify(list.value))
@@ -124,7 +124,8 @@ export function useSavedPlaces() {
    */
   function restore(removed: RemovedPlace): RestoreResult {
     refresh()
-    if (list.value.places.some(entry => entry.id === removed.entry.id))
+    // by the entry or by the place: another tab may have saved it again meanwhile, under an id of its own
+    if (list.value.places.some(entry => entry.id === removed.entry.id || samePlace(entry, removed.entry)))
       return 'exists'
     if (full.value)
       return 'full'
@@ -158,7 +159,7 @@ export function useSavedPlaces() {
   /** Takes a `wd-place` that an older tab left over into the list, where the list has room (before the position's station is written over it) */
   function takeOverLeftover() {
     refresh()
-    list.value = takeOverInto(list.value, onRefused)
+    list.value = takeOverInto(list.value, onWrite)
   }
 
   /** Another tab changed the list: this one follows what the browser keeps (a `wd-place` that appears meanwhile is not taken over before the next page starts) */

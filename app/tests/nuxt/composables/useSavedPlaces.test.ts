@@ -391,7 +391,6 @@ describe('a storage that fails', () => {
   it('follows what another tab keeps (the storage event)', async () => {
     const saved = fresh()
     saved.save(hamburg)
-    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ default: null, places: [{ id: 'other', ...toelz }] }))
     // a listener exists only inside a component's scope: the composable of the page is under test here through one
     const { mountSuspended } = await import('@nuxt/test-utils/runtime')
     const { defineComponent, h } = await import('vue')
@@ -400,6 +399,8 @@ describe('a storage that fails', () => {
       inside = useSavedPlaces()
       return () => h('div')
     } }))
+    // written once the component is there: what it read as it started is not this
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ default: null, places: [{ id: 'other', ...toelz }] }))
     window.dispatchEvent(new StorageEvent('storage', { key: SAVED_PLACES_STORAGE_KEY }))
     expect(inside.places.value.map(place => place.name)).toEqual(['Bad Tölz'])
     wrapper.unmount()
@@ -470,6 +471,29 @@ describe('what another tab changed, unheard', () => {
     expect(list.places.value).toEqual([])
   })
 
+  it('is not written over by an Undo that puts back what the other tab saved again', () => {
+    const list = fresh()
+    list.save(hamburg)
+    const removed = list.remove(list.places.value[0]!.id)!
+    elsewhere([{ ...hamburg, id: 'again' }])
+    expect(list.restore(removed)).toBe('exists')
+    expect(names()).toEqual(['Hamburg-Fuhlsbüttel'])
+  })
+
+  it('is read again after a refused write once a later one works, and by the take-over of a leftover', () => {
+    const list = fresh()
+    const refused = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+    list.save(hamburg)
+    refused.mockRestore()
+    localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '00125', name: 'Andechs', latitude: 47.9, longitude: 11.1, region: null }))
+    list.takeOverLeftover()
+    elsewhere([...kept().places, entry(1)])
+    list.save(toelz)
+    expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Andechs', 'Town 1', 'Bad Tölz'])
+  })
+
   it('is an empty list where the other tab cleared the storage', () => {
     const list = fresh()
     list.save(hamburg)
@@ -479,7 +503,7 @@ describe('what another tab changed, unheard', () => {
   })
 
   it('does not take the visit\'s list from a browser that keeps nothing', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('quota', 'QuotaExceededError')
     })
     onTestFinished(() => {
@@ -493,7 +517,7 @@ describe('what another tab changed, unheard', () => {
 
   it('keeps an old place that the browser refused to take over into the list', () => {
     localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.63, longitude: 10, region: 'Hamburg' }))
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('quota', 'QuotaExceededError')
     })
     onTestFinished(() => {
@@ -507,7 +531,7 @@ describe('what another tab changed, unheard', () => {
   it('does not take it where the browser cannot be read', () => {
     const list = fresh()
     list.save(hamburg)
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError')
     })
     onTestFinished(() => {
