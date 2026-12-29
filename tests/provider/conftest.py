@@ -83,7 +83,7 @@ def station_column_findings() -> Generator[list[str]]:
     """Fail a test whose provider builds a station column its ``_base_columns`` leave out, and hand over what was found.
 
     `TimeseriesRequest.all()` keeps the columns in `_base_columns` and drops the rest without a word, so a reader that
-    builds a column the request does not declare (WSV's river kilometre, GHCN's WMO number) loses it silently, and so
+    builds a column the request does not declare (IMGW's `short_code`, GHCN's WMO number) loses it silently, and so
     does one that leaves a raw column of its source in the frame. Checking the frame `_all()` gives on every call that
     a provider test makes applies the rule to every fixture present and to any added later, and names the request
     class. Remote tests are held to it too. A column a reader keeps on purpose and drops itself is listed in

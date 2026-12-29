@@ -8,7 +8,7 @@ the command line, in the REST API, in the MCP tools and in the app.
 | Word | What it is | Example |
 | --- | --- | --- |
 | **Provider** | a national service that publishes data | `dwd`, `noaa`, `eccc` |
-| **Network** | one kind of data of a provider, with its own request class | `dwd/observation`, `dwd/mosmix`, `wsv/pegel` |
+| **Network** | one kind of data of a provider, with its own request class | `dwd/observation`, `dwd/mosmix`, `noaa/ghcn` |
 | **Station** | a place where the data is measured or forecast, with an id, a name, a position and the span of its record | `01048`, Dresden-Klotzsche |
 | **Resolution** | the time step of the values, from `1_minute` to `annual` | `daily`, `hourly` |
 | **Dataset** | a group of parameters a provider publishes together, at one resolution | `climate_summary` |

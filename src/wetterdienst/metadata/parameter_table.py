@@ -64,7 +64,7 @@ if TYPE_CHECKING:
 # - ``None``: not interpolated at all (``summary`` may still let a summary answer it). Coded observations
 #   (weather type, cloud genus, road surface condition), quality flags, counts and bookkeeping have no
 #   meaningful value between two stations, and neither do quantities tied to a particular body of water
-#   (discharge, stage, water temperature) or to a station's own instrument (measurement errors, uncertainties).
+#   (water temperature) or to a station's own instrument (measurement errors, uncertainties).
 #   Directions are excluded too: interpolating 350 deg and 10 deg linearly gives south. So are the
 #   soil temperatures whose surface cover is recorded as "unknown": the rest of that family is
 #   interpolatable because the cover is part of the name, and that is exactly what does not hold
@@ -95,9 +95,8 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 # - a quality mark (``quality_flag``), which is not a quantity at all.
 # - the error or uncertainty of a station's own reading or forecast (``error_absolute_*``, ``*_uncertainty``): it is
 #   about that station's instrument or model, and taken as the summary's would read as the error of the summary.
-# - a quantity of one body of water (discharge, stage, water temperature, groundwater, waves, flow, the water's
-#   chemistry) or of a road (``road_surface_condition*``, ``water_film_thickness``): the nearest gauge of another river
-#   says nothing about this one, and a road is a line.
+# - a quantity of one body of water (water temperature) or of a road (``road_surface_condition*``,
+#   ``water_film_thickness``): the water at another station says nothing about this one, and a road is a line.
 # - a layer counted from the station's own sky or ground (``cloud_*_layerN``, ``frozen_ground_layer_*``,
 #   ``thawing_thickness_*``), and an event that a source records only where it happened (``weather_type_*``, the
 #   ``count_days_multiday_*`` of NOAA GHCN, which has no row for a day without it): a null is "none here", which a
@@ -291,9 +290,6 @@ def _pollen(plant: str) -> str:
 # the heights the table names, or at one the source does not state. DWD's road stations write a sensor height (BUFR
 # 0 07 032) of 4.0, 4.05 or 5.0 m, or none, never 2 m (GH-2614); the provider's description of the field says so.
 PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
-    CanonicalParameter(
-        "clearance_height", "length_medium", "Vertical clearance between the water surface and the structure above it."
-    ),
     CanonicalParameter(
         "climate_correction_factor",
         "dimensionless",
@@ -759,23 +755,10 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="count",
         summary="heterogeneous",
     ),
-    CanonicalParameter("discharge", "volume_per_time", "Volume of water passing the gauge per unit of time."),
-    CanonicalParameter(
-        "discharge_max", "volume_per_time", "Highest discharge observed over the period.", aggregation="max"
-    ),
-    CanonicalParameter("discharge_mean", "volume_per_time", "Mean discharge over the period.", aggregation="mean"),
-    CanonicalParameter(
-        "discharge_min", "volume_per_time", "Lowest discharge observed over the period.", aggregation="min"
-    ),
     CanonicalParameter(
         "distance_river_gauge_height",
         "length_medium",
         "Difference between river and gauge height, as NOAA GHCN-Daily defines GAHT.",
-    ),
-    CanonicalParameter(
-        "electric_conductivity",
-        "conductivity",
-        "Electrical conductivity of the water, a proxy for its dissolved salt content.",
     ),
     CanonicalParameter(
         "error_absolute_pressure_air_sea_level",
@@ -892,10 +875,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="sum",
     ),
     CanonicalParameter(
-        "flow_direction", "angle", "Direction the water current is flowing towards, clockwise from magnetic north."
-    ),
-    CanonicalParameter("flow_speed", "speed", "Speed at which the water is flowing past the gauge."),
-    CanonicalParameter(
         "frozen_ground_layer_base", "length_short", "Depth below the surface at which the frozen layer ends."
     ),
     CanonicalParameter("frozen_ground_layer_thickness", "length_short", "Thickness of the frozen ground layer."),
@@ -908,7 +887,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
     CanonicalParameter(
         "frozen_ground_layer_top", "length_short", "Depth below the surface at which the frozen layer begins."
     ),
-    CanonicalParameter("groundwater_level", "length_medium", "Level of the groundwater table."),
     CanonicalParameter(
         "heating_degree_day",
         "degree_day",
@@ -965,8 +943,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
     CanonicalParameter(
         "count_hours_in_month", "dimensionless", "Number of hours in the month the record covers.", aggregation="count"
     ),
-    CanonicalParameter("oxygen_level", "concentration", "Concentration of oxygen dissolved in the water."),
-    CanonicalParameter("ph_value", "dimensionless", "Acidity of the water on the pH scale."),
     # The phenological phases of the DWD phenology network. A value is the day on which the phase
     # was observed, as DWD's ``Jultag`` counts it (see ``_phase``), so these are dimensionless and
     # are left unclassified for interpolation: an onset date is an event at one plant at one
@@ -2691,16 +2667,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="code",
         summary="homogeneous",
     ),
-    CanonicalParameter("stage", "length_medium", "Water level at the gauge, measured against the gauge datum."),
-    CanonicalParameter(
-        "stage_max", "length_medium", "Highest water level at the gauge over the period.", aggregation="max"
-    ),
-    CanonicalParameter(
-        "stage_mean", "length_medium", "Mean water level at the gauge over the period.", aggregation="mean"
-    ),
-    CanonicalParameter(
-        "stage_min", "length_medium", "Lowest water level at the gauge over the period.", aggregation="min"
-    ),
     CanonicalParameter("sun_zenith_angle", "angle", "Angle between the sun and the vertical."),
     CanonicalParameter(
         "sunshine_duration",
@@ -4126,13 +4092,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="min",
     ),
     CanonicalParameter(
-        "temperature_water_max", "temperature", "Highest water temperature over the period.", aggregation="max"
-    ),
-    CanonicalParameter(
         "temperature_water_mean", "temperature", "Mean water temperature over the period.", aggregation="mean"
-    ),
-    CanonicalParameter(
-        "temperature_water_min", "temperature", "Lowest water temperature over the period.", aggregation="min"
     ),
     CanonicalParameter(
         "temperature_wet_ice_formation",
@@ -4182,7 +4142,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "longitude correction plus the equation of time.",
         aggregation="code",
     ),
-    CanonicalParameter("turbidity", "turbidity", "Cloudiness of the water caused by suspended particles."),
     CanonicalParameter(
         "uv_index_max",
         "dimensionless",
@@ -4235,7 +4194,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Coded indicator of how the visibility range was determined, such as by a person or an instrument.",
         aggregation="code",
     ),
-    CanonicalParameter("volume_reservoir", "volume", "Volume of water held in a reservoir."),
     CanonicalParameter(
         "water_equivalent_snow_depth",
         "precipitation",
@@ -4275,18 +4233,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
     CanonicalParameter(
         "water_film_thickness", "length_tiny", "Thickness of the film of water lying on the road surface."
     ),
-    CanonicalParameter(
-        "wave_height_max",
-        "length_medium",
-        "Height of the highest single wave observed over the period.",
-        aggregation="max",
-    ),
-    CanonicalParameter(
-        "wave_height_significant",
-        "length_medium",
-        "Significant wave height, the mean height of the highest third of the waves.",
-    ),
-    CanonicalParameter("wave_period", "time", "Mean time between successive wave crests."),
     CanonicalParameter(
         "weather",
         "dimensionless",

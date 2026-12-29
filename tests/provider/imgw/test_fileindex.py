@@ -157,13 +157,10 @@ def test_a_period_folder_that_is_an_empty_directory_has_no_files(server: NginxLi
     assert [url.rsplit("/", 1)[-1] for url in _list(server, tmp_path)] == ["2024_01_s.zip"]
 
 
-def test_the_outage_page_reaches_the_values_of_both_providers(
-    server: NginxLike, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`_get_archives` of the hydrology and the meteorology values raise it: no file list that reads as no data."""
+def test_the_outage_page_reaches_the_values(server: NginxLike, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`_get_archives` of the values raise it: no file list that reads as no data."""
     from types import SimpleNamespace  # noqa: PLC0415
 
-    from wetterdienst.provider.imgw.hydrology.api import ImgwHydrologyMetadata, ImgwHydrologyValues  # noqa: PLC0415
     from wetterdienst.provider.imgw.meteorology.api import (  # noqa: PLC0415
         ImgwMeteorologyMetadata,
         ImgwMeteorologyValues,
@@ -172,13 +169,7 @@ def test_the_outage_page_reaches_the_values_of_both_providers(
     server.pages["/data/"] = ("application/json", b'{"error": "unavailable"}')
     server.pages["/data"] = ("application/json", b'{"error": "unavailable"}')
     settings = Settings(cache_dir=str(tmp_path / "cache"))
-    monkeypatch.setattr(ImgwHydrologyValues, "_endpoint", f"{server.base}/data/")
     monkeypatch.setattr(ImgwMeteorologyValues, "_endpoint", f"{server.base}/data/")
-
-    hydrology = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-    hydrology._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
-    with pytest.raises(DownloadError, match="not the index page of a directory"):
-        hydrology._get_archives(ImgwHydrologyMetadata.daily.hydrology)  # noqa: SLF001
 
     meteorology = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
     meteorology._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
@@ -199,14 +190,12 @@ def test_a_dataset_directory_that_is_gone_is_a_missing_file_and_a_502(server: Ng
     assert failure_status(raised.value) == 502
 
 
-@pytest.mark.parametrize("network", ["hydrology", "meteorology"])
-def test_a_dataset_directory_that_is_gone_reaches_the_values_of_both_providers(
-    server: NginxLike, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, network: str
+def test_a_dataset_directory_that_is_gone_reaches_the_values(
+    server: NginxLike, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`_get_archives` of both networks raise the 502, where it was a 500 `internal-error`."""
+    """`_get_archives` of the values raises the 502, where it was a 500 `internal-error`."""
     from types import SimpleNamespace  # noqa: PLC0415
 
-    from wetterdienst.provider.imgw.hydrology.api import ImgwHydrologyMetadata, ImgwHydrologyValues  # noqa: PLC0415
     from wetterdienst.provider.imgw.meteorology.api import (  # noqa: PLC0415
         ImgwMeteorologyMetadata,
         ImgwMeteorologyValues,
@@ -214,19 +203,12 @@ def test_a_dataset_directory_that_is_gone_reaches_the_values_of_both_providers(
 
     server.missing.add("/data/")
     settings = Settings(cache_dir=str(tmp_path / "cache"))
-    monkeypatch.setattr(ImgwHydrologyValues, "_endpoint", f"{server.base}/data/")
     monkeypatch.setattr(ImgwMeteorologyValues, "_endpoint", f"{server.base}/data/")
 
-    if network == "hydrology":
-        values = ImgwHydrologyValues.__new__(ImgwHydrologyValues)
-        values._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
-        call = lambda: values._get_archives(ImgwHydrologyMetadata.daily.hydrology)  # noqa: E731, SLF001
-    else:
-        values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
-        values._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
-        call = lambda: values._get_archives(ImgwMeteorologyMetadata.daily.synop, "249180100")  # noqa: E731, SLF001
+    values = ImgwMeteorologyValues.__new__(ImgwMeteorologyValues)
+    values._sr = SimpleNamespace(start=None, end=None, settings=settings)  # ty: ignore[invalid-assignment]  # noqa: SLF001
     with pytest.raises(MetaFileNotFoundError, match="no IMGW directory at") as raised:
-        call()
+        values._get_archives(ImgwMeteorologyMetadata.daily.synop, "249180100")  # noqa: SLF001
 
     assert failure_status(raised.value) == 502
 

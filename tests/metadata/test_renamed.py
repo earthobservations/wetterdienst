@@ -184,8 +184,6 @@ LEFT_THE_TABLE = {
     "radiation_sky_short_wave_diffuse_intensity",
     "evapotranspiration_potential_grass_fao_last_24h",
     "evapotranspiration_potential_grass_haude_last_24h",
-    "groundwater_level_max",
-    "groundwater_level_min",
     "soil_moisture_winter_wheat_loamy_silt_00cm_60cm",
     "soil_moisture_winter_wheat_sand_00cm_60cm",
 }

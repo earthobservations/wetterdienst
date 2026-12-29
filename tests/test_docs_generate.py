@@ -305,7 +305,7 @@ def test_the_anchor_of_an_object_is_its_path_without_the_dots() -> None:
 
 
 def test_the_generator_writes_every_directive_and_every_object_of_the_docs(tmp_path: Path) -> None:
-    """Over the real docs and source: the six directives of the extensions and the 51 objects of the library pages."""
+    """Over the real docs and source: the six directives of the extensions and the 49 objects of the library pages."""
     manifest = generate.generate(tmp_path)
 
     assert manifest["directives"] == [
@@ -321,7 +321,7 @@ def test_the_generator_writes_every_directive_and_every_object_of_the_docs(tmp_p
     assert json.loads((tmp_path / "manifest.json").read_text(encoding="utf8")) == manifest
     asked = {item.path for item in api_reference.requested_objects(ROOT / "docs")}
     assert set(manifest["api"]) == asked
-    assert len(asked) >= 51
+    assert len(asked) >= 49
     assert all(
         (tmp_path / "api" / f"{path}.md").read_text(encoding="utf8").startswith(f"## `{path}`\n") for path in asked
     )

@@ -61,7 +61,7 @@ def test_a_region_is_compared_whole_without_regard_to_case_accents_or_the_break_
 @pytest.mark.parametrize(
     ("known", "asked", "expected"),
     [
-        # Hub'Eau writes its départements in capitals without accents and with an apostrophe
+        # a list in capitals without accents and with an apostrophe
         (["COTES-D'ARMOR", "FINISTERE"], "Côtes d'Armor", ["COTES-D'ARMOR"]),
         (["COTES-D'ARMOR", "FINISTERE"], "finistère", ["FINISTERE"]),
         # the two letters of a province or a canton are the region as the source writes it

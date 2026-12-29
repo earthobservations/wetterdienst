@@ -164,7 +164,7 @@ sentinel number), where the reader maps it itself. A check in `soft` mode keeps 
 
 | situation | rule | providers |
 | --- | --- | --- |
-| a missing-value sentinel (`-999`, `-9999`, `-99.0`, `-99.9`, `9999`, `99.9`, `99999.999`, `-None`, `---`, `-`, `NA`, `NaN`) | null, `raw:<sentinel>` | DWD observation and derived, DWD mosmix, dmo, POI and swsmos, FMI, HungaroMet, IMGW hydrology, IPMA, KNMI, Met Office, NOAA GHCN hourly |
+| a missing-value sentinel (`-999`, `-9999`, `-99.0`, `-99.9`, `-None`, `---`, `-`, `NA`, `NaN`) | null, `raw:<sentinel>` | DWD observation and derived, DWD mosmix, dmo, POI and swsmos, FMI, HungaroMet, IPMA, KNMI, Met Office, NOAA GHCN hourly |
 | a code in a column of snow depths (`-3`, `-2`, `-1`) | null, `raw:<code>`, never a depth of -3 cm | HungaroMet `daily/rain` |
 | the 198.15 K (-75.00 °C) a stopped sensor writes, exactly (GH-3681) | null, `raw:198.15` (kelvin, as DWD writes it) | DWD road (air and road surface temperature, seen in station group KM) |
 | a value that is missing, written as an entry without `value` and with the flag `M` | null, with the flag as the source writes it (`M,qa:P`); no sentinel is written | NRCS SNOTEL |
@@ -178,8 +178,8 @@ sentinel number), where the reader maps it itself. A check in `soft` mode keeps 
 | a jump from the reading before, or away from both neighbours and back (check `step`, soft by default) | soft: the value, `suspect:step`; hard: null, `rejected:step,raw:<value>` | every observation network |
 | a value inside every range that is no reading, beside another of its minute (check `consistency`) | hard: null, `rejected:consistency,raw:<value>`; soft: the value, `suspect:consistency` | DWD road (a road surface temperature more than 20 K above the air temperature of its minute with the sun more than 6 degrees below the horizon) |
 | a sensor that holds one value for six hours (check `stuck`) | soft: the value, `suspect:stuck`; hard: null, `rejected:stuck,raw:<value>` | DWD road (air, dew point and road surface temperature; a precipitation intensity of one value above zero) |
-| a value the source flags missing | null, the flag | CHMI `4`, EA `Missing`, ECCC `M`, IMGW meteorology `8` |
-| a value the source's own flag marks erroneous or doubtful (check `source`, soft by default) | soft: the value, `suspect:source`; hard: null, `rejected:source,raw:<text>` (a suspect level stays `suspect:source`, see below) | GHCN `QFLAG` and GHCNh, Frost `7`, CHMI `1` and `2`, EA `Suspect`, Météo-France `2`, DMI `validity:false`, NWS `X`, `Q` and `B`, Hub'Eau `12`, DWD road `1`, MIDAS status `1`, GHCNh `o`, `f` and source 345's `3` |
+| a value the source flags missing | null, the flag | CHMI `4`, ECCC `M`, IMGW meteorology `8` |
+| a value the source's own flag marks erroneous or doubtful (check `source`, soft by default) | soft: the value, `suspect:source`; hard: null, `rejected:source,raw:<text>` (a suspect level stays `suspect:source`, see below) | GHCN `QFLAG` and GHCNh, Frost `7`, CHMI `1` and `2`, Météo-France `2`, DMI `validity:false`, NWS `X`, `Q` and `B`, DWD road `1`, MIDAS status `1`, GHCNh `o`, `f` and source 345's `3` |
 | a value the source flags suspect or invalid, with no check yet | the value, with the flag | RMI `validated`, SMHI `Y` (neither is a verdict, see [what is not read](plausibility/judging.md#the-sources-own-verdict-source)) |
 
 <details>

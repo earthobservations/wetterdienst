@@ -41,6 +41,8 @@ BASELINE = DIRECTORY / "cli.baseline.json"
 #: `-v` is the verbosity of a command, as elsewhere; the version is `-V` (and `--version`)
 _V_IS_VERBOSE = "`-v` before a command is refused, naming `-V` for the version (GH-5212)"
 ACCEPTED_BREAKS: dict[str, str] = {
+    "wetterdienst glossary: --unit-type: choices concentration, conductivity, turbidity, volume, volume_per_time "
+    "were removed": "only the river networks, removed in 0.212.0 (GH-5282), measured it",
     "wetterdienst: -v: count changed from False to True": _V_IS_VERBOSE,
     "wetterdienst: -v: flag_value changed from True to None": _V_IS_VERBOSE,
     "wetterdienst: -v: is_flag changed from True to False": _V_IS_VERBOSE,

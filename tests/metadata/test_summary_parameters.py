@@ -52,7 +52,7 @@ LEFT_OUT = (
     ("the error or uncertainty of a station's own reading", r"^error_absolute_|_uncertainty$"),
     (
         "a quantity of one body of water",
-        r"^(discharge|stage|temperature_water|groundwater|wave_|flow_|oxygen_level|ph_value|electric_conductivity|turbidity|volume_reservoir|distance_river|ice_on_water|clearance_height)",
+        r"^(temperature_water|distance_river|ice_on_water)",
     ),
     (
         "an event the source records only where it happened, so that a null is none and no gap",
@@ -138,8 +138,6 @@ def test_the_dates_and_categories_a_blend_cannot_give_are_summarized_and_the_dir
     assert "wind_direction_mean" not in SUMMARIZABLE_PARAMETERS
     assert "phenology_flowering_beginning" in SUMMARIZABLE_PARAMETERS
     assert "precipitation_form" in SUMMARIZABLE_PARAMETERS
-    # a direction of water is a current, tied to one river: no summary either
-    assert "flow_direction" not in SUMMARIZABLE_PARAMETERS
 
 
 def test_the_quality_marks_are_covered_by_neither() -> None:

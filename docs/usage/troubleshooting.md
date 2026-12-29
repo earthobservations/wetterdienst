@@ -75,7 +75,7 @@ Also check:
 <summary><code>interpolate</code> and <code>summarize</code></summary>
 
 - `parameter-not-estimated` names what the estimate does not cover: an `interpolate` leaves out `precipitation_form` and a
-  count of days, which a `summarize` answers; both leave out a river's stage. No distance or window changes that.
+  count of days, which a `summarize` answers; both leave out a water temperature. No distance or window changes that.
 - `no-station-within-distance` gives the distance used, the option that set it, the nearest station with a record in the
   window, how far it is, and the value that reaches it.
 - If a widened `interpolate` then answers null rows, `point-not-surrounded` says the stations found do not surround the
@@ -344,9 +344,6 @@ That is a 400 `limit-exceeded`, and `limit` names which:
 The request took longer than `WD_RESTAPI_TIMEOUT` (60 seconds). What it downloaded is cached, so the same request may
 well succeed. For a long series, ask in pieces (a year at a time) or from Python. See
 [Timeout](restapi/limits.md#timeout).
-
-The first lookup of French river stations (`eaufrance/hubeau`) can take longer, as
-[every station's interval is measured](../data/provider/eaufrance/hubeau/index.md#the-first-lookup-is-slow). Ask again.
 
 ### `The server is working on 20 requests` or `is holding the rows` (503 `server-busy`)
 

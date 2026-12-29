@@ -39,8 +39,6 @@ NOT_FETCHED = {
     "meteo.data.gouv.fr": "the catalogue page of Météo-France, in its metadata",
     "www.aemet.es": "the home page of AEMET",
     "www.dmi.dk": "the documentation of DMI",
-    "www.eaufrance.fr": "the home page of Eaufrance",
-    "www.govdata.de": "the licence of the WSV",
     "www.ipma.pt": "the home page of IPMA",
     "www.meteoswiss.admin.ch": "the home page of MeteoSwiss",
     "www.nrcs.usda.gov": "the home page of the NRCS SNOTEL network, in its metadata",

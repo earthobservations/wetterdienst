@@ -44,7 +44,7 @@ are published under. Nothing is downloaded yet.
 
 The provider supplies three class attributes: `metadata` (the metadata model, see [Metadata](#metadata)), `_values`
 (the values class, a class and not an instance) and, optionally, `_history`. A provider can also set `_base_columns`
-(the stations columns it keeps beyond `STATIONS_SCHEMA`; WSV adds its river kilometre) and `_selects_by_period = True`
+(the stations columns it keeps beyond `STATIONS_SCHEMA`; IMGW adds its `short_code`) and `_selects_by_period = True`
 (DWD observation, derived and phenology, whose values class reads `self.periods` to decide which source to fetch), and
 override the methods that describe its releases: `_get_periods` (derive the periods from the requested interval),
 `_recent_span_of` and `_now_span_of` (how far back those releases reach, which the row limit of the REST API reads in

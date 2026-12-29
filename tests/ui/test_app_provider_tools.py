@@ -33,5 +33,4 @@ def test_the_networks_a_provider_page_must_tell_apart_have_a_name_in_words() -> 
         networks = [network.network for network in provider.networks if network.kind == "observation"]
         if len(networks) > 1 and "observation" not in networks:
             told_apart |= set(networks)
-    assert told_apart
     assert told_apart - labelled == set()

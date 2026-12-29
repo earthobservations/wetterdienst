@@ -10,7 +10,7 @@ change behaviour, update them. Do not add behaviour prose here.
 
 ## Project
 
-Wetterdienst gives unified access to weather, climate and hydrology data from many national providers
+Wetterdienst gives unified access to weather and climate data from many national providers
 (`src/wetterdienst/provider/`; `uv run wetterdienst providers` lists them). polars is the dataframe library throughout.
 `provider/eumetnet/opera` is no provider: it lists the OPERA radar sites for `dwd/radar` and the `radar` command, has no
 request class, and is not in the registry.
