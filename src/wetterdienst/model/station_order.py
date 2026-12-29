@@ -85,17 +85,15 @@ def record_order(
     )
     order = {}
     for station_id, first, last, is_open in records.select("station_id", "start", "end", "open").iter_rows():
-        last = None if is_open else last  # noqa: PLW2901
+        # a station that still reports has one end, however far behind its list is: it covers the window to its end,
+        # and its record runs to now
+        reporting = is_open or last is None or last >= now
         covered = dt.timedelta(0)
         if start is not None and end is not None:
             # negative where the record ends before the window: the further off, the worse
-            covered = min(end, last or end) - max(start, first or start)
-        length = (last or now) - first if first is not None else dt.timedelta(0)
-        order[station_id] = (
-            -(covered // dt.timedelta(microseconds=1)),
-            not (last is None or last >= now),
-            -length.days,
-        )
+            covered = min(end, end if reporting else last) - max(start, first or start)
+        length = (now if reporting else last) - first if first is not None else dt.timedelta(0)
+        order[station_id] = (-(covered // dt.timedelta(microseconds=1)), not reporting, -length.days)
     return order
 
 
@@ -121,8 +119,11 @@ def describe_other_matches(df: pl.DataFrame, station_ids: tuple[str, ...]) -> st
             if first is None and last is None:
                 continue
             since = f"{first:%Y}" if first is not None else "?"
-            until = "now" if ends.null_count() or last is None or last >= now else f"{last:%Y}"
-            spans[station_id] = f" ({since}-{until})"
+            if ends.null_count() or last is None:
+                # no end given, which does not say the station reports
+                spans[station_id] = f" (from {since})"
+            else:
+                spans[station_id] = f" ({since}-{'now' if last >= now else f'{last:%Y}'})"
     names = ", ".join(f"{station_id}{spans.get(station_id, '')}" for station_id in shown)
     count = len(station_ids)
     if count > len(shown):

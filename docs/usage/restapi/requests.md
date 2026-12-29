@@ -93,8 +93,9 @@ or a usage error. [The OpenAPI document](versioning.md#the-openapi-document) sta
   4. the closer whole name (the nearer station, for another name of a place), then the station id.
 
   A station list without dates is ordered by the last step alone.
-- Where the station read holds no values of a parameter, the `parameter-without-rows` warning names up to five of the
-  other equally good matches with the years of their records.
+- Where the station read holds no values of a parameter, the first `parameter-without-rows` warning (or
+  `station-skipped`, with `min_coverage`) names up to five of the other equally good matches with the years of their
+  records; `from 1950` is a record the list states no end for.
 - With a `timestamp` the name is matched among the stations that have a record in that window, so the best match is not
   a station that closed before it while one of the same name is open. A window that no station of the name covers is an
   empty result. `filter_by_name` does the same with the `start` and `end` of its request.

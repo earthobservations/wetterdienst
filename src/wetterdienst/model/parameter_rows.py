@@ -206,7 +206,8 @@ class ParameterRows:
         `nulls_dropped` is whether the answer leaves rows without a value out
         (`drop_nulls` in the long shape), which a station named in it may have been emptied by. `left_out` is the
         tally of an estimate, told what each station collected lets go, whether `enabled` or not. `other_matches` is
-        the sentence that names the stations a name matched as well as the one read (`describe_other_matches`).
+        the sentence that names the stations a name matched as well as the one read (`describe_other_matches`), added to
+        the first warning of the walk that says a station has nothing.
         """
         self._request = request
         self._other_matches = other_matches
@@ -260,6 +261,11 @@ class ParameterRows:
         #: for a window an event completes instead of a clock closing it, what completes it as the provider words it
         #: (`note_open_window`'s ``completed_by``), by parameter: it takes the place of the closing time
         self._open_completed_by: dict[str, str] = {}
+
+    def take_other_matches(self) -> str:
+        """Give the sentence that names the other matches of the name once, empty after it: an answer says it once."""
+        sentence, self._other_matches = self._other_matches, ""
+        return sentence
 
     def examine(self, station_id: str, datasets: Iterator[DatasetModel] | list[DatasetModel]) -> None:
         """Note that the station is read for these datasets, which the station index lists it for."""
@@ -737,7 +743,8 @@ class ParameterRows:
                 f"{' or '.join(hints).capitalize()}." if hints else "Leave it out, or try another station or window."
             )
             message = f"The source has no values for {subject} at {where}{window}{narrow}. {advice}"
-        warn_response(log, PARAMETER_WITHOUT_ROWS, message + self._other_matches, parameter=parameter, stations=listed)
+            message += self.take_other_matches()
+        warn_response(log, PARAMETER_WITHOUT_ROWS, message, parameter=parameter, stations=listed)
 
 
 #: what a window of a resolution is called in the warning of an estimate, by the resolution of the parameter

@@ -922,7 +922,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
     def _other_matches(self) -> str:
         """Name the stations a name matched as well as those read, empty for any other selection (GH-4874)."""
-        return describe_other_matches(self._sr._df_all, self._sr._equal_matches)  # noqa: SLF001
+        df = self._sr.request._record_bounds(self._sr._df_all)  # noqa: SLF001
+        return describe_other_matches(df, self._sr._equal_matches)  # noqa: SLF001
 
     def _stations_walked(self, position: int, collected: int, stations: int) -> ValuesResult:
         """Give the `StationsWalked` of this point of the walk, in the place of a result among those it yields."""
@@ -1027,7 +1028,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             log,
             "station-skipped",
             f"station {station_id} is skipped as percentage of actual values ({percentage}) "
-            f"is below threshold ({self._sr.options.min_coverage}).{self._other_matches()}",
+            f"is below threshold ({self._sr.options.min_coverage}).{rows.take_other_matches()}",
             level=logging.INFO,
         )
 

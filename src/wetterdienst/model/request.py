@@ -1616,8 +1616,9 @@ class TimeseriesRequest:
         names = candidates.get_column("name").to_list()
         station_ids = candidates.get_column("station_id").to_list()
         # (`start` and `end` are datetimes once the request is built, as above)
+        # by the dates the row estimate counts a record by (`_record_bounds`: those of ECCC's list bound no rows)
         order = record_order(
-            df_all,
+            self._record_bounds(df_all),
             cast("dt.datetime | None", self.start),
             cast("dt.datetime | None", self.end),
             local_date_ends=self._local_date_ends,

@@ -69,7 +69,7 @@ The [MCP](../mcp.md) tool `stations`, which answers [compact text](../compact.md
 <!-- /tabs -->
 
 The answer to the REST call, shortened to the first of its three stations (the others are `01048` Dresden-Klotzsche and
-`01050` Dresden-Hosterwitz) and to some of its fields:
+`01051` Dresden-Strehlen) and to some of its fields:
 
 ```json
 {
@@ -81,12 +81,12 @@ The answer to the REST call, shortened to the first of its three stations (the o
     {
       "resolution": "daily",
       "dataset": "climate_summary",
-      "station_id": "01051",
-      "start_timestamp": "1936-01-01T00:00:00.000000+00:00",
-      "latitude": 51.0249,
-      "longitude": 13.775,
-      "elevation": 119.0,
-      "name": "Dresden-Strehlen",
+      "station_id": "01050",
+      "start_timestamp": "1923-06-01T00:00:00.000000+00:00",
+      "latitude": 51.0221,
+      "longitude": 13.847,
+      "elevation": 112.0,
+      "name": "Dresden-Hosterwitz",
       "region": "Sachsen"
     }
   ]

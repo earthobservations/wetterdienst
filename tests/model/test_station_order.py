@@ -71,6 +71,16 @@ def test_with_a_window_the_record_that_covers_more_of_it_comes_first() -> None:
     assert _ordered(df, _day(2020), _day(2020, 12, 31))[:2] == ["3", "2"]
 
 
+@pytest.mark.parametrize("window", [(_day(2026), _day(2026, 12, 31)), (_day(2026, 12), _day(2026, 12, 31))])
+@pytest.mark.parametrize("end", [_day(2026, 12, 29), None])
+def test_how_far_a_list_end_lags_does_not_decide_between_reporting_stations(
+    window: tuple[dt.datetime, dt.datetime], end: dt.datetime | None
+) -> None:
+    """Both cover a window that runs past now, so the longer record decides."""
+    df = _list([("1", "A", _day(2024), end), ("2", "A", _day(1900), _day(2026, 12, 27))])
+    assert _ordered(df, *window) == ["2", "1"]
+
+
 @pytest.mark.parametrize(
     ("resolution", "end", "reporting"),
     [("daily", _day(2026, 12, 1), False), ("monthly", _day(2026, 11, 1), True), ("annual", _day(2025, 12, 31), True)],
@@ -162,3 +172,26 @@ def test_a_station_without_the_parameter_names_the_other_matches(monkeypatch: py
     whole = DwdObservationRequest(parameters="daily/climate_summary/temperature_air_max_2m", settings=Settings())
     result = whole.filter_by_name("Frankfurt").values().all()
     assert "1 other station matches the name as well: 01415 (1976-1988)." in result.warnings[0]["message"]
+
+
+def test_a_record_without_an_end_is_not_said_to_run_to_now() -> None:
+    """A list that states no end does not say that the station reports."""
+    assert "1 (from 1950)." in describe_other_matches(_list([("1", "A", _day(1950), None)]), ("1",))
+
+
+def test_the_other_matches_are_named_once_in_an_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every parameter has its own warning; the list of other stations is not repeated in each."""
+    _serve(monkeypatch, _list([("1", "A", _day(1949), None), ("2", "A", _day(1976), _day(1988))]))
+    monkeypatch.setattr(
+        DwdObservationValues, "_collect_station_parameter_or_dataset", lambda *_args, **_kwargs: pl.DataFrame()
+    )
+    request = DwdObservationRequest(
+        parameters=[
+            "daily/climate_summary/temperature_air_max_2m",
+            "daily/climate_summary/temperature_air_min_2m",
+        ],
+        settings=Settings(),
+    )
+    messages = [warning["message"] for warning in request.filter_by_name("A").values().all().warnings]
+    assert len(messages) == 2
+    assert sum("the name as well" in message for message in messages) == 1
