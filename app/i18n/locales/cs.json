@@ -744,6 +744,7 @@
   },
   "providers": {
     "title": "Poskytovatelé",
+    "toolsTitle": "Co tu můžeš dělat",
     "subtitle": "Kdo data zveřejňuje, pod jakou licencí a co který poskytovatel nabízí",
     "searchPlaceholder": "Hledej název, zemi nebo kód…",
     "allKinds": "Všechny druhy dat",

@@ -744,6 +744,7 @@
   },
   "providers": {
     "title": "Udbydere",
+    "toolsTitle": "Det kan du gøre her",
     "subtitle": "Hvem der udgiver dataene, under hvilken licens, og hvad hver udbyder tilbyder",
     "searchPlaceholder": "Søg efter navn, land eller kode…",
     "allKinds": "Alle slags data",

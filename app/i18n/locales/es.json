@@ -744,6 +744,7 @@
   },
   "providers": {
     "title": "Proveedores",
+    "toolsTitle": "Qué puedes hacer aquí",
     "subtitle": "Quién publica los datos, con qué licencia y qué ofrece cada proveedor",
     "searchPlaceholder": "Busca nombre, país o código…",
     "allKinds": "Todos los tipos de datos",

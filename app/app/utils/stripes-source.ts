@@ -35,7 +35,7 @@ export const DWD_STRIPES_PARAMETER: Record<StripesKind, string> = {
 /** The fewest years a station's record must span to be listed: the length of record the colour scale needs (`MIN_RECORD_YEARS`) */
 export const MIN_SPAN_YEARS = 10
 
-const DWD_NETWORK = { provider: 'dwd', network: 'observation' } as const
+export const DWD_NETWORK = { provider: 'dwd', network: 'observation' } as const
 
 const yearOf = (timestamp: string): number => Number(timestamp.slice(0, 4))
 
