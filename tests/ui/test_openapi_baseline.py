@@ -1207,3 +1207,62 @@ def test_values_that_are_only_described_are_no_types() -> None:
 
     assert _map_change(described, fixed) == ([], [])
     assert _map_change(_STRINGS, described)[0] == [f"{_ANSWER}: the values under its keys are no longer typed"]
+
+
+@pytest.mark.parametrize(
+    ("value", "member", "findings"),
+    [
+        # a value may be a string and the named member may not: a request refuses what it took
+        pytest.param(
+            {"anyOf": [{"type": "string"}, _ref("Node")]}, _ref("Node"), ([], ["refused"]), id="narrower-member"
+        ),
+        # `child: Node | None` adds a null to what an answer's values may be
+        pytest.param(_ref("Node"), {"anyOf": [_ref("Node"), {"type": "null"}]}, (["new null"], []), id="nullable"),
+    ],
+)
+def test_a_key_named_in_a_recursive_map_unlike_its_values_ends(
+    value: dict[str, Any], member: dict[str, Any], findings: tuple[list[str], list[str]]
+) -> None:
+    """The comparison ends where the named key and the map's values are not the same schema, too."""
+    documents = []
+    for properties in ({}, {"child": member}):
+        document = _document()
+        document["components"]["schemas"]["Node"] = {
+            "type": "object",
+            "additionalProperties": value,
+            "properties": copy.deepcopy(properties),
+        }
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = _ref("Node")
+        _at(document, *_OP)["requestBody"]["content"]["application/json"]["schema"] = _ref("Node")
+        documents.append(document)
+
+    found = breaking_changes(*documents)
+
+    answers, asked = findings
+    assert found == [f"{_ANSWER}: member child is no value of the map it was added to" for _ in answers] + [
+        f"{_ASKED}: member child is no value of the map it was added to" for _ in asked
+    ]
+
+
+@pytest.mark.parametrize(
+    "anything",
+    [
+        pytest.param(_ref("JsonValue"), id="reference-to-an-untyped-component"),
+        pytest.param({"anyOf": [{}, {"type": "null"}]}, id="any-or-null"),
+    ],
+)
+def test_a_map_of_any_value_behind_a_reference_or_a_union_is_untyped(anything: dict[str, Any]) -> None:
+    """`dict[str, JsonValue]` and `dict[str, Any | None]` hold a value to nothing, as `{}` does."""
+    untyped = {"type": "object", "additionalProperties": anything}
+    fixed = {"type": "object", "properties": {"a": {"type": "string"}}}
+    documents = []
+    for schema in (_STRINGS, untyped, fixed, {"type": "object", "additionalProperties": True}):
+        document = _document()
+        document["components"]["schemas"]["JsonValue"] = {}
+        _at(document, *_OP)["responses"]["200"]["content"]["application/json"]["schema"] = schema
+        documents.append(document)
+    strings, map_of_anything, members, open_map = documents
+
+    assert breaking_changes(strings, map_of_anything) == [f"{_ANSWER}: the values under its keys are no longer typed"]
+    assert breaking_changes(map_of_anything, members) == []
+    assert breaking_changes(map_of_anything, open_map) == []

@@ -528,14 +528,14 @@ def _map(
     # an answer that is no object any more (`object | null` that is `null`) has no keys to speak of
     if new_type is not None and "object" not in _as_set(new_type):
         return []
-    if not _says_something(values):
+    if not _says_something(old, values):
         # a request that took any key and takes none now
         if asked and values is not False and new_values is False:
             return [f"{where}: is no longer an object of any key"]
         return []
     new_properties = new_node.get("properties", {})
     found = []
-    if _says_something(new_values):
+    if _says_something(new, new_values):
         found += _schema(old, new, f"{where}{{}}", values, new_values, asked=asked, seen=seen)
     elif new_values is False or (new_properties and new_values is None):
         return [f"{where}: is no longer an object of any key"]
@@ -561,26 +561,26 @@ def _named_keys(
     # a key that has a member of its own now: whoever reads or sends the map meets it as one of the values
     for name in sorted(new_properties.keys() - old_properties.keys()):
         value = next((schema for pattern, schema in patterns.items() if re.search(pattern, name)), values)
-        member, inner = new_properties[name], seen
-        # the guard of a recursive schema, which `_schema` cannot keep once the references are followed here
-        if "$ref" in value and "$ref" in member:
-            pair = (value["$ref"], member["$ref"])
-            if pair in seen:
-                continue
-            inner = seen | {pair}
+        # the references are left to `_schema`, whose guard ends the comparison of a recursive schema
+        told = _schema(old, new, where, value, new_properties[name], asked=asked, seen=seen)
         # the default of a member says what stands for it where it is left out, not what a value of it may be
-        value, member = (
-            {key: of for key, of in node.items() if key != "default"}
-            for node in (old.resolve(value), new.resolve(member))
-        )
-        if _schema(old, new, where, value, member, asked=asked, seen=inner):
+        if any(not finding.startswith(f"{where}: default changed from ") for finding in told):
             found.append(f"{where}: member {name} is no value of the map it was added to")
     return found
 
 
-def _says_something(values: Any) -> bool:  # noqa: ANN401
-    """Say whether an `additionalProperties` holds a value to anything: a schema of more than annotations."""
-    return isinstance(values, dict) and bool(values.keys() - {"title", "description", "examples"})
+def _says_something(document: _Document, values: Any) -> bool:  # noqa: ANN401
+    """Say whether an `additionalProperties` holds a value to anything: a schema of more than annotations.
+
+    A reference is followed (pydantic writes `JsonValue` as a component `{}`), and a union holds a value to something
+    only if each of its alternatives does.
+    """
+    if not isinstance(values, dict):
+        return False
+    node = document.resolve(values)
+    if alternatives := node.get("anyOf") or node.get("oneOf"):
+        return all(_says_something(document, alternative) for alternative in alternatives)
+    return bool(node.keys() - {"title", "description", "examples"})
 
 
 def _default(where: str, old_node: dict[str, Any], new_node: dict[str, Any]) -> list[str]:
