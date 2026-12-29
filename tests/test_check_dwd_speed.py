@@ -23,6 +23,12 @@ speed = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(speed)
 
 
+@pytest.fixture(autouse=True)
+def _no_job_summary(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the reports of these tests out of the summary of the CI job that runs them."""
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+
+
 @contextmanager
 def _server(answer: Callable[[BaseHTTPRequestHandler], None]) -> Generator[str]:
     class Handler(BaseHTTPRequestHandler):
