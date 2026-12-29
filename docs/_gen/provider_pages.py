@@ -159,8 +159,12 @@ def resolution(argument: str, body: str) -> str:  # noqa: ARG001
     out = [f"{count}. Ask for one as `{model.name}/<dataset>`."]
     if model.description:
         out.append(model.description)
-    table = ["| dataset to ask for | what is in it |", "| --- | --- |"]
-    table += [f"| [`{model.name}/{d.name}`](#{d.name}) | {_cell(d.description or '')} |" for d in datasets]
+    names = [f"[`{model.name}/{d.name}`](#{d.name})" for d in datasets]
+    if any(d.description for d in datasets):
+        table = ["| dataset to ask for | what is in it |", "| --- | --- |"]
+        table += [f"| {name} | {_cell(d.description or '')} |" for name, d in zip(names, datasets, strict=True)]
+    else:
+        table = ["| dataset to ask for |", "| --- |", *(f"| {name} |" for name in names)]
     out.append("\n".join(["<!-- dataset-table -->", "", *table, "", "<!-- /dataset-table -->"]))
     if model.name_original != model.name:
         out.append(f"The source calls this resolution `{model.name_original}`.")

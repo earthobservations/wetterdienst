@@ -1,44 +1,21 @@
-# 15_minutes
+# 15-minute data
 
-## metadata
+```{provider-resolution} dwd/road/15_minutes
+```
 
-| property      | value                                                                          |
-|---------------|--------------------------------------------------------------------------------|
-| name          | 15_minutes                                                                     |
-| original_name | 15_minutes                                                                     |
-| url           | [here](https://opendata.dwd.de/weather/weather_reports/road_weather_stations/) |
+At the source: [source folder](https://opendata.dwd.de/weather/weather_reports/road_weather_stations/)
 
-## datasets
+## Datasets
 
 ### data
 
-#### metadata
+```{provider-dataset} dwd/road/15_minutes/data
+```
 
-| property      | value                                                                          |
-|---------------|--------------------------------------------------------------------------------|
-| name          | data                                                                           |
-| original_name | data                                                                           |
-| description   | Road weather data of the road weather stations on German roads (Glättemeldeanlagen of the road authorities of the Länder), reported in the standard period of 15 minutes                         |
-| access        | [here](https://opendata.dwd.de/weather/weather_reports/road_weather_stations/) |
+At the source: [source folder](https://opendata.dwd.de/weather/weather_reports/road_weather_stations/)
 
-#### parameters
-
-| name                                  | original name                            | description                      | unit | constraints |
-|---------------------------------------|------------------------------------------|----------------------------------|------|-------------|
-| {term}`humidity_relative` | relativeHumidity | relative humidity (BUFR 0 13 003, no time period or statistic attached) | % | >=0,<=100 |
-| {term}`precipitation_type_flags` | precipitationType | type of precipitation, the bit flags of BUFR 0 20 021 (rain is bit 5 of 30, 33554432) | - | - |
-| {term}`precipitation_amount` | totalPrecipitationOrTotalWaterEquivalent | precipitation height over the period the station states (15 minutes in most station groups, 10 at KO, RP and SD, none stated in some) | mm | >=0 |
-| {term}`precipitation_intensity` | intensityOfPrecipitation | precipitation intensity | mm/s | >=0 |
-| {term}`road_surface_condition` | roadSurfaceCondition | road surface condition, a code: 0 dry, 1 moist, 2 wet, 3 rime, 4 snow, 5 ice, 6 glaze, 7 not dry (BUFR code table 0 20 241, the same codes as 0 20 138); not the codes of DWD's SWSMOS forecast (1 dry, 2 moist, 3 snow, ...), which is `road_surface_condition_forecast` | - | - |
-| {term}`temperature_air` | airTemperature | air temperature (BUFR 0 12 101, no time period or statistic attached); the sensor stands 4 to 5 m above ground (BUFR 0 07 032 reads 4.0, 4.05 or 5.0 m by station group, none in four of them) | K | - |
-| {term}`temperature_dew_point` | dewpointTemperature | dew point temperature (BUFR 0 12 103, no time period or statistic attached); the sensor stands 4 to 5 m above ground (BUFR 0 07 032 reads 4.0, 4.05 or 5.0 m by station group, none in four of them) | K | - |
-| {term}`temperature_surface` | roadSurfaceTemperature | road surface temperature (BUFR 0 12 241, no time period or statistic attached) | K | - |
-| {term}`visibility` | horizontalVisibility | visibility range | m | >=0 |
-| {term}`water_film_thickness` | waterFilmThickness | thickness of water film | m | >=0 |
-| {term}`wind_direction` | windDirection | mean direction of wind over the period the station states (10 or 15 minutes, none stated in some station groups) | ° | >=0,<=360 |
-| {term}`wind_direction_gust_max` | maximumWindGustDirection | direction of maximum wind gust | ° | >=0,<=360 |
-| {term}`wind_gust_max` | maximumWindGustSpeed | maximum wind gust over the period the station states (10 or 15 minutes, none stated in some station groups) | m/s | >=0 |
-| {term}`wind_speed` | windSpeed | mean wind speed over the period the station states (10 or 15 minutes, none stated in some station groups) | m/s | >=0 |
+<details>
+<summary>The averaging window of the wind, and the units in the table</summary>
 
 :::{note}
 `wind_speed`, `wind_direction` and `wind_gust_max` carry no averaging window in their names because the
@@ -52,7 +29,7 @@ not read from the message.
 :::
 
 :::{note}
-The `unit` column above is the unit this network **publishes** in, not the one a request returns,
+The `unit` column of the table above is the unit this network **publishes** in, not the one a request returns,
 the parser labelling the BUFR units of what it decodes and converting nothing itself. Five rows
 differ from what comes back under the default targets: the three temperatures read `K` and come back in °C;
 {term}`precipitation_intensity` is per second and comes back per hour; and
@@ -62,7 +39,7 @@ published `%` and comes back in `%`). The `unit_targets` option
 
 Where the model spells a unit differently from BUFR the column carries the model's spelling of the
 same quantity -- `mm` for a `kg m-2`, `°` for a `deg` -- and the two coded rows,
-{term}`precipitation_type_flags` and {term}`road_surface_condition`, read `-` because a flag table
+{term}`precipitation_type_flags` and {term}`road_surface_condition`, have an empty cell there because a flag table
 and a code table have no unit to give.
 
 Two are published in units a reader might not expect, one per second and one in metres.
@@ -79,6 +56,8 @@ metres -- which is why the numbers came back too small: claiming a smaller unit 
 quantity. And because each of those was also its type's default target, nothing converted, so the
 error was the whole factor, 3600 and 100.
 :::
+
+</details>
 
 #### precipitation type
 

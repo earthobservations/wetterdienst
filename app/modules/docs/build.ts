@@ -21,7 +21,7 @@ import { LLMS_SITE } from '../../shared/utils/docs-llms'
 import { cutAtWord, DOCS_PAGES_FILE } from '../../shared/utils/docs-pages'
 import { convertMyst } from './convert'
 import { datesFromFile, fileDates, latestDay } from './dates.mjs'
-import { aliasesOf, headingsIn, headingsOf, parseBody } from './ids'
+import { aliasesOf, headingsIn, headingsOf, parseBody, sphinxId } from './ids'
 import { fenceOf, headingOf } from './lines'
 import { buildNavigation } from './navigation'
 import { outputLookup, readOutputs } from './outputs'
@@ -50,10 +50,24 @@ export function metadataAnchors(source: string): Record<string, string> {
 }
 
 /**
+ * The page of a resolution is titled in words (`Daily data`, GH-5029): the ids its title had as the resolution's name lead to the title
+ */
+export async function titleAnchors(file: string, title: string): Promise<string[]> {
+  const name = /^data\/provider\/[^/]+\/[^/]+\/([0-9a-z_]+)\.md$/.exec(file)?.[1]
+  if (!name || !title.endsWith(' data'))
+    return []
+  const ids = await Promise.all([name, name.replace('_', ' ')].map(async old => (await headingsOf(`# ${old}`))[0]!.id))
+  // Sphinx's id of the name, which drops the number it begins with (`10_minutes` was `#minutes`)
+  return [...new Set([...ids, sphinxId(name)])].filter(Boolean)
+}
+
+/**
  * The headings a page no longer has (GH-5029, GH-5215), to the id of the heading that says it now: an old link to one is followed there (the page's
  * `aliases`, as for the ids of Sphinx)
  */
 export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  // one heading for three datasets, now one for each (GH-5029)
+  'data/provider/dwd/derived/monthly.md': { cooling_degreehours: 'cooling_degreehours_13' },
   'index.md': {
     'two-ways-in': 'pick-how-you-want-to-work',
     'install-and-make-a-first-request': 'pick-how-you-want-to-work',
@@ -68,8 +82,6 @@ export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, st
     'the-same-request-on-the-command-line': 'your-first-request',
     'the-same-request-from-the-rest-api': 'your-first-request',
   },
-  // the title says it in words now (GH-5029)
-  'data/provider/dwd/observation/daily.md': { daily: 'daily-data' },
   // the long list gave way to a short page (GH-5215)
   'usage/migrating.md': {
     'installation': 'how-to-upgrade',
@@ -310,6 +322,10 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
         aliases[old] = id
       else
         problems.push(`${entry.file}: the removed anchor #${old} leads to #${id}, which is no heading of the page`)
+    }
+    for (const old of await titleAnchors(entry.file, title)) {
+      if (!anchors.get(entry.file)!.includes(old))
+        aliases[old] = titleIds.get(entry.file)!
     }
     const seoTitle = entry.route === '/docs' ? 'Documentation' : (qualified.get(entry.route) ?? title)
     const lastmod = dates && !read.generated ? latestDay([join(paths.source, entry.file), ...read.files].map(file => dates.of(file))) : undefined
