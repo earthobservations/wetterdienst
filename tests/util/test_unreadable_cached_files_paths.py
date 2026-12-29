@@ -565,8 +565,13 @@ def test_a_drop_where_nothing_is_cached_holds_nothing_back(tmp_path: Path, optio
 @pytest.mark.parametrize(
     ("body", "downloads"),
     # a page is no word of AEMET's, and is held like any other; its own report of a failure is not
-    [(b"<html>maintenance</html>", 2), (b'{"estado": 200}', 2), (b'{"estado": 429, "descripcion": "wait"}', 5)],
-    ids=["page", "no-link", "rate-limit"],
+    [
+        (b"<html>maintenance</html>", 2),
+        (b'{"estado": 200}', 2),
+        (b"{}", 2),
+        (b'{"estado": 429, "descripcion": "wait"}', 5),
+    ],
+    ids=["page", "no-link", "no-estado", "rate-limit"],
 )
 def test_an_aemet_envelope_that_is_merely_no_good_is_held_to_the_cooldown(
     server: ThreadingHTTPServer, tmp_path: Path, body: bytes, downloads: int

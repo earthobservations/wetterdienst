@@ -374,8 +374,12 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         file = _download_with_rate_limit_retry(url, settings, ttl, client_kwargs=client_kwargs)
         envelope = _read_envelope(file)
     if isinstance(envelope, Exception):
-        # a page that is no envelope says nothing AEMET would take back with the next request
-        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=isinstance(envelope, _AemetBodyError))
+        # a page that is no envelope, or an object with no `estado` (a proxy's), is no report of AEMET's that the next
+        # request could find taken back
+        no_report = isinstance(envelope, _AemetBodyError) or (
+            isinstance(envelope, _AemetEnvelopeError) and envelope.status is None
+        )
+        _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=no_report)
         return _as_outage(envelope, file.url, file.status)
     if not isinstance(envelope.get("datos"), str):
         _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
@@ -397,8 +401,8 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         return _as_outage(datos_file.content, datos_file.url, datos_file.status)
     payload = datos_file.content.read()
     if not _is_json_array(payload):
-        # a maintenance page or an error object answered with a 200: neither the body nor the link
-        # that led to it is asked again from the cache
+        # a maintenance page or an error object answered with a 200: the body and the link that led to it are both
+        # dropped, once in the cooldown
         _drop_cached_body(datos_file, settings, ttl, settings.fsspec_client_kwargs, cooldown=True)
         _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
         return _AemetBodyError("AEMET answered with something other than a JSON array as the data")

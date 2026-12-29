@@ -261,9 +261,9 @@ failure itself, or raises a `DownloadError` for a body, calls `drop_unreadable_d
   to the caller and the file's failure here (`_UnreadableBodyError`).
 - **No loop.** A file is dropped at most once in five minutes, and the cooldown is `drop_cached_file`'s own (GH-5248):
   a reader that calls it for an answer it cannot use, as `dwd/kostra`, `snotel`, `frost` or `oscar` do, is held to it
-  with no more to do. `cooldown=False` is only for AEMET's envelope where it reports a failure (a refused key is asked
-  once more, a lifted rate limit is seen by the next request); an error that another provider writes into a 200 is held
-  like any other body it cannot use. One that fails again right after it was fetched anew is a
+  with no more to do. `cooldown=False` is AEMET's alone: its envelope where it reports a failure or names data that
+  cannot be fetched (a refused key is asked once more, a lifted rate limit is seen by the next request) and its
+  credential probe. An error that another provider writes into a 200 is held like any other body it cannot use. One that fails again right after it was fetched anew is a
   reader that cannot read a good file, or a provider that sends a bad one for a while: it stays, fails at no cost to the
   provider, and is dropped once the five minutes are over. A reader that reads again at once (a MOSMIX or DMO run that
   is no zip, a SWSMOS run, a storm-cell scan, a KOSTRA table) reads through the cache, so it asks the provider only
