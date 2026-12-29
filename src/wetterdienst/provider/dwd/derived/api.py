@@ -49,7 +49,13 @@ from wetterdienst.provider.dwd.observation.fileindex import (
 )
 from wetterdienst.provider.dwd.observation.stationslexikon import with_wmo_id
 from wetterdienst.provider.dwd.observation.wigos import DWD_DERIVED_WIGOS_SCHEME
-from wetterdienst.util.network import File, download_file, list_remote_files_fsspec
+from wetterdienst.util.network import (
+    File,
+    _UnreadableBodyError,
+    _without_url_secrets,
+    download_file,
+    list_remote_files_fsspec,
+)
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -92,6 +98,9 @@ def _get_data_from_file(
     """
     if isinstance(downloaded_file.content, Exception):
         return pl.DataFrame()
+    head = downloaded_file.content.getvalue()[:256].lstrip()
+    if not head or head.startswith(b"<"):
+        raise _UnreadableBodyError(_without_url_secrets(downloaded_file.url), "what arrived is no data file")
     df = pl.read_csv(
         downloaded_file.content,
         separator=";",
