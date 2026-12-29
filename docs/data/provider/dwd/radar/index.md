@@ -1,6 +1,50 @@
 # Radar
 
-## Overview
+DWD's weather radar: composites over Germany with a short forecast, and the products of the single radar sites.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Germany (national network) |
+| Data | Radar images |
+| API key | not needed |
+| Licence | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Credit line | Source: Deutscher Wetterdienst |
+| In a request | `DwdRadarValues` in Python; frames of the rain loop at `/api/v1/radar/frames` |
+
+<!-- /facts -->
+
+## A first request
+
+The files of the 5-minute precipitation composite of the last half hour, run by run. The command line's `radar` command lists the radar sites.
+
+```python
+import datetime as dt
+
+from wetterdienst.provider.dwd.radar import DwdRadarParameter, DwdRadarValues
+
+request = DwdRadarValues(
+    parameter=DwdRadarParameter.RV_REFLECTIVITY,
+    start=dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=30),
+    end=dt.timedelta(minutes=5),
+)
+for result in request.query():
+    print(result.timestamp, result.filename)
+```
+
+## What to watch for
+
+- **About two days** of most products are kept at DWD.
+- **Formats** differ by product ([table](#products-and-their-formats)); HDF5 files need `h5py` or `wradlib` to read.
+- **Amounts:** RADOLAN precipitation is given in 1/10 mm.
+
+## Datasets
+
+<details>
+<summary>The radar products and their formats</summary>
+
+#### Overview
 
 The DWD provides several data products produced by radar for different 
 [radar sites](https://opendata.dwd.de/weather/radar/sites/).
@@ -19,7 +63,7 @@ stored in the historical version. The daily version offers gliding sums of the l
 hours while the hourly version offers hourly sums of precipitation. The precipitation
 amount is given in 1/10 mm.
 
-## Products and their formats
+#### Products and their formats
 
 Which formats the products are served in, as read from the
 [opendata.dwd.de/weather/radar](https://opendata.dwd.de/weather/radar/) listings on 2026-10-22 (the formats are
@@ -112,7 +156,7 @@ for result in request.query():
 check it is HDF5 (the one of `LATEST` is not). The XML products are handed over as the bytes DWD wrote, to be parsed
 by the caller; nothing is read from any file.
 
-## What the products are
+#### What the products are
 
 The wording is DWD's, from its [product sheets](https://www.dwd.de/DE/leistungen/radarprodukte/radarprodukte.html)
 (the quotes are theirs, in German) and the attributes of the files (`what`, `how`, the ODIM quantity `quantity` of
@@ -145,7 +189,14 @@ The unfiltered reflectivity has two files for each sweep, TH and TV, and `elevat
 polarimetric moments have no folder of a filter, as the velocity and the reflectivity sweeps do (`hdf5/filter_simple`
 and `hdf5/filter_polarimetric`).
 
-## Radar frames on the REST API
+</details>
+
+## REST API
+
+<details>
+<summary>Radar frames on the REST API</summary>
+
+#### Radar frames on the REST API
 
 `GET /api/v1/radar/frames` and `GET /api/v1/radar/frame` (`/api/radar/...` is the same) serve the RV composite as
 map images, for a viewer that plays the last hours and DWD's forecast of the next two (GH-3788). The server decodes
@@ -243,3 +294,5 @@ and at most two are drawn at a time. The forecast is served for the newest three
 xradar and PROJ are not used. h5py reads the grid by its own filters in a build that leaks about the size of the grid on
 every read (h5py 3.16 with HDF5 2.0 on macOS grew by 5.7 MB per read, to 220 MB after 25 frames), so the one chunk of
 DWD's grid is inflated from its stored bytes by zlib, which does not, and is faster; any other layout is read by h5py.
+
+</details>

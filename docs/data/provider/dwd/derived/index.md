@@ -1,6 +1,85 @@
 # Derived
 
-## Overview
+Products that DWD computes from its measurements, such as heating and cooling degree days, radiation, sunshine and soil moisture.
+
+```{provider-facts} dwd/derived
+```
+
+## A first request
+
+The heating degree days of each month of 2024 at Dresden-Klotzsche (station `01048`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.derived import DwdDerivedRequest
+
+request = DwdDerivedRequest(
+    parameters=[
+        "monthly/heating_degreedays/heating_degree_day",
+    ],
+    start="2024-01-01",
+    end="2024-12-31",
+)
+values = request.filter_by_station_id("01048").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=derived \
+  --parameters=monthly/heating_degreedays/heating_degree_day \
+  --stations=01048 \
+  --timestamp=2024-01-01/2024-12-31
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=derived" \
+  -d "parameters=monthly/heating_degreedays/heating_degree_day" \
+  -d "stations=01048" \
+  -d "timestamp=2024-01-01/2024-12-31"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "derived",
+  "parameters": "monthly/heating_degreedays/heating_degree_day",
+  "stations": "01048",
+  "timestamp": "2024-01-01/2024-12-31"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Periods:** `historical` is quality controlled, `recent` not fully; for a time both hold, `historical` wins.
+- **Climate correction factors** are per postal code, not per station.
+- **DWD's sheets** disagree with the data in three places ([which](#sheets-of-dwd-that-the-data-contradict)).
+
+## Datasets
+
+```{provider-matrix} dwd/derived
+```
+
+<details>
+<summary>The products and what is not served yet</summary>
+
+#### Overview
 
 The DWD provides several [data products](https://opendata.dwd.de/climate_environment/CDC/derived_germany/) that are derived from weather data.
 
@@ -43,7 +122,14 @@ The derived products currently supported are:
 once a process, when the stations are read for all periods. DWD was asked on 2026-11-07 to add the lines and has not
 answered (2026-11-22); `dwd/derived` was not read again then ([GH-3258](https://github.com/earthobservations/wetterdienst/issues/3258)).
 
-## Sheets of DWD that the data contradict
+</details>
+
+## Data notes
+
+<details>
+<summary>DWD's sheets, station positions and station numbers</summary>
+
+#### Sheets of DWD that the data contradict
 
 Three of DWD's description sheets of this network say something the files rule out. The questions were sent to DWD
 on 2026-11-07 and are not answered (2026-11-22). Until DWD answers, wetterdienst changes no name and no value, and the
@@ -63,7 +149,7 @@ description of each parameter says what the data show:
 
 A late answer is a new issue.
 
-## Positions of the stations
+#### Positions of the stations
 
 Every list of stations carries a latitude and longitude except one: the stations of `monthly/climate_correction_factor`
 are the 100,000 postal codes, generated, with no position (checked 2026-11-18: no null position in any other dataset's
@@ -75,7 +161,7 @@ of the other datasets of the same request are found as before. A map of the post
 be drawn: it is a 422, as for [`dwd/pollen`](../pollen/index.md)
 ([GH-4206](https://github.com/earthobservations/wetterdienst/issues/4206)).
 
-## WIGOS ids of the stations
+#### WIGOS ids of the stations
 
 The datasets whose ids are DWD's station ids (the table below) also carry `wigos_id`, read from WMO's register
 OSCAR/Surface by the rule of [`dwd/observation`](../observation/index.md#wigos-ids-of-the-stations): the DWD id is the
@@ -84,7 +170,7 @@ stations of the degree days and degree hours and 288 of the 484 of the soil have
 do not read the register; where it cannot be read the stations come back with `wigos_id` null and the warning
 `wigos-ids-unavailable`.
 
-## WMO numbers of the stations
+#### WMO numbers of the stations
 
 The station lists carry no WMO number. Where the ids of a dataset are DWD's station ids, `wmo_id` is read from DWD's
 Stationslexikon, as for [`dwd/observation`](../observation/index.md#wmo-numbers-of-the-stations) (the same reader, the
@@ -104,6 +190,8 @@ such as `E426` for Großenkneten, or only the number of another product), so `wm
 `dwd/observation`. A postal code that equals the id of a station with a number (314 of the 100,000 do) is no such
 station, so the climate correction factor has no `wmo_id` whatever its codes are, and a request for the DUETT or
 the postal-code datasets does not read the Stationslexikon at all.
+
+</details>
 
 ```{toctree}
 :hidden:

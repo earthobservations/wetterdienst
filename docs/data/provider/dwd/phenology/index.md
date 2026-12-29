@@ -1,6 +1,89 @@
 # Phenology
 
-## Overview
+The days on which plants reached their stages of development, such as hazel flowering or the winter wheat harvest, reported by volunteers across Germany.
+
+```{provider-facts} dwd/phenology
+```
+
+## A first request
+
+The first hazel flowering of each recent year at station `07521`:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.phenology import DwdPhenologyRequest
+
+request = DwdPhenologyRequest(
+    parameters=[
+        "annual/annual_common_hazel/phenology_flowering_beginning",
+    ],
+    periods=["recent"],
+)
+values = request.filter_by_station_id("07521").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=phenology \
+  --parameters=annual/annual_common_hazel/phenology_flowering_beginning \
+  --periods=recent \
+  --stations=07521
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=phenology" \
+  -d "parameters=annual/annual_common_hazel/phenology_flowering_beginning" \
+  -d "periods=recent" \
+  -d "stations=07521"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "phenology",
+  "parameters": "annual/annual_common_hazel/phenology_flowering_beginning",
+  "periods": "recent",
+  "stations": "07521"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Value and date:** the value is a day of the year, the timestamp 1 January of the year it belongs to ([reading `Jultag`](#reading-jultag)).
+- **Dataset** means one plant and one group of reporters, such as `annual_common_hazel`.
+- **Size:** a `historical` request downloads the file of every station, 50 to 160 MB for the larger plants.
+
+## Datasets
+
+<details>
+<summary>Every plant dataset and its original name</summary>
+
+```{provider-matrix} dwd/phenology
+```
+
+</details>
+
+<details>
+<summary>The network, its data model and reading `Jultag`</summary>
+
+#### Overview
 
 The DWD phenological network records the **calendar of plant development**: for one plant at one
 station in one reference year, the day (DWD's `Jultag`, see [Reading `Jultag`](#reading-jultag)) on which a
@@ -23,7 +106,7 @@ is required. See the DWD's
 [phenology pages](https://www.dwd.de/DE/klimaumwelt/klimaueberwachung/phaenologie/phaenologie_node.html)
 for the observation guidelines behind the phase definitions.
 
-## Data model
+#### Data model
 
 Phenology carries one dimension the rest of the library does not — the plant. It maps onto the
 file layout:
@@ -54,7 +137,7 @@ request = DwdPhenologyRequest(
 values = next(request.filter_by_station_id("07521").values().query()).df
 ```
 
-## Reading `Jultag`
+#### Reading `Jultag`
 
 DWD's description files call `Jultag` the "day of the year" (`DDD`) and say nothing more about how it is
 counted. The data show that it is the day of the year only for a date in the reference year, and in a leap year
@@ -86,7 +169,14 @@ winter wheat and winter rape (annual reporters), hazel (both reporter groups) an
   days above, which come out in the wrong year. A few dozen rows (`Referenzjahr` 2013, station 12656,
   `20130510` is 257) follow none of it.
 
-## Periods
+</details>
+
+## Periods and licence
+
+<details>
+<summary>What `historical` and `recent` hold, and DWD's terms</summary>
+
+#### Periods
 
 - **historical** — the full archive, re-released about once a year. DWD leaves the previous
   releases in place beside the current one, distinguished only by the end year in the file name;
@@ -107,13 +197,15 @@ parses each file once and keeps the stations it asked for, so a many-station req
 than a one-station request — but a one-station request is not cheap.
 ```
 
-## License
+#### License
 
 The German Weather Service specified their data as being open though they ask you to
 reference them as copyright owner. Take a look at the
 [Open Data Strategy at the DWD](https://www.dwd.de/EN/ourservices/opendata/opendata.html)
 and the [Official Copyright](https://www.dwd.de/EN/service/legal_notice/legal_notice.html)
 statements before using the data.
+
+</details>
 
 ```{toctree}
 :hidden:

@@ -1,6 +1,81 @@
 # Mosmix
 
-## Overview
+Forecasts for more than 5,000 stations worldwide, which the German Weather Service (DWD) derives from weather models by statistics over each station's observations.
+
+```{provider-facts} dwd/mosmix
+```
+
+## A first request
+
+The air temperature of the newest forecast run for Dresden-Klotzsche (station `10488`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
+
+request = DwdMosmixRequest(
+    parameters=[
+        "hourly/large/temperature_air_2m",
+    ],
+)
+values = request.filter_by_station_id("10488").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=mosmix \
+  --parameters=hourly/large/temperature_air_2m \
+  --stations=10488
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=mosmix" \
+  -d "parameters=hourly/large/temperature_air_2m" \
+  -d "stations=10488"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "mosmix",
+  "parameters": "hourly/large/temperature_air_2m",
+  "stations": "10488"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Run:** without `issue` you get the newest model run; `data_updated_at` in the answer says which ([update date](#update-date)).
+- **Elements** differ in their window, their UTC steps and their last step: see [the elements](elements/index.md).
+- **Snow:** the dataset `snow` is published from November to April only; out of season a request for it is a 404.
+- **Station names** are written out by wetterdienst: compare stations by `station_id` ([more](#station-names)).
+
+## Datasets
+
+```{provider-matrix} dwd/mosmix
+```
+
+<details>
+<summary>Station names, MOSMIX-SNOW and the date of a run</summary>
+
+#### Overview
 
 [Mosmix](https://www.dwd.de/EN/ourservices/met_application_mosmix/met_application_mosmix.html) is a forecast product of 
 the DWD that is based on global weather models and that uses statistical downscaling for land-based climate stations 
@@ -12,7 +87,7 @@ and is published every hour while MOSMIX-L has a set of 114 parameters and is re
 Each element has its own window (1, 3, 6, 12 or 24 h), its own UTC steps and its own last step, and `RR1c` and
 `RR3c` are zero late in a run while the 12 and 24 h totals still carry rain: see [the elements](elements/index.md).
 
-## Station names
+#### Station names
 
 DWD's station catalogue writes nearly all names in capitals, mostly without umlauts or accents, and cuts them at 20
 characters. Wetterdienst writes them properly, for MOSMIX, [DMO](../dmo/index.md) and [POI](../poi/index.md). The
@@ -30,7 +105,7 @@ Some names stay cut, and some stay without their umlauts or accents, where DWD's
 are written. A station that DWD renames after a release gets its new name by these rules, without a completion or a
 GeoNames accent until the next release.
 
-## MOSMIX-SNOW
+#### MOSMIX-SNOW
 
 The dataset `hourly/snow` is [MOSMIX-SNOW](https://www.dwd.de/EN/ourservices/met_application_mosmix_snow/met_application_mosmix_snow.html),
 a forecast of new snow, of the probability of new snow above a depth and of the snow depth for 15 stations in the
@@ -57,7 +132,20 @@ be read, `stations` lists those 15.
 - The units and the meaning of the elements are those of DWD's
   [MetElementDefinition.xml](https://opendata.dwd.de/weather/lib/MetElementDefinition.xml).
 
-## Negative round-off
+#### Update date
+
+A forecast is dated by its model run: the `data_updated_at` of the
+[`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is the run the forecast is of (the `IssueTime` that the file states), not the time DWD published the file, so it
+is the same however often the run is read, and `retrieved_at` less `data_updated_at` is how old the forecast is.
+
+</details>
+
+## How values read
+
+<details>
+<summary>Negative round-off, the pressure error and the 24-hour mean temperature</summary>
+
+#### Negative round-off
 
 The model melts the last of a snow cover a little past zero: `SnCv`, the snow depth of MOSMIX-SNOW, is written as -0.01
 or -0.02 m for a few hours (20 of 11,760 values in the 49 runs of 2026-11-15 to 2026-11-17, at `Z901` and `Z934`, and
@@ -71,7 +159,7 @@ flagged `suspect:range`, the value kept, as every forecast value outside the ran
 the wind that MOSMIX-L writes below 0 now and then (`RSunD` to -10 %, `N05` to -8 %, `wwS` -1 %, `FF` -0.51 m/s) are not
 named by the floor and are held to the range, 0 at the low end: `suspect:range`. `E_DD`, a signed error, has no bound.
 
-## The error of the pressure, `E_PPP`
+#### The error of the pressure, `E_PPP`
 
 `E_PPP` is `error_absolute_pressure_air_sea_level`, the error of `PPPP`, `pressure_air_sea_level`. DWD's
 [element definition](https://opendata.dwd.de/weather/lib/MetElementDefinition.xml) calls `PPPP` "Surface pressure,
@@ -82,7 +170,7 @@ MOSMIX). DWD does not say in a sentence that `E_PPP` is the error of `PPPP`, so 
 description of the parameter. The parameter was called `error_absolute_pressure_air_site` before, which named the
 pressure at the station; MOSMIX has none, and the old name is refused with the new one named.
 
-## The 24 hours of `TM`
+#### The 24 hours of `TM`
 
 `temperature_air_mean_2m_last_24h` (`TM`, MOSMIX-L only) is "Mean temperature during the last 24 hours" in DWD's
 element table, given at the 06 UTC steps; which 24 hours is not stated. Against the hourly `TTT` of the same file, the
@@ -94,11 +182,7 @@ of the step with 1.1 K. That points one way and is not conclusive. The question 
 answers, the answer decides, and a rename is then a breaking change, announced as such
 ([GH-3137](https://github.com/earthobservations/wetterdienst/issues/3137)).
 
-## Update date
-
-A forecast is dated by its model run: the `data_updated_at` of the
-[`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is the run the forecast is of (the `IssueTime` that the file states), not the time DWD published the file, so it
-is the same however often the run is read, and `retrieved_at` less `data_updated_at` is how old the forecast is.
+</details>
 
 ```{toctree}
 :hidden:
