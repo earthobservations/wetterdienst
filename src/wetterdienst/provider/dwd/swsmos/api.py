@@ -36,7 +36,7 @@ from wetterdienst.provider.dwd.swsmos.metadata import DwdSwsmosMetadata
 from wetterdienst.util.archive import bunzip2
 from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
-from wetterdienst.util.network import download_file, list_remote_files_fsspec
+from wetterdienst.util.network import download_file, drop_unreadable_cached_file, list_remote_files_fsspec
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -91,7 +91,17 @@ def _read_run_csv(content: bytes, url: str) -> pl.DataFrame:
     if len(lines) < 3:
         return pl.DataFrame()
     csv = ("\n".join([lines[0], *lines[2:]])).encode()
-    return pl.read_csv(csv, separator=";", infer_schema_length=0)
+    df = pl.read_csv(csv, separator=";", infer_schema_length=0)
+    # asked here and not where each station is collected, so that a run without the columns, or with mostly stamps
+    # that are none, is one that cannot be read: dropped from the cache and left for the run before it (GH-4995). A
+    # stray row fails its own station only, where it is collected
+    df.get_column("ID")
+    stamps = df.get_column("YYYYMMDDHHmm")
+    unreadable = stamps.str.to_datetime("%Y%m%d%H%M", strict=False).null_count() - stamps.null_count()
+    if unreadable * 2 > df.height:
+        msg = f"{unreadable} of {df.height} stamps are no time"
+        raise ValueError(msg)
+    return df
 
 
 def _read_run(content: bytes, url: str, *, asked_again: bool = False) -> pl.DataFrame | None:
@@ -111,10 +121,10 @@ def _read_run(content: bytes, url: str, *, asked_again: bool = False) -> pl.Data
     does catch. A run file holds every station at every forecast hour, so one holding nothing is
     one that was not read.
     """
-    # the same run is read twice where the first body came from the cache and could not be read,
+    # the same run is read twice where the first body could not be read,
     # and a second line saying exactly what the first one said reads as the per-station repetition
     # this provider exists to have stopped doing
-    attempt = " (asked again past the cache)" if asked_again else ""
+    attempt = " (asked again)" if asked_again else ""
     try:
         df = _read_run_csv(content, url)
     except (OSError, ValueError, EOFError, pl.exceptions.PolarsError) as ex:
@@ -170,13 +180,13 @@ class DwdSwsmosValues(TimeseriesValues):
         an hour for a file that cannot have changed, every hour, to shorten a fault that needs DWD
         to be caught mid-write to happen at all. A long entry pays nothing in the healthy case and
         the re-ask carries the rare one. Repairing the bad entry itself, rather than aging it out,
-        is `download_file`'s to do (GH-1947).
+        is made where the run is read: a run that cannot be is dropped, once in five minutes (GH-4995).
 
         Which is also why the run before it is offered as a fallback. An uncached listing names a
         run the moment it appears, and a run still being written cannot be read; a body that cannot
-        be read is cached for twelve hours, so without somewhere else to go a single bad download
-        would empty every request for half a day. An hour-old forecast is what `LATEST` should mean
-        in that window, rather than nothing.
+        be read stays for up to five minutes after it was dropped once, so without somewhere else to
+        go a single bad download would empty every request for that long. An hour-old forecast is
+        what `LATEST` should mean in that window, rather than nothing.
         """
         issue = cast("DwdSwsmosRequest", self._sr.request).issue
         if issue is not DwdForecastDate.LATEST:
@@ -240,6 +250,19 @@ class DwdSwsmosValues(TimeseriesValues):
             return None
         return file.content.read()
 
+    @staticmethod
+    def _drop_run(url: str, ttl: CacheExpiry, settings: Settings) -> None:
+        """Drop the copy of a run that could not be read, at most once in the cooldown."""
+        drop_unreadable_cached_file(
+            ValueError("an unreadable run"),
+            url,
+            settings.cache_dir,
+            ttl,
+            settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+        )
+
     def _run_frame(self, settings: Settings) -> pl.DataFrame:
         """Resolve and parse the run once, for every station it answers for.
 
@@ -302,46 +325,20 @@ class DwdSwsmosValues(TimeseriesValues):
                 if content is not None and df is None and not settings.cache_disable:
                     # a body that cannot be read is held under its URL for as long as a good one
                     # would be, so what the cache hands back says nothing about what the server has
-                    # now. Asked once more past it, a run DWD has since finished writing is read
-                    # now.
-                    #
-                    # Whether to do this when a fallback exists was argued both ways in review, so
-                    # the trade is written down rather than left to the next reader. Against: a
-                    # `NO_CACHE` fetch is served by a plain `HTTPFileSystem`, so the good body is
-                    # never written back over the bad one -- every later request pays for the file
-                    # again, where falling back to the run before this one costs nothing and is
-                    # already correct. For: that fallback is not free either, it is an hour of
-                    # answering with yesterday's hour while the run the caller asked for sits
-                    # complete on the server, and it is invisible where the re-ask's cost is not.
-                    # `LATEST` means the newest run there is, not the newest one a stale cache
-                    # entry will admit to, so the re-ask is made either way. The duplicate fetch
-                    # this costs on a cache miss -- DWD listing a run mid-write, the body arriving
-                    # half-written and being asked for again a moment later -- is one request's
-                    # worth, against an hour of every request's.
-                    #
-                    # Where it is not one request's worth: a body that stays unreadable is read
-                    # from the cache and then fetched whole on every request until its entry
-                    # expires. For `LATEST` that ends within about two hours, as the bad run ages
-                    # out of the two candidates; for a pinned `issue`, which has one candidate and
-                    # a twelve-hour entry, it does not -- a caller polling a run DWD serves corrupt
-                    # pays a full 1.9 MB for every poll until the entry expires. Repairing that
-                    # means evicting the entry, which is `download_file`'s filesystem to evict and
-                    # every provider's to be broken by (GH-1947)
+                    # now. The copy is dropped and the run read once more, so a run DWD has since
+                    # finished writing is read now and held. The drop is made once in five minutes
+                    # (GH-4995): a run that stays broken is then read twice from the cache, at no
+                    # cost to DWD, and the run before it answers. For a pinned `issue`, which has
+                    # one candidate, that is an empty answer until the next drop. The second read
+                    # is made where the drop is refused too: another thread may have dropped and
+                    # replaced the copy this one failed on.
                     #
                     # Only a body that arrived and could not be read: a fetch that failed has
                     # already been retried by `download_file`, and asking a server that just
-                    # refused to serve the file is not a recovery.
-                    #
-                    # Guarded on `cache_disable`, which now means what it says. It did not when
-                    # this was written: `NetworkFilesystemManager` keyed its filesystems by TTL and
-                    # client kwargs alone and registered one only where that key was new, so a
-                    # request made with caching disabled was served by whatever had been registered
-                    # first in that thread, cache and all -- and reading the flag as "this body came
-                    # off the wire" would have skipped the re-ask in the one case that needed it.
-                    # GH-1947 put `cache_disable` in that key (GH-1954), so a request that disables
-                    # the cache is now built a filesystem that has none, and there is provably
-                    # nothing to ask past: the re-ask would fetch the same bytes down the same wire.
-                    content = self._run_content(url, CacheExpiry.NO_CACHE, settings)
+                    # refused to serve the file is not a recovery. Nothing is asked again where no
+                    # copy is held (`cache_disable`).
+                    self._drop_run(url, ttl, settings)
+                    content = self._run_content(url, ttl, settings)
                     df = _read_run(content, url, asked_again=True) if content is not None else None
                 if df is not None:
                     frame = df

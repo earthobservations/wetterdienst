@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { releaseDate } from '../../modules/app-release'
+import { hasPendingEntries, releaseDate } from '../../modules/app-release'
 import { buildDocs } from '../../modules/docs/build'
 import { datesFromFile, fileDates, latestDay } from '../../modules/docs/dates.mjs'
 import { docsPaths } from '../../modules/docs/paths'
@@ -762,5 +762,18 @@ describe('the day of the app\'s release', () => {
   it('is none where there are entries under Unreleased: the build holds changes no date names', () => {
     const unreleased = CHANGELOG.replace('## [Unreleased]\n', '## [Unreleased]\n\n### Fixed\n\n- a change\n')
     expect(releaseDate(unreleased, '0.62.0')).toBeUndefined()
+  })
+
+  it('has entries to release where there is an entry file, and not with the folder empty or gone', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'changelog-d-'))
+    try {
+      expect(hasPendingEntries(join(folder, 'app'))).toBe(false)
+      expect(hasPendingEntries(folder)).toBe(false)
+      writeFileSync(join(folder, '5243.fixed.md'), '- a change (GH-5243)\n')
+      expect(hasPendingEntries(folder)).toBe(true)
+    }
+    finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 })

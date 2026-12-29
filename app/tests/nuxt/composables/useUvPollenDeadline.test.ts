@@ -1,11 +1,11 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
 import { useUvPollen } from '~/composables/useUvPollen'
 import { forgetPollenRegions } from '~/utils/pollen-regions'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
-// The station reads of the UV & pollen panel are given up after the catalogue's limit (GH-5199). Nothing shows for a part
+// The reads of the UV & pollen panel are given up after the catalogue's limit (GH-5199, GH-5230). Nothing shows for a part
 // that failed, so what is held here is the request: given up, and for the regions, which are shared, asked for again.
 
 interface Asked { network: string, signal?: AbortSignal }
@@ -66,5 +66,43 @@ describe('the station reads of the UV and pollen panel', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(of('pollen')).toHaveLength(2)
     stop()
+  })
+})
+
+describe('the values reads of the UV and pollen panel', () => {
+  it('gives up the UV values that nothing answers (GH-5230)', async () => {
+    asked.answer = network => network === 'uvi' ? Promise.resolve({ stations: [{ station_id: '4', name: 'Dresden', latitude: 51.05, longitude: 13.74 }] }) : undefined
+    const signals: AbortSignal[] = []
+    vi.stubGlobal('fetch', vi.fn((_input, init) => {
+      signals.push(init.signal)
+      return new Promise(() => {})
+    }))
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const { stop } = run()
+    await vi.advanceTimersByTimeAsync(CATALOGUE_TIMEOUT_MS - 1000)
+    expect(signals.map(signal => signal.aborted)).toEqual([false])
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(signals[0]!.aborted).toBe(true)
+    stop()
+  })
+
+  it('does not send the pollen values where the page was left while the regions were loading', async () => {
+    let answer!: (value: unknown) => void
+    const regions = new Promise((resolve) => {
+      answer = resolve
+    })
+    asked.answer = network => network === 'observation' ? Promise.resolve({ stations: [observed] }) : network === 'pollen' ? regions : undefined
+    const signals: AbortSignal[] = []
+    vi.stubGlobal('fetch', vi.fn((_input, init) => {
+      signals.push(init.signal)
+      return new Promise(() => {})
+    }))
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const { stop } = run()
+    await vi.advanceTimersByTimeAsync(0)
+    stop()
+    answer({ stations: [{ station_id: '81', name: 'Sachsen', region: 'Sachsen', state: 'Sachsen', latitude: 51, longitude: 13 }] })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signals.every(signal => signal.aborted)).toBe(true)
   })
 })

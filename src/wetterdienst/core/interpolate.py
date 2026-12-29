@@ -61,6 +61,7 @@ from wetterdienst.model.schema import INTERPOLATED_SCHEMA, select_schema
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.logging import TqdmToLogger
 from wetterdienst.util.polars_util import without_negative_zero
+from wetterdienst.util.progress import progress_bar
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -70,6 +71,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.request import TimeseriesRequest
     from wetterdienst.model.result import StationsResult
     from wetterdienst.options import Options
+    from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
 
@@ -436,7 +438,9 @@ def request_stations(  # noqa: C901, PLR0915
     tqdm_out = TqdmToLogger(log, level=logging.INFO)
     surrounds: dict[tuple[str, str, str], bool] = {}
     # the rounds are one walk to the provider: one run of a forecast, one count against a quota, one outage
-    with values._one_walk():  # noqa: SLF001
+    # one live bar over all rounds: how many stations they will read is not known beforehand
+    bar = progress_bar(cast("Settings", request.settings), "interpolate", at_most=len(stations_by_id))
+    with values._one_walk(), values._showing_progress(bar):  # noqa: SLF001
         while wanted := _stations_wanted(plans, readings, read, weigh, surrounds):
             # in the order of the ranking
             batch = [station_id for station_id in stations_by_id if station_id in wanted]

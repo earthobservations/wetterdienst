@@ -125,7 +125,7 @@ dependencies = [
     "rapidfuzz>=3.7,<4",
     "stamina>=25.1.0,<27",
     "tabulate>=0.9,<1",
-    "tqdm>=4.64,<5",
+    "tqdm>=4.66.3,<5",
     # every `TypedDict` in the package (model/result.py, ui/core.py, ui/restapi.py) comes from here, not from
     # `typing`: pydantic refuses typing.TypedDict as a response model below Python 3.12
     "typing-extensions>=4.15.0,<5",
@@ -402,6 +402,8 @@ coverage = [
 "coverage:offline:parallel" = "uv run pytest --cov-report xml --cov wetterdienst tests/ --numprocesses=auto -m 'not (remote or explorer or cflake)' --junitxml=junit-offline.xml"
 "coverage:offline:cflakes" = "uv run pytest --cov-report xml --cov-append --cov wetterdienst tests/ -m 'cflake and not (remote or explorer)' --junitxml=junit-offline-cflakes.xml"
 "coverage:offline" = { sequence = ["coverage:offline:parallel", "coverage:offline:cflakes"], ignore_fail = "return_non_zero" }
+# the changelog's entry files (changelog.d/): `check`, `preview backend|app`, `release backend|app X.Y.Z` (GH-5243)
+changelog = "uv run python scripts/changelog.py"
 # the OpenAPI document as committed (tests/ui/openapi.snapshot.json), which a test holds the served one to: run after a
 # change to the contract, and read the diff
 "openapi:snapshot" = "uv run python -m tests.ui.openapi_snapshot"

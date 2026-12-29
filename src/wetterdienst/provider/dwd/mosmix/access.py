@@ -6,6 +6,7 @@
 # https://github.com/jlewis91/dwdbulk/blob/master/dwdbulk/api/forecasts.py
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import logging
 import os
@@ -14,7 +15,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from zipfile import BadZipFile
 
 import polars as pl
@@ -28,11 +29,18 @@ from wetterdienst.util import network
 from wetterdienst.util.archive import open_zip
 from wetterdienst.util.io import read_in_chunks
 from wetterdienst.util.logging import TqdmToLogger
-from wetterdienst.util.network import DownloadRefusedError, File, NetworkFilesystemManager, _failed_file
+from wetterdienst.util.network import (
+    DownloadRefusedError,
+    File,
+    NetworkFilesystemManager,
+    _failed_file,
+    drop_unreadable_cached_file,
+)
+from wetterdienst.util.progress import progress_bar
 from wetterdienst.util.xml import iterparse_xml
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Hashable, Iterable, Iterator
+    from collections.abc import Callable, Generator, Hashable, Iterable, Iterator
     from typing import BinaryIO
     from xml.etree.ElementTree import Element
 
@@ -40,6 +48,7 @@ if TYPE_CHECKING:
 
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import HTTPFileSystem
+    from wetterdienst.util.progress import ProgressBar
 
 log = logging.getLogger(__name__)
 
@@ -129,6 +138,8 @@ class KMLReader:
 
         """
         self.station_ids = station_ids
+        # for the live bar of a download (`util.progress`) and for dropping a run that cannot be read
+        self._settings = settings
         # the runs looked up for the walk in hand (`run_of`)
         self._runs: dict[Hashable, str] = {}
         self._requested = frozenset(station_ids)
@@ -196,9 +207,42 @@ class KMLReader:
         self._runs.clear()
 
     def _filesystem_for(self, url: str) -> HTTPFileSystem | WholeFileCacheFileSystem:
+        """Give the filesystem that holds this URL as long as `_ttl_of` says."""
+        return self._filesystems[self._ttl_of(url)]
+
+    @staticmethod
+    def _ttl_of(url: str) -> CacheExpiry:
         """Pick how long this URL may be held: briefly for a mutable alias, long for a named run."""
         mutable = "LATEST" in url.rsplit("/", 1)[-1].upper()
-        return self._filesystems[CacheExpiry.FIVE_MINUTES if mutable else CacheExpiry.TWELVE_HOURS]
+        return CacheExpiry.FIVE_MINUTES if mutable else CacheExpiry.TWELVE_HOURS
+
+    def _drop(self, url: str, error: Exception) -> None:
+        """Drop the copy of a run that could not be read, at most once in the cooldown (GH-4995)."""
+        # what was parsed of it goes whether or not the copy does: another reader may have replaced the copy, and a
+        # later read would fail on the parsed run again and drop the good one
+        self._parsed.pop(url, None)
+        drop_unreadable_cached_file(
+            error,
+            url,
+            self._settings.cache_dir,
+            self._ttl_of(url),
+            self._settings.fsspec_client_kwargs,
+            cache_disable=self._settings.cache_disable,
+            use_certifi=self._settings.use_certifi,
+        )
+
+    @contextlib.contextmanager
+    def naming_unreadable_run(self, url: str) -> Generator[None]:
+        """Drop the copy of a run that the step inside fails to read, and let the failure go on (GH-4995).
+
+        The reader opens a run through the filesystem and not through `download_file`, so no read
+        (`dropping_unreadable_downloads`) sees which copy it failed on. A failed download drops nothing.
+        """
+        try:
+            yield
+        except Exception as error:
+            self._drop(url, error)
+            raise
 
     def download(self, url: str) -> BytesIO:
         """Download kml file as bytes.
@@ -216,7 +260,15 @@ class KMLReader:
         failed: File | None = None
         buffer = BytesIO()
         try:
-            buffer = self._read(dwdfs, url)
+            with progress_bar(
+                self._settings,
+                url.rsplit("/", 1)[-1],
+                stations=False,
+                unit="B",
+                unit_scale=True,
+                unit_divisor=1024,
+            ) as live:
+                buffer = self._read(dwdfs, url, live)
         except Exception as e:
             # the place this reader meets the network, through fsspec and not `download_file`: told by the same
             # function, so that a failure is the same error whichever of them met it (GH-2640, GH-3120)
@@ -229,9 +281,11 @@ class KMLReader:
         return buffer
 
     @staticmethod
-    def _read(dwdfs: HTTPFileSystem | WholeFileCacheFileSystem, url: str) -> BytesIO:
-        """Open a run and read it whole, showing how far it is."""
-        response = dwdfs.open(url, block_size=0)
+    def _read(dwdfs: HTTPFileSystem | WholeFileCacheFileSystem, url: str, live: ProgressBar | None = None) -> BytesIO:
+        """Read a run, counted on the live bar and in the log."""
+        # a cache fetches the whole run as it is opened, and counts it then; a stream is counted as it is read
+        cached = isinstance(dwdfs, WholeFileCacheFileSystem)
+        response = dwdfs.open(url, block_size=0, **({"progress": live} if cached and live and live.shown else {}))
         # the size only sizes the progress bar
         total = _local_size(response)
         if total is None:
@@ -247,6 +301,10 @@ class KMLReader:
 
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
 
+        counted = None if cached else live
+        if counted:
+            counted.set_total(total)
+
         with tqdm(
             desc=url,
             total=total,
@@ -258,6 +316,8 @@ class KMLReader:
             for data in read_in_chunks(response, chunk_size=1024):
                 size = buffer.write(data)
                 bar.update(size)
+                if counted:
+                    counted.update(size)
                 if buffer.tell() > network.MAX_DOWNLOAD_BYTES:
                     msg = "the file is larger than a download is held to"
                     raise DownloadRefusedError(msg)
@@ -271,7 +331,7 @@ class KMLReader:
         """Open the zipped mosmix KML as a streaming handle (decompressed lazily, not all at once)."""
         try:
             return self._fetch(url)
-        except BadZipFile:
+        except BadZipFile as error:
             # a run held under an immutable URL for twelve hours, and the body is not a zip. fsspec
             # writes its cache metadata before the copy finishes -- `_make_local_details` records
             # the entry, `get_file` fills it afterwards -- so a download interrupted mid-copy
@@ -283,14 +343,16 @@ class KMLReader:
             # resolving to the same immutable URL rather than to an alias, it would not.
             #
             # So the entry is dropped and the run asked for once more. A body that is still not a
-            # zip after that is upstream's, and raises
-            filesystem = self._filesystem_for(url)
-            if not isinstance(filesystem, WholeFileCacheFileSystem):
-                # nothing held, so nothing to drop and nothing a second request would answer
-                # differently -- and for MOSMIX-S that second request is another 36 MB
+            # zip after that is upstream's, and raises. The drop is made once in the cooldown only
+            # (GH-4995): a run that stays broken would else be downloaded again by every request. The
+            # run is read again either way, through the cache, which asks DWD only where no copy is
+            # held: another thread may have dropped and replaced the one this failed on. Where
+            # nothing is cached there is nothing to drop and nothing a second request would answer
+            # differently -- and for MOSMIX-S that second request is another 36 MB
+            if not isinstance(self._filesystem_for(url), WholeFileCacheFileSystem):
                 raise
-            log.warning(f"Cached MOSMIX run {url} is not a zip; dropping it from the cache and asking again")
-            filesystem.pop_from_cache(url)
+            self._drop(url, error)
+            log.warning(f"MOSMIX run {url} is not a zip; reading it again")
             return self._fetch(url)
 
     def _fetch(self, url: str) -> BinaryIO:
@@ -325,9 +387,10 @@ class KMLReader:
             return
 
         log.info(f"Downloading KMZ file {Path(url).name}")
-        handle = self.fetch(url)
-        archive = None if self._held == self._requested or self._zip_refs is None else self._zip_refs[1]
-        self._parse(url, handle, archive, steps_of)
+        with self.naming_unreadable_run(url):
+            handle = self.fetch(url)
+            archive = None if self._held == self._requested or self._zip_refs is None else self._zip_refs[1]
+            self._parse(url, handle, archive, steps_of)
 
     def _parse(self, url: str, handle: BinaryIO, archive: ZipFileSystem | None, steps_of: Iterable[str] | None) -> None:
         """Parse the KML of an opened file and keep what it holds for the stations to be held."""
@@ -367,6 +430,9 @@ class KMLReader:
             nsmap,
         )[0]
         self.timesteps = [i.text for i in list(timesteps)]
+        # the callers make times of them, outside this reader: a step that is none fails here, where the copy is named
+        for step in self.timesteps:
+            dt.datetime.fromisoformat(cast("str", step))
         # save namespace map for later iteration
         self.nsmap = nsmap
         # release the head subtree before iterating placemarks
@@ -500,7 +566,8 @@ class KMLReader:
         self.data = {}
         archive, steps_of = run.archive, run.given
         del run
-        self._parse(url, archive.open(archive.glob("*")[0]), None, steps_of)
+        with self.naming_unreadable_run(url):
+            self._parse(url, archive.open(archive.glob("*")[0]), None, steps_of)
 
     def get_station_forecast(self, station_id: str) -> pl.DataFrame:
         """Get forecasts as DataFrame."""
@@ -509,11 +576,13 @@ class KMLReader:
         if not station_forecast_values:
             return pl.DataFrame()
         # str.split() already collapses the whitespace-separated value list
-        data = {"timestamp": self.timesteps} | {
-            element: [None if i == MISSING_VALUE else float(i) for i in text.split()]
-            for element, text in station_forecast_values.items()
-        }
-        df = pl.DataFrame(data)
+        # the text becomes numbers here, so a value that is none fails here and not in `read`
+        with self.naming_unreadable_run(cast("str", self._url)):
+            data = {"timestamp": self.timesteps} | {
+                element: [None if i == MISSING_VALUE else float(i) for i in text.split()]
+                for element, text in station_forecast_values.items()
+            }
+            df = pl.DataFrame(data)
         # a value the file writes as "-" is None now, so the text beside each None is that "-". It is kept beside its
         # column for `quality_flags` (GH-2759)
         return df.with_columns(

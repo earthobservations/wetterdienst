@@ -28,6 +28,11 @@ Being drawn that tightly, the filters have to be maintained with the code: a tes
 reading a tree nobody listed will simply stop being run on changes to it. When you teach a test to
 read something new, add it here.
 
+The entry files of `changelog.d/` have a workflow of their own, `changelog.yml`, which runs
+`scripts/changelog.py check` with the runner's Python and nothing installed: a pull request's entry does not start the test
+matrix (`CHANGELOG.md` itself does, and a release writes it). `docker/app.Dockerfile` copies `changelog.d/` for the
+sitemap's dates, but it is not in the image's filter: an entry file alone is no reason to build the image.
+
 The one deliberate exception is `codeql.yml`. Code scanning is a merge requirement in the repository
 ruleset, and that requirement is reported per pull request - a run that never happens leaves the
 pull request waiting for a result rather than passing it, so CodeQL keeps running unconditionally.

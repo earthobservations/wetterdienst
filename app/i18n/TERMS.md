@@ -473,10 +473,11 @@ meant to be understood, not to be the last word, and **a review by a native spea
   `Huet opgehalen`, `Méi no`); `pl` (`Przestała działać`, `Nadal działa`: a station is feminine) and `cs`
   (`Přestala hlásit`), and the case of the station's name after `Położenie stacji` and `Poloha stanice`.
 
-- The partial last day of the forecast's day cards and rows (`meteogram.chart.partialDay`, GH-3840: "partial, {hours} h"),
-  written by a language model (Claude) in **all ten locales besides `en`**, `de` included, and read by no person.
-  Least certain: `de-hh` `Deeldag`, then `lb` `deelweis` and `cs` `částečně`; `de` `unvollständig` is plain German for
-  "incomplete".
+- The note of a partial day in the forecast's day cards and rows (`meteogram.chart.dayFrom`, `dayUntil`,
+  `dayFromUntilSpoken`, GH-4912: "from {time}", "until {time}", "from {from} until {until}"), written by a language model (Claude) in
+  **all ten locales besides `en`**, `de` included, and read by no person. Least certain: `de-hh` `af` and `bet`, `lb`
+  `vu {time} un`, `da` `indtil`, and `it` `dalle` and `alle` before an hour that is read with an elided article
+  (`01:00`).
 
 - **Machine-made**: the strings of the station picker's toggle and chips (`stationSelection.modeLabel`, `modeList`,
   `modeMap`, `selectedStation`, `removeStation`, `announceList`, GH-3877), written by a language model (Claude) in **all ten locales

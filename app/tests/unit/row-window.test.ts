@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { limitRefusal } from '../../app/utils/limit-refusal'
-import { aboutRows, countReadings, defaultRange, effectiveMaximum, estimateRows, fittingWindow, hasNoReadingsYet, untilToday, windowForRefusal } from '../../app/utils/row-window'
+import { aboutRows, countReadings, defaultRange, effectiveMaximum, estimateRows, fittingWindow, hasNoReadingsYet, listRecords, untilToday, windowForRefusal } from '../../app/utils/row-window'
 
 const NOW = Date.UTC(2026, 9, 26, 12)
 const day = (text: string) => Date.parse(`${text}T00:00:00Z`)
@@ -129,6 +129,26 @@ describe('estimateRows', () => {
     expect(estimateRows({ resolution: 'daily', records: [record(null)], parameterCount: 1, now: NOW })).toEqual({ rows: null, span: null, unknown: 1 })
     expect(estimateRows({ resolution: 'daily', records: [], parameterCount: 1, now: NOW }).rows).toBeNull()
     expect(estimateRows({ resolution: 'subdaily', records: [record('2020-01-01', '2020-01-31')], parameterCount: 1, now: NOW }).rows).toBeNull()
+  })
+})
+
+describe('the end a station list states, which lags the data (GH-5149)', () => {
+  const listed = (end: string) => [{ start_timestamp: '2000-01-01T00:00:00+00:00', end_timestamp: `${end}T00:00:00+00:00` }]
+  const rows = (end: string, resolution: 'hourly' | 'monthly' | 'annual', startDate: string, endDate: string) =>
+    estimateRows({ resolution, records: listed(end), parameterCount: 1, range: { startDate, endDate }, now: NOW }).rows
+
+  it('counts a station whose list ends at most a week ago to now', () => {
+    expect(rows('2026-10-20', 'hourly', '2026-10-25', '2026-10-26')).toBe(24 + 13)
+    expect(rows('2026-10-19', 'hourly', '2026-10-25', '2026-10-26')).toBe(24 + 13)
+  })
+
+  it('counts an older end to the end of its day and no further', () => {
+    expect(rows('2026-10-18', 'hourly', '2026-10-18', '2026-10-26')).toBe(24)
+  })
+
+  it('allows a monthly and an annual list its longer lag', () => {
+    expect(rows('2026-08-31', 'monthly', '2026-09-01', '2026-12-31')).toBe(2)
+    expect(rows('2025-12-31', 'annual', '2026-01-01', '2026-12-31')).toBe(1)
   })
 })
 
@@ -461,8 +481,9 @@ describe('defaultRange', () => {
   })
 
   it('fills a required range with the whole span where that fits, and leaves one that is not required empty', () => {
+    // a list that ends yesterday is of a station that reports today, so the span ends today
     const records = [record('2026-10-20', '2026-10-25')]
-    expect(defaultRange({ ...base, required: true, resolution: 'hourly', records, parameterCount: 1 })).toEqual({ kind: 'whole', startDate: '2026-10-20', endDate: '2026-10-25' })
+    expect(defaultRange({ ...base, required: true, resolution: 'hourly', records, parameterCount: 1 })).toEqual({ kind: 'whole', startDate: '2026-10-20', endDate: '2026-10-26' })
     expect(defaultRange({ ...base, resolution: 'hourly', records, parameterCount: 1 })).toEqual({ kind: 'none' })
   })
 
@@ -599,5 +620,41 @@ describe('a high resolution, counted as the date range form does', () => {
       now: NOW,
     })!
     expect(formValues(refused.startDate, refused.endDate, 1440, 2, 1)).toBeLessThanOrEqual(100_000)
+  })
+})
+
+describe('the ends of a list of local dates (GH-5259)', () => {
+  const now = Date.parse('2026-10-26T12:00:00Z')
+  const rows = (provider: string, network: string, end: string, resolution: 'hourly' | 'daily' = 'hourly') => estimateRows({
+    resolution,
+    records: listRecords([{ start_timestamp: '2013-06-01T00:00:00+00:00', end_timestamp: end }], provider, network),
+    parameterCount: 1,
+    range: { startDate: '2013-06-11', endDate: '2013-06-12' },
+    now,
+  }).rows
+
+  it('counts the whole of the last local day, from the instant it begins', () => {
+    // Newfoundland, Eastern, Pacific and Alaska standard time: 24 hourly readings from the midnight on
+    for (const end of ['2013-06-11T03:30:00+00:00', '2013-06-11T05:00:00+00:00', '2013-06-11T08:00:00+00:00', '2013-06-11T09:00:00+00:00']) {
+      const from = (Date.parse(end) - Date.parse('2013-06-11T00:00:00Z')) / 3_600_000
+      expect(rows('eccc', 'observation', end), end).toBe(Math.floor(from + 24 - 1 / 3600) + 1)
+      expect(rows('nrcs', 'snotel', end), end).toBe(rows('eccc', 'observation', end))
+    }
+  })
+
+  it('leaves a time of day, another network and other data as they are', () => {
+    // 19:00 UTC is no midnight of Canada or the United States
+    expect(rows('eccc', 'observation', '2013-06-11T19:00:00+00:00')).toBe(20)
+    expect(rows('eccc', 'observation', '2013-06-11T05:10:00+00:00')).toBe(6)
+    expect(rows('dwd', 'observation', '2013-06-11T05:00:00+00:00')).toBe(6)
+    expect(rows('eccc', 'observation', '2013-06-11T05:00:00+00:00', 'daily')).toBe(1)
+  })
+
+  it('counts the last day of a station that ended before 1970, and ends no window after today', () => {
+    const old = estimateRows({ resolution: 'hourly', records: listRecords([{ start_timestamp: '1965-06-11T05:00:00+00:00', end_timestamp: '1965-06-11T05:00:00+00:00' }], 'eccc', 'observation'), parameterCount: 1, now })
+    expect(old.rows).toBe(24)
+
+    const today = estimateRows({ resolution: 'hourly', records: listRecords([{ start_timestamp: '2026-10-25T05:00:00+00:00', end_timestamp: '2026-10-26T05:00:00+00:00' }], 'eccc', 'observation'), parameterCount: 1, now })
+    expect(today.span?.end).toBe(Date.parse('2026-10-26T00:00:00Z'))
   })
 })

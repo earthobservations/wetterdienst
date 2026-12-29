@@ -8,8 +8,10 @@ Offline, with the stub provider of `test_work_stops_at_timeout`: the route, the 
 
 from __future__ import annotations
 
+import io
 import json
 import re
+import sys
 from typing import Any
 
 import pytest
@@ -60,6 +62,31 @@ def test_without_the_parameter_the_stream_is_as_it_was(slow: SlowProvider) -> No
     # what progress adds are whole lines: without them the two answers are the same bytes
     kept = [line for line in with_progress.content.splitlines(keepends=True) if not line.startswith(b'{"progress":')]
     assert _timeless(b"".join(kept)) == _timeless(plain.content)
+
+
+class _Terminal(io.StringIO):
+    encoding = "utf-8"
+
+    def isatty(self) -> bool:
+        return True
+
+
+@pytest.mark.parametrize("with_progress", ["false", "true"])
+def test_the_server_draws_no_bar_whatever_the_setting(
+    slow: SlowProvider, monkeypatch: pytest.MonkeyPatch, with_progress: str
+) -> None:
+    """`WD_PROGRESS` is for scripts: the counted stream and the bar of the library are two things (GH-5212)."""
+    slow.outside_window(STATIONS[1])
+    answers = []
+    for setting in ("false", "true"):
+        monkeypatch.setenv("WD_PROGRESS", setting)
+        terminal = _Terminal()
+        monkeypatch.setattr(sys, "stderr", terminal)
+        answers.append(_timeless(_get(STATIONS[:3], with_progress=with_progress).content))
+        assert "station" not in terminal.getvalue()
+
+    assert answers[0] == answers[1]
+    assert (b'{"progress":' in answers[0]) is (with_progress == "true")
 
 
 def test_a_line_before_the_first_station_and_after_each_one_with_rows_or_without(slow: SlowProvider) -> None:

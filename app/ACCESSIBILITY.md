@@ -500,6 +500,12 @@ The documentation's sidebar and the focus after a page is chosen (GH-4653), chec
 | 2.4.3 Focus order, 3.2.3 Consistent navigation | The sidebar is the layout of the documentation (`layouts/docs.vue`, which a layout keeps while the page in it changes), so it is not made again with every page: a link chosen by Enter is still in a sidebar that exists, which stays where it was scrolled to. Since GH-5029 it is plain links under headings, with nothing to open, and the current page's link is kept in view. Below 64 rem it is a `<details>` of the header ("Documentation menu"): Escape closes it and gives its button the focus back, and choosing a page closes it. Tested (`docs-focus.spec.ts`). Not checked: a screen reader. |
 | 2.4.3 Focus after a navigation | The new page's `h1` (`tabindex="-1"`, no ring: it is no control) takes the focus when the reader comes to it from another page, the back and forward buttons and a page of the rest of the app included. Not on the first load of a page (an old address that is led on to another page is the first load too). A link to a heading of another page puts the focus on that heading (the text's headings have no `tabindex`, so it is given `-1`; `useRevealHash` alone only scrolls to it); a link to a heading of the same page is no navigation of the page and moves nothing here. Tested (`tests/e2e/docs-focus.spec.ts`, `tests/unit/docs-focus.test.ts`). |
 
+The documentation's tables (GH-5037, GH-5058):
+
+| Criterion | Result |
+| --- | --- |
+| 2.1.1 Keyboard, 4.1.2 Name, role, value | A table wider than its column scrolls sideways in its own box (`DocsTable.vue`), which takes the focus and is a group named after the heading above the table ("Table: …") where, and only where, it scrolls. It is found out in the browser, so without scripts the box is no stop. Tested (`docs-tables.spec.ts`, `DocsTable.test.ts`); `accessibility.spec.ts` scans three pages of the documentation, one of them at 320 px. Not checked: a screen reader, Safari. |
+
 ### Known not to conform
 
 - **The station map, 1.1.1 and 2.1.1**: markers are reachable by Tab and named by their station, but a map of

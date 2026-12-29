@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import type { RecordBatch, Vector } from 'apache-arrow'
 import type { Value } from '#shared/types/api'
-// The files of DuckDB-wasm's build with exception handling (every browser since 2022 has it), which Vite
-// publishes under `/_nuxt/` with the app. The build without it is another 39 MB for browsers nobody has, and the
-// one with threads needs a page that is cross-origin isolated.
-import duckdbWorkerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'
-import duckdbWasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url'
 import { columnOf, ipcOf, listColumnOf } from '~/utils/arrow-columns'
 import { plainRows } from '~/utils/arrow-rows'
+import { startEngine } from '~/utils/duckdb-start'
 import { extensionNote } from '~/utils/extension-note'
 import { HARDENING } from '~/utils/query-hardening'
 import { validateColumns, validateQuery } from '~/utils/query-validator'
@@ -114,18 +110,7 @@ function initDuckDB({ again = false } = {}): Promise<void> {
 async function startDuckDB() {
   let database: any = null
   try {
-    const duckdb = await import('@duckdb/duckdb-wasm')
-
-    // The browser has to run the build with exception handling, the only one the app serves (below)
-    if (!(await duckdb.getPlatformFeatures()).wasmExceptions)
-      throw new Error('this browser lacks WebAssembly exception handling')
-
-    // The worker and the module are the app's own files (GH-3094), no longer a CDN's: the worker runs as a
-    // script of this origin. Being the same origin, it starts from its URL, with no blob and no `importScripts`.
-    const worker = new Worker(duckdbWorkerUrl)
-    const logger = new duckdb.ConsoleLogger()
-    database = new duckdb.AsyncDuckDB(logger, worker)
-    await database.instantiate(duckdbWasmUrl)
+    database = await startEngine()
 
     // Shut before anything else is asked of it, the settings the Query page runs too (`query-hardening.ts`, GH-4560): no extension is
     // installed or loaded, nothing outside the database is read or written, and none of it can be set again. The panel writes no file,

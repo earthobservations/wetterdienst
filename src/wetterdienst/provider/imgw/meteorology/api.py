@@ -31,7 +31,7 @@ from wetterdienst.provider.imgw.fileindex import (
 from wetterdienst.provider.imgw.metadata import _METADATA
 from wetterdienst.util.archive import open_zip
 from wetterdienst.util.geo import convert_dms_string_to_dd
-from wetterdienst.util.network import File, download_file, naming_unreadable_download
+from wetterdienst.util.network import File, download_file, drop_unreadable_download, naming_unreadable_download
 from wetterdienst.util.polars_util import read_csv_without_header
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, warn_response
 
@@ -1135,7 +1135,10 @@ def _station_codes(settings: Settings) -> pl.DataFrame:
         # a list that names no station is a list that has changed its layout, and read as no codes it would leave the
         # column empty and every synop answer empty without a word
         msg = f"The IMGW station list {_STATION_LIST_URL} names no station: its layout has changed"
-        raise MetaFileFormatError(msg)
+        error = MetaFileFormatError(msg)
+        # a cut body as much as a changed layout, and a request without the synop dataset goes on without it (GH-4995)
+        drop_unreadable_download(error, file=file)
+        raise error
     return pl.DataFrame(rows, schema={"station_id": pl.String, "short_code": pl.String}, orient="row")
 
 
