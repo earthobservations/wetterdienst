@@ -24,6 +24,10 @@ warnings are those known before the first reading. A failure after the response 
 has no place to say it; the server logs it.
 A wide CSV has the columns of the request, in its order, as its header is written with the first station (GH-4432).
 
+A station is one frame, which is written `ROWS_BATCH` rows at a time: a line costs about 1 KB as a dict, and held only
+for the batch in hand it costs a stream no more for a long station than for a short one (GH-4940). The lines are
+written by `json`, not by polars' `write_ndjson`, which writes some numbers in other text (`0.00005` for `5e-05`).
+
 The first station is read before the response begins, so that a request that fails on it has the status of the
 failure and not a 200. With progress lines the response begins before it, and a failure on it is the `error` line.
 The timeout of the server holds between two chunks (`ui.middleware`): with progress lines a chunk reads no more than
@@ -76,8 +80,8 @@ log = get_one_line_logger(__name__)
 #: the formats of `stations` and `values` that are streamed
 STREAM_FORMATS = frozenset({"ndjson", "csv"})
 NDJSON_MEDIA_TYPE = "application/x-ndjson"
-#: how many rows of a listing of stations are written at once
-STATIONS_BATCH = 2_000
+#: how many rows of a frame, a station's values or a listing of stations, are written at once
+ROWS_BATCH = 2_000
 #: the pieces the body of a stream, and a large body of one answer (`ui.middleware`), is handed to the server in,
 #: each held to the stall timeout: the chunk of one station, or one body, can be many megabytes, which the server
 #: would take whole and a slow client could not be told from a stalled one by
@@ -109,12 +113,15 @@ def ndjson_stream(
             if isinstance(frame, StationsWalked):
                 yield ndjson_line({"progress": {"stations_done": frame.done, "stations_total": frame.total}})
                 continue
-            batch = to_rows(frame)
-            rows += len(batch)
             if "station_id" in frame.columns:
                 stations.update(frame.get_column("station_id").unique().to_list())
-            if batch:
-                yield b"".join(ndjson_line(row) for row in batch)
+            for part in frames_in_batches(frame):
+                batch = to_rows(part)
+                rows += len(batch)
+                lines = b"".join(ndjson_line(row) for row in batch)
+                # not held while the next station is read, nor while the client takes the lines
+                del batch
+                yield lines
         end = finish(len(stations), rows)
     except Exception as e:  # noqa: BLE001
         yield ndjson_line({"error": fail(e)})
@@ -130,6 +137,8 @@ def csv_stream(
     schema: pl.Schema | None = None,
 ) -> Iterator[bytes]:
     """Write the chunks of a CSV answer: the header with the first frame, then the rows of each.
+
+    A frame is written `ROWS_BATCH` rows at a time, so that the text of a long station is not held as a whole.
 
     The header is written before the other frames are read, so every frame is written with the columns of the
     header, in its order. They are `schema`'s where it is given, the columns of the first frame where not. A frame
@@ -150,8 +159,11 @@ def csv_stream(
         for frame in frames:
             if columns is None:
                 columns = frame.schema
-            yield to_csv(_with_columns(frame, columns, told), header=not sent).encode()
-            sent = True
+            frame = _with_columns(frame, columns, told)  # noqa: PLW2901
+            # a frame without rows is written too: the header, where it is the first
+            for part in frames_in_batches(frame) if frame.height else (frame,):
+                yield to_csv(part, header=not sent).encode()
+                sent = True
         if not sent:
             yield to_csv(empty(), header=True).encode()
     except Exception as e:
@@ -176,7 +188,7 @@ def _with_columns(frame: pl.DataFrame, columns: pl.Schema, told: set[str]) -> pl
 
 def frames_in_batches(frame: pl.DataFrame, size: int | None = None) -> Iterator[pl.DataFrame]:
     """Cut a frame into frames of `size` rows, for what is held already and only has to be written in pieces."""
-    size = size or STATIONS_BATCH
+    size = size or ROWS_BATCH
     for offset in range(0, frame.height, size):
         yield frame.slice(offset, size)
 

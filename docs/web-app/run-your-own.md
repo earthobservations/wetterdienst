@@ -68,8 +68,11 @@ station (446,824 rows of `daily/kl`, cached, so that the provider was asked once
 | Answer | Body | Memory while it is built | Per row |
 | --- | --- | --- | --- |
 | `format=json` | 89.6 MB | 434 MB | 1,018 bytes |
-| `format=ndjson` | 83.4 MB | 404 MB | 948 bytes |
 | `format=csv` | 39.6 MB | 110 MB | 258 bytes |
+
+`ndjson` is written a long station 2,000 rows at a time and holds about what `csv` does: a station of 390,000 rows,
+read from a local stand-in for the source, peaked 240 MB over an idle server as `ndjson` and 250 MB as `csv` (macOS;
+about 0.7 GB as `ndjson` when the whole station was written at once).
 
 So **a row takes about 1 KB** (a row of the JSON body is 200 bytes), a quarter of it as `csv`. A server with no other
 bound takes, at its peak, the cap times the rows of an answer times 1 KB: the old defaults, 32 requests of 500,000
@@ -101,7 +104,7 @@ WD_RESTAPI_MAX_ROWS=40000 WD_RESTAPI_MAX_ROWS_IN_FLIGHT=160000 WD_RESTAPI_MAX_CO
 Twelve and twenty-four answers of 36,000 rows at once peaked at 0.76 and 0.80 GB of the process (0.38 GB idle), with
 seven served and the others a 503 `server-busy` at the cap of 8, and `/health` still answered in 54 ms (p95). A request
 of more rows is a 400 `limit-exceeded` that says what to narrow; `format=ndjson` and `csv` still stream (a stream holds
-its largest station: one of 446,824 rows is served alone and takes about 0.4 GB). No value of these settings bounds one
+its largest station: one of 446,824 rows is served alone and takes about 0.3 GB). No value of these settings bounds one
 request alone: a week of the current 1 minute data of DWD takes about 1.2 GB, more than its backend has.
 
 These values cost parts of the web app: a station list or a record above 40,000 rows is a 400 `limit-exceeded`, so the
