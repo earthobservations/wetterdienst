@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
@@ -17,7 +18,7 @@ from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.util import single_flight
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
-from wetterdienst.util.network import NetworkFilesystemManager, download_file
+from wetterdienst.util.network import NetworkFilesystemManager, download_file, drop_cached_file
 from wetterdienst.util.single_flight import Flights, copy_of_error
 
 if TYPE_CHECKING:
@@ -225,6 +226,8 @@ def test_a_waiter_does_not_wait_for_ever() -> None:
     owner, _ = _start([lambda: flights.run("key", lambda: gate.wait(30), wait=60)])
     _until(lambda: bool(flights._flights))
     assert flights.run("key", lambda: "own", wait=0.05) == ("own", False)
+    # and the next does not wait for that run at all
+    assert not flights._flights
     gate.set()
     _join(owner)
 
@@ -265,3 +268,59 @@ def test_the_copy_of_an_error_says_what_it_says(error: Exception) -> None:
     assert made is not error
     assert (type(made), str(made), made.args, made.note) == (type(error), str(error), error.args, "kept")
     assert made.__cause__ is error.__cause__
+
+
+@pytest.mark.parametrize("dropped", [False, True])
+def test_a_copy_that_is_held_is_read_without_waiting_for_a_download(dropped: bool, tmp_path: Path) -> None:  # noqa: FBT001
+    """A hit does not join a download under way, nor is it joined: a drop and a second ask gets a new body."""
+    with _server() as (base, asked, gate):
+        url = f"{base}/a"
+
+        def get(**kwargs: object) -> bytes:
+            return download_file(url, tmp_path, ttl=CacheExpiry.FIVE_MINUTES, **kwargs).content.read()
+
+        owner, _ = _start([get])
+        _until(lambda: len(asked) == 1)
+        # another way to a held copy: a download with another ceiling, into the same cache
+        other, _ = _start([lambda: get(max_bytes=1000)])
+        _until(lambda: len(asked) == 2)
+        gate.set()
+        _join(owner + other)
+        gate.clear()
+        if dropped:
+            drop_cached_file(url, tmp_path, CacheExpiry.FIVE_MINUTES)
+            again, bodies = _start([get])
+            _until(lambda: len(asked) == 3)
+            gate.set()
+            _join(again)
+        else:
+            # a download of the url under way, which this hit has nothing to do with
+            slow, _ = _start([lambda: get(refetch_before=time.time() + 60)])
+            _until(lambda: len(asked) == 3)
+            again, bodies = _start([get])
+            _join(again)
+            gate.set()
+            _join(slow)
+    assert bodies == [b"ok"]
+
+
+def test_a_download_that_outlasts_the_ttl_is_not_made_again_by_its_waiters(
+    tmp_path: Path, waiting: list[int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The copy just fetched serves those who waited for it, however long it took."""
+    with _server() as (base, asked, gate):
+
+        def read() -> bytes:
+            filesystem = NetworkFilesystemManager.get(tmp_path, CacheExpiry.FIVE_MINUTES, cache_disable=False)
+            with filesystem.open(f"{base}/a", block_size=0) as handle:
+                return handle.read()
+
+        threads, bodies = _start([read] * 4)
+        _until(lambda: len(waiting) == 3)
+        # the download takes longer than the copy is held: its row is dated at its start
+        real = time.time
+        monkeypatch.setattr(time, "time", lambda: real() - 3600)
+        gate.set()
+        _join(threads)
+        assert len(asked) == 1
+    assert bodies == [b"ok"] * 4

@@ -2868,12 +2868,11 @@ def _fetch_once(miss: _Miss, refetch: tuple[float | None, bool]) -> BytesIO | No
         if registry is not None:
             _remember_last_modified(registry, path, last_modified)
         return BytesIO(payload)
-    if filesystem._check_file(path, refetch[0]):  # noqa: SLF001
-        if registry is not None:
-            _remember_last_modified(registry, path, _read_sidecar(Path(blob)))
-        return None
-    # the other fetch could not record its copy
-    return _fetch_blob(miss)
+    # the copy just fetched is at the blob, however old the time it was begun makes it by now: not asked whether it has
+    # expired, which a download longer than the TTL would have. One that is gone since is fetched again by `_open`
+    if registry is not None:
+        _remember_last_modified(registry, path, _read_sidecar(Path(blob)))
+    return None
 
 
 def _fetch_blob(miss: _Miss) -> BytesIO | None:
@@ -4150,7 +4149,9 @@ def download_file(
                     )
                     read = partial(_read_once, filesystem, url, read_url, fetch_kwargs, named, held=served_from_cache)
                     answer, _ = single_flight.downloads.run(
-                        _flight_key(filesystem, url, read_url, fetch_kwargs),
+                        # a copy that is held is read at once: it neither waits for a download under way nor hands
+                        # another what may be dropped by then. A read of it that fetches after all shares in `_open`
+                        None if served_from_cache else _flight_key(filesystem, url, read_url, fetch_kwargs),
                         read,
                         wait=MAX_DOWNLOAD_SECONDS + 60,
                     )

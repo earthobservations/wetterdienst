@@ -101,7 +101,12 @@ class Flights:
                     flight = self._flights[key] = _Flight()
                     break
             # no waiting for the work that is asking, nor past `until`
-            if flight.owner == threading.get_ident() or not _wait_for(flight, until):
+            if flight.owner == threading.get_ident():
+                return work(), False
+            if not _wait_for(flight, until):
+                # one that has run this long is not waited for by the next ones either, which also ends a run that an
+                # interrupt left in the list between its entry and its `try`
+                self._forget(key, flight)
                 return work(), False
             if flight.answered:
                 if flight.error is not None:
@@ -117,11 +122,14 @@ class Flights:
             flight.answered = True
             raise
         finally:
-            with self._lock:
-                if self._flights.get(key) is flight:
-                    del self._flights[key]
+            self._forget(key, flight)
             flight.done.set()
         return flight.result, False
+
+    def _forget(self, key: Hashable, flight: _Flight) -> None:
+        with self._lock:
+            if self._flights.get(key) is flight:
+                del self._flights[key]
 
     def after_fork(self) -> None:
         """Start afresh in a forked process, where no thread runs what was under way."""
