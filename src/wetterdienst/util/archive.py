@@ -97,7 +97,8 @@ def gunzip_lines(file: File, *, limit: int | None = None, block: int = _CHUNK) -
     """Unpack a gzip file of CSV in blocks of whole lines, each beginning with its first line, the header.
 
     For a file that unpacks to more than is to be held: no more than a block and what is read of the next is. The
-    errors are those of `gunzip`, and the ``limit`` is of the whole unpacked file. A block is not cut inside quotes, and
+    errors are those of `gunzip`, and the ``limit`` is of the whole unpacked file. A block is not cut inside quotes (a
+    file with a quote that is not closed is therefore held whole, as `gunzip` holds it, for `read_csv` to refuse), and
     a file of no line but its header, or of nothing at all, is given as it is.
     """
     limit = ceiling(limit)
@@ -105,6 +106,8 @@ def gunzip_lines(file: File, *, limit: int | None = None, block: int = _CHUNK) -
     buffer = bytearray()
     total = 0
     given = False
+    # the lines already searched for a place to cut, and the quotes in them, so that none is counted twice
+    scanned = quotes = 0
     with gzip.GzipFile(fileobj=_body(file), mode="rb") as stream:
         while chunk := stream.read(_CHUNK):
             total += len(chunk)
@@ -118,12 +121,16 @@ def gunzip_lines(file: File, *, limit: int | None = None, block: int = _CHUNK) -
                 del buffer[:end]
             if len(buffer) < block:
                 continue
-            cut = buffer.rfind(b"\n") + 1
+            if not (cut := buffer.rfind(b"\n", scanned) + 1):
+                continue
+            quotes += buffer.count(b'"', scanned, cut)
+            scanned = cut
             # an odd number of quotes: the last line end is inside a quoted field
-            if cut and buffer.count(b'"', 0, cut) % 2 == 0:
+            if quotes % 2 == 0:
                 yield header + buffer[:cut]
                 given = True
                 del buffer[:cut]
+                scanned = quotes = 0
     if buffer or not given:
         yield header + bytes(buffer)
 

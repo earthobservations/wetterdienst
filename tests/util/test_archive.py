@@ -297,3 +297,10 @@ def test_gunzip_lines_raises_on_a_file_that_is_cut_short() -> None:
     file.content = BytesIO(file.content.getvalue()[:-12])
     with pytest.raises(EOFError):
         list(gunzip_lines(file, block=16))
+
+
+def test_gunzip_lines_holds_a_file_with_an_unclosed_quote_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No line after the quote is a place to cut, so the file is given in one for the reader to refuse."""
+    monkeypatch.setattr(archive, "_CHUNK", 7)
+    body = b'a;b\n1;N"M\n' + b"2;x\n" * 500
+    assert list(gunzip_lines(_gz_file(body), block=64)) == [body]
