@@ -4,11 +4,15 @@
 
 import contextlib
 import importlib.util
+import ssl
 import threading
+import time
+import urllib.error
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -112,7 +116,7 @@ def test_no_answer_twice_ends_the_job(
     summary = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     with _server(_hang_up) as url:
-        assert speed.main(["--url", url]) == 1
+        assert speed.main(["--url", url, "--pause", "0"]) == 1
     output = capsys.readouterr().out
     assert output.count("no answer to measure") == 2
     assert "::error title=No answer from DWD to this runner" in output
@@ -124,16 +128,32 @@ def test_a_server_that_stays_silent_is_no_answer(capsys: pytest.CaptureFixture[s
     over = threading.Event()
     with _server(lambda _: over.wait(5)) as url:
         try:
-            assert speed.main(["--url", url, "--timeout", "0.3"]) == 1
+            assert speed.main(["--url", url, "--timeout", "0.3", "--pause", "0"]) == 1
         finally:
             over.set()
     assert "no answer from this runner" in capsys.readouterr().out
 
 
-def test_a_second_try_that_is_answered_lets_the_job_go_on() -> None:
-    """One bad moment does not end a job."""
+def test_a_second_try_that_is_answered_lets_the_job_go_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One bad moment does not end a job: the second try comes a pause later."""
+    pauses: list[float] = []
+    monkeypatch.setattr(speed, "time", SimpleNamespace(sleep=pauses.append, monotonic=time.monotonic))
     with _server(_in_turn(_hang_up, _fast)) as url:
         assert speed.main(["--url", url]) == 0
+    assert pauses == [speed.PAUSE]
+
+
+def test_a_certificate_that_does_not_verify_says_nothing_about_the_speed(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The host did answer, and another runner would fare no better."""
+
+    def refuse(*_: object, **__: object) -> None:
+        raise urllib.error.URLError(ssl.SSLCertVerificationError("certificate has expired"))
+
+    monkeypatch.setattr(speed.urllib.request, "urlopen", refuse)
+    assert speed.main(["--url", "https://127.0.0.1/file"]) == 0
+    assert "::warning" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("first", ["slow", "silent"])
@@ -151,7 +171,7 @@ def test_one_slow_try_and_one_without_an_answer_end_the_job(first: str, capsys: 
     answers = (drips, _hang_up) if first == "slow" else (_hang_up, drips)
     with _server(_in_turn(*answers)) as url:
         try:
-            assert speed.main(["--url", url, "--seconds", "0.5"]) == 1
+            assert speed.main(["--url", url, "--seconds", "0.5", "--pause", "0"]) == 1
         finally:
             over.set()
     output = capsys.readouterr().out

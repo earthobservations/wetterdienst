@@ -7,9 +7,9 @@ their 600 s limit one after the other, and the job is cancelled at its own limit
 summary. This reads the start of a large file, and ends the job where that is too slow.
 
 Exits 1 after two tries that each were too slow or got no answer at all: a TLS handshake that times out has turned out
-to be a sign of such a runner as well. Where DWD is down for everyone the job is red either way, only sooner. An answer
-with an HTTP error, or a transfer that breaks off, says nothing about the speed: the tests then run, and skip what is
-down as they always do.
+to be a sign of such a runner as well. The cost: while DWD answers nobody, a remote job ends here, and the tests of the
+other providers do not run either. An answer with an HTTP error, a certificate that does not verify, or a transfer that
+breaks off says nothing about the speed: the tests then run, and skip what is down as they always do.
 
 Standard library only: it runs before the project is installed.
 """
@@ -17,6 +17,7 @@ Standard library only: it runs before the project is installed.
 import argparse
 import http.client
 import os
+import ssl
 import sys
 import time
 import urllib.error
@@ -35,6 +36,8 @@ SECONDS = 25.0
 FLOOR = 300_000.0
 #: how long the server may be silent, in seconds
 TIMEOUT = 15.0
+#: how long after an unanswered request the next is made: a refused connection or a failed name lookup returns at once
+PAUSE = 15.0
 
 
 class NoAnswerError(Exception):
@@ -55,6 +58,10 @@ def measure(url: str, *, size: int = SIZE, seconds: float = SECONDS, timeout: fl
         print(f"answered with an error: {error!r}")
         return None
     except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
+        if isinstance(getattr(error, "reason", None), ssl.SSLCertVerificationError):
+            # the host answered, and another runner would be refused too
+            print(f"the certificate does not verify: {error!r}")
+            return None
         raise NoAnswerError(repr(error)) from error
     with response:
         started = time.monotonic()
@@ -105,10 +112,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--floor", type=float, default=FLOOR, help="bytes a second")
     parser.add_argument("--seconds", type=float, default=SECONDS)
     parser.add_argument("--timeout", type=float, default=TIMEOUT)
+    parser.add_argument("--pause", type=float, default=PAUSE)
     arguments = parser.parse_args(argv)
     rates: list[float | None] = []
     # a second try, so that one bad moment does not end a job
-    for _ in range(2):
+    for attempt in range(2):
+        if attempt and rates[-1] is None:
+            time.sleep(arguments.pause)
         try:
             rate = measure(arguments.url, seconds=arguments.seconds, timeout=arguments.timeout)
         except NoAnswerError as error:
