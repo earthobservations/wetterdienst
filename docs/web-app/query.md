@@ -1,17 +1,97 @@
 # Query
 
 ```{include} ../../app/i18n/about/query.en.md
+:end-before:  Write a `SELECT`
 ```
 
-## The tour
+<p><a class="docs-open-tool" href="/query">Open the Query page</a></p>
 
-**Show me how** leads you through the page in five steps, with the query of the example above: the yearly mean temperature at Hamburg-Fuhlsbüttel and Potsdam. It runs the query when you press **Run** in the hint.
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/query/result-narrow-light.webp" width="780" height="1142">
+<img src="/shots/query/result-wide-light.webp" alt="The result of a query for the yearly mean temperature at two stations as a table, on a wide screen with the query and its plan above it" width="1100" height="1254" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/query/result-narrow-dark.webp" width="780" height="1142">
+<img src="/shots/query/result-wide-dark.webp" alt="The result of a query for the yearly mean temperature at two stations as a table, on a wide screen with the query and its plan above it" width="1100" height="1254" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The yearly mean temperature at Hamburg-Fuhlsbüttel and Potsdam. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
 
-The button stands in the empty result area, and on a phone under the head of the page. Once you have a result, it is in the head of the page.
+## What you can do
 
-Your own query and result are kept and come back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+Three steps take you from a question to a table.
+
+### 1. Write the query
+
+Start from one of the **Examples**, or write your own `SELECT`. Suggestions offer the names of tables, columns and stations.
+
+**Tip:** say which stations you want and, for measurements, which time.
+
+<picture class="docs-shot docs-shot-light">
+<img src="/shots/query/editor-light.webp" alt="The editor with the query of the example" width="390" height="139" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<img src="/shots/query/editor-dark.webp" alt="The editor with the query of the example" width="390" height="139" loading="lazy" :zoom="false">
+</picture>
+
+### 2. Look at the plan
+
+**Plan** shows what will be asked of the server. **Run** asks for it and runs your query in the browser.
+
+**Tip:** **Run** is also Ctrl+Enter, or Cmd+Enter on a Mac.
+
+### 3. Use the result
+
+See it as a **Table**, a **Chart** or its **Columns**, and download it as CSV.
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<img src="/shots/query/chart-light.webp" alt="The result as a chart: a line for each of the two stations over thirty years" width="390" height="837" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<img src="/shots/query/chart-dark.webp" alt="The result as a chart: a line for each of the two stations over thirty years" width="390" height="837" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The same result as a chart. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
+
+## Example
+
+```{include} ../../app/i18n/about/query.en.md
+:start-after: ## Example
+:end-before: ## Questions
+```
 
 ## The tables
+
+| Table | What it holds |
+| --- | --- |
+| `wetterdienst.<provider>.<network>.stations` | The stations of a network |
+| `wetterdienst.<provider>.<network>.<resolution>.<dataset>` | A column for each parameter |
+| The same with `.long` | A row for each value, with its quality flags |
+
+## More details
+
+<details>
+<summary>
+
+### The page
+
+</summary>
+
+```{include} ../../app/i18n/about/query.en.md
+:start-after: in your browser, with DuckDB.
+:end-before: ## Example
+```
+
+</details>
+
+<details>
+<summary>
+
+### The tables in detail
+
+</summary>
 
 A query names its tables as `wetterdienst.<provider>.<network>.stations` or `wetterdienst.<provider>.<network>.<resolution>.<dataset>` (for example `wetterdienst.dwd.observation.daily.climate_summary`); `wetterdienst` is the first word of every name, so no table, alias or CTE of a query may be called that.
 
@@ -23,7 +103,14 @@ Add `.long` (`wetterdienst.dwd.observation.daily.climate_summary.long`) for a ro
 
 The stations table has the columns of `stations`.
 
-## What is asked of the server
+</details>
+
+<details>
+<summary>
+
+### What is asked of the server
+
+</summary>
 
 The page reads from the query which stations, parameters and dates it names (conditions on the station's id, name, region, WMO, WIGOS or ICAO id, position and elevation, on `parameter` of a long table, and on `timestamp` or `year(timestamp)`, as an `AND` of the `WHERE` or of an inner join's `ON`, or an `OR` of such conditions of one table), asks the REST API for exactly those with `GET /api/stations` (the whole list, once) and one `GET /api/values` for each values table, and runs the whole query, every condition included, on the rows that come.
 
@@ -31,7 +118,14 @@ Of a wide table only the parameters the query names as columns are asked for, in
 
 A row of a wide table is a station and a timestamp at which one of the parameters asked for has a value, so a null is a value that is not there.
 
-## The plan and the refusals
+</details>
+
+<details>
+<summary>
+
+### The plan and the refusals
+
+</summary>
 
 Where the coverage of a network or its station list cannot be read during a run, the panel shows the backend's own words ("Backend error 503: The server is busy, try again in 30 seconds."), as it does for the values, and the next run asks again; a query that DuckDB could not run keeps "The query failed: …". Where the list of providers cannot be read, the tables say "The tables could not be loaded." with a **Retry**; where the datasets of an opened network cannot be read, its entry says "The datasets of this network could not be loaded." with a **Retry**.
 
@@ -41,11 +135,25 @@ A query is refused, naming what to add, where a values table has no condition th
 
 A forecast network is read for its latest issue and needs no window.
 
-## Editing and running
+</details>
+
+<details>
+<summary>
+
+### Editing and running
+
+</summary>
 
 Suggestions offer the names of the tables after `wetterdienst.` (the providers, networks, resolutions, datasets, `stations` and `long`), the columns of the tables of the query (the parameters with their unit and the glossary's words), the parameters of a long table's `parameter =`, and the names, ids (`station_id`, `wmo_id`, `wigos_id` and `icao_id`, where the station list has them) and regions of stations; **Run** is Ctrl+Enter (Cmd+Enter), **Plan** shows the plan without asking for the values.
 
-## The result
+</details>
+
+<details>
+<summary>
+
+### The result
+
+</summary>
 
 The result is shown as a **Table** (the first 1,000 rows), a **Chart** or the statistics of its **Columns**.
 
@@ -56,3 +164,77 @@ The columns view is DuckDB's `SUMMARIZE` of the result, read when the view is op
 The result downloads as CSV (all rows, with the credit as comment lines). No SQL is sent to the server.
 
 DuckDB loads no extension and reads no file or address, so there is no Parquet and no time zone (`now()` and `TIMESTAMPTZ` functions are not there).
+
+</details>
+
+<details>
+<summary>
+
+### The tour
+
+</summary>
+
+**Show me how** leads you through the page in five steps, with the query of the example above: the yearly mean temperature at Hamburg-Fuhlsbüttel and Potsdam. It runs the query when you press **Run** in the hint.
+
+The button stands in the empty result area, and on a phone under the head of the page. Once you have a result, it is in the head of the page.
+
+Your own query and result are kept and come back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+
+</details>
+
+## Questions
+
+<details>
+<summary>
+
+### Why is my query refused?
+
+</summary>
+
+```{include} ../../app/i18n/about/query.en.md
+:start-after: ### Why is my query refused?
+:end-before: ### Is my SQL sent to the server?
+```
+
+</details>
+
+<details>
+<summary>
+
+### Is my SQL sent to the server?
+
+</summary>
+
+```{include} ../../app/i18n/about/query.en.md
+:start-after: ### Is my SQL sent to the server?
+:end-before: ### What can the query not do?
+```
+
+</details>
+
+<details>
+<summary>
+
+### What can the query not do?
+
+</summary>
+
+```{include} ../../app/i18n/about/query.en.md
+:start-after: ### What can the query not do?
+:end-before: ### What does the plan under the editor show?
+```
+
+</details>
+
+<details>
+<summary>
+
+### What does the plan under the editor show?
+
+</summary>
+
+```{include} ../../app/i18n/about/query.en.md
+:start-after: ### What does the plan under the editor show?
+```
+
+</details>
