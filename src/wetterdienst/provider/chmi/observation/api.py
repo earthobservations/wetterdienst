@@ -230,6 +230,8 @@ class ChmiObservationValues(TimeseriesValues):
         self._written: dict[str, dt.datetime | None] = {}
 
     def _download(self, url: str, settings: Settings, station_id: str) -> bytes | None:
+        if url in self._missing_files:
+            return None
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
@@ -237,6 +239,8 @@ class ChmiObservationValues(TimeseriesValues):
             client_kwargs=settings.fsspec_client_kwargs,
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
+            # the address is built without a listing
+            retry_missing=False,
         )
         # a station that does not measure an element (or has no data for a month) has no file, which
         # is a 404 and routine; any other failure -- a timeout, a 5xx after the retries -- is an
@@ -245,6 +249,7 @@ class ChmiObservationValues(TimeseriesValues):
             file.raise_if_exception()
         if isinstance(file.content, Exception):
             log.debug(f"No CHMI file {_without_url_secrets(url)} for station {station_id}: {file.content}")
+            self._missing_files.add(url)
             return None
         self._written[url] = file.last_modified
         return file.content.read()
@@ -373,7 +378,7 @@ class ChmiObservationValues(TimeseriesValues):
                 if config["layout"] == "daily" and (speed := _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)):
                     urls += self._element_urls(station_id, speed, config["elements"][speed], config)
         # the gust is named for itself and for its direction
-        return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS)
+        return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS, retry_missing=False)
 
     def _collect_station_parameter_or_dataset(
         self,

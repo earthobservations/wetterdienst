@@ -181,6 +181,8 @@ class MetOfficeObservationValues(TimeseriesValues):
             client_kwargs={**settings.fsspec_client_kwargs, "headers": headers},
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
+            # a station-year is asked for without a listing; a required file is asked again
+            retry_missing=not missing_ok,
         )
         # a station-year the archive lacks is routine (its coverage is patchy, and a QC'd file may be
         # absent where the raw one is not) and is a 404; any other failure -- a timeout, a 5xx, a

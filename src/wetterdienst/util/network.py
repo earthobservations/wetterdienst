@@ -4187,6 +4187,7 @@ def download_file(
     refetch_before: float | None = None,
     refetch_undated: bool = False,
     fetch_url: str | None = None,
+    retry_missing: bool = True,
 ) -> File:
     """Download a specified file from the server.
 
@@ -4225,6 +4226,9 @@ def download_file(
             gone within the hour, a pre-signed link: kept under a name of its own, the copy is found again by a
             request that has no link yet (`read_cached_copy`). The address is not logged and is in no error, which
             name `url`. Where nothing is cached (`cache_disable`, `NO_CACHE`) the file is fetched from it all the same.
+        retry_missing: Whether a 404 is asked again like a failure. Right for an address taken from a listing, which
+            may race a publication; False for one the caller builds without a listing, where a file that is not there
+            is an answer (GH-5326). A failure worth retrying, a 5xx or a timeout, is retried either way.
 
     Returns:
         A BytesIO object containing the downloaded file.
@@ -4262,7 +4266,8 @@ def download_file(
         # Two attempts and no time budget: stamina's default of 45 seconds would deny the second
         # attempt to a download that streamed for longer than that before failing, and a numeric
         # timeout no longer ends an attempt after that many seconds (GH-2258)
-        for attempt in stamina.retry_context(on=_worth_retrying_download, attempts=attempts, timeout=None):
+        retried = _worth_retrying_download if retry_missing else _worth_retrying
+        for attempt in stamina.retry_context(on=retried, attempts=attempts, timeout=None):
             with attempt:
                 # a retry is not begun, after its pause, for a request whose answer has gone in the meantime. The
                 # pause itself is the retry library's and is not cut: a second or so
@@ -5433,8 +5438,11 @@ def download_files(
     cache_disable: bool = False,
     use_certifi: bool = False,
     refetch_before: Mapping[str, float] | None = None,
+    retry_missing: bool = True,
 ) -> list[File]:
     """Download multiple files from the server concurrently.
+
+    `retry_missing` is `download_file`'s, for every url.
 
     `refetch_before` names, by url, the time before which the copy held of a file is fetched again (`download_file`).
 
@@ -5470,6 +5478,7 @@ def download_files(
                 cache_disable=cache_disable,
                 use_certifi=use_certifi,
                 refetch_before=(refetch_before or {}).get(url),
+                retry_missing=retry_missing,
             )
         if file.is_rate_limited:
             limited.append(file)

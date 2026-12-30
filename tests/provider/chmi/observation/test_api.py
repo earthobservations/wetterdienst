@@ -795,6 +795,7 @@ def test_chmi_observation_debug_line_of_a_missing_file_names_the_url_without_its
         lambda **kwargs: File(url=kwargs["url"], content=OSError("404"), status=404),
     )
     values = object.__new__(ChmiObservationValues)
+    values._missing_files = set()
     with caplog.at_level("DEBUG", logger="wetterdienst"):
         assert values._download(f"{url}?sig=SECRET#frag", Settings(cache_disable=True), "X") is None
 
