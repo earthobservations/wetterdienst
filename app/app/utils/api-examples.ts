@@ -1,7 +1,7 @@
 // The examples of the API page (GH-5368): a question a reader has, the request that answers it, which `data-request.ts` writes as REST,
 // Python, command line and MCP, and how the answer is read. Pure, so that a test can run every example against the API's description.
 import type { DataRequest } from './data-request'
-import { levelOfSeverity } from './warnings'
+import { levelKey, parseWarning } from './warnings'
 
 export type ExampleInput = 'station' | 'point' | 'day' | 'years' | 'wmo'
 
@@ -159,9 +159,9 @@ export const API_EXAMPLES: ApiExample[] = [
     answer: (body, { t }) => ({
       columns: [t('api.examples.event'), t('api.examples.severity'), t('api.examples.from'), t('api.examples.until')],
       rows: body.alerts.map((alert: { event: string, severity: string, onset: string | null, expires: string | null }) => {
-        // the answer's code (`Minor`) as the app names the level on its other pages; one it does not know stays as sent
-        const level = levelOfSeverity(alert.severity)
-        return [alert.event, level ? t(`warnings.level.${level}`) : alert.severity, minute(alert.onset), minute(alert.expires)]
+        // named as the app's list of warnings names it: by the level, and DWD's preliminary information as what it is
+        const warning = parseWarning(alert)
+        return [alert.event, warning ? t(`warnings.level.${levelKey(warning)}`) : alert.severity, minute(alert.onset), minute(alert.expires)]
       }),
     }),
   },

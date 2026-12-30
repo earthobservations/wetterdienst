@@ -108,10 +108,10 @@ describe('the answers of the examples', () => {
     expect(read('history', { histories: [{ name: { station: [], operator } }] }).rows).toEqual([['DWD', '1952-11-11', null]])
   })
 
-  it('names the level of a warning as the app does, and keeps a code it does not know', () => {
+  it('names the level of a warning as the app does, and a preliminary information as no warning', () => {
     const alert = { event: 'WINDBÖEN', onset: null, expires: null }
-    const answer = read('warnings', { alerts: [{ ...alert, severity: 'Minor' }, { ...alert, severity: 'Other' }] })
-    expect(answer.rows.map(row => row[1])).toEqual(['warnings.level.1', 'Other'])
+    const answer = read('warnings', { alerts: [{ ...alert, severity: 'Minor' }, { ...alert, severity: 'Severe', urgency: 'Future' }, { ...alert, severity: 'Other' }] })
+    expect(answer.rows.map(row => row[1])).toEqual(['warnings.level.1', 'warnings.level.preliminary', 'warnings.level.unknown'])
   })
 
   it('gives no row for a value that is none, so that an answer of them reads as empty', () => {
