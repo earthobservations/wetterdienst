@@ -590,7 +590,7 @@
     "title": "REST API",
     "subtitle": "Uzyskaj dostęp do danych pogodowych programowo",
     "introTitle": "Jak działa zapytanie",
-    "introText": "REST API to podstawa, na której działa sama ta aplikacja: Eksplorator, wykresy i mapy pytają je o swoje dane, a twój własny program też może to robić. Większość sieci nie wymaga konta ani klucza. Zapytanie podaje dostawcę, sieć i potrzebne parametry, zapisane jako {datasetPath} dla całego zbioru danych albo {parameterPath} dla jednego pomiaru, i może zawęzić odpowiedź do stacji, daty lub zakresu dat albo punktu i odległości. Poniższe punkty końcowe zwracają dane o dostawcach, zakresie danych, stacjach, historiach, wartościach i szacunkach między stacjami.",
+    "introText": "REST API to podstawa, na której działa sama ta aplikacja: Eksplorator, wykresy i mapy pytają je o swoje dane, a twój własny program też może to robić. Większość sieci nie wymaga konta ani klucza. Zapytanie podaje dostawcę, sieć i potrzebne parametry, zapisane jako {datasetPath} dla całego zbioru danych albo {parameterPath} dla jednego pomiaru, i może zawęzić odpowiedź do stacji, daty lub zakresu dat albo punktu i odległości. Poniższe przykłady to kompletne zapytania, które możesz uruchomić.",
     "answersTitle": "Co zawiera odpowiedź",
     "answersText": "Każda odpowiedź zawiera obok danych blok metadanych: wersję API, licencję i wskazanie źródła dostawcy, uwagę o tym, co Wetterdienst zrobił z danymi, oraz ewentualne ostrzeżenia. Przekaż dalej wskazanie źródła, gdy publikujesz uzyskane dane. Zapytanie, które się nie powiodło, dostaje w odpowiedzi dokument problemu JSON z typem, statusem i identyfikatorem zapytania, aby program odróżnił odrzucone zapytanie od awarii; odpowiedź bez wierszy jest odpowiedzią, nie błędem.",
     "referenceText": "Pełny opis każdego punktu końcowego i każdej opcji to dokument OpenAPI tego serwera, który dokumentacja pokazuje jako stronę interaktywną.",
@@ -598,13 +598,10 @@
     "endpointsTitle": "Punkty końcowe",
     "examplesTitle": "Przykłady",
     "formatsTitle": "Formaty odpowiedzi",
-    "formatsText": "Wszystkie punkty końcowe obsługują wiele formatów wyjściowych za pomocą parametru zapytania {format}:",
+    "formatsText": "Parametr zapytania {format} wybiera postać odpowiedzi; nie każdy punkt końcowy oferuje każdą z nich.",
     "formatJson": "Format JSON (domyślny)",
     "formatCsv": "Format CSV",
     "formatGeojson": "Format GeoJSON do map",
-    "commonParamsTitle": "Wspólne parametry",
-    "paramHeader": "Parametr",
-    "descHeader": "Opis",
     "endpoints": {
       "providers": "Wyświetl dostawców i ich sieci",
       "coverage": "Odkryj rozdzielczości, zbiory danych i parametry sieci",
@@ -612,14 +609,104 @@
       "history": "Pobierz historię stacji (nazwa, operator, urządzenia, geografia, brakujące dane)",
       "values": "Pobierz wartości obserwacji dla wybranych stacji i parametrów",
       "interpolate": "Interpoluj wartości dla określonej lokalizacji",
-      "summarize": "Uzyskaj podsumowane wartości dla lokalizacji"
+      "summarize": "Uzyskaj podsumowane wartości dla lokalizacji",
+      "glossary": "Co oznacza każdy parametr, wraz z jednostką",
+      "settings": "Na co pozwala ten serwer",
+      "statistics": "Liczby, sumy i średnie dla roku, miesiąca lub dnia",
+      "alerts": "Ostrzeżenia pogodowe DWD",
+      "stormCells": "Komórki burzowe z radaru DWD",
+      "kostra": "Statystyka opadów nawalnych (KOSTRA) dla punktu",
+      "stationIds": "Stacja według identyfikatora WMO, WIGOS lub ICAO"
     },
     "examples": {
-      "stationsDwd": "Stacje klimatyczne dobowe obserwacji DWD",
-      "historyDwd": "Historia stacji obserwacji DWD",
-      "valuesDwd": "Wartości klimatyczne dobowe obserwacji DWD",
-      "interpolateDwd": "Interpolacja klimatyczna dobowa obserwacji DWD",
-      "summarizeDwd": "Podsumowanie klimatyczne dobowe obserwacji DWD"
+      "ways": "Sposoby zapytania",
+      "commandLine": "Wiersz poleceń",
+      "date": "Data",
+      "year": "Rok",
+      "frostDays": "Dni z przymrozkiem",
+      "days": "dni",
+      "incomplete": "Nie każdy dzień tego roku ma wartość, więc prawdziwa liczba może być większa.",
+      "station": "Stacja",
+      "distance": "Odległość",
+      "height": "Wysokość",
+      "depth": "Wysokość opadu",
+      "event": "Ostrzeżenie",
+      "severity": "Stopień",
+      "from": "Od",
+      "until": "Do",
+      "returnPeriod": "Okres powtarzalności (lata)",
+      "fromStations": "Ze stacji",
+      "fromStation": "Ze stacji",
+      "provider": "Dostawca",
+      "network": "Sieć",
+      "place": "Miejsce",
+      "firstYear": "Pierwszy rok",
+      "lastYear": "Ostatni rok",
+      "wmo": "Numer WMO",
+      "run": "Uruchom",
+      "open": "Otwórz odpowiedź",
+      "copy": "Kopiuj",
+      "copied": "Skopiowano",
+      "parts": "Co oznaczają części",
+      "answer": "Odpowiedź",
+      "raw": "Surowy JSON",
+      "failed": "Zapytanie nie powiodło się",
+      "answered": "Liczba wierszy: {count}",
+      "yesterday": {
+        "title": "Jaka była wczoraj pogoda?",
+        "text": "Dobowe temperatury i opad na jednej stacji.",
+        "empty": "Stacja nie ma jeszcze wartości dla tego dnia."
+      },
+      "record": {
+        "title": "Jak gorąco bywało?",
+        "text": "Pięć najwyższych dobowych maksimów w serii jednej stacji.",
+        "empty": "Stacja nie ma żadnej wartości."
+      },
+      "frost": {
+        "title": "Ile dni z przymrozkiem miał każdy rok?",
+        "text": "Dni z minimum poniżej 0 °C, liczone dla każdego roku.",
+        "empty": "Stacja nie ma wartości w tych latach."
+      },
+      "nearest": {
+        "title": "Które stacje są najbliżej?",
+        "text": "Pięć stacji z danymi dobowymi najbliższych danemu miejscu.",
+        "empty": "Nie znaleziono żadnej stacji."
+      },
+      "warnings": {
+        "title": "Czy są ostrzeżenia pogodowe?",
+        "text": "Ostrzeżenia DWD obowiązujące teraz w danym miejscu.",
+        "empty": "Dobra wiadomość: w tym miejscu nie obowiązuje żadne ostrzeżenie."
+      },
+      "storms": {
+        "title": "Czy w pobliżu są burze?",
+        "text": "Komórki burzowe w promieniu 200 km od miejsca, z najnowszego skanu radaru.",
+        "empty": "Dobra wiadomość: żadnej komórki burzowej w promieniu 200 km."
+      },
+      "rainfall": {
+        "title": "Ile deszczu musi przyjąć odpływ?",
+        "text": "Opady miarodajne DWD (KOSTRA): wysokość opadu w ciągu godziny według częstości.",
+        "empty": "Punkt leży poza siatką."
+      },
+      "between": {
+        "title": "Jak było między stacjami?",
+        "text": "Wartość dla miejsca bez stacji, interpolowana z otaczających je stacji.",
+        "empty": "Dla tego dnia nie udało się interpolować wartości."
+      },
+      "everywhere": {
+        "title": "Kto jeszcze mierzy na tej stacji?",
+        "text": "Ten sam numer WMO u wszystkich dostawców.",
+        "empty": "Żadna stacja nie ma tego numeru."
+      },
+      "summary": {
+        "title": "Która najbliższa stacja ma wartość?",
+        "text": "Wartość dla miejsca z najbliższej stacji, która ją ma.",
+        "empty": "Żadna pobliska stacja nie ma wartości dla tego dnia."
+      },
+      "history": {
+        "title": "Jak nazywała się ta stacja?",
+        "text": "Nazwy stacji z historii jej metadanych.",
+        "empty": "Brak zapisanej historii."
+      }
     },
     "mcpTitle": "Punkt końcowy MCP",
     "mcpText": "Wetterdienst obsługuje także Model Context Protocol, dzięki czemu asystenci AI mogą pobierać dane pogodowe jako narzędzia: znaleźć stację, a potem odczytać jej pomiary. Udostępnione są te same punkty końcowe co powyżej, przez transport streamable HTTP.",
@@ -633,8 +720,26 @@
       "parameters": "Ścieżka parametru (np. daily/kl/temperature_air_mean_2m)",
       "stations": "Identyfikator(y) stacji, oddzielone przecinkami",
       "timestamp": "Data lub zakres dat (np. 2020-01-01/2020-12-31)",
-      "format": "Format wyjściowy (json, csv, geojson)"
-    }
+      "periods": "Które wydania serii są czytane: starsze lata i najnowsze",
+      "sort": "Kolejność: najpierw najwyższa wartość",
+      "first": "Ile wierszy zostaje",
+      "filter": "Liczone są tylko dni spełniające ten warunek",
+      "aggregate": "Co jest obliczane dla każdej grupy",
+      "by": "Jedna grupa na rok",
+      "latitude": "Szerokość geograficzna miejsca",
+      "longitude": "Długość geograficzna miejsca",
+      "rank": "Ile najbliższych stacji",
+      "language": "Język tekstów ostrzeżeń",
+      "distance": "Promień wokół miejsca w km",
+      "track": "Bez prognozowanej trasy każdej komórki",
+      "duration": "Czas trwania deszczu w minutach",
+      "wmo_id": "Numer WMO stacji",
+      "sections": "Które części historii",
+      "with_metadata": "Dodaje do metadanych jednostkę każdego parametru"
+    },
+    "formatCompact": "Zwięzły tekst: krótka tabela pod wierszami nagłówka",
+    "formatNdjson": "Jeden obiekt JSON w wierszu",
+    "formatChart": "Wykres jako strona, obraz lub dokument"
   },
   "glossary": {
     "title": "Słownik",

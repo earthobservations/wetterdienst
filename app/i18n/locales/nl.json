@@ -590,7 +590,7 @@
     "title": "REST-API",
     "subtitle": "Krijg programmatisch toegang tot weergegevens",
     "introTitle": "Hoe een verzoek werkt",
-    "introText": "Deze app draait zelf op de REST-API: de verkenner, de grafieken en de kaarten vragen er hun gegevens aan, en je eigen programma kan dat ook. De meeste netwerken hebben geen account en geen sleutel nodig. Een verzoek noemt een aanbieder, een netwerk en de gewenste parameters, geschreven als {datasetPath} voor een hele dataset of {parameterPath} voor één meting, en kan het antwoord beperken tot stations, een datum of datumbereik, of een punt en een afstand. De eindpunten hieronder leveren aanbieders, dekking, stations, geschiedenissen, waarden en schattingen tussen stations.",
+    "introText": "Deze app draait zelf op de REST-API: de verkenner, de grafieken en de kaarten vragen er hun gegevens aan, en je eigen programma kan dat ook. De meeste netwerken hebben geen account en geen sleutel nodig. Een verzoek noemt een aanbieder, een netwerk en de gewenste parameters, geschreven als {datasetPath} voor een hele dataset of {parameterPath} voor één meting, en kan het antwoord beperken tot stations, een datum of datumbereik, of een punt en een afstand. De voorbeelden hieronder zijn volledige verzoeken die je kunt uitvoeren.",
     "answersTitle": "Wat een antwoord bevat",
     "answersText": "Elk antwoord bevat naast de gegevens een metadatablok: de versie van de API, de licentie en de bronvermelding van de aanbieder, een opmerking over wat Wetterdienst met de gegevens deed en eventuele waarschuwingen. Geef de bronvermelding door als je de gekregen gegevens publiceert. Een verzoek dat mislukt, krijgt een JSON-probleemdocument als antwoord met een type, een status en de id van het verzoek, zodat een programma een geweigerd verzoek van een storing kan onderscheiden; een antwoord zonder rijen is een antwoord, geen fout.",
     "referenceText": "De volledige referentie van elk eindpunt en elke optie is het OpenAPI-document van deze server, dat de documentatie als interactieve pagina toont.",
@@ -598,13 +598,10 @@
     "endpointsTitle": "Eindpunten",
     "examplesTitle": "Voorbeelden",
     "formatsTitle": "Antwoordformaten",
-    "formatsText": "Alle eindpunten ondersteunen meerdere uitvoerformaten via de queryparameter {format}:",
+    "formatsText": "De queryparameter {format} kiest de vorm van het antwoord; niet elk eindpunt biedt elke vorm.",
     "formatJson": "JSON-formaat (standaard)",
     "formatCsv": "CSV-formaat",
     "formatGeojson": "GeoJSON-formaat voor kaarten",
-    "commonParamsTitle": "Veelgebruikte parameters",
-    "paramHeader": "Parameter",
-    "descHeader": "Beschrijving",
     "endpoints": {
       "providers": "Toon de aanbieders en hun netwerken",
       "coverage": "Ontdek de resoluties, datasets en parameters van een netwerk",
@@ -612,14 +609,104 @@
       "history": "Haal de stationsgeschiedenis op (naam, beheerder, apparaten, geografie, ontbrekende gegevens)",
       "values": "Haal observatiewaarden op voor geselecteerde stations en parameters",
       "interpolate": "Interpoleer waarden voor een specifieke locatie",
-      "summarize": "Verkrijg samengevatte waarden voor een locatie"
+      "summarize": "Verkrijg samengevatte waarden voor een locatie",
+      "glossary": "Wat elke parameter betekent, met zijn eenheid",
+      "settings": "Wat deze server toestaat",
+      "statistics": "Aantallen, sommen en gemiddelden per jaar, maand of dag",
+      "alerts": "Weerwaarschuwingen van de DWD",
+      "stormCells": "Onweerscellen uit de radar van de DWD",
+      "kostra": "Statistiek van zware neerslag (KOSTRA) voor een punt",
+      "stationIds": "Een station via zijn WMO-, WIGOS- of ICAO-id"
     },
     "examples": {
-      "stationsDwd": "DWD-observatie dagelijkse klimaatstations",
-      "historyDwd": "DWD-observatie stationsgeschiedenis",
-      "valuesDwd": "DWD-observatie dagelijkse klimaatwaarden",
-      "interpolateDwd": "DWD-observatie dagelijkse klimaatinterpolatie",
-      "summarizeDwd": "DWD-observatie dagelijkse klimaatsamenvatting"
+      "ways": "Manieren om te vragen",
+      "commandLine": "Opdrachtregel",
+      "date": "Datum",
+      "year": "Jaar",
+      "frostDays": "Vorstdagen",
+      "days": "dagen",
+      "incomplete": "Niet elke dag van dit jaar heeft een waarde, dus het werkelijke aantal kan hoger zijn.",
+      "station": "Station",
+      "distance": "Afstand",
+      "height": "Hoogte",
+      "depth": "Neerslaghoogte",
+      "event": "Waarschuwing",
+      "severity": "Niveau",
+      "from": "Van",
+      "until": "Tot",
+      "returnPeriod": "Herhalingstijd (jaren)",
+      "fromStations": "Uit de stations",
+      "fromStation": "Uit het station",
+      "provider": "Aanbieder",
+      "network": "Netwerk",
+      "place": "Plaats",
+      "firstYear": "Eerste jaar",
+      "lastYear": "Laatste jaar",
+      "wmo": "WMO-nummer",
+      "run": "Uitvoeren",
+      "open": "Antwoord openen",
+      "copy": "Kopiëren",
+      "copied": "Gekopieerd",
+      "parts": "Wat de delen betekenen",
+      "answer": "Antwoord",
+      "raw": "Ruwe JSON",
+      "failed": "Het verzoek is mislukt",
+      "answered": "Rijen: {count}",
+      "yesterday": {
+        "title": "Wat voor weer was het gisteren?",
+        "text": "De dagtemperaturen en neerslag van één station.",
+        "empty": "Het station heeft nog geen waarde voor deze dag."
+      },
+      "record": {
+        "title": "Hoe heet is het ooit geweest?",
+        "text": "De vijf hoogste dagmaxima in de reeks van één station.",
+        "empty": "Het station heeft geen waarde."
+      },
+      "frost": {
+        "title": "Hoeveel vorstdagen had elk jaar?",
+        "text": "Dagen met een minimum onder 0 °C, per jaar geteld.",
+        "empty": "Het station heeft in deze jaren geen waarde."
+      },
+      "nearest": {
+        "title": "Welke stations zijn het dichtstbij?",
+        "text": "De vijf stations met dagwaarden die het dichtst bij een plaats liggen.",
+        "empty": "Geen station gevonden."
+      },
+      "warnings": {
+        "title": "Zijn er weerwaarschuwingen?",
+        "text": "De waarschuwingen van de DWD die nu voor een plaats gelden.",
+        "empty": "Goed nieuws: voor deze plaats geldt geen waarschuwing."
+      },
+      "storms": {
+        "title": "Is er onweer in de buurt?",
+        "text": "De onweerscellen binnen 200 km van een plaats, uit de nieuwste radarscan.",
+        "empty": "Goed nieuws: geen onweerscel binnen 200 km."
+      },
+      "rainfall": {
+        "title": "Hoeveel regen moet een afvoer aankunnen?",
+        "text": "De ontwerpbuien van de DWD (KOSTRA): de hoogte die in een uur valt, naar hoe vaak dat gebeurt.",
+        "empty": "Het punt ligt buiten het raster."
+      },
+      "between": {
+        "title": "Hoe was het tussen de stations?",
+        "text": "Een waarde voor een plaats zonder station, geïnterpoleerd uit de stations eromheen.",
+        "empty": "Voor deze dag kon geen waarde worden geïnterpoleerd."
+      },
+      "everywhere": {
+        "title": "Wie meet nog meer op dit station?",
+        "text": "Hetzelfde WMO-nummer bij alle aanbieders.",
+        "empty": "Geen station heeft dit nummer."
+      },
+      "summary": {
+        "title": "Welk station dichtbij heeft een waarde?",
+        "text": "De waarde voor een plaats, van het dichtstbijzijnde station dat er een heeft.",
+        "empty": "Geen station in de buurt heeft een waarde voor deze dag."
+      },
+      "history": {
+        "title": "Hoe heeft dit station geheten?",
+        "text": "De namen die een station heeft gehad, uit de geschiedenis van zijn metadata.",
+        "empty": "Geen geschiedenis vastgelegd."
+      }
     },
     "mcpTitle": "MCP-eindpunt",
     "mcpText": "Wetterdienst spreekt ook het Model Context Protocol, zodat AI-assistenten weergegevens als tools kunnen opvragen: eerst een station zoeken, daarna de metingen lezen. Dezelfde eindpunten als hierboven zijn beschikbaar, via het streamable HTTP-transport.",
@@ -633,8 +720,26 @@
       "parameters": "Parameterpad (bijv. daily/kl/temperature_air_mean_2m)",
       "stations": "Station-id('s), gescheiden door komma's",
       "timestamp": "Datum of datumbereik (bijv. 2020-01-01/2020-12-31)",
-      "format": "Uitvoerformaat (json, csv, geojson)"
-    }
+      "periods": "Welke uitgaven van de reeks worden gelezen: de oudere jaren en de recente",
+      "sort": "De volgorde: de hoogste waarde eerst",
+      "first": "Hoeveel rijen er overblijven",
+      "filter": "Alleen de dagen die aan deze voorwaarde voldoen worden geteld",
+      "aggregate": "Wat per groep wordt berekend",
+      "by": "Eén groep per jaar",
+      "latitude": "Breedtegraad van de plaats",
+      "longitude": "Lengtegraad van de plaats",
+      "rank": "Hoeveel van de dichtstbijzijnde stations",
+      "language": "Taal van de waarschuwingsteksten",
+      "distance": "Straal rond de plaats in km",
+      "track": "Zonder de verwachte baan van elke cel",
+      "duration": "Duur van de regen in minuten",
+      "wmo_id": "Het WMO-nummer van het station",
+      "sections": "Welke delen van de geschiedenis",
+      "with_metadata": "Voegt de eenheid van elke parameter toe aan de metadata"
+    },
+    "formatCompact": "Compacte tekst: een korte tabel onder zijn kopregels",
+    "formatNdjson": "Eén JSON-object per regel",
+    "formatChart": "Een grafiek, als pagina, afbeelding of document"
   },
   "glossary": {
     "title": "Woordenlijst",

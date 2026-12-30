@@ -1,0 +1,171 @@
+{
+  "yesterday": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/temperature_air_max_2m,daily/climate_summary/temperature_air_min_2m,daily/climate_summary/precipitation_amount",
+      "stations": "01975",
+      "timestamp": "2026-01-15",
+      "with_metadata": "true"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/temperature_air_max_2m,daily/climate_summary/temperature_air_min_2m,daily/climate_summary/precipitation_amount&stations=01975&timestamp=2026-01-15&with_metadata=true",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/temperature_air_max_2m,daily/climate_summary/temperature_air_min_2m,daily/climate_summary/precipitation_amount \\\n  --data-urlencode stations=01975 \\\n  --data-urlencode timestamp=2026-01-15 \\\n  --data-urlencode with_metadata=true",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary/temperature_air_mean_2m\", \"daily/climate_summary/temperature_air_max_2m\", \"daily/climate_summary/temperature_air_min_2m\", \"daily/climate_summary/precipitation_amount\"],\n    start=\"2026-01-15\",\n    end=\"2026-01-15\",\n)\nstations = request.filter_by_station_id(station_id=(\"01975\",))\nresult = stations.values().all()\nprint(result.df)",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/temperature_air_max_2m,daily/climate_summary/temperature_air_min_2m,daily/climate_summary/precipitation_amount \\\n  --stations=01975 \\\n  --timestamp=2026-01-15 \\\n  --with-metadata=true",
+    "mcp": "values(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary/temperature_air_mean_2m\", \"daily/climate_summary/temperature_air_max_2m\", \"daily/climate_summary/temperature_air_min_2m\", \"daily/climate_summary/precipitation_amount\"],\n  stations=[\"01975\"],\n  timestamp=\"2026-01-15\",\n  with_metadata=true\n)"
+  },
+  "record": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_max_2m",
+      "stations": "01975",
+      "periods": "historical,recent",
+      "sort": "-value",
+      "first": "5",
+      "with_metadata": "true"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_max_2m&stations=01975&periods=historical,recent&sort=-value&first=5&with_metadata=true",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_max_2m \\\n  --data-urlencode stations=01975 \\\n  --data-urlencode periods=historical,recent \\\n  --data-urlencode sort=-value \\\n  --data-urlencode first=5 \\\n  --data-urlencode with_metadata=true",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary/temperature_air_max_2m\"],\n    periods=[\"historical\", \"recent\"],\n)\nstations = request.filter_by_station_id(station_id=(\"01975\",))\nresult = stations.values().all()\nprint(result.df.sort(\"value\", descending=True).head(5))",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_max_2m \\\n  --stations=01975 \\\n  --periods=historical,recent \\\n  --sort=-value \\\n  --first=5 \\\n  --with-metadata=true",
+    "mcp": "values(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary/temperature_air_max_2m\"],\n  stations=[\"01975\"],\n  periods=[\"historical\", \"recent\"],\n  sort=\"-value\",\n  first=5,\n  with_metadata=true\n)"
+  },
+  "frost": {
+    "operation": "statistics",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_min_2m",
+      "stations": "01975",
+      "timestamp": "2016/2025",
+      "filter": "value<0",
+      "aggregate": "count",
+      "by": "year"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/statistics?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_min_2m&stations=01975&timestamp=2016/2025&filter=value%3C0&aggregate=count&by=year",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/statistics \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_min_2m \\\n  --data-urlencode stations=01975 \\\n  --data-urlencode timestamp=2016/2025 \\\n  --data-urlencode 'filter=value<0' \\\n  --data-urlencode aggregate=count \\\n  --data-urlencode by=year",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary/temperature_air_min_2m\"],\n    start=\"2016\",\n    end=\"2025\",\n)\nvalues = request.filter_by_station_id(station_id=(\"01975\",)).values()\nresult = values.statistics(\"count\", by=\"year\", filter=\"value<0\")\nprint(result.df)",
+    "cli": "wetterdienst statistics \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_min_2m \\\n  --stations=01975 \\\n  --timestamp=2016/2025 \\\n  --filter='value<0' \\\n  --aggregate=count \\\n  --by=year",
+    "mcp": "statistics(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary/temperature_air_min_2m\"],\n  stations=[\"01975\"],\n  timestamp=\"2016/2025\",\n  filter=\"value<0\",\n  aggregate=\"count\",\n  by=\"year\"\n)"
+  },
+  "nearest": {
+    "operation": "stations",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary",
+      "latitude": "53.55",
+      "longitude": "9.99",
+      "rank": "5",
+      "timestamp": "2026-01-15"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/stations?provider=dwd&network=observation&parameters=daily/climate_summary&latitude=53.55&longitude=9.99&rank=5&timestamp=2026-01-15",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/stations \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode rank=5 \\\n  --data-urlencode timestamp=2026-01-15",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary\"],\n    start=\"2026-01-15\",\n    end=\"2026-01-15\",\n)\nstations = request.filter_by_rank(latlon=(53.55, 9.99), rank=5)\nprint(stations.df)",
+    "cli": "wetterdienst stations \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --rank=5 \\\n  --timestamp=2026-01-15",
+    "mcp": "stations(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary\"],\n  latitude=53.55,\n  longitude=9.99,\n  rank=5,\n  timestamp=\"2026-01-15\"\n)"
+  },
+  "warnings": {
+    "operation": "alerts",
+    "query": {
+      "latitude": "53.55",
+      "longitude": "9.99",
+      "language": "de"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/alerts?latitude=53.55&longitude=9.99&language=de",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/alerts \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode language=de",
+    "python": "from wetterdienst.provider.dwd.alerts import DwdWeatherAlertRequest\n\nalerts = DwdWeatherAlertRequest(latitude=53.55, longitude=9.99, language=\"de\").query()\nprint(alerts.df)",
+    "cli": "wetterdienst alerts \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --language=de",
+    "mcp": "alerts(\n  latitude=53.55,\n  longitude=9.99,\n  language=\"de\"\n)"
+  },
+  "storms": {
+    "operation": "storm-cells",
+    "query": {
+      "latitude": "53.55",
+      "longitude": "9.99",
+      "distance": "200",
+      "track": "false"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/storm-cells?latitude=53.55&longitude=9.99&distance=200&track=false",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/storm-cells \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode distance=200 \\\n  --data-urlencode track=false",
+    "python": "from wetterdienst.provider.dwd.storm_cells import DwdStormCellsRequest\n\ncells = DwdStormCellsRequest(latitude=53.55, longitude=9.99, distance=200, track=False).query()\nprint(cells.df)",
+    "cli": "wetterdienst storm-cells \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --distance=200 \\\n  --track=false",
+    "mcp": "storm_cells(\n  latitude=53.55,\n  longitude=9.99,\n  distance=200,\n  track=false\n)"
+  },
+  "rainfall": {
+    "operation": "kostra",
+    "query": {
+      "latitude": "53.55",
+      "longitude": "9.99",
+      "duration": "60"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/kostra?latitude=53.55&longitude=9.99&duration=60",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/kostra \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode duration=60",
+    "python": "from wetterdienst.provider.dwd.kostra import DwdKostraRequest\n\nrequest = DwdKostraRequest(latitude=53.55, longitude=9.99, duration=60)\nprint(request.query().to_dict())",
+    "cli": "wetterdienst kostra \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --duration=60",
+    "mcp": "kostra(\n  latitude=53.55,\n  longitude=9.99,\n  duration=60\n)"
+  },
+  "between": {
+    "operation": "interpolate",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m",
+      "latitude": "53.55",
+      "longitude": "9.99",
+      "timestamp": "2026-01-15",
+      "with_metadata": "true"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/interpolate?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m&latitude=53.55&longitude=9.99&timestamp=2026-01-15&with_metadata=true",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/interpolate \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode timestamp=2026-01-15 \\\n  --data-urlencode with_metadata=true",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary/temperature_air_mean_2m\"],\n    start=\"2026-01-15\",\n    end=\"2026-01-15\",\n)\ninterpolated = request.interpolate(latlon=(53.55, 9.99))\nprint(interpolated.df)",
+    "cli": "wetterdienst interpolate \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --timestamp=2026-01-15 \\\n  --with-metadata=true",
+    "mcp": "interpolate(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary/temperature_air_mean_2m\"],\n  latitude=53.55,\n  longitude=9.99,\n  timestamp=\"2026-01-15\",\n  with_metadata=true\n)"
+  },
+  "summary": {
+    "operation": "summarize",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m",
+      "latitude": "53.55",
+      "longitude": "9.99",
+      "timestamp": "2026-01-15",
+      "with_metadata": "true"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/summarize?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m&latitude=53.55&longitude=9.99&timestamp=2026-01-15&with_metadata=true",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/summarize \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode timestamp=2026-01-15 \\\n  --data-urlencode with_metadata=true",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary/temperature_air_mean_2m\"],\n    start=\"2026-01-15\",\n    end=\"2026-01-15\",\n)\nsummarized = request.summarize(latlon=(53.55, 9.99))\nprint(summarized.df)",
+    "cli": "wetterdienst summarize \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --timestamp=2026-01-15 \\\n  --with-metadata=true",
+    "mcp": "summarize(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary/temperature_air_mean_2m\"],\n  latitude=53.55,\n  longitude=9.99,\n  timestamp=\"2026-01-15\",\n  with_metadata=true\n)"
+  },
+  "history": {
+    "operation": "history",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary",
+      "stations": "01975",
+      "sections": "name"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/history?provider=dwd&network=observation&parameters=daily/climate_summary&stations=01975&sections=name",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/history \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary \\\n  --data-urlencode stations=01975 \\\n  --data-urlencode sections=name",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary\"],\n)\nstations = request.filter_by_station_id(station_id=(\"01975\",))\nfor history in stations.history().query():\n    print(history.to_json(sections={\"name\"}))",
+    "cli": "wetterdienst history \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary \\\n  --stations=01975 \\\n  --sections=name",
+    "mcp": "history(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary\"],\n  stations=[\"01975\"],\n  sections=[\"name\"]\n)"
+  },
+  "everywhere": {
+    "operation": "station-ids",
+    "query": {
+      "wmo_id": "10381"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/station-ids?wmo_id=10381",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/station-ids \\\n  --data-urlencode wmo_id=10381",
+    "python": "from wetterdienst.core.station_search import find_stations_by_id\n\nresult = find_stations_by_id(wmo_id=\"10381\")\nprint(result.df)",
+    "cli": "wetterdienst station-ids \\\n  --wmo-id=10381",
+    "mcp": "station_ids(\n  wmo_id=[\"10381\"]\n)"
+  }
+}

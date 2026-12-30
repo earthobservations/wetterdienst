@@ -21,6 +21,8 @@ export interface DataRequest {
   operation: DataOperation
   /** The query of the request as the page sends it, or the closest: the values it sends are text, numbers, booleans, lists and objects */
   query: Record<string, unknown>
+  /** The reader is to see `with_metadata` in the request (the examples of the API page, whose units come from it); else it is the page's own and no part of it */
+  metadata?: boolean
 }
 
 export interface Snippets {
@@ -96,23 +98,24 @@ const REQUEST_KEYS: Record<string, Kind> = {
   distance: 'number',
   track: 'bool',
   wmo_id: 'text',
+  with_metadata: 'bool',
 }
 
 /** The keys each operation takes: the path it is asked at, the request's own keys and whether the options of `OPTION_KEYS` go with it */
 const OPERATIONS: Record<DataOperation, { path: string, keys: readonly string[], options: readonly string[] }> = {
   'values': {
     path: 'values',
-    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'stations', 'sort', 'first'],
+    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'stations', 'sort', 'first', 'with_metadata'],
     options: ['humanize', 'convert_units', 'shape', 'min_coverage', 'min_coverage_by', 'drop_nulls', 'unit_targets'],
   },
   'interpolate': {
     path: 'interpolate',
-    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
+    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation', 'with_metadata'],
     options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_nearby_radius'],
   },
   'summarize': {
     path: 'summarize',
-    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
+    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation', 'with_metadata'],
     options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy'],
   },
   'history': {
@@ -185,7 +188,7 @@ export function paramsOf(request: DataRequest): Param[] {
   const spec = OPERATIONS[request.operation]
   const params: Param[] = []
   for (const [key, value] of Object.entries(request.query)) {
-    if (PAGE_ONLY.has(key))
+    if (PAGE_ONLY.has(key) && !request.metadata)
       continue
     const text = textOf(value)
     if (text === undefined)
@@ -472,11 +475,16 @@ export function pythonOf(request: DataRequest): string {
 
 // ------------------------------------------------------------------------------------------------------------------ MCP
 
+/** The arguments the tools declare as arrays, which the REST query writes separated by commas (`tests/ui/test_app_api_examples.py`) */
+const MCP_ARRAYS = new Set(['parameters', 'periods', 'stations', 'sections', 'wmo_id'])
+
 /** The call of the MCP tool of the same name, whose arguments are the query of the REST request */
 export function mcpOf(request: DataRequest): string {
   const args = libraryParamsOf(request).map(({ key, text }) => {
     const kind = REQUEST_KEYS[key]
-    return `  ${key}=${kind === 'number' || kind === 'integer' || kind === 'bool' ? text : JSON.stringify(text)}`
+    const bare = kind === 'number' || kind === 'integer' || kind === 'bool'
+    const value = MCP_ARRAYS.has(key) ? `[${text.split(',').map(item => JSON.stringify(item)).join(', ')}]` : bare ? text : JSON.stringify(text)
+    return `  ${key}=${value}`
   })
   return `${OPERATIONS[request.operation].path.replace(/-/g, '_')}(\n${args.join(',\n')}\n)`
 }

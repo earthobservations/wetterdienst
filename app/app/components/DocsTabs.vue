@@ -3,7 +3,8 @@
 // Every variant is in the page the server sends; which one is shown is said by styles (`main.css`), from the choice on <html>, so that a
 // page without a script and a printed one show them all, one after the other with their labels. The tab pattern of WAI-ARIA: one stop
 // of the Tab key, arrows, Home and End move and choose.
-const props = defineProps<{ tabs: string, block: string }>()
+// the documentation is English; a page of the app gives its own words
+const props = defineProps<{ tabs: string, block: string, labels?: Record<string, string>, listLabel?: string }>()
 
 const LABELS: Record<string, string> = { python: 'Python', cli: 'Command line', rest: 'REST', mcp: 'MCP' }
 // English, as the page around it says it is (`lang="en"`)
@@ -51,7 +52,7 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="docs-tabs-block">
-    <div ref="bar" class="docs-tabbar" role="tablist" :aria-label="LIST_LABEL" data-print="hide" @keydown="onKeydown">
+    <div ref="bar" class="docs-tabbar" role="tablist" :aria-label="props.listLabel ?? LIST_LABEL" data-print="hide" @keydown="onKeydown">
       <button
         v-for="name in names"
         :id="`${uid}-tab-${name}`"
@@ -64,7 +65,7 @@ function onKeydown(event: KeyboardEvent) {
         :tabindex="name === active ? 0 : -1"
         @click="select(name)"
       >
-        {{ LABELS[name] }}
+        {{ props.labels?.[name] ?? LABELS[name] }}
       </button>
     </div>
     <slot />

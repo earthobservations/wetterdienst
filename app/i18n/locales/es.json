@@ -590,7 +590,7 @@
     "title": "API REST",
     "subtitle": "Accede a los datos meteorológicos mediante programación",
     "introTitle": "Cómo funciona una solicitud",
-    "introText": "Esta misma aplicación funciona con la API REST: el explorador, los gráficos y los mapas le piden sus datos, y tu propio programa también puede hacerlo. La mayoría de las redes no necesita cuenta ni clave. Una solicitud nombra un proveedor, una red y los parámetros deseados, escritos {datasetPath} para un conjunto de datos entero o {parameterPath} para una sola medición, y puede acotar la respuesta por estaciones, por una fecha o un rango de fechas, o por un punto y una distancia. Los puntos de acceso de abajo devuelven proveedores, cobertura, estaciones, historiales, valores y estimaciones entre estaciones.",
+    "introText": "Esta misma aplicación funciona con la API REST: el explorador, los gráficos y los mapas le piden sus datos, y tu propio programa también puede hacerlo. La mayoría de las redes no necesita cuenta ni clave. Una solicitud nombra un proveedor, una red y los parámetros deseados, escritos {datasetPath} para un conjunto de datos entero o {parameterPath} para una sola medición, y puede acotar la respuesta por estaciones, por una fecha o un rango de fechas, o por un punto y una distancia. Los ejemplos de abajo son peticiones completas que puedes ejecutar.",
     "answersTitle": "Qué contiene una respuesta",
     "answersText": "Cada respuesta contiene, junto a los datos, un bloque de metadatos: la versión de la API, la licencia y la atribución del proveedor, una nota sobre lo que Wetterdienst hizo con los datos y las posibles advertencias. Transmite la atribución cuando publiques los datos obtenidos. Una solicitud que falla recibe como respuesta un documento de problema JSON con un tipo, un estado y el identificador de la solicitud, para que un programa distinga una solicitud rechazada de una caída; una respuesta sin filas es una respuesta, no un error.",
     "referenceText": "La referencia completa de cada punto de acceso y de cada opción es el documento OpenAPI de este servidor, que la documentación muestra como una página interactiva.",
@@ -598,13 +598,10 @@
     "endpointsTitle": "Puntos de acceso",
     "examplesTitle": "Ejemplos",
     "formatsTitle": "Formatos de respuesta",
-    "formatsText": "Todos los puntos de acceso admiten varios formatos de salida mediante el parámetro de consulta {format}:",
+    "formatsText": "El parámetro de consulta {format} elige la forma de la respuesta; no todos los puntos de acceso ofrecen todas.",
     "formatJson": "Formato JSON (predeterminado)",
     "formatCsv": "Formato CSV",
     "formatGeojson": "Formato GeoJSON para mapas",
-    "commonParamsTitle": "Parámetros comunes",
-    "paramHeader": "Parámetro",
-    "descHeader": "Descripción",
     "endpoints": {
       "providers": "Listar los proveedores y sus redes",
       "coverage": "Descubrir las resoluciones, los conjuntos de datos y los parámetros de una red",
@@ -612,14 +609,104 @@
       "history": "Obtener el historial de una estación (nombre, operador, dispositivos, geografía, datos faltantes)",
       "values": "Obtener valores de observación para las estaciones y parámetros seleccionados",
       "interpolate": "Interpolar valores para una ubicación específica",
-      "summarize": "Obtener valores resumidos para una ubicación"
+      "summarize": "Obtener valores resumidos para una ubicación",
+      "glossary": "Qué significa cada parámetro, con su unidad",
+      "settings": "Qué permite este servidor",
+      "statistics": "Recuentos, sumas y medias por año, mes o día",
+      "alerts": "Avisos meteorológicos del DWD",
+      "stormCells": "Células tormentosas del radar del DWD",
+      "kostra": "Estadística de lluvias intensas (KOSTRA) para un punto",
+      "stationIds": "Una estación por su identificador OMM, WIGOS u OACI"
     },
     "examples": {
-      "stationsDwd": "Estaciones climáticas diarias de observación DWD",
-      "historyDwd": "Historial de estaciones de observación DWD",
-      "valuesDwd": "Valores climáticos diarios de observación DWD",
-      "interpolateDwd": "Interpolación climática diaria de observación DWD",
-      "summarizeDwd": "Resumen climático diario de observación DWD"
+      "ways": "Formas de preguntar",
+      "commandLine": "Línea de comandos",
+      "date": "Fecha",
+      "year": "Año",
+      "frostDays": "Días de helada",
+      "days": "días",
+      "incomplete": "No todos los días de este año tienen un valor, así que el número real puede ser mayor.",
+      "station": "Estación",
+      "distance": "Distancia",
+      "height": "Altitud",
+      "depth": "Altura de lluvia",
+      "event": "Aviso",
+      "severity": "Nivel",
+      "from": "Desde",
+      "until": "Hasta",
+      "returnPeriod": "Periodo de retorno (años)",
+      "fromStations": "A partir de las estaciones",
+      "fromStation": "A partir de la estación",
+      "provider": "Proveedor",
+      "network": "Red",
+      "place": "Lugar",
+      "firstYear": "Primer año",
+      "lastYear": "Último año",
+      "wmo": "Número OMM",
+      "run": "Ejecutar",
+      "open": "Abrir la respuesta",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "parts": "Qué significa cada parte",
+      "answer": "Respuesta",
+      "raw": "JSON sin procesar",
+      "failed": "La petición ha fallado",
+      "answered": "Filas: {count}",
+      "yesterday": {
+        "title": "¿Qué tiempo hizo ayer?",
+        "text": "Las temperaturas y la precipitación diarias de una estación.",
+        "empty": "La estación aún no tiene un valor para este día."
+      },
+      "record": {
+        "title": "¿Cuánto calor ha llegado a hacer?",
+        "text": "Las cinco máximas diarias más altas de la serie de una estación.",
+        "empty": "La estación no tiene ningún valor."
+      },
+      "frost": {
+        "title": "¿Cuántos días de helada tuvo cada año?",
+        "text": "Días con una mínima por debajo de 0 °C, contados por año.",
+        "empty": "La estación no tiene valores en estos años."
+      },
+      "nearest": {
+        "title": "¿Qué estaciones están más cerca?",
+        "text": "Las cinco estaciones con valores diarios más cercanas a un lugar.",
+        "empty": "No se ha encontrado ninguna estación."
+      },
+      "warnings": {
+        "title": "¿Hay avisos meteorológicos?",
+        "text": "Los avisos del DWD vigentes ahora en un lugar.",
+        "empty": "Buenas noticias: no hay ningún aviso vigente en este lugar."
+      },
+      "storms": {
+        "title": "¿Hay tormentas cerca?",
+        "text": "Las células tormentosas a menos de 200 km de un lugar, según el último barrido del radar.",
+        "empty": "Buenas noticias: ninguna célula tormentosa a menos de 200 km."
+      },
+      "rainfall": {
+        "title": "¿Cuánta lluvia debe evacuar un desagüe?",
+        "text": "Las lluvias de diseño del DWD (KOSTRA): la altura que cae en una hora, según su frecuencia.",
+        "empty": "El punto está fuera de la malla."
+      },
+      "between": {
+        "title": "¿Qué hubo entre las estaciones?",
+        "text": "Un valor para un lugar sin estación, interpolado a partir de las que lo rodean.",
+        "empty": "No se ha podido interpolar ningún valor para este día."
+      },
+      "everywhere": {
+        "title": "¿Quién más mide en esta estación?",
+        "text": "El mismo número OMM en todos los proveedores.",
+        "empty": "Ninguna estación tiene este número."
+      },
+      "summary": {
+        "title": "¿Qué estación cercana tiene un valor?",
+        "text": "El valor para un lugar, tomado de la estación más cercana que lo tiene.",
+        "empty": "Ninguna estación cercana tiene un valor para este día."
+      },
+      "history": {
+        "title": "¿Cómo se ha llamado esta estación?",
+        "text": "Los nombres que ha tenido una estación, según el historial de sus metadatos.",
+        "empty": "No hay historial registrado."
+      }
     },
     "mcpTitle": "Punto de acceso MCP",
     "mcpText": "Wetterdienst también habla el Model Context Protocol, de modo que los asistentes de IA pueden consultar datos meteorológicos como herramientas: buscar una estación y luego leer sus mediciones. Se exponen los mismos puntos de acceso que arriba, mediante el transporte HTTP en streaming.",
@@ -633,8 +720,26 @@
       "parameters": "Ruta del parámetro (p. ej. daily/kl/temperature_air_mean_2m)",
       "stations": "ID de estación, separados por comas",
       "timestamp": "Fecha o rango de fechas (p. ej. 2020-01-01/2020-12-31)",
-      "format": "Formato de salida (json, csv, geojson)"
-    }
+      "periods": "Qué publicaciones de la serie se leen: los años antiguos y los recientes",
+      "sort": "El orden: primero el valor más alto",
+      "first": "Cuántas filas se conservan",
+      "filter": "Solo se cuentan los días que cumplen esta condición",
+      "aggregate": "Qué se calcula para cada grupo",
+      "by": "Un grupo por año",
+      "latitude": "Latitud del lugar",
+      "longitude": "Longitud del lugar",
+      "rank": "Cuántas de las estaciones más cercanas",
+      "language": "Idioma de los textos de aviso",
+      "distance": "Radio alrededor del lugar en km",
+      "track": "Sin la trayectoria prevista de cada célula",
+      "duration": "Duración de la lluvia en minutos",
+      "wmo_id": "El número OMM de la estación",
+      "sections": "Qué partes del historial",
+      "with_metadata": "Añade a los metadatos la unidad de cada parámetro"
+    },
+    "formatCompact": "Texto compacto: una tabla breve bajo sus líneas de cabecera",
+    "formatNdjson": "Un objeto JSON por línea",
+    "formatChart": "Un gráfico, como página, imagen o documento"
   },
   "glossary": {
     "title": "Glosario",

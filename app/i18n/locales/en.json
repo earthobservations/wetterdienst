@@ -590,7 +590,7 @@
     "title": "REST API",
     "subtitle": "Access weather data programmatically",
     "introTitle": "How a request works",
-    "introText": "The REST API is what this app itself runs on: the explorer, the charts and the maps ask it for their data, and so can your own program. Most networks need no account and no key. A request names a provider, a network and the parameters wanted, written as {datasetPath} for a whole dataset or {parameterPath} for one measurement, and may narrow the answer by stations, by a date or a date range, or by a point and a distance. The endpoints below answer for providers, coverage, stations, histories, values and estimates between stations.",
+    "introText": "The REST API is what this app itself runs on: the explorer, the charts and the maps ask it for their data, and so can your own program. Most networks need no account and no key. A request names a provider, a network and the parameters wanted, written as {datasetPath} for a whole dataset or {parameterPath} for one measurement, and may narrow the answer by stations, by a date or a date range, or by a point and a distance. The examples below are complete requests that you can run.",
     "answersTitle": "What an answer carries",
     "answersText": "Every answer holds a metadata block next to the data: the version of the API, the licence and the credit line of the provider, a note on what Wetterdienst did to the data, and any warnings. Pass the credit line on when you publish the data you got. A request that fails is answered with a JSON problem document that has a type, a status and the id of the request, so that a program can tell a refused request from an outage; an answer with no rows is an answer, not an error.",
     "referenceText": "The complete reference of every endpoint and option is the OpenAPI document of this server, which the documentation shows as an interactive page.",
@@ -598,13 +598,10 @@
     "endpointsTitle": "Endpoints",
     "examplesTitle": "Examples",
     "formatsTitle": "Response formats",
-    "formatsText": "All endpoints support multiple output formats via the {format} query parameter:",
+    "formatsText": "The {format} query parameter chooses the form of an answer; not every endpoint offers every form.",
     "formatJson": "JSON format (default)",
     "formatCsv": "CSV format",
     "formatGeojson": "GeoJSON format for mapping",
-    "commonParamsTitle": "Common parameters",
-    "paramHeader": "Parameter",
-    "descHeader": "Description",
     "endpoints": {
       "providers": "List the providers and their networks",
       "coverage": "Discover the resolutions, datasets and parameters of a network",
@@ -622,16 +619,24 @@
       "stationIds": "A station by its WMO, WIGOS or ICAO id"
     },
     "examples": {
+      "ways": "Ways to ask",
+      "commandLine": "Command line",
       "date": "Date",
       "year": "Year",
       "frostDays": "Frost days",
+      "days": "days",
+      "incomplete": "Not every day of this year has a value, so the true number may be higher.",
       "station": "Station",
+      "distance": "Distance",
+      "height": "Height",
+      "depth": "Depth",
       "event": "Warning",
       "severity": "Severity",
       "from": "From",
       "until": "Until",
       "returnPeriod": "Return period (years)",
       "fromStations": "From stations",
+      "fromStation": "From station",
       "provider": "Provider",
       "network": "Network",
       "place": "Place",
@@ -641,11 +646,12 @@
       "run": "Run",
       "open": "Open the answer",
       "copy": "Copy",
+      "copied": "Copied",
       "parts": "What the parts mean",
       "answer": "Answer",
       "raw": "Raw JSON",
       "failed": "The request failed",
-      "answered": "{count} rows",
+      "answered": "Rows: {count}",
       "yesterday": {
         "title": "What was the weather yesterday?",
         "text": "The daily temperatures and precipitation of one station.",
@@ -669,12 +675,12 @@
       "warnings": {
         "title": "Are there weather warnings?",
         "text": "The DWD warnings in force at a place now.",
-        "empty": "No warning is in force at this place."
+        "empty": "Good news: no warning is in force at this place."
       },
       "storms": {
         "title": "Are there thunderstorms around?",
         "text": "The thunderstorm cells within 200 km of a place, from the newest radar scan.",
-        "empty": "No thunderstorm cell within 200 km."
+        "empty": "Good news: no thunderstorm cell within 200 km."
       },
       "rainfall": {
         "title": "How much rain must a drain take?",
@@ -684,7 +690,7 @@
       "between": {
         "title": "What was it between the stations?",
         "text": "A value for a place without a station, interpolated from those around it.",
-        "empty": "No value could be interpolated."
+        "empty": "No value could be interpolated for this day."
       },
       "everywhere": {
         "title": "Who else measures this station?",
@@ -694,7 +700,7 @@
       "summary": {
         "title": "Which station is closest with a value?",
         "text": "The value for a place, taken from the nearest station that has one.",
-        "empty": "No station near the place has a value."
+        "empty": "No station near the place has a value for this day."
       },
       "history": {
         "title": "What has this station been called?",
@@ -714,7 +720,6 @@
       "parameters": "Parameter path (e.g., daily/kl/temperature_air_mean_2m)",
       "stations": "Station ID(s), comma-separated",
       "timestamp": "Date or date range (e.g., 2020-01-01/2020-12-31)",
-      "format": "Output format (json, csv, geojson)",
       "periods": "Which releases of the record are read: the older years and the recent ones",
       "sort": "The order: the highest value first",
       "first": "How many rows are kept",
@@ -729,8 +734,12 @@
       "track": "Without the forecast track of each cell",
       "duration": "Length of the rain in minutes",
       "wmo_id": "The WMO number of the station",
-      "sections": "Which parts of the history"
-    }
+      "sections": "Which parts of the history",
+      "with_metadata": "Adds the unit of each parameter to the metadata"
+    },
+    "formatCompact": "Compact text: a short table under its header lines",
+    "formatNdjson": "One JSON object per line",
+    "formatChart": "A chart, as a page, a picture or a document"
   },
   "glossary": {
     "title": "Glossary",

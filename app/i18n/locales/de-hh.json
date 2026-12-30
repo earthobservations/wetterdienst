@@ -590,7 +590,7 @@
     "title": "REST API",
     "subtitle": "Wedderdaten programmeert afropen",
     "introTitle": "So geiht en Anfraag",
-    "introText": "De REST-API is dat, worop disse App sülvst löppt: De Explorer, de Diagrammen un de Kaarten fraagt ehr na ehr Daten, un dien egen Programm kann dat ok. De meisten Nettwarken bruukt keen Konto un keen Slötel. Een Anfraag nennt en Anbeder, en Nettwark un de wünschten Parameter, schreven as {datasetPath} för een ganzen Datensatz oder {parameterPath} för een enkelt Meten, un kann de Antwoort na Stationen, na en Datum oder Tietruum oder na en Punkt un en Afstand begrenzen. De Endpunkte unnen antwoort för Anbeder, Afdeckung, Stationen, Historien, Weerten un Schätzungen twüschen Stationen.",
+    "introText": "De REST-API is dat, worop disse App sülvst löppt: De Explorer, de Diagrammen un de Kaarten fraagt ehr na ehr Daten, un dien egen Programm kann dat ok. De meisten Nettwarken bruukt keen Konto un keen Slötel. Een Anfraag nennt en Anbeder, en Nettwark un de wünschten Parameter, schreven as {datasetPath} för een ganzen Datensatz oder {parameterPath} för een enkelt Meten, un kann de Antwoort na Stationen, na en Datum oder Tietruum oder na en Punkt un en Afstand begrenzen. De Bispelen unnen sünd heele Anfragen, de du utföhren kannst.",
     "answersTitle": "Wat en Antwoort bargt",
     "answersText": "Jede Antwoort hett neven de Daten en Metadatenblock: de Version vun de API, de Lizenz un de Quellenangaav vun den Anbeder, en Henwies dorop, wat Wetterdienst mit de Daten maakt hett, un all Warnungen. Giff de Quellenangaav wieder, wenn du de kregen Daten veröffentlichst. En Anfraag, de scheefgeiht, warrt mit en JSON-Problemdokument beantwoort, dat en Typ, en Status un de Kennung vun de Anfraag hett, dormit en Programm en afwiesen Anfraag vun en Utfall unnerscheden kann; en Antwoort ahn Reegen is en Antwoort, keen Fehler.",
     "referenceText": "De vullstännige Referenz vun jeden Endpunkt un jede Option is dat OpenAPI-Dokument vun dissen Server, dat de Dokumentatschoon as interaktive Siet wiest.",
@@ -598,13 +598,10 @@
     "endpointsTitle": "Endpunkte",
     "examplesTitle": "Bispelen",
     "formatsTitle": "Antwoortformate",
-    "formatsText": "All Endpunkte ünnerstütt mehr Utgaavformate över den Afraagparameter {format}:",
+    "formatsText": "De Affraagparameter {format} leggt de Form vun de Antwoort fast; nich elk Endpunkt hett elk Form.",
     "formatJson": "JSON-Format (Standard)",
     "formatCsv": "CSV-Format",
     "formatGeojson": "GeoJSON-Format för Kaarten",
-    "commonParamsTitle": "Allgemeene Parameter",
-    "paramHeader": "Parameter",
-    "descHeader": "Beschrieven",
     "endpoints": {
       "providers": "Anbeders un ehr Nettwarken oplisten",
       "coverage": "Oplösungen, Datensätze un Parameter vun een Nettwark entdecken",
@@ -612,14 +609,104 @@
       "history": "Stationsverloop afropen (Naam, Bedriever, Reedschappen, Geografie, fehlende Daten)",
       "values": "Meetweerten för utsöchte Stationen un Parameter afropen",
       "interpolate": "Weerten för een bestimmten Oort interpoleren",
-      "summarize": "Tosamenfaate Weerten för een Oort afropen"
+      "summarize": "Tosamenfaate Weerten för een Oort afropen",
+      "glossary": "Wat elk Parameter bedüüdt, mit sien Eenheit",
+      "settings": "Wat disse Server toletten deit",
+      "statistics": "Tallen, Summen un Middelweerten för elk Johr, Maand oder Dag",
+      "alerts": "Wedderwohrschoen vun den DWD",
+      "stormCells": "Gewitterzellen ut dat Radar vun den DWD",
+      "kostra": "Starkregenstatistik (KOSTRA) för en Punkt",
+      "stationIds": "En Station över ehr WMO-, WIGOS- oder ICAO-Kennung"
     },
     "examples": {
-      "stationsDwd": "DWD-Beobachten dagelke Klimastationen",
-      "historyDwd": "DWD-Beobachten Stationsverloop",
-      "valuesDwd": "DWD-Beobachten dagelke Klimaweerten",
-      "interpolateDwd": "DWD-Beobachten dagelke Klima-Interpolatschoon",
-      "summarizeDwd": "DWD-Beobachten dagelke Klima-Tosamenfaat"
+      "ways": "Weeg to fragen",
+      "commandLine": "Kommandoreeg",
+      "date": "Datum",
+      "year": "Johr",
+      "frostDays": "Frostdaag",
+      "days": "Daag",
+      "incomplete": "Nich elk Dag vun dit Johr hett en Weert, de wohre Tall kann also höger ween.",
+      "station": "Station",
+      "distance": "Afstand",
+      "height": "Hööchd",
+      "depth": "Regenhööchd",
+      "event": "Wohrschoen",
+      "severity": "Stoop",
+      "from": "Vun",
+      "until": "Bet",
+      "returnPeriod": "Wedderkehrtiet (Johren)",
+      "fromStations": "Ut de Stationen",
+      "fromStation": "Ut de Station",
+      "provider": "Anbeder",
+      "network": "Nettwark",
+      "place": "Oort",
+      "firstYear": "Eerst Johr",
+      "lastYear": "Letzt Johr",
+      "wmo": "WMO-Nummer",
+      "run": "Utföhren",
+      "open": "Antwoort apen maken",
+      "copy": "Koperen",
+      "copied": "Kopeert",
+      "parts": "Wat de Delen bedüüdt",
+      "answer": "Antwoort",
+      "raw": "Rohet JSON",
+      "failed": "De Anfraag is fehlslaan",
+      "answered": "Regen: {count}",
+      "yesterday": {
+        "title": "Woans weer dat Wedder güstern?",
+        "text": "De Dagesweerten vun Temperatur un Nedderslag vun een Station.",
+        "empty": "De Station hett för dissen Dag noch keen Weert."
+      },
+      "record": {
+        "title": "Woans hitt weer dat al mal?",
+        "text": "De fief höögsten Dagesmaxima in de Meetreeg vun een Station.",
+        "empty": "De Station hett keen Weert."
+      },
+      "frost": {
+        "title": "Wo veel Frostdaag harr elk Johr?",
+        "text": "Daag mit en Minimum ünner 0 °C, elk Johr tellt.",
+        "empty": "De Station hett in disse Johren keen Weert."
+      },
+      "nearest": {
+        "title": "Welk Stationen liggt an’n neegsten?",
+        "text": "De fief Stationen mit Dagesweerten, de an’n neegsten bi en Oort sünd.",
+        "empty": "Keen Station funnen."
+      },
+      "warnings": {
+        "title": "Gifft dat Wedderwohrschoen?",
+        "text": "De Wohrschoen vun den DWD, de nu för en Oort gellt.",
+        "empty": "Goot Naricht: För dissen Oort gellt keen Wohrschoen."
+      },
+      "storms": {
+        "title": "Sünd Gewitters in de Neegde?",
+        "text": "De Gewitterzellen 200 km rund um en Oort, ut den neesten Radarscan.",
+        "empty": "Goot Naricht: keen Gewitterzell binnen 200 km."
+      },
+      "rainfall": {
+        "title": "Wo veel Regen mutt en Gully wegkriegen?",
+        "text": "De Bemessungsregens vun den DWD (KOSTRA): de Hööchd, de in een Stunn fallt, na ehr Faakheit.",
+        "empty": "De Punkt liggt buten dat Raster."
+      },
+      "between": {
+        "title": "Woans weer dat twüschen de Stationen?",
+        "text": "En Weert för en Oort ahn Station, ut de Stationen rundüm interpoleert.",
+        "empty": "För dissen Dag leet sik keen Weert interpoleren."
+      },
+      "everywhere": {
+        "title": "Wokeen meet disse Station ok noch?",
+        "text": "De sülve WMO-Nummer bi all Anbeders.",
+        "empty": "Keen Station hett disse Nummer."
+      },
+      "summary": {
+        "title": "Welk neegste Station hett en Weert?",
+        "text": "De Weert för en Oort, vun de neegste Station, de een hett.",
+        "empty": "Keen Station in de Neegde hett för dissen Dag en Weert."
+      },
+      "history": {
+        "title": "Woans heet disse Station fröher?",
+        "text": "De Naams vun en Station ut ehrn Metadatenverloop.",
+        "empty": "Keen Verloop fasthollen."
+      }
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst snackt ok Model Context Protocol: KI-Assistenten köönt Wedderdaten as Warktüüg afragen – eerst een Station finnen, denn ehr Meetweerten lesen. Dat gifft de sülven Endpunkte as baven, över den Streamable-HTTP-Transport.",
@@ -633,8 +720,26 @@
       "parameters": "Parameterpadd (t. B. daily/kl/temperature_air_mean_2m)",
       "stations": "Stations-ID(s), mit Komma trennt",
       "timestamp": "Datum oder Tietruum (t. B. 2020-01-01/2020-12-31)",
-      "format": "Utgaavformat (json, csv, geojson)"
-    }
+      "periods": "Welk Utgaven vun de Meetreeg leest warrt: de öllern Johren un de neesten",
+      "sort": "De Reeg: de höögste Weert toeerst",
+      "first": "Wo veel Regen blievt",
+      "filter": "Blots de Daag, de disse Bedingen nakaamt, warrt tellt",
+      "aggregate": "Wat för elk Grupp utrekent warrt",
+      "by": "Een Grupp för elk Johr",
+      "latitude": "Breedengraad vun den Oort",
+      "longitude": "Längengraad vun den Oort",
+      "rank": "Wo veel vun de neegsten Stationen",
+      "language": "Spraak vun de Wohrschoentexten",
+      "distance": "Ümkreis üm den Oort in km",
+      "track": "Ahn de vörutseggte Tochbahn vun elk Zell",
+      "duration": "Wo lang de Regen duert, in Minuten",
+      "wmo_id": "De WMO-Nummer vun de Station",
+      "sections": "Welk Delen vun den Verloop",
+      "with_metadata": "Föögt de Metadaten de Eenheit vun elk Parameter to"
+    },
+    "formatCompact": "Kompakten Text: en korte Tabell ünner ehr Koppregen",
+    "formatNdjson": "Een JSON-Objekt per Reeg",
+    "formatChart": "En Diagramm, as Siet, Bild oder Dokument"
   },
   "glossary": {
     "title": "Glossar",

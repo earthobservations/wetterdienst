@@ -590,7 +590,7 @@
     "title": "REST-API",
     "subtitle": "Få programmatisk adgang til vejrdata",
     "introTitle": "Sådan virker en forespørgsel",
-    "introText": "REST-API'et er det, selve denne app kører på: Udforskeren, diagrammerne og kortene spørger det om deres data, og det kan dit eget program også. De fleste netværk kræver hverken konto eller nøgle. En forespørgsel nævner en udbyder, et netværk og de ønskede parametre, skrevet som {datasetPath} for et helt datasæt eller {parameterPath} for én måling, og kan indsnævre svaret efter stationer, en dato eller et datointerval eller et punkt og en afstand. Endepunkterne nedenfor giver svar om udbydere, dækning, stationer, historikker, værdier og estimater mellem stationer.",
+    "introText": "REST-API'et er det, selve denne app kører på: Udforskeren, diagrammerne og kortene spørger det om deres data, og det kan dit eget program også. De fleste netværk kræver hverken konto eller nøgle. En forespørgsel nævner en udbyder, et netværk og de ønskede parametre, skrevet som {datasetPath} for et helt datasæt eller {parameterPath} for én måling, og kan indsnævre svaret efter stationer, en dato eller et datointerval eller et punkt og en afstand. Eksemplerne nedenfor er komplette forespørgsler, som du kan køre.",
     "answersTitle": "Hvad et svar indeholder",
     "answersText": "Hvert svar indeholder ved siden af dataene en metadatablok: API'ets version, udbyderens licens og kildeangivelse, en note om, hvad Wetterdienst har gjort ved dataene, og eventuelle advarsler. Giv kildeangivelsen videre, når du udgiver de data, du har fået. En forespørgsel, der fejler, besvares med et JSON-problemdokument med en type, en status og forespørgslens id, så et program kan skelne en afvist forespørgsel fra et udfald; et svar uden rækker er et svar, ikke en fejl.",
     "referenceText": "Den fulde reference for hvert endepunkt og hver indstilling er OpenAPI-dokumentet fra denne server, som dokumentationen viser som en interaktiv side.",
@@ -598,13 +598,10 @@
     "endpointsTitle": "Endepunkter",
     "examplesTitle": "Eksempler",
     "formatsTitle": "Svarformater",
-    "formatsText": "Alle endepunkter understøtter flere outputformater via forespørgselsparameteren {format}:",
+    "formatsText": "Forespørgselsparameteren {format} vælger svarets form; ikke alle endepunkter tilbyder alle former.",
     "formatJson": "JSON-format (standard)",
     "formatCsv": "CSV-format",
     "formatGeojson": "GeoJSON-format til kort",
-    "commonParamsTitle": "Almindelige parametre",
-    "paramHeader": "Parameter",
-    "descHeader": "Beskrivelse",
     "endpoints": {
       "providers": "Vis udbydere og deres netværk",
       "coverage": "Find opløsninger, datasæt og parametre for et netværk",
@@ -612,14 +609,104 @@
       "history": "Hent stationshistorik (navn, operatør, enheder, geografi, manglende data)",
       "values": "Hent observationsværdier for udvalgte stationer og parametre",
       "interpolate": "Interpolér værdier for en bestemt placering",
-      "summarize": "Hent opsummerede værdier for en placering"
+      "summarize": "Hent opsummerede værdier for en placering",
+      "glossary": "Hvad hver parameter betyder, med enhed",
+      "settings": "Hvad denne server tillader",
+      "statistics": "Antal, summer og middelværdier pr. år, måned eller døgn",
+      "alerts": "DWD’s vejrvarsler",
+      "stormCells": "Tordenceller fra DWD’s radar",
+      "kostra": "Skybrudsstatistik (KOSTRA) for et punkt",
+      "stationIds": "En station efter dens WMO-, WIGOS- eller ICAO-id"
     },
     "examples": {
-      "stationsDwd": "DWD-observation daglige klimastationer",
-      "historyDwd": "DWD-observation stationshistorik",
-      "valuesDwd": "DWD-observation daglige klimaværdier",
-      "interpolateDwd": "DWD-observation daglig klimainterpolation",
-      "summarizeDwd": "DWD-observation daglig klimaopsummering"
+      "ways": "Måder at spørge på",
+      "commandLine": "Kommandolinje",
+      "date": "Dato",
+      "year": "År",
+      "frostDays": "Frostdøgn",
+      "days": "døgn",
+      "incomplete": "Ikke alle døgn i dette år har en værdi, så det sande antal kan være højere.",
+      "station": "Station",
+      "distance": "Afstand",
+      "height": "Højde",
+      "depth": "Nedbørshøjde",
+      "event": "Varsel",
+      "severity": "Niveau",
+      "from": "Fra",
+      "until": "Til",
+      "returnPeriod": "Gentagelsesperiode (år)",
+      "fromStations": "Fra stationerne",
+      "fromStation": "Fra stationen",
+      "provider": "Udbyder",
+      "network": "Netværk",
+      "place": "Sted",
+      "firstYear": "Første år",
+      "lastYear": "Sidste år",
+      "wmo": "WMO-nummer",
+      "run": "Kør",
+      "open": "Åbn svaret",
+      "copy": "Kopiér",
+      "copied": "Kopieret",
+      "parts": "Hvad delene betyder",
+      "answer": "Svar",
+      "raw": "Rå JSON",
+      "failed": "Forespørgslen mislykkedes",
+      "answered": "Rækker: {count}",
+      "yesterday": {
+        "title": "Hvordan var vejret i går?",
+        "text": "Døgnets temperaturer og nedbør ved én station.",
+        "empty": "Stationen har endnu ingen værdi for denne dag."
+      },
+      "record": {
+        "title": "Hvor varmt har det nogensinde været?",
+        "text": "De fem højeste døgnmaksima i én stations måleserie.",
+        "empty": "Stationen har ingen værdi."
+      },
+      "frost": {
+        "title": "Hvor mange frostdøgn havde hvert år?",
+        "text": "Døgn med et minimum under 0 °C, talt pr. år.",
+        "empty": "Stationen har ingen værdi i disse år."
+      },
+      "nearest": {
+        "title": "Hvilke stationer ligger nærmest?",
+        "text": "De fem stationer med døgnværdier tættest på et sted.",
+        "empty": "Ingen station blev fundet."
+      },
+      "warnings": {
+        "title": "Er der vejrvarsler?",
+        "text": "DWD’s varsler, der gælder for et sted lige nu.",
+        "empty": "Godt nyt: der gælder ingen varsler for dette sted."
+      },
+      "storms": {
+        "title": "Er der tordenvejr i nærheden?",
+        "text": "Tordenceller inden for 200 km fra et sted, fra det nyeste radarscan.",
+        "empty": "Godt nyt: ingen tordencelle inden for 200 km."
+      },
+      "rainfall": {
+        "title": "Hvor meget regn skal et afløb kunne tage?",
+        "text": "DWD’s dimensionsgivende regn (KOSTRA): mængden på én time efter, hvor ofte den forekommer.",
+        "empty": "Punktet ligger uden for nettet."
+      },
+      "between": {
+        "title": "Hvordan var det mellem stationerne?",
+        "text": "En værdi for et sted uden station, interpoleret fra stationerne omkring.",
+        "empty": "Der kunne ikke interpoleres en værdi for denne dag."
+      },
+      "everywhere": {
+        "title": "Hvem måler ellers på denne station?",
+        "text": "Det samme WMO-nummer hos alle udbydere.",
+        "empty": "Ingen station har dette nummer."
+      },
+      "summary": {
+        "title": "Hvilken nær station har en værdi?",
+        "text": "Værdien for et sted, taget fra den nærmeste station, der har en.",
+        "empty": "Ingen station i nærheden har en værdi for denne dag."
+      },
+      "history": {
+        "title": "Hvad har denne station heddet?",
+        "text": "De navne, en station har haft, fra historikken i dens metadata.",
+        "empty": "Ingen historik er registreret."
+      }
     },
     "mcpTitle": "MCP-endepunkt",
     "mcpText": "Wetterdienst taler også Model Context Protocol, så AI-assistenter kan hente vejrdata som værktøjer: find en station, og læs derefter dens målinger. De samme endepunkter som ovenfor er tilgængelige via streamable HTTP-transporten.",
@@ -633,8 +720,26 @@
       "parameters": "Parametersti (f.eks. daily/kl/temperature_air_mean_2m)",
       "stations": "Stations-id'er, adskilt af kommaer",
       "timestamp": "Dato eller datointerval (f.eks. 2020-01-01/2020-12-31)",
-      "format": "Outputformat (json, csv, geojson)"
-    }
+      "periods": "Hvilke udgivelser af serien der læses: de ældre år og de seneste",
+      "sort": "Rækkefølgen: den højeste værdi først",
+      "first": "Hvor mange rækker der beholdes",
+      "filter": "Kun døgn, der opfylder denne betingelse, tælles",
+      "aggregate": "Hvad der beregnes for hver gruppe",
+      "by": "Én gruppe pr. år",
+      "latitude": "Stedets breddegrad",
+      "longitude": "Stedets længdegrad",
+      "rank": "Hvor mange af de nærmeste stationer",
+      "language": "Sproget i varslernes tekster",
+      "distance": "Radius omkring stedet i km",
+      "track": "Uden hver celles forudsagte bane",
+      "duration": "Regnens varighed i minutter",
+      "wmo_id": "Stationens WMO-nummer",
+      "sections": "Hvilke dele af historikken",
+      "with_metadata": "Føjer hver parameters enhed til metadataene"
+    },
+    "formatCompact": "Kompakt tekst: en kort tabel under sine hovedlinjer",
+    "formatNdjson": "Ét JSON-objekt pr. linje",
+    "formatChart": "Et diagram som side, billede eller dokument"
   },
   "glossary": {
     "title": "Ordliste",

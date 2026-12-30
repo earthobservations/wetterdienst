@@ -2,17 +2,20 @@
 // The examples of the API page (GH-5368): a question, its request in the tabs of the documentation, a button that runs it and the answer as a
 // table, with a chart where it is a series, and the raw answer behind a tab. Nothing is asked for before the press.
 import type { ApiExample, ExampleAnswer, ExampleValues } from '~/utils/api-examples'
-import { API_EXAMPLES, EXAMPLE_POINTS, EXAMPLE_STATIONS } from '~/utils/api-examples'
+import type { ProviderTerms } from '~/utils/provider-credit'
+import { API_EXAMPLES, EXAMPLE_POINTS, EXAMPLE_STATIONS, WARNING_LANGUAGES } from '~/utils/api-examples'
 import { API_PATH, mcpOf, paramsOf, snippetsOf } from '~/utils/data-request'
 
 const props = defineProps<{ mcp: boolean, origin: string }>()
 const selected = defineModel<string>({ required: true })
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { parameterLabel } = useParameterLabel()
 
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-const lastYear = new Date().getUTCFullYear() - 1
-const values = reactive<ExampleValues>({ station: '01975', point: '53.55,9.99', day: yesterday, firstYear: lastYear - 9, lastYear, wmo: '10381' })
+const previousYear = new Date().getUTCFullYear() - 1
+const language = () => WARNING_LANGUAGES.includes(locale.value) ? locale.value : 'en'
+const values = reactive<ExampleValues>({ station: '01975', point: '53.55,9.99', day: yesterday, firstYear: previousYear - 9, lastYear: previousYear, wmo: '10381', language: language() })
+watch(locale, () => values.language = language())
 
 const example = computed<ApiExample>(() => API_EXAMPLES.find(entry => entry.id === selected.value) ?? API_EXAMPLES[0]!)
 const request = computed(() => example.value.request(values))
@@ -20,50 +23,93 @@ const snippets = computed(() => snippetsOf(request.value, props.origin))
 const tabs = computed(() => [
   { name: 'rest', label: 'REST', text: snippets.value.curl },
   { name: 'python', label: 'Python', text: snippets.value.python },
-  { name: 'cli', label: 'Command line', text: snippets.value.cli },
+  { name: 'cli', label: t('api.examples.commandLine'), text: snippets.value.cli },
   ...(props.mcp ? [{ name: 'mcp', label: 'MCP', text: mcpOf(request.value) }] : []),
 ])
+const tabLabels = computed(() => Object.fromEntries(tabs.value.map(tab => [tab.name, tab.label])))
 const params = computed(() => paramsOf(request.value))
 
-const answer = shallowRef<ExampleAnswer | null>(null)
-const raw = ref('')
+// an emptied field would leave its key out of the request, and a day left out asks for the whole record: nothing is run then
+const ready = computed(() => example.value.inputs.every((input) => {
+  if (input === 'day')
+    return /^\d{4}-\d{2}-\d{2}$/.test(values.day)
+  if (input === 'years')
+    return Number.isInteger(values.firstYear) && Number.isInteger(values.lastYear) && values.firstYear <= values.lastYear
+  if (input === 'wmo')
+    return values.wmo.trim() !== ''
+  return true
+}))
+
+// ---- running --------------------------------------------------------------------------------------------------------------------------
+
+interface Result {
+  body: Record<string, unknown>
+  raw: string
+}
+const result = shallowRef<Result | null>(null)
 const running = ref(false)
 const failed = ref('')
 const view = ref('answer')
-// an answer is of the request that was run: another request has none
+let asked: AbortController | null = null
+
+// an answer is of the request that was run: another request has none, and the one under way is given up
 watch(() => snippets.value.url, () => {
-  answer.value = null
-  raw.value = ''
+  asked?.abort()
+  asked = null
+  running.value = false
+  result.value = null
   failed.value = ''
   view.value = 'answer'
 })
+onBeforeUnmount(() => asked?.abort())
 
 async function run() {
+  asked?.abort()
+  const controller = asked = new AbortController()
   const url = snippets.value.url
   running.value = true
   failed.value = ''
+  result.value = null
   try {
-    const body = await $fetch<Record<string, unknown>>(url.slice(url.indexOf(API_PATH)), { retry: 0 })
-    if (url !== snippets.value.url)
+    const body = await $fetch<Record<string, unknown>>(url.slice(url.indexOf(API_PATH)), { retry: 0, signal: controller.signal })
+    if (controller.signal.aborted)
       return
-    answer.value = example.value.answer(body, t, parameterLabel)
-    raw.value = JSON.stringify(body, null, 2)
+    result.value = { body, raw: JSON.stringify(body, null, 2) }
   }
   catch (error) {
-    if (url === snippets.value.url)
-      failed.value = (error as { data?: { detail?: string }, message: string }).data?.detail ?? (error as Error).message
+    if (!controller.signal.aborted)
+      failed.value = (error as { data?: { detail?: unknown } }).data?.detail?.toString() || (error as Error).message
   }
   finally {
-    running.value = false
+    if (asked === controller)
+      running.value = false
   }
 }
 
+/** The answer as the table and the chart read it, in the words of the language now */
+const answer = computed<ExampleAnswer | null>(() => result.value ? example.value.answer(result.value.body, { t, name: parameterLabel }) : null)
+
+// ---- whose data it is ------------------------------------------------------------------------------------------------------------------
+
+const terms = computed(() => (result.value?.body.metadata as { provider?: ProviderTerms } | undefined)?.provider ?? null)
+/** An answer of several providers names none in its `metadata`: each of them is credited */
+const providers = computed(() => terms.value ? [] : [...new Set(((result.value?.body.stations ?? []) as { provider?: string }[]).flatMap(row => row.provider ? [row.provider] : []))])
+const derived = computed(() => request.value.operation === 'interpolate' || request.value.operation === 'summarize')
+
 const copied = ref('')
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
 async function copy(name: string, text: string) {
-  await navigator.clipboard.writeText(text)
+  try {
+    await navigator.clipboard.writeText(text)
+  }
+  catch {
+    return
+  }
   copied.value = name
-  setTimeout(() => copied.value = '', 2000)
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => copied.value = '', 2000)
 }
+onBeforeUnmount(() => clearTimeout(copiedTimer))
 </script>
 
 <template>
@@ -71,7 +117,7 @@ async function copy(name: string, text: string) {
     <h2 id="api-examples-title" class="text-lg font-bold">
       {{ t('api.examplesTitle') }}
     </h2>
-    <div class="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" role="group" :aria-label="t('api.examplesTitle')">
+    <div class="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-labelledby="api-examples-title">
       <UButton
         v-for="entry in API_EXAMPLES"
         :key="entry.id"
@@ -81,11 +127,12 @@ async function copy(name: string, text: string) {
         :variant="entry.id === example.id ? 'solid' : 'outline'"
         :aria-pressed="entry.id === example.id"
         class="justify-start text-left whitespace-normal min-h-11"
+        :ui="{ label: 'whitespace-normal' }"
         @click="selected = entry.id"
       />
     </div>
 
-    <UCard id="api-example">
+    <UCard id="api-example" class="scroll-mt-20">
       <template #header>
         <h3 class="text-base font-bold">
           {{ t(`api.examples.${example.id}.title`) }}
@@ -111,7 +158,7 @@ async function copy(name: string, text: string) {
               <UInput v-model.number="values.firstYear" type="number" min="1950" :max="values.lastYear" class="w-28" />
             </UFormField>
             <UFormField :label="t('api.examples.lastYear')">
-              <UInput v-model.number="values.lastYear" type="number" :min="values.firstYear" :max="lastYear" class="w-28" />
+              <UInput v-model.number="values.lastYear" type="number" :min="values.firstYear" :max="previousYear" class="w-28" />
             </UFormField>
           </template>
           <UFormField v-if="example.inputs.includes('wmo')" :label="t('api.examples.wmo')">
@@ -119,27 +166,32 @@ async function copy(name: string, text: string) {
           </UFormField>
         </div>
 
-        <DocsTabs :key="`${example.id}-${tabs.length}`" :tabs="tabs.map(tab => tab.name).join(' ')" :block="`api-${example.id}`">
-          <DocsTab v-for="tab in tabs" :key="tab.name" :name="tab.name">
-            <!-- the label of the variant, which the tabs' styles show only where there are no tabs -->
-            <p>{{ tab.label }}</p>
-            <div class="relative api-variant">
-              <pre class="api-code" tabindex="0" role="region" :aria-label="tab.label"><code>{{ tab.text }}</code></pre>
-              <UButton
-                :icon="copied === tab.name ? 'i-ph-check' : 'i-ph-copy'" color="neutral" variant="outline" size="sm"
-                :aria-label="t('api.examples.copy')" class="absolute top-2 end-2" @click="copy(tab.name, tab.text)"
-              />
-            </div>
-          </DocsTab>
-        </DocsTabs>
+        <div>
+          <DocsTabs :key="`${example.id}-${tabs.length}`" :tabs="tabs.map(tab => tab.name).join(' ')" :block="`api-${example.id}`" :labels="tabLabels" :list-label="t('api.examples.ways')">
+            <DocsTab v-for="tab in tabs" :key="tab.name" :name="tab.name">
+              <!-- the label of the variant, which the tabs' styles show only where there are no tabs -->
+              <p>{{ tab.label }}</p>
+              <!-- the button has a row of its own, so that it covers no line of the code -->
+              <div class="relative pt-11 api-variant">
+                <UButton
+                  :icon="copied === tab.name ? 'i-ph-check' : 'i-ph-copy'" color="neutral" variant="ghost" size="sm"
+                  :label="copied === tab.name ? t('api.examples.copied') : t('api.examples.copy')" class="absolute top-1.5 end-2" @click="copy(tab.name, tab.text)"
+                />
+                <pre class="api-code" tabindex="0" role="region" :aria-label="tab.label"><code>{{ tab.text }}</code></pre>
+              </div>
+            </DocsTab>
+          </DocsTabs>
+        </div>
 
-        <details class="text-sm">
-          <summary class="cursor-pointer font-medium">
+        <details class="text-sm pt-2">
+          <summary class="cursor-pointer font-medium py-1">
             {{ t('api.examples.parts') }}
           </summary>
-          <dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+          <dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,auto)_1fr]">
             <template v-for="param in params" :key="param.key">
-              <dt><code>{{ param.key }}={{ param.text }}</code></dt>
+              <dt class="break-all">
+                <code>{{ param.key }}={{ param.text }}</code>
+              </dt>
               <dd class="text-muted mb-2 sm:mb-0">
                 {{ t(`api.params.${param.key}`) }}
               </dd>
@@ -148,45 +200,50 @@ async function copy(name: string, text: string) {
         </details>
 
         <div class="flex flex-wrap items-center gap-3">
-          <UButton :label="t('api.examples.run')" icon="i-ph-play" :loading="running" @click="run" />
-          <UButton :to="snippets.url" external target="_blank" variant="link" color="neutral" icon="i-ph-arrow-square-out" :label="t('api.examples.open')" />
+          <UButton :label="t('api.examples.run')" icon="i-ph-play" :loading="running" :disabled="!ready" @click="run" />
+          <UButton :to="snippets.url" external target="_blank" rel="noopener" variant="link" color="neutral" icon="i-ph-arrow-square-out" :label="t('api.examples.open')" />
         </div>
         <p role="status" class="sr-only">
-          {{ running ? t('common.loading') : answer ? t('api.examples.answered', { count: answer.rows.length }) : '' }}
+          {{ running ? t('common.loading') : answer ? (answer.rows.length ? t('api.examples.answered', { count: answer.rows.length }) : t(`api.examples.${example.id}.empty`)) : '' }}
         </p>
-        <UAlert v-if="failed" color="error" variant="subtle" :title="t('api.examples.failed')" :description="failed" />
+        <UAlert v-if="failed" color="error" variant="subtle" icon="i-ph-warning-circle" :title="t('api.examples.failed')" :description="failed" data-testid="api-example-failed" />
 
-        <UTabs v-if="answer" v-model="view" :items="[{ label: t('api.examples.answer'), value: 'answer', slot: 'answer' }, { label: t('api.examples.raw'), value: 'raw', slot: 'raw' }]" :unmount-on-hide="false" variant="link">
-          <template #answer>
-            <p v-if="!answer.rows.length" class="text-muted">
-              {{ t(`api.examples.${example.id}.empty`) }}
-            </p>
-            <template v-else>
-              <ApiBarChart v-if="answer.chart" v-bind="answer.chart" :label="t(`api.examples.${example.id}.title`)" />
-              <div class="max-h-80 overflow-auto" tabindex="0" role="region" :aria-label="t('api.examples.answer')">
-                <table class="w-full text-sm">
-                  <thead>
-                    <tr class="border-b border-default">
-                      <th v-for="column in answer.columns" :key="column" class="py-1 pr-4 text-left font-semibold">
-                        {{ column }}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(row, index) in answer.rows" :key="index" class="border-b border-default">
-                      <td v-for="(cell, at) in row" :key="at" class="py-1 pr-4 tabular-nums">
-                        {{ cell ?? '–' }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+        <div v-if="answer && result" data-testid="api-example-answer" class="space-y-3">
+          <UTabs v-model="view" :items="[{ label: t('api.examples.answer'), value: 'answer', slot: 'answer' }, { label: t('api.examples.raw'), value: 'raw', slot: 'raw' }]" variant="link">
+            <template #answer>
+              <UAlert v-if="!answer.rows.length" color="neutral" variant="subtle" icon="i-ph-check-circle" :title="t(`api.examples.${example.id}.empty`)" />
+              <div v-else class="space-y-2">
+                <ApiBarChart v-if="answer.chart" v-bind="answer.chart" :label="t(`api.examples.${example.id}.title`)" />
+                <div class="max-h-80 overflow-auto" tabindex="0" role="region" :aria-label="t('api.examples.answer')">
+                  <table class="w-full text-sm">
+                    <thead>
+                      <tr class="border-b border-default">
+                        <th v-for="column in answer.columns" :key="column" scope="col" class="py-1 pr-4 text-left font-semibold align-bottom">
+                          {{ column }}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(row, index) in answer.rows" :key="index" class="border-b border-default">
+                        <td v-for="(cell, at) in row" :key="at" class="py-1 pr-4 tabular-nums whitespace-nowrap">
+                          {{ cell ?? '–' }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p v-if="answer.note" class="text-sm text-muted">
+                  * {{ answer.note }}
+                </p>
               </div>
             </template>
-          </template>
-          <template #raw>
-            <pre class="api-code max-h-80" tabindex="0" role="region" :aria-label="t('api.examples.raw')"><code>{{ raw }}</code></pre>
-          </template>
-        </UTabs>
+            <template #raw>
+              <pre class="api-code max-h-80 border border-default rounded-lg" tabindex="0" role="region" :aria-label="t('api.examples.raw')"><code>{{ result.raw }}</code></pre>
+            </template>
+          </UTabs>
+          <ProviderCredit v-if="terms" :terms="terms" :derived="derived" />
+          <ProviderCredit v-for="provider in providers" :key="provider" :provider="provider" />
+        </div>
       </div>
     </UCard>
   </section>
@@ -199,10 +256,7 @@ async function copy(name: string, text: string) {
 .api-code {
   margin: 0;
   overflow: auto;
-  padding: 0.75rem 3rem 0.75rem 0.75rem;
-  border: 1px solid var(--ui-border);
-  border-radius: 0.5rem;
-  background: var(--ui-bg);
+  padding: 0.25rem 0.75rem 0.75rem;
   color: var(--ui-text-highlighted);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.8125rem;

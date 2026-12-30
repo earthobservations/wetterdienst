@@ -57,6 +57,16 @@ const endpoints = [
   { name: 'station-ids', example: 'everywhere', descKey: 'api.endpoints.stationIds' },
 ]
 
+// what `format` takes, of the routes that answer data (`tests/ui/openapi.snapshot.json`)
+const formats = [
+  { names: 'json', descKey: 'api.formatJson' },
+  { names: 'compact', descKey: 'api.formatCompact' },
+  { names: 'csv', descKey: 'api.formatCsv' },
+  { names: 'ndjson', descKey: 'api.formatNdjson' },
+  { names: 'geojson', descKey: 'api.formatGeojson' },
+  { names: 'html, png, jpg, svg, pdf', descKey: 'api.formatChart' },
+]
+
 const selected = ref('yesterday')
 async function open(example: string) {
   selected.value = example
@@ -142,9 +152,9 @@ async function open(example: string) {
           </template>
         </i18n-t>
         <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400">
-          <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">json</code> - {{ t('api.formatJson') }}</li>
-          <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">csv</code> - {{ t('api.formatCsv') }}</li>
-          <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">geojson</code> - {{ t('api.formatGeojson') }}</li>
+          <li v-for="format in formats" :key="format.names">
+            <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">{{ format.names }}</code> - {{ t(format.descKey) }}
+          </li>
         </ul>
       </UCard>
 
@@ -200,81 +210,6 @@ async function open(example: string) {
         >
           {{ t('api.mcpDocs') }}
         </UButton>
-      </UCard>
-
-      <UCard>
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-ph-list-bullets" class="text-primary-600 dark:text-primary-500 shrink-0" />
-            <h2 class="text-lg font-bold">
-              {{ t('api.commonParamsTitle') }}
-            </h2>
-          </div>
-        </template>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-b dark:border-gray-700">
-                <th class="text-left py-2 pr-4">
-                  {{ t('api.paramHeader') }}
-                </th>
-                <th class="text-left py-2">
-                  {{ t('api.descHeader') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody class="text-gray-600 dark:text-gray-400">
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">provider</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.provider') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">network</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.network') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">parameters</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.parameters') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">stations</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.stations') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">timestamp</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.timestamp') }}
-                </td>
-              </tr>
-              <tr>
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">format</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.format') }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
       </UCard>
     </div>
   </div>

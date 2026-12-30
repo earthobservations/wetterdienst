@@ -11,13 +11,23 @@ export interface ExampleValues {
   firstYear: number
   lastYear: number
   wmo: string
+  /** The language of the warning texts, the reader's where DWD writes them in it */
+  language: string
 }
 
 export interface ExampleAnswer {
   columns: string[]
   rows: (string | number | null)[][]
-  /** Drawn above the table where the answer is a series of numbers */
-  chart?: { labels: string[], values: number[], unit: string }
+  /** Drawn above the table where the answer is a series of numbers; a `marked` bar is a group that is not complete */
+  chart?: { labels: string[], values: (number | null)[], unit: string, marked?: boolean[] }
+  /** What the marks of the table and the chart mean, where there are any */
+  note?: string
+}
+
+export interface ExampleWords {
+  t: (key: string) => string
+  /** The name of a parameter as the app writes it */
+  name: (parameter: string) => string
 }
 
 export interface ApiExample {
@@ -27,7 +37,7 @@ export interface ApiExample {
   request: (values: ExampleValues) => DataRequest
   // the answers are as different as the routes are
 
-  answer: (body: any, t: (key: string) => string, name: (parameter: string) => string) => ExampleAnswer
+  answer: (body: any, words: ExampleWords) => ExampleAnswer
 }
 
 export const EXAMPLE_STATIONS = [
@@ -43,6 +53,9 @@ export const EXAMPLE_POINTS = [
   { value: '48.14,11.58', label: 'München' },
 ]
 
+/** The languages DWD writes its warnings in, of those the app has */
+export const WARNING_LANGUAGES = ['de', 'en', 'es', 'fr']
+
 const DWD = { provider: 'dwd', network: 'observation' }
 const DAILY = 'daily/climate_summary'
 
@@ -53,14 +66,26 @@ function pointOf(values: ExampleValues) {
 
 const day = (timestamp: string) => timestamp.slice(0, 10)
 const minute = (timestamp: string | null) => timestamp ? `${timestamp.slice(0, 16).replace('T', ' ')} UTC` : null
+const rounded = (value: number | null) => value === null ? null : Math.round(value * 10) / 10
+
+/** A column head: what it holds, and the unit where it has one */
+export function head(name: string, unit?: string | null): string {
+  return unit ? `${name}, ${unit}` : name
+}
+
+/** The unit of each parameter, as the answer says it (`with_metadata`) */
+function unitsOf(body: { metadata?: { parameters?: { name: string, unit_symbol?: string | null }[] } }): Map<string, string> {
+  return new Map((body.metadata?.parameters ?? []).flatMap(parameter => parameter.unit_symbol ? [[parameter.name, parameter.unit_symbol]] : []))
+}
 
 /** Rows of long values as one row for each timestamp and one column for each parameter */
-function wide(rows: { timestamp: string, parameter: string, value: number | null }[], t: (key: string) => string, name: (parameter: string) => string): ExampleAnswer {
-  const parameters = [...new Set(rows.map(row => row.parameter))]
-  const days = [...new Set(rows.map(row => row.timestamp))]
+function wide(body: { metadata?: { parameters?: { name: string, unit_symbol?: string | null }[] }, values: { timestamp: string, parameter: string, value: number | null }[] }, { t, name }: ExampleWords): ExampleAnswer {
+  const units = unitsOf(body)
+  const parameters = [...new Set(body.values.map(row => row.parameter))]
+  const days = [...new Set(body.values.map(row => row.timestamp))]
   return {
-    columns: [t('api.examples.date'), ...parameters.map(name)],
-    rows: days.map(at => [day(at), ...parameters.map(parameter => rows.find(row => row.timestamp === at && row.parameter === parameter)?.value ?? null)]),
+    columns: [t('api.examples.date'), ...parameters.map(parameter => head(name(parameter), units.get(parameter)))],
+    rows: days.map(at => [day(at), ...parameters.map(parameter => body.values.find(row => row.timestamp === at && row.parameter === parameter)?.value ?? null)]),
   }
 }
 
@@ -71,9 +96,10 @@ export const API_EXAMPLES: ApiExample[] = [
     inputs: ['station', 'day'],
     request: values => ({
       operation: 'values',
-      query: { ...DWD, parameters: ['temperature_air_mean_2m', 'temperature_air_max_2m', 'temperature_air_min_2m', 'precipitation_amount'].map(name => `${DAILY}/${name}`), stations: values.station, timestamp: values.day },
+      metadata: true,
+      query: { ...DWD, parameters: ['temperature_air_mean_2m', 'temperature_air_max_2m', 'temperature_air_min_2m', 'precipitation_amount'].map(parameter => `${DAILY}/${parameter}`), stations: values.station, timestamp: values.day, with_metadata: true },
     }),
-    answer: (body, t, name) => wide(body.values, t, name),
+    answer: wide,
   },
   {
     id: 'record',
@@ -81,10 +107,11 @@ export const API_EXAMPLES: ApiExample[] = [
     inputs: ['station'],
     request: values => ({
       operation: 'values',
-      query: { ...DWD, parameters: `${DAILY}/temperature_air_max_2m`, stations: values.station, periods: 'historical,recent', sort: '-value', first: 5 },
+      metadata: true,
+      query: { ...DWD, parameters: `${DAILY}/temperature_air_max_2m`, stations: values.station, periods: 'historical,recent', sort: '-value', first: 5, with_metadata: true },
     }),
-    answer: (body, t) => ({
-      columns: [t('api.examples.date'), '°C'],
+    answer: (body, { t, name }) => ({
+      columns: [t('api.examples.date'), head(name('temperature_air_max_2m'), unitsOf(body).get('temperature_air_max_2m'))],
       rows: body.values.map((row: { timestamp: string, value: number }) => [day(row.timestamp), row.value]),
     }),
   },
@@ -96,12 +123,15 @@ export const API_EXAMPLES: ApiExample[] = [
       operation: 'statistics',
       query: { ...DWD, parameters: `${DAILY}/temperature_air_min_2m`, stations: values.station, timestamp: `${values.firstYear}/${values.lastYear}`, filter: 'value<0', aggregate: 'count', by: 'year' },
     }),
-    answer: (body, t) => {
+    answer: (body, { t }) => {
       const groups: { year: number, count: number | null, complete: boolean }[] = body.series[0]?.groups ?? []
+      const marked = groups.map(group => !group.complete)
+      const label = (group: { year: number, complete: boolean }) => group.complete ? String(group.year) : `${group.year} *`
       return {
         columns: [t('api.examples.year'), t('api.examples.frostDays')],
-        rows: groups.map(group => [group.year, group.count]),
-        chart: { labels: groups.map(group => String(group.year)), values: groups.map(group => group.count ?? 0), unit: '' },
+        rows: groups.map(group => [label(group), group.count]),
+        chart: { labels: groups.map(label), values: groups.map(group => group.count), unit: t('api.examples.days'), marked },
+        ...(marked.includes(true) ? { note: t('api.examples.incomplete') } : {}),
       }
     },
   },
@@ -113,17 +143,17 @@ export const API_EXAMPLES: ApiExample[] = [
       operation: 'stations',
       query: { ...DWD, parameters: DAILY, ...pointOf(values), rank: 5, timestamp: values.day },
     }),
-    answer: (body, t) => ({
-      columns: ['ID', t('api.examples.station'), 'km', 'm'],
-      rows: body.stations.map((station: { station_id: string, name: string, distance: number, elevation: number }) => [station.station_id, station.name, Math.round(station.distance * 10) / 10, station.elevation]),
+    answer: (body, { t }) => ({
+      columns: ['ID', t('api.examples.station'), head(t('api.examples.distance'), 'km'), head(t('api.examples.height'), 'm')],
+      rows: body.stations.map((station: { station_id: string, name: string, distance: number, elevation: number }) => [station.station_id, station.name, rounded(station.distance), station.elevation]),
     }),
   },
   {
     id: 'warnings',
     icon: 'i-ph-warning',
     inputs: ['point'],
-    request: values => ({ operation: 'alerts', query: { ...pointOf(values), language: 'en' } }),
-    answer: (body, t) => ({
+    request: values => ({ operation: 'alerts', query: { ...pointOf(values), language: values.language } }),
+    answer: (body, { t }) => ({
       columns: [t('api.examples.event'), t('api.examples.severity'), t('api.examples.from'), t('api.examples.until')],
       rows: body.alerts.map((alert: { event: string, severity: string, onset: string | null, expires: string | null }) => [alert.event, alert.severity, minute(alert.onset), minute(alert.expires)]),
     }),
@@ -133,9 +163,9 @@ export const API_EXAMPLES: ApiExample[] = [
     icon: 'i-ph-cloud-lightning',
     inputs: ['point'],
     request: values => ({ operation: 'storm-cells', query: { ...pointOf(values), distance: 200, track: false } }),
-    answer: (body, t) => ({
-      columns: ['ID', t('api.examples.severity'), 'km'],
-      rows: body.cells.map((cell: { cell_id: string, severity: number, distance: number }) => [cell.cell_id, cell.severity, cell.distance]),
+    answer: (body, { t }) => ({
+      columns: ['ID', t('api.examples.severity'), head(t('api.examples.distance'), 'km')],
+      rows: body.cells.map((cell: { cell_id: string, severity: number, distance: number }) => [cell.cell_id, cell.severity, rounded(cell.distance)]),
     }),
   },
   {
@@ -143,10 +173,10 @@ export const API_EXAMPLES: ApiExample[] = [
     icon: 'i-ph-cloud-rain',
     inputs: ['point'],
     request: values => ({ operation: 'kostra', query: { ...pointOf(values), duration: 60 } }),
-    answer: (body, t) => {
-      const rows: { return_period_years: number, depth_mm: number }[] = body.values
+    answer: (body, { t }) => {
+      const rows: { return_period_years: number, depth_mm: number | null }[] = body.values
       return {
-        columns: [t('api.examples.returnPeriod'), 'mm'],
+        columns: [t('api.examples.returnPeriod'), head(t('api.examples.depth'), 'mm')],
         rows: rows.map(row => [row.return_period_years, row.depth_mm]),
         chart: { labels: rows.map(row => String(row.return_period_years)), values: rows.map(row => row.depth_mm), unit: 'mm' },
       }
@@ -158,11 +188,12 @@ export const API_EXAMPLES: ApiExample[] = [
     inputs: ['point', 'day'],
     request: values => ({
       operation: 'interpolate',
-      query: { ...DWD, parameters: `${DAILY}/temperature_air_mean_2m`, ...pointOf(values), timestamp: values.day },
+      metadata: true,
+      query: { ...DWD, parameters: `${DAILY}/temperature_air_mean_2m`, ...pointOf(values), timestamp: values.day, with_metadata: true },
     }),
-    answer: (body, t) => ({
-      columns: [t('api.examples.date'), '°C', t('api.examples.fromStations')],
-      rows: body.values.map((row: { timestamp: string, value: number | null, taken_station_ids: string[] }) => [day(row.timestamp), row.value === null ? null : Math.round(row.value * 10) / 10, row.taken_station_ids.join(', ')]),
+    answer: (body, { t, name }) => ({
+      columns: [t('api.examples.date'), head(name('temperature_air_mean_2m'), unitsOf(body).get('temperature_air_mean_2m')), t('api.examples.fromStations')],
+      rows: body.values.map((row: { timestamp: string, value: number | null, taken_station_ids: string[] }) => [day(row.timestamp), rounded(row.value), row.taken_station_ids.join(', ')]),
     }),
   },
   {
@@ -171,11 +202,12 @@ export const API_EXAMPLES: ApiExample[] = [
     inputs: ['point', 'day'],
     request: values => ({
       operation: 'summarize',
-      query: { ...DWD, parameters: `${DAILY}/temperature_air_mean_2m`, ...pointOf(values), timestamp: values.day },
+      metadata: true,
+      query: { ...DWD, parameters: `${DAILY}/temperature_air_mean_2m`, ...pointOf(values), timestamp: values.day, with_metadata: true },
     }),
-    answer: (body, t) => ({
-      columns: [t('api.examples.date'), '°C', t('api.examples.fromStations'), 'km'],
-      rows: body.values.map((row: { timestamp: string, value: number | null, taken_station_id: string, distance: number }) => [day(row.timestamp), row.value, row.taken_station_id, row.distance]),
+    answer: (body, { t, name }) => ({
+      columns: [t('api.examples.date'), head(name('temperature_air_mean_2m'), unitsOf(body).get('temperature_air_mean_2m')), t('api.examples.fromStation'), head(t('api.examples.distance'), 'km')],
+      rows: body.values.map((row: { timestamp: string, value: number | null, taken_station_id: string, distance: number }) => [day(row.timestamp), rounded(row.value), row.taken_station_id, rounded(row.distance)]),
     }),
   },
   {
@@ -183,7 +215,7 @@ export const API_EXAMPLES: ApiExample[] = [
     icon: 'i-ph-clock-counter-clockwise',
     inputs: ['station'],
     request: values => ({ operation: 'history', query: { ...DWD, parameters: DAILY, stations: values.station, sections: 'name' } }),
-    answer: (body, t) => ({
+    answer: (body, { t }) => ({
       columns: [t('api.examples.station'), t('api.examples.from'), t('api.examples.until')],
       rows: (body.histories[0]?.name?.station ?? []).map((row: { station_name: string, valid_from: string, valid_to: string | null }) => [row.station_name, day(row.valid_from), row.valid_to ? day(row.valid_to) : null]),
     }),
@@ -193,7 +225,7 @@ export const API_EXAMPLES: ApiExample[] = [
     icon: 'i-ph-globe-hemisphere-west',
     inputs: ['wmo'],
     request: values => ({ operation: 'station-ids', query: { wmo_id: values.wmo } }),
-    answer: (body, t) => ({
+    answer: (body, { t }) => ({
       columns: [t('api.examples.provider'), t('api.examples.network'), 'ID', t('api.examples.station')],
       rows: body.stations.map((station: { provider: string, network: string, station_id: string, name: string }) => [station.provider, station.network, station.station_id, station.name]),
     }),

@@ -590,7 +590,7 @@
     "title": "REST API",
     "subtitle": "Přistupuj k datům o počasí programově",
     "introTitle": "Jak funguje požadavek",
-    "introText": "REST API je základ, na kterém běží samotná tato aplikace: Průzkumník, grafy a mapy si z něj berou svá data a může to udělat i tvůj vlastní program. Většina sítí nepotřebuje účet ani klíč. Požadavek uvádí poskytovatele, síť a požadované parametry, zapsané jako {datasetPath} pro celou datovou sadu nebo {parameterPath} pro jedno měření, a může odpověď zúžit podle stanic, data nebo rozsahu dat, případně podle bodu a vzdálenosti. Koncové body níže vracejí poskytovatele, pokrytí, stanice, historie, hodnoty a odhady mezi stanicemi.",
+    "introText": "REST API je základ, na kterém běží samotná tato aplikace: Průzkumník, grafy a mapy si z něj berou svá data a může to udělat i tvůj vlastní program. Většina sítí nepotřebuje účet ani klíč. Požadavek uvádí poskytovatele, síť a požadované parametry, zapsané jako {datasetPath} pro celou datovou sadu nebo {parameterPath} pro jedno měření, a může odpověď zúžit podle stanic, data nebo rozsahu dat, případně podle bodu a vzdálenosti. Příklady níže jsou úplné požadavky, které můžeš spustit.",
     "answersTitle": "Co odpověď obsahuje",
     "answersText": "Každá odpověď obsahuje vedle dat blok metadat: verzi API, licenci a uvedení zdroje poskytovatele, poznámku o tom, co Wetterdienst s daty udělal, a případná upozornění. Uvedení zdroje předej dál, když zveřejňuješ získaná data. Požadavek, který selže, dostane jako odpověď dokument problému JSON s typem, stavem a identifikátorem požadavku, aby program rozeznal odmítnutý požadavek od výpadku; odpověď bez řádků je odpověď, ne chyba.",
     "referenceText": "Úplný popis každého koncového bodu a každé volby je dokument OpenAPI tohoto serveru, který dokumentace zobrazuje jako interaktivní stránku.",
@@ -598,13 +598,10 @@
     "endpointsTitle": "Koncové body",
     "examplesTitle": "Příklady",
     "formatsTitle": "Formáty odpovědí",
-    "formatsText": "Všechny koncové body podporují více výstupních formátů pomocí parametru dotazu {format}:",
+    "formatsText": "Parametr dotazu {format} určuje podobu odpovědi; ne každý koncový bod nabízí každou.",
     "formatJson": "Formát JSON (výchozí)",
     "formatCsv": "Formát CSV",
     "formatGeojson": "Formát GeoJSON pro mapy",
-    "commonParamsTitle": "Běžné parametry",
-    "paramHeader": "Parametr",
-    "descHeader": "Popis",
     "endpoints": {
       "providers": "Vypiš poskytovatele a jejich sítě",
       "coverage": "Zjisti rozlišení, datové sady a parametry sítě",
@@ -612,14 +609,104 @@
       "history": "Získej historii stanice (název, provozovatel, zařízení, geografie, chybějící data)",
       "values": "Získej hodnoty pozorování pro vybrané stanice a parametry",
       "interpolate": "Interpoluj hodnoty pro konkrétní místo",
-      "summarize": "Získej sumarizované hodnoty pro místo"
+      "summarize": "Získej sumarizované hodnoty pro místo",
+      "glossary": "Co znamená každý parametr, s jednotkou",
+      "settings": "Co tento server dovoluje",
+      "statistics": "Počty, součty a průměry za rok, měsíc nebo den",
+      "alerts": "Výstrahy DWD",
+      "stormCells": "Bouřkové buňky z radaru DWD",
+      "kostra": "Statistika přívalových srážek (KOSTRA) pro bod",
+      "stationIds": "Stanice podle identifikátoru WMO, WIGOS nebo ICAO"
     },
     "examples": {
-      "stationsDwd": "Denní klimatické stanice pozorování DWD",
-      "historyDwd": "Historie stanic pozorování DWD",
-      "valuesDwd": "Denní klimatické hodnoty pozorování DWD",
-      "interpolateDwd": "Denní klimatická interpolace pozorování DWD",
-      "summarizeDwd": "Denní klimatická sumarizace pozorování DWD"
+      "ways": "Způsoby dotazu",
+      "commandLine": "Příkazový řádek",
+      "date": "Datum",
+      "year": "Rok",
+      "frostDays": "Mrazové dny",
+      "days": "dny",
+      "incomplete": "Ne každý den tohoto roku má hodnotu, skutečný počet proto může být vyšší.",
+      "station": "Stanice",
+      "distance": "Vzdálenost",
+      "height": "Nadmořská výška",
+      "depth": "Úhrn srážek",
+      "event": "Výstraha",
+      "severity": "Stupeň",
+      "from": "Od",
+      "until": "Do",
+      "returnPeriod": "Doba opakování (roky)",
+      "fromStations": "Ze stanic",
+      "fromStation": "Ze stanice",
+      "provider": "Poskytovatel",
+      "network": "Síť",
+      "place": "Místo",
+      "firstYear": "První rok",
+      "lastYear": "Poslední rok",
+      "wmo": "Číslo WMO",
+      "run": "Spustit",
+      "open": "Otevřít odpověď",
+      "copy": "Kopírovat",
+      "copied": "Zkopírováno",
+      "parts": "Co znamenají jednotlivé části",
+      "answer": "Odpověď",
+      "raw": "Surový JSON",
+      "failed": "Požadavek selhal",
+      "answered": "Počet řádků: {count}",
+      "yesterday": {
+        "title": "Jaké bylo včera počasí?",
+        "text": "Denní teploty a srážky jedné stanice.",
+        "empty": "Stanice pro tento den ještě nemá hodnotu."
+      },
+      "record": {
+        "title": "Jak horko kdy bylo?",
+        "text": "Pět nejvyšších denních maxim v řadě jedné stanice.",
+        "empty": "Stanice nemá žádnou hodnotu."
+      },
+      "frost": {
+        "title": "Kolik mrazových dnů měl každý rok?",
+        "text": "Dny s minimem pod 0 °C, počítané po letech.",
+        "empty": "Stanice v těchto letech nemá žádnou hodnotu."
+      },
+      "nearest": {
+        "title": "Které stanice jsou nejblíž?",
+        "text": "Pět stanic s denními hodnotami nejblíže danému místu.",
+        "empty": "Žádná stanice nebyla nalezena."
+      },
+      "warnings": {
+        "title": "Platí nějaké výstrahy?",
+        "text": "Výstrahy DWD, které pro dané místo právě platí.",
+        "empty": "Dobrá zpráva: pro toto místo neplatí žádná výstraha."
+      },
+      "storms": {
+        "title": "Jsou v okolí bouřky?",
+        "text": "Bouřkové buňky do 200 km od místa z nejnovějšího radarového snímku.",
+        "empty": "Dobrá zpráva: do 200 km není žádná bouřková buňka."
+      },
+      "rainfall": {
+        "title": "Kolik deště musí pobrat odtok?",
+        "text": "Návrhové srážky DWD (KOSTRA): úhrn za jednu hodinu podle četnosti výskytu.",
+        "empty": "Bod leží mimo síť."
+      },
+      "between": {
+        "title": "Jak bylo mezi stanicemi?",
+        "text": "Hodnota pro místo bez stanice, interpolovaná z okolních stanic.",
+        "empty": "Pro tento den se nepodařilo hodnotu interpolovat."
+      },
+      "everywhere": {
+        "title": "Kdo další na této stanici měří?",
+        "text": "Stejné číslo WMO u všech poskytovatelů.",
+        "empty": "Žádná stanice toto číslo nemá."
+      },
+      "summary": {
+        "title": "Která blízká stanice má hodnotu?",
+        "text": "Hodnota pro místo z nejbližší stanice, která ji má.",
+        "empty": "Žádná blízká stanice nemá pro tento den hodnotu."
+      },
+      "history": {
+        "title": "Jak se tato stanice jmenovala?",
+        "text": "Názvy stanice z historie jejích metadat.",
+        "empty": "Žádná historie není zaznamenána."
+      }
     },
     "mcpTitle": "Koncový bod MCP",
     "mcpText": "Wetterdienst mluví také protokolem Model Context Protocol, takže asistenti s umělou inteligencí mohou získávat meteorologická data jako nástroje: najít stanici a pak přečíst její měření. K dispozici jsou stejné koncové body jako výše, přes přenos streamable HTTP.",
@@ -633,8 +720,26 @@
       "parameters": "Cesta parametru (např. daily/kl/temperature_air_mean_2m)",
       "stations": "ID stanice (oddělená čárkami)",
       "timestamp": "Datum nebo rozsah dat (např. 2020-01-01/2020-12-31)",
-      "format": "Výstupní formát (json, csv, geojson)"
-    }
+      "periods": "Která vydání řady se čtou: starší roky a nedávné",
+      "sort": "Pořadí: nejvyšší hodnota první",
+      "first": "Kolik řádků zůstane",
+      "filter": "Počítají se jen dny, které splňují tuto podmínku",
+      "aggregate": "Co se počítá pro každou skupinu",
+      "by": "Jedna skupina za rok",
+      "latitude": "Zeměpisná šířka místa",
+      "longitude": "Zeměpisná délka místa",
+      "rank": "Kolik nejbližších stanic",
+      "language": "Jazyk textů výstrah",
+      "distance": "Poloměr kolem místa v km",
+      "track": "Bez předpovídané dráhy každé buňky",
+      "duration": "Doba trvání deště v minutách",
+      "wmo_id": "Číslo WMO stanice",
+      "sections": "Které části historie",
+      "with_metadata": "Přidá do metadat jednotku každého parametru"
+    },
+    "formatCompact": "Kompaktní text: krátká tabulka pod záhlavím",
+    "formatNdjson": "Jeden objekt JSON na řádek",
+    "formatChart": "Graf jako stránka, obrázek nebo dokument"
   },
   "glossary": {
     "title": "Slovník",
