@@ -178,8 +178,10 @@ def timeout_detail(seconds: float, *, tool: bool = False, point: bool = False, w
     if waits_for in LIMITS:
         limit = LIMITS[waits_for]
         sentences = [
-            f"The server did not answer within its request timeout of {seconds:g} seconds: it was waiting for "
-            f"{limit.provider}, which takes at most {limit.stated}, and this server keeps to that.",
+            (
+                f"The server did not answer within its request timeout of {seconds:g} seconds: it was waiting for "
+                f"{limit.provider}, which takes at most {limit.stated}, and this server keeps to that."
+            ),
             limit.repeat,
             "A request for fewer files, as one for a shorter `timestamp` window, waits less.",
         ]
