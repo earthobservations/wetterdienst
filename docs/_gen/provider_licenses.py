@@ -115,7 +115,7 @@ def _cell(value: str | None, *, missing: str = "") -> str:
 
 
 def _licence_cell(row: LicenseRow) -> str:
-    """Link the licence, to its text or to the provider's own terms, with its name where an identifier stands for it."""
+    """Link the licence, by its identifier where it has one, to its text or to the provider's own terms."""
     if row.license is None:
         return _cell(None, missing="None stated by the provider")
     return f"[{_cell(row.licence_label)}](<{row.license.url}>)"
@@ -143,4 +143,4 @@ def provider_licenses_markdown(rows: Sequence[LicenseRow] | None = None) -> str:
         lines += ["", "The identifiers in the licence column stand for:", ""]
         lines += [f"- {_cell(spdx_id)}: {_cell(name)}" for spdx_id, name in sorted(names.items())]
     # the app lays this table out so that it fits its column, and as one block for each row on a phone
-    return "\n".join(['<div class="docs-licences">', "", *lines, "", "</div>"]) + "\n"
+    return "\n".join(["<!-- licences -->", "", *lines, "", "<!-- /licences -->"]) + "\n"

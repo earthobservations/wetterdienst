@@ -18,23 +18,6 @@ What the project does with the data (how it asks the providers, what it caches, 
 the providers that need a key say about sharing it, and what the repository's own test files hold) is on
 [what wetterdienst does with the data](data-use.md).
 
-<details>
-<summary>
-
-### How the table is built, and where the terms are
-
-</summary>
-
-A row has the networks that declare these terms; a provider whose networks disagreed would have a row for each set. The table is built, when these docs are, from the same declarations
-that every answer of the library reports as `metadata.provider` (`license` and `attribution`, see
-[response metadata](../../usage/restapi/answers.md)), so it cannot differ from what you get back.
-
-Each provider's page, linked in the first column, has a License section that links its terms. Many say what the terms
-ask of you, in different detail (a credit line the terms prescribe, a limit on use, a key); where one does not, the
-terms themselves are the source.
-
-</details>
-
 ## What wetterdienst does to the data
 
 (The rest, the cache and the hosted instance, is on [what wetterdienst does with the data](data-use.md).)
@@ -77,3 +60,20 @@ The licence links of the table are external links of these docs, so the link che
 run weekly, over the page that `docs:generate` writes from the metadata) fails on one that is dead. A provider changing its terms without moving the page is not noticed by a
 machine, so a [report of a provider whose terms differ from what is stated here](https://github.com/earthobservations/wetterdienst/issues)
 is welcome.
+
+<details>
+<summary>
+
+### How the table is built, and where the terms are
+
+</summary>
+
+A row has the networks that declare these terms; a provider whose networks disagreed would have a row for each set. The table is built, when these docs are, from the same declarations
+that every answer of the library reports as `metadata.provider` (`license` and `attribution`, see
+[response metadata](../../usage/restapi/answers.md)), so it cannot differ from what you get back.
+
+Each provider's page, linked in the first column, has a License section that links its terms. Many say what the terms
+ask of you, in different detail (a credit line the terms prescribe, a limit on use, a key); where one does not, the
+terms themselves are the source.
+
+</details>

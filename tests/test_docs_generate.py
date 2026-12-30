@@ -106,8 +106,8 @@ def test_the_licence_table_has_a_row_for_each_provider_and_reads_its_text_as_tex
     assert "[CC-BY-4.0](<https://" in dwd
     assert lines.count("- CC-BY-4.0: Creative Commons Attribution 4.0 International") == 1
     # the box the app's styles find the table by, with the blank lines that leave its inside Markdown
-    assert lines[:2] == ['<div class="docs-licences">', ""]
-    assert lines[-2:] == ["", "</div>"]
+    assert lines[:2] == ["<!-- licences -->", ""]
+    assert lines[-2:] == ["", "<!-- /licences -->"]
 
 
 def test_a_cell_of_markup_characters_is_escaped_and_on_one_line() -> None:
