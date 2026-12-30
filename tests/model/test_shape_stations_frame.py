@@ -235,6 +235,8 @@ def test_all_answers_the_empty_stations_frame_for_a_catalogue_without_stations(
     handed: pl.LazyFrame,
 ) -> None:
     """`all()` is `_all()` through the shaping, so a provider that has no stations hands over nothing at all."""
+    # the core's answer to an empty list, where one is expected (`_expects_stations`, GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: handed)
 
     result = DwdObservationRequest(parameters=[("daily", "climate_summary")]).all()

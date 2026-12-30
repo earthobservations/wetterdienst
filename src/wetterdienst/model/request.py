@@ -17,6 +17,7 @@ import polars as pl
 
 from wetterdienst.exceptions import (
     DateRequiredError,
+    DownloadError,
     InvalidBoundingBoxError,
     InvalidParameterError,
     InvalidTimeIntervalError,
@@ -86,7 +87,7 @@ from wetterdienst.util.extras import import_optional
 from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.names import names_holding, rank_names
-from wetterdienst.util.network import dropping_unreadable_downloads
+from wetterdienst.util.network import _without_url_secrets, drop_downloads_of_the_read, dropping_unreadable_downloads
 from wetterdienst.util.place_names import rank_place_names
 from wetterdienst.util.progress import progress_status
 from wetterdienst.util.python import to_list
@@ -1190,6 +1191,9 @@ class TimeseriesRequest:
         Returns:
             StationsResult: All stations.
 
+        Raises:
+            DownloadError: the provider's answer holds no station at all (GH-5360).
+
         """
         # a file of the cache that the provider could not read is dropped from it (GH-4957)
         with (
@@ -1198,10 +1202,12 @@ class TimeseriesRequest:
         ):
             df = self._all()
             result = df.collect(background=False)
-        if not isinstance(result, pl.DataFrame):
-            msg = "collect() did not return a DataFrame"
-            raise TypeError(msg)
-        df = result
+            if not isinstance(result, pl.DataFrame):
+                msg = "collect() did not return a DataFrame"
+                raise TypeError(msg)
+            df = result
+            if df.is_empty() and self._expects_stations():
+                self._raise_for_no_station()
 
         df = add_resolution_and_dataset(df, self._requested_datasets, provider=type(self).__name__)
         df = shape_stations_frame(df, columns=self._base_columns, provider=type(self).__name__)
@@ -1212,6 +1218,26 @@ class TimeseriesRequest:
             _df_all=df,
             _stations_filter=StationsFilter.ALL,
         )
+
+    def _expects_stations(self) -> bool:
+        """Tell whether an empty station list of this request can only be an answer that is none (GH-5360).
+
+        Every network has stations, so it can, except where the lookup went without a listing and has said so
+        (`_lookup_gaps`), and where a provider narrows a list that it read to the parameters asked for, which may leave
+        none (`noaa/ghcn`).
+        """
+        return not self._lookup_gaps()
+
+    def _raise_for_no_station(self) -> None:
+        """Raise for a station list without a station, and keep none of the files it was made of (GH-5360).
+
+        A provider that answers its catalogue with an error page, an empty body or an empty list with a 200 reads as a
+        network without stations. Whatever the cache holds of the answer is dropped, so that it is asked again.
+        """
+        network = "/".join(type(self).__module__.split(".")[2:-1])
+        reason = f"the station list of {network} holds no station"
+        url = drop_downloads_of_the_read(ValueError(reason))
+        raise DownloadError(_without_url_secrets(url) if url else f"the station list of {network}", reason)
 
     def _lookup_gaps(self) -> dict[str, ListingGap]:
         """Name the listings of the provider that the last lookup of the stations went without, with what they can say.

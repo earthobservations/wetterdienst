@@ -1656,3 +1656,53 @@ def test_noaa_ghcn_lost_latitude_sign_table_entries_are_not_dead(default_setting
         if listed != recorded and not (listed or (0.0, 0.0))[0] * recorded[0] < 0:
             dead[station_id] = (recorded, listed)
     assert not dead, f"entries that match no row and are not corrected, id: (recorded, listed): {dead}"
+
+
+def test_noaa_ghcn_daily_parameters_that_no_station_measures_are_an_empty_list(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings
+) -> None:
+    """Narrowed to an element that is in no line of the inventory, the list holds no station, truly (GH-5360)."""
+    _serve_ghcnd(monkeypatch, _ELEMENT_STATIONS, _ELEMENT_INVENTORY)
+
+    request = NoaaGhcnRequest(
+        parameters=[("daily", "data", "temperature_soil_max_brome_grass_0_1m")], settings=default_settings
+    )
+
+    assert request.all().df.is_empty()
+
+
+def test_noaa_ghcn_daily_list_narrowed_from_an_inventory_of_no_station_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings
+) -> None:
+    """A page in place of the inventory parses and matches no station: there was nothing to narrow (GH-5360)."""
+    _serve_ghcnd(monkeypatch, _ELEMENT_STATIONS, "<html>\n<body>error</body>\n</html>\n")
+    request = NoaaGhcnRequest(parameters=[("daily", "data", "precipitation_amount")], settings=default_settings)
+
+    with pytest.raises(DownloadError, match="holds no station"):
+        request.all()
+
+
+def test_noaa_ghcn_narrowed_daily_list_excuses_no_hourly_one(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings
+) -> None:
+    """The hourly list is never narrowed: empty beside a truly empty daily one, it still raises (GH-5360)."""
+    header = "GHCN_ID,LATITUDE,LONGITUDE,ELEVATION,STATE,NAME,WMO_ID,ICAO\n"
+    contents = {
+        "ghcnd-stations.txt": _ELEMENT_STATIONS,
+        "ghcnd-inventory.txt": _ELEMENT_INVENTORY,
+        "ghcnh-station-list.csv": header,
+        "ghcnh-inventory.txt": ghcnh_inventory(header + "AA000000003,52.0,10.0,1.0,,A,,\n").decode("utf8"),
+    }
+    monkeypatch.setattr(
+        "wetterdienst.provider.noaa.ghcn.api.download_file",
+        lambda url, **_kwargs: File(
+            url=url, content=BytesIO(contents[url.rsplit("/", 1)[-1]].encode("utf8")), status=200
+        ),
+    )
+    request = NoaaGhcnRequest(
+        parameters=[("daily", "data", "temperature_soil_max_brome_grass_0_1m"), ("hourly", "data")],
+        settings=default_settings,
+    )
+
+    with pytest.raises(DownloadError, match="holds no station"):
+        request.all()

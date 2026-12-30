@@ -78,14 +78,13 @@ def test_lhmt_observation_stations_have_a_position_and_no_period_or_elevation(mo
 
 
 @pytest.mark.parametrize("catalogue", [b"[]", b"not json", b'{"not": "a list"}', b'[{"name": "no code"}, "garbage"]'])
-def test_lhmt_observation_stations_of_a_list_without_a_usable_entry_are_the_empty_frame(
+def test_lhmt_observation_stations_of_a_list_without_a_usable_entry_are_a_download_error(
     monkeypatch: pytest.MonkeyPatch,
     catalogue: bytes,
 ) -> None:
-    """A list with no station, or none a station needs (a code and a position), is a network without stations."""
-    df = _stations_of(monkeypatch, catalogue)
-    assert df.is_empty()
-    assert df.schema == STATIONS_SCHEMA
+    """A list with no station, or none a station needs (a code and a position), is no answer (GH-5360)."""
+    with pytest.raises(DownloadError, match="holds no station"):
+        _stations_of(monkeypatch, catalogue)
 
 
 def test_parse_lhmt_observations() -> None:

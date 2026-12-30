@@ -117,6 +117,8 @@ def test_all_answers_the_empty_stations_frame_for_a_catalogue_without_rows(
     handed: pl.DataFrame,
 ) -> None:
     """The catalogue of a provider that has no identity columns and no stations is not given a row by tagging."""
+    # the core's answer to an empty list, where one is expected (`_expects_stations`, GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
     result = _all_with(monkeypatch, handed, [("daily", "climate_summary")])
 
     assert result.is_empty()
