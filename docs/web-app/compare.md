@@ -24,7 +24,7 @@ Three steps take you from an empty page to a comparison you can pass on.
 
 Under **Side A** and **Side B**, search by the name or number of a station, or by the name of a town. **Add a station or place** brings a third and a fourth side.
 
-**Tip:** you can also start where you are. The [Explorer](explorer.md), the [Map](map.md) and the [Climate stripes](climate-stripes.md) lead here with their stations filled in.
+**Tip:** you can also start where you are. The [Explorer](explorer.md) opens two to four chosen DWD stations of the climate summary here (**Open in Compare**). The [Map](map.md) and the temperature [stripes](climate-stripes.md) of a DWD station lead here with that station as side A (**Compare with another station**).
 
 <picture class="docs-shot docs-shot-light">
 <img src="/shots/compare/sides-light.webp" alt="Three stations chosen as sides A, B and C, and the button that adds another" width="382" height="184" loading="lazy" :zoom="false">
@@ -35,7 +35,7 @@ Under **Side A** and **Side B**, search by the name or number of a station, or b
 
 ### 2. Choose the years
 
-The comparison starts with 1991 to 2020, the climate normal. Change **First year** and **Last year** for other years, at least 20 of them.
+The comparison starts with 1991 to 2020, the climate normal. Change **First year** and **Last year** for other years, 20 to 140 of them. The running year is not complete and does not count, so end with a year that is over.
 
 <picture class="docs-shot docs-shot-light">
 <img src="/shots/compare/years-light.webp" alt="The fields for the first and the last year" width="382" height="156" loading="lazy" :zoom="false">
@@ -48,7 +48,7 @@ The comparison starts with 1991 to 2020, the climate normal. Change **First year
 
 One side is the reference. Every other side shows its value and how far it is from the reference. **Differences from** picks another one.
 
-**Tip:** the line above the table says how many years count and how high the stations stand. Open **Details** for the rest.
+**Tip:** the line above the table says how many years count and how high the stations stand (with two sides, how much higher one stands than the other). Open **Details** for the rest.
 
 <picture class="docs-shot docs-shot-light">
 <img src="/shots/compare/table-light.webp" alt="The choice of the reference and the table of the first four measures on a phone, each station with its value and difference" width="374" height="684" loading="lazy" :zoom="false">
@@ -57,7 +57,7 @@ One side is the reference. Every other side shows its value and how far it is fr
 <img src="/shots/compare/table-dark.webp" alt="The choice of the reference and the table of the first four measures on a phone, each station with its value and difference" width="374" height="684" loading="lazy" :zoom="false">
 </picture>
 
-Below the table, **Summary** draws the twelve months of each measure. **Table** lists them as numbers.
+Below the table stand the twelve months of each measure: as charts with **Summary**, as numbers with **Table**. The switch is above the table.
 
 <picture class="docs-shot docs-shot-light">
 <img src="/shots/compare/chart-light.webp" alt="The mean air temperature of each month, one line for each of the three stations" width="374" height="265" loading="lazy" :zoom="false">
@@ -90,7 +90,7 @@ Munich is only a little warmer than Hamburg over the year, but has many more sum
 | Air temperature, daily maximum, daily minimum | the mean of its twelve months |
 | Precipitation, sunshine duration, frost days, summer days | the total of its twelve months |
 
-The figure of a station is the mean of these yearly figures. Temperature differences are given in kelvin (K), where 1 K is a step of 1 °C. The values come in °C, mm and hours, whatever the Settings page says.
+The figure of a station is the mean of these yearly figures. A frost day has a minimum below 0 °C, a summer day a maximum of at least 25 °C. Temperature differences are given in kelvin (K), where 1 K is a step of 1 °C. The values come in °C, mm and hours, whatever the Settings page says.
 
 ## More details
 
@@ -101,11 +101,11 @@ The figure of a station is the mean of these yearly figures. Temperature differe
 
 </summary>
 
-A year counts for a measure only if every side has a value for all twelve of its months. A month that is missing at one station takes the year out for all of them, so all figures rest on the same years. Each measure is counted on its own, and a row with fewer years says so: in the example, the sunshine rests on 29 years, as one month is missing in Munich.
+A year counts for a measure only if every side has a value for all twelve of its months. A month that is missing at one station takes the year out for all of them, so within a measure the figures of all stations rest on the same years. Each measure is counted on its own, and a row with fewer years says so: in the example, the sunshine rests on 29 years, as one month is missing in Munich.
 
 **Shared years**, above the table, is the count of the measure that has the most.
 
-A figure needs at least 20 shared years. With fewer the row shows a dash. Where one of three or four sides takes the years away, the page names it and offers to compare without it.
+A figure needs at least 20 shared years. With fewer the row shows a dash. Where three or four sides leave no measure with 20 shared years, and leaving one side out is enough to change that, the page names it and offers to compare without it.
 
 </details>
 
@@ -116,9 +116,9 @@ A figure needs at least 20 shared years. With fewer the row shows a dash. Where 
 
 </summary>
 
-A town has no measurements of its own. The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height, lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so.
+A town has no measurements of its own. The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height, lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so. If none has that many years, the closest is used and the page says that most figures will be missing. If no station is within 50 km, the page names the nearest and leaves the choice to you.
 
-The place search, saved places and **Save place** work as in the other tools: see [Places in the tools](search-and-settings.md#places-in-the-tools).
+The place search works as in the other tools: see [Places in the tools](search-and-settings.md#places-in-the-tools). For **Save place**, see [Saved places](search-and-settings.md#saved-places).
 
 </details>
 
@@ -129,7 +129,7 @@ The place search, saved places and **Save place** work as in the other tools: se
 
 </summary>
 
-A side that is chosen folds to one line with its station and height; **Change** opens it again. The table lists the stations one below the other under each measure.
+A side that is chosen folds to one line with its station and height; **Change** opens it again. With three or four sides, the table lists the stations one below the other under each measure.
 
 </details>
 
@@ -175,7 +175,7 @@ No. The stations also differ in height and surroundings, and a station may have 
 
 </summary>
 
-Not here. The comparison uses the monthly values of DWD's stations. The [Explorer](explorer.md) reads the data of the other weather services.
+Not here. The comparison uses the monthly values of DWD's stations, and leaves out the few that have no monthly counts of frost and summer days: the page says so where a link names one. The [Explorer](explorer.md) reads the data of the other weather services.
 
 </details>
 
