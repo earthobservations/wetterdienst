@@ -62,7 +62,7 @@ Rain, a season and a day come with their numbers and a chart, warnings with DWD'
 
 </summary>
 
-The home page of the app (`/`) shows the nine [tools](index.md#the-tools) and **Ask the weather**, five questions that it answers from live data. The method behind each answer is on the [Methods](reference-pages.md#methods) page. On a phone the questions come first and the tools follow them, two to a row; on a wider screen the tools are above the questions.
+The home page of the app (`/`) shows the nine [tools](index.md#the-tools) and **Ask the weather**, five questions that it answers from live data. The method behind each answer is on the [Methods](reference-pages.md#methods) page. On a phone the questions come first and the tools follow them, two to a row and the last across both; on a wider screen the tools are above the questions.
 
 </details>
 
