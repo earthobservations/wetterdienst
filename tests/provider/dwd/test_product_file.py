@@ -7,6 +7,8 @@ from __future__ import annotations
 import datetime as dt
 import gzip
 import io
+import threading
+import time
 import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,6 +17,7 @@ import polars as pl
 import pytest
 
 from tests.provider.value_stubs import stations_result
+from tests.util.test_network_conditional import _Server
 from wetterdienst import Period, Settings
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
@@ -31,7 +34,7 @@ from wetterdienst.util import network
 from wetterdienst.util.network import File
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Generator
 
 HTML = b'<!DOCTYPE html>\n<html lang="en">\n<body>Service unavailable; try again</body>\n</html>\n'
 
@@ -234,3 +237,85 @@ def test_a_header_without_a_column_needed_is_refused(line: bytes) -> None:
     """Each set of names is needed, in the first line that is not empty."""
     with pytest.raises(DownloadError, match="what arrived is no data file"):
         check_header(line, "https://example.invalid/x", {"stations_id"}, {"mess_datum"})
+
+
+@pytest.fixture
+def server() -> Generator[_Server]:
+    """Serve one file with an `ETag` and a date, and answer a request that names them with a 304."""
+    instance = _Server()
+    thread = threading.Thread(target=instance.serve_forever, daemon=True)
+    thread.start()
+    yield instance
+    instance.shutdown()
+    instance.server_close()
+
+
+@pytest.mark.parametrize(
+    ("dataset", "station_id", "broken", "good"),
+    [
+        pytest.param(
+            ("daily", "climate_summary"),
+            "00044",
+            _zip(HTML),
+            _zip(b"STATIONS_ID;MESS_DATUM;QN_4; TMK;eor\n"),
+            id="observation",
+        ),
+        pytest.param(
+            ("daily", "soil"),
+            "01001",
+            gzip.compress(HTML),
+            gzip.compress(b"Stationsindex;Datum;TS05;ZFUMI;VPGFAO;eor\n"),
+            id="derived",
+        ),
+        pytest.param(
+            ("annual", "annual_common_hazel"),
+            "07521",
+            HTML,
+            b"Stations_id; Referenzjahr; Qualitaetsniveau; Objekt_id; Phase_id; Eintrittsdatum; Jultag; eor;\n",
+            id="phenology",
+        ),
+    ],
+)
+def test_a_refused_file_is_not_confirmed_by_a_304(
+    monkeypatch: pytest.MonkeyPatch,
+    server: _Server,
+    tmp_path: Path,
+    dataset: tuple[str, str],
+    station_id: str,
+    broken: bytes,
+    good: bytes,
+) -> None:
+    """Neither a copy that was dropped nor one the cooldown keeps is asked about with its `ETag` or date (GH-5365)."""
+    url = server.url("/x.txt.gz" if dataset == ("daily", "soil") else "/x.zip")
+    real_time, later = time.time, [0.0]
+    monkeypatch.setattr(time, "time", lambda: real_time() + later[0])
+    monkeypatch.setattr(network, "_unreadable_dropped", {})
+    settings = Settings(cache_dir=tmp_path, cache_disable=False)
+    if dataset[1] == "climate_summary":
+        monkeypatch.setattr(
+            observation_api, "create_file_list_for_climate_observations", lambda *_, **__: pl.Series([url])
+        )
+        request = DwdObservationRequest(parameters=[dataset], periods="recent", settings=settings)
+    elif dataset[1] == "soil":
+        monkeypatch.setattr(derived_api, "create_file_list_for_climate_derived", lambda *_, **__: pl.Series([url]))
+        request = DwdDerivedRequest(parameters=[dataset], periods="recent", settings=settings)
+    else:
+        monkeypatch.setattr(phenology_api, "_file_url", lambda *_, **__: url)
+        request = DwdPhenologyRequest(parameters=[dataset], periods="recent", settings=settings)
+
+    def read() -> pl.DataFrame:
+        return stations_result(request, *dataset, station_id).values().all().df
+
+    server.body = broken
+    # the first is dropped and so fetched again, the second is kept for the cooldown
+    for _ in range(2):
+        with pytest.raises(DownloadError, match="what arrived is no data file"):
+            read()
+    assert server.answered == [200, 200]
+    # the same `ETag` and date: a request that names them would be told that the copy is current
+    server.body = good
+    # past the term of every copy, and short of the age from which none is asked about
+    later[0] = 13 * 3600.0
+    assert read().is_empty()
+    assert server.answered == [200, 200, 200]
+    assert not {"if-none-match", "if-modified-since"} & set(server.asked[-1])
