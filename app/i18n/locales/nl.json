@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Wat voor weer was het gisteren?",
         "text": "De dagtemperaturen en neerslag van één station.",
-        "empty": "Het station heeft nog geen waarde voor deze dag."
+        "empty": "Het station heeft geen waarde voor deze dag."
       },
       "record": {
         "title": "Hoe heet is het ooit geweest?",
@@ -703,10 +703,12 @@
         "empty": "Geen station in de buurt heeft een waarde voor deze dag."
       },
       "history": {
-        "title": "Hoe heeft dit station geheten?",
-        "text": "De namen die een station heeft gehad, uit de geschiedenis van zijn metadata.",
+        "title": "Wie heeft dit station beheerd?",
+        "text": "De beheerders van een station door de tijd, uit de geschiedenis van zijn metadata.",
         "empty": "Geen geschiedenis vastgelegd."
-      }
+      },
+      "operator": "Beheerder",
+      "unsearched": "Sommige netwerken vragen een sleutel die deze server niet heeft; die zijn niet doorzocht."
     },
     "mcpTitle": "MCP-eindpunt",
     "mcpText": "Wetterdienst spreekt ook het Model Context Protocol, zodat AI-assistenten weergegevens als tools kunnen opvragen: eerst een station zoeken, daarna de metingen lezen. Dezelfde eindpunten als hierboven zijn beschikbaar, via het streamable HTTP-transport.",

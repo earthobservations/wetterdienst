@@ -103,6 +103,11 @@ describe('the answers of the examples', () => {
     expect(read('frost', { series: [{ groups: [{ year: 2024, count: 40, complete: true }] }] }).note).toBeUndefined()
   })
 
+  it('reads who has run a station out of the section of the names', () => {
+    const operator = [{ operator_name: 'DWD', valid_from: '1952-11-11T00:00:00+00:00', valid_to: null }]
+    expect(read('history', { histories: [{ name: { station: [], operator } }] }).rows).toEqual([['DWD', '1952-11-11', null]])
+  })
+
   it('gives no row for a value that is none, so that an answer of them reads as empty', () => {
     const row = { timestamp: '2026-01-15T00:00:00+00:00', parameter: 'temperature_air_mean_2m', value: null, taken_station_ids: [], taken_station_id: null, distance: null }
     for (const id of ['yesterday', 'between', 'summary'])

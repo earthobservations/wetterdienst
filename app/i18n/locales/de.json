@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Wie war das Wetter gestern?",
         "text": "Die Tageswerte von Temperatur und Niederschlag einer Station.",
-        "empty": "Die Station hat für diesen Tag noch keinen Wert."
+        "empty": "Die Station hat für diesen Tag keinen Wert."
       },
       "record": {
         "title": "Wie heiß war es jemals?",
@@ -703,10 +703,12 @@
         "empty": "Keine Station in der Nähe hat für diesen Tag einen Wert."
       },
       "history": {
-        "title": "Wie hieß diese Station früher?",
-        "text": "Die Namen einer Station aus ihrem Metadaten-Verlauf.",
+        "title": "Wer hat diese Station betrieben?",
+        "text": "Die Betreiber einer Station im Lauf der Zeit, aus ihrem Metadaten-Verlauf.",
         "empty": "Kein Verlauf erfasst."
-      }
+      },
+      "operator": "Betreiber",
+      "unsearched": "Manche Netzwerke brauchen einen Schlüssel, den dieser Server nicht hat; sie wurden nicht durchsucht."
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst spricht auch das Model Context Protocol: KI-Assistenten können Wetterdaten als Werkzeuge abfragen – erst eine Station finden, dann deren Messwerte lesen. Bereitgestellt werden dieselben Endpunkte wie oben, über den Streamable-HTTP-Transport.",

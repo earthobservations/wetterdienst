@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "What was the weather yesterday?",
         "text": "The daily temperatures and precipitation of one station.",
-        "empty": "The station has no value for this day yet."
+        "empty": "The station has no value for this day."
       },
       "record": {
         "title": "How hot has it ever been?",
@@ -703,10 +703,12 @@
         "empty": "No station near the place has a value for this day."
       },
       "history": {
-        "title": "What has this station been called?",
-        "text": "The names a station has had, from its metadata history.",
+        "title": "Who has run this station?",
+        "text": "The operators of a station over time, from its metadata history.",
         "empty": "No history is recorded."
-      }
+      },
+      "operator": "Operator",
+      "unsearched": "Some networks need a key that this server does not hold, so they were not searched."
     },
     "mcpTitle": "MCP endpoint",
     "mcpText": "Wetterdienst also speaks the Model Context Protocol, so AI assistants can query weather data as tools: find a station, then read its measurements. The same endpoints as above are exposed, over the streamable HTTP transport.",

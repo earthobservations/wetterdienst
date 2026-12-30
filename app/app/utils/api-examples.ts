@@ -217,9 +217,10 @@ export const API_EXAMPLES: ApiExample[] = [
     icon: 'i-ph-clock-counter-clockwise',
     inputs: ['station'],
     request: values => ({ operation: 'history', query: { ...DWD, parameters: DAILY, stations: values.station, sections: 'name' } }),
+    // the section of the names holds who has run the station as well
     answer: (body, { t }) => ({
-      columns: [t('api.examples.station'), t('api.examples.from'), t('api.examples.until')],
-      rows: (body.histories[0]?.name?.station ?? []).map((row: { station_name: string, valid_from: string, valid_to: string | null }) => [row.station_name, day(row.valid_from), row.valid_to ? day(row.valid_to) : null]),
+      columns: [t('api.examples.operator'), t('api.examples.from'), t('api.examples.until')],
+      rows: (body.histories[0]?.name?.operator ?? []).map((row: { operator_name: string, valid_from: string, valid_to: string | null }) => [row.operator_name, day(row.valid_from), row.valid_to ? day(row.valid_to) : null]),
     }),
   },
   {

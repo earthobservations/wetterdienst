@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Jaké bylo včera počasí?",
         "text": "Denní teploty a srážky jedné stanice.",
-        "empty": "Stanice pro tento den ještě nemá hodnotu."
+        "empty": "Stanice pro tento den nemá hodnotu."
       },
       "record": {
         "title": "Jak horko kdy bylo?",
@@ -703,10 +703,12 @@
         "empty": "Žádná blízká stanice nemá pro tento den hodnotu."
       },
       "history": {
-        "title": "Jak se tato stanice jmenovala?",
-        "text": "Názvy stanice z historie jejích metadat.",
+        "title": "Kdo tuto stanici provozoval?",
+        "text": "Provozovatelé stanice v čase, z historie jejích metadat.",
         "empty": "Žádná historie není zaznamenána."
-      }
+      },
+      "operator": "Provozovatel",
+      "unsearched": "Některé sítě vyžadují klíč, který tento server nemá, proto nebyly prohledány."
     },
     "mcpTitle": "Koncový bod MCP",
     "mcpText": "Wetterdienst mluví také protokolem Model Context Protocol, takže asistenti s umělou inteligencí mohou získávat meteorologická data jako nástroje: najít stanici a pak přečíst její měření. K dispozici jsou stejné koncové body jako výše, přes přenos streamable HTTP.",

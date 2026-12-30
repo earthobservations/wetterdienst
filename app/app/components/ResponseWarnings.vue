@@ -7,6 +7,8 @@ import { stationWords, useWarningLines } from '~/composables/useWarningLines'
 
 const props = defineProps<{
   warnings: ResponseWarning[]
+  /** The page the words are for: the Explorer's (the default) add hints that name its controls */
+  page?: 'explorer' | 'query'
   /** The request the answer is of, as the hints and the station names need it */
   request?: { query: Record<string, unknown>, stations: DetailStation[] }
 }>()
@@ -30,7 +32,7 @@ function subject(path: string) {
 }
 
 const lines = computed(() => linesOf(props.warnings, {
-  page: 'explorer',
+  page: props.page ?? 'explorer',
   unwindowed: !!props.request && !props.request.query.timestamp,
   wide: props.request?.query.shape === 'wide',
   subject,

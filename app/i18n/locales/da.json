@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Hvordan var vejret i går?",
         "text": "Døgnets temperaturer og nedbør ved én station.",
-        "empty": "Stationen har endnu ingen værdi for denne dag."
+        "empty": "Stationen har ingen værdi for denne dag."
       },
       "record": {
         "title": "Hvor varmt har det nogensinde været?",
@@ -703,10 +703,12 @@
         "empty": "Ingen station i nærheden har en værdi for denne dag."
       },
       "history": {
-        "title": "Hvad har denne station heddet?",
-        "text": "De navne, en station har haft, fra historikken i dens metadata.",
+        "title": "Hvem har drevet denne station?",
+        "text": "Stationens operatører gennem tiden, fra historikken i dens metadata.",
         "empty": "Ingen historik er registreret."
-      }
+      },
+      "operator": "Operatør",
+      "unsearched": "Nogle netværk kræver en nøgle, som denne server ikke har, så de blev ikke gennemsøgt."
     },
     "mcpTitle": "MCP-endepunkt",
     "mcpText": "Wetterdienst taler også Model Context Protocol, så AI-assistenter kan hente vejrdata som værktøjer: find en station, og læs derefter dens målinger. De samme endepunkter som ovenfor er tilgængelige via streamable HTTP-transporten.",

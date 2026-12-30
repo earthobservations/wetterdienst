@@ -61,6 +61,16 @@ test.describe('the examples of the API page', () => {
     await expect(page.getByTestId('api-example-answer').getByTestId('response-warnings')).toContainText('Precipitation has no rows.')
   })
 
+  test('keeps to itself what the page says in its own words, and names no control of another page', async ({ page }) => {
+    const asked = await api(page, route => json(route, { metadata: { provider: PROVIDER, warnings: [{ code: 'no-alerts-for-place', message: 'No warning of the snapshot has an area that contains the point.' }] }, alerts: [] }))
+    await page.goto('/api')
+    await pick(page, 'Are there weather warnings?')
+    await run(page).click()
+    await expect(page.getByTestId('api-example-answer').getByText('Good news: no warning is in force or announced for this place.').last()).toBeVisible()
+    await expect(page.getByTestId('response-warnings')).toHaveCount(0)
+    expect(asked[0]!.searchParams.get('language')).toBe('en')
+  })
+
   test('takes an endpoint button to the question, with the keyboard\'s focus', async ({ page }) => {
     await page.goto('/api')
     await page.getByRole('button', { name: 'kostra', exact: true }).click()

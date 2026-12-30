@@ -446,6 +446,7 @@ const UI_SAME: Record<string, Same> = {
   'api.examples.date': { en: ['fr'], de: ['cs', 'nl'], why: COGNATE },
   'api.examples.station': { en: ['da', 'de-hh', 'de', 'fr', 'nl'], why: COGNATE },
   'api.examples.distance': { en: ['fr'], why: COGNATE },
+  'api.examples.operator': { en: ['pl'], why: COGNATE },
   'glossary.parametersTitle': { en: ['nl'], why: COGNATE },
   'providers.licence': { en: ['cs', 'fr'], why: COGNATE },
   'providers.parametersCount': { en: ['nl'], why: COGNATE },

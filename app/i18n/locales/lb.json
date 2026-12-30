@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Wéi war d'Wieder gëschter?",
         "text": "D'Deeswäerter vun Temperatur an Nidderschlag vun enger Statioun.",
-        "empty": "D'Statioun huet fir dësen Dag nach kee Wäert."
+        "empty": "D'Statioun huet fir dësen Dag kee Wäert."
       },
       "record": {
         "title": "Wéi waarm war et schonn eemol?",
@@ -703,10 +703,12 @@
         "empty": "Keng Statioun an der Géigend huet fir dësen Dag e Wäert."
       },
       "history": {
-        "title": "Wéi huet dës Statioun geheescht?",
-        "text": "D'Nimm, déi eng Statioun hat, aus dem Historique vun hire Metadaten.",
+        "title": "Wien huet dës Statioun bedriwwen?",
+        "text": "D'Bedreiwer vun enger Statioun iwwer d'Zäit, aus dem Historique vun hire Metadaten.",
         "empty": "Keen Historique erfaasst."
-      }
+      },
+      "operator": "Bedreiwer",
+      "unsearched": "Verschidden Netzwierker brauchen e Schlëssel, deen dëse Server net huet; si goufen net duerchsicht."
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst schwätzt och d'Model Context Protocol, sou datt KI-Assistente Wiederdaten als Tools ofruffe kënnen: eng Statioun fannen an duerno hir Miessunge liesen. Et ginn déi selwecht Endpunkte wéi hei uewen, iwwer de Streamable-HTTP-Transport.",

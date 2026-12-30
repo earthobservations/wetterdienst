@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Woans weer dat Wedder güstern?",
         "text": "De Dagesweerten vun Temperatur un Nedderslag vun een Station.",
-        "empty": "De Station hett för dissen Dag noch keen Weert."
+        "empty": "De Station hett för dissen Dag keen Weert."
       },
       "record": {
         "title": "Woans hitt weer dat al mal?",
@@ -703,10 +703,12 @@
         "empty": "Keen Station in de Neegde hett för dissen Dag en Weert."
       },
       "history": {
-        "title": "Woans heet disse Station fröher?",
-        "text": "De Naams vun en Station ut ehrn Metadatenverloop.",
+        "title": "Wokeen hett disse Station bedreven?",
+        "text": "De Bedrievers vun en Station över de Tiet, ut ehrn Metadatenverloop.",
         "empty": "Keen Verloop fasthollen."
-      }
+      },
+      "operator": "Bedriever",
+      "unsearched": "Mennige Nettwarken bruukt en Slötel, den disse Server nich hett; de sünd nich dörsöcht worrn."
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst snackt ok Model Context Protocol: KI-Assistenten köönt Wedderdaten as Warktüüg afragen – eerst een Station finnen, denn ehr Meetweerten lesen. Dat gifft de sülven Endpunkte as baven, över den Streamable-HTTP-Transport.",

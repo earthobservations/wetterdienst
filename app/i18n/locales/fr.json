@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Quel temps faisait-il hier ?",
         "text": "Les températures et précipitations quotidiennes d'une station.",
-        "empty": "La station n'a pas encore de valeur pour ce jour."
+        "empty": "La station n'a pas de valeur pour ce jour."
       },
       "record": {
         "title": "Jusqu'où la température est-elle montée ?",
@@ -703,10 +703,12 @@
         "empty": "Aucune station proche n'a de valeur pour ce jour."
       },
       "history": {
-        "title": "Comment cette station s'est-elle appelée ?",
-        "text": "Les noms qu'une station a portés, d'après l'historique de ses métadonnées.",
+        "title": "Qui a exploité cette station ?",
+        "text": "Les exploitants successifs d'une station, d'après l'historique de ses métadonnées.",
         "empty": "Aucun historique enregistré."
-      }
+      },
+      "operator": "Exploitant",
+      "unsearched": "Certains réseaux demandent une clé que ce serveur n'a pas : ils n'ont pas été interrogés."
     },
     "mcpTitle": "Point d'accès MCP",
     "mcpText": "Wetterdienst parle aussi le Model Context Protocol : les assistants IA peuvent interroger les données météo comme des outils — trouver une station, puis lire ses mesures. Les mêmes points d'accès que ci-dessus sont exposés, via le transport Streamable HTTP.",

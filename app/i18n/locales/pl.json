@@ -655,7 +655,7 @@
       "yesterday": {
         "title": "Jaka była wczoraj pogoda?",
         "text": "Dobowe temperatury i opad na jednej stacji.",
-        "empty": "Stacja nie ma jeszcze wartości dla tego dnia."
+        "empty": "Stacja nie ma wartości dla tego dnia."
       },
       "record": {
         "title": "Jak gorąco bywało?",
@@ -703,10 +703,12 @@
         "empty": "Żadna pobliska stacja nie ma wartości dla tego dnia."
       },
       "history": {
-        "title": "Jak nazywała się ta stacja?",
-        "text": "Nazwy stacji z historii jej metadanych.",
+        "title": "Kto prowadził tę stację?",
+        "text": "Operatorzy stacji w kolejnych latach, z historii jej metadanych.",
         "empty": "Brak zapisanej historii."
-      }
+      },
+      "operator": "Operator",
+      "unsearched": "Niektóre sieci wymagają klucza, którego ten serwer nie ma, więc nie zostały przeszukane."
     },
     "mcpTitle": "Punkt końcowy MCP",
     "mcpText": "Wetterdienst obsługuje także Model Context Protocol, dzięki czemu asystenci AI mogą pobierać dane pogodowe jako narzędzia: znaleźć stację, a potem odczytać jej pomiary. Udostępnione są te same punkty końcowe co powyżej, przez transport streamable HTTP.",

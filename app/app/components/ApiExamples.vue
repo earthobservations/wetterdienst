@@ -15,8 +15,9 @@ const { parameterLabel } = useParameterLabel()
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
 const recent = `${new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10)}/${yesterday}`
 const previousYear = new Date().getUTCFullYear() - 1
-const language = () => WARNING_LANGUAGES.includes(locale.value) ? locale.value : 'en'
-const values = reactive<ExampleValues>({ station: '01975', point: '53.55,9.99', day: yesterday, recent, firstYear: previousYear - 9, lastYear: previousYear, wmo: '10381', language: language() })
+// Low German and Luxembourgish readers are given German, as the app's other pages do
+const language = () => ['de-hh', 'lb'].includes(locale.value) ? 'de' : WARNING_LANGUAGES.includes(locale.value) ? locale.value : 'en'
+const values = reactive<ExampleValues>({ station: '01975', point: '50.11,8.68', day: yesterday, recent, firstYear: previousYear - 9, lastYear: previousYear, wmo: '10381', language: language() })
 watch(locale, () => values.language = language())
 
 const example = computed<ApiExample>(() => API_EXAMPLES.find(entry => entry.id === selected.value) ?? API_EXAMPLES[0]!)
@@ -97,8 +98,12 @@ const terms = computed(() => (result.value?.body.metadata as { provider?: Provid
 /** An answer of several providers names none in its `metadata`: each of them is credited */
 const providers = computed(() => terms.value ? [] : [...new Set(((result.value?.body.stations ?? []) as { provider?: string }[]).flatMap(row => row.provider ? [row.provider] : []))])
 const derived = computed(() => ['interpolate', 'summarize', 'statistics'].includes(request.value.operation))
-/** What the answer says it is missing */
-const warnings = computed(() => (result.value?.body.metadata as { warnings?: ResponseWarning[] } | undefined)?.warnings ?? [])
+const said = computed(() => (result.value?.body.metadata as { warnings?: ResponseWarning[] } | undefined)?.warnings ?? [])
+// what the answer says it is missing, less what the page says itself (no warning at the place, a year that is not complete) or in its own
+// words (the server's text about a network without a key is about the settings of the host)
+const SAID_BY_THE_PAGE = new Set(['no-alerts-for-place', 'incomplete-groups', 'no-values-in-groups', 'network-not-configured'])
+const warnings = computed(() => said.value.filter(warning => !SAID_BY_THE_PAGE.has(warning.code)))
+const unsearched = computed(() => said.value.some(warning => warning.code === 'network-not-configured'))
 
 const copied = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -213,7 +218,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         <UAlert v-if="failed" role="alert" color="error" variant="subtle" icon="i-ph-warning-circle" :title="t('api.examples.failed')" :description="failed" data-testid="api-example-failed" />
 
         <div v-if="answer && result" data-testid="api-example-answer" class="space-y-3">
-          <ResponseWarnings v-if="warnings.length" :warnings="warnings" :request="{ query: request.query, stations: [] }" />
+          <p v-if="unsearched" class="text-sm text-muted">
+            {{ t('api.examples.unsearched') }}
+          </p>
+          <ResponseWarnings v-if="warnings.length" page="query" :warnings="warnings" :request="{ query: request.query, stations: [] }" />
           <UTabs v-model="view" :items="[{ label: t('api.examples.answer'), value: 'answer', slot: 'answer' }, { label: t('api.examples.raw'), value: 'raw', slot: 'raw' }]" variant="link">
             <template #answer>
               <UAlert v-if="!answer.rows.length" color="neutral" variant="subtle" icon="i-ph-check-circle" :title="t(`api.examples.${example.id}.empty`)" />
