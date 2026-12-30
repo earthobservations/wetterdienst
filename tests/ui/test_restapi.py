@@ -157,7 +157,7 @@ def test_index(client: TestClient) -> None:
 
 
 def test_index_links_are_under_the_path_the_server_is_served_at() -> None:
-    """Behind a proxy that serves the server under a path, the links of `/` are under it."""
+    """With the path the server is served under (`root_path`), the links of `/` are under it."""
     body = TestClient(restapi.app, root_path="/weather").get("/").json()
     assert (body["reference"], body["openapi"]) == ("/weather/docs", "/weather/openapi.json")
 

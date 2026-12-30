@@ -210,7 +210,7 @@ def test_a_response_that_has_the_header_is_not_sent_it_twice() -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["/docs", "/redoc", "/openapi.json", "/health", "/robots.txt", "/api/version", "/api/providers", "/nowhere"],
+    ["/", "/docs", "/redoc", "/openapi.json", "/health", "/robots.txt", "/api/version", "/api/providers", "/nowhere"],
 )
 def test_no_policy_where_it_would_break_the_page_or_say_nothing(client: TestClient, path: str) -> None:
     """Swagger UI and ReDoc load their scripts and styles from a CDN, and a JSON or text answer has nothing to guard."""

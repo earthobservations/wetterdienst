@@ -1065,7 +1065,7 @@ class IndexAnswer(BaseModel):
 @app.get("/", response_model=IndexAnswer, tags=[TAG_SERVER])
 def index(request: Request) -> IndexAnswer:
     """Say what this server is and where to go on: the reference, the OpenAPI document, MCP, the documentation."""
-    # behind a proxy that serves the server under a path, the links are under it too
+    # where the server is told the path it is served under (ASGI's `root_path`), the links are under it
     root = request.scope.get("root_path", "").rstrip("/")
     return IndexAnswer(
         name=info.name,

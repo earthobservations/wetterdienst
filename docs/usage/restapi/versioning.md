@@ -65,8 +65,8 @@ There are no terms of service: the data is published under each provider's terms
   cells`, `Heavy rainfall` (`kostra`), `Precipitation radar` (`radar/*`) and `Server` (`version`, `settings`,
   `health`, `ready`,
   the index and `robots.txt`).
-- Every answer has a schema: `Health`, `Ready`, `VersionAnswer` and the response models of the data routes; the index
-  (`text/html`) and `robots.txt` (`text/plain`) have a media type of their own.
+- Every answer has a schema: `Health`, `Ready`, `VersionAnswer`, `IndexAnswer` (of `/`) and the response models of the
+  data routes; `robots.txt` (`text/plain`) has a media type of its own.
 - Every route under `/api/v1` can answer a 400 for a `Host` it does not answer to, a 500, a 503 when busy and a 504; a
   route with a query also the 422.
 - The routes that read from a provider (`stations`, `issues`, `history`, `values`, `statistics`, `interpolate`,
