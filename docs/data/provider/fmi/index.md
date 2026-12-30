@@ -80,8 +80,9 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 - **Limits:** FMI limits the requests of a user ([terms](#license)). A process of wetterdienst sends at most 600 in 5
   minutes and waits for the next, which can take up to 5 minutes; an answer of the REST API or MCP server that waits
   past its timeout is a 504 or, where it is streamed, breaks off ([as for LHMT](../lhmt/index.md#requests-a-minute)). A
-  request is at most 7 days of hourly or finer data of one station, so 600 are over 11 years. A file is kept for 5 minutes only, so over
-  REST or MCP repeating a request for more than 600 files does not get through: ask for a shorter window.
+  request is at most 7 days of hourly or finer data of one station, so 600 are over 11 years. A file is kept for 5
+  minutes only, so over REST or MCP repeating a request for more than 600 files may never get through: ask for a
+  shorter window.
 
 ## Networks
 

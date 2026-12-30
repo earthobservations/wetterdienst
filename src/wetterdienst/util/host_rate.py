@@ -53,7 +53,7 @@ _GETS_FURTHER = "What was read is cached, so the same request usually gets furth
 LIMITS: dict[str, RateLimit] = {
     "api.meteo.lt": RateLimit(180, 61.0, "LHMT (api.meteo.lt)", "180 requests a minute", f"{_GETS_FURTHER}."),
     # the FMI Download Service. Its files are kept 5 minutes, less than the window, so a repeat of a request for more
-    # than one window's worth fetches the first of them again
+    # than one window's worth may find the first of them expired and fetch them again: no promise is made for it
     "opendata.fmi.fi": RateLimit(600, 301.0, "FMI (opendata.fmi.fi)", "600 requests in 5 minutes"),
     # their 240 an hour is not held: it would be a wait of up to an hour
     "dataset.api.hub.geosphere.at": RateLimit(
