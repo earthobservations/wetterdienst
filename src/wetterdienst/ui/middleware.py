@@ -97,6 +97,7 @@ from wetterdienst.ui.streaming import (
     within,
 )
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
+from wetterdienst.util.host_rate import LIMITS
 from wetterdienst.util.hosts import host_of_header, host_of_origin, is_allowed
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.progress import silenced_for_server
@@ -164,13 +165,24 @@ def is_point_route(path: str) -> bool:
     return path.rstrip("/").rsplit("/", 1)[-1] in _POINT_ROUTES
 
 
-def timeout_detail(seconds: float, *, tool: bool = False, point: bool = False) -> str:
+def timeout_detail(seconds: float, *, tool: bool = False, point: bool = False, waits_for: str | None = None) -> str:
     """Word the 504 of a request that took longer than the timeout.
 
     An MCP tool's answer is one body whatever its format, so it is not told to stream (GH-3464). `interpolate` and
     `summarize` (`point`) name no stations and have no ndjson, and their csv is not streamed: they are told a shorter
     window or fewer parameters, over REST and through a tool (GH-3590).
+
+    One that ran out of time while it waited for the rate a host states (`waits_for`, `util.host_rate`) is told that
+    instead: a narrower selection of parameters is no way to fewer requests where a file holds them all (GH-5383).
     """
+    if waits_for in LIMITS:
+        limit = LIMITS[waits_for]
+        return (
+            f"The server did not answer within its request timeout of {seconds:g} seconds: it was waiting for "
+            f"{limit.provider}, which takes at most {limit.stated}, and this server keeps to that. What was read is "
+            "cached, so the same request usually gets further when it is made again. To get there at once, ask for a "
+            "shorter `timestamp` window."
+        )
     if point:
         advice = "a shorter `timestamp` window or fewer `parameters`"
     elif tool:
@@ -499,10 +511,13 @@ class RequestContextMiddleware:
                 # nothing: the work was told to stop when it left, and is waited for below)
                 exchange.dropped = True
                 exchange.stop_watching()
+                waits_for = exchange.cancellation.waits_for
                 exchange.cancellation.set("timeout")
                 self._abandoned.add(task)
                 log.warning(f"Request {exchange.request_id} to {scope['path']} timed out after {seconds:g} seconds.")
-                detail = timeout_detail(seconds, tool=is_tool_request(scope), point=is_point_route(scope["path"]))
+                detail = timeout_detail(
+                    seconds, tool=is_tool_request(scope), point=is_point_route(scope["path"]), waits_for=waits_for
+                )
                 response = problem_response(scope, 504, detail, ProblemKind.REQUEST_TIMEOUT)
                 await response(scope, exchange.client_receive, exchange.client_send)
                 return

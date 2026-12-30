@@ -7,6 +7,7 @@ The clock is the test's (`host_rate._now` and `_sleep`), so nothing here waits; 
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -17,11 +18,14 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import pytest
+from starlette.testclient import TestClient
 
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.provider.geosphere.observation import api as geosphere_api
 from wetterdienst.provider.lhmt.observation import api as lhmt_api
+from wetterdienst.ui.middleware import timeout_detail
+from wetterdienst.ui.restapi import app
 from wetterdienst.util import host_rate
 from wetterdienst.util.cancellation import Cancellation, WorkAbandoned, cancellable
 from wetterdienst.util.network import download_file
@@ -189,7 +193,8 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Generator[ThreadingHTTPServer]:
     instance.asked = []  # ty: ignore[unresolved-attribute]
     thread = threading.Thread(target=instance.serve_forever, daemon=True)
     thread.start()
-    monkeypatch.setitem(host_rate.LIMITS, "127.0.0.1", (2, 60.0))
+    limit = host_rate.RateLimit(2, 60.0, "the test server", "2 requests a minute")
+    monkeypatch.setitem(host_rate.LIMITS, "127.0.0.1", limit)
     yield instance
     instance.shutdown()
     instance.server_close()
@@ -249,3 +254,100 @@ def test_a_429_is_the_error_it_was(server: ThreadingHTTPServer, clock: Clock, tm
     assert file.is_rate_limited
     assert server.asked == ["/limited"]  # ty: ignore[unresolved-attribute]
     assert clock.now == 1000.0
+
+
+@pytest.mark.parametrize("path", ["/api/v1/values", "/api/v1/stations"])
+def test_a_request_that_runs_out_of_time_while_it_waits_says_for_whom(
+    path: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The 504 names the provider and its limit, and nothing is asked of it (GH-5383)."""
+    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.5")
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("WD_CACHE_DISABLE", "true")
+    # the window is full: the first request, the station list's, has to wait
+    host_rate._sent["api.meteo.lt"] = deque([host_rate._now()] * 180)  # noqa: SLF001
+    params = {"provider": "lhmt", "network": "observation", "parameters": "hourly/data", "all": "true"}
+    if path.endswith("values"):
+        params["timestamp"] = "2024-07-01"
+    with TestClient(app) as client:
+        response = client.get(path, params=params)
+    assert response.status_code == 504
+    assert response.json()["detail"] == (
+        "The server did not answer within its request timeout of 0.5 seconds: it was waiting for LHMT (api.meteo.lt), "
+        "which takes at most 180 requests a minute, and this server keeps to that. What was read is cached, so the "
+        "same request usually gets further when it is made again. To get there at once, ask for a shorter "
+        "`timestamp` window."
+    )
+
+
+@pytest.mark.usefixtures("clock")
+def test_a_wait_that_is_over_is_not_noted() -> None:
+    """A request that runs out of time afterwards is told the general thing."""
+    cancellation = Cancellation()
+    with cancellable(cancellation):
+        for _ in range(180):
+            host_rate.wait("https://api.meteo.lt/v1/x")
+        assert cancellation.waits_for is None
+        host_rate.wait("https://api.meteo.lt/v1/x")
+        assert cancellation.waits_for is None
+
+
+def test_the_timeout_of_a_request_that_waited_for_no_host() -> None:
+    """It is told what it was."""
+    assert "did not answer within its request timeout of 60 seconds. Narrow the request" in timeout_detail(60)
+    assert "Narrow the request" in timeout_detail(60, waits_for="opendata.dwd.de")
+
+
+class _Lhmt(BaseHTTPRequestHandler):
+    """Two stations, one hour of a day each."""
+
+    def log_message(self, *args: object) -> None:
+        """Say nothing."""
+
+    def do_GET(self) -> None:
+        """Serve the station list, or a day."""
+        if self.path == "/stations":
+            answer: object = [
+                {"code": code, "name": code, "coordinates": {"latitude": 55.0, "longitude": 24.0}} for code in "ab"
+            ]
+        else:
+            answer = {"observations": [{"observationTimeUtc": "2024-07-01 00:00:00", "airTemperature": 1.0}]}
+        body = json.dumps(answer).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def test_a_stream_that_runs_out_of_time_while_it_waits_says_for_whom(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The NDJSON `error` line says what a 504 would."""
+    instance = ThreadingHTTPServer(("127.0.0.1", 0), _Lhmt)
+    threading.Thread(target=instance.serve_forever, daemon=True).start()
+    monkeypatch.setattr(lhmt_api, "_BASE_URL", f"http://127.0.0.1:{instance.server_port}")
+    monkeypatch.setattr(lhmt_api, "_STATIONS_URL", f"http://127.0.0.1:{instance.server_port}/stations")
+    # the list and the first station's day, and then no more
+    limit = host_rate.RateLimit(2, 60.0, "the test server", "2 requests a minute")
+    monkeypatch.setitem(host_rate.LIMITS, "127.0.0.1", limit)
+    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "1")
+    monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path))
+    params = {
+        "provider": "lhmt",
+        "network": "observation",
+        "parameters": "hourly/data/temperature_air_2m",
+        "stations": "a,b",
+        "timestamp": "2024-07-01",
+        "format": "ndjson",
+    }
+    try:
+        with TestClient(app) as client:
+            lines = client.get("/api/v1/values", params=params).text.splitlines()
+    finally:
+        instance.shutdown()
+        instance.server_close()
+    assert '"station_id":"a"' in lines[-2]
+    assert (
+        "it was waiting for the test server, which takes at most 2 requests a minute"
+        in json.loads(lines[-1])["error"]["detail"]
+    )

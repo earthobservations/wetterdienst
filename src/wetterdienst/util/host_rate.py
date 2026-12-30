@@ -24,21 +24,33 @@ import os
 import threading
 import time
 from collections import deque
+from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from wetterdienst.util.cancellation import check as check_cancelled
+from wetterdienst.util.cancellation import current as current_cancellation
 
 log = logging.getLogger(__name__)
 
-#: by host: the requests it takes, and the seconds they are counted over. The seconds are a little over what the
-#: provider states, for a request that is slower on its way than the one a window later
-LIMITS: dict[str, tuple[int, float]] = {
-    # 180 requests a minute from one address
-    "api.meteo.lt": (180, 61.0),
-    # the FMI Download Service: 600 requests in 5 minutes
-    "opendata.fmi.fi": (600, 301.0),
-    # GeoSphere Austria: 5 requests a second (their 240 an hour is not held: it would be a wait of up to an hour)
-    "dataset.api.hub.geosphere.at": (5, 1.1),
+
+class RateLimit(NamedTuple):
+    """What a host states it takes."""
+
+    #: the requests it takes, and the seconds they are counted over. The seconds are a little over what the provider
+    #: states, for a request that is slower on its way than the one a window later
+    requests: int
+    seconds: float
+    #: who states it, and the limit in its words, for the answer of a request that ran out of time waiting for it
+    provider: str
+    stated: str
+
+
+LIMITS: dict[str, RateLimit] = {
+    "api.meteo.lt": RateLimit(180, 61.0, "LHMT (api.meteo.lt)", "180 requests a minute"),
+    # the FMI Download Service
+    "opendata.fmi.fi": RateLimit(600, 301.0, "FMI (opendata.fmi.fi)", "600 requests in 5 minutes"),
+    # their 240 an hour is not held: it would be a wait of up to an hour
+    "dataset.api.hub.geosphere.at": RateLimit(5, 1.1, "GeoSphere Austria", "5 requests a second"),
 }
 
 #: how long a waiting thread sleeps before it looks again whether its request has been given up
@@ -67,7 +79,8 @@ def wait(url: str) -> None:
     host = urlsplit(url).hostname
     if not host or host not in LIMITS:
         return
-    count, seconds = LIMITS[host]
+    count, seconds = LIMITS[host][:2]
+    cancellation = current_cancellation()
     while True:
         check_cancelled()
         with _lock:
@@ -77,11 +90,16 @@ def wait(url: str) -> None:
                 sent.popleft()
             if len(sent) < count:
                 sent.append(now)
+                if cancellation is not None:
+                    cancellation.waits_for = None
                 return
             delay = sent[0] + seconds - now
             say = delay >= _SAY_SECONDS and now >= _said.get(host, 0.0)
             if say:
                 _said[host] = now + delay
+        if cancellation is not None:
+            # read by the server where the time of the request runs out meanwhile (GH-5383)
+            cancellation.waits_for = host
         if say:
             log.warning(
                 f"{host} takes {count} requests in {int(seconds)} seconds: waiting about {round(delay)} s before the "

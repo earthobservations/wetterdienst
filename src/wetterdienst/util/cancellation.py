@@ -71,7 +71,7 @@ class Cancellation:
     that asks about it ends by itself, with what it has.
     """
 
-    __slots__ = ("_answer_by", "_limit", "_reason", "started")
+    __slots__ = ("_answer_by", "_limit", "_reason", "started", "waits_for")
 
     def __init__(self) -> None:
         """Make one that has not been set."""
@@ -79,6 +79,8 @@ class Cancellation:
         #: part of its time is counted from (`ui.row_budget`)
         self.started: float = time.monotonic()
         self._reason: str | None = None
+        #: the host whose stated rate the work is waiting for right now (`util.host_rate`), None while it is not
+        self.waits_for: str | None = None
         self._answer_by: float | None = None
         self._limit: float | None = None
 

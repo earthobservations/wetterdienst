@@ -269,6 +269,7 @@ from wetterdienst.ui.streaming import (
     ndjson_stream,
     stream_response,
 )
+from wetterdienst.util.cancellation import current as current_cancellation
 from wetterdienst.util.cancellation import partial_answers
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
@@ -2594,12 +2595,14 @@ def _stream_response(
     """Answer with the chunks of a stream, ending it with the error of a timeout where the format can say it."""
     request_id = current_request_id() or ""
     seconds = request_timeout()
+    cancellation = current_cancellation()
 
     def on_timeout() -> bytes | None:
         log.warning(f"Request {request_id} timed out after {seconds:g} seconds while it was streamed.")
         if not ndjson:
             return None
-        problem = problem_body(504, timeout_detail(seconds or 0), ProblemKind.REQUEST_TIMEOUT, request_id)
+        detail = timeout_detail(seconds or 0, waits_for=None if cancellation is None else cancellation.waits_for)
+        problem = problem_body(504, detail, ProblemKind.REQUEST_TIMEOUT, request_id)
         return ndjson_line({"error": problem})
 
     return stream_response(
