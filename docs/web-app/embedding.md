@@ -56,9 +56,9 @@ Paste the frame, or the image, with the snippet of its section below.
 ### The forecast in a frame
 
 `/widget` is the one page of the app that another site may put in a frame; every other page answers
-`frame-ancestors 'self'`. It shows the MOSMIX forecast of one station and nothing else: it reads the data, and the
-only things in it that can be clicked are its two links (the full forecast and the project), which open in a new tab,
-and the buttons that draw the chart again or reload the frame if it could not be drawn. Pick the station on the
+`frame-ancestors 'self'`. It shows the MOSMIX forecast of one station and nothing else: it reads the data. Its links
+(the full forecast, the project, and the credits of the data and of the weather symbols) open in a new tab, and its
+buttons show the chart as a table, repeat a request that failed, draw the chart again or reload the frame. Pick the station on the
 Forecast page: its address ends in `?station=<station-id>`. Then put this on your page, with the address of your
 instance in place of the hosted one if you run your own (`/widget` is open to every site on any instance, there is no
 setting for it):
