@@ -131,7 +131,6 @@ def test_the_window_slides(clock: Clock) -> None:
     assert clock.now == pytest.approx(1091)
 
 
-@pytest.mark.usefixtures("clock")
 def test_a_host_that_is_not_asked_now_is_not_waited_for(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
     """Its request fails at once (`util.host_breaker`), and is none that reaches the host."""
     for _ in range(180):
