@@ -10,7 +10,8 @@ Each parameter has one name that means the same for every provider. To look one 
 
 - [the glossary](#glossary): what a name means and its unit type;
 - [reading the provider tables](#reading-the-provider-tables): what their columns say;
-- [the statistic in a name](#the-statistic-in-a-name): mean, minimum, maximum, sum, and the names that were renamed.
+- [the statistic in a name](#the-statistic-in-a-name): mean, minimum, maximum, sum;
+- [renamed parameters](#renamed-parameters): the new name for an old one.
 
 <details>
 <summary>Where the names come from</summary>
@@ -119,7 +120,7 @@ mean the source does not state. `tests/metadata/test_mean_names.py` holds the ru
 field name.
 
 The rule was applied to temperature first (GH-2651, GH-2657) and to the other quantities with GH-3151; the renames of
-that change are listed below.
+that change are listed under [Renamed parameters](#renamed-parameters).
 
 A source states a mean in its own words or in its own field name (`*_mittel`, `średni*`, `*media`, `avg`).
 
@@ -166,27 +167,107 @@ to either after that. The definitions above are the ones of the code, rendered a
 
 </details>
 
+## Renamed parameters
+
+Names were changed before 1.0 to say what the source's number is, mostly its statistic. A name is renamed only in the
+datasets where that applies; a request for the old name there is refused with the new one named
+(NWS's `visibility` is also the field name of its API, so it still selects the row).
+
+<details>
+<summary>Wind</summary>
+
+| old name | new name | since |
+| --- | --- | --- |
+| `wind_direction` | `wind_direction_mean` | 0.160.0, 0.165.0 |
+| `wind_direction` | `wind_direction_mean_last_10min` | 0.160.0 |
+| `wind_direction_last_10min` | `wind_direction_mean_last_10min` | 0.160.0 |
+| `wind_direction_last_2min` | `wind_direction_mean_last_2min` | 0.160.0 |
+| `wind_force_beaufort` | `wind_force_beaufort_mean` | 0.160.0 |
+| `wind_gust_max` | `wind_speed_max` | 0.166.0, CHMI daily; taken back in 0.207.0 |
+| `wind_speed` | `wind_speed_mean` | 0.160.0, 0.165.0 |
+| `wind_speed` | `wind_speed_mean_last_10min` | 0.160.0 |
+| `wind_speed_last_10min` | `wind_speed_mean_last_10min` | 0.160.0 |
+| `wind_speed_last_2min` | `wind_speed_mean_last_2min` | 0.160.0 |
+| `wind_speed_max` | `wind_gust_max` | 0.207.0, CHMI daily |
+
+</details>
+
+<details>
+<summary>Humidity, pressure, cloud cover and visibility</summary>
+
+| old name | new name | since |
+| --- | --- | --- |
+| `cloud_cover_total` | `cloud_cover_total_mean` | 0.160.0 |
+| `cloud_cover_total_midnight_to_midnight` | `cloud_cover_total_mean_midnight_to_midnight` | 0.160.0 |
+| `cloud_cover_total_midnight_to_midnight_manual` | `cloud_cover_total_mean_midnight_to_midnight_manual` | 0.160.0 |
+| `cloud_cover_total_sunrise_to_sunset` | `cloud_cover_total_mean_sunrise_to_sunset` | 0.160.0 |
+| `cloud_cover_total_sunrise_to_sunset_manual` | `cloud_cover_total_mean_sunrise_to_sunset_manual` | 0.160.0 |
+| `humidity_relative` | `humidity_relative_mean` | 0.160.0, 0.164.0 |
+| `humidity_relative_mean` | `humidity_relative` | 0.164.0 |
+| `pressure_air_sea_level` | `pressure_air_sea_level_mean` | 0.160.0, 0.164.0 |
+| `pressure_air_site` | `pressure_air_site_mean` | 0.160.0, 0.165.0 |
+| `pressure_vapor` | `pressure_vapor_mean` | 0.160.0 |
+| `visibility` | `visibility_mean` | 0.160.0 |
+| `visibility` | `visibility_mean_last_10min` | 0.186.0 |
+
+</details>
+
+<details>
+<summary>Radiation</summary>
+
+| old name | new name | since |
+| --- | --- | --- |
+| `radiation_global_intensity` | `radiation_global_intensity_mean` | 0.160.0, 0.165.0, 0.186.0 |
+| `radiation_global_last_3h` | `radiation_short_wave_net_last_3h` | 0.163.0 |
+| `radiation_sky_long_wave_intensity` | `radiation_sky_long_wave_intensity_mean` | 0.160.0 |
+| `radiation_sky_long_wave_last_3h` | `radiation_long_wave_net_last_3h` | 0.163.0 |
+| `radiation_sky_short_wave_diffuse_intensity` | `radiation_sky_short_wave_diffuse_intensity_mean` | 0.160.0, 0.165.0, 0.186.0 |
+| `radiation_sky_short_wave_direct` | `radiation_sky_short_wave_direct_perpendicular` | 0.173.0 |
+| `radiation_sky_short_wave_direct_intensity` | `radiation_sky_short_wave_direct_perpendicular_intensity_mean` | 0.169.0 (`_mean` since 0.186.0) |
+| `radiation_sky_short_wave_direct_perpendicular_intensity` | `radiation_sky_short_wave_direct_perpendicular_intensity_mean` | 0.186.0 |
+
+</details>
+
+<details>
+<summary>Temperature, soil moisture, evaporation, precipitation, snow and road condition</summary>
+
+| old name | new name | since |
+| --- | --- | --- |
+| `evaporation_amount_winter_wheat_<soil>` | `evaporation_amount_winter_cereals_<soil>` | 0.166.0 |
+| `precipitation_amount_max` | `precipitation_amount_max_30min` | 0.163.0 |
+| `precipitation_intensity` | `precipitation_intensity_mean` | 0.160.0 |
+| `road_surface_condition` | `road_surface_condition_forecast` | 0.166.0 |
+| `snow_depth` | `snow_depth_mean` | 0.160.0, 0.165.0 |
+| `snow_depth` | `snow_depth_sum` | 0.163.0 |
+| `soil_moisture_corn_loamy_silt_00cm_60cm` | `soil_moisture_mean_corn_loamy_silt_00cm_60cm` | 0.160.0 |
+| `soil_moisture_corn_sand_00cm_60cm` | `soil_moisture_mean_corn_sand_00cm_60cm` | 0.160.0 |
+| `soil_moisture_grass_loamy_silt_00cm_10cm` | `soil_moisture_mean_grass_loamy_silt_00cm_10cm` | 0.160.0 |
+| `soil_moisture_grass_loamy_silt_00cm_60cm` | `soil_moisture_mean_grass_loamy_silt_00cm_60cm` | 0.160.0 |
+| `soil_moisture_grass_loamy_silt_10cm_20cm` | `soil_moisture_mean_grass_loamy_silt_10cm_20cm` | 0.160.0 |
+| `soil_moisture_grass_loamy_silt_20cm_30cm` | `soil_moisture_mean_grass_loamy_silt_20cm_30cm` | 0.160.0 |
+| `soil_moisture_grass_loamy_silt_30cm_40cm` | `soil_moisture_mean_grass_loamy_silt_30cm_40cm` | 0.160.0 |
+| `soil_moisture_grass_loamy_silt_40cm_50cm` | `soil_moisture_mean_grass_loamy_silt_40cm_50cm` | 0.160.0 |
+| `soil_moisture_grass_loamy_silt_50cm_60cm` | `soil_moisture_mean_grass_loamy_silt_50cm_60cm` | 0.160.0 |
+| `soil_moisture_grass_sand_00cm_60cm` | `soil_moisture_mean_grass_sand_00cm_60cm` | 0.160.0 |
+| `soil_moisture_mean_winter_wheat_<soil>_00cm_60cm` | `soil_moisture_mean_winter_cereals_<soil>_00cm_60cm` | 0.166.0 |
+| `soil_moisture_winter_wheat_<soil>_00cm_60cm` | `soil_moisture_winter_cereals_<soil>_00cm_60cm` | 0.166.0 |
+| `soil_moisture_winter_wheat_loamy_silt_00cm_60cm` | `soil_moisture_mean_winter_cereals_loamy_silt_00cm_60cm` | 0.160.0 (`winter_cereals` since 0.166.0) |
+| `soil_moisture_winter_wheat_sand_00cm_60cm` | `soil_moisture_mean_winter_cereals_sand_00cm_60cm` | 0.160.0 (`winter_cereals` since 0.166.0) |
+| `temperature_air_2m` | `temperature_air` | 0.164.0, 0.166.0 |
+| `temperature_air_min_0_05m` | `temperature_air_min_0_05m_night` | 0.163.0 |
+| `temperature_dew_point_2m` | `temperature_dew_point` | 0.164.0, 0.166.0 |
+
+</details>
+
+<details>
+<summary>Why each was renamed, and in which datasets</summary>
+
 ### Renamed for the rule
 
 #### Wind
 
-The renamed wind names.
-
 <details>
-<summary>Old and new names</summary>
-
-| old name | new name | rows |
-| --- | --- | --- |
-| `wind_direction` | `wind_direction_mean` | 14 |
-| `wind_direction` | `wind_direction_mean_last_10min` | 1 |
-| `wind_direction_last_10min` | `wind_direction_mean_last_10min` | 8 |
-| `wind_direction_last_2min` | `wind_direction_mean_last_2min` | 2 |
-| `wind_speed` | `wind_speed_mean` | 32 |
-| `wind_speed` | `wind_speed_mean_last_10min` | 1 |
-| `wind_speed_last_10min` | `wind_speed_mean_last_10min` | 8 |
-| `wind_speed_last_2min` | `wind_speed_mean_last_2min` | 1 |
-
-The rows, by network, resolution and dataset (`field` is the source's own name):
+<summary>The rows by network, resolution and dataset (`field` is the source's own name)</summary>
 
 | network | resolution/dataset | field | old name | new name |
 | --- | --- | --- | --- | --- |
@@ -262,25 +343,8 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 
 #### Humidity, pressure, cloud cover and visibility
 
-The renamed names of humidity, pressure, cloud cover and visibility.
-
 <details>
-<summary>Old and new names</summary>
-
-| old name | new name | rows |
-| --- | --- | --- |
-| `cloud_cover_total` | `cloud_cover_total_mean` | 12 |
-| `cloud_cover_total_midnight_to_midnight` | `cloud_cover_total_mean_midnight_to_midnight` | 1 |
-| `cloud_cover_total_midnight_to_midnight_manual` | `cloud_cover_total_mean_midnight_to_midnight_manual` | 1 |
-| `cloud_cover_total_sunrise_to_sunset` | `cloud_cover_total_mean_sunrise_to_sunset` | 1 |
-| `cloud_cover_total_sunrise_to_sunset_manual` | `cloud_cover_total_mean_sunrise_to_sunset_manual` | 1 |
-| `humidity_relative` | `humidity_relative_mean` | 26 |
-| `pressure_air_sea_level` | `pressure_air_sea_level_mean` | 15 |
-| `pressure_air_site` | `pressure_air_site_mean` | 11 |
-| `pressure_vapor` | `pressure_vapor_mean` | 11 |
-| `visibility` | `visibility_mean` | 2 |
-
-The rows, by network, resolution and dataset (`field` is the source's own name):
+<summary>The rows by network, resolution and dataset (`field` is the source's own name)</summary>
 
 | network | resolution/dataset | field | old name | new name |
 | --- | --- | --- | --- | --- |
@@ -370,33 +434,8 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 
 #### Irradiance, soil moisture, snow depth, precipitation intensity and Beaufort
 
-The renamed names of irradiance, soil moisture, snow depth, precipitation intensity and Beaufort.
-
 <details>
-<summary>Old and new names</summary>
-
-| old name | new name | rows |
-| --- | --- | --- |
-| `precipitation_intensity` | `precipitation_intensity_mean` | 1 |
-| `radiation_global_intensity` | `radiation_global_intensity_mean` | 11 |
-| `radiation_sky_long_wave_intensity` | `radiation_sky_long_wave_intensity_mean` | 5 |
-| `radiation_sky_short_wave_diffuse_intensity` | `radiation_sky_short_wave_diffuse_intensity_mean` | 3 |
-| `snow_depth` | `snow_depth_mean` | 1 |
-| `soil_moisture_corn_loamy_silt_00cm_60cm` | `soil_moisture_mean_corn_loamy_silt_00cm_60cm` | 1 |
-| `soil_moisture_corn_sand_00cm_60cm` | `soil_moisture_mean_corn_sand_00cm_60cm` | 1 |
-| `soil_moisture_grass_loamy_silt_00cm_10cm` | `soil_moisture_mean_grass_loamy_silt_00cm_10cm` | 1 |
-| `soil_moisture_grass_loamy_silt_00cm_60cm` | `soil_moisture_mean_grass_loamy_silt_00cm_60cm` | 1 |
-| `soil_moisture_grass_loamy_silt_10cm_20cm` | `soil_moisture_mean_grass_loamy_silt_10cm_20cm` | 1 |
-| `soil_moisture_grass_loamy_silt_20cm_30cm` | `soil_moisture_mean_grass_loamy_silt_20cm_30cm` | 1 |
-| `soil_moisture_grass_loamy_silt_30cm_40cm` | `soil_moisture_mean_grass_loamy_silt_30cm_40cm` | 1 |
-| `soil_moisture_grass_loamy_silt_40cm_50cm` | `soil_moisture_mean_grass_loamy_silt_40cm_50cm` | 1 |
-| `soil_moisture_grass_loamy_silt_50cm_60cm` | `soil_moisture_mean_grass_loamy_silt_50cm_60cm` | 1 |
-| `soil_moisture_grass_sand_00cm_60cm` | `soil_moisture_mean_grass_sand_00cm_60cm` | 1 |
-| `soil_moisture_winter_wheat_loamy_silt_00cm_60cm` | `soil_moisture_mean_winter_cereals_loamy_silt_00cm_60cm` | 1 |
-| `soil_moisture_winter_wheat_sand_00cm_60cm` | `soil_moisture_mean_winter_cereals_sand_00cm_60cm` | 1 |
-| `wind_force_beaufort` | `wind_force_beaufort_mean` | 2 |
-
-The rows, by network, resolution and dataset (`field` is the source's own name):
+<summary>The rows by network, resolution and dataset (`field` is the source's own name)</summary>
 
 | network | resolution/dataset | field | old name | new name |
 | --- | --- | --- | --- | --- |
@@ -442,9 +481,6 @@ The rows, by network, resolution and dataset (`field` is the source's own name):
 
 Two sources state a mean without the word, and had kept the plain name (GH-3134, 0.186.0):
 
-<details>
-<summary>The names and how to read them</summary>
-
 - DWD POI's three irradiances of the preceding hour, `global_radiation_last_hour` ("Globalstrahlung (letzte Stunde)"),
   `diffuse_solar_radiation_last_hour` ("Diffuse Strahlung (letzte Stunde)") and `direct_solar_radiation_last_hour`
   ("Direkte Strahlung (letzte Stunde)"), in W/m2.
@@ -471,14 +507,9 @@ Two sources state a mean without the word, and had kept the plain name (GH-3134,
 Values and units are unchanged. A request for an old POI name is refused with the new one named. `visibility` is also
 the field name of the NWS API, so a request for it still selects the row, and the values come back under the new name.
 
-</details>
-
 ### Renamed for what the number is
 
 GH-2614 asked of each row whether its name says what the source's number is, and not only its statistic.
-
-<details>
-<summary>Which names, and why</summary>
 
 Four names did not, and then more (below). A name that is no longer declared by a dataset is refused with the new one
 named, as above, and a dataset that keeps the old name for another row (`snow_depth` of the daily DWD rows,
@@ -504,14 +535,9 @@ The unit of each stays as it was declared, `rads3` in J/cm² and `radl3` in kJ/m
 default unit targets both come back in MJ/m². The 10-minute and hourly `tsmin` of Geosphere stay
 `temperature_air_min_0_05m`: they are the minimum of their interval.
 
-</details>
-
 #### The road stations and IPMA
 
 Three more names say what the number is, and two of them take back a statistic (0.164.0, GH-2614).
-
-<details>
-<summary>Old and new names</summary>
 
 The road temperatures lose a height the source never gave, and a plain name stands for a source that states none.
 
@@ -527,19 +553,14 @@ No station group of the road messages states 2 m (read 2026-10-21), and `tempera
 screen height. The height is in the provider's description of the two fields, not in the name, and the 0.139.0 names
 `temperature_air_mean_2m` and `temperature_dew_point_mean_2m` of the road dataset are answered with the new ones.
 
-The road humidity was `humidity_relative_mean` from 0.160.0 (GH-3151, the 27th row of the table above, now 26): its
+The road humidity was `humidity_relative_mean` from 0.160.0 (GH-3151, one of the 27 rows of that rename from `humidity_relative`, now 26): its
 description said "mean humidity", the BUFR template states none. Every other dataset keeps the old names for its own
 rows.
-
-</details>
 
 #### Geosphere: nine means that kept the plain name
 
 The Geosphere descriptions of GH-3136 wrote the source's own words, and nine of them state a mean while their rows
 carried the plain name of a reading (0.165.0, GH-2614).
-
-<details>
-<summary>Old and new names</summary>
 
 The source is the German `description` of each parameter in `/v1/station/historical/<resource>/metadata` (read
 2026-10-21). The `_mean` names are the ones the other providers' means have. The rows of the same fields that state no
@@ -560,15 +581,10 @@ mean keep their name (the hourly `p`, `sh`, `ddx` and `ffx`, the 10-minute `p`, 
 Values and units are unchanged. A request for an old name in these datasets is refused with the new one named, and the
 old names stay valid in the datasets whose source states no mean.
 
-</details>
-
 #### DWD SWSMOS and DWD derived: names that did not say what the source's number is
 
 Nine names of two networks (DWD SWSMOS, DWD derived) were changed before 1.0 (0.166.0, GH-3263). Values and units are
 unchanged, and a request for an old name is refused with the new one named.
-
-<details>
-<summary>Old and new names, and why</summary>
 
 - DWD's SWSMOS sheet (`swis_swsmos_beschreibung.pdf`) says "Lufttemperatur" and "Taupunkttemperatur" and states no
   height, so `_2m` was an assumption (MOSMIX's `TTT` is 2 m; SWSMOS's `TL` is not said to be). The 0.139.0 names
@@ -604,17 +620,12 @@ days at Praha-Ruzyně and Brno-Tuřany (12 to 18 August 2025) and is 1.4 to 2.2 
 
 The name `wind_speed_max` is refused in the dataset with that hint.
 
-</details>
-
 #### DWD POI: the direct radiation is the irradiance perpendicular to the sun's rays
 
 POI's `direct_solar_radiation_last_hour` ("Direkte Strahlung (letzte Stunde)", W/m2) states no surface, and it is not
 the component on a horizontal surface: the file of 2026-10-23 shows it above the global radiation of the same hour at
 the French stations (07280 Dijon at 09 UTC on 2026-10-22: 603 against 297 W/m2; 07761 Ajaccio: 454 against 373), which a
 part of the global radiation cannot be.
-
-<details>
-<summary>Old and new names, and why</summary>
 
 Multiplied by the sine of the sun's elevation (20 and 26 degrees on average over the hour) the direct radiation at Dijon and Ajaccio is 209 and 198 W/m2 and
 stays below the global value in all six daytime reports of the two stations.
@@ -630,8 +641,6 @@ climatological normal everywhere else (`sunshine_duration_normal`), so the perpe
 Values and units are unchanged, and a request for the old name is refused with the new one named. To get the component
 on a horizontal surface, multiply the values by the cosine of the solar zenith angle.
 
-</details>
-
 #### Met Office: the direct radiation is the energy perpendicular to the sun's rays
 
 The MIDAS table `RO` (the radiation observations of the Met Office, read 2026-10-23 at
@@ -640,9 +649,6 @@ coming directly from the sun but not from the rest of the sky", "measured using 
 pyranometer but with a tube attached to the front of the sensing element", mounted on a tracker, and adds: "The direct
 irradiance figure (to complicate things) is however the value coming directly from the sun itself but measured at normal
 incidence." Its unit is "Kjoules/ sq metre over the observation period", here the hour.
-
-<details>
-<summary>Old and new names, and why</summary>
 
 The global and the diffuse radiation of the same table are those "on a horizontal surface". So the number is the energy
 of the hour on a plane perpendicular to the sun's rays, and no component on a horizontal surface. The name says so
