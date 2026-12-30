@@ -15,6 +15,9 @@ this one warning, `timeout-partial`:
   of the station list), as many as `Settings.restapi_max_stations` lets one request name, at most `MAX_NAMED`, and how
   many more are left after those. A request that did not select by `stations` is told to ask in place of its own
   selection, which `stations` cannot be combined with (`replaced_selection`);
+- as `next` (GH-4780) the same stations, where they are all that is missing: every one not read is named, the rows of
+  the two answers are not chosen across stations (`sort` and `first` over all, `max_rows`, a ranking), no `rank` or
+  `name` asks for a number of stations, and the network is no forecast, whose next run may land between the two;
 - for rows `sort` and `first` chose across stations, or a ranking of `statistics` across stations (`per=none`), that
   they are those of the stations read: a station not read may hold a better row. Per-station groups are the stations
   read's alone and are not told.
@@ -38,6 +41,8 @@ from wetterdienst.util.response_warnings import TIMEOUT_PARTIAL, warn_response
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from wetterdienst.util.response_warnings import NextRequest
 
 log = logging.getLogger(__name__)
 
@@ -191,6 +196,7 @@ def warn_timeout_partial(
     replaces: str | None = None,
     rank: int | None = None,
     collected: int = 0,
+    continues: bool = False,
 ) -> None:
     """Record the `timeout-partial` warning of the request being served: what was read, and what to ask for next."""
     message, named = partial_message(
@@ -203,4 +209,6 @@ def warn_timeout_partial(
         rank=rank,
         collected=collected,
     )
-    warn_response(log, TIMEOUT_PARTIAL, message, stations=named)
+    # `next` only where asking for `named` gives all that is missing: every station not read fits in one request
+    next_request: NextRequest | None = {"stations": named} if continues and len(named) == len(unread) else None
+    warn_response(log, TIMEOUT_PARTIAL, message, stations=named, next_request=next_request)
