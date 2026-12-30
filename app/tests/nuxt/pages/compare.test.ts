@@ -713,9 +713,13 @@ describe('a station chosen under a place while the browser is still asked for th
     await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
     await vi.waitFor(() => expect(fix).toBeDefined())
     await byId(wrapper, 'compare-place-b').findAll('button').find(button => button.attributes('aria-label')?.includes('Bichl'))!.trigger('click')
+    const chosen = ['dwd/observation/00433', 'dwd/observation/19912']
+    // the choice reaches the address when the page has taken it, however long that takes
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(chosen), { timeout: 5000 })
     fix!()
+    // time for the position to replace it, were it not dropped
     await new Promise(resolve => setTimeout(resolve, 100))
-    expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/19912'])
+    expect(queryOfRoute().side).toEqual(chosen)
   })
 })
 
