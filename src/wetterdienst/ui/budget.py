@@ -175,7 +175,7 @@ class _Selection:
         listed = self.stations.df.filter(pl.col("station_id").is_in(list(ids)))
         if self.pins:
             # `stations` names a station with every dataset the list has of it, where the selection may have held some
-            # `all` holds every dataset the list has of a station; a WMO, WIGOS or ICAO id may hold some alone
+            # alone. `all` holds them all; a WMO, WIGOS or ICAO id may not
             if self.stations._stations_filter in (StationsFilter.BY_STATION_ID, StationsFilter.ALL):  # noqa: SLF001
                 return True
             asked = {(p.dataset.resolution.name, p.dataset.name) for p in self.stations.parameters}

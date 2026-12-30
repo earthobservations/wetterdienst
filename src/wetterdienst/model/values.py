@@ -1021,7 +1021,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         named = set(unread)
         # `all` holds every listed dataset too; a WMO, WIGOS or ICAO id may hold some alone (`dwd/derived`)
         holds_all = (StationsFilter.BY_STATION_ID, StationsFilter.ALL)
-        narrowed = self._sr._stations_filter not in holds_all and any(  # noqa: SLF001  # noqa: SLF001
+        narrowed = self._sr._stations_filter not in holds_all and any(  # noqa: SLF001
             not asked <= set(meta.select("resolution", "dataset").iter_rows())
             for (station_id,), meta in left
             if station_id in named

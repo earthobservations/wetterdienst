@@ -47,8 +47,9 @@ A warning has a `next` only where one request gives exactly the rest. There is n
 - for `interpolate`, `summarize`, `statistics` cut to a tool's budget, and `stations`;
 - where a timestamp alone is over the budget, or more stations are left than one request may name;
 - for a `rank` or `name` request that ran out of time;
-- where the next request could read a station otherwise: naming it by `stations` would read a dataset of it that your
-  selection left out, or the station list says it ended long before the new window starts;
+- where the next request could read a station otherwise: the station list says it ended long before the new window
+  starts, or it would be named by `stations` where your selection (any but `stations` or `all`) holds it for only
+  some of the datasets asked;
 - for a cut answer, where `plausibility_step`, `plausibility_stuck` or `plausibility_relations` is `hard` (what they
   find depends on the readings around it), or the server drops stations with too few values (`WD_TS_MIN_COVERAGE`).
 
