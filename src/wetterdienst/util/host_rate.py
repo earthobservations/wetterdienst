@@ -7,7 +7,8 @@ the first ones are sent at once, and the next waits for the oldest to leave the 
 does not wait, and one for many runs in bursts.
 
 - **What counts** is every request `util.network` makes for a file: a first try, a retry, a conditional one. A copy
-  the cache holds is no request.
+  the cache holds is no request, and neither is one to a host the server does not ask for now (`util.host_breaker`),
+  which fails at once.
 - **One count for the process**, shared by its threads. Processes behind one address each count for themselves.
 - **A wait** is logged as a warning, once for each pause of a host, and ends with `WorkAbandoned` where the answer of
   the request it is for is gone (`util.cancellation`: the timeout of the REST API).
@@ -26,6 +27,7 @@ from collections import deque
 from urllib.parse import urlsplit
 
 from wetterdienst.util.cancellation import check as check_cancelled
+from wetterdienst.util.host_breaker import host_breaker
 
 log = logging.getLogger(__name__)
 
@@ -64,7 +66,7 @@ def _sleep(seconds: float) -> None:
 def wait(url: str) -> None:
     """Return when a request to the host of `url` may be sent, and count it; at once for a host with no limit."""
     host = urlsplit(url).hostname
-    if not host or host not in LIMITS:
+    if not host or host not in LIMITS or host_breaker.shut(url):
         return
     count, seconds = LIMITS[host]
     while True:

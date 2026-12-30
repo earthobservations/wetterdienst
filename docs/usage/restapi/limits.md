@@ -178,7 +178,9 @@ A request has to be answered within `WD_RESTAPI_TIMEOUT` seconds (60). One that 
 ## An answer in part
 
 A `values` or `statistics` request that answers in one body does not wait for the 504 once it has read some stations. It
-is a **200** with the rows so far and the warning `timeout-partial`. Check `metadata.warnings` before you take an answer
+is a **200** with the rows so far and the warning `timeout-partial`. A wait for a provider's rate limit
+([`lhmt`](../../data/provider/lhmt/index.md#requests-a-minute), `fmi`) comes in the middle of a station, not between
+two, and such a request can end in the 504 all the same. Check `metadata.warnings` before you take an answer
 for the whole one.
 
 ```json

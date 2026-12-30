@@ -41,7 +41,7 @@ What the requests of the library do, whichever provider they go to:
   you.
 - **It waits to stay under three limits.** For `api.meteo.lt` (180 requests a minute), FMI (600 in 5 minutes) and
   GeoSphere Austria (5 a second), a process holds back a request that would be one too many in the window, and logs a
-  warning. Every attempt counts, a copy from the cache does not. It counts no other limit, of these providers (none per
+  warning where that is 2 seconds or more. Every attempt counts, a copy from the cache does not. It counts no other limit, of these providers (none per
   hour or day) or of others. A request for many stations over a long window is many requests, and nothing in the library
   asks whether the provider allows that many.
 
