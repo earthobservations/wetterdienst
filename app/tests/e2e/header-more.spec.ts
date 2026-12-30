@@ -15,12 +15,12 @@ import { gotoWaitsForHydration } from './hydration'
 gotoWaitsForHydration(test)
 
 const LANGUAGES = ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb'] as const
-const WIDTHS = [1024, 1280, 1440]
+const WIDTHS = [1024, 1280, 1366, 1440]
 /** The tools in the order of the header, by their link */
 // The links of a page in a language have its prefix (GH-4669); what these tests hold is which tool each is, so they are read without it
 const PREFIX = String.raw`^\/(?:de-hh|de|fr|es|it|pl|nl|cs|da|lb)(?=\/|$)`
 const bare = (href: string) => href.replace(new RegExp(PREFIX), '') || '/'
-const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
+const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query']
 
 const messages = (code: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))
 
@@ -68,7 +68,7 @@ for (const language of LANGUAGES) {
         await open(page, baseURL!, language)
         const header = await readHeader(page)
 
-        // every tool is one click away: the tabs of the row and the items of the menu are the eight, in the order of the header
+        // every tool is one click away: the tabs of the row and the items of the menu are the nine, in the order of the header
         let inMenu: string[] = []
         if (header.hasMore) {
           await page.getByTestId('nav-more-button').click()
@@ -82,13 +82,13 @@ for (const language of LANGUAGES) {
         expect(header.pageOverflows, 'the page').toBeLessThanOrEqual(0)
         expect(header.contentRight, 'the row ends before the search').toBeLessThanOrEqual(header.actionsLeft + 0.5)
 
-        // the menu holds exactly what does not fit: the row as it is fits the room, and one tab more would not (the button is gone where all eight are in)
+        // the menu holds exactly what does not fit: the row as it is fits the room, and one tab more would not (the button is gone where all nine are in)
         const shown = header.tabs.length
         const widths = { widths: header.natural, gap: header.gap, fixed: header.fixed, more: header.more }
-        expect(rowWidth(widths, shown, shown < 8), 'the row as it is fits the room').toBeLessThanOrEqual(header.room + 0.5)
-        if (shown < 8) {
+        expect(rowWidth(widths, shown, shown < 9), 'the row as it is fits the room').toBeLessThanOrEqual(header.room + 0.5)
+        if (shown < 9) {
           expect(header.hasMore, 'tabs that go have a menu').toBe(true)
-          expect(rowWidth(widths, shown + 1, shown + 1 < 8), 'the next tab would not fit').toBeGreaterThan(header.room + 0.5)
+          expect(rowWidth(widths, shown + 1, shown + 1 < 9), 'the next tab would not fit').toBeGreaterThan(header.room + 0.5)
         }
         else {
           expect(header.hasMore, 'no menu where every tab fits').toBe(false)
@@ -167,14 +167,14 @@ test.describe('the More menu', () => {
   })
 
   test('is measured again where the reader changes the order of the tools: the tools at the end of the list are the ones in it', async ({ page, baseURL }) => {
-    await page.addInitScript(() => localStorage.setItem('wd_settings', JSON.stringify({ version: 2, tabBar: ['kostra', 'map', 'history', 'radar', 'stripes', 'explorer', 'forecast'] })))
+    await page.addInitScript(() => localStorage.setItem('wd_settings', JSON.stringify({ version: 2, tabBar: ['kostra', 'map', 'compare', 'history', 'radar', 'stripes', 'explorer', 'forecast'] })))
     await open(page, baseURL!, 'it')
     const header = await readHeader(page)
     expect(header.tabs[0]).toBe('/kostra')
     expect(header.hasMore).toBe(true)
     await page.getByTestId('nav-more-button').click()
     const inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
-    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
+    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/compare', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
   })
 
   test('does not jump on load: the row is not seen until it is measured, and what is seen is never a row that changes', async ({ page, baseURL }) => {
@@ -247,10 +247,11 @@ test.describe('the More menu and the focus', () => {
     const button = page.getByTestId('nav-more-button')
     await expect(button).toBeVisible()
     await button.focus()
-    await page.setViewportSize({ width: 1024, height: 800 })
+    // the widest layout without the tools' tiles: there every tab fits
+    await page.setViewportSize({ width: 1279, height: 800 })
     await expect(button).toHaveCount(0)
     const href = await page.evaluate(() => document.activeElement?.getAttribute('href') ?? null)
-    expect(href, 'the focus is on a tab of the row, not on the page').toBe('/kostra')
+    expect(href, 'the focus is on a tab of the row, not on the page').toBe('/map')
   })
 })
 

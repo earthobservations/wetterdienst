@@ -38,7 +38,8 @@ from wetterdienst.provider.dwd.phenology.metadata import (
     DWD_PHENOLOGY_PATHS,
     DwdPhenologyMetadata,
 )
-from wetterdienst.util.network import download_file, list_remote_files_fsspec
+from wetterdienst.provider.dwd.product_file import check_header
+from wetterdienst.util.network import download_file, list_remote_files_fsspec, naming_unreadable_download
 from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
@@ -126,6 +127,15 @@ def _read_phenology_file(content: bytes, station_ids: Collection[str] | None = N
     if station_ids is not None:
         frame = frame.filter(_station_id("STATIONS_ID").is_in(list(station_ids)))
     return frame.collect(engine="streaming")
+
+
+def _check_values_header(content: bytes, url: str) -> None:
+    """Refuse what arrived as a file of values and has not the header of one (GH-5363)."""
+    header = content[_first_content_line(content) :]
+    aliases: dict[str, set[str]] = {column: {column.lower()} for column in _COLUMNS}
+    for alias, column in _COLUMN_ALIASES.items():
+        aliases[column].add(alias.lower())
+    check_header(header, url, *aliases.values())
 
 
 def _parse_values(content: bytes, object_id: int, station_ids: Collection[str] | None = None) -> pl.DataFrame:
@@ -272,9 +282,10 @@ class DwdPhenologyValues(TimeseriesValues):
             if not isinstance(file.content, Exception):
                 self._written[key] = file.last_modified
                 start_reading()
-                df = _parse_values(
-                    file.content.read(), DWD_PHENOLOGY_OBJECT_IDS[dataset.name], self._requested_station_ids()
-                )
+                content = file.content.read()
+                with naming_unreadable_download(file):
+                    _check_values_header(content, file.url)
+                df = _parse_values(content, DWD_PHENOLOGY_OBJECT_IDS[dataset.name], self._requested_station_ids())
                 # a file that is read whole (`_read_phenology_file`) holds every station
                 if not df.is_empty():
                     df = df.filter(pl.col("station_id").is_in(self._requested_station_ids()))

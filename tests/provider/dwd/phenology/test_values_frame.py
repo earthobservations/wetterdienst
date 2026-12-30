@@ -83,7 +83,6 @@ def test_phenology_values_come_out_as_the_long_form(monkeypatch: pytest.MonkeyPa
     "recent",
     [
         pytest.param(_HEADER.encode("latin-1"), id="header-only"),
-        pytest.param(b"", id="empty"),
         pytest.param(_file((7650, 2025, 1, 113, 5, 20250111, 1, 11)), id="another-station"),
     ],
 )

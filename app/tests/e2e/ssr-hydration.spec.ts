@@ -83,7 +83,7 @@ test.describe('a reader who chose something before', () => {
       localStorage.setItem('wd_settings', JSON.stringify({
         version: 2,
         friendlyLabels: false,
-        tabBar: ['explorer', 'forecast', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'],
+        tabBar: ['explorer', 'forecast', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'],
         seededFromServer: true,
       }))
     })

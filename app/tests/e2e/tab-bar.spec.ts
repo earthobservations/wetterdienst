@@ -22,9 +22,9 @@ const LOCALES = ['cs', 'da', 'de-hh', 'de', 'en', 'es', 'fr', 'it', 'lb', 'nl', 
 const messages = Object.fromEntries(LOCALES.map(code => [code, JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))]))
 const en = messages.en
 
-const DEFAULT_ORDER = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query']
-const WITH_MAP = ['history', 'forecast', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query']
-const NAMES: Record<string, string> = { forecast: en.nav.meteogram, explorer: en.nav.explorer, stripes: en.nav.stripes, radar: en.nav.radar, history: en.nav.history, map: en.nav.map, kostra: en.nav.kostra, query: en.nav.query }
+const DEFAULT_ORDER = ['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
+const WITH_MAP = ['history', 'forecast', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query']
+const NAMES: Record<string, string> = { forecast: en.nav.meteogram, explorer: en.nav.explorer, stripes: en.nav.stripes, radar: en.nav.radar, history: en.nav.history, compare: en.compare.navLabel, map: en.nav.map, kostra: en.nav.kostra, query: en.nav.query }
 
 type Mode = 'light' | 'dark'
 
@@ -181,7 +181,7 @@ for (const size of SIZES) {
         await expect(page.locator('html')).toHaveClass(mode === 'dark' ? /dark/ : /^((?!dark).)*$/)
         await expect(chooser(page).locator('h3')).toHaveText([en.settings.bar.inBar, en.settings.bar.inMenu])
         await expect(chooser(page).getByTestId('bar-group-bar').locator('li')).toHaveCount(4)
-        await expect(chooser(page).getByTestId('bar-group-menu').locator('li')).toHaveCount(4)
+        await expect(chooser(page).getByTestId('bar-group-menu').locator('li')).toHaveCount(5)
         expect(await previewTexts(page)).toEqual(names(DEFAULT_ORDER.slice(0, 4)))
         await expect(chooser(page).getByTestId('bar-preview')).toHaveAttribute('aria-label', `Preview of the bar: ${names(DEFAULT_ORDER.slice(0, 4)).join(', ')}, Menu`)
         // the line is drawn between the two lists
@@ -202,7 +202,7 @@ for (const size of SIZES) {
           const box = el.getBoundingClientRect()
           return { kind: el.getAttribute('data-testid') ?? 'button', width: box.width, height: box.height, label: el.getAttribute('aria-label') }
         }))
-        expect(targets).toHaveLength(24)
+        expect(targets).toHaveLength(27)
         for (const target of targets) {
           expectAtLeastPx(target.width, 24, JSON.stringify(target))
           expectAtLeastPx(target.height, 24, JSON.stringify(target))
@@ -220,74 +220,74 @@ for (const size of SIZES) {
       test('moves a tool by dragging its handle: the preview follows the pointer, the move is made on the drop and kept after a reload', async ({ page, baseURL }) => {
         await open(page, baseURL!, '/settings', { mode })
         await showList(page)
-        await drag(page, 'history', 'explorer', { drop: false })
+        await drag(page, 'compare', 'explorer', { drop: false })
         // while the pointer is down: the list stays, the row it lands on is marked, the preview is the bar after the drop
-        expect(await previewTexts(page)).toEqual(names(['forecast', 'history', 'explorer', 'stripes']))
-        await expect(row(page, 'history')).toHaveAttribute('data-dragging', '')
+        expect(await previewTexts(page)).toEqual(names(['forecast', 'compare', 'explorer', 'stripes']))
+        await expect(row(page, 'compare')).toHaveAttribute('data-dragging', '')
         await expect(row(page, 'explorer')).toHaveAttribute('data-drop', 'before')
-        await expect(chooser(page).getByTestId('bar-preview-menu')).toHaveText(`Only in the Menu: ${en.nav.radar}, ${en.nav.map}, ${en.nav.kostra}, ${en.nav.query}`)
+        await expect(chooser(page).getByTestId('bar-preview-menu')).toHaveText(`Only in the Menu: ${en.nav.radar}, ${en.nav.history}, ${en.nav.map}, ${en.nav.kostra}, ${en.nav.query}`)
         // the preview is in view while the list is dragged
         await expect(chooser(page).getByTestId('bar-preview')).toBeInViewport({ ratio: 1 })
         expect(await barTexts(page)).toEqual([...names(DEFAULT_ORDER.slice(0, 4)), en.header.menu])
         await page.mouse.up()
-        await expect(status(page)).toHaveText(`${en.nav.history} is now in the bar, at place 2 of 4. ${en.nav.radar} is now only in the Menu.`)
-        expect(await stored(page)).toEqual(['forecast', 'history', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query'])
+        await expect(status(page)).toHaveText(`${en.compare.navLabel} is now in the bar, at place 2 of 4. ${en.nav.radar} is now only in the Menu.`)
+        expect(await stored(page)).toEqual(['forecast', 'compare', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
         // the bar at the foot of the window is the one the preview showed
-        expect(await barTexts(page)).toEqual([...names(['forecast', 'history', 'explorer', 'stripes']), en.header.menu])
+        expect(await barTexts(page)).toEqual([...names(['forecast', 'compare', 'explorer', 'stripes']), en.header.menu])
         await expect(row(page, 'radar')).toBeVisible()
-        await expect(chooser(page).getByTestId('bar-group-menu').locator('li')).toHaveCount(4)
+        await expect(chooser(page).getByTestId('bar-group-menu').locator('li')).toHaveCount(5)
         // kept across a load
         await page.reload()
         await expect(chooser(page)).toBeVisible()
-        expect(await barTexts(page)).toEqual([...names(['forecast', 'history', 'explorer', 'stripes']), en.header.menu])
-        expect(await previewTexts(page)).toEqual(names(['forecast', 'history', 'explorer', 'stripes']))
-        expect(await stored(page)).toEqual(['forecast', 'history', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query'])
+        expect(await barTexts(page)).toEqual([...names(['forecast', 'compare', 'explorer', 'stripes']), en.header.menu])
+        expect(await previewTexts(page)).toEqual(names(['forecast', 'compare', 'explorer', 'stripes']))
+        expect(await stored(page)).toEqual(['forecast', 'compare', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
       })
 
       test('moves a tool out of the bar by dragging it below the line, and cancels a drag on Escape', async ({ page, baseURL }) => {
         await open(page, baseURL!, '/settings', { mode })
         await showList(page)
-        await drag(page, 'forecast', 'history', { drop: false, below: 10 })
-        expect(await previewTexts(page)).toEqual(names(['explorer', 'stripes', 'radar', 'history']))
-        await expect(row(page, 'history')).toHaveAttribute('data-drop', 'after')
+        await drag(page, 'forecast', 'compare', { drop: false, below: 10 })
+        expect(await previewTexts(page)).toEqual(names(['explorer', 'stripes', 'radar', 'compare']))
+        await expect(row(page, 'compare')).toHaveAttribute('data-drop', 'after')
         await page.keyboard.press('Escape')
         await page.mouse.up()
         await expect(chooser(page).locator('[data-dragging]')).toHaveCount(0)
         expect(await previewTexts(page)).toEqual(names(DEFAULT_ORDER.slice(0, 4)))
         expect(await stored(page)).toEqual(DEFAULT_ORDER)
         // the same drag, let go
-        await drag(page, 'forecast', 'history', { below: 10 })
-        expect(await stored(page)).toEqual(['explorer', 'stripes', 'radar', 'history', 'forecast', 'map', 'kostra', 'query'])
-        expect(await barTexts(page)).toEqual([...names(['explorer', 'stripes', 'radar', 'history']), en.header.menu])
-        await expect(status(page)).toHaveText(`${en.nav.meteogram} is now only in the Menu. ${en.nav.history} is now in the bar, at place 4 of 4.`)
+        await drag(page, 'forecast', 'compare', { below: 10 })
+        expect(await stored(page)).toEqual(['explorer', 'stripes', 'radar', 'compare', 'forecast', 'history', 'map', 'kostra', 'query'])
+        expect(await barTexts(page)).toEqual([...names(['explorer', 'stripes', 'radar', 'compare']), en.header.menu])
+        await expect(status(page)).toHaveText(`${en.nav.meteogram} is now only in the Menu. ${en.compare.navLabel} is now in the bar, at place 4 of 4.`)
       })
 
       test('does everything dragging does by the arrow buttons, with the keyboard, and says what moved', async ({ page, baseURL }) => {
         await open(page, baseURL!, '/settings', { mode })
-        await move(page, 'history', 'up').focus()
+        await move(page, 'compare', 'up').focus()
         await page.keyboard.press('Enter')
-        await expect(status(page)).toHaveText(`${en.nav.history} is now in the bar, at place 4 of 4. ${en.nav.radar} is now only in the Menu.`)
+        await expect(status(page)).toHaveText(`${en.compare.navLabel} is now in the bar, at place 4 of 4. ${en.nav.radar} is now only in the Menu.`)
         // the focus is on the same button, in the row where the tool now is
-        await expect(move(page, 'history', 'up')).toBeFocused()
-        expect(await barTexts(page)).toEqual([...names(['forecast', 'explorer', 'stripes', 'history']), en.header.menu])
+        await expect(move(page, 'compare', 'up')).toBeFocused()
+        expect(await barTexts(page)).toEqual([...names(['forecast', 'explorer', 'stripes', 'compare']), en.header.menu])
         await page.keyboard.press('Space')
-        await expect(status(page)).toHaveText(`${en.nav.history} moved to place 3 of 4 in the bar.`)
-        await expect(move(page, 'history', 'up')).toBeFocused()
+        await expect(status(page)).toHaveText(`${en.compare.navLabel} moved to place 3 of 4 in the bar.`)
+        await expect(move(page, 'compare', 'up')).toBeFocused()
         await page.keyboard.press('Enter')
         await page.keyboard.press('Enter')
-        await expect(move(page, 'history', 'up')).toBeFocused()
-        expect(await stored(page)).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query'])
+        await expect(move(page, 'compare', 'up')).toBeFocused()
+        expect(await stored(page)).toEqual(['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
         // at the top of the list the button stays where it is and does nothing
-        await expect(move(page, 'history', 'up')).toHaveAttribute('aria-disabled', 'true')
+        await expect(move(page, 'compare', 'up')).toHaveAttribute('aria-disabled', 'true')
         await page.keyboard.press('Enter')
-        expect(await stored(page)).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query'])
+        expect(await stored(page)).toEqual(['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
         // and back out of the bar, by "down", across the line
-        await move(page, 'history', 'down').focus()
+        await move(page, 'compare', 'down').focus()
         for (let press = 0; press < 4; press++)
           await page.keyboard.press('Enter')
-        await expect(status(page)).toHaveText(`${en.nav.history} is now only in the Menu. ${en.nav.radar} is now in the bar, at place 4 of 4.`)
-        await expect(move(page, 'history', 'down')).toBeFocused()
-        expect(await stored(page)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
+        await expect(status(page)).toHaveText(`${en.compare.navLabel} is now only in the Menu. ${en.nav.radar} is now in the bar, at place 4 of 4.`)
+        await expect(move(page, 'compare', 'down')).toBeFocused()
+        expect(await stored(page)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
         expect(await barTexts(page)).toEqual([...names(DEFAULT_ORDER.slice(0, 4)), en.header.menu])
       })
 
@@ -354,17 +354,17 @@ test.describe('by touch (Chromium)', () => {
       client.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point.x, y: point.y, id: 1 }] : [] })
     const scrollBefore = await page.evaluate(() => window.scrollY)
 
-    // the handle: up from the History's row to the Explorer's
-    const from = await middle(handle(page, 'history'))
+    // the handle: up from Compare's row to the Explorer's
+    const from = await middle(handle(page, 'compare'))
     const to = await middle(row(page, 'explorer'))
     await send('touchStart', from)
     for (let step = 1; step <= 10; step++)
       await send('touchMove', { x: from.x, y: from.y + (to.y - from.y) * step / 10 })
-    expect(await previewTexts(page)).toEqual(names(['forecast', 'history', 'explorer', 'stripes']))
+    expect(await previewTexts(page)).toEqual(names(['forecast', 'compare', 'explorer', 'stripes']))
     expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
     await send('touchEnd')
-    expect(await stored(page)).toEqual(['forecast', 'history', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query'])
-    await expect(status(page)).toContainText(`${en.nav.history} is now in the bar, at place 2 of 4`)
+    expect(await stored(page)).toEqual(['forecast', 'compare', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
+    await expect(status(page)).toContainText(`${en.compare.navLabel} is now in the bar, at place 2 of 4`)
 
     // the name of a tool, off the handle: the finger scrolls, the order stays
     const name = await middle(row(page, 'stripes').locator('span.font-semibold'))
@@ -374,7 +374,7 @@ test.describe('by touch (Chromium)', () => {
     await send('touchEnd')
     await page.waitForTimeout(300)
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollBefore)
-    expect(await stored(page)).toEqual(['forecast', 'history', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query'])
+    expect(await stored(page)).toEqual(['forecast', 'compare', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
     await client.detach()
   })
 })
@@ -487,17 +487,17 @@ test.describe('the Menu, on a phone', () => {
   test('follows a choice made on the settings page at once, on the page itself', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/settings')
     await expect(menuTab(page)).toHaveAttribute('aria-current', 'true')
-    await move(page, 'history', 'up').click()
+    await move(page, 'compare', 'up').click()
     // Radar left the bar for the Menu: its tab is gone, and the pages of the sheet go on marking the Menu
-    expect(await barTexts(page)).toEqual([...names(['forecast', 'explorer', 'stripes', 'history']), en.header.menu])
+    expect(await barTexts(page)).toEqual([...names(['forecast', 'explorer', 'stripes', 'compare']), en.header.menu])
     await pressMenuTab(page)
     await sheetLink(page, en.nav.radar).click()
     await expect(page).toHaveURL(/\/radar/)
     await expect(menuTab(page)).toHaveAttribute('aria-current', 'true')
     // the choice stays after the navigation, and a page of a tool in the bar marks its tab
-    await bar(page).getByRole('link', { name: en.nav.history, exact: true }).click()
-    await expect(page).toHaveURL(/\/history$/)
-    await expect(bar(page).getByRole('link', { name: en.nav.history, exact: true })).toHaveAttribute('aria-current', 'page')
+    await bar(page).getByRole('link', { name: en.compare.navLabel, exact: true }).click()
+    await expect(page).toHaveURL(/\/compare$/)
+    await expect(bar(page).getByRole('link', { name: en.compare.navLabel, exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(menuTab(page)).not.toHaveAttribute('aria-current')
   })
 })
@@ -526,7 +526,7 @@ test.describe('a storage that is wrong, blocked or full of nonsense', () => {
       await open(page, baseURL!, '/settings', { settings })
       expect(await barTexts(page)).toEqual([...names(bar4), en.header.menu])
       expect(await previewTexts(page)).toEqual(names(bar4))
-      await expect(chooser(page).locator('li[data-row]')).toHaveCount(8)
+      await expect(chooser(page).locator('li[data-row]')).toHaveCount(9)
       // and the first move starts from it
       await move(page, bar4[1]!, 'up').click()
       expect(await barTexts(page)).toHaveLength(5)
@@ -541,8 +541,8 @@ test.describe('a storage that is wrong, blocked or full of nonsense', () => {
     expect(await barTexts(page)).toEqual([...names(DEFAULT_ORDER.slice(0, 4)), en.header.menu])
     expect(await previewTexts(page)).toEqual(names(DEFAULT_ORDER.slice(0, 4)))
     // the choice holds for as long as the page does, and no longer
-    await move(page, 'history', 'up').click()
-    expect(await barTexts(page)).toEqual([...names(['forecast', 'explorer', 'stripes', 'history']), en.header.menu])
+    await move(page, 'compare', 'up').click()
+    expect(await barTexts(page)).toEqual([...names(['forecast', 'explorer', 'stripes', 'compare']), en.header.menu])
     await drag(page, 'radar', 'forecast')
     expect(await barTexts(page)).toEqual([...names(['radar', 'forecast', 'explorer', 'stripes']), en.header.menu])
     // the pages of the sheet are still marked, and a page of the app still opens (the drag has scrolled the page down: the bars
@@ -590,7 +590,7 @@ test.describe('the wide header', () => {
     return names.map(name => name.trim())
   }
 
-  test('shows all eight tools whatever the bar holds, in the order of the choice, and the chooser is still on the settings page', async ({ page, baseURL }) => {
+  test('shows all nine tools whatever the bar holds, in the order of the choice, and the chooser is still on the settings page', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/settings', { settings: settingsWith(WITH_MAP) })
     await expect.poll(() => headerTools(page)).toEqual(WITH_MAP.map(key => NAMES[key]!))
     await expect(bar(page)).toBeHidden()
@@ -599,7 +599,7 @@ test.describe('the wide header', () => {
 
   test('has a chooser of one ordered list, with no preview of a bar, no Menu, no groups and no line (GH-3936)', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/settings')
-    await expect(chooser(page).locator('li[data-row]')).toHaveCount(8)
+    await expect(chooser(page).locator('li[data-row]')).toHaveCount(9)
     expect(await chooser(page).locator('li[data-row]').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.tool))).toEqual(DEFAULT_ORDER)
     await expect(chooser(page).getByTestId('bar-preview')).toHaveCount(0)
     await expect(chooser(page).getByTestId('bar-preview-menu')).toHaveCount(0)
@@ -613,11 +613,11 @@ test.describe('the wide header', () => {
   test('moves the tabs of the header when a tool is moved in the chooser, kept after a reload, and the other places keep their order', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/settings')
     await expect.poll(() => headerTools(page)).toEqual(DEFAULT_ORDER.map(key => NAMES[key]!))
-    // the History is the last of the list: there is no line to cross, so four steps take it to the first place
+    // Compare is the last of the list: there is no line to cross, so four steps take it to the first place
     for (let step = 0; step < 4; step++)
-      await move(page, 'history', 'up').click()
-    const expected = ['history', 'forecast', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query']
-    await expect(status(page)).toHaveText(`${en.nav.history} moved to place 1 of 8 in the header.`)
+      await move(page, 'compare', 'up').click()
+    const expected = ['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query']
+    await expect(status(page)).toHaveText(`${en.compare.navLabel} moved to place 1 of 9 in the header.`)
     await expect.poll(() => headerTools(page)).toEqual(expected.map(key => NAMES[key]!))
     expect(await stored(page)).toEqual(expected)
     await page.reload()
@@ -626,7 +626,7 @@ test.describe('the wide header', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await expect.poll(() => headerTools(page)).toEqual(expected.map(key => NAMES[key]!))
-    expect(await page.locator('.home-tasks li a').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query'])
+    expect(await page.locator('.home-tasks li a').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query'])
   })
 })
 
@@ -639,18 +639,18 @@ test.describe('the Menu\'s sheet follows the chosen order (GH-3934)', () => {
   for (const mode of ['light', 'dark'] as const) {
     test(`lists the tools in the order set in the settings, the bar's four first with a line and the rest with a lighter one, ${mode}`, async ({ page, baseURL }) => {
       await open(page, baseURL!, '/settings', { mode })
-      // the History goes to the first place: it is in the bar now and Radar is only in the Menu
+      // Compare goes to the first place: it is in the bar now and Radar is only in the Menu
       for (let step = 0; step < 4; step++)
-        await move(page, 'history', 'up').click()
+        await move(page, 'compare', 'up').click()
       await pressMenuTab(page)
       await expect(sheet(page)).toBeVisible()
       // the sheet opens by scaling in (Nuxt UI's scale-in, from 95 %): its marks are measured once it has come to rest, not part-way
       await expect.poll(() => sheet(page).evaluate(el => getComputedStyle(el).transform)).toBe('none')
-      const expected = ['history', 'forecast', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query']
+      const expected = ['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query']
       await expect.poll(() => sheetOrder(page)).toEqual(expected)
-      expect(await sheetTools(page).evaluateAll(items => items.map(item => item.querySelector('a')!.dataset.group))).toEqual(['bar', 'bar', 'bar', 'bar', 'menu', 'menu', 'menu', 'menu'])
+      expect(await sheetTools(page).evaluateAll(items => items.map(item => item.querySelector('a')!.dataset.group))).toEqual(['bar', 'bar', 'bar', 'bar', 'menu', 'menu', 'menu', 'menu', 'menu'])
       // no heading says where a tool is: the words are visually hidden, and they are part of the link's name (a browser may put a space before the comma)
-      await expect(sheet(page).getByRole('link', { name: new RegExp(`^${en.nav.history} ?, ${en.shell.toolInBar}$`) })).toBeVisible()
+      await expect(sheet(page).getByRole('link', { name: new RegExp(`^${en.compare.navLabel} ?, ${en.shell.toolInBar}$`) })).toBeVisible()
       await expect(sheet(page).getByRole('link', { name: new RegExp(`^${en.nav.radar} ?, ${en.shell.toolMenuOnly}$`) })).toBeVisible()
       await expect(sheet(page).locator('h3')).toHaveCount(0)
       // two lines of two colours: both drawn and narrow; the bar's the stronger against the sheet and the longer, so
@@ -702,10 +702,10 @@ test.describe('the Menu\'s sheet follows the chosen order (GH-3934)', () => {
     await move(page, 'stripes', 'up').click()
     await move(page, 'stripes', 'up').click()
     await pressMenuTab(page)
-    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'history', 'map', 'kostra', 'query'])
+    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
     await page.reload()
     await pressMenuTab(page)
-    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'history', 'map', 'kostra', 'query'])
+    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
   })
 })
 
