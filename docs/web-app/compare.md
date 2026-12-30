@@ -7,11 +7,11 @@ Put up to four stations or places side by side and see how their climates differ
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/compare/result-narrow-light.webp" width="780" height="1408">
-<img src="/shots/compare/result-wide-light.webp" alt="Hamburg, Munich and the Zugspitze compared: the table of the climate summary with the differences from Hamburg" width="1100" height="794" loading="lazy" :zoom="false">
+<img src="/shots/compare/result-wide-light.webp" alt="Hamburg, Munich and the Zugspitze compared: the table of the climate summary with the differences from Hamburg" width="1100" height="728" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
 <source media="(max-width: 640px)" srcset="/shots/compare/result-narrow-dark.webp" width="780" height="1408">
-<img src="/shots/compare/result-wide-dark.webp" alt="Hamburg, Munich and the Zugspitze compared: the table of the climate summary with the differences from Hamburg" width="1100" height="794" loading="lazy" :zoom="false">
+<img src="/shots/compare/result-wide-dark.webp" alt="Hamburg, Munich and the Zugspitze compared: the table of the climate summary with the differences from Hamburg" width="1100" height="728" loading="lazy" :zoom="false">
 </picture>
 <figcaption>Hamburg-Fuhlsbüttel, München-Stadt and the Zugspitze over 1991 to 2020. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
@@ -79,6 +79,8 @@ Hamburg, Munich and the Zugspitze, the highest station in Germany, over 1991 to 
 | Frost days | 65 | +8 | +225 |
 | Summer days | 30 | +24 | −30 |
 
+The differences are calculated before rounding, so one can look off by one: Hamburg has 30 summer days and Munich 53, and the difference reads +24.
+
 Munich is only a little warmer than Hamburg over the year, but has many more summer days. The Zugspitze, at 2,956 m, has no summer day at all.
 
 ## What is compared
@@ -100,6 +102,8 @@ The figure of a station is the mean of these yearly figures. Temperature differe
 </summary>
 
 A year counts for a measure only if every side has a value for all twelve of its months. A month that is missing at one station takes the year out for all of them, so all figures rest on the same years. Each measure is counted on its own, and a row with fewer years says so: in the example, the sunshine rests on 29 years, as one month is missing in Munich.
+
+**Shared years**, above the table, is the count of the measure that has the most.
 
 A figure needs at least 20 shared years. With fewer the row shows a dash. Where one of three or four sides takes the years away, the page names it and offers to compare without it.
 

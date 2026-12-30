@@ -39,13 +39,13 @@ eachScreen(({ theme, screen, viewport }) => {
     await expect(page.getByTestId('compare-charts').locator('svg').first()).toBeVisible()
     await rendered(page, backend)
 
-    // the result, from the stations and years to the end of the table
+    // the result, from the stations compared to the frost days: the summer days below would show a difference of rounded figures that looks off by one
     if (screen === 'narrow')
       await page.setViewportSize({ width: viewport.width, height: 704 })
     const honesty = page.getByTestId('compare-honesty')
     await under(honesty, screen === 'narrow' ? 60 : 72)
     await rendered(page, backend)
-    const end = await bottomOf(page.getByTestId('compare-table')) + 12
+    const end = await bottomOf(page.getByTestId('compare-row-frostDays'))
     await shot(page, 'compare', `result-${screen}-${theme}`, { x: 0, y: 0, width: viewport.width, height: screen === 'narrow' ? 704 : Math.min(end, viewport.height) })
 
     // the parts the steps show, taken on the narrow layout alone: the page shows them small
