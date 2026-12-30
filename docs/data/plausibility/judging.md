@@ -672,6 +672,10 @@ file, the check stands aside. The numbers are from the whole histories of 10 DWD
   (`wind_speed_mean_last_10min`, AEMET), a gust of ten minutes beside a mean of two (NWS), or `wind_speed`, which no source
   says is a mean. The table pairs only what the names pair.
 
+- **A mean rounded coarser than the gust** (CHMI, 10 minutes): some stations write the mean wind in whole m/s and the
+  gust in tenths, so the gust is below the mean in readings that are sound (82 of 4,463 at Cheb in August 2025, by up
+  to 0.3 m/s). The two are not held to each other.
+
 - **The instantaneous air temperature** (`temperature_air_2m` of an hour) beside an hourly maximum and minimum: a
   thermometer read at the end of the hour is a sample, not an average, and the sensor's own maximum need not reach it.
   The extremes of `_last_12h`, `_last_24h` and `_yesterday` (DWD POI, DMI, Météo-France SYNOP) are of another window than
