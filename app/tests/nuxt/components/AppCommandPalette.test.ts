@@ -1470,8 +1470,8 @@ describe('the command palette finding places by name', () => {
   })
 
   it('leaves the mark where "Show all" of the saved places was, which is on the first place it brought (GH-5306)', async () => {
-    const saved = Array.from({ length: 9 }, (_, index) => ({ id: `town-${index}`, kind: 'town' as const, name: `Town ${index}`, latitude: 50 + index / 10, longitude: 10 }))
-    useState('saved-places').value = { places: saved, defaultId: null }
+    // saved as the app saves them: the palette reads the list anew from the browser as it opens (GH-5330)
+    const saved = Array.from({ length: 9 }, (_, index) => useSavedPlaces().add({ kind: 'town', name: `Town ${index}`, region: null, latitude: 50 + index / 10, longitude: 10 }).entry!.id)
     try {
       const wrapper = await mountSuspended(AppCommandPalette, { attachTo: document.body, props: { mode: 'place' } })
       const input = wrapper.find('input[role="combobox"]')
@@ -1483,7 +1483,7 @@ describe('the command palette finding places by name', () => {
       expect(wrapper.find('[role="option"][aria-selected="true"]').text()).toContain('Town 5')
     }
     finally {
-      useState('saved-places').value = { places: [], defaultId: null }
+      saved.forEach(id => useSavedPlaces().remove(id))
     }
   })
 
