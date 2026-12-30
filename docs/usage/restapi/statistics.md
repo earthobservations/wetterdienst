@@ -399,7 +399,7 @@ tool answers it where a call gives no `format`.
 
 | Warning | Meaning |
 | --- | --- |
-| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"), and with `max_missing_run` it names no number but both limits; a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
+| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"), and with `max_missing_run` it names no number but both limits; a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest`, `latest` and `longest_run` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
 | `no-values-in-groups` | how many groups lie before the first or after the last value and are not listed |
 | `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` (and `max_missing_run`, where given) allows it, the most one lacks and what all lack; a group with no value at all is never one (it is incomplete, and `incomplete-groups` counts it); not told where there is none |
 | `completeness-unknown` | for how many series how many values a group should have is not known |
@@ -508,8 +508,8 @@ The aggregates follow these thirteen rules, each held by a test that works the c
     that sets `max_missing=400` out of habit ranks half-years with whole ones: read `searched` and `expected`. A group
     with no value is not among them: it is incomplete whatever `max_missing` is (rule 5), so `max_missing=400` does not
     make a year without a reading complete. For `count`,
-    `min`, `max`, `earliest` and `latest`, `max_missing` changes only `complete`: to rank only groups that have every value
-    use `having=complete` with `max_missing` 0.
+    `min`, `max`, `earliest`, `latest` and `longest_run`, `max_missing` changes only `complete`: to rank only groups that
+    have every value use `having=complete` with `max_missing` 0.
 11. **`year_start` and `year`.** `year` means the year a season ends in, in `by`, `filter` and `sort`: with
     `year_start=12` the winter 2023/24 is 2024 and `filter=year=2024` selects December 2023 to November 2024. A season
     the record or the window covers only in part is incomplete by rule 3.
@@ -591,10 +591,11 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 - A run is counted in steps of the data: days for daily values, hours for hourly ones, 10 minutes each for 10-minute
   values. It takes every parameter, a direction or a weather code too (`filter=value=61`).
 - **A run is cut at the edge of its group**, so a dry spell from 20 December to 10 January counts 12 days in the one
-  year and 10 in the next. To keep winters whole, begin the year in summer (`year_start=7`); without `year` in `by`, the
-  whole record is one group and nothing is cut. Tools that let a spell run over New Year, as R's `climdex.pcic` does by
+  year and 10 in the next. To keep winters whole, begin the year in summer (`year_start=7`); without `by`, the whole record
+  is one group and no group's edge cuts it. Tools that let a spell run over New Year, as R's `climdex.pcic` does by
   default, give other numbers there.
-- A missing value ends a run, as does one that does not meet the conditions. **The run can therefore be longer than
+- A missing value ends a run, as does one that does not meet the conditions (a source that gives several values for a
+  step counts it where one of them meets them). **The run can therefore be longer than
   told** where values are missing, even in a group that is `complete` because `max_missing` allows the gap. Keep
   `max_missing` at 0 where it matters.
 - A time condition of `filter` leaves steps out, which neither count nor end a run (with `filter=month=6|7|8,value<1`
@@ -637,13 +638,13 @@ A column finer than the resolution is refused too (`by=hour` of daily values, a 
 `year_start` of annual values, which have no seasons. The mean over monthly or yearly values is unweighted: the mean of
 twelve monthly means is not the mean of the days. The `min_at`, `max_at` of an extreme is the timestamp of the row that
 holds it, the earliest on a tie; `earliest_at` and `latest_at` are the timestamps of the first and the last value that
-meets the conditions. A date is a full stamp like every timestamp of the answer
+meets the conditions; `longest_run_at` is the timestamp of the first value of the run. A date is a full stamp like every timestamp of the answer
 (`2007-03-24T00:00:00.000000+00:00`); only the [compact text](../compact.md#statistics) writes it in the shortest ISO form
 of the series: `2007-03-24` for daily and coarser values, `2026-11-23T13:00Z` for finer ones. A `value` condition is in the unit of the values and, over parameters of
 two units, refused with the hint to name one parameter. The name of the request's one parameter is `value` too
 (`filter=temperature_air_min_2m<0` with that parameter alone); with several, a name is no column. `sum` and `mean` are
 rounded to 6 decimals where they are made, so that two sums that differ in the last bit of a float tie; `min`, `max`,
-`earliest` and `latest` are readings and are not rounded.
+`earliest` and `latest` are readings and are not rounded, and `count` and `longest_run` are whole numbers.
 
 </details>
 

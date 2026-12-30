@@ -644,7 +644,7 @@ The heading is the parameter as `parameters` takes it. The columns are those of 
 front, `rank` (`per=none`) and the columns of `by` (`year`, `month`, `day`, `hour`), each aggregate in the order asked
 for (a `min`, `max`, `earliest`, `latest` or `longest_run` followed by its date, `min_at`), then `searched`, `expected`, `missing_run`
 (only with `max_missing_run`) and `complete` (`true` or `false`). **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in
-degree days (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
+degree days (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` and a `longest_run` have none. **A null is an empty cell**: the `mean` and the `sum`
 of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi/statistics.md): a
 gap, a year the window cuts or that is not over, `max_missing` and `max_missing_run`), whereas its `min`, `max` and `count` are there. `station_id`, the
 columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more are said once as an

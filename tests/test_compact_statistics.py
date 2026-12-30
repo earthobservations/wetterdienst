@@ -357,7 +357,9 @@ def _random_answer(rng: random.Random) -> list[dict[str, Any]]:
         )
         for _ in range(rng.randint(1, 3))
     ]
-    aggregates = rng.sample(["count", "mean", "sum", "min", "max", "earliest", "latest"], rng.randint(1, 4))
+    aggregates = rng.sample(
+        ["count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run"], rng.randint(1, 4)
+    )
     series = []
     for resolution, dataset, parameter in dict.fromkeys(parameters):
         unit = rng.choice(["°C", "mm", "m/s", "", "%", "W, m-2"])
@@ -369,9 +371,11 @@ def _random_answer(rng: random.Random) -> list[dict[str, Any]]:
                 group: dict[str, Any] = {"year": 2000 + year}
                 for name in aggregates:
                     group[name] = rng.choice(
-                        [None, rng.randint(0, 400)] if name == "count" else [None, round(rng.uniform(-30, 40), 3)]
+                        [None, rng.randint(0, 400)]
+                        if name in ("count", "longest_run")
+                        else [None, round(rng.uniform(-30, 40), 3)]
                     )
-                    if name in ("min", "max", "earliest", "latest"):
+                    if name in ("min", "max", "earliest", "latest", "longest_run"):
                         group[f"{name}_at"] = rng.choice([None, f"2024-05-06{end}"])
                 group.update(
                     searched=rng.randint(0, 366), expected=rng.choice([None, 366]), complete=rng.random() < 0.7
@@ -418,7 +422,9 @@ def test_random_answers_with_hostile_text_come_back_as_they_went_in(seed: int) -
     block = _block(
         series,
         aggregate=[
-            k for k in ("count", "mean", "sum", "min", "max", "earliest", "latest") if k in series[0]["groups"][0]
+            k
+            for k in ("count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run")
+            if k in series[0]["groups"][0]
         ]
         if series[0]["groups"]
         else ["count"],

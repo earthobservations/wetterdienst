@@ -9,7 +9,7 @@ expected, so that an answer says where it rests on a gap.
 
 Options (the grammar is that of `values`, `model/option_grammar.py`):
 
-- `aggregate`: one to five of `count mean sum min max earliest latest`, joined by `,`
+- `aggregate`: one to five of `count mean sum min max earliest latest longest_run`, joined by `,`
 - `by`: the groups besides the series, any of `year month day hour`, each once; none is one group per series
 - `filter`: `year month day hour` say which values are looked at, `value` which of them count
 - `year_start`: the month a `year` begins (1 to 12); the year is named by the year it ends in (winter 2023/24 is 2024)
@@ -23,8 +23,9 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 
 The order is fixed: `filter` (the time conditions, then the value conditions), the groups, the aggregates,
 completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over yet is incomplete: its `mean` and `sum`
-are null unless `max_missing` allows the gap, and its `count`, `min`, `max`, `earliest` and `latest` are of the values
-there are, with `complete` false and a warning. Time conditions say which values are looked at, value conditions
+are null unless `max_missing` allows the gap, and its `count`, `min`, `max`, `earliest`, `latest` and `longest_run`
+are of the values there are, with
+`complete` false and a warning. Time conditions say which values are looked at, value conditions
 which of them count: a group with values and no match has a `count` of 0 and a `sum` of 0, a group with no value at all
 has nothing (null) and is incomplete, whatever `max_missing` is. Series are never merged.
 
@@ -174,7 +175,8 @@ def incomplete_groups_message(
     only groups over the limit no `max_missing` helps and it says so, naming what does. With neither (the groups have
     no value at all) it names nothing to pass.
 
-    The rest names only those of `count`, `min`, `max`, `earliest` and `latest` that `aggregate` asked for (GH-4614),
+    The rest names only those of `count`, `min`, `max`, `earliest`, `latest` and `longest_run` that
+    `aggregate` asked for,
     then says that `complete` is false and where to read how many are lacking. `empty` is how many of the `total` have
     no value at all: such a group has none of the aggregates asked for whatever `max_missing` is. Among others (some
     have values) the text says so after the rest. Where every group counted has none (`empty == total`) nothing is "of
@@ -254,8 +256,9 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
 
     `groups` of them, `most` the values the worst lacks, `lacking` what all lack. Never called for none. What the
     caller can do depends on what was asked: a `mean` or a `sum` is of the values there are and is kept by raising
-    `max_missing` no further than a gap accepted, while `count`, `min`, `max`, `earliest` and `latest` do not depend on
-    `max_missing` at all: only `complete` does, and `having=complete` with `max_missing` 0 ranks the full groups alone.
+    `max_missing` no further than a gap accepted, while `count`, `min`, `max`, `earliest`, `latest` and `longest_run`
+    do not depend on `max_missing` at all: only `complete` does, and `having=complete` with `max_missing` 0 ranks the
+    full groups alone.
     """
     verb = "ranked" if plan.sort else "in the answer"
     one = groups == 1
@@ -900,7 +903,7 @@ def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str 
     direction = meta.unit_type == "angle" and "direction" in meta.name
     if direction or meta.unit_type == "significant_weather" or meta.aggregation == "code":
         kind = "a direction" if direction else "a code"
-        return f"`{meta.name}` is {kind}: it has no {aggregate}; use count, earliest or latest", None
+        return f"`{meta.name}` is {kind}: it has no {aggregate}; use count, earliest, latest or longest_run", None
     if aggregate in ("min", "max"):
         return None, meta.unit_of
     if aggregate == "mean":
@@ -1210,7 +1213,8 @@ def _missing_runs(stretches: pl.DataFrame, looked: pl.DataFrame, keys: list[str]
 def _longest_runs(stretches: pl.DataFrame, matched: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
     """Give the longest run of values that meet the conditions, of each group that has one, and where it begins.
 
-    `matched` are the values that meet them: a step with a value that does not, or with none, ends a run. Of two runs of
+    `matched` are the values that meet them: a step without one ends a run. A source that gives several values for a
+    step counts it where one of them meets the conditions. Of two runs of
     the same length the earlier is told. The columns are `longest_run` (in steps) and `longest_run_at`, the timestamp of
     its first value.
     """
@@ -2172,7 +2176,10 @@ class StatisticsResult:
             if s.unknown_completeness:
                 unknown = COMPLETENESS_UNKNOWN_MESSAGE
                 if "longest_run" in plan.aggregate:
-                    unknown += " Which values follow one another is not known there: `longest_run` is null."
+                    unknown += (
+                        " `longest_run` is null in the groups whose `expected` is null: which values follow one "
+                        "another is not known there."
+                    )
                 count_response_warning(COMPLETENESS_UNKNOWN, 1, unknown, station=s.station_id, station_name=name)
         self._warn_flagged_extremes()
         if self.tied:

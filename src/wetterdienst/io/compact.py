@@ -1687,8 +1687,9 @@ def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
     keys = list(dict.fromkeys(key for _, group in rows for key in group))
     cells = {"station_id": [cell(station) for station, _ in rows]}
     cells.update({key: [_stat_cell(group.get(key)) for _, group in rows] for key in keys})
-    # the JSON writes the date of a `min`, a `max`, an `earliest` or a `latest` as every timestamp, to the microsecond
-    # with its offset; the text writes it short, as `values` does: a day for whole days, else the minute (GH-4892)
+    # the JSON writes the date of a `min`, a `max`, an `earliest`, a `latest` or a `longest_run` as every
+    # timestamp, to the microsecond with its offset; the text writes it short, as `values` does: a day for whole days,
+    # else the minute (GH-4892)
     resolution = members[0]["resolution"]
     for key in keys:
         if key.endswith("_at"):
@@ -1737,7 +1738,8 @@ def statistics_document(block: Mapping[str, Any], series: Sequence[Mapping[str, 
     - `groups <resolution>/<dataset>/<parameter>`, a row for each group with the `station_id` in front, the columns
       of `by` and the aggregates with their unit in the column line, then `searched`, `expected`, `missing_run`
       where asked and `complete`. A null (the `mean` of a group that is not complete) is an empty cell;
-      `<aggregate>_at` is the date of a `min`, a `max`, an `earliest` or a `latest`. A station, a calendar column,
+      `<aggregate>_at` is the date of a `min`, a `max`, an `earliest`, a `latest` or a
+      `longest_run`. A station, a calendar column,
       `expected` or `complete` that is the same in every row of two or more is an attribute `# column: value` under
       the heading;
     - `series`, a row for each station and parameter: its `name`, `unit`, the span searched (`first`, `last`) and how
