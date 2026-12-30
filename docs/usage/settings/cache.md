@@ -7,11 +7,21 @@ same data does not download it again. `wetterdienst cache`, or `Settings().cache
 | You want to | Set |
 | --- | --- |
 | move the folder | `WD_CACHE_DIR=/path/to/folder` |
-| get fresh files every time | `WD_CACHE_DISABLE=true` |
+| download every file every time | `WD_CACHE_DISABLE=true` |
 | keep it to a size | `WD_CACHE_MAX_BYTES=5GiB` |
 
 If the folder cannot be written, a temporary one is used for that process, with one warning. A full disk does not fail
 a request: the data comes from the source and is not kept, and the log says so.
+
+## When a file is asked for again
+
+A copy is served for a time that depends on the file: minutes for current values, 12 hours for most station lists,
+for good for closed archives. After that the source is asked whether the file has changed, with the `ETag` and
+`Last-Modified` it sent. An unchanged file is not downloaded again, and its copy is good for another term.
+
+- A source that sends neither is asked for the whole file, as before.
+- A copy is downloaded in full once it is a day old, whatever the source says about it.
+- For this, an expired copy stays in the folder for up to a day. `WD_CACHE_MAX_BYTES` still holds the size.
 
 ## Cache size
 

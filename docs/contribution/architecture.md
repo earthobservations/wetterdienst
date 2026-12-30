@@ -212,6 +212,16 @@ process to a temporary directory. `File.from_cache` says which one
 answered. The cache is a directory of files, not a service: `Settings.cache_dir` says where it is, and
 `wetterdienst cache` prints that path.
 
+**Expired copies.** An expired copy is not downloaded again where the server says it has not changed (GH-5365). The
+`ETag` and `Last-Modified` of a body are kept in the record beside its blob (`_write_sidecar`), written in the same hold
+of the lock as the blob is put there and bound to it by size, time and inode. An expired copy is then asked about with
+`If-None-Match` and `If-Modified-Since`: a `304` starts its term anew (`_renew`), a `200` replaces it, and anything else
+fails or is retried as a download does. No validators are used for a copy whose body is a day old
+(`_REVALIDATE_SECONDS`), one that is older than `refetch_before`, or one that was dropped as unreadable; the sweep keeps
+an expired copy only while it has them. A `Last-Modified` is asked back only where it lies a minute or more before the
+`Date` of its response. A redirect forwards `If-None-Match` and not `If-Modified-Since`, and a `304` counts only from the
+address, without its query, that gave the copy. Directory listings are read in full as before.
+
 **Retry.** `stamina` retries what may be a blip and nothing else. A download is tried twice, a listing three times; both
 retry a refused or dropped connection, a body that stopped arriving, a timeout and a 5xx, and a download also retries a
 404 once, because a file index can be read minutes before the files it names. A TLS handshake the peer answers wrongly
