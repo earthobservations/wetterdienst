@@ -47,6 +47,7 @@ characters), nor for `statistics` under `per=none`, whose groups are ranked acro
 
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
 import logging
@@ -169,6 +170,24 @@ class _Selection:
     exact: bool
     #: the stations of the selection, a row for each station and dataset
     stations: StationsResult
+    #: whether the request names its `periods`, which the next request then reads too
+    periods_named: bool
+
+    def same_releases(self, rest: str) -> bool:
+        """Say whether the next request, for `rest`, reads the releases that hold the rows of `rest`.
+
+        A provider with releases infers them from the window (`_get_periods`), in its own timezone, while a row of the
+        first day of a release may be of the one before by its timestamp: a window that begins within a day after a
+        release ended reads other releases than the cut request did for those rows. Asked of the provider's own
+        function, with the window and with one a day longer, so that no date rule stands here.
+        """
+        if self.periods_named:
+            return True
+        follow = copy.copy(self.stations.request)
+        follow.start, follow.end = parse_timestamp_window(rest)
+        earlier = copy.copy(follow)
+        earlier.start = follow.start - dt.timedelta(days=1)
+        return follow._get_periods() == earlier._get_periods()  # noqa: SLF001
 
     def reads(self, ids: Sequence[str], rest: str) -> bool:
         """Say whether the next request, for `rest`, reads each of `ids` as this one did: the same datasets of them."""
@@ -230,6 +249,7 @@ def _selection_of(result: _SeriesResult, request: _SeriesRequest) -> _Selection 
         limit=min(limit or MAX_NAMED, MAX_NAMED),
         exact=exact,
         stations=stations,
+        periods_named=bool(getattr(request, "periods", None)),
     )
 
 
@@ -442,7 +462,9 @@ def _ask_for(
         if selection.replaces:
             why = " (a shorter window may select other stations)" if selection.varies else ""
             after = f" in place of {selection.replaces}{why}."
-    if not selection.exact or cut_through or not selection.reads(left_stations, rest):
+    if not (
+        selection.exact and not cut_through and selection.reads(left_stations, rest) and selection.same_releases(rest)
+    ):
         return ask, after, None
     return ask, after, {"timestamp": rest, **({"stations": named} if named else {})}
 

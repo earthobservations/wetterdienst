@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
@@ -24,6 +25,7 @@ from fastapi.testclient import TestClient
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst.model import partial_answer
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation import api as observation_api
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.ui import budget, restapi
 from wetterdienst.ui.mcp import _mark_tool_requests
@@ -56,6 +58,8 @@ class Stub:
         #: hours of a day each hourly reading is given at
         self.hours = range(0, 24, 6)
         self.paced: set[str] = set()
+        #: the day the data of the stations begins
+        self.start = START
         #: what the station list says other than the rule, by station id and resolution
         self.listed: dict[tuple[str, str], dict[str, Any]] = {}
         stub = self
@@ -72,7 +76,7 @@ class Stub:
                 hourly = parameter_or_dataset.resolution.name == "hourly"
                 first, last = DAYS[station_id]
                 stamps = [
-                    START + dt.timedelta(days=day, hours=hour)
+                    stub.start + dt.timedelta(days=day, hours=hour)
                     for day in range(first, last)
                     for hour in (stub.hours if hourly else (0,))
                 ]
@@ -415,6 +419,46 @@ def test_a_server_that_holds_stations_to_a_share_of_the_window_gives_no_next(mon
 
     assert [w["code"] for w in answer["metadata"]["warnings"]].count("answer-truncated") == 1
     assert _nexts(answer) == []
+
+
+def _set_clock(monkeypatch: pytest.MonkeyPatch, now: dt.datetime) -> None:
+    """Have the DWD observations infer the releases of a window as on `now`."""
+
+    class Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz: dt.tzinfo | None = None) -> dt.datetime:
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(observation_api, "dt", SimpleNamespace(datetime=Clock, timedelta=dt.timedelta, UTC=dt.UTC))
+
+
+@pytest.mark.parametrize(
+    ("first_day", "continued"),
+    [
+        pytest.param(dt.datetime(2020, 12, 31, 12, tzinfo=UTC), False, id="turn-of-the-year"),
+        pytest.param(dt.datetime(2020, 6, 1, tzinfo=UTC), True, id="a-day-in-june"),
+    ],
+)
+def test_a_rest_that_begins_as_a_release_ends_has_no_next(
+    stub: Stub, monkeypatch: pytest.MonkeyPatch, first_day: dt.datetime, *, continued: bool
+) -> None:
+    """In the first days of January the rows of the last hour of the year are in `historical`, by their stamps.
+
+    A request from such a stamp on reads `recent` alone: it is 1 January in the provider's timezone.
+    """
+    _set_clock(monkeypatch, dt.datetime(2021, 1, 3, 12, tzinfo=UTC))
+    stub.start = first_day
+    stub.hours = range(24)
+    params = _params(stations="00001,00004", timestamp=f"{first_day:%Y-%m-%d}/2021-01-31")
+
+    (warning,) = [w for w in _get(_tool(), params)["metadata"]["warnings"] if w["code"] == "answer-truncated"]
+
+    assert "`timestamp=" in warning["message"]
+    assert ("next" in warning) is continued
+    if continued:
+        assert warning["next"]["timestamp"].startswith("2020-06-")
+    else:
+        assert re.search(r"`timestamp=2020-12-31T2|`timestamp=2021-01-01T", warning["message"])
 
 
 # --- a request that ran out of time ---------------------------------------------------------------------------------
