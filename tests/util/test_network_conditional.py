@@ -4,10 +4,13 @@
 
 from __future__ import annotations
 
+import contextlib
+import errno
 import gzip
 import json
 import threading
 import time
+from datetime import UTC, datetime
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING, Any
@@ -40,6 +43,8 @@ class _Server(ThreadingHTTPServer):
     conditional: bool | str = True
     redirect_to: str | None = None
     before_answer: Callable[[], None] | None = None
+    #: a `304` that names neither the validators nor anything else of the file
+    bare = False
 
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), _Handler)
@@ -55,6 +60,10 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *args: object) -> None:
         pass
+
+    def date_time_string(self, timestamp: float | None = None) -> str:
+        # the real time, also while a test has moved `time.time` on: a date ahead of now is taken for none
+        return formatdate(datetime.now(UTC).timestamp() if timestamp is None else timestamp, usegmt=True)
 
     def do_GET(self) -> None:
         server = self.server
@@ -73,7 +82,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._answer(server.status, {}, b"")
         elif server.conditional == "always" or (server.conditional and matches):
             # as nginx and others do, the length of the file that is not sent
-            self._answer(304, {**headers, "Content-Length": str(len(server.body))}, b"")
+            named = {} if server.bare else headers
+            self._answer(304, {**named, "Content-Length": str(len(server.body))}, b"")
         elif server.compress:
             self._answer(200, {**headers, "Content-Encoding": "gzip"}, gzip.compress(server.body))
         else:
@@ -442,6 +452,121 @@ def test_a_304_from_another_address_than_the_copy_came_from_is_not_taken(
     assert _body(second) == b"of another file"
 
 
+def test_a_bare_304_from_another_address_is_not_taken(server: _Server, tmp_path: Path, clock: Callable) -> None:
+    """A `304` that names no validator says where it is from all the same."""
+    server.redirect_to, server.bare = "/first.txt", True
+    _get(server, tmp_path)
+    server.redirect_to, server.body = "/second.txt", b"of another file"
+    clock()
+
+    assert _body(_get(server, tmp_path)) == b"of another file"
+    assert server.answered == [302, 200, 302, 304, 302, 200]
+
+
+def test_a_304_with_a_newer_date_dates_the_copy(server: _Server, tmp_path: Path, clock: Callable) -> None:
+    """The same content stored again keeps its `ETag` and has a new `Last-Modified`."""
+    _get(server, tmp_path)
+    server.modified = "Thu, 02 Jan 2025 00:00:00 GMT"
+    clock()
+    second = _get(server, tmp_path)
+    third = _get(server, tmp_path)
+
+    assert server.answered == [200, 304]
+    assert second.last_modified == third.last_modified == datetime(2025, 1, 2, tzinfo=UTC)
+    clock()
+    _get(server, tmp_path)
+    assert server.asked[-1]["if-modified-since"] == server.modified
+    assert server.asked[-1]["if-none-match"] == '"1"'
+
+
+def test_a_renewal_without_the_lock_is_a_copy_that_is_held(
+    server: _Server, tmp_path: Path, clock: Callable, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another process holds the directory: nothing is written, and the answer is dated all the same."""
+    first = _get(server, tmp_path)
+
+    @contextlib.contextmanager
+    def taken(*_args: object, **_kwargs: object) -> Generator[bool]:
+        yield False
+
+    clock()
+    monkeypatch.setattr(network, "_locked_across_processes", taken)
+    second = _get(server, tmp_path)
+
+    assert second.from_cache is True
+    assert second.cached_at >= first.cached_at + 600
+
+
+def test_a_term_that_cannot_be_saved_is_no_second_download(
+    server: _Server, tmp_path: Path, clock: Callable, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses the replace of a metadata file that another process has open."""
+    _get(server, tmp_path)
+
+    def refused(*_args: object) -> None:
+        raise PermissionError(errno.EACCES, "in use")
+
+    clock()
+    monkeypatch.setattr(network._OneWriteCacheMetadata, "_save", refused)  # noqa: SLF001
+
+    assert _get(server, tmp_path).from_cache is True
+    assert server.answered == [200, 304]
+    assert not network._cache_dirs_unwritable_until  # noqa: SLF001
+
+
+def test_a_copy_evicted_after_its_renewal_is_told_as_downloaded(
+    server: _Server, tmp_path: Path, clock: Callable, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The blob goes between the `304` and the read of it: the full download that follows is no cache hit."""
+    _get(server, tmp_path)
+    blob = _blob(tmp_path)
+    original = network._renew  # noqa: SLF001
+
+    def then_evicted(*args: Any) -> bool:  # noqa: ANN401
+        renewed = original(*args)
+        blob.unlink()
+        return renewed
+
+    monkeypatch.setattr(network, "_renew", then_evicted)
+    clock()
+    second = _get(server, tmp_path)
+
+    assert server.answered == [200, 304, 200]
+    assert (_body(second), second.from_cache) == (b"first", False)
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_a_304_under_way_does_not_renew_a_copy_the_cooldown_keeps(
+    server: _Server, tmp_path: Path, clock: Callable, monkeypatch: pytest.MonkeyPatch, *, full: bool
+) -> None:
+    """A copy found unreadable while the server is asked is downloaded in full, also on a full volume."""
+    _get(server, tmp_path)
+    drop_cached_file(server.url(), tmp_path, _TTL)
+    _get(server, tmp_path)
+
+    def found_unreadable() -> None:
+        if full:
+            monkeypatch.setattr(network, "_write_sidecar", lambda *_args, **_kwargs: None)
+        assert drop_cached_file(server.url(), tmp_path, _TTL) is False
+
+    clock()
+    server.before_answer = found_unreadable
+    _get(server, tmp_path)
+
+    assert server.answered == [200, 200, 304, 200]
+
+
+def test_a_file_held_for_a_week_is_asked_about_after_its_week(server: _Server, tmp_path: Path, clock: Callable) -> None:
+    """The age a copy is asked about goes with the ttl: once after one week, in full after two."""
+    week = CacheExpiry.ONE_WEEK
+    _get(server, tmp_path, ttl=week)
+    clock(week.value + 60)
+    assert _get(server, tmp_path, ttl=week).from_cache is True
+    clock(week.value + 60)
+    assert _get(server, tmp_path, ttl=week).from_cache is False
+    assert server.answered == [200, 304, 200]
+
+
 def test_neither_the_query_of_an_address_nor_a_credential_is_written_beside_the_copy(
     server: _Server, tmp_path: Path, clock: Callable
 ) -> None:
@@ -458,7 +583,7 @@ def test_neither_the_query_of_an_address_nor_a_credential_is_written_beside_the_
 
 
 def test_the_sweep_keeps_what_can_still_be_asked_about(server: _Server, tmp_path: Path, clock: Callable) -> None:
-    """An expired copy with validators stays for a day, one without goes."""
+    """An expired copy with validators stays for one more term, one without goes at once."""
     _get(server, tmp_path)
     server.etag = server.modified = None
     plain = server.url("/plain.txt")
@@ -479,8 +604,8 @@ def test_the_sweep_keeps_what_can_still_be_asked_about(server: _Server, tmp_path
     )
     assert _get(server, tmp_path).from_cache is True
     assert len(server.asked) == 3
-    # a day after its body arrived nothing speaks for it
-    clock(25 * 3600)
+    # nothing has asked for it for more than one more term and an hour: it goes, though it could be asked about
+    clock(_TTL.value + 3700)
     network.NetworkFilesystemManager.get(tmp_path, _TTL, cache_disable=False).clear_expired_cache(
         expiry_time=_TTL.value
     )

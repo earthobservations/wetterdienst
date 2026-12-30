@@ -20,8 +20,10 @@ for good for closed archives. After that the source is asked whether the file ha
 `Last-Modified` it sent. An unchanged file is not downloaded again, and its copy is good for another term.
 
 - A source that sends neither is asked for the whole file, as before.
-- A copy is downloaded in full once it is a day old, whatever the source says about it.
-- For this, an expired copy stays in the folder for up to a day. `WD_CACHE_MAX_BYTES` still holds the size.
+- A copy whose download is more than a day old is downloaded in full when its time is up, whatever the source says
+  about it. For a file that is kept longer than half a day, the limit is twice that time instead.
+- Closed archives, which are kept for good, are not asked about.
+- For this, an expired copy stays in the folder a while longer. `WD_CACHE_MAX_BYTES` still holds the size.
 
 ## Cache size
 

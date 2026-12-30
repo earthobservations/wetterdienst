@@ -159,8 +159,8 @@ class File:
     """Whether the body was served from the on-disk cache rather than fetched.
 
     A caller that cannot use what it was given needs this to know whether asking again could
-    answer differently: a cached body says nothing about what the server has now, while one that
-    has just come off the wire cannot have changed in the meantime (GH-1947).
+    answer differently: a cached body may not be what the server would send now (also where it has just said the file
+    is unchanged, GH-5365), while one that has just come off the wire cannot have changed in the meantime (GH-1947).
     """
     last_modified: dt.datetime | None = None
     """When the source last wrote the file, as its `Last-Modified` header says (UTC), `None` where it sent none.
@@ -171,7 +171,8 @@ class File:
     server's date of the file, where `cached_at` is when this library made the copy: two different times.
     """
     cached_at: float | None = None
-    """When the copy the body is of was made, as `time.time()` has it, from when its download began; None where the body
+    """When the copy the body is of was made, as `time.time()` has it, from when its download began, or from when the
+    server was last asked and said it has not changed; None where the body
     is not held in the cache (the cache is off, or the download failed). For a provider whose source dates its files, to
     tell which copy a date is of (GH-2567)."""
     refusal: Refusal | None = field(default=None, repr=False)
@@ -908,14 +909,24 @@ _URL = "url"
 _IF_NONE_MATCH = "If-None-Match"
 _IF_MODIFIED_SINCE = "If-Modified-Since"
 
-#: How long after its body arrived a copy is still asked about with its validators. After that it is downloaded in
-#: full, which bounds how long a server that answers `304` wrongly (or gives two states of a file one validator) can
-#: keep an old copy in use
+#: How long after its body arrived a copy is still asked about with its validators, or two of its ttls where that is
+#: longer. After that it is downloaded in full, which bounds how long a server that answers `304` wrongly (or gives two
+#: states of a file one validator) can keep an old copy in use
 _REVALIDATE_SECONDS = 24 * 3600.0
 
 #: How long before the answer a `Last-Modified` has to lie to be asked back: a file written twice within its second
 #: has one date for both states (RFC 9110 8.8.2.2)
 _STRONG_DATE = dt.timedelta(seconds=60)
+
+
+def _answer_of(seen: Mapping[str, str | None], *, not_modified: bool = False) -> _Got:
+    """Read what a response says of the file it answered for."""
+    return _Got(
+        validators=_validators_of(seen),
+        origin=_origin_of(seen.get(_URL) or ""),
+        last_modified=_last_modified_of(dict(seen)),
+        not_modified=not_modified,
+    )
 
 
 def _origin_of(url: str) -> str:
@@ -957,6 +968,9 @@ class _Got:
     """What `HTTPFileSystem._get_file` met: a body with its validators, or a `304` with no body."""
 
     validators: _Validators | None
+    origin: str
+    """The address that answered, after any redirect (`_origin_of`)."""
+    last_modified: dt.datetime | None
     not_modified: bool = False
 
 
@@ -1005,7 +1019,7 @@ def _redirect_guard() -> TraceConfig:
         _note_answer()
         _check_redirect(params.response, params.headers, context.first_url)
         # the date is of the file at the address asked, and another file may be older than it: not sent on. An `ETag`
-        # is, and a `304` for it counts only from the address the copy came from (`_fetch_blob`)
+        # is, and a `304` for it counts only from the address the copy came from (`_renew`)
         params.headers.pop(_IF_MODIFIED_SINCE, None)
 
     async def note_last_modified(_session: object, context: SimpleNamespace, params: TraceRequestEndParams) -> None:
@@ -1932,9 +1946,10 @@ class HTTPFileSystem(_HTTPFileSystem):
                 if conditional is None:
                     msg = "the server answered 304 Not Modified to a request for the whole file"
                     raise DownloadRefusedError(msg)
-                return _Got(_validators_of(seen), not_modified=True)
-            _remember_last_modified(self.last_modified_of, rpath, _last_modified_of(seen))
-            return _Got(_validators_of(seen))
+                return _answer_of(seen, not_modified=True)
+            answer = _answer_of(seen)
+            _remember_last_modified(self.last_modified_of, rpath, answer.last_modified)
+            return answer
         finally:
             if opened is not None:
                 opened.close()
@@ -3045,11 +3060,16 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             if not expiry:
                 return
             past = {key: detail for key, detail in held.items() if time.time() - _entry_time(detail) > expiry}
-            # an expired copy that the server can still be asked about stays for that (GH-5365)
+            # an expired copy that the server can still be asked about stays for that, for one more term and at least
+            # until the next sweep (GH-5365): a copy that nothing asks for again, as of a file named by its time, goes
+            over = expiry + max(expiry, _SWEEP_MIN_INTERVAL_SECONDS)
             kept = {
                 key: detail
                 for key, detail in past.items()
-                if isinstance(detail, dict) and detail.get("fn") and _askable(directory / detail["fn"]) is not None
+                if time.time() - _entry_time(detail) <= over
+                and isinstance(detail, dict)
+                and detail.get("fn")
+                and _askable(directory / detail["fn"], expiry) is not None
             }
             if len(past) > len(kept):
                 # on a copy that is put in the place of the view once it is done (GH-4855): fsspec pops the rows in
@@ -3232,19 +3252,23 @@ def _identity_of(blob: Path) -> tuple[int, int, int]:
     return status.st_size, status.st_mtime_ns, status.st_ino
 
 
-def _askable(blob: Path) -> _Held | None:
+def _askable(blob: Path, term: float) -> _Held | None:
     """Give what a cached copy can be asked about with, None where it is to be downloaded in full.
 
     The validators are those in the record beside the blob, which is written in the same hold of the lock as the blob
     is put there and says which file it describes: by size, time and inode, so that validators are never read for
-    other bytes than theirs. None too once the body is `_REVALIDATE_SECONDS` old.
+    other bytes than theirs. None too once the body is older than `_REVALIDATE_SECONDS` and two of the `term`s (the
+    ttl) of its cache, whichever is longer.
     """
     record = _sidecar_record(blob)
     if record is None:
         return None
     try:
         identity = _identity_of(blob)
-        if record.get("ino") != identity[2] or time.time() - identity[1] / 1e9 > _REVALIDATE_SECONDS:
+        # all of it against one look at the file, which may have been replaced since the record was read
+        if (record["size"], record["mtime_ns"], record.get("ino")) != identity:
+            return None
+        if time.time() - identity[1] / 1e9 > max(_REVALIDATE_SECONDS, 2 * term):
             return None
         etag, modified, origin = record.get("etag"), record.get("modified"), record["origin"]
     except (OSError, KeyError):
@@ -3267,7 +3291,7 @@ def _held_to_ask_about(
         row = filesystem._metadata.check_file(path, None)  # noqa: SLF001
         if not row or (refetch_before is not None and row[0]["time"] < refetch_before):
             return None
-        return _askable(Path(row[1]))
+        return _askable(Path(row[1]), filesystem.expiry or 0)
     except Exception:
         log.debug("Could not look for a copy to ask about", exc_info=True)
         return None
@@ -3276,28 +3300,35 @@ def _held_to_ask_about(
 def _renew(filesystem: _LockedWholeFileCacheFileSystem, path: str, held: _Held, got: _Got, asked_at: float) -> bool:
     """Start the term of a copy anew after a `304`, False where that answer does not speak for the copy any more.
 
-    It does not where the copy has been dropped, replaced or removed while the server was asked, or where the answer
-    came from another address than the copy did. The term begins when the server was asked.
+    It does not where the copy has been dropped, replaced or removed while the server was asked, or has lost what it was
+    asked with (a drop that the cooldown kept), or where the answer came from another address than the copy did. The
+    term begins when the server was asked.
     """
-    if got.validators is not None and got.validators.origin != held.validators.origin:
+    if got.origin != held.validators.origin:
         return False
     directory = Path(filesystem.storage[-1])
     with _locked_across_processes(directory, otherwise="the term of the copy is not renewed") as proceed:
         _refresh_metadata(filesystem)
         row = filesystem._metadata.check_file(path, None)  # noqa: SLF001
-        try:
-            if not row or _identity_of(held.blob) != held.identity:
-                return False
-        except OSError:
+        if not row or _askable(held.blob, filesystem.expiry or 0) != held:
             return False
+        # in this filesystem's view also where the lock was not got and nothing is written
+        filesystem._metadata.cached_files[-1][path]["time"] = asked_at  # noqa: SLF001
         if proceed:
-            filesystem._metadata.cached_files[-1][path]["time"] = asked_at  # noqa: SLF001
+            if got.last_modified is not None and got.last_modified != _read_sidecar(held.blob):
+                # the same bytes with a date that has moved (the same content stored again): the new date is theirs
+                new = got.validators or held.validators
+                merged = _Validators(new.etag or held.validators.etag, new.modified, held.validators.origin)
+                _write_sidecar(held.blob, got.last_modified, held.blob.stat(), merged)
             try:
                 filesystem.save_cache()
             except OSError as error:
-                if not _cache_write_failed(error, permission=False):
-                    raise
-                _note_cache_unwritable(directory, error)
+                # the copy is current and is read; only its new term is not written down. A full volume is noted, and
+                # nothing else is raised: the fetch would take it for a volume that cannot be written and ask again
+                if _cache_write_failed(error, permission=False):
+                    _note_cache_unwritable(directory, error)
+                else:
+                    log.debug(f"Could not save the new term in {directory}: {error}")
     _fetched.unchanged = True
     log.info(f"{_without_url_secrets(path)} is unchanged at the source, its cached copy is kept")
     return True
@@ -3351,6 +3382,8 @@ def _get_or_renew(miss: _Miss, origin: str, temp: str, started: float) -> tuple[
     None where it has not, and its term has started anew. Else what was met and when the body was asked for.
     """
     filesystem = miss.filesystem
+    # said by `_renew` alone, and of this fetch alone
+    _fetched.unchanged = False
     held = _held_to_ask_about(filesystem, miss.path, miss.refetch_before)
     if held is None:
         return filesystem.fs.get_file(origin, temp, **miss.fetch_kwargs), started
@@ -4943,6 +4976,12 @@ def drop_cached_file(
     return True
 
 
+def _can_be_asked_with(blob: Path) -> bool:
+    """Tell whether the record beside a blob holds anything to ask the server with."""
+    record = _sidecar_record(blob)
+    return record is not None and bool(record.get("etag") or record.get("modified"))
+
+
 def _forget_validators(
     url: str, cache_dir: Path, ttl: CacheExpiry, client_kwargs: dict | None, *, use_certifi: bool
 ) -> None:
@@ -4960,9 +4999,13 @@ def _forget_validators(
         with _locked_across_processes(Path(filesystem.storage[-1]), otherwise="the record is changed without it"):
             _refresh_metadata(filesystem)
             row = filesystem._metadata.check_file(filesystem._strip_protocol(url), None)  # noqa: SLF001
-            if row and _askable(Path(row[1])) is not None:
-                _write_sidecar(Path(row[1]), _read_sidecar(Path(row[1])), Path(row[1]).stat())
-    except Exception:  # noqa: BLE001 -- best effort, the copy is downloaded in full a day after it arrived at the latest
+            if row and _can_be_asked_with(Path(row[1])):
+                blob = Path(row[1])
+                _write_sidecar(blob, _read_sidecar(blob), blob.stat())
+                if _can_be_asked_with(blob):
+                    # the record could not be written again (a full volume): without one, at the cost of the date
+                    _sidecar_of(blob).unlink()
+    except Exception:  # noqa: BLE001 -- best effort, the copy is downloaded in full once it is old enough
         log.debug("Could not forget the validators of %s", _without_url_secrets(url), exc_info=False)
 
 
