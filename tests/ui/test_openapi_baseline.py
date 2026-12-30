@@ -1677,7 +1677,7 @@ def test_an_untyped_parameter_that_gains_a_type_is_a_finding() -> None:
         _parameter(document, "kind").update(schema)
 
     assert breaking_changes(before, after) == [
-        "GET /api/v1/things: parameter kind (query): was untyped and takes only integer now"
+        "GET /api/v1/things: parameter kind (query): type changed from string to integer"
     ]
 
 
@@ -1877,3 +1877,84 @@ def test_a_pattern_that_is_split_is_compared() -> None:
 def test_integer_keys_told_by_their_enum_alone_are_no_change_of_type() -> None:
     """The side that names no type has the one the other side gives its keys."""
     assert _both({**_NUMBERS, "propertyNames": {}}, {**_NUMBERS, "propertyNames": {"enum": [1, 2]}})[0] == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param({}, {"type": "string"}, id="str"),
+        pytest.param(
+            {"default": "a"}, {"anyOf": [{"type": "string"}, {"type": "null"}], "default": "a"}, id="nullable"
+        ),
+        pytest.param({"type": "array", "items": {}}, {"type": "array", "items": {"type": "string"}}, id="list"),
+        pytest.param(
+            {"anyOf": [{"type": "array", "items": {}}, {"type": "null"}]},
+            {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+            id="nullable-list",
+        ),
+    ],
+)
+def test_an_untyped_parameter_that_is_a_string_now_takes_what_it_took(
+    before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    """A value of a query is text, whatever the document says of it."""
+    documents = [_document(), _document()]
+    for document, schema in zip(documents, (before, after), strict=True):
+        _parameter(document, "kind").clear()
+        _parameter(document, "kind").update(schema)
+
+    assert breaking_changes(*documents) == []
+
+
+@pytest.mark.parametrize(
+    ("names", "asked"),
+    [
+        pytest.param(
+            {"anyOf": [{"type": "integer"}, {"type": "string", "pattern": "^a"}]},
+            [" keys: now has the pattern ^a"],
+            id="a-string-or-an-integer",
+        ),
+        pytest.param(
+            {"anyOf": [{"type": "string", "enum": ["a"]}, {"type": "null"}]},
+            [' keys: now takes only the enum members "a"'],
+            id="a-string-or-null",
+        ),
+    ],
+)
+def test_keys_of_several_types_that_take_fewer_strings_are_a_finding(names: dict[str, Any], asked: list[str]) -> None:
+    """A key is a string, so a map that takes fewer of them breaks a request."""
+    assert any(finding.endswith(asked[0]) for finding in _both(_NUMBERS, {**_NUMBERS, "propertyNames": names})[1])
+
+
+def test_an_answer_of_every_type_that_is_said_to_be_anything_gives_no_more() -> None:
+    """`str | int | ... | list | dict | None` that is `Any | None` can hold what it held."""
+    before = {"anyOf": [*_ANY_TYPE[:4], {"type": "array", "items": {}}, {"type": "object"}]}
+    assert _both(before, {"anyOf": [{}, {"type": "null"}]})[0] == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(
+            {"type": "string", "default": "a"},
+            {"anyOf": [{"type": "string"}, {"type": "integer"}], "default": "a"},
+            id="gains-an-alternative",
+        ),
+        pytest.param(
+            {"anyOf": [{"type": "boolean"}, {"type": "null"}], "default": False},
+            {"default": False},
+            id="takes-anything",
+        ),
+    ],
+)
+def test_a_default_beside_a_looser_union_is_no_change(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """The default is the node's, which is compared once, and not one of an alternative's."""
+    assert _both(before, after)[1] == []
+
+
+def test_keys_that_were_anything_are_no_narrower_for_the_types_they_are_said_to_have() -> None:
+    """A map whose keys become `str | int` takes and gives no key it did not before."""
+    after = {**_NUMBERS, "propertyNames": {"anyOf": [{"type": "string", "pattern": "^a"}, {"type": "integer"}]}}
+
+    assert _both(_NUMBERS, after)[0] == []
+    assert _both(after, _NUMBERS)[1] == []

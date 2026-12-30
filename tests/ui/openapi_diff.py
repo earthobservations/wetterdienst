@@ -188,7 +188,12 @@ def _parameters(
             if before != after:
                 found.append(f"{where}: {name} {member} changed from {before} to {after}")
         found += _schema(
-            old, new, f"{where}: {name}", old_parameter.get("schema", {}), new_parameter.get("schema", {}), asked=True
+            old,
+            new,
+            f"{where}: {name}",
+            _as_text(old, old_parameter.get("schema", {})),
+            new_parameter.get("schema", {}),
+            asked=True,
         )
     found += [
         f"{where}: parameter {key[1]} ({key[0]}) was added and is required"
@@ -196,6 +201,21 @@ def _parameters(
         if key not in olds and parameter.get("required", False)
     ]
     return found
+
+
+def _as_text(document: _Document, schema: dict[str, Any]) -> dict[str, Any]:
+    """Type a parameter's untyped value as the string it arrives as: one that is `str` now takes what was taken.
+
+    A query, path or header value is text whatever the document says of it, and so is each item of a list of them.
+    """
+    node = document.resolve(schema)
+    if not _says_something(document, node):
+        return {**node, "type": "string"}
+    if alternatives := node.get("anyOf"):
+        return {**node, "anyOf": [_as_text(document, alternative) for alternative in alternatives]}
+    if node.get("type") == "array":
+        return {**node, "items": _as_text(document, node.get("items") or {})}
+    return schema
 
 
 def _request_body(
@@ -282,8 +302,11 @@ def _schema(
         if pair in seen:
             return []
         seen |= {pair}
-    # a node that stands in for a union has the title of its field, which is not the name of a component
-    raw_old, raw_new = ({k: v for k, v in node.items() if k != "title"} for node in (old_node, new_node))
+    # a node that stands in for a union has the title of its field, which is not the name of a component, and its
+    # default, which is compared here and is none of an alternative's
+    raw_old, raw_new = (
+        {k: v for k, v in node.items() if k not in ("title", "default")} for node in (old_node, new_node)
+    )
     old_node, new_node = old.resolve(old_node), new.resolve(new_node)
     old_alternatives = old_node.get("anyOf") or old_node.get("oneOf")
     new_alternatives = new_node.get("anyOf") or new_node.get("oneOf")
@@ -391,6 +414,7 @@ def _union(
                 (
                     len(new_alternatives) > 1
                     and not _says_something(new, candidate)
+                    and not _takes_anything(old, old_alternatives)
                     and all(_says_something(old, a) for a in old_alternatives)
                 )
                 or all(
@@ -400,6 +424,18 @@ def _union(
             )
         ]
     return found
+
+
+def _takes_anything(document: _Document, alternatives: list[dict[str, Any]]) -> bool:
+    """Say whether a union holds a value to nothing: an alternative for each type, and none that says more than that."""
+    nodes = [document.resolve(alternative) for alternative in alternatives]
+    plain = all(
+        node.keys() - _ANNOTATIONS <= {"type", "items", "additionalProperties"}
+        and not _says_something(document, node.get("items"))
+        and not _says_something(document, node.get("additionalProperties"))
+        for node in nodes
+    )
+    return plain and frozenset().union(*(_types_of(document, node) for node in nodes)) >= _ALL_TYPES
 
 
 def _is_container(node: dict[str, Any]) -> bool:
@@ -784,7 +820,8 @@ def _key_names(
     # `propertyNames` where `dict[IntEnum, V]` has one of integers
     named = [(new, after), (old, before)]
     types = [_types_of(document, names) for document, names in named if isinstance(names, dict)]
-    any_key = {"type": next((min(found) for found in types if found), "string")}
+    # (keys that may be of several types are strings, where a string is one of them)
+    any_key = {"type": next(("string" if "string" in found else min(found) for found in types if found), "string")}
 
     def held(document: _Document, names: Any) -> dict[str, Any]:  # noqa: ANN401
         """Give what a key is held to with its type: a key has one, whether or not the schema of the keys says it."""
@@ -792,6 +829,10 @@ def _key_names(
             return any_key
         return names if _types_of(document, names) else {**any_key, **names}
 
+    # keys that may be anything take no less than any others, and an answer that had them may give nothing more,
+    # whatever types the other side says its keys are of
+    if not (_says_something(new, after) if asked else _says_something(old, before)):
+        return []
     return _schema(old, new, f"{where} keys", held(old, before), held(new, after), asked=asked, seen=seen)
 
 
