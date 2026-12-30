@@ -391,6 +391,7 @@
     "placeOnMap": "Dit punt op de kaart tonen",
     "moreIn": "{count} meer in {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} van {total}",
     "stationsForecast": "Stations: DWD-verwachting",
     "stationsMeasured": "Stations: DWD-metingen",
     "stationsGhcn": "Stations: NOAA GHCN dagelijks",
@@ -1289,7 +1290,9 @@
     "nearest": "Dichtstbijzijnde station bij {place}: {station}, op {distance}.",
     "tooFar": "Er ligt geen station binnen {reach} km van {place}. Het dichtstbijzijnde, {station}, ligt op {distance} en wordt daarom niet gekozen.",
     "noneNear": "Bij {place} is geen station gevonden.",
-    "noLookup": "Kies eerst de gegevens; dan kan een opgeslagen plaats worden gebruikt."
+    "noLookup": "Kies eerst de gegevens; dan kan een opgeslagen plaats worden gebruikt.",
+    "starred": "Opgeslagen plaats",
+    "showAll": "Alle opgeslagen plaatsen tonen ({total})"
   },
   "interpolation": {
     "source": "Bron",

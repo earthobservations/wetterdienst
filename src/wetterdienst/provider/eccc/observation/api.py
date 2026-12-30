@@ -177,6 +177,10 @@ def _localize(value: dt.datetime | None, timezone: str | None) -> dt.datetime | 
     return value.replace(tzinfo=dt.timezone(_STANDARD_TIME_OFFSETS[timezone])).astimezone(dt.UTC)
 
 
+#: the year no record of ECCC's begins before, for a station the list gives no start
+_FIRST_YEAR = 1840
+
+
 class EcccObservationValues(TimeseriesValues):
     """Values class for Environment and Climate Change Canada (ECCC) observation data."""
 
@@ -309,7 +313,16 @@ class EcccObservationValues(TimeseriesValues):
         never asked for here (``_LISTED_BY_FIRST_DATE``, GH-2867).
         """
         if self._sr.start and self._sr.end:
-            return range(self._sr.start.year, self._sr.end.year + 1)
+            first_year, last_year = self._sr.start.year, min(self._sr.end.year, dt.datetime.now(dt.UTC).year)
+            listed = self._sr.df.filter(pl.col("station_id") == station_id).get_column("start_timestamp").min()
+            # a window that reaches back past the list is cut to the first row the collection has, which one request
+            # says: the dates of the list are no bound of the rows (`_edge_year`, GH-5309)
+            if first_year < (cast("dt.datetime", listed).year if listed is not None else _FIRST_YEAR):
+                first_row = self._edge_year(station_id, dataset, date_field=date_field)
+                if first_row is None:
+                    return range(0)
+                first_year = max(first_year, first_row)
+            return range(first_year, last_year + 1)
         bounds = cast("EcccObservationRequest", self._sr.request)._collection_bounds  # noqa: SLF001
         row = None
         if bounds is not None:

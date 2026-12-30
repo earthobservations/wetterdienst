@@ -473,6 +473,10 @@ def _probe_aemet_credentials(settings: Settings) -> bool | None:
     return True
 
 
+#: the year nothing is asked for before, the station list giving no start: earlier than the Spanish records
+_FIRST_YEAR = 1850
+
+
 class AemetObservationValues(TimeseriesValues):
     """Values class for AEMET OpenData observation data."""
 
@@ -579,10 +583,10 @@ class AemetObservationValues(TimeseriesValues):
     def _collect_daily(self, station_id: str) -> pl.DataFrame:
         settings = cast("Settings", self._sr.request.settings)
         api_key = settings.auth.aemet
-        start_date = self._sr.start
-        end_date = self._sr.end
-        if not start_date or not end_date or not api_key:
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None or not api_key:
             return pl.DataFrame()
+        start_date, end_date = window
 
         records = []
         for chunk_start, chunk_end in self._date_chunks(start_date, end_date):
@@ -655,10 +659,10 @@ class AemetObservationValues(TimeseriesValues):
         """
         settings = cast("Settings", self._sr.request.settings)
         api_key = settings.auth.aemet
-        start_date = self._sr.start
-        end_date = self._sr.end
-        if not start_date or not end_date or not api_key:
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None or not api_key:
             return pl.DataFrame()
+        start_date, end_date = window
 
         records = []
         for start_year, end_year in self._year_chunks(start_date.year, end_date.year):

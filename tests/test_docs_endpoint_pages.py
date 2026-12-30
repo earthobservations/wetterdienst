@@ -56,10 +56,9 @@ from wetterdienst.ui.core import (
     StationsRequest,
     StatisticsRequest,
     StormCellsRequest,
-    timestamp_parts,
 )
 from wetterdienst.ui.problems import PROBLEMS, ProblemKind
-from wetterdienst.util.datetime import parse_date_window
+from wetterdienst.util.datetime import parse_date_window, timestamp_parts
 
 ROOT = Path(__file__).parent.parent
 SNAPSHOT = ROOT / "tests" / "ui" / "openapi.snapshot.json"

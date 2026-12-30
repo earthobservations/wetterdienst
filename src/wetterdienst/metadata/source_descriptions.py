@@ -455,6 +455,28 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             'one value every ten minutes. The source states no statistic; its "Rychlost prům" (prům = průměr) is '
             "the separate element Fprum."
         ),
+        ("10_minutes", "data", "Fprum"): (
+            'Mean wind speed of the 10 minutes up to the stamp ("Rychlost prům": prům = průměr, mean), at 10 m by '
+            "convention. The source does not say how it is averaged, nor how it differs from the element F. Some "
+            "stations write it in whole m/s (Cheb, 2025)."
+        ),
+        ("10_minutes", "data", "Fmax"): (
+            'Strongest gust of the 10 minutes up to the stamp ("Max rychlost", the maximum speed), at 10 m by '
+            "convention. The source does not say over how many seconds a gust is averaged."
+        ),
+        ("10_minutes", "data", "D"): (
+            'Direction the wind is blowing from ("Směr větru"), in degrees clockwise from north (360), one value every '
+            'ten minutes. The source states no statistic; its "Směr větru prům" (prům = průměr) is the separate '
+            "element Dprum."
+        ),
+        ("10_minutes", "data", "Dprum"): (
+            'Mean direction of the wind of the 10 minutes up to the stamp ("Směr větru prům"), in degrees clockwise '
+            "from north, which it writes as 360 or 0. The source does not say how it is averaged."
+        ),
+        ("10_minutes", "data", "Dmax"): (
+            'Direction of the strongest gust of the 10 minutes up to the stamp ("Směr Fmax"), in degrees clockwise '
+            "from north (360)."
+        ),
         ("10_minutes", "data", "H"): (
             "Relative humidity at 2 m, one value every ten minutes. The source states no statistic."
         ),
@@ -489,6 +511,10 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             "(14 of 14 days at Praha-Ruzyně and Brno-Tuřany, 12 to 18 August 2025), which are above the highest "
             "reading of the finer series of the mean wind (`Fprum`) by a factor of 1.4 to 2.2, so it is a gust and "
             "no mean."
+        ),
+        ("daily", "data", "Dmax"): (
+            'Direction of the strongest gust of the day it is dated ("Směr Fmax"), in degrees clockwise from north '
+            "(360). A day whose gust (Fmax) is 0 is written with the direction 0: a calm, which has none and is null."
         ),
         ("daily", "data", "H"): (
             "Relative humidity at 2 m, the daily mean: the plain average of the observations at 06:00, 13:00 and "

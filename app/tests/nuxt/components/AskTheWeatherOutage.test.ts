@@ -387,7 +387,7 @@ describe('the reader\'s position', () => {
 
 describe('a saved town', () => {
   const toelz = { kind: 'town' as const, name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
-  const items = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const items = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
   beforeEach(() => {
     clearNuxtState('saved-places')
     clearNuxtState('saved-places-kept')
@@ -403,7 +403,7 @@ describe('a saved town', () => {
     const saved = useSavedPlaces()
     answer = inTurn('outage', 'ok')
     const wrapper = await mountAsk('/')
-    await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
+    await wrapper.find('[data-testid="place-button"]').trigger('click')
     await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
     items().find(entry => entry.textContent?.includes('Bad Tölz'))!.click()
     await vi.waitFor(() => expect(outageText(wrapper).text()).toBe(OUTAGE))

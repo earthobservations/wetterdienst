@@ -1,7 +1,9 @@
 import type { StationIdsStation } from '#shared/types/api'
 import type { MapLayer } from './map-tool'
 import type { PaletteItem } from './palette'
+import type { SavedPlaceDraft } from './saved-places'
 import type { SearchNetwork, StationMatch } from './station-search'
+import { mapAtPoint } from './coordinates'
 import { GHCN_NETWORK, mapSearchLink, mapStationLink, measurementsLink } from './map-tool'
 
 // What the search of the header does with a station (GH-3790): the networks whose stations it matches by name, what a result of each
@@ -94,6 +96,16 @@ export function stationIdLink(row: Pick<StationIdsStation, 'provider' | 'network
   if (row.provider === GHCN_NETWORK.provider && row.network === GHCN_NETWORK.network)
     return { to: mapStationLink('ghcn', row.station_id), map: true }
   return { to: measurementsLink({ resolution: row.resolution, dataset: row.dataset }, row.station_id, { provider: row.provider, network: row.network }), map: false }
+}
+
+/**
+ * Where a saved place leads from the header's search (GH-5325), which is where the same town or station found by name leads: the map with the station
+ * picked for a network it shows, and the map at its point for a town and for a station of any other network, as every tool takes such a one by its position.
+ */
+export function savedPlaceLink(place: SavedPlaceDraft): string {
+  const station = place.kind === 'station' ? place.station : undefined
+  const network = station ? searchNetworkOf(station) : null
+  return station && network ? mapStationLink(STATION_NETWORKS[network].layer, station.id) : mapAtPoint(place)
 }
 
 /** The provider's name as the search shows it (`DWD`), the networks of the lists it matches by name as it names them there (`MOSMIX forecast`), and the words of a lead to the Explorer (`opens the Explorer`) */

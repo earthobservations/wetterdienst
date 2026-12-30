@@ -1,4 +1,4 @@
-The Explorer finds weather stations on a map and reads their observations, without writing code. Choose a provider and a network, then a resolution, a dataset and parameters, then pick stations on the map. A data viewer shows the result as a table and a chart and downloads it as CSV, JSON or GeoJSON. Under it, the values details give the count, minimum, maximum, mean and sum of each parameter for each station you chose.
+The Explorer finds weather stations on a map and reads their observations, without writing code. Choose a provider and a network, then a resolution, a dataset and parameters, then pick stations on the map. A data viewer shows the result as a table and a chart and downloads it as CSV, JSON or GeoJSON. Above it, the values details give the count, minimum, maximum, mean and sum of each parameter for each station you chose.
 
 It has three modes. **Station** reads the measurements of the stations you pick. **Interpolation** estimates the values of a point from the stations around it. **Summary** takes, at each timestamp, the nearest station that has a value.
 
