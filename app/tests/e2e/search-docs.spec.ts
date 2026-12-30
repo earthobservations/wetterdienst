@@ -82,7 +82,10 @@ test.describe('the search of the documentation', () => {
     await expect(first).toContainText('Docker')
     // the live region says how many results there are, then how many in each group
     await expect(page.locator('p[role="status"]')).toContainText(/Documentation: \d+/)
-    // the arrow keys walk the one list (the other groups' results come first), and Enter opens the option that is active
+    // the arrow keys walk the one list (the other groups' results come first), and Enter opens the option that is active. A press down and up first makes the
+    // mark the reader's own: without one it goes to a station that arrives right after, and above, where this option was the first and no press followed (GH-5306)
+    await field.press('ArrowDown')
+    await field.press('ArrowUp')
     for (let step = 0; step < 40 && (await first.getAttribute('aria-selected')) !== 'true'; step++)
       await field.press('ArrowDown')
     await expect(first).toHaveAttribute('aria-selected', 'true')

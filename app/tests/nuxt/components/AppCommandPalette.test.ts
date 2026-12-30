@@ -1417,6 +1417,42 @@ describe('the command palette finding places by name', () => {
     expect(input.attributes('aria-activedescendant')).toBe(selected[0]!.attributes('id'))
   })
 
+  it('keeps the mark on a row the reader has had the time to see, whatever arrives above it: Enter takes what was marked (GH-5306)', async () => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    const before = wrapper.find('[role="option"][aria-selected="true"]').attributes('id')
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    releasePlaces!()
+    await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
+    const selected = wrapper.findAll('[role="option"]').filter(option => option.attributes('aria-selected') === 'true')
+    expect(selected.map(option => option.attributes('id'))).toEqual([before])
+    expect(input.attributes('aria-activedescendant')).toBe(before)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(navigateTo).not.toHaveBeenCalledWith(expect.stringContaining('lat=47.7614'))
+  })
+
+  it('lists below the rows a mouse is over what arrives then, and in the order of the best once it has left (GH-5306)', async () => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    await wrapper.find('input[role="combobox"]').setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    const list = wrapper.find('[role="listbox"]')
+    const rows = () => wrapper.findAll('[role="option"]').map(option => option.attributes('id'))
+    await vi.waitFor(() => expect(wrapper.findAll('[role="option"][aria-disabled="true"]')).toHaveLength(0))
+    const before = rows()
+    await list.trigger('pointermove', { pointerType: 'mouse' })
+    releasePlaces!()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Bad Tölz'))
+    expect(rows().slice(0, before.length)).toEqual(before)
+    await list.trigger('pointerleave')
+    expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz')
+  })
+
   it('does not show the answer for a text that a newer one has taken the place of, which arrives late', async () => {
     placesMode = 'slow-first'
     const wrapper = await mountPalette()

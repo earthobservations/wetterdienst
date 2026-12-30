@@ -14,7 +14,7 @@ import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
 import { rankOfDocs } from '~/utils/docs-search'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, keepOrder, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
 import { defaultFirst, draftOfTown, originOf, samePlace, savedPlaceLine } from '~/utils/saved-places'
 import { wordCount } from '~/utils/search-index'
 import { COMPARE, EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
@@ -698,7 +698,8 @@ const placesGroup = computed<PaletteGroup>(() => ({
         })),
 }))
 
-const shown = computed<PaletteGroup[]>(() => {
+/** The groups, the best first */
+const ranked = computed<PaletteGroup[]>(() => {
   // the towns (OpenStreetMap's places) lead the stations, which are the backend's matches, as they are
   if (placeMode.value)
     return [...savedGroup.value, ...osmPlacesGroup.value, placesGroup.value].filter(group => group.items.length)
@@ -734,7 +735,23 @@ const shown = computed<PaletteGroup[]>(() => {
   const below = Math.min(RANK.idOfferWord, ...answering.map(group => (group.rank ?? 0) - 0.01))
   return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
+/**
+ * The rows that were listed when a mouse moved over the list: until it leaves, or another text is typed, what arrives is listed below them, so that no row
+ * moves from under the pointer between looking and pressing (GH-5306)
+ */
+const heldOrder = shallowRef<string[] | null>(null)
+watch(query, () => {
+  heldOrder.value = null
+})
+/** What is listed */
+const shown = computed(() => heldOrder.value ? keepOrder(ranked.value, heldOrder.value) : ranked.value)
 const flat = computed(() => shown.value.flatMap(group => group.items))
+
+function holdRows(event: PointerEvent) {
+  // a finger has no place it rests at; the greyed rows of the text before are about to be replaced
+  if (event.pointerType === 'mouse' && !heldOrder.value && !flat.value.some(item => item.stale))
+    heldOrder.value = flat.value.map(item => item.id)
+}
 /** The groups as an answer to the text typed now: the greyed rows of the text before are no result of it, and are not counted (GH-4775) */
 const currentGroups = computed(() => shown.value.map(group => ({ ...group, items: group.items.filter(item => !item.stale) })).filter(group => group.items.length))
 const currentCount = computed(() => currentGroups.value.reduce((sum, group) => sum + group.items.length, 0))
@@ -748,9 +765,10 @@ watch(query, () => {
   activeIndex.value = 0
   moved = false
 })
-// The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option): results that arrive after the
-// first (the places after a pause, the stations of a list that was being read, the documentation's index when the search is first opened) may rank above it, and the
-// best match is what Enter takes while the reader waits. Once the reader has chosen, the highlight stays on that option, by its id, whatever arrives in front of it.
+// The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option) or has had the time to see it
+// (GH-5306): results that arrive right after the first (the places after a pause, the documentation's index when the search is first opened) may rank above it, and the
+// best match is what Enter takes then. Once the reader has chosen or seen it, the highlight stays on that option, by its id, whatever arrives in front of it, so that
+// Enter never opens something else than what was marked.
 // A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters holds it only until something
 // new comes above, unless the reader has chosen it.
 let highlightedFor = ''
@@ -783,9 +801,30 @@ watch(flat, (list, old) => {
     }
   }
   const at = list.findIndex(item => item.id === previous.id)
-  if (at !== -1)
-    activeIndex.value = at
+  if (at === -1) {
+    // the row is gone: the best match, and not whatever stands where it stood
+    activeIndex.value = 0
+    moved = false
+    return
+  }
+  if (at === activeIndex.value)
+    return
+  activeIndex.value = at
+  // the same row, further down or up: kept in sight
+  void nextTick(() => activeId.value && document.getElementById(activeId.value)?.scrollIntoView({ block: 'nearest' }))
 })
+/** How long a row has to have been marked to be one the reader has seen */
+const SEEN_AFTER_MS = 1000
+let seenClock: ReturnType<typeof setTimeout> | undefined
+watch([text, () => active.value && !active.value.stale ? active.value.id : null], ([, id]) => {
+  clearTimeout(seenClock)
+  if (id) {
+    seenClock = setTimeout(() => {
+      moved = true
+    }, SEEN_AFTER_MS)
+  }
+})
+onBeforeUnmount(() => clearTimeout(seenClock))
 // the stations that the search of every network found are what the reader asked for: the first of them is the active option
 watch(idSearch, async (search) => {
   if (search?.status !== 'done' || !search.rows.length)
@@ -969,6 +1008,8 @@ function click(item: PaletteItem) {
       :aria-activedescendant="activeId"
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
       @keydown="onKeydown"
+      @pointermove="holdRows"
+      @pointerleave="heldOrder = null"
     >
       <div v-for="group in shown" :key="group.id" role="group" :aria-labelledby="`${listId}-group-${group.id}`">
         <div :id="`${listId}-group-${group.id}`" role="presentation" class="px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wider text-muted">
