@@ -10,7 +10,7 @@ does not wait, and one for many runs in bursts.
   the cache holds is no request. One that `util.host_breaker` refuses is counted like any other, which errs on the side
   of asking less: with the window full it waits before it fails.
 - **One count for the process**, shared by its threads. Processes behind one address each count for themselves.
-- **A wait** is logged as a warning, once for each pause of a host, and ends with `WorkAbandoned` where the answer of
+- **A wait** of 2 seconds or more is logged as a warning, once for each pause of a host, and ends with `WorkAbandoned` where the answer of
   the request it is for is gone (`util.cancellation`: the timeout of the REST API).
 - **A 429 that comes anyway** is the `ProviderRateLimitError` it always was; nothing is learned from it.
 
