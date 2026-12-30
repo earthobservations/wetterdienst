@@ -1,6 +1,86 @@
 # GHCN (Global Historical Climatology Network)
 
-## Overview
+Daily and hourly observations of more than 100,000 stations around the globe, gathered from many weather services.
+
+```{provider-facts} noaa/ghcn
+```
+
+## A first request
+
+The daily maximum temperature of the first week of July 2024 in New York's Central Park (station `USW00094728`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
+
+request = NoaaGhcnRequest(
+    parameters=[
+        "daily/data/temperature_air_max_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("USW00094728").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=noaa \
+  --network=ghcn \
+  --parameters=daily/data/temperature_air_max_2m \
+  --stations=USW00094728 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=noaa" \
+  -d "network=ghcn" \
+  -d "parameters=daily/data/temperature_air_max_2m" \
+  -d "stations=USW00094728" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "noaa",
+  "network": "ghcn",
+  "parameters": "daily/data/temperature_air_max_2m",
+  "stations": "USW00094728",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Station ids** are GHCN's 11 characters, such as `USW00094728`.
+- **Hourly** returns one reading per full hour ([more](#one-reading-an-hour)).
+- **Elevation 0.0** is often written for an unknown height, and is read as unknown ([more](#elevation-00-is-no-elevation)).
+- **Quality:** `quality_flags` holds NCEI's verdict ([more](#the-sources-own-verdict-source)).
+
+## Datasets
+
+```{provider-matrix} noaa/ghcn
+```
+
+<details>
+<summary>Station lists, files, hours and quality flags</summary>
+
+#### Overview
 
 NOAA Global Historical Climatology Network is a collection of **hourly** and **daily** weather data put together from multiple weather
 services around the world, even those where at this moment no data is publicly offered. Resolution is fixed on daily,
@@ -11,7 +91,7 @@ The GHCN-Hourly dataset represents the previously existing ISD (Integrated Surfa
 Each station's `wmo_id` is the WMO station number the lists give it, null for the many stations that
 have none.
 
-## Elevation 0.0 is no elevation
+#### Elevation 0.0 is no elevation
 
 GHCN writes `elevation` 0.0 for a station of which it knows no elevation: 54 of the 271 stations
 at 0.0 in the hourly list stand between 150 and 4,329 m (CHM00052940 reads 500.2 to 998 hPa), and
@@ -23,7 +103,7 @@ leave such a station out, as they do a station with no elevation, instead of bri
 from a height of 0 m ([interpolation at an elevation](../../../../usage/interpolation/method.md#height-and-pressure),
 GH-3708). A station at 12.0 m is a height and is corrected.
 
-## Lost signs in the station lists
+#### Lost signs in the station lists
 
 Both station lists have lost the sign of some stations' coordinates: 48 stations (UK, Spain, France, Algeria, Burkina
 Faso and others) are listed east of Greenwich where they lie west of it, 6 to 4,571 km off, and 7 are listed north of
@@ -45,7 +125,7 @@ other list within a few km. Three more were seen and are not corrected, as two i
 them: Gecitkale, Yulinu/Takokagyn (RSM00025187) and Shemya. Check a position that looks wrong against a second source,
 and report it as an issue.
 
-## `TAXN` is not served
+#### `TAXN` is not served
 
 The readme of GHCN-Daily (v3.35) defines `TAXN` as "Average daily temperature computed as (TMAX+TMIN)/2.0". Nothing is
 published under it: `ghcnd-inventory.txt` has no `TAXN` row among its 144 elements, and the whole of
@@ -53,7 +133,7 @@ published under it: `ghcnd-inventory.txt` has no `TAXN` row among its 144 elemen
 `temperature_air_mean_2m` (`TAVG`) is the daily mean the files hold. A mean of the two extremes you can compute from the
 `TMAX` and `TMIN` that are served ([GH-3762](https://github.com/earthobservations/wetterdienst/issues/3762)).
 
-## The daily station list for some parameters
+#### The daily station list for some parameters
 
 The daily list reads `ghcnd-inventory.txt`, which gives the first and last year of each element of each station. A
 request for the whole `daily/data` lists every station the inventory has a line for, from the first year of any of its
@@ -66,7 +146,7 @@ of the named elements is no station of the request: `values` answers empty with 
 `interpolate` and `summarize` by its id raise a 404. The whole dataset has no such filter, and a latitude and longitude
 need no id.
 
-## The hourly station list and its start
+#### The hourly station list and its start
 
 The hourly list (`ghcnh-station-list.csv`) has no record span. `ghcnh-inventory.txt`, beside it (93 MB, a row for each
 station and year with the number of reports of each month), gives a start: `start_timestamp` is the first day of the
@@ -95,7 +175,7 @@ disk for each list. A body that is no inventory (an empty one, a page of an outa
 no row) or is cut off in its last line is a `DownloadError` that names the URL, never a list without starts. The search
 for a WMO, WIGOS or ICAO id does not read it.
 
-## Where the daily files are read
+#### Where the daily files are read
 
 `daily` reads the per-station files of NCEI, `https://www.ncei.noaa.gov/pub/data/ghcn/daily/by_station/<id>.csv.gz`
 (gzipped, one row for each reading, none for a reading that is missing), which are current for every station. A file is
@@ -126,7 +206,7 @@ mirror's `by_year` and `parquet` files, which the library does not read (read 20
 (`CAN01012475`) where network `0` (`CA001012475`) was used. The rules of the reader for these stations (a peak gust
 WSFG of 0 below 31 km/h is not reported, and the direction beside it) read the source flag `C` of the row, not the id.
 
-## Rows whose date is no time of day
+#### Rows whose date is no time of day
 
 A row of an hourly file whose `DATE` is no time of day is not read, and the answer carries one
 `unreadable-timestamp` warning with how many rows of the files read there were, whatever the window
@@ -139,7 +219,7 @@ the rows of 23:00 and of the next 00:00 stand on both sides of them with values 
 (14.75 and 15.35 degC on 3 April), and the row between reads 0.7 degC. Read as a second reading of
 that midnight, one could replace the real one.
 
-## One reading an hour
+#### One reading an hour
 
 The hourly files hold every report of a station, and `hourly` returns one reading for each parameter
 and full hour, stamped with the hour (GH-3000). The temperature of Denver in 2026 (read
@@ -164,7 +244,7 @@ reports (temperature from the SPECI of 22:59, sea level pressure from the METAR 
 no longer returned; read the file for it. An hour in which a parameter has no value in any report
 has one null for it, which only `drop_nulls=False` shows.
 
-## Hourly precipitation
+#### Hourly precipitation
 
 The `precipitation` column of GHCNh holds the amount of a METAR's precipitation group, which is the
 amount since the last routine report: the reports of an hour repeat a growing total, and the
@@ -194,7 +274,7 @@ This still is the total of a closing report, as the source gives it: at LAX the 
 hour are not always monotonic (2022-03-28 18:00 UTC reads 2.5, 3.3 and 3.5 mm in SPECI of another
 source, then 2.8 mm in the METAR).
 
-### Precipitation of source 412 (GH-3016)
+##### Precipitation of source 412 (GH-3016)
 
 At Denver, since April 2026, the `precipitation` of the METAR rows at the hours 02, 05, 08, 11, 14,
 17, 20 and 23 UTC (:53, one hour before the 3-hourly synoptic terms) comes from source 412,
@@ -216,7 +296,7 @@ they are is not known. A caller that needs the precipitation of an hour should l
 readings with `source:412` (`quality_flags` containing `source:412`) and take the `daily`
 resolution for longer spans.
 
-## The source's own verdict (`source`)
+#### The source's own verdict (`source`)
 
 The check `source` reads the quality flag NCEI returns with the value and flags the codes its documentation words as a
 failed check, an erroneous or a suspect value.
@@ -265,11 +345,16 @@ With `plausibility={"source": "hard"}` the value is null and the token is `rejec
 for the milder level (`Suspect`, `R` of source 382 and `f` of a derived humidity), which stays `suspect:source`; the default is `soft`, which keeps the value and writes
 `suspect:source` for both, so interpolation, summaries and `min_coverage` leave it out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
+</details>
+
 ## License
 
 The NOAA GHCN incorporates data of multiple weather services across the globe. The 
 [NOAA GHCN description](https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc:C00861) page
 includes more information on the usage, references, qualities etc.
+
+<details>
+<summary>The terms in detail</summary>
 
 NOAA waives its rights in the data under the
 [Creative Commons Zero 1.0 Universal Public Domain Dedication (CC0-1.0)](https://creativecommons.org/publicdomain/zero/1.0/):
@@ -277,6 +362,8 @@ the [GHCNh record](https://data.noaa.gov/onestop/collections/details/76ca9a6c-a4
 and [NOAA's Open Data Dissemination program](https://registry.opendata.aws/noaa-ghcn/) says it of GHCN-Daily (NCEI's
 own record of GHCN-Daily states a citation and no licence). Attribution is requested, not required; do not state or
 imply that NOAA endorses you, or that modified data is NOAA's original. Cite the product as its record asks.
+
+</details>
 
 ```{toctree}
 :hidden:

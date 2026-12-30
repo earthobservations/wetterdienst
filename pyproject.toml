@@ -432,7 +432,10 @@ changelog = "uv run python scripts/changelog.py"
     "openapi:snapshot",
     "cli:snapshot",
     "surface:snapshot",
+    "metadata:snapshot",
 ]
+# names, units and order of the parameters in the tables generated into provider pages
+"metadata:snapshot" = { cmd = "uv run pytest tests/metadata/test_generated_tables_snapshot.py -n0 -q", env = { WD_METADATA_SNAPSHOT = "write" } }
 # the frames the core hands out for every offline fixture of `tests/provider` (tests/provider/frames.snapshot.json),
 # which each of those tests is held to: run after an intended change, and read the diff. One process (`-n0`): the file
 # is written from the whole selection, and a failing test leaves it as it was

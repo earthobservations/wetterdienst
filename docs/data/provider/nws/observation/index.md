@@ -1,6 +1,87 @@
 # Observation
 
-## Overview
+Hourly observations of the last week from weather stations in the United States, the Marshall Islands, Micronesia and Palau.
+
+```{provider-facts} nws/observation
+```
+
+## A first request
+
+The three stations nearest to New York's Central Park (values are asked with a date range of the last week):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.nws.observation import NwsObservationRequest
+
+request = NwsObservationRequest(
+    parameters=[
+        "hourly/data/temperature_air_2m",
+    ],
+)
+stations = request.filter_by_rank(latlon=(40.78, -73.97), rank=3)
+print(stations.df.head(3))
+```
+
+**Command line**
+
+```bash
+wetterdienst stations \
+  --provider=nws \
+  --network=observation \
+  --parameters=hourly/data/temperature_air_2m \
+  --latitude=40.78 \
+  --longitude=-73.97 \
+  --rank=3
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
+  -d "provider=nws" \
+  -d "network=observation" \
+  -d "parameters=hourly/data/temperature_air_2m" \
+  -d "latitude=40.78" \
+  -d "longitude=-73.97" \
+  -d "rank=3"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `stations`:
+
+```json
+{
+  "provider": "nws",
+  "network": "observation",
+  "parameters": "hourly/data/temperature_air_2m",
+  "latitude": 40.78,
+  "longitude": -73.97,
+  "rank": 3
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Only the last week:** an older window returns nothing, not an error.
+- **One report an hour** is chosen from the many ([how](#one-report-an-hour)).
+- **Station list:** it names more stations than have data.
+- **Ids** are the METAR station ids of MADIS, mostly ICAO codes, such as `KNYC`.
+
+## Datasets
+
+```{provider-matrix} nws/observation
+```
+
+<details>
+<summary>The endpoint, the station list, one report an hour and quality flags</summary>
+
+#### Overview
 
 NOAA NWS Observation is a collection of **hourly** weather data from US weather stations, and from those of the Marshall Islands, Micronesia and Palau, which the NWS also serves: one report
 for each hour (see [One report an hour](#one-report-an-hour)). Resolution is fixed on hourly and data is
@@ -64,7 +145,7 @@ Pago Pago (`NSTU`) and Tinian (`PGNT`). They are listed, since deciding national
 is not something this provider should do — but only `PASY` and `NSTU` are stations
 `api.weather.gov` knows, and both are silent at present, so expect nothing from any of the six.
 
-## One report an hour
+#### One report an hour
 
 The endpoint does not serve hourly data. For a station with an ASOS it holds about 12 observations an
 hour: a 5-minute row at every multiple of five minutes (whole degrees Celsius, no sea level
@@ -99,10 +180,9 @@ there; `min_coverage` counts by the truncated hour, and a day of KDEN with its o
 of 25 hours, below its default threshold of 0.95. A missing or late METAR shows as a SPECI or a
 5-minute row in its place. Which report an hour keeps does not depend on the window of a request: the
 endpoint is asked for half an hour more on either side, and what lies outside the window is cut
-after the choice, so the edge of a window holds what a longer window holds there, within the
-500-observation cap below.
+after the choice, so the edge of a window holds what a longer window holds there.
 
-### Gaps of the kept observation
+##### Gaps of the kept observation
 
 The kept METAR or SPECI is not always complete: its temperature may not be controlled yet (MADIS
 flag `Z`, no value) while a verified 5-minute row of the same hour has one. In 15 stations over 5 days
@@ -172,11 +252,10 @@ How to read the values of the kept report:
   (sec. 3.1), and the visibility its running 10-minute harmonic mean of the 1-minute values (sec.
   4.2.3), reported in statute miles and capped at 10 SM (GH-3136).
 
-The endpoint answers at most 500 observations per request, about 40 hours, and the provider does
-not read the next page, so a longer window returns the latest 40 hours only, the oldest of them
-decided on a partial hour (GH-2994).
+The endpoint answers at most 500 observations per request, about 40 hours. The provider follows
+the pages that the answer names until the window is read (GH-2994).
 
-## The source's own verdict (`source`)
+#### The source's own verdict (`source`)
 
 Every quantity carries MADIS's QC data descriptor as `qualityControl`, the plain flag of `quality_flags` (`V`, `Z`, ...).
 The NWS API words it as "For values in observation records, the quality control flag from the MADIS system. The
@@ -199,6 +278,8 @@ row written as MADIS words it.
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`, except `Q`; the
 default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries
 leave it out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
+
+</details>
 
 ```{toctree}
 :hidden:

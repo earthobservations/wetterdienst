@@ -1,6 +1,85 @@
 # Observation
 
-## Overview
+10-minute, hourly and daily measurements of the automatic weather stations in Belgium.
+
+```{provider-facts} rmi/observation
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 at Uccle (station `6447`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.rmi.observation import RmiObservationRequest
+
+request = RmiObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("6447").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=rmi \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=6447 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=rmi" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=6447" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "rmi",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "6447",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Quality:** `quality_flags` is `1` for a validated value and `0` otherwise.
+- **Rejected values:** readings no sensor can have produced are null.
+- **The 10-minute stamp** is read as the end of its interval ([more](#the-stamp-of-the-10-minute-record)).
+
+## Datasets
+
+```{provider-matrix} rmi/observation
+```
+
+<details>
+<summary>The service, quality, one station's sunshine and the time stamps</summary>
+
+#### Overview
 
 RMI's open data service provides observations from its network of automatic weather stations
 (AWS) in Belgium, at 10-minute, hourly and daily resolution. Data is served through RMI's
@@ -34,7 +113,7 @@ no world bound can tell from the 113.2 m/s on record, so the gust stays (it is `
 2002-12-30). The long shape drops the rows without a value by default, so the token shows with
 `drop_nulls=False`.
 
-## Sunshine of station 6477 (GH-3031)
+#### Sunshine of station 6477 (GH-3031)
 
 The `sun_duration` of station 6477 is flagged `suspect:stuck` in `quality_flags` and kept (`0,suspect:stuck`: the check
 `stuck`, soft by default), in three periods of every resolution (10-minute, hourly, daily), because the sensor
@@ -57,7 +136,7 @@ read 2026-10-17), so `quality_flags` `0` tells nothing here.
 The periods are a list in the reader (`_NO_SUNSHINE`), read off the layers on 2026-10-17; the rest of
 the station's series, and the other stations, are not touched. Other sensors of 6477 were not checked.
 
-## The stamp of the 10-minute record
+#### The stamp of the 10-minute record
 
 The 10-minute stamp is read as the end of its interval, as RMI's documentation words it ("over the last 10 min"), and
 that fits the daily sum, the hourly mean and the global radiation. One observation goes against it for the other
@@ -66,6 +145,8 @@ direction to the digit, station pressure within 0.03 hPa, precipitation within 0
 the SYNOP layer is built from the record one step before the hour, or these stamps are interval starts. The data
 cannot settle it; RMI has not answered (2026-11-22). The library keeps the end reading, and the row of the
 [time reference](../../../time_reference/rmi.md) stays unverified ([GH-3137](https://github.com/earthobservations/wetterdienst/issues/3137)).
+
+</details>
 
 ## License
 

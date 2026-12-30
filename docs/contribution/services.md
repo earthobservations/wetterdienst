@@ -232,7 +232,9 @@ The provider hands over the stations of its catalogue and the core shapes them (
   [columns of a provider](../usage/python-api/select.md#columns-of-a-provider), which a test holds to the classes.
 - A frame with no rows is no stations, and a bare `pl.DataFrame()` is right: the core makes of it the empty frame of the
   columns. A provider whose catalogue can come back empty still returns early with an empty frame, because on polars
-  before 2.0 a frame without columns given a `pl.lit` column has one row, not none.
+  before 2.0 a frame without columns given a `pl.lit` column has one row, not none. The core raises a `DownloadError`
+  for a list without a station and drops the files it was made of from the cache, so a reader does neither
+  (`_expects_stations` of `TimeseriesRequest` names where none is expected).
 
 ## Step 3: Values class
 
@@ -346,8 +348,12 @@ the numbers over in the unit of its source, and:
 
 The tests hold every provider to the same rules, and fail until a new one has what they look for:
 
-- **A provider page** under `docs/data/provider/<provider>/`, with its resolutions, datasets and the parameter tables,
-  and an entry in the [overview](../data/overview.md). `tests/test_docs.py` compares them with the metadata and the
+- **A provider page** under `docs/data/provider/<provider>/`, with its resolutions and datasets, and an entry in the
+  [overview](../data/overview.md). The key facts, the matrix of datasets and the parameter tables are not written by
+  hand: a page asks for them with the directives `{provider-facts}`, `{provider-matrix}`, `{provider-resolution}` and
+  `{provider-dataset}` (`docs/_gen/provider_pages.py`; copy an existing page), and a network that needs a key also needs
+  its setting in `AUTH_FIELDS` there. The generated tables are stored in `tests/metadata/generated_tables.snapshot.json`:
+  after an intended change run `uv run poe metadata:snapshot`. `tests/test_docs.py` compares them with the metadata and the
   registry, and the README states how many services there are.
 - **Its licence and credit line**: `license` and `attribution` in the metadata (Step 1). A provider that states no
   terms declares `"license": None` and is named with the reason in `LICENSE_NOT_STATED` of

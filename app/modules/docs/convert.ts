@@ -7,6 +7,8 @@
 //   {term}`name`       2249   a link to the parameter's entry of the glossary page
 //   {code-cell}          62   a `python` block, followed by the recorded output of the cell where there is one that still fits
 //   {autodoc2-object}    51   the Markdown griffe wrote for the object, its headings below the heading the directive stands under
+//   {provider-facts}, {provider-matrix}, {provider-resolution}, {provider-dataset}: the parts of a provider page that the metadata
+//                             holds (`docs/_gen/provider_pages.py`)
 //   {note}, {warning}    10   a callout (`::note`, `::warning`; a block quote in the `.md`); `> [!NOTE]` of the README the same
 //   {include}             3   the file's text (the README from a marker, LICENSE, CHANGELOG)
 //   {parameter-glossary}, {aggregation-definitions}, {timestamp-position-definitions}, {mosmix-elements}, {provider-licenses}, {warning-codes}:
@@ -95,7 +97,7 @@ const ADMONITIONS: Record<string, string> = { note: 'Note', warning: 'Warning', 
 /** The callout components Nuxt UI has; the others of MyST are one of these */
 const CALLOUTS: Record<string, string> = { note: 'note', warning: 'warning', tip: 'tip', caution: 'caution', important: 'note', attention: 'warning', hint: 'tip', danger: 'caution', seealso: 'note' }
 
-const GENERATED = new Set(['parameter-glossary', 'aggregation-definitions', 'timestamp-position-definitions', 'mosmix-elements', 'provider-licenses', 'warning-codes', 'autodoc2-object'])
+const GENERATED = new Set(['parameter-glossary', 'aggregation-definitions', 'timestamp-position-definitions', 'mosmix-elements', 'provider-licenses', 'warning-codes', 'autodoc2-object', 'provider-facts', 'provider-matrix', 'provider-resolution', 'provider-dataset'])
 
 interface Block {
   /** `{name}` of the directive, or '' for a plain fence */
@@ -112,7 +114,7 @@ interface Block {
  * the page reads there as it did. `<!-- tabs -->` holds the variants of an example; the others name a `div` the app's styles know
  * (`main.css`: `.docs-<name>`), and hold no note or warning.
  */
-const MARK = /^<!-- (\/)?(parameters|example|intro|demo|cards|tasks|tabs) -->$/
+const MARK = /^<!-- (\/)?(parameters|parameter-table|facts|dataset-table|example|intro|demo|cards|tasks|tabs) -->$/
 
 /**
  * The marks around the live example of interpolation or summary (GH-5175): the opening one names which of the two it opens with. What stands
@@ -121,7 +123,7 @@ const MARK = /^<!-- (\/)?(parameters|example|intro|demo|cards|tasks|tabs) -->$/
 const LIVE_MARK = /^<!-- (?:live-estimate (interpolation|summary)|\/live-estimate) -->$/
 
 /** A line that was meant as one of the marks and is none: indented, or without the spaces. It would stay a comment that does nothing */
-const NEAR_MARK = /^<!--\/?(?:parameters|example|intro|demo|cards|tasks|tabs|live-estimate)-->$/
+const NEAR_MARK = /^<!--\/?(?:parameters|parameter-table|facts|dataset-table|example|intro|demo|cards|tasks|tabs|live-estimate)-->$/
 
 /** The labels of the variants of an example and the name each is kept by: the reader's choice goes from page to page by it (GH-5029) */
 export const TAB_LABELS: Readonly<Record<string, string>> = { 'Python': 'python', 'Command line': 'cli', 'REST': 'rest', 'MCP': 'mcp' }
@@ -343,6 +345,9 @@ function inline(line: string, ctx: Context): string {
   const { opts, problems } = ctx
   // the roles first: `{term}` and its code span are one thing, and a role's text is no code
   let text = line.replace(/(?<!`)\{(term|ref|doc)\}`([^`]+)`/g, (_whole, role: string, body: string) => roleLink(role, body, opts, problems))
+  // a name in a table of parameters may break after an underscore and nowhere else: it is no code span then, in which nothing can stand
+  if (ctx.target === 'mdc' && ctx.region === 'parameter-table')
+    text = text.replace(/^\| \[`([a-z0-9_]+)`\]/gm, (_whole, name: string) => `| [${name.replaceAll('_', '\\_<wbr>')}]`)
   // the code spans are put aside, so that a link whose label is code (`[`name`](page.md)`) is read as a link and a span's text is left alone
   const spans: string[] = []
   text = text.replace(/`+[^`]+`+/g, (span) => {

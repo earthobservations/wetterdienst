@@ -846,15 +846,12 @@ def test_metoffice_station_list_bounds_a_station_by_the_years_of_its_first_and_l
     ],
     ids=["header-only"],
 )
-def test_metoffice_station_list_without_a_row_is_the_empty_frame(
+def test_metoffice_station_list_without_a_row_is_a_download_error(
     monkeypatch: pytest.MonkeyPatch, content: bytes
 ) -> None:
-    """A dataset whose catalogue lists no station is a network without stations, typed as the stations frame is."""
-    from wetterdienst.model.schema import STATIONS_SCHEMA  # noqa: PLC0415
-
-    df = _stations_of(monkeypatch, content)
-    assert df.is_empty()
-    assert df.schema == STATIONS_SCHEMA
+    """A catalogue with its header and no station is no list of the dataset's stations (GH-5360)."""
+    with pytest.raises(DownloadError, match="holds no station"):
+        _stations_of(monkeypatch, content)
 
 
 @pytest.mark.parametrize("status", [401, 403])

@@ -1,17 +1,109 @@
 # LHMT
 
+The Lithuanian Hydrometeorological Service (LHMT) publishes the hourly observations of its stations through `api.meteo.lt`.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Lithuania |
+| API key | not needed |
+| Licence | [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Credit line | Lietuvos hidrometeorologijos tarnyba (LHMT) |
+| In a request | `provider="lhmt"` and a `network` |
+
+<!-- /facts -->
+
+## A first request
+
+The hourly air temperature of the first week of July 2024 in Vilnius (station `vilniaus-ams`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.lhmt.observation import LhmtObservationRequest
+
+request = LhmtObservationRequest(
+    parameters=[
+        "hourly/data/temperature_air_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("vilniaus-ams").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=lhmt \
+  --network=observation \
+  --parameters=hourly/data/temperature_air_2m \
+  --stations=vilniaus-ams \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=lhmt" \
+  -d "network=observation" \
+  -d "parameters=hourly/data/temperature_air_2m" \
+  -d "stations=vilniaus-ams" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "lhmt",
+  "network": "observation",
+  "parameters": "hourly/data/temperature_air_2m",
+  "stations": "vilniaus-ams",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **No key** is needed.
+- **Share alike:** CC BY-SA 4.0.
+- **Limits:** 180 requests a minute and 20,000 a day from one address.
+
+## Networks
+
+Stations' measurements are read as the network [observation](observation/index.md).
+
+<details>
+<summary>What the provider publishes</summary>
+
 Lietuvos hidrometeorologijos tarnyba (Lithuanian Hydrometeorological Service)
 
-## Overview
+#### Overview
 
 LHMT publishes hourly observations from the Lithuanian station network through the key-less
 `api.meteo.lt` JSON REST API. No authentication is required.
+
+</details>
 
 ## License
 
 LHMT data is provided as open data through [api.meteo.lt](https://api.meteo.lt/), "unless stated
 otherwise" under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which asks for the source
 (the Lithuanian Hydrometeorological Service) to be named and for derived data to be shared alike.
+
+<details>
+<summary>The terms in detail</summary>
 
 The conditions of use on the [portal](https://api.meteo.lt/) (Lithuanian, read 2026-11-06; translated by us) also say
 the data may be used "only for lawful and defined purposes", are given "as they are, without any guarantees", and that
@@ -20,6 +112,8 @@ Service. If the source of the data is not stated, access to the data may be ende
 of requests from one IP address is limited to 180 requests per minute. Please do not generate more than 20,000 requests
 per day from one IP address, because if the stated limit is exceeded your IP address may be blocked without warning."
 The limit is per address, so an instance that answers many callers counts as one.
+
+</details>
 
 ```{toctree}
 :hidden:

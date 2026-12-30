@@ -257,7 +257,7 @@ def test_metoffice_asks_a_station_year_it_does_not_have_once(
         parameters=[("daily", "rain", "precipitation_amount")],
         start="2015-01-02",
         end="2016-12-31",
-        settings=Settings(cache_dir=tmp_path, auth={"metoffice": "x"}),
+        settings=Settings(cache_dir=tmp_path, auth={"ceda": "user:password"}),
     ).filter_by_station_id("00009").values().all()
 
     assert server.hits == {"/1/2015.csv": 1, "/0/2015.csv": 1, "/1/2016.csv": 1, "/0/2016.csv": 1}

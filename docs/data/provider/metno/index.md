@@ -1,14 +1,103 @@
 # MET Norway
 
+MET Norway, the Norwegian Meteorological Institute, publishes the observations of its station network through the Frost API.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Norway |
+| API key | needed, set as `WD_AUTH__METNO_FROST` |
+| Licence | [CC-BY-4.0 AND NLOD-2.0](https://api.met.no/doc/License) |
+| Credit line | Data from MET Norway |
+| In a request | `provider="metno"` and a `network` |
+
+<!-- /facts -->
+
+## A first request
+
+The daily mean temperature of the first week of January 2020 in Oslo-Blindern (station `SN18700`), with your credentials in `WD_AUTH__METNO_FROST`:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.metno.frost import MetnoFrostRequest
+
+request = MetnoFrostRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2020-01-01",
+    end="2020-01-07",
+)
+values = request.filter_by_station_id("SN18700").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=metno \
+  --network=frost \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=SN18700 \
+  --timestamp=2020-01-01/2020-01-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=metno" \
+  -d "network=frost" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=SN18700" \
+  -d "timestamp=2020-01-01/2020-01-07"
+```
+
+**MCP**
+
+The [MCP](../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "metno",
+  "network": "frost",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "SN18700",
+  "timestamp": "2020-01-01/2020-01-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Key:** free client credentials from Frost are needed.
+- **Credit:** name MET Norway and the licence ([terms](#license)).
+- **Heavy traffic** is to be avoided: cache what you read.
+
+## Networks
+
+Stations' measurements are read as the network [frost](frost/index.md).
+
+<details>
+<summary>What the provider publishes</summary>
+
 Norwegian Meteorological Institute (Meteorologisk institutt)
 
-## Overview
+#### Overview
 
 MET Norway publishes historical and recent observations from the Norwegian station network
 (~4,200 stations, the closed ones included) through its Frost API, covering 10-minute, hourly, 6-hourly (historical
 only), daily, monthly and annual resolution. Access requires free client credentials, which
 you can request at [frost.met.no](https://frost.met.no/auth/requestCredentials.html) and
 provide via the `WD_AUTH__METNO_FROST` environment variable.
+
+</details>
 
 ## License
 
@@ -22,6 +111,9 @@ endorsement, CC BY 4.0 a link to the licence and a note of changes), and asks to
 MET Norway"); see its [licensing and data policy](https://api.met.no/doc/License) and the
 [free meteorological data](https://www.met.no/en/free-meteorological-data) page. See the
 [Frost API](https://frost.met.no/) documentation for details.
+
+<details>
+<summary>The terms in detail</summary>
 
 **What the Frost terms ask of a caller** (the [terms of use](https://frost.met.no/termsofuse2.html), read 2026-11-06;
 the page carries no date, and Frost's [changelog](https://frost.met.no/changelog2.html) lists 2025-09-25 as its newest
@@ -49,8 +141,11 @@ abuse that "will result in a permanent ban". The library's User-Agent is `wetter
 the application and carries no contact. Frost itself identifies the caller by the client ID, so the Frost terms ask for
 no User-Agent; an operator who wants to give a contact sets `fsspec_client_kwargs` (see
 [settings](../../../usage/settings.md)). Wetterdienst keeps what it downloads from Frost for five minutes (the
-availability listing for an hour), the station list for twelve hours and the listing of series the dates of the stations are read from for a week; it does not read Frost's cache headers, so
-these limits are its own.
+availability listing for an hour), the station list for twelve hours and the listing of series the dates of the stations are read from for a week; these limits are
+its own and not taken from Frost's `Cache-Control` or `Expires`. An expired file is asked about with the `ETag`
+and `Last-Modified` Frost sent with it, where it sent any.
+
+</details>
 
 ```{toctree}
 :hidden:

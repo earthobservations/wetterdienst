@@ -245,6 +245,9 @@ export function walkOrder(groups: readonly DocsNavGroup[]): Array<{ title: strin
   return out
 }
 
+/** The page of one resolution of a provider's network */
+const RESOLUTION_PAGE = /\/data\/provider\/[^/]+\/[^/]+\/(?:\d+_minutes?|\d+_hours|hourly|subdaily|daily|monthly|annual)$/
+
 /**
  * The page before and the page after the one at `path` in the walk: null at either end, both null for a path the navigation does not have, and no
  * page before that is in another part: the last page of a part would be named by its own title alone ("hourly"). The home is in no part.
@@ -257,7 +260,14 @@ export function neighbours(groups: readonly DocsNavGroup[], path: string): [{ ti
   const at = order.findIndex(page => page.path === path)
   if (at < 0)
     return [null, null]
+  // a resolution's title alone ("Hourly") is the same under every network: its links name the network too
+  const named = (page: { title: string, path: string } | null) => {
+    if (!page || !RESOLUTION_PAGE.test(page.path))
+      return page
+    const network = order.find(other => other.path === page.path.slice(0, page.path.lastIndexOf('/')))
+    return network ? { title: `${network.title}, ${page.title.toLowerCase()}`, path: page.path } : page
+  }
   const before = order[at - 1]
   const from = before ? sectionOfPath(sorted, before.path) : null
-  return [from && from !== sectionOfPath(sorted, path) ? null : before ?? null, order[at + 1] ?? null]
+  return [from && from !== sectionOfPath(sorted, path) ? null : named(before ?? null), named(order[at + 1] ?? null)]
 }

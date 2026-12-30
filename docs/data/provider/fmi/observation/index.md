@@ -1,6 +1,85 @@
 # Observation
 
-## Overview
+Hourly and daily measurements of the weather stations in Finland.
+
+```{provider-facts} fmi/observation
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 at Helsinki Kaisaniemi (station `100971`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.fmi.observation import FmiObservationRequest
+
+request = FmiObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("100971").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=fmi \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=100971 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=fmi" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=100971" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "fmi",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "100971",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Long hourly ranges** are read in windows of 7 days.
+- **No elevation:** FMI's station list gives none.
+- **Parameters** differ by station: one it does not measure gives no rows.
+
+## Datasets
+
+```{provider-matrix} fmi/observation
+```
+
+<details>
+<summary>Queries, station list and identifiers</summary>
+
+#### Overview
 
 FMI's Open Data platform provides access to hourly and daily observation values from the
 Finnish Meteorological Institute's station network across Finland. No API key or
@@ -28,6 +107,8 @@ stations still come back, with `wigos_id` null and the warning `wigos-ids-unavai
 Not every station measures every parameter — a station/parameter combination that FMI
 doesn't have simply contributes no rows, the same as a station reporting no data for a
 requested date range.
+
+</details>
 
 ## License
 

@@ -1,13 +1,92 @@
 # Observation
 
-## Overview
+Measurements of the weather stations in the Netherlands, the North Sea platforms and the Caribbean Netherlands, from 10-minute to annual values.
+
+```{provider-facts} knmi/observation
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 at De Bilt (station `06260`), with your key in `WD_AUTH__KNMI_EDR`:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.knmi.observation import KnmiObservationRequest
+
+request = KnmiObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("06260").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=knmi \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=06260 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=knmi" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=06260" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "knmi",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "06260",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Key:** set `WD_AUTH__KNMI_EDR` to an EDR key ([the key](#the-key)).
+- **Quota:** 1,000 requests an hour.
+- **Datasets** are read whole, also when you ask for one parameter.
+
+## Datasets
+
+```{provider-matrix} knmi/observation
+```
+
+<details>
+<summary>The key, how values are read, times, codes and stations</summary>
+
+#### Overview
 
 KNMI's [Data Platform](https://dataplatform.knmi.nl/) provides 10-minute, hourly, daily, monthly and annual in-situ
 meteorological observations from KNMI's station network across the Netherlands (the North Sea platforms and the
 Caribbean Netherlands included). The values and the stations are read from the platform's
 [EDR API](https://developer.dataplatform.knmi.nl/edr-api), which answers a range of several stations in one request.
 
-## The key
+#### The key
 
 The EDR API needs a key of its own, which is not the key of KNMI's Open Data API. Register at
 [developer.dataplatform.knmi.nl](https://developer.dataplatform.knmi.nl/) and request an EDR key in the API Catalog
@@ -31,7 +110,7 @@ The quota of a registered key is 1,000 requests an hour and 200 a second, whatev
 up) ends the query with an error that says so, with the wait KNMI sends (`Retry-After`, `RateLimit-Reset` or
 `X-Ratelimit-Reset`); a 429 that comes with none asks for 60 seconds. Nothing is read from anywhere else.
 
-## How the values are read
+#### How the values are read
 
 The EDR API answers `GET /collections/{collection}/locations/{wsi,wsi}?datetime=start/end&parameter-name=A,B` with
 CoverageJSON (asked for compressed: a year of hourly values is about 25 KB). One request holds at most 300,000 points,
@@ -96,7 +175,7 @@ that is times times parameters times stations; beyond it the API answers 413.
 The "validated" collections lag real time (hourly: the values of an hour come 5.5 to 78 hours after it, median 25), so
 only historical data is available; a period that is not yet published simply has no data in the answer.
 
-## Timestamps and codes
+#### Timestamps and codes
 
 The API stamps a value with the END of its interval, as the time coordinate of KNMI's NetCDF files does. The 10-minute
 and the hourly values keep that stamp (the air temperature of 09:00 UTC, the past minute before it, is at 09:00, an hourly
@@ -123,7 +202,7 @@ minimum air temperature at 10 cm), `VVN` and `VVX` (the minimum and maximum visi
 distance) and `W1`, `W2`, `W3`, `W5` and `W6` (the number of "daily intervals" with fog, rain, snow, thunderstorm and ice
 formation, which hold 0 or 1 for a whole year and so are no count of days).
 
-## Stations
+#### Stations
 
 `GET /collections/{collection}/locations` lists the stations: 77, the same for every collection, with the name, the
 position, the height above sea level, the `type` and the WMO number (`wmoId`, the `station_id`) and the WIGOS station
@@ -163,6 +242,8 @@ and one for the daily values of each (8 on 2026-11-12), for every resolution, ke
 Each station's `station_id` is the WMO station number (`06260`) and its `wigos_id` the full identifier. `wmo_id` is
 the number only where the identifier is `0-20000-0-<station_id>`, the WMO's own issuer; a station of the issuer 528
 (Assendelft `06233`, Horst `06392`) has a number of the Dutch scheme and a null `wmo_id`.
+
+</details>
 
 ## License
 
