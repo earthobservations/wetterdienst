@@ -53,9 +53,11 @@ from aiohttp import (
     ClientResponseError,
     ClientSSLError,
     ClientTimeout,
+    SocketTimeoutError,
     TCPConnector,
     TraceConfig,
     TraceRequestEndParams,
+    TraceRequestExceptionParams,
     TraceRequestRedirectParams,
     TraceRequestStartParams,
 )
@@ -916,6 +918,7 @@ def _redirect_guard() -> TraceConfig:
 
     It also hands the `Last-Modified` of the response that ends a request to the caller that passed a dict as
     `trace_request_ctx`, which is how a download learns the date of the file it fetched with no request of its own.
+    It also tells the host breaker of each response header, and of a request that got none.
     """
     trace = TraceConfig()
 
@@ -935,9 +938,19 @@ def _redirect_guard() -> TraceConfig:
     async def note_connecting(_session: object, _context: SimpleNamespace, _params: object) -> None:
         _connecting_since.set(time.monotonic())
 
+    async def note_answered(_session: object, _context: SimpleNamespace, _params: object) -> None:
+        _note_answer()
+
+    async def note_unanswered(_session: object, _context: SimpleNamespace, params: TraceRequestExceptionParams) -> None:
+        _note_no_answer(params.exception)
+
     trace.on_connection_create_start.append(note_connecting)
     trace.on_request_start.append(remember_first_url)
+    # a redirect is an answer too, told before it is checked
+    trace.on_request_redirect.append(note_answered)
     trace.on_request_redirect.append(check_redirect)
+    trace.on_request_end.append(note_answered)
+    trace.on_request_exception.append(note_unanswered)
     trace.on_request_end.append(note_last_modified)
     trace.on_request_end.append(_note_refusal)
     return trace
@@ -1474,7 +1487,42 @@ class _HostRefusingError(ClientConnectorError):
 
 
 class _HostSilentError(TimeoutError):
-    """Not tried: the host did not accept a connection a moment ago (`util.host_breaker`)."""
+    """Not tried: the host did not accept or answer a moment ago (`util.host_breaker`)."""
+
+
+@dataclass
+class _Request:
+    """A request that is on its connection and not yet answered, for `host_breaker`."""
+
+    key: tuple[str, int | None, str | None]
+    url: str
+    began: float
+    #: how long it waits for the next bytes, the first ones included
+    limit: float | None
+    probe: int | None
+
+
+#: the request of this task that `_BreakerConnector` connected last, until its response header or its failure
+_unanswered: ContextVar[_Request | None] = ContextVar("wd_unanswered", default=None)
+
+
+def _note_answer() -> None:
+    """Tell the breaker of the response header that the request of this task got."""
+    if (request := _unanswered.get()) is not None:
+        _unanswered.set(None)
+        host_breaker.answered(request.key)
+
+
+def _note_no_answer(error: BaseException) -> None:
+    """Tell the breaker of a request that ended without a response header."""
+    if (request := _unanswered.get()) is None:
+        return
+    _unanswered.set(None)
+    limit = request.limit
+    if isinstance(error, SocketTimeoutError) and limit and limit >= host_breaker_module.SILENT_SECONDS:
+        host_breaker.silent(request.key, request.url, began=request.began, probe=request.probe)
+    elif request.probe is not None:
+        host_breaker.released(request.key, request.probe)
 
 
 #: on an error whose chain is cut (raised `from None`), the reason the breaker refused it with
@@ -1519,6 +1567,8 @@ _NO_CONNECTION_ERRNOS = frozenset(
 class _BreakerConnector(TCPConnector):
     """A `TCPConnector` that does not connect to a host that failed to lately (`util.host_breaker`).
 
+    It notes the request it connected, for the trace to tell whether it was answered (`_redirect_guard`).
+
     It does nothing while the breaker is off. Here, and not around a download, because this is where a connection is
     made: a copy from the cache never comes here, a listing, a post and a redirect to another host do.
     """
@@ -1528,6 +1578,25 @@ class _BreakerConnector(TCPConnector):
             return await super().connect(req, traces, timeout)
         proxy = req.proxy
         key = (req.url.host or "", req.url.port, f"{proxy.host}:{proxy.port}" if proxy else None)
+        may_send, request_probe = host_breaker.admit_request(key)
+        if not may_send:
+            raise self._not_tried(req, "silent")
+        try:
+            connection = await self._connect(key, req, traces, timeout)
+        except BaseException:
+            if request_probe is not None:
+                host_breaker.released(key, request_probe)
+            raise
+        _unanswered.set(_Request(key, str(req.url), host_breaker.started(), timeout.sock_read, request_probe))
+        return connection
+
+    async def _connect(
+        self,
+        key: tuple[str, int | None, str | None],
+        req: ClientRequest,
+        traces: list[Trace],
+        timeout: ClientTimeout,  # noqa: ASYNC109
+    ) -> Connection:
         kind, probe = await self._admit(key)
         if kind is not None:
             raise self._not_tried(req, kind)
@@ -1573,8 +1642,9 @@ class _BreakerConnector(TCPConnector):
     @staticmethod
     def _not_tried(req: ClientRequest, kind: Kind) -> Exception:
         reason = "not asked again for a few seconds"
-        if kind == "timeout":
-            return _HostSilentError(f"{req.url.host} did not accept a connection a moment ago and is {reason}")
+        if kind != "refused":
+            what = "did not accept a connection" if kind == "timeout" else "did not answer"
+            return _HostSilentError(f"{req.url.host} {what} a moment ago and is {reason}")
         refused = ConnectionRefusedError(errno.ECONNREFUSED, f"refused a moment ago, {reason}")
         return _HostRefusingError(req.connection_key, refused)
 
