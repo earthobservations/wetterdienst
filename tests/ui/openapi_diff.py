@@ -203,26 +203,43 @@ def _parameters(
     return found
 
 
-def _as_text(document: _Document, schema: dict[str, Any]) -> dict[str, Any]:
+def _as_text(document: _Document, schema: dict[str, Any], seen: frozenset[str] = frozenset()) -> dict[str, Any]:
     """Type a parameter's untyped value as the string it arrives as: one that is `str` now takes what was taken.
 
-    A query, path or header value is text whatever the document says of it, and so is each item of a list of them.
+    A query, path or header value is text whatever the document says of it, and so are a field of a form and each item
+    of a list of them.
     """
+    if "$ref" in schema:
+        # a type that holds itself (`N = int | list[N]`) is left where it comes up again
+        if schema["$ref"] in seen:
+            return schema
+        seen |= {schema["$ref"]}
     node = document.resolve(schema)
     for union in ("anyOf", "oneOf"):
         if alternatives := node.get(union):
-            return {**node, union: [_as_text(document, alternative) for alternative in alternatives]}
+            return {**node, union: [_as_text(document, alternative, seen) for alternative in alternatives]}
     if node.get("type") == "array":
         typed = dict(node)
-        if (items := node.get("items")) is not False:
-            typed["items"] = _as_text(document, items if isinstance(items, dict) else {})
-        if places := node.get("prefixItems"):
-            typed["prefixItems"] = [_as_text(document, place) for place in places]
+        items, places = node.get("items"), node.get("prefixItems")
+        # beside `prefixItems`, no `items` is not a list of anything
+        if isinstance(items, dict) or (items in (None, True) and not places):
+            typed["items"] = _as_text(document, items if isinstance(items, dict) else {}, seen)
+        if places:
+            typed["prefixItems"] = [_as_text(document, place, seen) for place in places]
         return typed
     # members of an enum say what they are without a type, as those of `Literal["a", 1]` do
     if _types_of(document, node) or node.keys() & {"enum", "const"}:
         return schema
     return {**node, "type": "string"}
+
+
+def _as_form(document: _Document, media: str, schema: dict[str, Any]) -> dict[str, Any]:
+    """Type the untyped fields of a form's body as text, as a parameter's value is; any other body stays."""
+    if media not in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        return schema
+    node = document.resolve(schema)
+    fields = {name: _as_text(document, field) for name, field in node.get("properties", {}).items()}
+    return {**node, "properties": fields} if fields else schema
 
 
 def _request_body(
@@ -245,7 +262,7 @@ def _request_body(
                 old,
                 new,
                 f"{where}: request body {media}",
-                old_media.get("schema", {}),
+                _as_form(old, media, old_media.get("schema", {})),
                 new_media.get("schema", {}),
                 asked=True,
             )

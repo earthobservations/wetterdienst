@@ -2007,3 +2007,37 @@ def test_a_format_that_the_keys_of_a_map_gain_or_lose_is_a_finding(key_format: s
 
     assert _both(_NUMBERS, dated)[0] == [f" keys: format changed from none to {key_format}"]
     assert _both(dated, _NUMBERS)[1] == [f" keys: format changed from {key_format} to none"]
+
+
+def test_a_parameter_of_a_type_that_holds_itself_is_compared() -> None:
+    """`N = int | list[N]` as a query parameter, which FastAPI writes as a component."""
+    document = _document()
+    document["components"]["schemas"]["N"] = {
+        "anyOf": [{"type": "integer"}, {"type": "array", "items": {"$ref": "#/components/schemas/N"}}]
+    }
+    _parameter(document, "kind").clear()
+    _parameter(document, "kind").update({"$ref": "#/components/schemas/N"})
+
+    assert breaking_changes(document, document) == []
+
+
+def test_a_tuple_parameter_that_takes_a_list_now_is_no_change() -> None:
+    """`tuple[int, int]` that is `list[int]` takes what was taken."""
+    pair = {"type": "array", "prefixItems": [{"type": "integer"}] * 2, "minItems": 2, "maxItems": 2}
+    documents = [_document(), _document()]
+    for document, schema in zip(documents, (pair, {"type": "array", "items": {"type": "integer"}}), strict=True):
+        _parameter(document, "kind").clear()
+        _parameter(document, "kind").update(schema)
+
+    assert breaking_changes(*documents) == []
+
+
+@pytest.mark.parametrize("media", ["application/x-www-form-urlencoded", "multipart/form-data"])
+def test_an_untyped_form_field_that_is_a_string_now_takes_what_it_took(media: str) -> None:
+    """A field of a form is text, as a value of a query is."""
+    documents = [_document(), _document()]
+    for document, field in zip(documents, ({}, {"type": "string"}), strict=True):
+        body = {"type": "object", "properties": {"x": field}}
+        document["paths"]["/api/v1/things"]["get"]["requestBody"] = {"content": {media: {"schema": body}}}
+
+    assert breaking_changes(*documents) == []
