@@ -619,7 +619,7 @@
       "stationIds": "Eine Station über ihre WMO-, WIGOS- oder ICAO-Kennung"
     },
     "examples": {
-      "ways": "Wege zu fragen",
+      "ways": "So kannst du fragen",
       "commandLine": "Kommandozeile",
       "date": "Datum",
       "year": "Jahr",
@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "Wie heiß war es jemals?",
-        "text": "Die fünf höchsten Tagesmaxima in der Messreihe einer Station.",
+        "text": "Die höchsten Tagesmaxima in der Messreihe einer Station: die fünf höchsten und jeder Tag, der mit dem fünften gleichzieht.",
         "empty": "Die Station hat keinen Wert."
       },
       "frost": {
@@ -674,8 +674,8 @@
       },
       "warnings": {
         "title": "Gibt es Wetterwarnungen?",
-        "text": "Die Warnungen des DWD, die gerade für einen Ort gelten.",
-        "empty": "Gute Nachricht: Für diesen Ort gilt keine Warnung."
+        "text": "Die Warnungen des DWD, die für einen Ort gelten oder angekündigt sind.",
+        "empty": "Gute Nachricht: Für diesen Ort gilt keine Warnung und keine ist angekündigt."
       },
       "storms": {
         "title": "Sind Gewitter in der Nähe?",
@@ -693,12 +693,12 @@
         "empty": "Für diesen Tag ließ sich kein Wert interpolieren."
       },
       "everywhere": {
-        "title": "Wer misst diese Station noch?",
+        "title": "Wer misst noch an dieser Station?",
         "text": "Dieselbe WMO-Nummer bei allen Anbietern.",
         "empty": "Keine Station hat diese Nummer."
       },
       "summary": {
-        "title": "Welche nächste Station hat einen Wert?",
+        "title": "Welches ist die nächste Station mit einem Wert?",
         "text": "Der Wert für einen Ort, von der nächstgelegenen Station, die einen hat.",
         "empty": "Keine Station in der Nähe hat für diesen Tag einen Wert."
       },
@@ -722,7 +722,7 @@
       "timestamp": "Datum oder Zeitraum (z. B. 2020-01-01/2020-12-31)",
       "periods": "Welche Ausgaben der Messreihe gelesen werden: die älteren Jahre und die neuesten",
       "sort": "Die Reihenfolge: der höchste Wert zuerst",
-      "first": "Wie viele Zeilen bleiben",
+      "first": "Wie viele der höchsten Zeilen bleiben, Gleichstände eingeschlossen",
       "filter": "Nur die Tage, die diese Bedingung erfüllen, werden gezählt",
       "aggregate": "Was je Gruppe berechnet wird",
       "by": "Eine Gruppe je Jahr",

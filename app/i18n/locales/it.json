@@ -625,7 +625,7 @@
       "year": "Anno",
       "frostDays": "Giorni di gelo",
       "days": "giorni",
-      "incomplete": "Non tutti i giorni di quest’anno hanno un valore, quindi il numero reale può essere più alto.",
+      "incomplete": "Non tutti i giorni di quest'anno hanno un valore, quindi il numero reale può essere più alto.",
       "station": "Stazione",
       "distance": "Distanza",
       "height": "Quota",
@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "Quanto caldo ha mai fatto?",
-        "text": "Le cinque massime giornaliere più alte nella serie di una stazione.",
+        "text": "Le massime giornaliere più alte nella serie di una stazione: le prime cinque e tutti i giorni a pari merito con la quinta.",
         "empty": "La stazione non ha alcun valore."
       },
       "frost": {
@@ -674,21 +674,21 @@
       },
       "warnings": {
         "title": "Ci sono allerte meteo?",
-        "text": "Le allerte del DWD in vigore ora in un luogo.",
-        "empty": "Buone notizie: nessuna allerta in vigore in questo luogo."
+        "text": "Le allerte del DWD in vigore o annunciate per un luogo.",
+        "empty": "Buone notizie: nessuna allerta in vigore o annunciata per questo luogo."
       },
       "storms": {
         "title": "Ci sono temporali in zona?",
-        "text": "Le celle temporalesche entro 200 km da un luogo, dall’ultima scansione radar.",
+        "text": "Le celle temporalesche entro 200 km da un luogo, dall'ultima scansione radar.",
         "empty": "Buone notizie: nessuna cella temporalesca entro 200 km."
       },
       "rainfall": {
         "title": "Quanta pioggia deve smaltire uno scarico?",
-        "text": "Le piogge di progetto del DWD (KOSTRA): l’altezza che cade in un’ora, secondo la sua frequenza.",
+        "text": "Le piogge di progetto del DWD (KOSTRA): l'altezza che cade in un'ora, secondo la sua frequenza.",
         "empty": "Il punto è fuori dalla griglia."
       },
       "between": {
-        "title": "Che valore c’era tra le stazioni?",
+        "title": "Che valore c'era tra le stazioni?",
         "text": "Un valore per un luogo senza stazione, interpolato da quelle intorno.",
         "empty": "Non è stato possibile interpolare un valore per questo giorno."
       },
@@ -721,8 +721,8 @@
       "stations": "ID della/e stazione/i, separati da virgola",
       "timestamp": "Data o intervallo di date (es. 2020-01-01/2020-12-31)",
       "periods": "Quali pubblicazioni della serie vengono lette: gli anni passati e quelli recenti",
-      "sort": "L’ordine: prima il valore più alto",
-      "first": "Quante righe vengono tenute",
+      "sort": "L'ordine: prima il valore più alto",
+      "first": "Quante delle righe più alte vengono tenute, pari merito compresi",
       "filter": "Si contano solo i giorni che soddisfano questa condizione",
       "aggregate": "Che cosa viene calcolato per ogni gruppo",
       "by": "Un gruppo per anno",
@@ -735,7 +735,7 @@
       "duration": "Durata della pioggia in minuti",
       "wmo_id": "Il numero OMM della stazione",
       "sections": "Quali parti della cronologia",
-      "with_metadata": "Aggiunge ai metadati l’unità di ogni parametro"
+      "with_metadata": "Aggiunge ai metadati l'unità di ogni parametro"
     },
     "formatCompact": "Testo compatto: una tabella breve sotto le righe di intestazione",
     "formatNdjson": "Un oggetto JSON per riga",

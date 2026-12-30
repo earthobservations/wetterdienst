@@ -54,6 +54,19 @@ test.describe('the examples of the API page', () => {
     await expect(answer.getByRole('region', { name: 'Raw JSON' })).toContainText('"values"')
   })
 
+  test('says what the answer is missing', async ({ page }) => {
+    await api(page, route => json(route, { ...YESTERDAY, metadata: { ...YESTERDAY.metadata, warnings: [{ code: 'something-new', message: 'Precipitation has no rows.' }] } }))
+    await page.goto('/api')
+    await run(page).click()
+    await expect(page.getByTestId('api-example-answer').getByTestId('response-warnings')).toContainText('Precipitation has no rows.')
+  })
+
+  test('takes an endpoint button to the question, with the keyboard\'s focus', async ({ page }) => {
+    await page.goto('/api')
+    await page.getByRole('button', { name: 'kostra', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'How much rain must a drain take?' })).toBeFocused()
+  })
+
   test('marks a year that is not complete', async ({ page }) => {
     await api(page, route => json(route, FROST))
     await page.goto('/api')
@@ -71,7 +84,7 @@ test.describe('the examples of the API page', () => {
     await page.goto('/api')
     await pick(page, 'Are there weather warnings?')
     await run(page).click()
-    await expect(page.getByTestId('api-example-answer').getByText('Good news: no warning is in force at this place.').last()).toBeVisible()
+    await expect(page.getByTestId('api-example-answer').getByText('Good news: no warning is in force or announced for this place.').last()).toBeVisible()
     await expect(page.getByTestId('api-example-answer').getByRole('table')).toHaveCount(0)
   })
 
@@ -79,7 +92,7 @@ test.describe('the examples of the API page', () => {
     await api(page, route => route.fulfill({ status: 502, contentType: 'application/problem+json', body: JSON.stringify({ detail: 'The provider did not answer.', status: 502 }) }))
     await page.goto('/api')
     await run(page).click()
-    await expect(page.getByTestId('api-example-failed')).toContainText('The provider did not answer.')
+    await expect(page.getByRole('alert').filter({ hasText: 'The provider did not answer.' })).toBeVisible()
     await expect(page.getByTestId('api-example-answer')).toHaveCount(0)
   })
 
@@ -107,6 +120,12 @@ test.describe('the examples of the API page', () => {
   test('runs nothing while a field is empty', async ({ page }) => {
     await page.goto('/api')
     await page.getByLabel('Date').fill('')
+    await expect(run(page)).toBeDisabled()
+    await pick(page, 'How many frost days did each year have?')
+    await page.getByLabel('First year').fill('20')
+    await expect(run(page)).toBeDisabled()
+    await pick(page, 'Who else measures at this station?')
+    await page.getByLabel('WMO number').fill('abc')
     await expect(run(page)).toBeDisabled()
   })
 

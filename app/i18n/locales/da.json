@@ -613,8 +613,8 @@
       "glossary": "Hvad hver parameter betyder, med enhed",
       "settings": "Hvad denne server tillader",
       "statistics": "Antal, summer og middelværdier pr. år, måned eller døgn",
-      "alerts": "DWD’s vejrvarsler",
-      "stormCells": "Tordenceller fra DWD’s radar",
+      "alerts": "DWD's vejrvarsler",
+      "stormCells": "Tordenceller fra DWD's radar",
       "kostra": "Skybrudsstatistik (KOSTRA) for et punkt",
       "stationIds": "En station efter dens WMO-, WIGOS- eller ICAO-id"
     },
@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "Hvor varmt har det nogensinde været?",
-        "text": "De fem højeste døgnmaksima i én stations måleserie.",
+        "text": "De højeste døgnmaksima i én stations måleserie: de fem højeste og hvert døgn, der står lige med det femte.",
         "empty": "Stationen har ingen værdi."
       },
       "frost": {
@@ -674,8 +674,8 @@
       },
       "warnings": {
         "title": "Er der vejrvarsler?",
-        "text": "DWD’s varsler, der gælder for et sted lige nu.",
-        "empty": "Godt nyt: der gælder ingen varsler for dette sted."
+        "text": "DWD's varsler, der gælder eller er udsendt på forhånd for et sted.",
+        "empty": "Godt nyt: der hverken gælder eller er varslet noget for dette sted."
       },
       "storms": {
         "title": "Er der tordenvejr i nærheden?",
@@ -684,7 +684,7 @@
       },
       "rainfall": {
         "title": "Hvor meget regn skal et afløb kunne tage?",
-        "text": "DWD’s dimensionsgivende regn (KOSTRA): mængden på én time efter, hvor ofte den forekommer.",
+        "text": "DWD's dimensionsgivende regn (KOSTRA): mængden på én time efter, hvor ofte den forekommer.",
         "empty": "Punktet ligger uden for nettet."
       },
       "between": {
@@ -722,7 +722,7 @@
       "timestamp": "Dato eller datointerval (f.eks. 2020-01-01/2020-12-31)",
       "periods": "Hvilke udgivelser af serien der læses: de ældre år og de seneste",
       "sort": "Rækkefølgen: den højeste værdi først",
-      "first": "Hvor mange rækker der beholdes",
+      "first": "Hvor mange af de højeste rækker der beholdes, uafgjorte medregnet",
       "filter": "Kun døgn, der opfylder denne betingelse, tælles",
       "aggregate": "Hvad der beregnes for hver gruppe",
       "by": "Én gruppe pr. år",

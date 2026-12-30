@@ -590,7 +590,7 @@
     "title": "REST-API",
     "subtitle": "Kréi programmateschen Zougang zu Wiederdaten",
     "introTitle": "Wéi eng Ufro funktionéiert",
-    "introText": "D'REST-API ass dat, wou dës App selwer drop leeft: den Explorer, d'Diagrammer an d'Kaarte froen se no hiren Daten, an däin eegene Programm kann dat och. Déi meescht Netzwierker brauche weder Kont nach Schlëssel. Eng Ufro nennt en Ubidder, en Netzwierk an déi gewënscht Parameter, geschriwwen als {datasetPath} fir e ganzen Datesaz oder {parameterPath} fir eng eenzel Miessung, a kann d'Äntwert no Statiounen, no engem Datum oder Zäitraum oder no engem Punkt an enger Distanz aschränken. D’Beispiller hei drënner sinn komplett Ufroen, déi s du ausféiere kanns.",
+    "introText": "D'REST-API ass dat, wou dës App selwer drop leeft: den Explorer, d'Diagrammer an d'Kaarte froen se no hiren Daten, an däin eegene Programm kann dat och. Déi meescht Netzwierker brauche weder Kont nach Schlëssel. Eng Ufro nennt en Ubidder, en Netzwierk an déi gewënscht Parameter, geschriwwen als {datasetPath} fir e ganzen Datesaz oder {parameterPath} fir eng eenzel Miessung, a kann d'Äntwert no Statiounen, no engem Datum oder Zäitraum oder no engem Punkt an enger Distanz aschränken. D'Beispiller hei drënner sinn komplett Ufroen, déi s du ausféiere kanns.",
     "answersTitle": "Wat eng Äntwert enthält",
     "answersText": "All Äntwert enthält niewent den Daten e Metadateblock: d'Versioun vun der API, d'Lizenz an d'Quellenangab vum Ubidder, eng Notiz doriwwer, wat Wetterdienst mat den Date gemaach huet, an eventuell Warnungen. Gëff d'Quellenangab weider, wa s du déi kritt Date publizéiers. Eng Ufro, déi feelschléit, gëtt mat engem JSON-Problemdokument beäntwert, dat en Typ, e Status an d'Kennung vun der Ufro huet, fir datt e Programm eng ofgeleent Ufro vun engem Ausfall ënnerscheede kann; eng Äntwert ouni Reien ass eng Äntwert, kee Feeler.",
     "referenceText": "Déi komplett Referenz vun all Endpunkt an all Optioun ass d'OpenAPI-Dokument vun dësem Server, dat d'Dokumentatioun als interaktiv Säit weist.",
@@ -598,7 +598,7 @@
     "endpointsTitle": "Endpunkten",
     "examplesTitle": "Beispiller",
     "formatsTitle": "Äntwertformater",
-    "formatsText": "Den Ufroparameter {format} bestëmmt d’Form vun der Äntwert; net all Endpunkt bitt all Form.",
+    "formatsText": "Den Ufroparameter {format} bestëmmt d'Form vun der Äntwert; net all Endpunkt bitt all Form.",
     "formatJson": "JSON-Format (Standard)",
     "formatCsv": "CSV-Format",
     "formatGeojson": "GeoJSON-Format fir Kaarten",
@@ -647,44 +647,44 @@
       "open": "Äntwert opmaachen",
       "copy": "Kopéieren",
       "copied": "Kopéiert",
-      "parts": "Wat d’Deeler bedeiten",
+      "parts": "Wat d'Deeler bedeiten",
       "answer": "Äntwert",
       "raw": "Réit JSON",
-      "failed": "D’Ufro ass feelgeschloen",
+      "failed": "D'Ufro ass feelgeschloen",
       "answered": "Zeilen: {count}",
       "yesterday": {
-        "title": "Wéi war d’Wieder gëschter?",
-        "text": "D’Deeswäerter vun Temperatur an Nidderschlag vun enger Statioun.",
-        "empty": "D’Statioun huet fir dësen Dag nach kee Wäert."
+        "title": "Wéi war d'Wieder gëschter?",
+        "text": "D'Deeswäerter vun Temperatur an Nidderschlag vun enger Statioun.",
+        "empty": "D'Statioun huet fir dësen Dag nach kee Wäert."
       },
       "record": {
         "title": "Wéi waarm war et schonn eemol?",
-        "text": "Déi fënnef héchst Deesmaxima an der Miessrei vun enger Statioun.",
-        "empty": "D’Statioun huet kee Wäert."
+        "text": "Déi héchst Deesmaxima an der Miessrei vun enger Statioun: déi fënnef héchst an all Dag, deen d'selwecht héich ass wéi de fënneften.",
+        "empty": "D'Statioun huet kee Wäert."
       },
       "frost": {
         "title": "Wéi vill Frascht-Deeg hat all Joer?",
         "text": "Deeg mat engem Minimum ënner 0 °C, pro Joer gezielt.",
-        "empty": "D’Statioun huet an dëse Joren kee Wäert."
+        "empty": "D'Statioun huet an dëse Joren kee Wäert."
       },
       "nearest": {
-        "title": "Wéi eng Statioune leien am nooten?",
+        "title": "Wéi eng Statioune leien am noosten?",
         "text": "Déi fënnef Statioune mat Deeswäerter, déi engem Uert am nooste sinn.",
         "empty": "Keng Statioun fonnt."
       },
       "warnings": {
         "title": "Ginn et Wiederwarnungen?",
-        "text": "D’Warnunge vum DWD, déi elo fir en Uert gëllen.",
-        "empty": "Gutt Noriicht: Fir dësen Uert gëllt keng Warnung."
+        "text": "D'Warnunge vum DWD, déi fir en Uert gëllen oder ugekënnegt sinn.",
+        "empty": "Gutt Noriicht: Fir dësen Uert gëllt keng Warnung an et ass keng ugekënnegt."
       },
       "storms": {
         "title": "Sinn Donnerwieder an der Géigend?",
-        "text": "D’Donnerwiederzellen am Ëmkrees vun 200 km ëm en Uert, aus dem neiste Radarscan.",
+        "text": "D'Donnerwiederzellen am Ëmkrees vun 200 km ëm en Uert, aus dem neiste Radarscan.",
         "empty": "Gutt Noriicht: keng Donnerwiederzell bannent 200 km."
       },
       "rainfall": {
         "title": "Wéi vill Reen muss en Ofloss ophuelen?",
-        "text": "D’Bemiessungsreene vum DWD (KOSTRA): d’Héicht, déi an enger Stonn fält, no hirer Heefegkeet.",
+        "text": "D'Bemiessungsreene vum DWD (KOSTRA): d'Héicht, déi an enger Stonn fält, no hirer Heefegkeet.",
         "empty": "De Punkt läit ausserhalb vum Raster."
       },
       "between": {
@@ -704,7 +704,7 @@
       },
       "history": {
         "title": "Wéi huet dës Statioun geheescht?",
-        "text": "D’Nimm, déi eng Statioun hat, aus dem Historique vun hire Metadaten.",
+        "text": "D'Nimm, déi eng Statioun hat, aus dem Historique vun hire Metadaten.",
         "empty": "Keen Historique erfaasst."
       }
     },
@@ -721,9 +721,9 @@
       "stations": "Statiouns-ID(en), duerch Komma getrennt",
       "timestamp": "Datum oder Datumberäich (z.B. 2020-01-01/2020-12-31)",
       "periods": "Wéi eng Ausgabe vun der Miessrei gelies ginn: déi méi al Joren an déi rezent",
-      "sort": "D’Reiefolleg: den héchste Wäert fir d’éischt",
-      "first": "Wéi vill Zeile bleiwen",
-      "filter": "Nëmmen d’Deeg, déi dës Bedingung erfëllen, ginn gezielt",
+      "sort": "D'Reiefolleg: den héchste Wäert fir d'éischt",
+      "first": "Wéi vill vun den héchsten Zeile bleiwen, gläich Wäerter matgezielt",
+      "filter": "Nëmmen d'Deeg, déi dës Bedingung erfëllen, ginn gezielt",
       "aggregate": "Wat fir all Grupp ausgerechent gëtt",
       "by": "Eng Grupp pro Joer",
       "latitude": "Breetegrad vum Uert",
@@ -733,9 +733,9 @@
       "distance": "Ëmkrees ëm den Uert a km",
       "track": "Ouni déi virausgesot Zuchbunn vun all Zell",
       "duration": "Dauer vum Reen a Minutten",
-      "wmo_id": "D’WMO-Nummer vun der Statioun",
+      "wmo_id": "D'WMO-Nummer vun der Statioun",
       "sections": "Wéi eng Deeler vum Historique",
-      "with_metadata": "Setzt d’Eenheet vun all Parameter an d’Metadaten"
+      "with_metadata": "D'Metadate kréien d'Eenheet vun all Parameter"
     },
     "formatCompact": "Kompakten Text: eng kuerz Tabell ënner hire Kappzeilen",
     "formatNdjson": "Een JSON-Objet pro Zeil",

@@ -614,7 +614,7 @@
       "settings": "What this server allows",
       "statistics": "Counts, sums and means per year, month or day",
       "alerts": "DWD weather warnings",
-      "stormCells": "Thunderstorm cells from DWD’s radar",
+      "stormCells": "Thunderstorm cells from DWD's radar",
       "kostra": "Heavy rainfall statistics (KOSTRA) for a point",
       "stationIds": "A station by its WMO, WIGOS or ICAO id"
     },
@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "How hot has it ever been?",
-        "text": "The five highest daily maxima in the record of one station.",
+        "text": "The highest daily maxima in the record of one station: the top five, and every day that ties with the fifth.",
         "empty": "The station has no value."
       },
       "frost": {
@@ -674,8 +674,8 @@
       },
       "warnings": {
         "title": "Are there weather warnings?",
-        "text": "The DWD warnings in force at a place now.",
-        "empty": "Good news: no warning is in force at this place."
+        "text": "The DWD warnings in force or announced for a place.",
+        "empty": "Good news: no warning is in force or announced for this place."
       },
       "storms": {
         "title": "Are there thunderstorms around?",
@@ -684,7 +684,7 @@
       },
       "rainfall": {
         "title": "How much rain must a drain take?",
-        "text": "DWD’s design rainfall (KOSTRA): the depth that falls within one hour, by how often it happens.",
+        "text": "DWD's design rainfall (KOSTRA): the depth that falls within one hour, by how often it happens.",
         "empty": "The point is outside the grid."
       },
       "between": {
@@ -693,7 +693,7 @@
         "empty": "No value could be interpolated for this day."
       },
       "everywhere": {
-        "title": "Who else measures this station?",
+        "title": "Who else measures at this station?",
         "text": "The same WMO number at every provider.",
         "empty": "No station has this number."
       },
@@ -722,7 +722,7 @@
       "timestamp": "Date or date range (e.g., 2020-01-01/2020-12-31)",
       "periods": "Which releases of the record are read: the older years and the recent ones",
       "sort": "The order: the highest value first",
-      "first": "How many rows are kept",
+      "first": "How many of the highest rows are kept, ties included",
       "filter": "Only the days that meet this condition are counted",
       "aggregate": "What is computed for each group",
       "by": "One group for each year",

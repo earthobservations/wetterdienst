@@ -29,7 +29,7 @@
     },
     "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_max_2m&stations=01975&periods=historical,recent&sort=-value&first=5&with_metadata=true",
     "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_max_2m \\\n  --data-urlencode stations=01975 \\\n  --data-urlencode periods=historical,recent \\\n  --data-urlencode sort=-value \\\n  --data-urlencode first=5 \\\n  --data-urlencode with_metadata=true",
-    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary/temperature_air_max_2m\"],\n    periods=[\"historical\", \"recent\"],\n)\nstations = request.filter_by_station_id(station_id=(\"01975\",))\nresult = stations.values().all()\nprint(result.df.sort(\"value\", descending=True).head(5))",
+    "python": "import polars as pl\nfrom wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary/temperature_air_max_2m\"],\n    periods=[\"historical\", \"recent\"],\n)\nstations = request.filter_by_station_id(station_id=(\"01975\",))\nresult = stations.values().all()\nprint(result.df.filter(pl.col(\"value\").rank(\"min\", descending=True) <= 5).sort(\"value\", descending=True, maintain_order=True))",
     "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_max_2m \\\n  --stations=01975 \\\n  --periods=historical,recent \\\n  --sort=-value \\\n  --first=5 \\\n  --with-metadata=true",
     "mcp": "values(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary/temperature_air_max_2m\"],\n  stations=[\"01975\"],\n  periods=[\"historical\", \"recent\"],\n  sort=\"-value\",\n  first=5,\n  with_metadata=true\n)"
   },
@@ -60,13 +60,13 @@
       "latitude": "53.55",
       "longitude": "9.99",
       "rank": "5",
-      "timestamp": "2026-01-15"
+      "timestamp": "2025-12-16/2026-01-15"
     },
-    "url": "https://wetterdienst.example.org/api/v1/stations?provider=dwd&network=observation&parameters=daily/climate_summary&latitude=53.55&longitude=9.99&rank=5&timestamp=2026-01-15",
-    "curl": "curl --get https://wetterdienst.example.org/api/v1/stations \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode rank=5 \\\n  --data-urlencode timestamp=2026-01-15",
-    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary\"],\n    start=\"2026-01-15\",\n    end=\"2026-01-15\",\n)\nstations = request.filter_by_rank(latlon=(53.55, 9.99), rank=5)\nprint(stations.df)",
-    "cli": "wetterdienst stations \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --rank=5 \\\n  --timestamp=2026-01-15",
-    "mcp": "stations(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary\"],\n  latitude=53.55,\n  longitude=9.99,\n  rank=5,\n  timestamp=\"2026-01-15\"\n)"
+    "url": "https://wetterdienst.example.org/api/v1/stations?provider=dwd&network=observation&parameters=daily/climate_summary&latitude=53.55&longitude=9.99&rank=5&timestamp=2025-12-16/2026-01-15",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/stations \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode rank=5 \\\n  --data-urlencode timestamp=2025-12-16/2026-01-15",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[\"daily/climate_summary\"],\n    start=\"2025-12-16\",\n    end=\"2026-01-15\",\n)\nstations = request.filter_by_rank(latlon=(53.55, 9.99), rank=5)\nresult = stations.values().all()\nprint(result.df_stations)",
+    "cli": "wetterdienst stations \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --rank=5 \\\n  --timestamp=2025-12-16/2026-01-15",
+    "mcp": "stations(\n  provider=\"dwd\",\n  network=\"observation\",\n  parameters=[\"daily/climate_summary\"],\n  latitude=53.55,\n  longitude=9.99,\n  rank=5,\n  timestamp=\"2025-12-16/2026-01-15\"\n)"
   },
   "warnings": {
     "operation": "alerts",

@@ -598,7 +598,7 @@
     "endpointsTitle": "Points d'accès",
     "examplesTitle": "Exemples",
     "formatsTitle": "Formats de réponse",
-    "formatsText": "Le paramètre de requête {format} choisit la forme de la réponse ; tous les points d’accès n’offrent pas toutes les formes.",
+    "formatsText": "Le paramètre de requête {format} choisit la forme de la réponse ; tous les points d'accès n'offrent pas toutes les formes.",
     "formatJson": "Format JSON (par défaut)",
     "formatCsv": "Format CSV",
     "formatGeojson": "Format GeoJSON pour la cartographie",
@@ -619,13 +619,13 @@
       "stationIds": "Une station par son identifiant OMM, WIGOS ou OACI"
     },
     "examples": {
-      "ways": "Façons d’interroger",
+      "ways": "Façons d'interroger",
       "commandLine": "Ligne de commande",
       "date": "Date",
       "year": "Année",
       "frostDays": "Jours de gel",
       "days": "jours",
-      "incomplete": "Tous les jours de cette année n’ont pas de valeur : le vrai nombre peut être plus élevé.",
+      "incomplete": "Certains jours de cette année n'ont pas de valeur : le vrai nombre peut être plus élevé.",
       "station": "Station",
       "distance": "Distance",
       "height": "Altitude",
@@ -635,8 +635,8 @@
       "from": "De",
       "until": "À",
       "returnPeriod": "Période de retour (ans)",
-      "fromStations": "D’après les stations",
-      "fromStation": "D’après la station",
+      "fromStations": "D'après les stations",
+      "fromStation": "D'après la station",
       "provider": "Fournisseur",
       "network": "Réseau",
       "place": "Lieu",
@@ -651,60 +651,60 @@
       "answer": "Réponse",
       "raw": "JSON brut",
       "failed": "La requête a échoué",
-      "answered": "Lignes : {count}",
+      "answered": "Lignes : {count}",
       "yesterday": {
-        "title": "Quel temps faisait-il hier ?",
-        "text": "Les températures et précipitations quotidiennes d’une station.",
-        "empty": "La station n’a pas encore de valeur pour ce jour."
+        "title": "Quel temps faisait-il hier ?",
+        "text": "Les températures et précipitations quotidiennes d'une station.",
+        "empty": "La station n'a pas encore de valeur pour ce jour."
       },
       "record": {
-        "title": "Jusqu’où la température est-elle montée ?",
-        "text": "Les cinq maxima quotidiens les plus élevés de la série d’une station.",
-        "empty": "La station n’a aucune valeur."
+        "title": "Jusqu'où la température est-elle montée ?",
+        "text": "Les maxima quotidiens les plus élevés de la série d'une station : les cinq premiers et tous les jours à égalité avec le cinquième.",
+        "empty": "La station n'a aucune valeur."
       },
       "frost": {
-        "title": "Combien de jours de gel chaque année ?",
+        "title": "Combien de jours de gel chaque année ?",
         "text": "Les jours dont le minimum est inférieur à 0 °C, comptés par année.",
-        "empty": "La station n’a aucune valeur pour ces années."
+        "empty": "La station n'a aucune valeur pour ces années."
       },
       "nearest": {
-        "title": "Quelles stations sont les plus proches ?",
-        "text": "Les cinq stations les plus proches d’un lieu qui publient des valeurs quotidiennes.",
+        "title": "Quelles stations sont les plus proches ?",
+        "text": "Les cinq stations les plus proches d'un lieu qui publient des valeurs quotidiennes.",
         "empty": "Aucune station trouvée."
       },
       "warnings": {
-        "title": "Y a-t-il des alertes météo ?",
-        "text": "Les alertes du DWD en vigueur en ce moment pour un lieu.",
-        "empty": "Bonne nouvelle : aucune alerte en vigueur pour ce lieu."
+        "title": "Y a-t-il des alertes météo ?",
+        "text": "Les alertes du DWD en vigueur ou annoncées pour un lieu.",
+        "empty": "Bonne nouvelle : aucune alerte en vigueur ni annoncée pour ce lieu."
       },
       "storms": {
-        "title": "Y a-t-il des orages à proximité ?",
-        "text": "Les cellules orageuses à moins de 200 km d’un lieu, d’après le dernier balayage radar.",
-        "empty": "Bonne nouvelle : aucune cellule orageuse à moins de 200 km."
+        "title": "Y a-t-il des orages à proximité ?",
+        "text": "Les cellules orageuses à moins de 200 km d'un lieu, d'après le dernier balayage radar.",
+        "empty": "Bonne nouvelle : aucune cellule orageuse à moins de 200 km."
       },
       "rainfall": {
-        "title": "Quelle pluie une canalisation doit-elle absorber ?",
-        "text": "Les pluies de projet du DWD (KOSTRA) : la hauteur tombée en une heure, selon sa fréquence.",
+        "title": "Quelle pluie une canalisation doit-elle absorber ?",
+        "text": "Les pluies de projet du DWD (KOSTRA) : la hauteur tombée en une heure, selon sa fréquence.",
         "empty": "Le point est en dehors de la grille."
       },
       "between": {
-        "title": "Et entre les stations ?",
+        "title": "Et entre les stations ?",
         "text": "Une valeur pour un lieu sans station, interpolée à partir des stations autour.",
-        "empty": "Aucune valeur n’a pu être interpolée pour ce jour."
+        "empty": "Aucune valeur n'a pu être interpolée pour ce jour."
       },
       "everywhere": {
-        "title": "Qui d’autre mesure à cette station ?",
+        "title": "Qui d'autre mesure à cette station ?",
         "text": "Le même numéro OMM chez tous les fournisseurs.",
-        "empty": "Aucune station n’a ce numéro."
+        "empty": "Aucune station n'a ce numéro."
       },
       "summary": {
-        "title": "Quelle station proche a une valeur ?",
+        "title": "Quelle station proche a une valeur ?",
         "text": "La valeur pour un lieu, prise à la station la plus proche qui en a une.",
-        "empty": "Aucune station proche n’a de valeur pour ce jour."
+        "empty": "Aucune station proche n'a de valeur pour ce jour."
       },
       "history": {
-        "title": "Comment cette station s’est-elle appelée ?",
-        "text": "Les noms qu’une station a portés, d’après l’historique de ses métadonnées.",
+        "title": "Comment cette station s'est-elle appelée ?",
+        "text": "Les noms qu'une station a portés, d'après l'historique de ses métadonnées.",
         "empty": "Aucun historique enregistré."
       }
     },
@@ -720,26 +720,26 @@
       "parameters": "Chemin du paramètre (p. ex. daily/kl/temperature_air_mean_2m)",
       "stations": "Identifiant(s) de station, séparés par des virgules",
       "timestamp": "Date ou plage de dates (p. ex. 2020-01-01/2020-12-31)",
-      "periods": "Les publications de la série qui sont lues : les années anciennes et les récentes",
-      "sort": "L’ordre : la valeur la plus élevée d’abord",
-      "first": "Le nombre de lignes gardées",
+      "periods": "Les publications de la série qui sont lues : les années anciennes et les récentes",
+      "sort": "L'ordre : la valeur la plus élevée d'abord",
+      "first": "Le nombre de lignes les plus élevées gardées, ex æquo compris",
       "filter": "Seuls les jours qui remplissent cette condition sont comptés",
       "aggregate": "Ce qui est calculé pour chaque groupe",
       "by": "Un groupe par année",
       "latitude": "Latitude du lieu",
       "longitude": "Longitude du lieu",
       "rank": "Le nombre de stations les plus proches",
-      "language": "Langue des textes d’alerte",
+      "language": "Langue des textes d'alerte",
       "distance": "Rayon autour du lieu en km",
       "track": "Sans la trajectoire prévue de chaque cellule",
       "duration": "Durée de la pluie en minutes",
       "wmo_id": "Le numéro OMM de la station",
-      "sections": "Les parties de l’historique",
-      "with_metadata": "Ajoute l’unité de chaque paramètre aux métadonnées"
+      "sections": "Les parties de l'historique",
+      "with_metadata": "Ajoute l'unité de chaque paramètre aux métadonnées"
     },
-    "formatCompact": "Texte compact : un petit tableau sous ses lignes d’en-tête",
+    "formatCompact": "Texte compact : un petit tableau sous ses lignes d'en-tête",
     "formatNdjson": "Un objet JSON par ligne",
-    "formatChart": "Un graphique, sous forme de page, d’image ou de document"
+    "formatChart": "Un graphique, sous forme de page, d'image ou de document"
   },
   "glossary": {
     "title": "Glossaire",

@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "Jak horko kdy bylo?",
-        "text": "Pět nejvyšších denních maxim v řadě jedné stanice.",
+        "text": "Nejvyšší denní maxima v řadě jedné stanice: pět nejvyšších a každý den se stejnou hodnotou jako pátý.",
         "empty": "Stanice nemá žádnou hodnotu."
       },
       "frost": {
@@ -674,8 +674,8 @@
       },
       "warnings": {
         "title": "Platí nějaké výstrahy?",
-        "text": "Výstrahy DWD, které pro dané místo právě platí.",
-        "empty": "Dobrá zpráva: pro toto místo neplatí žádná výstraha."
+        "text": "Výstrahy DWD, které pro dané místo platí nebo jsou ohlášené.",
+        "empty": "Dobrá zpráva: pro toto místo neplatí ani není ohlášena žádná výstraha."
       },
       "storms": {
         "title": "Jsou v okolí bouřky?",
@@ -722,7 +722,7 @@
       "timestamp": "Datum nebo rozsah dat (např. 2020-01-01/2020-12-31)",
       "periods": "Která vydání řady se čtou: starší roky a nedávné",
       "sort": "Pořadí: nejvyšší hodnota první",
-      "first": "Kolik řádků zůstane",
+      "first": "Kolik nejvyšších řádků zůstane, včetně shodných hodnot",
       "filter": "Počítají se jen dny, které splňují tuto podmínku",
       "aggregate": "Co se počítá pro každou skupinu",
       "by": "Jedna skupina za rok",

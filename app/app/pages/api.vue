@@ -72,6 +72,8 @@ async function open(example: string) {
   selected.value = example
   await nextTick()
   document.getElementById('api-example')?.scrollIntoView({ block: 'start' })
+  // the button may be far down the page: the keyboard and a screen reader go where the eye does
+  document.getElementById('api-example-heading')?.focus({ preventScroll: true })
 }
 </script>
 

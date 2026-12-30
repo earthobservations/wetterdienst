@@ -8,6 +8,8 @@ export interface ExampleValues {
   station: string
   point: string
   day: string
+  /** The last 30 days, as a `timestamp`: the stations that report in them */
+  recent: string
   firstYear: number
   lastYear: number
   wmo: string
@@ -82,7 +84,7 @@ function unitsOf(body: { metadata?: { parameters?: { name: string, unit_symbol?:
 function wide(body: { metadata?: { parameters?: { name: string, unit_symbol?: string | null }[] }, values: { timestamp: string, parameter: string, value: number | null }[] }, { t, name }: ExampleWords): ExampleAnswer {
   const units = unitsOf(body)
   const parameters = [...new Set(body.values.map(row => row.parameter))]
-  const days = [...new Set(body.values.map(row => row.timestamp))]
+  const days = [...new Set(body.values.filter(row => row.value !== null).map(row => row.timestamp))]
   return {
     columns: [t('api.examples.date'), ...parameters.map(parameter => head(name(parameter), units.get(parameter)))],
     rows: days.map(at => [day(at), ...parameters.map(parameter => body.values.find(row => row.timestamp === at && row.parameter === parameter)?.value ?? null)]),
@@ -141,7 +143,7 @@ export const API_EXAMPLES: ApiExample[] = [
     inputs: ['point'],
     request: values => ({
       operation: 'stations',
-      query: { ...DWD, parameters: DAILY, ...pointOf(values), rank: 5, timestamp: values.day },
+      query: { ...DWD, parameters: DAILY, ...pointOf(values), rank: 5, timestamp: values.recent },
     }),
     answer: (body, { t }) => ({
       columns: ['ID', t('api.examples.station'), head(t('api.examples.distance'), 'km'), head(t('api.examples.height'), 'm')],
@@ -193,7 +195,7 @@ export const API_EXAMPLES: ApiExample[] = [
     }),
     answer: (body, { t, name }) => ({
       columns: [t('api.examples.date'), head(name('temperature_air_mean_2m'), unitsOf(body).get('temperature_air_mean_2m')), t('api.examples.fromStations')],
-      rows: body.values.map((row: { timestamp: string, value: number | null, taken_station_ids: string[] }) => [day(row.timestamp), rounded(row.value), row.taken_station_ids.join(', ')]),
+      rows: body.values.filter((row: { value: number | null }) => row.value !== null).map((row: { timestamp: string, value: number | null, taken_station_ids: string[] }) => [day(row.timestamp), rounded(row.value), row.taken_station_ids.join(', ')]),
     }),
   },
   {
@@ -207,7 +209,7 @@ export const API_EXAMPLES: ApiExample[] = [
     }),
     answer: (body, { t, name }) => ({
       columns: [t('api.examples.date'), head(name('temperature_air_mean_2m'), unitsOf(body).get('temperature_air_mean_2m')), t('api.examples.fromStation'), head(t('api.examples.distance'), 'km')],
-      rows: body.values.map((row: { timestamp: string, value: number | null, taken_station_id: string, distance: number }) => [day(row.timestamp), rounded(row.value), row.taken_station_id, rounded(row.distance)]),
+      rows: body.values.filter((row: { value: number | null }) => row.value !== null).map((row: { timestamp: string, value: number | null, taken_station_id: string, distance: number }) => [day(row.timestamp), rounded(row.value), row.taken_station_id, rounded(row.distance)]),
     }),
   },
   {

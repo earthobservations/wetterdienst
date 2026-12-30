@@ -428,7 +428,9 @@ export function pythonOf(request: DataRequest): string {
   if (request.operation === 'stations') {
     lines.push(
       `stations = request.filter_by_rank(latlon=(${pythonValue(given.get('latitude'))}, ${pythonValue(given.get('longitude'))}), rank=${pythonValue(given.get('rank'))})`,
-      'print(stations.df)',
+      // `stations.df` holds every station, sorted by distance: the ones nearest that have values are the values' own
+      'result = stations.values().all()',
+      'print(result.df_stations)',
     )
     return lines.join('\n')
   }
@@ -451,9 +453,13 @@ export function pythonOf(request: DataRequest): string {
     if (request.operation === 'values') {
       const sort = given.get('sort') as string | undefined
       const first = given.get('first') as number | undefined
-      // the order of an answer is the REST API's: the library's frame is ordered by polars
-      const ordered = sort ? `.sort(${pythonString(sort.replace(/^-/, ''))}, descending=${pythonValue(sort.startsWith('-'))})${first ? `.head(${first})` : ''}` : ''
-      lines.push('result = stations.values().all()', `print(result.df${ordered})`)
+      // the order of an answer is the REST API's: the library's frame is ordered by polars, and `first` keeps the ties of the last row
+      const column = sort?.replace(/^-/, '')
+      const descending = pythonValue(sort?.startsWith('-') ?? false)
+      const kept = column && first ? `.filter(pl.col(${pythonString(column)}).rank("min", descending=${descending}) <= ${first})` : ''
+      if (kept)
+        lines.unshift('import polars as pl')
+      lines.push('result = stations.values().all()', `print(result.df${column ? `${kept}.sort(${pythonString(column)}, descending=${descending}, maintain_order=True)` : ''})`)
     }
     else {
       const sections = given.get('sections') as string[] | undefined

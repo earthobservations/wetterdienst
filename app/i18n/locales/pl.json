@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "Jak gorąco bywało?",
-        "text": "Pięć najwyższych dobowych maksimów w serii jednej stacji.",
+        "text": "Najwyższe dobowe maksima w serii jednej stacji: pięć najwyższych i każdy dzień z taką samą wartością jak piąty.",
         "empty": "Stacja nie ma żadnej wartości."
       },
       "frost": {
@@ -674,8 +674,8 @@
       },
       "warnings": {
         "title": "Czy są ostrzeżenia pogodowe?",
-        "text": "Ostrzeżenia DWD obowiązujące teraz w danym miejscu.",
-        "empty": "Dobra wiadomość: w tym miejscu nie obowiązuje żadne ostrzeżenie."
+        "text": "Ostrzeżenia DWD obowiązujące lub zapowiedziane dla danego miejsca.",
+        "empty": "Dobra wiadomość: dla tego miejsca nie obowiązuje ani nie jest zapowiedziane żadne ostrzeżenie."
       },
       "storms": {
         "title": "Czy w pobliżu są burze?",
@@ -722,7 +722,7 @@
       "timestamp": "Data lub zakres dat (np. 2020-01-01/2020-12-31)",
       "periods": "Które wydania serii są czytane: starsze lata i najnowsze",
       "sort": "Kolejność: najpierw najwyższa wartość",
-      "first": "Ile wierszy zostaje",
+      "first": "Ile najwyższych wierszy zostaje, łącznie z remisami",
       "filter": "Liczone są tylko dni spełniające ten warunek",
       "aggregate": "Co jest obliczane dla każdej grupy",
       "by": "Jedna grupa na rok",

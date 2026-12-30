@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "Woans hitt weer dat al mal?",
-        "text": "De fief höögsten Dagesmaxima in de Meetreeg vun een Station.",
+        "text": "De höögsten Dagesmaxima in de Meetreeg vun een Station: de fief höögsten un elk Dag, de mit den föfften gliek steiht.",
         "empty": "De Station hett keen Weert."
       },
       "frost": {
@@ -668,14 +668,14 @@
         "empty": "De Station hett in disse Johren keen Weert."
       },
       "nearest": {
-        "title": "Welk Stationen liggt an’n neegsten?",
-        "text": "De fief Stationen mit Dagesweerten, de an’n neegsten bi en Oort sünd.",
+        "title": "Welk Stationen liggt an'n neegsten?",
+        "text": "De fief Stationen mit Dagesweerten, de an'n neegsten bi en Oort sünd.",
         "empty": "Keen Station funnen."
       },
       "warnings": {
         "title": "Gifft dat Wedderwohrschoen?",
-        "text": "De Wohrschoen vun den DWD, de nu för en Oort gellt.",
-        "empty": "Goot Naricht: För dissen Oort gellt keen Wohrschoen."
+        "text": "De Wohrschoen vun den DWD, de för en Oort gellt oder ankünnigt sünd.",
+        "empty": "Goot Naricht: För dissen Oort gellt keen Wohrschoen un keen is ankünnigt."
       },
       "storms": {
         "title": "Sünd Gewitters in de Neegde?",
@@ -693,7 +693,7 @@
         "empty": "För dissen Dag leet sik keen Weert interpoleren."
       },
       "everywhere": {
-        "title": "Wokeen meet disse Station ok noch?",
+        "title": "Wokeen meet noch an disse Station?",
         "text": "De sülve WMO-Nummer bi all Anbeders.",
         "empty": "Keen Station hett disse Nummer."
       },
@@ -722,7 +722,7 @@
       "timestamp": "Datum oder Tietruum (t. B. 2020-01-01/2020-12-31)",
       "periods": "Welk Utgaven vun de Meetreeg leest warrt: de öllern Johren un de neesten",
       "sort": "De Reeg: de höögste Weert toeerst",
-      "first": "Wo veel Regen blievt",
+      "first": "Wo veel vun de höögsten Regen blievt, Gliekstänn mit inrekent",
       "filter": "Blots de Daag, de disse Bedingen nakaamt, warrt tellt",
       "aggregate": "Wat för elk Grupp utrekent warrt",
       "by": "Een Grupp för elk Johr",

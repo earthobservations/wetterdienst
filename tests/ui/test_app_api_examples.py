@@ -43,6 +43,7 @@ def _run(code: str) -> dict[str, Any]:
     history.to_json.return_value = "{}"
     stations.history.return_value.query.return_value = iter([history])
     seen["stations"], seen["history"] = stations, history
+    ranked = seen["ranked"] = mock.MagicMock(name="ranked")
 
     def method(name: str, result: Any) -> Any:  # noqa: ANN401
         def call(self: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
@@ -53,7 +54,7 @@ def _run(code: str) -> dict[str, Any]:
 
     patches = [
         (TimeseriesRequest, "filter_by_station_id", stations),
-        (TimeseriesRequest, "filter_by_rank", mock.MagicMock()),
+        (TimeseriesRequest, "filter_by_rank", ranked),
         (TimeseriesRequest, "interpolate", mock.MagicMock()),
         (TimeseriesRequest, "summarize", mock.MagicMock()),
         (DwdKostraRequest, "query", mock.MagicMock()),
@@ -70,7 +71,7 @@ def _run(code: str) -> dict[str, Any]:
     started = [patch.start() for patch in mocks]
     try:
         exec(compile(code, "<snippet>", "exec"), {"__name__": "__snippet__"})  # noqa: S102
-        seen["find"] = started[-2]
+        seen["find"], seen["print"] = started[-2], started[-1]
     finally:
         mock.patch.stopall()
     return seen
@@ -115,6 +116,9 @@ def test_python_is_the_request_on_the_library(name: str) -> None:
         assert called == {"stations": "filter_by_rank"}.get(operation, operation)
         assert kwargs["latlon"] == (float(query["latitude"]), float(query["longitude"]))
         assert not args
+    if operation == "stations":
+        # not `df`, which holds every station by distance: the ones nearest that have values
+        seen["print"].assert_called_once_with(seen["ranked"].values.return_value.all.return_value.df_stations)
     if operation == "statistics":
         seen["stations"].values.return_value.statistics.assert_called_once_with(
             query["aggregate"], by=query["by"], filter=query["filter"]

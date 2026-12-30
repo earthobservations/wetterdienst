@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "Hoe heet is het ooit geweest?",
-        "text": "De vijf hoogste dagmaxima in de reeks van één station.",
+        "text": "De hoogste dagmaxima in de reeks van één station: de vijf hoogste en elke dag die gelijk staat met de vijfde.",
         "empty": "Het station heeft geen waarde."
       },
       "frost": {
@@ -674,8 +674,8 @@
       },
       "warnings": {
         "title": "Zijn er weerwaarschuwingen?",
-        "text": "De waarschuwingen van de DWD die nu voor een plaats gelden.",
-        "empty": "Goed nieuws: voor deze plaats geldt geen waarschuwing."
+        "text": "De waarschuwingen van de DWD die voor een plaats gelden of aangekondigd zijn.",
+        "empty": "Goed nieuws: voor deze plaats geldt geen waarschuwing en is er geen aangekondigd."
       },
       "storms": {
         "title": "Is er onweer in de buurt?",
@@ -722,7 +722,7 @@
       "timestamp": "Datum of datumbereik (bijv. 2020-01-01/2020-12-31)",
       "periods": "Welke uitgaven van de reeks worden gelezen: de oudere jaren en de recente",
       "sort": "De volgorde: de hoogste waarde eerst",
-      "first": "Hoeveel rijen er overblijven",
+      "first": "Hoeveel van de hoogste rijen er overblijven, gelijke waarden meegerekend",
       "filter": "Alleen de dagen die aan deze voorwaarde voldoen worden geteld",
       "aggregate": "Wat per groep wordt berekend",
       "by": "Eén groep per jaar",

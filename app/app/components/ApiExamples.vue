@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The examples of the API page (GH-5368): a question, its request in the tabs of the documentation, a button that runs it and the answer as a
 // table, with a chart where it is a series, and the raw answer behind a tab. Nothing is asked for before the press.
+import type { ResponseWarning } from '#shared/types/api'
 import type { ApiExample, ExampleAnswer, ExampleValues } from '~/utils/api-examples'
 import type { ProviderTerms } from '~/utils/provider-credit'
 import { API_EXAMPLES, EXAMPLE_POINTS, EXAMPLE_STATIONS, WARNING_LANGUAGES } from '~/utils/api-examples'
@@ -12,9 +13,10 @@ const { t, locale } = useI18n()
 const { parameterLabel } = useParameterLabel()
 
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+const recent = `${new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10)}/${yesterday}`
 const previousYear = new Date().getUTCFullYear() - 1
 const language = () => WARNING_LANGUAGES.includes(locale.value) ? locale.value : 'en'
-const values = reactive<ExampleValues>({ station: '01975', point: '53.55,9.99', day: yesterday, firstYear: previousYear - 9, lastYear: previousYear, wmo: '10381', language: language() })
+const values = reactive<ExampleValues>({ station: '01975', point: '53.55,9.99', day: yesterday, recent, firstYear: previousYear - 9, lastYear: previousYear, wmo: '10381', language: language() })
 watch(locale, () => values.language = language())
 
 const example = computed<ApiExample>(() => API_EXAMPLES.find(entry => entry.id === selected.value) ?? API_EXAMPLES[0]!)
@@ -34,9 +36,9 @@ const ready = computed(() => example.value.inputs.every((input) => {
   if (input === 'day')
     return /^\d{4}-\d{2}-\d{2}$/.test(values.day)
   if (input === 'years')
-    return Number.isInteger(values.firstYear) && Number.isInteger(values.lastYear) && values.firstYear <= values.lastYear
+    return [values.firstYear, values.lastYear].every(year => Number.isInteger(year) && year >= 1700 && year <= previousYear) && values.firstYear <= values.lastYear
   if (input === 'wmo')
-    return values.wmo.trim() !== ''
+    return /^\s*\d{1,5}\s*$/.test(values.wmo)
   return true
 }))
 
@@ -94,7 +96,9 @@ const answer = computed<ExampleAnswer | null>(() => result.value ? example.value
 const terms = computed(() => (result.value?.body.metadata as { provider?: ProviderTerms } | undefined)?.provider ?? null)
 /** An answer of several providers names none in its `metadata`: each of them is credited */
 const providers = computed(() => terms.value ? [] : [...new Set(((result.value?.body.stations ?? []) as { provider?: string }[]).flatMap(row => row.provider ? [row.provider] : []))])
-const derived = computed(() => request.value.operation === 'interpolate' || request.value.operation === 'summarize')
+const derived = computed(() => ['interpolate', 'summarize', 'statistics'].includes(request.value.operation))
+/** What the answer says it is missing */
+const warnings = computed(() => (result.value?.body.metadata as { warnings?: ResponseWarning[] } | undefined)?.warnings ?? [])
 
 const copied = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -134,7 +138,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
     <UCard id="api-example" class="scroll-mt-20">
       <template #header>
-        <h3 class="text-base font-bold">
+        <h3 id="api-example-heading" tabindex="-1" class="text-base font-bold">
           {{ t(`api.examples.${example.id}.title`) }}
         </h3>
         <p class="text-sm text-muted">
@@ -206,9 +210,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         <p role="status" class="sr-only">
           {{ running ? t('common.loading') : answer ? (answer.rows.length ? t('api.examples.answered', { count: answer.rows.length }) : t(`api.examples.${example.id}.empty`)) : '' }}
         </p>
-        <UAlert v-if="failed" color="error" variant="subtle" icon="i-ph-warning-circle" :title="t('api.examples.failed')" :description="failed" data-testid="api-example-failed" />
+        <UAlert v-if="failed" role="alert" color="error" variant="subtle" icon="i-ph-warning-circle" :title="t('api.examples.failed')" :description="failed" data-testid="api-example-failed" />
 
         <div v-if="answer && result" data-testid="api-example-answer" class="space-y-3">
+          <ResponseWarnings v-if="warnings.length" :warnings="warnings" :request="{ query: request.query, stations: [] }" />
           <UTabs v-model="view" :items="[{ label: t('api.examples.answer'), value: 'answer', slot: 'answer' }, { label: t('api.examples.raw'), value: 'raw', slot: 'raw' }]" variant="link">
             <template #answer>
               <UAlert v-if="!answer.rows.length" color="neutral" variant="subtle" icon="i-ph-check-circle" :title="t(`api.examples.${example.id}.empty`)" />

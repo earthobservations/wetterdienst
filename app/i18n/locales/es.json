@@ -659,7 +659,7 @@
       },
       "record": {
         "title": "¿Cuánto calor ha llegado a hacer?",
-        "text": "Las cinco máximas diarias más altas de la serie de una estación.",
+        "text": "Las máximas diarias más altas de la serie de una estación: las cinco primeras y todos los días que empatan con la quinta.",
         "empty": "La estación no tiene ningún valor."
       },
       "frost": {
@@ -674,8 +674,8 @@
       },
       "warnings": {
         "title": "¿Hay avisos meteorológicos?",
-        "text": "Los avisos del DWD vigentes ahora en un lugar.",
-        "empty": "Buenas noticias: no hay ningún aviso vigente en este lugar."
+        "text": "Los avisos del DWD vigentes o anunciados para un lugar.",
+        "empty": "Buenas noticias: no hay ningún aviso vigente ni anunciado para este lugar."
       },
       "storms": {
         "title": "¿Hay tormentas cerca?",
@@ -688,7 +688,7 @@
         "empty": "El punto está fuera de la malla."
       },
       "between": {
-        "title": "¿Qué hubo entre las estaciones?",
+        "title": "¿Qué valor hubo entre las estaciones?",
         "text": "Un valor para un lugar sin estación, interpolado a partir de las que lo rodean.",
         "empty": "No se ha podido interpolar ningún valor para este día."
       },
@@ -722,7 +722,7 @@
       "timestamp": "Fecha o rango de fechas (p. ej. 2020-01-01/2020-12-31)",
       "periods": "Qué publicaciones de la serie se leen: los años antiguos y los recientes",
       "sort": "El orden: primero el valor más alto",
-      "first": "Cuántas filas se conservan",
+      "first": "Cuántas de las filas más altas se conservan, empates incluidos",
       "filter": "Solo se cuentan los días que cumplen esta condición",
       "aggregate": "Qué se calcula para cada grupo",
       "by": "Un grupo por año",

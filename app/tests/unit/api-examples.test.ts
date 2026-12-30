@@ -13,7 +13,7 @@ import en from '../../i18n/locales/en.json'
 const SNIPPETS = fileURLToPath(new URL('../fixtures/api-example-snippets.json', import.meta.url))
 const OPENAPI = fileURLToPath(new URL('../../../tests/ui/openapi.snapshot.json', import.meta.url))
 const ORIGIN = 'https://wetterdienst.example.org'
-const VALUES: ExampleValues = { station: '01975', point: '53.55,9.99', day: '2026-01-15', firstYear: 2016, lastYear: 2025, wmo: '10381', language: 'de' }
+const VALUES: ExampleValues = { station: '01975', point: '53.55,9.99', day: '2026-01-15', recent: '2025-12-16/2026-01-15', firstYear: 2016, lastYear: 2025, wmo: '10381', language: 'de' }
 const requests = () => API_EXAMPLES.map(example => ({ example, request: example.request(VALUES) }))
 
 function written() {
@@ -101,6 +101,12 @@ describe('the answers of the examples', () => {
     expect(answer.chart).toEqual({ labels: ['2024', '2025 *'], values: [40, 12], unit: 'days', marked: [false, true] })
     expect(answer.note).toBe('incomplete')
     expect(read('frost', { series: [{ groups: [{ year: 2024, count: 40, complete: true }] }] }).note).toBeUndefined()
+  })
+
+  it('gives no row for a value that is none, so that an answer of them reads as empty', () => {
+    const row = { timestamp: '2026-01-15T00:00:00+00:00', parameter: 'temperature_air_mean_2m', value: null, taken_station_ids: [], taken_station_id: null, distance: null }
+    for (const id of ['yesterday', 'between', 'summary'])
+      expect(read(id, { values: [row] }).rows, id).toEqual([])
   })
 
   it('reads an answer with nothing in it as no rows', () => {

@@ -443,8 +443,9 @@ const UI_SAME: Record<string, Same> = {
   'impressum.disclaimerTitle': { en: ['nl'], why: COGNATE },
   'impressum.openSourceTitle': { en: ['da', 'fr', 'it'], why: COGNATE },
   'api.title': { en: ['cs', 'de-hh', 'de', 'pl'], why: NAME },
-  'api.paramHeader': { en: ['da', 'de-hh', 'de', 'lb', 'nl'], why: COGNATE },
-  'api.descHeader': { en: ['fr'], why: COGNATE },
+  'api.examples.date': { en: ['fr'], de: ['cs', 'nl'], why: COGNATE },
+  'api.examples.station': { en: ['da', 'de-hh', 'de', 'fr', 'nl'], why: COGNATE },
+  'api.examples.distance': { en: ['fr'], why: COGNATE },
   'glossary.parametersTitle': { en: ['nl'], why: COGNATE },
   'providers.licence': { en: ['cs', 'fr'], why: COGNATE },
   'providers.parametersCount': { en: ['nl'], why: COGNATE },
@@ -805,10 +806,10 @@ describe('terminology', () => {
       'lb': 'period',
       'nl': 'perio',
       'pl': 'okres',
-    }, rephrased: Object.fromEntries(['chartLabel', 'returnPeriodHeading', 'returnPeriodLegend', 'tableCaption'].map(key => [`kostra.${key}`, {
+    }, rephrased: { ...Object.fromEntries(['chartLabel', 'returnPeriodHeading', 'returnPeriodLegend', 'tableCaption'].map(key => [`kostra.${key}`, {
       locales: ['cs', 'de', 'it', 'nl'],
       why: 'a return period is a term of its own (the rain that returns every N years), which these languages call by another word than a stretch of a station\'s history: Doba opakování, Wiederkehrintervall, tempo di ritorno, herhalingstijd',
-    }])) },
+    }])), 'api.examples.returnPeriod': { locales: ['cs', 'de', 'de-hh', 'it', 'lb', 'nl'], why: 'a return period, as under `kostra`' } } },
   }
 
   /** What en says with the placeholders taken out: `{parameter}` is a slot, not the word. */
