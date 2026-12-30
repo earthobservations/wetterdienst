@@ -955,8 +955,12 @@ def test_one_row_is_told_in_the_singular() -> None:
 
     stamps = [_NOW + dt.timedelta(hours=hour) for hour in range(3)]
     request = SimpleNamespace(format="json", shape="long")
-    one = _values_note(request=request, kept=1, total=900, stamps=stamps, count=1, start=True, window=None, within=600)
-    many = _values_note(request=request, kept=7, total=900, stamps=stamps, count=1, start=True, window=None, within=600)
+    one, _ = _values_note(
+        request=request, kept=1, total=900, stamps=stamps, count=1, start=True, window=None, within=600
+    )
+    many, _ = _values_note(
+        request=request, kept=7, total=900, stamps=stamps, count=1, start=True, window=None, within=600
+    )
 
     assert "and only the first row is returned, of 900 rows" in one
     assert "and only the first 7 rows are returned, of 900 rows" in many

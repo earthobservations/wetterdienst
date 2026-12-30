@@ -298,6 +298,7 @@ def test_metoffice_downloads_a_station_year_for_a_week_and_the_station_metadata_
         return _not_found(url)
 
     monkeypatch.setattr(metoffice_api, "download_file", download_file)
+    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_token", lambda _self, _settings: "token")
     monkeypatch.setattr(metoffice_api, "latest_release_version", lambda *_args, **_kwargs: "202507")
     request = MetOfficeObservationRequest(

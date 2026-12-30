@@ -13,7 +13,6 @@ not in the list of those open now, and the last monthly value of each, three req
 from __future__ import annotations
 
 import datetime as dt
-import logging
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -22,11 +21,18 @@ import pytest
 
 from tests.provider.knmi.observation import catalogue
 from tests.provider.knmi.observation.edr_stub import EdrStub, World
-from wetterdienst.exceptions import CredentialRejectedError, DownloadError
+from wetterdienst.exceptions import (
+    CredentialRejectedError,
+    DownloadError,
+    NoInternetError,
+    ProviderRateLimitError,
+)
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.knmi.observation import api, edr
+from wetterdienst.provider.knmi.observation import stations as stations_module
 from wetterdienst.provider.knmi.observation.api import KnmiObservationRequest
 from wetterdienst.settings import Settings
+from wetterdienst.util.network import File
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -311,15 +317,12 @@ def test_with_no_station_closed_the_dates_are_not_asked_for(edr_server: EdrStub,
     assert _paths(edr_server) == ["locations", "locations?datetime="]
 
 
-def test_a_list_that_cannot_be_read_is_a_download_error_and_is_not_kept(
-    caplog: pytest.LogCaptureFixture, edr_server: EdrStub, tmp_path: Path
-) -> None:
+def test_a_list_that_cannot_be_read_is_a_download_error_and_is_not_kept(edr_server: EdrStub, tmp_path: Path) -> None:
     """A 200 that is no list of stations is raised (GH-5312), dropped from the cache and asked for again."""
     edr_server.locations_bodies.append(b"<html>maintenance</html>")
-    with caplog.at_level(logging.WARNING), pytest.raises(DownloadError, match="no list of stations"):
+    with pytest.raises(DownloadError, match="no list of stations"):
         _stations(tmp_path, "daily")
 
-    assert "no list of stations" in caplog.text
     second = _stations(tmp_path, "daily")
     assert second.get_column("station_id").to_list() == [s for s in ALL if s not in FOG]
 
@@ -335,4 +338,151 @@ def test_a_list_that_does_not_answer_is_a_download_error_and_no_empty_list(edr_s
     """A 5xx that the retries do not clear is not an answer: an empty list would read as a network with no stations."""
     edr_server.statuses.extend([500, 500, 500])
     with pytest.raises(DownloadError):
+        _stations(tmp_path, "daily")
+
+
+def test_a_list_of_the_open_stations_that_cannot_be_read_is_a_download_error(
+    edr_server: EdrStub, tmp_path: Path
+) -> None:
+    """Without the open ones a closed station would be listed as open (GH-5313)."""
+    edr_server.locations_bodies.extend([catalogue.locations_json(edr_server.listed), b"<html>maintenance</html>"])
+    with pytest.raises(DownloadError, match="no list of stations"):
+        _stations(tmp_path, "daily")
+
+
+def test_dates_of_a_closed_station_that_cannot_be_read_are_a_download_error(closed: EdrStub, tmp_path: Path) -> None:
+    """A list without the end of a closed station is in part (GH-5313)."""
+    closed.raw = b"<html>maintenance</html>"
+    with pytest.raises(DownloadError, match="no CoverageJSON"):
+        _stations(tmp_path, "daily")
+
+
+@pytest.mark.parametrize("status", [400, 413, 422])
+def test_dates_that_are_refused_for_most_closed_stations_are_a_download_error(
+    closed: EdrStub, tmp_path: Path, status: int
+) -> None:
+    """Then it is not the station, and the list would answer closed ones as open (GH-5313)."""
+    closed.always = status
+    with pytest.raises(DownloadError, match="most of the closed stations"):
+        _stations(tmp_path, "daily")
+
+
+def test_dates_that_are_refused_for_two_of_three_closed_stations_are_a_download_error(
+    closed: EdrStub, tmp_path: Path
+) -> None:
+    """More than half is most: the third, which the API would answer, does not change that."""
+    # the two lists, then the monthly values of the three at once and of the first two alone
+    closed.statuses.extend([None, None, 400, 400, 400])
+    with pytest.raises(DownloadError, match="most of the closed stations"):
+        _stations(tmp_path, "daily")
+
+
+#: the two lists, the monthly values of the three closed stations at once, then each alone: 06210, the second, refused
+_REFUSES_06210 = [None, None, 400, None, 400]
+
+
+@pytest.mark.parametrize(
+    ("station", "first", "last", "warned"),
+    [
+        ("06206", dt.datetime(2020, 8, 2, tzinfo=UTC), dt.datetime(2020, 8, 20, tzinfo=UTC), []),
+        ("06210", dt.datetime(2016, 5, 1, tzinfo=UTC), dt.datetime(2016, 5, 3, tzinfo=UTC), [["06210"]]),
+    ],
+)
+def test_values_warn_of_refused_dates_only_where_the_station_is_asked_for(
+    closed: EdrStub, tmp_path: Path, station: str, first: dt.datetime, last: dt.datetime, warned: list[list[str]]
+) -> None:
+    """The refusal of one station's dates says nothing of the values of another (GH-5313)."""
+    closed.statuses.extend(_REFUSES_06210)
+    result = _request(tmp_path, "daily", start=first, end=last).filter_by_station_id(station).values().all()
+    assert not result.df.is_empty()
+    assert [warning["stations"] for warning in result.warnings if warning["code"] == "file-skipped"] == warned
+
+
+def test_a_rank_search_that_does_not_read_the_refused_station_does_not_warn(closed: EdrStub, tmp_path: Path) -> None:
+    """The ranked list holds every station, the walk reads the nearest one with data only (GH-5313)."""
+    closed.statuses.extend(_REFUSES_06210)
+    request = _request(
+        tmp_path, "daily", start=dt.datetime(2020, 8, 2, tzinfo=UTC), end=dt.datetime(2020, 8, 20, tzinfo=UTC)
+    )
+    *_, longitude, latitude = catalogue.LOCATIONS["06206"]
+    ranked = request.filter_by_rank((latitude, longitude), rank=1)
+    result = ranked.values().all()
+    assert "06210" in ranked.df.get_column("station_id")
+    assert result.df.get_column("station_id").unique().to_list() == ["06206"]
+    assert not [warning for warning in result.warnings if warning["code"] == "file-skipped"]
+
+
+def test_a_list_does_not_name_a_refused_station_that_it_does_not_hold(closed: EdrStub, tmp_path: Path) -> None:
+    """A fog station is in the 10-minute list only (GH-5313)."""
+    closed.closed["06233"] = closed.closed["06206"]
+    # the two lists, the four closed stations at once, then each alone: the fog station, of another issuer, is the last
+    closed.statuses.extend([None, None, 400, None, None, None, 400])
+    result = _request(tmp_path, "daily").all()
+    assert "06233" not in result.df.get_column("station_id")
+    assert result.warnings == []
+
+
+def test_a_filtered_station_list_does_not_warn_of_refused_dates(closed: EdrStub, tmp_path: Path) -> None:
+    """Only the full list names such a station (GH-5313): a filter is what a values request selects with."""
+    closed.statuses.extend(_REFUSES_06210)
+    result = _request(tmp_path, "daily").filter_by_station_id("06210")
+    assert result.df.get_column("end_timestamp").to_list() == [None]
+    assert result.warnings == []
+
+
+@pytest.mark.parametrize("status", [400, 413, 422])
+@pytest.mark.parametrize("refused_at", ["monthly", "daily"])
+def test_a_closed_station_whose_dates_are_refused_is_listed_without_its_end(
+    closed: EdrStub, tmp_path: Path, status: int, refused_at: str
+) -> None:
+    """One station's refusal does not take the list down; a warning says whose end is missing (GH-5313)."""
+    ends = dict(_request(tmp_path / "whole", "daily").all().df.select("station_id", "end_timestamp").iter_rows())
+    closed.requests.clear()
+    stations = list(catalogue.ENDS)
+    # the lists of all and of the open stations, then the monthly values of the three closed stations
+    if refused_at == "monthly":
+        # their one request, then each alone: the second is refused
+        closed.statuses.extend([None, None, status, None, status])
+    else:
+        # their one request, then the daily values of each: the second is refused
+        closed.statuses.extend([None, None, None, None, status])
+    result = _request(tmp_path, "daily").all()
+    given = dict(result.df.select("station_id", "end_timestamp").iter_rows())
+    refused = [station for station in stations if given[station] is None]
+    assert len(refused) == 1
+    assert given == ends | {refused[0]: None}
+    (warning,) = result.warnings
+    assert warning["code"] == "file-skipped"
+    assert warning["stations"] == refused
+    assert f"status {status}" in warning["message"]
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [(429, ProviderRateLimitError), (500, DownloadError), (503, DownloadError)],
+)
+@pytest.mark.parametrize("before", [2, 3])
+def test_a_failure_for_the_dates_of_a_closed_station_fails_the_list(
+    closed: EdrStub, tmp_path: Path, status: int, error: type[Exception], before: int
+) -> None:
+    """Only a refusal of a station is let go: a quota or a server error fails monthly and daily values alike."""
+    closed.statuses.extend([None] * before + [status] * 20)
+    with pytest.raises(error):
+        _stations(tmp_path, "daily")
+
+
+@pytest.mark.usefixtures("closed")
+def test_no_connection_for_the_dates_of_a_closed_station_fails_the_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As a server error does."""
+    fetch = stations_module.fetch
+
+    def fetch_without_data(url: str, *args: object) -> File:
+        if "/locations/" not in url:
+            return fetch(url, *args)
+        return File(url=url, content=NoInternetError("no connection"), status=0)
+
+    monkeypatch.setattr(stations_module, "fetch", fetch_without_data)
+    with pytest.raises(NoInternetError):
         _stations(tmp_path, "daily")

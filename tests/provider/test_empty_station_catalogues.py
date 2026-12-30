@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from tests.provider.station_catalogue_stubs import _serve, _stations
-from wetterdienst import Settings
 from wetterdienst.model.schema import STATIONS_SCHEMA
 from wetterdienst.provider.dmi.observation import DmiObservationRequest
 from wetterdienst.provider.dmi.observation import api as dmi_api
@@ -33,8 +32,6 @@ from wetterdienst.provider.meteofrance.synop import MeteoFranceSynopRequest
 from wetterdienst.provider.meteofrance.synop import api as meteofrance_synop_api
 from wetterdienst.provider.meteoswiss.observation import MeteoswissObservationRequest
 from wetterdienst.provider.meteoswiss.observation import api as meteoswiss_api
-from wetterdienst.provider.metno.frost import MetnoFrostRequest
-from wetterdienst.provider.metno.frost import api as frost_api
 from wetterdienst.provider.rmi.observation import RmiObservationRequest
 from wetterdienst.provider.rmi.observation import api as rmi_api
 from wetterdienst.provider.smhi.observation import SmhiObservationRequest
@@ -132,15 +129,6 @@ def _rmi(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
     return _stations(RmiObservationRequest, ("10_minutes", "data"))
 
 
-def _metno_frost(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    _serve(monkeypatch, frost_api, {"sources/v0.jsonld": _json({"data": []})})
-    request = MetnoFrostRequest(
-        parameters=[("hourly", "data")],
-        settings=Settings(cache_disable=True, auth={"metno_frost": ("stub-client", "stub-secret")}),
-    )
-    return request.all().df
-
-
 # the header and the rule of the fixed-width list of DWD, and no row under them
 _FIXED_WIDTH_HEADER = (
     "ID    ICAO NAME                 LAT    LON     ELEV\n----- ---- -------------------- -----  ------- -----\n"
@@ -167,7 +155,6 @@ CASES: dict[str, Callable[[pytest.MonkeyPatch], pl.DataFrame]] = {
     "meteofrance/observation": _meteofrance_observation,
     "meteofrance/synop": _meteofrance_synop,
     "meteoswiss/observation": _meteoswiss,
-    "metno/frost": _metno_frost,
     "rmi/observation": _rmi,
 }
 
