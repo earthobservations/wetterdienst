@@ -10,7 +10,7 @@ import { localeOf } from '../../shared/utils/locales'
 import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
-// The shell of the app (GH-3518): the header with the eight tools and the reference, the search, the tab bar and the
+// The shell of the app (GH-3518): the header with the nine tools and the reference, the search, the tab bar and the
 // menu sheet of the narrow layout, the skip link, and the one frame every page sits in. The backend is the
 // accessibility spec's mock, so nothing here reaches a provider.
 
@@ -39,7 +39,7 @@ test.describe('the wide header', () => {
   test('names the tools as tabs and marks the one of the page, the tabs that do not fit being in the More menu (GH-4500)', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/stripes')
     const nav = page.getByRole('navigation', { name: en.shell.mainNav })
-    const keys = ['meteogram', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query']
+    const keys = ['meteogram', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
     // every tool is a tab of the row or an item of the More menu, one click away
     const names = await nav.locator('ul > li > a.nav-tab').allInnerTexts()
     const more = nav.getByTestId('nav-more-button')
@@ -48,7 +48,7 @@ test.describe('the wide header', () => {
       names.push(...await nav.getByTestId('nav-more-panel').locator('a span.font-semibold').allInnerTexts())
       await page.keyboard.press('Escape')
     }
-    expect(names.map(name => name.trim())).toEqual(keys.map(key => en.nav[key]))
+    expect(names.map(name => name.trim())).toEqual(keys.map(key => key === 'compare' ? en.compare.navLabel : en.nav[key]))
     await expect(nav.getByRole('link', { name: en.nav.stripes, exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
     // the tab bar of the narrow layout is not there at this width

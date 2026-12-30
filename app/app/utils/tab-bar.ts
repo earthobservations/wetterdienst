@@ -11,7 +11,7 @@ import { TOOLS } from './sections'
 /** The tools in the bar; the Menu is the fifth item beside them */
 export const BAR_SIZE = 4
 
-/** The tools in the order of the header: the default bar is Forecast, Explorer, Stripes and the Radar (GH-3788), History and the Map beneath */
+/** The tools in the order of the header: the default bar is Forecast, Explorer, Stripes and the Radar (GH-3788), Compare, History and the Map beneath */
 export const DEFAULT_TOOL_ORDER: readonly string[] = TOOLS.map(tool => tool.key)
 
 /**
@@ -24,8 +24,9 @@ export const HEADER_SIZE = DEFAULT_TOOL_ORDER.length
 /**
  * Makes a stored order a valid one: what is not a known tool's key is dropped, a key that comes twice is kept at its
  * first place, and a tool the list does not name (one added since it was saved, or a list that was too short) is put
- * after the others in the default order, i.e. below the line unless the list left the bar short. Anything that is
- * not a list is the default.
+ * after the others in the default order, i.e. below the line unless the list left the bar short. A list that was never
+ * arranged (the default's bar, and the rest in the default's order) is the default, so that a tool added since takes
+ * its place there (GH-5366). Anything that is not a list is the default.
  */
 export function normalizeToolOrder(raw: unknown, known: readonly string[] = DEFAULT_TOOL_ORDER): string[] {
   const order: string[] = []
@@ -35,6 +36,9 @@ export function normalizeToolOrder(raw: unknown, known: readonly string[] = DEFA
         order.push(key)
     }
   }
+  const unarranged = known.filter(key => order.includes(key))
+  if (order.length >= BAR_SIZE && order.every((key, index) => key === unarranged[index] && (index >= BAR_SIZE || key === known[index])))
+    return [...known]
   for (const key of known) {
     if (!order.includes(key))
       order.push(key)

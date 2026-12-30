@@ -21,7 +21,7 @@ test.describe('the home page on a phone', () => {
     const ask = (await page.locator('.home-ask').boundingBox())!
     expect((await tools.boundingBox())!.y).toBeGreaterThanOrEqual(ask.y + ask.height)
     const boxes = await tools.locator('a').evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()))
-    expect(boxes).toHaveLength(8)
+    expect(boxes).toHaveLength(9)
     expect(boxes[1]!.y).toBe(boxes[0]!.y)
     expect(boxes[2]!.y).toBeGreaterThan(boxes[0]!.y)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)

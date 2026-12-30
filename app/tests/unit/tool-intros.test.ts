@@ -31,8 +31,8 @@ describe('the files', () => {
     expect(readdirSync(ABOUT).filter(name => !name.endsWith('.md'))).toEqual([])
   })
 
-  it('are the tools of the app, by their key, in the order the app lists them', () => {
-    expect(INTRO_TOOLS).toEqual(TOOLS.map(tool => tool.key))
+  it('are the tools of the app but the comparison, which has no About panel, by their key, in the order the app lists them', () => {
+    expect(INTRO_TOOLS).toEqual(TOOLS.map(tool => tool.key).filter(key => key !== 'compare'))
   })
 
   it.each(INTRO_TOOLS.flatMap(tool => CODES.map(language => [tool, language] as const)))('%s in %s is known to the app, and loads', async (tool, language) => {

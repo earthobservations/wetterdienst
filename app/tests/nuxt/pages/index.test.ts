@@ -282,7 +282,7 @@ describe('index Page', () => {
     expect(wrapper.findAll('[data-testid="questions"] button')).toHaveLength(5)
     // the seven tools of the hero are still there, each a link to its tool
     const tools = wrapper.findAll('.home-tasks a').map(link => link.attributes('href'))
-    expect(tools).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query'])
+    expect(tools).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query'])
   })
 
   // GH-4876: a phone's tools are a list of their own after the questions, so that the order read is the order seen; CSS shows one of the two
