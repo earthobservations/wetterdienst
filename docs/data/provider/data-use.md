@@ -90,8 +90,10 @@ cache.
     Météo-France's observations, the years before this one of its synop), five minutes for the current one;
   - one week for the historical archives of HungaroMet, one hour for its `recent` ones and five minutes for its `now` ones;
   - catalogues (station lists, file indexes, metadata) are kept twelve hours, a few listings a minute or an hour.
-- **What goes.** An entry past its lifetime is read again, and removed from the disk by the first download of a
-  process that uses the directory, except those with no expiry, which stay until you delete the directory.
+- **What goes.** An entry past its lifetime is asked for again, and only downloaded where the source says it has
+  changed or cannot say. It is removed from the disk by the first download of a process that uses the directory, or
+  where the source can still be asked about it, once it has been expired for as long as its lifetime and at least an
+  hour. Those with no expiry stay until you delete the directory.
 
 Keeping a copy of the files for your own use falls under the licences listed on
 [licences and credit lines](licenses.md), which let you copy the data (IMGW's for non-commercial use only). Where they ask for a credit or a note of changes, it is due when you pass something on, not when you cache it.

@@ -218,9 +218,10 @@ of the lock as the blob is put there and bound to it by size, time and inode. An
 `If-None-Match` and `If-Modified-Since`: a `304` starts its term anew (`_renew`), a `200` replaces it, and anything else
 fails or is retried as a download does. No validators are used for a copy whose body is older than a day
 (`_REVALIDATE_SECONDS`) and two of its ttls, one that is older than `refetch_before`, or one that was dropped as
-unreadable; the sweep keeps an expired copy only while it has them, for one more ttl and at least an hour. A `Last-Modified` is asked back only where it lies a minute or more before the
-`Date` of its response. A redirect forwards `If-None-Match` and not `If-Modified-Since`, and a `304` counts only from the
-address, without its query, that gave the copy. Directory listings are read in full as before.
+unreadable; the sweep keeps an expired copy only while it has them, for one more ttl and at least an hour. A
+`Last-Modified` is asked back only where it lies a minute or more before the `Date` of its response. A redirect forwards
+`If-None-Match` and not `If-Modified-Since`, and a `304` counts only from the address, without its query, that gave the
+copy. Directory listings are read in full as before.
 
 **Retry.** `stamina` retries what may be a blip and nothing else. A download is tried twice, a listing three times; both
 retry a refused or dropped connection, a body that stopped arriving, a timeout and a 5xx, and a download also retries a
@@ -290,8 +291,8 @@ hourly, `dwd/pollen`, `dwd/uvi`, `dwd/swsmos`, the KML runs of `dwd/mosmix` and 
 filesystem, not `download_file`) and `dwd/radar` (an archive that does not unpack or a
 `.tar` without its end blocks, an HDF5 file that does not open).
 What `dwd/radar` hands to the caller's decoder is not read here: a copy of it is dropped only where it is empty or an
-HTML page. Any other broken radar file stays until it expires, five minutes (the RADOLAN archives, held for twelve
-hours, are unpacked here).
+HTML page. Any other broken radar file stays until the source has another, asked about every five minutes, or until its
+download is a day old (the RADOLAN archives, held for twelve hours, are unpacked here).
 
 **Failures.** The errors are told apart by what they mean to a caller, and every provider must keep them apart:
 

@@ -567,6 +567,16 @@ def test_a_file_held_for_a_week_is_asked_about_after_its_week(server: _Server, t
     assert server.answered == [200, 304, 200]
 
 
+def test_an_etag_that_cannot_be_sent_back_is_none(server: _Server, tmp_path: Path, clock: Callable) -> None:
+    """A control character, which aiohttp reads and refuses to write."""
+    server.etag, server.modified = '"a\x01b"', None
+    _get(server, tmp_path)
+    clock()
+
+    assert _body(_get(server, tmp_path)) == b"first"
+    assert server.answered == [200, 200]
+
+
 def test_neither_the_query_of_an_address_nor_a_credential_is_written_beside_the_copy(
     server: _Server, tmp_path: Path, clock: Callable
 ) -> None:

@@ -954,6 +954,9 @@ class _Validators:
 def _validators_of(seen: Mapping[str, str | None]) -> _Validators | None:
     """Read the validators of a response, None where it gave none to ask with."""
     etag, modified = seen.get(_ETAG), seen.get(_LAST_MODIFIED)
+    if etag is not None and not (etag and etag.isprintable()):
+        # aiohttp takes a control character from a server and refuses to send one back
+        etag = None
     written = _last_modified_of(dict(seen))
     answered = parse_http_date(seen.get(_DATE))
     if written is None or answered is None or answered - written < _STRONG_DATE:
@@ -3033,7 +3036,8 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         was making it, copies fetched again. So the directory stays. The metadata file is read again first, so that a
         row another process has written since is swept as it is rather than missed. An empty snapshot expires no
         entry, and a snapshot with nothing expired in it is not written back. One with every entry expired is written
-        back empty, which fsspec's does not do because it removes the directory.
+        back empty, which fsspec's does not do because it removes the directory. An expired entry that the server can
+        still be asked about is not dropped for one more expiry, and at least an hour (`_askable`, GH-5365).
 
         That removal was also the only thing that collected the files no row names (a blob whose row was lost, the
         `<blob>.<uuid>.tmp` of a fetch that was killed), so those are collected here: the ones older than the expiry
@@ -3382,8 +3386,6 @@ def _get_or_renew(miss: _Miss, origin: str, temp: str, started: float) -> tuple[
     None where it has not, and its term has started anew. Else what was met and when the body was asked for.
     """
     filesystem = miss.filesystem
-    # said by `_renew` alone, and of this fetch alone
-    _fetched.unchanged = False
     held = _held_to_ask_about(filesystem, miss.path, miss.refetch_before)
     if held is None:
         return filesystem.fs.get_file(origin, temp, **miss.fetch_kwargs), started
@@ -3415,6 +3417,8 @@ def _fetch_blob(miss: _Miss) -> BytesIO | None:
     """
     filesystem, path, blob, registry = miss.filesystem, miss.path, miss.blob, miss.registry
     fetch_url, fetch_kwargs = miss.fetch_url, miss.fetch_kwargs
+    # said by `_renew` alone, and of this fetch alone
+    _fetched.unchanged = False
     filesystem._mkcache()  # noqa: SLF001
     # a file of its own beside the blob, renamed onto it once the body is whole: a fetch of
     # the same url in another thread or process never sees this one's half-written file,
