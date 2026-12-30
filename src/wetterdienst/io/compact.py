@@ -1734,11 +1734,12 @@ def statistics_document(block: Mapping[str, Any], series: Sequence[Mapping[str, 
 
     The tables, each with every field of the JSON's series (`StatisticsResult.series_dicts()`):
 
-    - `groups <resolution>/<dataset>/<parameter>`, a row for each group with the `station_id` in front, the columns of
-      `by` and the aggregates with their unit in the column line, then `searched`, `expected`, `missing_run` where asked and
-      `complete`. A null (the `mean` of a group that is not complete) is an empty cell; `<aggregate>_at` is the date
-      of a `min`, a `max`, an `earliest` or a `latest`. A station, a calendar column, `expected` or `complete` that is the same in every row
-      of two or more is an attribute `# column: value` under the heading;
+    - `groups <resolution>/<dataset>/<parameter>`, a row for each group with the `station_id` in front, the columns
+      of `by` and the aggregates with their unit in the column line, then `searched`, `expected`, `missing_run`
+      where asked and `complete`. A null (the `mean` of a group that is not complete) is an empty cell;
+      `<aggregate>_at` is the date of a `min`, a `max`, an `earliest` or a `latest`. A station, a calendar column,
+      `expected` or `complete` that is the same in every row of two or more is an attribute `# column: value` under
+      the heading;
     - `series`, a row for each station and parameter: its `name`, `unit`, the span searched (`first`, `last`) and how
       much of it (`searched`, `expected`, `gaps`);
     - `over_groups`, the min, max and mean over the complete groups of a series, a row for each aggregate.
