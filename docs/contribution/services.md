@@ -121,7 +121,7 @@ network is meant to serve, see [Extent](../usage/restapi/providers.md#extent).
 
 A provider with several networks declares what they share
 once in a `_METADATA` dict of its own (DWD's is `provider/dwd/metadata.py`) and spreads it into each network's spec, as
-above. They are what the REST API's [`metadata` block](../usage/restapi/answers.md) and the
+above. The fields above `resolutions` are what the REST API's [`metadata` block](../usage/restapi/answers.md) and the
 [providers](../usage/restapi/providers.md) listing report, so a provider that omits one fails validation instead of
 answering a null.
 
@@ -460,7 +460,7 @@ that publishes one that is not read yet).
 
 A source that writes a number or a text for a value it does not have (`-999`, `99.9`, `NaN`, `---`, a wind
 direction `0`) is mapped to null in the reader, before the unit conversion, and its text is not lost: map it
-with `null_sentinels` from the same module, which returns the cleaned value and the `raw` text together, and
+with `null_sentinels` from `wetterdienst.model.quality_flags`, which returns the cleaned value and the `raw` text together, and
 pass the text as the last kind of the flags, `join_quality_flags(plain_flag, raw=raw)`, which writes
 `raw:-999` after the plain flag. Declare the text as the source writes it (`Sentinel("-999")`, not
 `-999.0`); a value read from text keeps the text of its own cell. `Sentinel(..., where=...)` limits it to a
