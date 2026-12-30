@@ -360,8 +360,16 @@ too long gets a 504. `0` switches a limit off. See
   After two failed connections (refused, or not accepted within the client timeout) begun a second or more apart, a
   provider's host is not asked for 30 seconds: requests that need it fail at once, with the 503 or 504 they would have
   had. Then one connection tries it again, and the others wait for it during its first 2 seconds. An answer with any
-  status, a 429 or a slow one does not count. The REST API and the MCP tools only; the library and the command line
-  always ask.
+  status, a 429 or a slow one does not count.
+
+  The same holds for a host that takes the connection and never answers: no response header within the whole client
+  timeout (25 seconds at the least) for two different addresses, the second asked within 90 seconds of the first
+  failing, and no answer from it meanwhile. One address asked again never counts, nor does a body that stops half way.
+  After the pause one request tries the host, and the others fail at once until it is answered or given up. If it gets
+  no answer the host is paused again, unless it asked the same address as the last one noted. Requests already waiting
+  are not cut short; a second attempt not yet begun is refused.
+
+  The REST API and the MCP tools only; the library and the command line always ask.
 
 - **`restapi_timeout`** · `WD_RESTAPI_TIMEOUT` · default `60.0`
 

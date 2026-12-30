@@ -236,6 +236,8 @@ for (const language of ['en', ...LONG_LANGUAGES]) {
       expect(await reflowOffendersOf(page, '/explorer'), `/explorer with ${name} in ${language} at 320px`).toEqual([])
 
       // and with the values: the options bar (columns, copy, download), the table and its pager, on page 3 of 8
+      // Show scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the result can be lost during the scroll (GH-5306)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.getByRole('button', { name: fetchLabel(language), exact: true }).click()
       await expect(page.getByRole('table').first()).toBeVisible({ timeout: 30_000 })
       // two pages on: the pager has a neighbour on both sides, which is its widest state

@@ -77,6 +77,15 @@ def _data_section(content: bytes, *, na_is_null: bool = True) -> pl.DataFrame:
     )
 
 
+def has_table(content: bytes) -> bool:
+    """Tell whether a body is a BADC-CSV file at all: a bare ``data`` line, and the column names after it."""
+    lines = content.decode("utf-8").splitlines()
+    if "data" not in lines:
+        return False
+    header = lines[lines.index("data") + 1 :][:1]
+    return bool(header) and header[0].strip() not in ("", "end data")
+
+
 def parse_station_metadata(content: bytes) -> pl.DataFrame:
     """Parse a dataset's ``*_station-metadata.csv`` catalogue into one row per station.
 

@@ -12,6 +12,8 @@ const PATH = '/explorer?provider=dwd&network=observation&resolution=daily&datase
 
 async function showTable(page: Page, baseURL: string) {
   await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
+  // Show scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the result can be lost during the scroll (GH-5306)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockBackend(page, baseURL)
   await page.goto(PATH)
   await page.getByRole('button', { name: 'Show', exact: true }).click()

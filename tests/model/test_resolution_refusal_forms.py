@@ -80,9 +80,9 @@ def test_the_closest_resolution_comes_first_and_the_spelling_hint_is_kept() -> N
     text = _refusal("dwd", "observation", "dayly/climate_summary")
     assert "'dayly'. Did you mean 'daily'? Write 'daily/<dataset>' or 'daily/<dataset>/<name>'; " in text
     assert "Available resolutions: daily, " in text
-    text = _refusal("smhi", "observation", "10_minutes/data")
+    text = _refusal("smhi", "observation", "5_minutes/data")
     # a word that is a resolution is told the nearest in time first, not the nearest in spelling (GH-4319)
-    assert "Did you mean '1_minute'? Write 'hourly/data' or 'hourly/data/<name>'; '1_minute/data' or " in text
+    assert "Did you mean '15_minutes'? Write '1_minute/data' or '1_minute/data/<name>'; '15_minutes/data' or " in text
 
 
 def test_a_renamed_resolution_is_told_as_what_it_is_now_and_no_other() -> None:
@@ -326,8 +326,8 @@ def test_the_resolutions_of_a_time_word_are_told_nearest_in_time_first() -> None
     assert text.endswith("Available resolutions (source code in brackets): monthly (miesieczne), daily (dobowe)")
     text = _refusal("dwd", "observation", "10_minutes/x")
     assert "Write" not in text
-    text = _refusal("smhi", "observation", "15_minutes/data")
-    assert "Write 'hourly/data' or 'hourly/data/<name>'; '1_minute/data' or " in text
+    text = _refusal("metno", "frost", "15_minutes/data")
+    assert "Write '10_minutes/data' or '10_minutes/data/<name>'; 'hourly/data' or " in text
 
 
 def test_a_word_that_is_no_resolution_is_told_in_the_order_of_its_spelling() -> None:
