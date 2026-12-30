@@ -18,8 +18,9 @@ from wetterdienst.provider.dwd.observation.fileindex import forget_listing_of_mi
 from wetterdienst.provider.dwd.observation.local_mean_time_blocks import local_mean_time_spans
 from wetterdienst.provider.dwd.observation.metadata import DwdObservationMetadata
 from wetterdienst.provider.dwd.observation.mez_blocks import mez_block_spans
+from wetterdienst.provider.dwd.product_file import check_header
 from wetterdienst.util.archive import open_zip
-from wetterdienst.util.network import File, download_files
+from wetterdienst.util.network import File, download_files, naming_unreadable_download
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -208,6 +209,10 @@ def _unpack_climate_observations_data(file: File, dataset: DatasetModel | None =
         msg = f"The archive of {file.filename} does not hold a 'produkt' file."
         raise ProductFileNotFoundError(msg)
     product_bytes = zfs.open(product_file[0]).read()
+    # checked here, where the copy the cache holds is at hand: the parser scans the file lazily, and its error for a
+    # file that is none comes too late to name the file (GH-5363)
+    with naming_unreadable_download(file):
+        check_header(product_bytes, file.url, {"stations_id"}, {"mess_datum", "mess_datum_beginn"})
     spans, batch, local = _read_mez_spans(zfs, dataset) if dataset in MEZ_DATASETS else ({}, {}, {})
     # let's put this again in another file object
     return ProductFile(

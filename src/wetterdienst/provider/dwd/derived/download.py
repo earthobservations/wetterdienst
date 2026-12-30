@@ -13,8 +13,9 @@ from wetterdienst.exceptions import ProductFileNotFoundError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.dwd.expiry import file_expiry
 from wetterdienst.provider.dwd.observation.fileindex import forget_listing_of_missing_file
+from wetterdienst.provider.dwd.product_file import check_header
 from wetterdienst.util.archive import gunzip, open_zip
-from wetterdienst.util.network import File, download_files
+from wetterdienst.util.network import File, download_files, naming_unreadable_download
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -79,6 +80,7 @@ def _unpack_climate_derived_data(file: File) -> File:
         if not product_bytes:
             msg = f"The gzip archive of {file.filename} holds nothing."
             raise BadZipFile(msg)
+        _check_product(file, product_bytes)
         return File(
             url=file.url,
             content=BytesIO(product_bytes),
@@ -99,6 +101,7 @@ def _unpack_climate_derived_data(file: File) -> File:
         msg = f"The archive of {file.filename} does not hold a 'produkt' file."
         raise ProductFileNotFoundError(msg)
     product_bytes = zfs.open(product_file[0]).read()
+    _check_product(file, product_bytes)
     # let's put this again in another file object
     return File(
         url=file.url,
@@ -109,3 +112,18 @@ def _unpack_climate_derived_data(file: File) -> File:
         from_cache=file.from_cache,
         last_modified=file.last_modified,
     )
+
+
+def _check_product(file: File, product_bytes: bytes) -> None:
+    """Refuse a product that is none, with the copy of the file the cache holds dropped (GH-5363).
+
+    Here, where the copy is at hand: the parser scans the file lazily, and its error for a file that is none comes
+    too late to name the file.
+    """
+    with naming_unreadable_download(file):
+        check_header(
+            product_bytes,
+            file.url,
+            {"stations_id", "stationsindex"},
+            {"mess_datum", "mess_datum_beginn", "datum", "monat"},
+        )
