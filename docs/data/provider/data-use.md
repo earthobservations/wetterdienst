@@ -1,8 +1,7 @@
 # What wetterdienst does with the data
 
-Wetterdienst does not own the data it hands out. It passes a provider's data on reshaped, so the provider's licence and
-credit line stay with it: they are on [licences and credit lines](licenses.md) and in the License section of each
-provider's page, and they decide what you may do.
+Wetterdienst does not own the data it hands out. The providers' terms, which are on
+[licences and credit lines](licenses.md) and in the License section of each provider's page, decide what you may do.
 
 This page is the maintainers' reading of what the providers state and of what that means for you. **It is not legal
 advice**: where it says "our reading" it is a reading, and where a provider's text could be read two ways, the page says
@@ -207,8 +206,9 @@ until you delete the directory.
 - **`interpolate` and `summarize`** calculate or select values from the readings of several stations; they add a
   sentence to the note.
 
-Every answer says so in its `processing_note` (the
-[wording is on the licences page](licenses.md#what-wetterdienst-does-to-the-data)). A CSV or a spreadsheet written
+Every answer says in its `processing_note` that the data was reshaped and its units converted (the
+[wording is on the licences page](licenses.md#what-wetterdienst-does-to-the-data)); what was done to a single value is in
+its `quality_flags`. A CSV or a spreadsheet written
 without `with_metadata=True` does not carry it.
 
 <details>
@@ -280,8 +280,8 @@ or forbidden; KNMI's answer is the only statement so far. We have not used any k
 | Provider | What the library needs | Does a server that answers others with one key fit? |
 | --- | --- | --- |
 | [AEMET](aemet/index.md#license) | an API key | Not addressed by the pages read. |
-| [KNMI](knmi/index.md#license) | an EDR API key | KNMI answered that the hosted instance's use falls mostly within its fair use limits. |
-| [Met Office](metoffice/index.md#license) (CEDA) | a CEDA account, from which the library mints a token valid for three days | Not settled: CEDA has not answered. |
+| [KNMI](knmi/index.md#license) | an EDR API key | KNMI answered on 2026-11-09 that the hosted instance's use falls mostly within its fair use limits, and asked for a longer cache. |
+| [Met Office](metoffice/index.md#license) (CEDA) | a CEDA account, from which the library mints a token valid for three days | Not settled: asked on 2026-11-06, CEDA has not answered (2026-11-22). |
 | [MET Norway](metno/index.md#license) (Frost) | a client ID | A proxy with a cache is asked for; what counts is the rate on average, which is not measured here. |
 
 What each states about sharing the key and about serving others with it, quoted at the License section of the provider:
@@ -366,7 +366,7 @@ from it, takes the data with the terms of its provider.
 | IMGW | rows of the stubs and of `tests/provider/imgw/` | CC BY-NC-ND 4.0, credit in Polish (below) |
 | LHMT | rows of `tests/provider/lhmt/` | CC BY-SA 4.0, "Lietuvos hidrometeorologijos tarnyba (LHMT)" |
 | EUMETNET OPERA | `src/wetterdienst/provider/eumetnet/opera/sites.json.gz` | no licence stated; used by permission, "EUMETNET OPERA" |
-| GeoNames | `src/wetterdienst/util/place_names.csv.gz` | [GeoNames](https://www.geonames.org), CC BY 4.0 |
+| GeoNames | `src/wetterdienst/util/place_names.csv.gz`, and the accents in `src/wetterdienst/provider/dwd/station_names.csv` and `station_name_words.txt` | [GeoNames](https://www.geonames.org), CC BY 4.0 |
 | every provider | rows in the test stubs | that provider's, on [licences and credit lines](licenses.md) |
 
 <details>
@@ -508,8 +508,9 @@ The rows stay, named and credited here; replacing the IMGW and LHMT ones with in
 the other way. The OPERA list is not settled: its licence is still being decided at OPERA, which will say when it is, and
 until then we state none for it.
 
-A test (`tests/test_provider_terms.py`) holds the first table of this page to the registry, so that a provider added
-without a row fails it, and this section to the data files that are in the tests.
+A test (`tests/test_provider_terms.py`) holds the table of the providers' terms in
+[How it asks the provider](#how-it-asks-the-provider) to the registry, so that a provider added without a row fails it,
+and this section to the data files that are in the tests.
 
 </details>
 
@@ -532,7 +533,8 @@ without a row fails it, and this section to the data files that are in the tests
 </summary>
 
 The hosted instance's answers carry the credit line, the licence and the note of changes, and the provider's terms on use
-of its service are listed in the first table above. Where a limit is shared by everyone a server answers (LHMT's, at
+of its service are listed in the table of the providers' terms in
+[How it asks the provider](#how-it-asks-the-provider). Where a limit is shared by everyone a server answers (LHMT's, at
 least), that is a limit on the server. For KNMI, the Met Office, MET Norway and AEMET it is a key whose sharing is not
 settled above.
 

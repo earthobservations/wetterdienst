@@ -40,34 +40,34 @@ a `ValidationError` of `Options`, a 400 of the REST API, a usage error of the co
 
 | Unit type | The values come in | `unit_targets` also takes |
 | --- | --- | --- |
-| `angle` | `degree` | `radian`, `gradian` |
-| `mass_per_volume` | `gram_per_cubic_meter` | `milligram_per_liter`, `gram_per_liter`, `kilogram_per_cubic_meter` |
+| `angle` | `degree` (°) | `radian`, `gradian` |
+| `mass_per_volume` | `gram_per_cubic_meter` (g/m³) | `milligram_per_liter`, `gram_per_liter`, `kilogram_per_cubic_meter` |
 | `dimensionless` | `dimensionless` | nothing |
-| `duration` | `hour` | `second`, `minute` |
-| `energy_per_area` | `megajoule_per_square_meter` | `joule_per_square_centimeter`, `joule_per_square_meter`, `kilojoule_per_square_meter` |
-| `fraction` | `percent` | `decimal`, `one_eighth` |
-| `power_per_area` | `watt_per_square_meter` | `watt_per_square_centimeter`, `kilowatt_per_square_meter` |
-| `length_day` | `centimeter_day` | nothing |
-| `length_tiny` | `millimeter` | `centimeter`, `meter`, `kilometer`, `mile`, `nautical_mile` |
-| `length_short` | `centimeter` | `millimeter`, `meter`, `kilometer`, `mile`, `nautical_mile` |
-| `length_medium` | `meter` | `millimeter`, `centimeter`, `kilometer`, `mile`, `nautical_mile` |
-| `length_long` | `kilometer` | `millimeter`, `centimeter`, `meter`, `mile`, `nautical_mile` |
-| `precipitation` | `millimeter` | `liter_per_square_meter` |
-| `precipitation_intensity` | `millimeter_per_hour` | `liter_per_square_meter_per_hour` |
-| `pressure` | `hectopascal` | `pascal`, `kilopascal` |
-| `significant_weather` | `significant_weather` | nothing |
-| `speed` | `meter_per_second` | `kilometer_per_hour`, `knots`, `beaufort` |
-| `temperature` | `degree_celsius` | `degree_kelvin`, `degree_fahrenheit` |
-| `temperature_difference` | `degree_kelvin` | nothing |
-| `time` | `second` | `minute`, `hour` |
-| `wind_scale` | `beaufort` | nothing |
-| `degree_day` | `degree_celsius_day` | `degree_kelvin_day`, `degree_fahrenheit_day` |
-| `degree_hour` | `degree_celsius_hour` | `degree_kelvin_hour`, `degree_fahrenheit_hour` |
+| `duration` | `hour` (h) | `second`, `minute` |
+| `energy_per_area` | `megajoule_per_square_meter` (MJ/m²) | `joule_per_square_centimeter`, `joule_per_square_meter`, `kilojoule_per_square_meter` |
+| `fraction` | `percent` (%) | `decimal`, `one_eighth` |
+| `power_per_area` | `watt_per_square_meter` (W/m²) | `watt_per_square_centimeter`, `kilowatt_per_square_meter` |
+| `length_day` | `centimeter_day` (cm·d) | nothing |
+| `length_tiny` | `millimeter` (mm) | `centimeter`, `meter`, `kilometer`, `mile`, `nautical_mile` |
+| `length_short` | `centimeter` (cm) | `millimeter`, `meter`, `kilometer`, `mile`, `nautical_mile` |
+| `length_medium` | `meter` (m) | `millimeter`, `centimeter`, `kilometer`, `mile`, `nautical_mile` |
+| `length_long` | `kilometer` (km) | `millimeter`, `centimeter`, `meter`, `mile`, `nautical_mile` |
+| `precipitation` | `millimeter` (mm) | `liter_per_square_meter` |
+| `precipitation_intensity` | `millimeter_per_hour` (mm/h) | `liter_per_square_meter_per_hour` |
+| `pressure` | `hectopascal` (hPa) | `pascal`, `kilopascal` |
+| `significant_weather` | `significant_weather` (sign [0..95]) | nothing |
+| `speed` | `meter_per_second` (m/s) | `kilometer_per_hour`, `knots`, `beaufort` |
+| `temperature` | `degree_celsius` (°C) | `degree_kelvin`, `degree_fahrenheit` |
+| `temperature_difference` | `degree_kelvin` (K) | nothing |
+| `time` | `second` (s) | `minute`, `hour` |
+| `wind_scale` | `beaufort` (bft) | nothing |
+| `degree_day` | `degree_celsius_day` (°Cd) | `degree_kelvin_day`, `degree_fahrenheit_day` |
+| `degree_hour` | `degree_celsius_hour` (°Ch) | `degree_kelvin_hour`, `degree_fahrenheit_hour` |
 
-A few units exist only so that a provider can declare what its source publishes and have the conversion happen
-(`millimeter_per_second` is what BUFR gives a precipitation rate as). Converting to one of them would round the value
-away, so they are refused as a target: `inch` for `precipitation` and for the four lengths, and `millimeter_per_second`
-for `precipitation_intensity`.
+A few units exist only so that a provider can declare what its source publishes and have the conversion happen. They
+are none to report values in, so they are refused as a target: `inch` for `precipitation` and for the four lengths, and
+`millimeter_per_second` for `precipitation_intensity` (what BUFR gives a precipitation rate as; converting to it would
+round the value away).
 
 <details>
 <summary>

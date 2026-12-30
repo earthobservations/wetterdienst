@@ -167,7 +167,7 @@ describe('the index of the sections', () => {
     const pages = loaded.docs.filter(doc => doc[0] === 'docs-page')
     expect(pages).toHaveLength(result.pages.length)
     expect(loaded.docs.length).toBeGreaterThan(generated ? 2500 : result.pages.length * 2)
-    // the whole index is loaded when the search first opens: 1.3 MB raw and 330 kB gzipped are the bounds this build is held to, about 13 %
+    // the whole index is loaded when the search first opens: 1.3 MB raw and 330 kB gzipped are the bounds this build is held to, about 13 % and 15 %
     // above the 1,147 kB and 286 kB of the build with the generated pages once the reference and web app pages took their short pattern (GH-5104)
     expect(raw().length).toBeLessThan(1_300_000)
     expect(gzipSync(raw()).length).toBeLessThan(330_000)

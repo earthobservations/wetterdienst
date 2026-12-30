@@ -1954,7 +1954,11 @@ def test_docs_restapi_limits_table_gives_the_defaults_of_the_settings() -> None:
 
 def test_docs_units_table_is_the_units_of_the_converter() -> None:
     """Test that the table of `usage/units.md` has each unit type with its default and the targets it takes."""
-    from wetterdienst.model.unit import UnitConverter  # noqa: PLC0415
+    from wetterdienst.model.unit import Unit, UnitConverter  # noqa: PLC0415
+
+    def _default_cell(unit: Unit) -> list[tuple[str, str]]:
+        symbol = [("", unit.symbol)] if unit.symbol and unit.symbol != "-" else []
+        return [(unit.name, ""), *symbol]
 
     converter = UnitConverter()
     text = (DOCS / "usage" / "units.md").read_text(encoding="utf8")
@@ -1963,10 +1967,10 @@ def test_docs_units_table_is_the_units_of_the_converter() -> None:
     table = {}
     for row in rows:
         kind, default, others = (cell.strip() for cell in row.strip("|").split("|"))
-        table[kind.strip("`")] = (default.strip("`"), set(re.findall(r"`(\w+)`", others)))
+        table[kind.strip("`")] = (re.findall(r"`(\w+)`|\((.*)\)$", default), set(re.findall(r"`(\w+)`", others)))
     assert table == {
         kind: (
-            converter.targets[kind].name,
+            _default_cell(converter.targets[kind]),
             {u.name for u in units if (kind, u.name) not in converter.source_only_units}
             - {converter.targets[kind].name},
         )
