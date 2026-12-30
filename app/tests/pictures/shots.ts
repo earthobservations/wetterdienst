@@ -53,6 +53,29 @@ export async function between(from: Locator, to: Locator, below = 0): Promise<Cl
 /** `clip` with the page's ground around it, for a part of a card that has no frame of its own */
 export const padded = (clip: Clip, by = 16): Clip => ({ x: clip.x - by, y: clip.y - by, width: clip.width + 2 * by, height: clip.height + 2 * by })
 
+/** What a page needs before a picture: its answers in, its fonts drawn and the pointer out of the way */
+export async function rendered(page: Page, backend: { idle: () => Promise<void> }) {
+  await backend.idle()
+  await page.evaluate(() => document.fonts.ready.then(() => {}))
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(800)
+}
+
+/** Scrolls until `element` is `gap` below the top of the window. Down to below it and up again: a phone's header hides on the way down */
+export async function under(element: Locator, gap: number) {
+  const to = (by: number) => element.evaluate((element, by) => window.scrollBy(0, element.getBoundingClientRect().top - by), by)
+  await to(0)
+  await element.page().waitForTimeout(400)
+  await to(gap)
+  await element.page().waitForTimeout(600)
+}
+
+/** The bottom edge of an element in the window: where a picture that goes down to it ends */
+export async function bottomOf(element: Locator) {
+  const box = (await element.boundingBox())!
+  return box.y + box.height
+}
+
 /** Both themes on both screens: `body` takes the pictures of one of them */
 export function eachScreen(body: (screen: { theme: string, screen: string, viewport: { width: number, height: number } }) => void) {
   for (const theme of ['light', 'dark'] as const) {

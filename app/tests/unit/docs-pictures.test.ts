@@ -18,7 +18,7 @@ function size(bytes: Buffer): [number, number] {
   return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1]
 }
 
-const PAGES = ['explorer', 'forecast', 'climate-stripes', 'history', 'map']
+const PAGES = ['explorer', 'forecast', 'climate-stripes', 'history', 'map', 'radar', 'heavy-rainfall', 'query', 'ask-the-weather']
 
 // the narrow layout's own pictures, which the page shows at their size in points, have no screen in their name
 const SMALL = /^(?!.*-(?:wide|narrow)-)/
