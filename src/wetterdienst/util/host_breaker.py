@@ -17,8 +17,9 @@ opens it, and one that is refused does only where its retry came a second or mor
 
 A host that takes the connection and never answers is told apart from one slow file: it is open once no response header
 came within the whole client timeout (`SILENT_SECONDS` at the least) for two different URLs of it, and no answer of
-any status came from it while either was waited for, nor between them. An answer, a body that stops half way included,
-clears what was noted. So one address asked again never opens it, and a host that answers anything else in the meantime
+any status came from it while either was waited for, nor between them. A response header and every piece of a body are
+an answer, so a host that is sending a file is not shut, and a body that stops half way is no silence: an answer clears
+what was noted. So one address asked again never opens it, and a host that answers anything else in the meantime
 never does. After the pause one request is let through, and the others fail at once until it is answered or given up:
 a connection made says nothing about such a host, so it is not waited for.
 
@@ -79,7 +80,7 @@ class _Host:
 class _Silence:
     """What is known of the answers of a host."""
 
-    #: when the last response header came from it
+    #: when the last response header or piece of a body came from it
     answered_at: float = -math.inf
     #: a URL (by its hash: it may carry a credential) that was not answered, and when that was noted
     url: int | None = None

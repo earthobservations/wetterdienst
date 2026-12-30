@@ -365,8 +365,8 @@ too long gets a 504. `0` switches a limit off. See
   The same holds for a host that takes the connection and never answers: no response header within the whole client
   timeout (25 seconds at the least) for two different addresses, and no answer from it meanwhile. One address asked
   again never counts, nor does a body that stops half way. After the pause one request tries the host, and the others
-  fail at once until it is answered or given up. Requests already waiting are not cut short; their second attempt is
-  refused, so they end after one timeout instead of two.
+  fail at once until it is answered or given up. Requests already waiting are not cut short; a second attempt not yet
+  begun is refused.
 
   The REST API and the MCP tools only; the library and the command line always ask.
 

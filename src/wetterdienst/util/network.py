@@ -720,6 +720,7 @@ async def _read_capped(response: ClientResponse, max_bytes: int, in_use: Path | 
         if received > max_bytes:
             raise _too_large(max_bytes)
         chunks.append(chunk)
+        _note_body()
         if in_use is not None:
             _note_use(in_use)
     return b"".join(chunks)
@@ -759,6 +760,7 @@ class _CappedWriter:
         self._written += len(data)
         if self._written > self._max_bytes:
             raise _too_large(self._max_bytes)
+        _note_body()
         return self._target.write(data)
 
     def __getattr__(self, name: str) -> object:
@@ -1506,11 +1508,22 @@ class _Request:
 _unanswered: ContextVar[_Request | None] = ContextVar("wd_unanswered", default=None)
 
 
+#: the host whose response the request of this task got, while its body is read
+_answering: ContextVar[tuple[str, int | None, str | None] | None] = ContextVar("wd_answering", default=None)
+
+
 def _note_answer() -> None:
     """Tell the breaker of the response header that the request of this task got."""
     if (request := _unanswered.get()) is not None:
         _unanswered.set(None)
+        _answering.set(request.key)
         host_breaker.answered(request.key)
+
+
+def _note_body() -> None:
+    """Tell the breaker of bytes of a body: a host that is sending us a file answers, whatever else waits on it."""
+    if (key := _answering.get()) is not None:
+        host_breaker.answered(key)
 
 
 def _note_no_answer(error: BaseException) -> None:
@@ -1578,6 +1591,11 @@ class _BreakerConnector(TCPConnector):
             return await super().connect(req, traces, timeout)
         proxy = req.proxy
         key = (req.url.host or "", req.url.port, f"{proxy.host}:{proxy.port}" if proxy else None)
+        if (repeated := _unanswered.get()) is not None:
+            # aiohttp sends a request again itself where its connection was dropped: the try it holds is this one's
+            _unanswered.set(None)
+            if repeated.probe is not None:
+                host_breaker.released(repeated.key, repeated.probe)
         may_send, request_probe = host_breaker.admit_request(key)
         if not may_send:
             raise self._not_tried(req, "silent")

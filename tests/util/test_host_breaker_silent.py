@@ -44,6 +44,7 @@ def _server() -> Generator[tuple[str, list[str], threading.Event]]:
     Gives the base URL, the paths asked and the event that lets the silent ones answer.
     """
     asked: list[str] = []
+    dropped: set[str] = set()
     speak = threading.Event()
     done = threading.Event()
 
@@ -51,6 +52,20 @@ def _server() -> Generator[tuple[str, list[str], threading.Event]]:
         def do_GET(self) -> None:
             """Answer as the path says."""
             asked.append(self.path)
+            if self.path.startswith("/drop") and self.path not in dropped:
+                # close without a word, once
+                dropped.add(self.path)
+                self.close_connection = True
+                return
+            if self.path.startswith("/stream"):
+                self.send_response(200)
+                self.send_header("Content-Length", "20")
+                self.end_headers()
+                for _ in range(20):
+                    self.wfile.write(b"a")
+                    self.wfile.flush()
+                    done.wait(TIMEOUT / 3)
+                return
             if self.path.startswith("/silent") and not speak.is_set():
                 done.wait(5)
                 return
@@ -145,6 +160,46 @@ def test_a_host_that_answers_while_it_is_waited_for_is_not_shut(tmp_path: Path) 
             thread.join(10)
 
         assert _get(f"{base}/y", tmp_path).status == 200
+
+
+@pytest.mark.parametrize("ttl", [CacheExpiry.NO_CACHE, CacheExpiry.FIVE_MINUTES], ids=["uncached", "cached"])
+def test_a_host_that_is_sending_a_file_is_not_shut(ttl: CacheExpiry, tmp_path: Path) -> None:
+    """The bytes of a body that arrives are answers, as a server that serves few connections at once would send."""
+    with _server() as (base, asked, _):
+        big: list[int] = []
+        sending = threading.Thread(
+            target=lambda: big.append(
+                download_file(f"{base}/stream", tmp_path, ttl=ttl, client_kwargs={"timeout": TIMEOUT}).status
+            )
+        )
+        sending.start()
+        while "/stream" not in asked:
+            threading.Event().wait(0.01)
+        # both waits lie within the two seconds the body takes
+        _get(f"{base}/silent/a", tmp_path, attempts=1)
+        _get(f"{base}/silent/b", tmp_path, attempts=1)
+
+        assert _get(f"{base}/c", tmp_path).status == 200
+        sending.join(10)
+        assert big == [200]
+
+
+def test_a_try_whose_connection_is_dropped_is_sent_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Aiohttp sends it again itself, which the try under way does not refuse."""
+    now = [1000.0]
+
+    def tick() -> float:
+        now[0] += 0.001
+        return now[0]
+
+    monkeypatch.setattr(HostBreaker, "_now", staticmethod(tick))
+    with _server() as (base, asked, _):
+        _get(f"{base}/silent/a", tmp_path)
+        _get(f"{base}/silent/b", tmp_path)
+        now[0] += host_breaker_module.PAUSE_SECONDS
+
+        assert _get(f"{base}/drop/x", tmp_path, attempts=1).status == 200
+        assert asked.count("/drop/x") == 2
 
 
 def test_a_wait_shorter_than_the_timeout_of_a_download_says_nothing(
