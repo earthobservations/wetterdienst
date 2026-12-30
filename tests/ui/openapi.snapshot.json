@@ -8237,6 +8237,24 @@
         "title": "Limits",
         "description": "The limits and the timeout this server holds requests to, 0 meaning none."
       },
+      "NextRequest": {
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "stations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stations"
+          }
+        },
+        "type": "object",
+        "title": "NextRequest",
+        "description": "Arguments to replace in the request to get what was left out; `stations` replaces any station selection."
+      },
       "ParameterInfo": {
         "properties": {
           "resolution": {
@@ -9163,6 +9181,9 @@
             },
             "type": "array",
             "title": "Stations"
+          },
+          "next": {
+            "$ref": "#/components/schemas/NextRequest"
           }
         },
         "type": "object",

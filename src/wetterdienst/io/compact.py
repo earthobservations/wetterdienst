@@ -225,7 +225,15 @@ def _warning_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     warnings = block.get("warnings") or []
     if not warnings:
         return [("warnings", "none")]
-    return [(f"warning {_code(w['code'])}", text_value(warning_text(w))) for w in warnings]
+    lines = [(f"warning {_code(w['code'])}", text_value(warning_text(w))) for w in warnings]
+    # after the warnings, the arguments that ask for what one of them left out (`next`, GH-4780)
+    for warning in warnings:
+        if following := warning.get("next"):
+            parts = [f"timestamp={following['timestamp']}"] if "timestamp" in following else []
+            if "stations" in following:
+                parts.append("stations=" + ",".join(following["stations"]))
+            lines.append(("next", text_value("; ".join(parts))))
+    return lines
 
 
 def header_of(block: Mapping[str, Any]) -> list[tuple[str, str]]:

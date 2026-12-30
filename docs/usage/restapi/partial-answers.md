@@ -11,9 +11,54 @@ An answer can be partial and still be no failure. `metadata.warnings` says what 
 
 - **Branch on `code`**; it stays. The `message` may be improved. New codes are added, so read the ones you know.
 - Some warnings also have `parameter` and `stations` (the first few; for most codes ten).
+- `answer-truncated` and `timeout-partial` may have [`next`](#ask-for-the-rest), the arguments that get what was left
+  out.
 - [Warning codes](../warnings.md) says what each code means and what to do, and how a warning reaches each surface.
 - A CSV or a chart has no block: the codes are in the header `X-Wetterdienst-Warnings`.
 - An error has no `warnings`: it is a [problem](errors.md).
+
+## Ask for the rest
+
+```json
+{
+  "code": "timeout-partial",
+  "message": "The request ran out of time ...",
+  "stations": ["00003", "00004"],
+  "next": {"stations": ["00003", "00004"]}
+}
+```
+
+Send the same request with the arguments of `next` replaced:
+
+- `timestamp` replaces the window.
+- `stations`, joined with commas, replaces your selection of stations: drop `name`, `rank`, `latitude`, `longitude`,
+  `distance`, a box, `region`, `all` or an id of another kind.
+
+The rows of this answer and of that one are then the rows of the whole answer, none missing and none twice, as long as
+the source has not changed. A flag of a soft check that reads a series (`stuck`, `step`, `relations`) may differ where the two meet.
+That answer may have a `next` again: follow it until there is none. An answer may carry two, one on each warning; follow
+both.
+
+A warning has a `next` only where one request gives exactly the rest. There is none:
+
+- for a cut answer of a request without `timestamp`: give a window to be able to follow `next`;
+- for rows chosen with `filter`, `sort`, `first` or `max_rows` (for a timeout: chosen or ranked across stations);
+- for a forecast network, whose next run may land between the two requests;
+- for `interpolate`, `summarize`, `statistics` cut to a tool's budget, and `stations`;
+- for a cut answer whose rest begins within a day after one of the source's releases ends (`periods`, such as the turn
+  of the year between `historical` and `recent`), or today: the next request would not read the release before;
+- where a timestamp alone is over the budget, or more stations are left than one request may name;
+- for a `rank` or `name` request that ran out of time;
+- where the next request could read a station otherwise: the station list says it ended long before the new window
+  starts, or it would be named by `stations` where your selection (any but `stations` or `all`) holds it for only
+  some of the datasets asked;
+- for a cut answer, where `plausibility_step`, `plausibility_stuck` or `plausibility_relations` is `hard` (what they
+  find depends on the readings around it), or the server drops stations with too few values (`WD_TS_MIN_COVERAGE`).
+
+An answer whose rows are cut and that is out of time has a `next` on both warnings or on neither.
+
+The `message` then says what you can do. In compact text `next` is a header line after the warnings:
+`# next: timestamp=2026-07-04T00:00:00+00:00/2026-07-31; stations=00003,00004`.
 
 ## All codes
 
