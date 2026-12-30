@@ -1,6 +1,86 @@
 # SNOTEL
 
-## Overview
+Snow depth, snow water equivalent, precipitation and temperatures of the SNOTEL stations in the mountains of the western United States and Alaska.
+
+```{provider-facts} nrcs/snotel
+```
+
+## A first request
+
+The daily snow depth of the first week of January 2024 at Red Mountain Pass, Colorado (station `713`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.nrcs.snotel import NrcsSnotelRequest
+
+request = NrcsSnotelRequest(
+    parameters=[
+        "daily/snowpack/snow_depth",
+    ],
+    start="2024-01-01",
+    end="2024-01-07",
+)
+values = request.filter_by_station_id("713").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=nrcs \
+  --network=snotel \
+  --parameters=daily/snowpack/snow_depth \
+  --stations=713 \
+  --timestamp=2024-01-01/2024-01-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=nrcs" \
+  -d "network=snotel" \
+  -d "parameters=daily/snowpack/snow_depth" \
+  -d "stations=713" \
+  -d "timestamp=2024-01-01/2024-01-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "nrcs",
+  "network": "snotel",
+  "parameters": "daily/snowpack/snow_depth",
+  "stations": "713",
+  "timestamp": "2024-01-01/2024-01-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **A day** is the station's own, in standard time ([time](#time)).
+- **Readings** of a day are taken at its start; extremes and increments cover the day.
+- **Values are revised:** raw, then provisional, then approved.
+- **Units** come back metric; the source writes inches and Fahrenheit.
+
+## Datasets at a glance
+
+```{provider-matrix} nrcs/snotel
+```
+
+<details>
+<summary>The network, its datasets, units, times and flags</summary>
+
+#### Overview
 
 SNOTEL (SNOwpack TELemetry) is the automated snow and climate network of the NRCS: 934 stations in the station list
 (2026-12-17), 919 of them in service, in the
@@ -20,7 +100,7 @@ in 2008, 201 in Alaska in 1986, ...), which keep their end.
 A station is named by the number of its triplet (`713` for `713:CO:SNTL`, Red Mountain Pass, Colorado); the 934 numbers
 are unique in the network. A request for values asks for it as `713:*:SNTL`.
 
-## Datasets
+#### Datasets
 
 | dataset | parameters | daily | hourly |
 | --- | --- | --- | --- |
@@ -57,7 +137,7 @@ leaves out no station that has values in it. It is no begin of the station.
   output range." The `C` flag ("a different equation has been applied to the original sensor voltage") marks the values
   it corrected.
 
-## Units
+#### Units
 
 The API writes every value in US customary units (inches and degrees Fahrenheit; `storedUnitCode` of each element), which
 the metadata declares, so that the values come back in millimetres, centimetres and degrees Celsius like any other
@@ -68,7 +148,7 @@ Three values checked by hand against the NWCC's report generator for Red Mountai
 "Start of Day Values"): snow water equivalent 10.6 in is 269.24 mm, snow depth 40 in is 101.6 cm and the maximum air
 temperature 14.5 °F is -9.72 °C.
 
-## Time
+#### Time
 
 - **A day** is the station's own, in standard time at a fixed offset from UTC, with no change of clocks: the
   `dataTimeZone` of the station list is -8 for the 846 stations of the contiguous states and -9 for the 88 of Alaska
@@ -91,7 +171,7 @@ temperature 14.5 °F is -9.72 °C.
   hours in the station's time, cut into stretches of at most 366 days (a request of six years of two elements, 116,000
   values, took 40 seconds), and the library cuts what is outside the window afterwards.
 
-## Quality flags and missing values
+#### Quality flags and missing values
 
 Each value has two flags, which `quality_flags` carries as the quality control flag, then `qa:` and the quality assurance
 flag (`V,qa:P`): the legend of both is in the answer's metadata (`with_metadata`) and on the page of
@@ -107,6 +187,8 @@ unless it is asked for them (`returnSuspectData`), which the reader does not do,
 original value of a day that the database marks missing can be a number no sensor produced (-14,710 °F, flagged `S`
 and then `M`): the reader never asks for original values, so such a number never arrives. The library's own plausibility
 checks (`range`, `stuck`, `step`, `relations`) apply to the values that do.
+
+</details>
 
 ## License
 

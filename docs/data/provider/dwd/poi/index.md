@@ -1,6 +1,80 @@
 # POI
 
-## Overview
+The hourly weather reports of roughly the last day for the stations that DWD forecasts for, in Germany and abroad.
+
+```{provider-facts} dwd/poi
+```
+
+## A first request
+
+The air temperature of the last day at Dresden-Klotzsche (station `10488`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.poi import DwdPoiRequest
+
+request = DwdPoiRequest(
+    parameters=[
+        "hourly/data/temperature_air_2m",
+    ],
+)
+values = request.filter_by_station_id("10488").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=poi \
+  --parameters=hourly/data/temperature_air_2m \
+  --stations=10488
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=poi" \
+  -d "parameters=hourly/data/temperature_air_2m" \
+  -d "stations=10488"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "poi",
+  "parameters": "hourly/data/temperature_air_2m",
+  "stations": "10488"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Only the last day** is served; older values come from [observation](../observation/index.md).
+- **Station ids** are those of [MOSMIX](../mosmix/index.md), so a forecast can be compared with what was measured.
+- **Not all stations report:** about 970 of the catalogue's 5,600 do.
+
+## Datasets
+
+```{provider-matrix} dwd/poi
+```
+
+<details>
+<summary>The files, the stations and the columns that are not served</summary>
+
+#### Overview
 
 POI ("Point Of Interest") is the DWD's set of **current weather reports**: for every station it
 forecasts for, it publishes the hourly observations of roughly the last day — air temperature,
@@ -29,6 +103,8 @@ Only the last day is served. Older values come from
 [Observation](../observation/index.md) once the DWD has quality-checked them; the `present_weather`
 code table is documented
 [here](https://www.dwd.de/DE/leistungen/opendata/help/schluessel_datenformate/csv/poi_present_weather_zuordnung_pdf.pdf).
+
+</details>
 
 ```{toctree}
 :hidden:

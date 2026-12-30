@@ -1673,6 +1673,7 @@ def test_python_samples_run(path: Path, tmp_path: Path, monkeypatch: pytest.Monk
     The samples run in a temporary directory, as the commands do: the ones that export write ``dwd.csv`` and
     ``alerts.csv`` to the working directory, which would otherwise be the repository (GH-3822).
     """
+    _skip_without_knmi_key(path.as_posix())
     monkeypatch.chdir(tmp_path)
     _run_page(path)
 
@@ -1715,6 +1716,12 @@ def test_record_the_outputs_of_the_code_cells(tmp_path: Path, monkeypatch: pytes
     assert not failures, "\n".join(failures)
 
 
+def _skip_without_knmi_key(where: object) -> None:
+    """Skip a sample of a KNMI page where its key is not set: one leg of the CI matrix has it (GH-4046)."""
+    if "provider/knmi/" in str(where) and not os.environ.get("WD_AUTH__KNMI_EDR"):
+        pytest.skip("WD_AUTH__KNMI_EDR is not set")
+
+
 #: the commands that are not run, by a piece of the line, with the reason
 CLI_NOT_RUN: dict[str, str] = {
     "docker run": "needs Docker",
@@ -1743,6 +1750,7 @@ def test_cli_samples_run(
 
     from wetterdienst.ui.cli import cli  # noqa: PLC0415
 
+    _skip_without_knmi_key(where)
     reason = next((why for piece, why in CLI_NOT_RUN.items() if piece in line), None)
     if reason:
         pytest.skip(reason)
@@ -1779,6 +1787,7 @@ def test_rest_samples_are_answered(request_: Request, monkeypatch: pytest.Monkey
 
     from wetterdienst.ui import restapi  # noqa: PLC0415
 
+    _skip_without_knmi_key(request_.where)
     for variable in _LIMIT_VARIABLES:
         monkeypatch.delenv(variable, raising=False)
     # not the 60 s of the default: the interpolation of the first sample reads the whole record of 11 stations from a

@@ -1,22 +1,14 @@
-# 6 hours
+# 6-hour data
 
-## metadata
+```{provider-resolution} metno/frost/6_hours
+```
 
-| property      | value   |
-|---------------|---------|
-| name          | 6_hours |
-| original name | PT6H    |
-| description   | Synoptic observations reported every six hours. |
-
-## datasets
+## Datasets
 
 ### data
 
-#### parameters
-
-| name                         | original name                  | description                           | unit |
-|------------------------------|--------------------------------|---------------------------------------|------|
-| {term}`precipitation_amount` | sum(precipitation_amount PT6H) | Amount of precipitation per six hours. Code -1 means no precipitation (Frost's data clarifications): returned as 0 from 1982 on, and as null before, where the code is no information. | millimeter |
+```{provider-dataset} metno/frost/6_hours/data
+```
 
 ## Notes
 

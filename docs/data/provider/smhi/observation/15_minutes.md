@@ -1,18 +1,11 @@
-# 15_minutes
+# 15-minute data
 
-## metadata
+```{provider-resolution} smhi/observation/15_minutes
+```
 
-| property      | value      |
-|---------------|------------|
-| name          | 15_minutes |
-| original name | 15_minutes |
-
-## datasets
+## Datasets
 
 ### data
 
-#### parameters
-
-| name                         | original name | description                                                     | unit |
-|------------------------------|---------------|-----------------------------------------------------------------|------|
-| {term}`precipitation_amount` | 14            | Precipitation amount. Sum over 15 minutes, four times per hour. | mm   |
+```{provider-dataset} smhi/observation/15_minutes/data
+```

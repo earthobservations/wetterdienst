@@ -12,6 +12,7 @@ It writes (the default is ``.docs-generated/``, which the app reads and Git igno
     parameter-glossary.md   aggregation-definitions.md   timestamp-position-definitions.md
     mosmix-elements.md      provider-licenses.md        warning-codes.md
     api/<dotted path>.md    one file for each object a page asks for
+    provider/<part>.md      one file for each part of a provider page that a page asks for
     manifest.json           what was written, for the check of the app's build
 
 The names are those of the directives, which is how the app's converter finds the text a directive stands for. It imports the
@@ -41,6 +42,7 @@ def generate(out: Path = DEFAULT_OUT, *, docs: Path = ROOT / "docs", src: Path =
     import mosmix_elements  # noqa: PLC0415
     import parameter_glossary  # noqa: PLC0415
     import provider_licenses  # noqa: PLC0415
+    import provider_pages  # noqa: PLC0415
     import warning_codes_page  # noqa: PLC0415
 
     from api_reference import write_reference  # noqa: PLC0415
@@ -67,7 +69,8 @@ def generate(out: Path = DEFAULT_OUT, *, docs: Path = ROOT / "docs", src: Path =
     if not objects:
         msg = f"no page of {docs} asks for an object of the API reference, so none was written"
         raise RuntimeError(msg)
-    manifest = {"directives": sorted(pages), "api": objects}
+    parts = provider_pages.write_provider_parts(docs, out / "provider")
+    manifest = {"directives": sorted(pages), "api": objects, "provider": parts}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
     return manifest
 

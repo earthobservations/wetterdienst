@@ -1,11 +1,7 @@
-# daily
+# Daily data
 
-## metadata
-
-| property      | value |
-|---------------|-------|
-| name          | daily |
-| original name | daily |
+```{provider-resolution} fmi/observation/daily
+```
 
 ## Which day a value covers
 
@@ -18,16 +14,9 @@ FMI does not state the hours of a day. These were found by comparing the daily v
 
 More in [Time zones and reference times](../../../time_reference/fmi.md).
 
-## datasets
+## Datasets
 
 ### data
 
-#### parameters
-
-| name                            | original name | description                                 | unit |
-|---------------------------------|---------------|---------------------------------------------|------|
-| {term}`temperature_air_mean_2m` | tday          | Air temperature. Mean over 1 day.           | °C   |
-| {term}`temperature_air_max_2m`  | tmax          | Maximum temperature. Maximum over 24 hours. | °C   |
-| {term}`temperature_air_min_2m`  | tmin          | Minimum temperature. Minimum over 24 hours. | °C   |
-| {term}`precipitation_amount`    | rrday         | Precipitation amount. Sum over 24 hours.    | mm   |
-| {term}`snow_depth`              | snow          | Snow depth. Instantaneous value over 1 day. | cm   |
+```{provider-dataset} fmi/observation/daily/data
+```

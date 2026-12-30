@@ -1,6 +1,81 @@
 # Storm cells
 
-## Overview
+The thunderstorm cells that DWD's radars find, with their severity, flags for hail, heavy rain and gusts, movement and forecast track.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Germany (national network) |
+| Data | Thunderstorm cells |
+| API key | not needed |
+| Licence | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Credit line | Source: Deutscher Wetterdienst |
+| In a request | `DwdStormCellsRequest`, `wetterdienst storm-cells`, `/api/v1/storm-cells`, MCP `storm_cells` |
+
+<!-- /facts -->
+
+## A first request
+
+The cells within 100 km of Berlin in the newest scan:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.storm_cells import DwdStormCellsRequest
+
+result = DwdStormCellsRequest(latitude=52.52, longitude=13.40, distance=100).query()
+print(result.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst storm-cells \
+  --latitude=52.52 \
+  --longitude=13.4 \
+  --distance=100
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/storm-cells" \
+  -d "latitude=52.52" \
+  -d "longitude=13.4" \
+  -d "distance=100"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `storm_cells`:
+
+```json
+{
+  "latitude": 52.52,
+  "longitude": 13.4,
+  "distance": 100
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Empty is usual:** most scans have no cell.
+- **Age:** the newest scan is about 5 to 15 minutes old; about 48 hours are kept.
+- **Follow a cell** by its `code`, not by `cell_id`, which DWD reuses.
+
+## Datasets
+
+One product: a row for each thunderstorm cell of a radar scan.
+
+<details>
+<summary>The product and what a scan is</summary>
+
+#### Overview
 
 KONRAD3D finds the thunderstorm cells in the volume scans of the radars of the DWD, tracks them from scan to scan and
 forecasts the position of their centre for the next hour. The DWD publishes one XML file for every scan, every five
@@ -32,7 +107,12 @@ continuing cell with the `code` of its predecessor); a split gets a new one (wha
 with a `#` merger in its current step has been read). So one cell is followed through
 the scans by its `code`, and a split is followed to the cell it split off by `predecessor_code`.
 
-## A place
+</details>
+
+<details>
+<summary>A place, a row, an empty answer and a time</summary>
+
+#### A place
 
 A scan holds every cell of Germany and its surroundings: nothing in 8 scans of 10, and on a day of thunderstorms hundreds
 of cells, several hundred KB. Without a place the answer is all of them. Two kinds of place keep the cells for one
@@ -59,7 +139,7 @@ print(berlin.df.select("cell_id", "severity_label", "cell_speed_kmh", "direction
 south = DwdStormCellsRequest(left=8.0, bottom=47.5, right=13.8, top=50.6, min_severity=2).query()
 ```
 
-## What a row holds
+#### What a row holds
 
 One row per cell, 26 columns, DWD's attributes in DWD's units with the unit in the name where there is one:
 
@@ -93,7 +173,7 @@ One row per cell, 26 columns, DWD's attributes in DWD's units with the unit in t
 DWD's missing value (the number `-1000000000`, the text `not-a-date-time`) is null. DWD does not fill the `gust_flag` of
 a cell it could not judge, for one.
 
-### The track, and the direction
+##### The track, and the direction
 
 `track` is DWD's **forecast** of where the centre of the cell will be, in steps of five minutes from 5 to 60 minutes
 ahead. It is a forecast and not an observation, and the cell's polygon and intensity are not forecast. Each point has
@@ -106,7 +186,7 @@ DWD gives the speed of a cell and no direction. `direction_degrees` is **calcula
 to the second forecast position, so it is the direction the cell is going in the next minutes, null where a cell has not
 two positions or they are one. The `processing_note` of the answer says so.
 
-### What is left out
+##### What is left out
 
 About 40 of the roughly 190 attributes of a cell answer "where is it and how bad". The others are research detail and
 stay in the XML (which `DwdRadarValues` gives as it is): the group of the mesocyclone in the cell (not the mesocyclone
@@ -117,7 +197,7 @@ found the cell and the grid of the run. They are described in DWD's
 [format description](https://www.dwd.de/DE/leistungen/radarprodukte/formatbeschreibung_konrad3d.html) (data model 1.7). A
 column can be added later; the first list is kept small because removing one is a breaking change.
 
-## An empty answer
+#### An empty answer
 
 Most scans hold no cell, so an empty answer has to be unambiguous, and a feed that has stopped must not look like a quiet
 sky. The answer carries the `reference_time` of the scan it is of, and warnings in `metadata.warnings`:
@@ -133,24 +213,33 @@ sky. The answer carries the `reference_time` of the scan it is of, and warnings 
 
 The code of a warning is in the `X-Wetterdienst-Warnings` header of a CSV answer, which has no block.
 
-## A time
+#### A time
 
 Without a `timestamp` the answer is the newest scan. With one, the newest scan at or before it, from the ~48 hours the
 DWD keeps (a naive time is UTC). A time before the oldest file is an error (a 400, a usage error on the command line),
 naming the oldest. There is no archive.
 
-## Update date
+#### Update date
 
 The `data_updated_at` of the [`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when the DWD
 wrote the file of the scan (its `creation-date`), about 5 minutes after the `reference_time`. Both are in UTC.
 
-## Caching
+#### Caching
 
 The listing of the directory is cached for **a minute**: with a file every five minutes, the default of five minutes could
 show the newest scan up to ten minutes late. A scan is a file named for its time and never changes, so it is cached for
 12 hours; a copy that does not parse (read while DWD was writing it) is fetched once more.
 
-## As DataFrame
+</details>
+
+## Output and interfaces
+
+Python gives a data frame, Python and the command line write files, and REST and MCP answer too.
+
+<details>
+<summary>Data frames, files, command line, REST, MCP and licence</summary>
+
+#### As DataFrame
 
 `DwdStormCellsRequest(...).query()` returns a `DwdStormCellsResult`. Its `.df` is a [polars](https://pola.rs/)
 DataFrame with the columns above, one row per cell (`geometry` is GeoJSON text, `track` a list of structs), its
@@ -178,7 +267,7 @@ result.to_format("GeoJSON", indent=2, with_metadata=True)  # "json", "geojson", 
 line, date of the data) first, a foreign member of a feature collection. The result is outside the
 [frozen results](../../../../usage/compatibility.md#python-api) of the Python API.
 
-## To a file
+#### To a file
 
 `result.to_target("file://cells.geojson")` writes the answer the REST API gives, by the extension of the target: `.json`
 (`metadata`, `reference_time`, `cells`), `.geojson` (the feature collection) or `.csv` (bare: `with_metadata=True`
@@ -186,7 +275,7 @@ writes the block beside it as `cells.csv.metadata.json`). A scan with no cell is
 schedule rewrites does not keep the cells of the run before. A database target is refused: a cell has an outline and a
 track, and there is no table for it. `if_exists` is `replace`, `fail` or `skip`; `pretty=True` indents.
 
-## CLI
+#### CLI
 
 ```bash
 # the cells of the newest scan, as JSON
@@ -205,7 +294,7 @@ wetterdienst storm-cells --timestamp=2026-11-17T20:25
 wetterdienst storm-cells --target=file://cells.geojson
 ```
 
-## REST API
+#### REST API
 
 ```bash
 http localhost:7890/api/storm-cells latitude==52.52 longitude==13.40 distance==25 track==false
@@ -218,7 +307,7 @@ forecast positions, 35 to 73 % smaller than the JSON; the MCP tool answers it wh
 `latitude` without `longitude`, a `distance` without a point, half a box or a point with a box is a 422; a `timestamp` before
 the window a 400; a feed that cannot be read a 502 and one that cannot be reached a 503.
 
-## MCP
+#### MCP
 
 The tool `storm_cells` is the route, and its answer is cut to the 40,000 characters of an MCP answer
 ([the size of an answer](../../../../usage/mcp/answers.md#the-size-of-an-answer)) by whole cells, the most severe first, each with its track,
@@ -226,10 +315,12 @@ with an `answer-truncated` warning that says how many are returned. Ask for a pl
 list `track=false` (1.6 KB a cell) and `geometry=centroid` (a point, not an outline of a few hundred to two thousand characters). The
 route, the command line and Python answer every cell.
 
-## License
+#### License
 
 The DWD states no terms for this directory; the files are under the same open data terms as the rest of the DWD:
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), "Source: Deutscher Wetterdienst", as
 [licences and credit lines](../../licenses.md) lists them, and the answer reports them in its `metadata`. The
 `processing_note` says what `wetterdienst` did to the cells: the outlines are closed rings, DWD's missing value is read
 as null, `track` is DWD's forecast and not an observation, and `direction_degrees` is calculated.
+
+</details>

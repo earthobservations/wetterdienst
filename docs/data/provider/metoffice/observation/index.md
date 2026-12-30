@@ -1,6 +1,86 @@
 # Observation
 
-## Overview
+Historical measurements of the land weather stations in the United Kingdom, daily and hourly, from the MIDAS Open archive.
+
+```{provider-facts} metoffice/observation
+```
+
+## A first request
+
+The daily maximum temperature of the first week of July 2024 at Heathrow (station `00708`), with your account in `WD_AUTH__CEDA`:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.metoffice.observation import MetOfficeObservationRequest
+
+request = MetOfficeObservationRequest(
+    parameters=[
+        "daily/temperature/temperature_air_max_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("00708").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=metoffice \
+  --network=observation \
+  --parameters=daily/temperature/temperature_air_max_2m \
+  --stations=00708 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=metoffice" \
+  -d "network=observation" \
+  -d "parameters=daily/temperature/temperature_air_max_2m" \
+  -d "stations=00708" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "metoffice",
+  "network": "observation",
+  "parameters": "daily/temperature/temperature_air_max_2m",
+  "stations": "00708",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Account:** set `WD_AUTH__CEDA` to `<username>:<password>`.
+- **No recent data:** the newest 6 to 12 months are not published yet.
+- **A day** of temperature is the 24 hours ending 09Z ([more](#the-daily-temperature-the-24-hours-ending-09z)).
+- **Quality:** `quality_flags` holds the Met Office's five-digit code.
+
+## Datasets
+
+```{provider-matrix} metoffice/observation
+```
+
+<details>
+<summary>The archive, the daily temperature and the quality code</summary>
+
+#### Overview
 
 The Met Office MIDAS Open archive provides quality-controlled UK land surface station
 observations at daily and hourly resolution, spanning eight datasets (daily rain, temperature
@@ -39,7 +119,7 @@ different aspect of the observation's quality (see the
 [MIDAS QC flag documentation](https://dap.ceda.ac.uk/badc/ukmo-midas/metadata/doc/QC_J_flags.html)),
 so a larger number is not "worse".
 
-## The daily temperature: the 24 hours ending 09Z
+#### The daily temperature: the 24 hours ending 09Z
 
 The daily `temperature_air_max_2m` and `temperature_air_min_2m` are the extremes of **the 24 hours
 ending 09Z on the stamped day (09-09Z)**, the Met Office's usual climatological day, at every
@@ -77,7 +157,7 @@ window of `D`, and no day is left out for it; on a day with a 24 hour row, that 
 the maintainer's decision (GH-3137): requiring both halves would leave the grass minimum out at
 every 12 hour station.
 
-## The source's own verdict (`source`)
+#### The source's own verdict (`source`)
 
 The `quality_flags` of a value is its `MESQL`, "a five digit number (of the form MESQL), where each digit describes one
 aspect of the quality of a meteorological element" ([MIDAS QC flags](https://dap.ceda.ac.uk/badc/ukmo-midas/metadata/doc/QC_J_flags.html),
@@ -97,6 +177,8 @@ CEDA login, which was not used, so how often a status of `1` occurs in the files
 With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the default is
 `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
 out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
+
+</details>
 
 ## License
 

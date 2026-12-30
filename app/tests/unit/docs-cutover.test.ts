@@ -134,7 +134,7 @@ describe('llms.txt', () => {
   it('tells the pages that are titled alike apart, and has no address of Read the Docs', () => {
     const titles = links().map(link => link.title)
     expect(new Set(titles).size).toBe(titles.length)
-    expect(titles).toContain('AEMET / Observation / hourly')
+    expect(titles).toContain('AEMET / Observation / Hourly data')
     expect(read('llms', 'llms.txt')).not.toMatch(/readthedocs/i)
   })
 

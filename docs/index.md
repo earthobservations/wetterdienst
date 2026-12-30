@@ -192,6 +192,7 @@ web-app/query.md
 :caption: Using the app
 
 web-app/ask-the-weather.md
+web-app/compare.md
 web-app/search-and-settings.md
 web-app/reference-pages.md
 web-app/embedding.md

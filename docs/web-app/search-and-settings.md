@@ -56,9 +56,9 @@ The same places (GH-3791), asked for by the same route and under the same rules 
 
 A place is no station and has no measurements, so it is used for **the closest station** and never stretched into more: a station farther than **50 km** from a place is not its weather (a shower is 10 to 20 km across, the temperature of a valley and of a ridge 50 km away differ by what the height says, about 6 K for 1000 m, and 50 km is about twice the spacing of DWD's stations in Germany), so there the tool says that no station is near, names the nearest and its distance, and gives no answer. An estimate between stations is not offered in their place.
 
-A link carries a place as `lat`, `lon`, `placeName` and `placeRegion` (the position to four decimals, its name and where it lies), so that it shows the place without asking OpenStreetMap's search again; the key `place` is not used, since on the home page it names a station.
+A link of the tools below carries a place as `lat`, `lon`, `placeName` and `placeRegion` (the position to four decimals, its name and where it lies), so that it shows the place without asking OpenStreetMap's search again; the key `place` is not used, since on the home page it names a station.
 
-The places are used in [Forecast](forecast.md#places), [Ask the weather](ask-the-weather.md#places) and the [Explorer](explorer.md#places).
+The places are used in [Forecast](forecast.md#places), [Ask the weather](ask-the-weather.md#places) and the [Explorer](explorer.md#places). [Compare](compare.md#places) takes a place too, with its own rule for the station.
 
 ## Other names of a place
 

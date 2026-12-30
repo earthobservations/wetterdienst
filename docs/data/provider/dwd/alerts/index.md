@@ -1,6 +1,79 @@
 # Alerts
 
-## Overview
+DWD's weather warnings that are in force, one row for each warning, by municipality or district.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Germany (national network) |
+| Data | Warnings |
+| API key | not needed |
+| Licence | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Credit line | Source: Deutscher Wetterdienst |
+| In a request | `DwdWeatherAlertRequest`, `wetterdienst alerts`, `/api/v1/alerts`, MCP `alerts` |
+
+<!-- /facts -->
+
+## A first request
+
+The warnings in force in the middle of Berlin:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.alerts import DwdWeatherAlertRequest
+
+result = DwdWeatherAlertRequest(latitude=52.52, longitude=13.40).query()
+print(result.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst alerts \
+  --latitude=52.52 \
+  --longitude=13.4
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/alerts" \
+  -d "latitude=52.52" \
+  -d "longitude=13.4"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `alerts`:
+
+```json
+{
+  "latitude": 52.52,
+  "longitude": 13.4
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Ask for a place:** without one the answer is every warning of Germany, which can be large.
+- **No warning** is an answer, not a failure: it comes with `no-alerts-for-place`.
+- **Names** are DWD's German names; a point is the reliable way to ask. A warning for the sea may have no polygon.
+- **Earlier warnings** are kept for about 48 hours.
+
+## Datasets
+
+Warnings come by municipality or by district, in several languages.
+
+<details>
+<summary>The products, granularity and place</summary>
+
+#### Overview
 
 The DWD publishes its public weather warnings ("Warnungen") in the
 [Common Alerting Protocol (CAP)](https://opendata.dwd.de/weather/alerts/cap/) v1.2 format. Each
@@ -20,7 +93,7 @@ Because the products are full snapshots, an empty result simply means there are 
 warnings (for the place, if one was asked for, see [A place](#a-place)). The data faithfully follows the official
 [CAP DWD Profile](https://www.dwd.de/DE/leistungen/opendata/help/warnungen/cap_dwd_profile_en_pdf_1_12.pdf).
 
-## A place
+#### A place
 
 A snapshot is every warning of Germany, so its size follows the weather: the JSON answers of the 48 hours up to
 2026-12-24 were 270 KB to 1.8 MB, by the time, the product and the language. That is more than 25,000 tokens, and more
@@ -82,7 +155,12 @@ kiel = DwdWeatherAlertRequest(granularity="district", latitude=54.32, longitude=
 also_kiel = DwdWeatherAlertRequest(granularity="district", name="Kiel").query()
 ```
 
-## Update date
+</details>
+
+<details>
+<summary>Date, languages and earlier snapshots</summary>
+
+#### Update date
 
 The `data_updated_at` of the [`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is the newest
 `sent` of the warnings of the **whole snapshot**, which DWD states in each of them (a warning that is updated is sent
@@ -90,7 +168,7 @@ again). It is the same for a request for a [place](#a-place), whatever its answe
 with none, carries the time of the snapshot that was checked, and a `timestamp` taken from it reads that snapshot. A
 snapshot with no warning has none.
 
-## Languages
+#### Languages
 
 `de`, `en`, `es` and `fr` are products of one language: each CAP message has one `<info>` block, in `de-DE`, `en`,
 `es` or `fr`. The `mul` product bundles eight in one message, `de-DE` first and then `en`, `fr`, `es`, `ar`, `ru`,
@@ -132,7 +210,7 @@ one (819 KB against 882 KB); over the 13 `mul` snapshots of a 48-hour window the
 larger, the community ones 7.0 to 59.8 % (the largest, of a snapshot of 2 small alerts). Ask for the language you read
 if you need only one.
 
-## Historical snapshots
+#### Historical snapshots
 
 DWD keeps a rolling **~48-hour** window of timestamped snapshots (there is no long-term archive).
 Pass a `timestamp` to select the warnings that were active at a point in time — the newest
@@ -152,7 +230,16 @@ result = request.query()
 print(result.snapshot)  # UTC production time of the selected snapshot
 ```
 
-## As DataFrame
+</details>
+
+## Output and interfaces
+
+Python gives a data frame, Python and the command line write files, and REST and MCP answer too.
+
+<details>
+<summary>Data frames, files, command line and REST</summary>
+
+#### As DataFrame
 
 `DwdWeatherAlertRequest.query()` returns a `DwdWeatherAlertResult` whose `.df` attribute is a
 [polars](https://pola.rs/) DataFrame with one row per alert. Each row carries the alert/info fields
@@ -193,7 +280,7 @@ the header says what was asked (`granularity`, `language`, the point and the nam
 `alerts` has a row for each warning (event, severity, urgency, certainty, times, headline, description, instruction), and the areas,
 `parameters`, `translations` and polygon of each warning are tables of their own. An MCP tool answers it where a call gives no `format`.
 
-## To a file
+#### To a file
 
 `result.to_target("file://alerts.csv")` writes the alerts to a file, in the format its extension names, as
 `to_target` of the other results does ([Export](../../../../usage/export.md)):
@@ -253,7 +340,7 @@ CSV file has no place for it, so `with_metadata=True` writes the block beside an
 result.to_target("file://alerts.csv", with_metadata=True)  # alerts.csv and alerts.csv.metadata.json
 ```
 
-## CLI
+#### CLI
 
 ```bash
 # all current warnings on community basis as JSON
@@ -282,7 +369,7 @@ database `--target` is refused. `--pretty` indents a JSON or GeoJSON file. `--if
 `<file>.metadata.json` beside the file, so it needs a `--target`. A file that cannot be written, or that `--if-exists=fail`
 finds there, is an error with exit code 1.
 
-## REST API
+#### REST API
 
 ```bash
 wetterdienst restapi
@@ -297,3 +384,5 @@ curl "http://localhost:7890/api/alerts?granularity=district&name=Kiel"
 ```
 
 `latitude` without `longitude` (or the reverse) is a 422.
+
+</details>

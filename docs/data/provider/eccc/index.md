@@ -1,11 +1,99 @@
 # ECCC (Environment and Climate Change Canada)
 
-## Overview
+Environment and Climate Change Canada (ECCC) publishes the historical observations of Canada's weather stations through its open API.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Canada |
+| API key | not needed |
+| Licence | [Environment and Climate Change Canada Data Services End-use Licence](https://eccc-msc.github.io/open-data/en/licence/) |
+| Credit line | Data Source: Environment and Climate Change Canada. Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada. |
+| In a request | `provider="eccc"` and a `network` |
+
+<!-- /facts -->
+
+## A first request
+
+The daily maximum temperature of the first week of July 2024 in Ottawa (station `4333`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.eccc.observation import EcccObservationRequest
+
+request = EcccObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_max_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("4333").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=eccc \
+  --network=observation \
+  --parameters=daily/data/temperature_air_max_2m \
+  --stations=4333 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=eccc" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_max_2m" \
+  -d "stations=4333" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "eccc",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_max_2m",
+  "stations": "4333",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **No key** is needed.
+- **Credit:** the licence asks for its own statement ([terms](#license)).
+
+## Networks
+
+Stations' measurements are read as the network [observation](observation/index.md).
+
+<details>
+<summary>What the provider publishes</summary>
+
+#### Overview
 
 - Historical Weather Observations
     - Historical (last ~180 years)
     - Hourly, daily, monthly resolution
     - Time series of stations in Canada
+
+</details>
 
 ## License
 
@@ -15,6 +103,9 @@ Wetterdienst reports the
 Canada. Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada."
 as `attribution`. The licence is titled "Data Services", and the statement it asks for says "Data Server": the credit
 line quotes the statement as the licence words it.
+
+<details>
+<summary>The terms in detail</summary>
 
 **How we know.** The OpenAPI document of the API the library reads, MSC GeoMet (`https://api.weather.gc.ca/openapi?f=json`,
 read 2026-11-05), names that licence in its `info.license` and lists the collections `climate-stations`,
@@ -89,6 +180,8 @@ of that site restricts redistribution:
 Our reading is that this agreement belongs to Climate Data Online's bulk download product, which the library does not
 read, and that the licence of the data server is the one that covers what it reads. That is our reading and not a
 statement from ECCC. If your use depends on the difference, for instance because you pass the data on, ask ECCC.
+
+</details>
 
 ```{toctree}
 :hidden:

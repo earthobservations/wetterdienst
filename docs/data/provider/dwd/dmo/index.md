@@ -1,6 +1,80 @@
 # DMO
 
-## Overview
+Forecasts read straight from DWD's global ICON and regional ICON-EU weather models at weather stations, without statistical correction.
+
+```{provider-facts} dwd/dmo
+```
+
+## A first request
+
+The air temperature of the newest ICON-EU run for Dresden-Klotzsche (station `10488`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.dmo import DwdDmoRequest
+
+request = DwdDmoRequest(
+    parameters=[
+        "hourly/icon_eu/temperature_air_2m",
+    ],
+)
+values = request.filter_by_station_id("10488").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=dmo \
+  --parameters=hourly/icon_eu/temperature_air_2m \
+  --stations=10488
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=dmo" \
+  -d "parameters=hourly/icon_eu/temperature_air_2m" \
+  -d "stations=10488"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "dmo",
+  "parameters": "hourly/icon_eu/temperature_air_2m",
+  "stations": "10488"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Lead time:** `lead_time="short"` (the default) reaches 78 hours; `long`, for `icon` only, goes from 78 to 168 hours in 3-hour steps.
+- **Parameters differ** between the two: asking by name for one the run does not carry is refused.
+- **No correction:** unlike [MOSMIX](../mosmix/index.md), these are the model's own values.
+
+## Datasets
+
+```{provider-matrix} dwd/dmo
+```
+
+<details>
+<summary>Model runs, lead times, round-off and the date of a run</summary>
+
+#### Overview
 
 [DMO](https://www.dwd.de/DE/leistungen/met_verfahren_ptp_dmo/met_verfahren_ptp_dmo.html) is a new forecast product of 
 the DWD that takes model output and extracts it at known meteorological stations to produce consumable timeseries. In 
@@ -22,7 +96,7 @@ data only for the parameters the requested run carries. `icon_eu` publishes only
 parameters are all carried by the default `lead_time="short"`, and `lead_time="long"` is refused for it with a
 `ParameterNotCarriedError` (HTTP 400) that names what the product publishes.
 
-## Update date
+#### Update date
 
 A forecast is dated by its model run: the `data_updated_at` of the
 [`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is the run the forecast is of (the `IssueTime` that the file states), not the time DWD published the file, so it
@@ -35,6 +109,8 @@ The `rr1`, `rr3`, `rad1h` and `rads3` of ICON, which the model writes a little b
 a value further below is no round-off, is not set to 0 and is flagged `suspect:range`.
 
 The [station names](../mosmix/index.md#station-names) are written as for MOSMIX.
+
+</details>
 
 ```{toctree}
 :hidden:
