@@ -77,6 +77,17 @@ def _run(code: str) -> dict[str, Any]:
     return seen
 
 
+def _check_point_product(request: Any, operation: str, query: dict[str, str]) -> None:  # noqa: ANN401
+    """Hold a request that takes a point and no parameters to the query."""
+    assert request.latitude == float(query["latitude"])
+    assert request.longitude == float(query["longitude"])
+    if operation == "alerts":
+        assert request.language.value == query["language"]
+    elif operation == "storm-cells":
+        assert request.distance == float(query["distance"])
+        assert request.track is (query["track"] == "true")
+
+
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_python_is_the_request_on_the_library(name: str) -> None:
     """Run the Python of an example: the library is asked for what the query names."""
@@ -88,14 +99,8 @@ def test_python_is_the_request_on_the_library(name: str) -> None:
         assert seen["find"].call_args.kwargs == {"wmo_id": query["wmo_id"]}
         return
     request = seen["request"]
-    if "latitude" in query and operation in {"alerts", "storm-cells", "kostra"}:
-        assert request.latitude == float(query["latitude"])
-        assert request.longitude == float(query["longitude"])
-        if operation == "alerts":
-            assert request.language.value == query["language"]
-        elif operation == "storm-cells":
-            assert request.distance == float(query["distance"])
-            assert request.track is (query["track"] == "true")
+    if operation in {"alerts", "storm-cells", "kostra"}:
+        _check_point_product(request, operation, query)
         return
 
     assert request.parameters[0].dataset.name == query["parameters"].split(",")[0].split("/")[1]
