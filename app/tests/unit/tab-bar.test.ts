@@ -16,7 +16,7 @@ describe('the default', () => {
     expect(menuKeys(DEFAULT_TOOL_ORDER)).toEqual(['history', 'compare', 'map', 'kostra', 'query'])
     expect(BAR_SIZE).toBe(4)
     expect(isDefaultOrder(DEFAULT)).toBe(true)
-    expect(isDefaultOrder(['history', ...DEFAULT.slice(0, 4), 'map', 'kostra', 'query'])).toBe(false)
+    expect(isDefaultOrder(['history', ...DEFAULT.slice(0, 4), 'compare', 'map', 'kostra', 'query'])).toBe(false)
   })
 })
 
