@@ -1503,6 +1503,34 @@ describe('the command palette finding places by name', () => {
     expect(wrapper.findAll('[role="option"]').map(option => option.attributes('id'))).toEqual(rows)
   })
 
+  it.each([
+    ['keeps in sight a marked row that was in sight', 20, 1],
+    ['does not scroll back to a marked row the reader has scrolled away from', 500, 0],
+  ])('%s where rows arrive above it (GH-5306)', async (_name, rowTop, scrolls) => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    // no layout here: the list shows 0 to 100, and the rows stand where the case says
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.getAttribute('role') === 'listbox' ? { top: 0, bottom: 100 } : { top: rowTop, bottom: rowTop + 40 }) as DOMRect
+    })
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    try {
+      releasePlaces!()
+      await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
+      await flushPromises()
+      expect(scrolled).toHaveBeenCalledTimes(scrolls)
+    }
+    finally {
+      rect.mockRestore()
+      scrolled.mockRestore()
+    }
+  })
+
   it('does not show the answer for a text that a newer one has taken the place of, which arrives late', async () => {
     placesMode = 'slow-first'
     const wrapper = await mountPalette()

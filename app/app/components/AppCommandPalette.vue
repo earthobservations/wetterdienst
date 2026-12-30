@@ -772,6 +772,16 @@ watch(text, () => {
   moved = false
   heldOrder.value = null
 })
+/** Whether the whole of a row is within what the list shows of its rows */
+function inSight(id: string): boolean {
+  const row = document.getElementById(id)
+  const list = row?.closest('[role="listbox"]')
+  if (!row || !list)
+    return false
+  const { top, bottom } = row.getBoundingClientRect()
+  const shows = list.getBoundingClientRect()
+  return top >= shows.top && bottom <= shows.bottom
+}
 // The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option) or has had the time to see it
 // (GH-5306): results that arrive right after the first (the places after a pause, the documentation's index when the search is first opened) may rank above it, and the
 // best match is what Enter takes then. Once the reader has chosen or seen it, the highlight stays on that option, by its id, whatever arrives in front of it (but for
@@ -820,8 +830,10 @@ watch(flat, (list, old) => {
   if (at === activeIndex.value)
     return
   activeIndex.value = at
-  // the same row, further down or up: kept in sight
-  void nextTick(() => activeId.value && document.getElementById(activeId.value)?.scrollIntoView({ block: 'nearest' }))
+  // the same row, further down or up: kept in sight where it was in sight (this runs before the new rows are drawn), and left where the reader has
+  // scrolled away from it
+  if (inSight(optionId(previous)))
+    void nextTick(() => activeId.value && document.getElementById(activeId.value)?.scrollIntoView({ block: 'nearest' }))
 })
 /** How long a row has to have been marked to be one the reader has seen */
 const SEEN_AFTER_MS = 1000
