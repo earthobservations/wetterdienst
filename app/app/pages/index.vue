@@ -12,6 +12,7 @@ const TITLES: Record<string, string> = {
   forecast: 'home.forecastTitle',
   explorer: 'home.explorerTitle',
   stripes: 'nav.stripes',
+  compare: 'compare.title',
   history: 'history.title',
   map: 'mapTool.title',
   radar: 'radar.title',
@@ -111,7 +112,7 @@ const dataKinds = computed(() => [
 
 <template>
   <div class="frame home">
-    <!-- What the site is, and the five things to do with it: the tools, each by its tile -->
+    <!-- What the site is, and the things to do with it: the tools, each by its tile -->
     <section class="home-hero" aria-labelledby="home-title">
       <div class="home-intro">
         <h1 id="home-title" class="home-title">
@@ -135,7 +136,7 @@ const dataKinds = computed(() => [
           {{ t('home.tasksTitle') }}
         </h2>
         <ul class="grid grid-cols-2 gap-4">
-          <!-- five cards in two columns: the last stands alone in its row, so it is the width of the two, which reads as meant -->
+          <!-- an odd number of cards in two columns: the last stands alone in its row, so it is the width of the two, which reads as meant -->
           <li v-for="task in tasks" :key="task.key" class="[&:last-child:nth-child(odd)]:col-span-2">
             <NuxtLink :to="localePath(task.to)" class="tool-card group">
               <ToolTile :tile="task.tile" :icon="task.icon" size="3rem" />
@@ -169,7 +170,8 @@ const dataKinds = computed(() => [
         {{ t('home.tasksTitle') }}
       </h2>
       <ul class="grid grid-cols-2 gap-3">
-        <li v-for="task in tasks" :key="task.key">
+        <!-- as above: an odd last one is the width of the two -->
+        <li v-for="task in tasks" :key="task.key" class="[&:last-child:nth-child(odd)]:col-span-2">
           <NuxtLink :to="localePath(task.to)" class="tool-tile-link">
             <ToolTile :tile="task.tile" :icon="task.icon" size="2.5rem" />
             <span>{{ task.title }}</span>

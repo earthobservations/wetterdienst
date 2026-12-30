@@ -509,6 +509,12 @@ describe('limitRefusal', () => {
     expect(limitRefusal({ data: JSON.stringify({ ...problem, limit: 'stations', maximum: 100, requested: 1284 }) })).toEqual({ limit: 'stations', maximum: 100, requested: 1284 })
   })
 
+  it('reads a refusal of files with the window that fits, where one is named', () => {
+    const files = { ...problem, limit: 'files', maximum: 1000, requested: 2557 }
+    expect(limitRefusal({ data: { ...files, fits_days: 6992 } })).toEqual({ limit: 'files', maximum: 1000, requested: 2557, fitsDays: 6992 })
+    expect(limitRefusal({ data: files })).toEqual({ limit: 'files', maximum: 1000, requested: 2557 })
+  })
+
   it.each([
     ['another problem', { data: { ...problem, type: 'urn:wetterdienst:problem:server-busy' } }],
     ['a limit that is not known', { data: { ...problem, limit: 'bytes' } }],

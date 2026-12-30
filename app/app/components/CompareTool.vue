@@ -24,7 +24,7 @@ import { withinDeadline } from '~/utils/within-deadline'
 // monthly values, or a place found by its name, which stands for the closest such station within 50 km (named, with its distance and height). One request for all
 // (`statistics`, by year and month) is rolled up here (`compare-rollup.ts`) to the figures of a year and of the twelve months, over the years in which every side has all
 // twelve months; the differences, each side's from the reference (B - A unless another is chosen), are made over those years only. What is compared, over what, what was left out and what differs besides the weather is said above
-// the result in every state, and in the file. The page is its own: no tab, reached from the Explorer, the map, the stripes and the search.
+// the result in every state, and in the file. The page is a tool (`utils/sections.ts`), and the Explorer, the map, the stripes and the search link to it.
 
 const { t } = useI18n()
 const localePath = useAppLocalePath()

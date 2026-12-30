@@ -4,7 +4,7 @@ import AppTabBar from '~/components/AppTabBar.vue'
 import { useSettings } from '~/composables/useSettings'
 import { useTabBar } from '~/composables/useTabBar'
 
-// The navigation of the narrow layout (GH-3650, GH-3846, GH-3851, GH-3788): seven tools and the Menu are eight items, more than a
+// The navigation of the narrow layout (GH-3650, GH-3846, GH-3851, GH-3788): nine tools and the Menu are ten items, more than a
 // tab bar holds, so the bar has four tools, which the reader chooses (Forecast, Explorer, Stripes and Radar until
 // they do), and the Menu. The Menu's tab is marked on every page that is reached through its sheet and has no tab:
 // a tool that is not in the bar, the reference and the project's pages, the settings. The home page and the legal
@@ -66,10 +66,10 @@ describe('the tab bar of the narrow layout', () => {
     const links = (sheet: Element) => [...sheet.querySelectorAll('section')[0]!.querySelectorAll('a')]
     const toolItems = (sheet: Element) => [...sheet.querySelectorAll<HTMLElement>('li[data-tool]')]
 
-    it('has all eight tools, the Home page and the link to the chooser, with the default choice', async () => {
+    it('has all nine tools, the Home page and the link to the chooser, with the default choice', async () => {
       const tools = links(await openSheet())
-      expect(tools.map(link => link.textContent!.replace(/, (in the bar|only in the Menu)$/, '').trim())).toEqual(['Home', 'Forecast', 'Explorer', 'Climate stripes', 'Radar', 'History', 'Map', 'Heavy rainfall', 'Query', 'Arrange tools'])
-      expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query', '/settings#bar'])
+      expect(tools.map(link => link.textContent!.replace(/, (in the bar|only in the Menu)$/, '').trim())).toEqual(['Home', 'Forecast', 'Explorer', 'Climate stripes', 'Radar', 'Compare', 'History', 'Map', 'Heavy rainfall', 'Query', 'Arrange tools'])
+      expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query', '/settings#bar'])
     })
 
     it('has the documentation in the reference part, once, as a page of the app, and the code and the package as outside links in the project\'s (GH-3419, GH-4672)', async () => {
@@ -91,8 +91,8 @@ describe('the tab bar of the narrow layout', () => {
 
     it('lists the tools in the order the reader chose, the four of the bar first, then the others', async () => {
       const sheet = await openSheet(['radar', 'history', 'forecast', 'explorer', 'stripes'])
-      expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['radar', 'history', 'forecast', 'explorer', 'stripes', 'map', 'kostra', 'query'])
-      expect(toolItems(sheet).map(item => item.querySelector('a')!.getAttribute('href'))).toEqual(['/radar', '/history', '/meteogram', '/explorer', '/stripes', '/map', '/kostra', '/query'])
+      expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['radar', 'history', 'forecast', 'explorer', 'stripes', 'compare', 'map', 'kostra', 'query'])
+      expect(toolItems(sheet).map(item => item.querySelector('a')!.getAttribute('href'))).toEqual(['/radar', '/history', '/meteogram', '/explorer', '/stripes', '/compare', '/map', '/kostra', '/query'])
       // the home page leads and the link to the chooser follows the tools
       expect(links(sheet).map(link => link.getAttribute('href')).at(0)).toBe('/')
       expect(links(sheet).map(link => link.getAttribute('href')).at(-1)).toBe('/settings#bar')
@@ -101,15 +101,15 @@ describe('the tab bar of the narrow layout', () => {
     it('follows setOrder while it is open, as the bar does', async () => {
       const { setOrder } = useTabBar()
       const sheet = await openSheet()
-      expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
-      setOrder(['history', 'stripes', 'explorer', 'forecast', 'radar', 'map', 'kostra', 'query'])
-      await vi.waitFor(() => expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['history', 'stripes', 'explorer', 'forecast', 'radar', 'map', 'kostra', 'query']))
+      expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
+      setOrder(['history', 'stripes', 'explorer', 'forecast', 'compare', 'radar', 'map', 'kostra', 'query'])
+      await vi.waitFor(() => expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['history', 'stripes', 'explorer', 'forecast', 'compare', 'radar', 'map', 'kostra', 'query']))
     })
 
     it('marks the four tools of the bar with the bar\'s line, the others with the lighter one, and has no heading or rule between them', async () => {
       const sheet = await openSheet(['stripes', 'history', 'radar', 'forecast', 'explorer'])
       const groups = toolItems(sheet).map(item => [item.dataset.tool, item.querySelector('a')!.dataset.group])
-      expect(groups).toEqual([['stripes', 'bar'], ['history', 'bar'], ['radar', 'bar'], ['forecast', 'bar'], ['explorer', 'menu'], ['map', 'menu'], ['kostra', 'menu'], ['query', 'menu']])
+      expect(groups).toEqual([['stripes', 'bar'], ['history', 'bar'], ['radar', 'bar'], ['forecast', 'bar'], ['explorer', 'menu'], ['compare', 'menu'], ['map', 'menu'], ['kostra', 'menu'], ['query', 'menu']])
       for (const item of toolItems(sheet)) {
         const link = item.querySelector('a')!
         expect(item.dataset.group, 'the group is on the link only').toBeUndefined()
@@ -127,11 +127,11 @@ describe('the tab bar of the narrow layout', () => {
     it('says in visually hidden text which tools are in the bar and which only in the Menu', async () => {
       const sheet = await openSheet(['stripes', 'history', 'radar', 'forecast', 'explorer'])
       const hidden = toolItems(sheet).map(item => item.querySelector('.sr-only')!.textContent!.trim())
-      expect(hidden).toEqual([', in the bar', ', in the bar', ', in the bar', ', in the bar', ', only in the Menu', ', only in the Menu', ', only in the Menu', ', only in the Menu'])
+      expect(hidden).toEqual([', in the bar', ', in the bar', ', in the bar', ', in the bar', ', only in the Menu', ', only in the Menu', ', only in the Menu', ', only in the Menu', ', only in the Menu'])
       // the link's name is the tool, then where it is
       expect(toolItems(sheet).at(0)!.querySelector('a')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Climate stripes, in the bar')
       // the other links of the sheet say nothing of the kind
-      expect(sheet.querySelectorAll('.sr-only')).toHaveLength(8)
+      expect(sheet.querySelectorAll('.sr-only')).toHaveLength(9)
     })
   })
 
@@ -195,7 +195,7 @@ describe('the tab bar of the narrow layout', () => {
       expect(menuButton(onHistory).attributes('aria-current')).toBe('true')
     })
 
-    it.each(['/providers', '/glossary', '/api', '/about', '/support', '/settings'])('marks the Menu on %s, as the reference and the project are in the sheet whatever the bar holds', async (route) => {
+    it.each(['/providers', '/glossary', '/api', '/about', '/support', '/settings', '/compare'])('marks the Menu on %s, which is in the sheet and has no tab in the chosen bar', async (route) => {
       choose(['stripes', 'history', 'radar', 'forecast', 'explorer'])
       const wrapper = await mountBar(route)
       expect(menuButton(wrapper).attributes('aria-current')).toBe('true')
@@ -240,7 +240,7 @@ describe('the tab bar of the narrow layout', () => {
       await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['History', 'Forecast', 'Explorer', 'Climate stripes', 'Menu']))
       expect(menuButton(wrapper).attributes('aria-current')).toBeUndefined()
       expect(current(wrapper)).toEqual(['/history'])
-      useSettings().settings.value.tabBar = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query']
+      useSettings().settings.value.tabBar = ['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
       await vi.waitFor(() => expect(tabs(wrapper)).toEqual(DEFAULT_BAR))
       expect(menuButton(wrapper).attributes('aria-current')).toBe('true')
     })

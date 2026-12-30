@@ -27,7 +27,7 @@ from wetterdienst.provider.lhmt.observation.parser import parse_lhmt_observation
 from wetterdienst.util.network import download_file
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.settings import Settings
@@ -80,6 +80,17 @@ def _days(start: dt.datetime, end: dt.datetime) -> Iterator[dt.date]:
 
 class LhmtObservationValues(TimeseriesValues):
     """Values class for LHMT observation data."""
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,  # noqa: ARG002
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        return (window[1].date() - window[0].date()).days + 1 if window else 0
 
     def _collect_station_parameter_or_dataset(
         self,
