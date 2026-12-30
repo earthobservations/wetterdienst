@@ -16,7 +16,7 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.ui.core import timed_out
 from wetterdienst.util import host_breaker as host_breaker_module
 from wetterdienst.util.host_breaker import HostBreaker, host_breaker
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import NetworkFilesystemManager, download_file
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -182,6 +182,36 @@ def test_a_host_that_is_sending_a_file_is_not_shut(ttl: CacheExpiry, tmp_path: P
         assert _get(f"{base}/c", tmp_path).status == 200
         sending.join(10)
         assert big == [200]
+
+
+def test_a_stream_that_is_not_held_on_disk_is_an_answer(tmp_path: Path) -> None:
+    """With the cache off a DWD forecast run is read a piece at a time, past the places that read a body whole."""
+    with _server() as (base, asked, _):
+        got: list[bytes] = []
+
+        def stream() -> None:
+            fs = NetworkFilesystemManager.get(
+                cache_dir=tmp_path,
+                cache_expiry=CacheExpiry.NO_CACHE,
+                client_kwargs={"timeout": TIMEOUT * 10},
+                cache_disable=True,
+            )
+            with fs.open(f"{base}/stream", block_size=0) as response:
+                while chunk := response.read(1):
+                    got.append(chunk)
+
+        sending = threading.Thread(target=stream)
+        sending.start()
+        while not got:
+            assert sending.is_alive()
+            threading.Event().wait(0.01)
+        _get(f"{base}/silent/a", tmp_path, attempts=1)
+        _get(f"{base}/silent/b", tmp_path, attempts=1)
+
+        assert _get(f"{base}/c", tmp_path).status == 200
+        sending.join(10)
+        assert b"".join(got) == b"a" * 20
+        assert "/c" in asked
 
 
 def test_a_try_whose_connection_is_dropped_is_sent_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

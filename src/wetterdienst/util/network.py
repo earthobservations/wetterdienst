@@ -70,6 +70,7 @@ from fsspec.implementations import cache_metadata as _fsspec_cache_metadata
 from fsspec.implementations.cache_metadata import CacheMetadata
 from fsspec.implementations.cached import WholeFileCacheFileSystem
 from fsspec.implementations.http import HTTPFileSystem as _HTTPFileSystem
+from fsspec.implementations.http import HTTPStreamFile
 from fsspec.utils import atomic_write, isfilelike
 
 from wetterdienst.exceptions import (
@@ -737,6 +738,9 @@ class _CappedResponse(ClientResponse):
     `DownloadRefusedError`, which is raised as a failed listing or download is.
     """
 
+    #: the host of this response as the breaker knows it, for a body that is read after the request (GH-4902)
+    answering: tuple[str, int | None, str | None] | None = None
+
     async def read(self) -> bytes:
         """Read the body, refusing it past the ceiling: at once where it says it is larger, as it arrives if not."""
         if self._body is None:
@@ -928,6 +932,8 @@ def _redirect_guard() -> TraceConfig:
         context.first_url = str(params.url)
 
     async def check_redirect(_session: object, context: SimpleNamespace, params: TraceRequestRedirectParams) -> None:
+        # a redirect is an answer too, and is noted here so that a refused one is noted as well
+        _note_answer()
         _check_redirect(params.response, params.headers, context.first_url)
 
     async def note_last_modified(_session: object, context: SimpleNamespace, params: TraceRequestEndParams) -> None:
@@ -949,7 +955,6 @@ def _redirect_guard() -> TraceConfig:
     trace.on_connection_create_start.append(note_connecting)
     trace.on_request_start.append(remember_first_url)
     # a redirect is an answer too, told before it is checked
-    trace.on_request_redirect.append(note_answered)
     trace.on_request_redirect.append(check_redirect)
     trace.on_request_end.append(note_answered)
     trace.on_request_exception.append(note_unanswered)
@@ -1667,6 +1672,19 @@ class _BreakerConnector(TCPConnector):
         return _HostRefusingError(req.connection_key, refused)
 
 
+class _NotedStreamFile(HTTPStreamFile):
+    """A body read as it is asked for, whose pieces are answers of its host to the breaker (GH-4902)."""
+
+    async def _read(self, num: int = -1) -> bytes:
+        out = await super()._read(num)
+        # each read is a task of its own, so the host is kept on the response and not found in the context
+        if out and (key := getattr(self.r, "answering", None)) is not None:
+            host_breaker.answered(key)
+        return out
+
+    read = sync_wrapper(_read)
+
+
 class HTTPFileSystem(_HTTPFileSystem):
     """HTTPFileSystem with cache support."""
 
@@ -1766,6 +1784,14 @@ class HTTPFileSystem(_HTTPFileSystem):
         if response.status == HTTPStatus.NOT_FOUND:
             raise RemoteFileNotFoundError(url)
         _raise_for_status(response)
+        if isinstance(response, _CappedResponse):
+            response.answering = _answering.get()
+
+    def _open(self, path: str, *args, **kwargs) -> object:  # noqa: ANN002, ANN003
+        file = super()._open(path, *args, **kwargs)
+        if type(file) is HTTPStreamFile:
+            file.__class__ = _NotedStreamFile
+        return file
 
     async def _cat_file(self, url: str, start: int | None = None, end: int | None = None, **kwargs) -> bytes:  # noqa: ANN003
         """Read a whole file, up to ``max_bytes`` of it (`MAX_DOWNLOAD_BYTES` unless given) and `MAX_DOWNLOAD_SECONDS`.
