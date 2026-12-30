@@ -12,17 +12,18 @@ import datetime as dt
 from io import BytesIO
 from typing import TYPE_CHECKING
 
+import polars as pl
 import pytest
 
 from wetterdienst import Period
 from wetterdienst.provider.dwd.observation import DwdObservationMetadata as Metadata
+from wetterdienst.provider.dwd.observation import parser
 from wetterdienst.provider.dwd.observation.download import ProductFile
 from wetterdienst.provider.dwd.observation.parser import parse_climate_observations_data
 from wetterdienst.util.network import File
+from wetterdienst.util.response_warnings import SkipCause
 
 if TYPE_CHECKING:
-    import polars as pl
-
     from wetterdienst.model.metadata import DatasetModel
 
 
@@ -40,6 +41,29 @@ def test_a_file_that_was_not_downloaded_is_no_frame() -> None:
     file = File(url="", content=FileNotFoundError("gone"), status=404)
     df = parse_climate_observations_data(files=[file], dataset=Metadata.daily.climate_summary, period=Period.RECENT)
     assert df.collect().shape == (0, 0)
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (pl.exceptions.SchemaError, "could not be parsed and is skipped"),
+        (ValueError, "is None and is skipped"),
+    ],
+)
+def test_a_file_whose_scan_is_refused_is_noted_and_left_out(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, error: type[Exception], message: str
+) -> None:
+    """Polars is made to refuse it, as the scan of no file here does."""
+
+    def refuse(**_: object) -> None:
+        raise error
+
+    told = []
+    monkeypatch.setattr(parser.pl, "scan_csv", refuse)
+    monkeypatch.setattr(parser, "note_skipped_download", told.append)
+    assert _parse(Metadata.daily.climate_summary, "").shape == (0, 0)
+    assert told == [SkipCause.UNPARSEABLE]
+    assert message in caplog.text
 
 
 def test_a_file_is_read_as_latin_1_and_only_once() -> None:
@@ -88,6 +112,13 @@ def test_a_rule_of_one_dataset_is_not_applied_to_another(column: str, value: str
     """A column of the same name elsewhere is left as it is."""
     df = _parse(Metadata.daily.climate_summary, f"STATIONS_ID;MESS_DATUM;{column};eor\n1;20240101;{value};eor\n")
     assert df.get_column(column.strip().lower()).to_list() == [value]
+
+
+def test_a_wind_file_without_a_rose_point_is_read() -> None:
+    """Only a column the file has is turned into degrees."""
+    df = _parse(Metadata.subdaily.wind, "STATIONS_ID;MESS_DATUM;FK_TER;eor\n1;202401010600;3;eor\n")
+    assert df.get_column("fk_ter").to_list() == ["3"]
+    assert "dk_ter" not in df.columns
 
 
 def test_a_calm_of_one_dataset_is_not_applied_to_another() -> None:
@@ -195,3 +226,12 @@ def test_only_the_parameters_the_file_has_get_flags_of_their_stamps() -> None:
         "mez_batch__tt_tu",
         "local_mean_time__tt_tu",
     ]
+
+
+def test_a_file_of_a_dataset_without_mez_stamps_gets_no_flags_of_them() -> None:
+    """Not even one that comes with what its archive says."""
+    file = ProductFile(url="", content=BytesIO(b"STATIONS_ID;MESS_DATUM;TMK;eor\n1;19700101;1.0;eor\n"), status=200)
+    df = parse_climate_observations_data(
+        files=[file], dataset=Metadata.daily.climate_summary, period=Period.HISTORICAL
+    ).collect()
+    assert [column for column in df.columns if column.startswith(("mez_", "local_mean_time"))] == []
