@@ -1,5 +1,5 @@
-// The measures the comparison of two stations shows (GH-4826): the seven that DWD publishes as monthly values, which the page rolls up to
-// a month and a year over the years both stations have (`compare-rollup.ts`). All are DWD's own monthly values (`dwd/observation`,
+// The measures the comparison of stations shows (GH-4826): the seven that DWD publishes as monthly values, which the page rolls up to
+// a month and a year over the years all stations have (`compare-rollup.ts`). All are DWD's own monthly values (`dwd/observation`,
 // `monthly/climate_summary` and `monthly/climate_indices`), none is made by wetterdienst from days.
 
 export type MeasureId = 'temperatureMean' | 'temperatureMax' | 'temperatureMin' | 'precipitation' | 'sunshine' | 'frostDays' | 'summerDays'

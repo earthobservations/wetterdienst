@@ -426,6 +426,7 @@ A text with `rejected:<check>` before it is a number a [plausibility check](plau
 
 | Provider | `raw:` text (value) |
 | --- | --- |
+| CHMI | `0` in the daily gust direction `Dmax` beside a gust of 0, a calm (null) |
 | DWD observation | `-999` in every dataset (null) |
 | DWD observation | a value outside the one table of ranges, every quantity of the network (a humidity above 100 %, 4021 °C), such as a wind speed below 0 or above 115 m/s like the `-0.80` of the hourly urban wind, and `pressure_air_site`, `pressure_air_site_mean` (daily `PM`) outside 300 to 1100 hPa or `pressure_air_sea_level` outside 850 to 1100 hPa (null) |
 | DWD observation | `pressure_air_site` or `pressure_air_site_mean` further from the pressure of the standard atmosphere at the elevation of the station in the station list than the margins allow (143 hPa below at sea level, 75 hPa above), such as the `1093.3` of 00433 (48 m) or the `968.6` of the Zugspitze (null) |

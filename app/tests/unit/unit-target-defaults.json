@@ -127,28 +127,5 @@
       "degree_kelvin_day",
       "degree_fahrenheit_day"
     ]
-  },
-  "concentration": {
-    "default": "milligram_per_liter",
-    "units": [
-      "milligram_per_liter",
-      "gram_per_liter"
-    ]
-  },
-  "conductivity": {
-    "default": "microsiemens_per_centimeter",
-    "units": [
-      "microsiemens_per_centimeter",
-      "microsiemens_per_meter",
-      "siemens_per_centimeter",
-      "siemens_per_meter"
-    ]
-  },
-  "volume_per_time": {
-    "default": "cubic_meter_per_second",
-    "units": [
-      "liter_per_second",
-      "cubic_meter_per_second"
-    ]
   }
 }

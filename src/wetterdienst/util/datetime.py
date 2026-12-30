@@ -59,6 +59,13 @@ def raster_minutes(timestamp: dt.datetime, value: int) -> dt.datetime:
     return timestamp.replace(minute=value)
 
 
+#: the first and the last instant a bound of a time window is kept to (GH-5298): no source holds anything before or
+#: after, and what a reader adds to a bound or takes from it (a margin, a decade, a step to UTC or to a local zone)
+#: stays within the years 1 to 9999 a `datetime` holds
+EARLIEST_BOUND = dt.datetime(1000, 1, 1, tzinfo=dt.UTC)
+LATEST_BOUND = dt.datetime(8999, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+
+
 def add_months(timestamp: dt.datetime, months: int) -> dt.datetime:
     """Add calendar months to a timestamp, clamping the day to the end of a shorter month.
 
@@ -433,6 +440,25 @@ def parse_date_window(date_string: str) -> tuple[dt.datetime, dt.datetime]:
     if end_exclusive is None:
         return start, start
     return start, end_exclusive - dt.timedelta(microseconds=1)
+
+
+def parse_timestamp_window(timestamp: str) -> tuple[dt.datetime, dt.datetime]:
+    """Read a `timestamp` of a request into the window it names, closed on both sides.
+
+    The one date or the range `timestamp_parts` allows: the window opens with the span the first part names and closes
+    with that of the last (`parse_date_window`). It raises `InvalidTimeIntervalError` as they do.
+
+    Args:
+        timestamp: the text of the request, e.g. `2020`, `2020-05-01T12:00:00Z` or `2020/2021`
+
+    Returns:
+        The first and last instant the text covers
+
+    """
+    parts = timestamp_parts(timestamp)
+    start, _ = parse_date_window(parts[0])
+    _, end = parse_date_window(parts[-1])
+    return start, end
 
 
 def _parse_datetime_from_formats(string: str, formats: list[str]) -> dt.datetime:

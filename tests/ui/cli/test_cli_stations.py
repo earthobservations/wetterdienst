@@ -382,7 +382,7 @@ def test_cli_stations_geospatial(
 
 
 @pytest.mark.remote
-@mock.patch("json.dumps", create=True)
+@mock.patch("json.dumps", create=True, wraps=json.dumps)
 def test_cli_stations_json_pretty_false(json_dumps_mock: MagicMock) -> None:
     """Test the CLI command `stations` with JSON format and pretty false."""
     invoke_wetterdienst_stations_static(
@@ -397,7 +397,7 @@ def test_cli_stations_json_pretty_false(json_dumps_mock: MagicMock) -> None:
 
 
 @pytest.mark.remote
-@mock.patch("json.dumps", create=True)
+@mock.patch("json.dumps", create=True, wraps=json.dumps)
 def test_cli_stations_json_pretty_true(json_dumps_mock: MagicMock) -> None:
     """Test the CLI command `stations` with JSON format and pretty true."""
     invoke_wetterdienst_stations_static(
@@ -412,7 +412,7 @@ def test_cli_stations_json_pretty_true(json_dumps_mock: MagicMock) -> None:
 
 
 @pytest.mark.remote
-@mock.patch("json.dumps", create=True)
+@mock.patch("json.dumps", create=True, wraps=json.dumps)
 def test_cli_stations_geojson_pretty_false(json_dumps_mock: MagicMock) -> None:
     """Test the CLI command `stations` with GeoJSON format and pretty false."""
     invoke_wetterdienst_stations_static(
@@ -427,7 +427,7 @@ def test_cli_stations_geojson_pretty_false(json_dumps_mock: MagicMock) -> None:
 
 
 @pytest.mark.remote
-@mock.patch("json.dumps", create=True)
+@mock.patch("json.dumps", create=True, wraps=json.dumps)
 def test_cli_stations_geojson_pretty_true(json_dumps_mock: MagicMock) -> None:
     """Test the CLI command `stations` with GeoJSON format and pretty true."""
     invoke_wetterdienst_stations_static(

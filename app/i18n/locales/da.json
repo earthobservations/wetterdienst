@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Temperatur, nedbør, vind, fugtighed, tryk, solskin, sne og mere – fra ti-minutters aflæsninger til årsmiddelværdier, historiske arkiver inklusive.",
     "kindForecastsTitle": "Prognoser",
     "kindForecastsDesc": "Stationsprognoser fra DWD-modellerne MOSMIX og DMO, timer til dage frem.",
-    "kindHydrologyTitle": "Vandstande",
-    "kindHydrologyDesc": "Vandstande og vandføring fra den tyske vandvejsforvaltning, Englands Environment Agency og Frankrigs Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "DWD-radarkompositter og enkeltstationsscanninger, til nedbør undervejs.",
     "kindAlertsTitle": "Vejrvarsler",
@@ -315,7 +313,7 @@
       "radar": "DWD's nedbørsradar over Tyskland som et loop af de seneste to timer med udsigten for de næste to og tordencellerne ovenpå.",
       "kostra": "DWD's dimensioneringsnedbør (KOSTRA) for ethvert punkt i Tyskland: hvor meget regn der falder på 5 minutter til 7 dage, og hvor ofte, som tabel og som kurver, i mm eller l/(s·ha).",
       "query": "SQL på vejrdata fra mange udbydere: nævn stationer, parametre og datoer i en forespørgsel, så kører den i din browser på de rækker, serveren sender.",
-      "compare": "Sammenlign to stationer eller steder fra den tyske vejrtjeneste side om side: temperatur, nedbør, solskin, frost- og sommerdage over de år, begge har."
+      "compare": "Sammenlign op til fire stationer eller steder fra den tyske vejrtjeneste side om side: temperatur, nedbør, solskin, frost- og sommerdage over de år, alle har."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Skaber og vedligeholder",
     "maintainerAge": "{age} år gammel",
     "maintainerText2": "Han driver også den hostede instans på wetterdienst.eobs.org, der gratis leverer denne app, API'et og MCP-endepunktet.",
-    "maintainerBio": "Benjamin har opfundet Wetterdienst og udvikler det den dag i dag. Han afsluttede sin kandidatgrad i hydrologi i Dresden i 2020 og har siden arbejdet som data engineer – hydrologien blev hængende: biblioteket dækker vandstande og vandføring ved siden af vejret.",
+    "maintainerBio": "Benjamin har opfundet Wetterdienst og udvikler det den dag i dag. Han afsluttede sin kandidatgrad i hydrologi i Dresden i 2020 og har siden arbejdet som data engineer.",
     "coAuthorRole": "Medvedligeholder",
     "coAuthorBio": "Andreas har været med i Wetterdienst siden juni 2020 og tager sig af det, der holder et bibliotek i live, snarere end det, brugerne ser: continuous integration, pakning, radartestene og dokumentationen. Ud over dette projekt bygger han open source-værktøjer til data, heriblandt Kotori og PatZilla, og han er nævnt som medforfatter til Wetterdienst.",
     "contributorsText": "Mange flere har gennem årene bidraget med adaptere, funktioner og rettelser.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Vis dette punkt på kortet",
     "moreIn": "{count} flere i {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} af {total}",
     "stationsForecast": "Stationer: DWD-udsigt",
     "stationsMeasured": "Stationer: DWD-målinger",
     "stationsGhcn": "Stationer: NOAA GHCN dagligt",
@@ -469,7 +468,6 @@
     "reset": "Nulstil til standard",
     "savedHint": "Ændringer gemmes automatisk.",
     "unitsWeather": "Vejr",
-    "unitsOther": "Hydrologi og andet",
     "unitPrecipitationIntensity": "Nedbørsintensitet",
     "unitAngle": "Vinkel / retning",
     "unitFraction": "Andel / dækning",
@@ -483,15 +481,10 @@
     "unitTime": "Tid",
     "unitDuration": "Varighed",
     "unitDegreeDay": "Graddage",
-    "unitConcentration": "Koncentration",
-    "unitConductivity": "Ledningsevne",
-    "unitVolumePerTime": "Vandføring",
-    "unitVolume": "Volumen",
     "unitDegreeHour": "Gradtimer",
     "unitDimensionless": "Dimensionsløs / indeks",
     "unitMassPerVolume": "Masse pr. volumen",
     "unitSignificantWeather": "Signifikant vejr",
-    "unitTurbidity": "Turbiditet",
     "unitWindScale": "Vindskala",
     "bar": {
       "title": "Sortér værktøjer",
@@ -556,14 +549,6 @@
     "second": "Sekunder (s)",
     "minute": "Minutter (min)",
     "hour": "Timer (t)",
-    "milligram_per_liter": "Milligram pr. liter (mg/l)",
-    "gram_per_liter": "Gram pr. liter (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens pr. centimeter (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens pr. meter (µS/m)",
-    "siemens_per_centimeter": "Siemens pr. centimeter (S/cm)",
-    "siemens_per_meter": "Siemens pr. meter (S/m)",
-    "liter_per_second": "Liter i sekundet (l/s)",
-    "cubic_meter_per_second": "Kubikmeter i sekundet (m³/s)",
     "degree_celsius_day": "Graddag Celsius (°Cd)",
     "degree_kelvin_day": "Graddag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graddag Fahrenheit (°Fd)"
@@ -704,7 +689,6 @@
       "roadStations": "Vejrstationer ved vejene",
       "fromMeasurementToValue": "Fra måling til værdi",
       "normals": "Klimanormaler",
-      "waterLevel": "Vandstand og vandføring",
       "time": "Tid",
       "observationForecastDerived": "Observation, prognose og afledte data",
       "dataQuality": "Datakvalitet"
@@ -989,6 +973,10 @@
     "stationNotFound": "Station ikke fundet",
     "openFull": "Åbn fuld udsigt",
     "poweredBy": "Drevet af Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} tilbydes ikke længere: Wetterdienst læser vejr- og klimadata. Brug RivRetrieve til data om floder.",
+    "link": "Floddata"
   },
   "notFound": {
     "title": "Siden blev ikke fundet",
@@ -1302,7 +1290,9 @@
     "nearest": "Nærmeste station ved {place}: {station}, {distance} væk.",
     "tooFar": "Ingen station ligger inden for {reach} km af {place}. Den nærmeste, {station}, er {distance} væk og vælges derfor ikke.",
     "noneNear": "Der blev ikke fundet nogen station ved {place}.",
-    "noLookup": "Vælg først data; så kan et gemt sted bruges."
+    "noLookup": "Vælg først data; så kan et gemt sted bruges.",
+    "starred": "Gemt sted",
+    "showAll": "Vis alle gemte steder ({total})"
   },
   "interpolation": {
     "source": "Kilde",
@@ -2069,7 +2059,7 @@
   },
   "compare": {
     "title": "Sammenlign",
-    "subtitle": "To stationer eller steder side om side: et klimaoverblik over de år, begge har.",
+    "subtitle": "Op til fire stationer eller steder side om side: et klimaoverblik over de år, alle har.",
     "navLabel": "Sammenlign",
     "sidesTitle": "To stationer eller steder",
     "sideHeading": "Valg {letter}",
@@ -2122,7 +2112,12 @@
       "caption": "Klimaoverblik for {a} og {b} over de år, begge har",
       "measure": "Størrelse",
       "monthsCaption": "{measure}, {unit}: årets måneder, gennemsnit over de år, begge har",
-      "month": "Måned"
+      "month": "Måned",
+      "captionMany": "Klimaoverblik for {stations} over de år, alle har",
+      "monthsCaptionMany": "{measure}, {unit}: årets måneder, gennemsnit over de år, alle har",
+      "station": "Station",
+      "value": "Værdi",
+      "from": "Forskel fra {letter}"
     },
     "row": {
       "years": "År: {years}",
@@ -2134,7 +2129,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: tolv måneder, {a} og {b}. Værdierne står i tabellen under diagrammet.",
-      "none": "Ingen diagrammer: ingen størrelse har nok fælles år til et tal."
+      "none": "Ingen diagrammer: ingen størrelse har nok fælles år til et tal.",
+      "labelMany": "{measure}, {unit}: tolv måneder for {stations}. Værdierne står i tabellen under diagrammet."
     },
     "honesty": {
       "title": "Hvad der sammenlignes, og hvad der mangler",
@@ -2158,12 +2154,20 @@
       "outage": "DWD leverede ikke alle filer eller stationer, så nogle år kan mangle af den grund. Det er et udfald og ikke et hul i rækken: prøv igen senere.",
       "differsText": "Stationerne adskiller sig i højde og omgivelser. Flytninger af en station og skift af instrumenter ses ikke på: værdierne er målt, ikke homogeniseret.",
       "rounding": "Forskellen udregnes af tallene før afrunding.",
-      "overYears": "År {from}–{to}. År, hvor begge har alle tolv måneder: {shared} af {years}."
+      "overYears": "År {from}–{to}. År, hvor begge har alle tolv måneder: {shared} af {years}.",
+      "overYearsMany": "År {from}–{to}. År, hvor alle har alle tolv måneder: {shared} af {years}.",
+      "overNoneMany": "År {from}–{to}. Intet år, hvor alle har alle tolv måneder.",
+      "ruleMany": "Et år tæller kun, hvis hver side har alle dets tolv måneder. Hver størrelse tælles for sig, og har den færre år, siger dens række det. Et tal kræver mindst {min} fælles år.",
+      "apartPair": "{a} og {b} ligger {distance} fra hinanden.",
+      "lapseMany": "Som tommelfingerregel er luften omkring {rate} K køligere for hver 100 m højde, hvilket alene ville give omkring: {list}. Reglen er grov og holder ikke ved inversioner og i dale; ingen værdi justeres.",
+      "costPair": "Fælles år for {a} og {b}: {count}.",
+      "costWith": "Med {letter} ({station}): {count}.",
+      "heightMissingMany": "Højden for {list} er ikke angivet og kan ikke sammenlignes."
     },
     "method": {
       "title": "Sådan laves tallene",
       "link": "Sådan laves tallene, på siden om metoder",
-      "sectionTitle": "Sammenligning af to stationer eller steder"
+      "sectionTitle": "Sammenligning af stationer eller steder"
     },
     "csv": {
       "measure": "Størrelse",
@@ -2184,11 +2188,29 @@
     "useStationOf": "Brug {station} for {place}",
     "stationsPending": "Stationerne indlæses …",
     "brief": {
-      "years": "Fælles år {from}–{to}: {shared} af {years}."
+      "years": "Fælles år {from}–{to}: {shared} af {years}.",
+      "heights": "Højder: {list}."
     },
     "details": "Detaljer",
     "placeCloser": "{place}: station {station}, {distance} væk. Den nærmere station {closer}, {closerDistance} væk, har en for kort temperaturrække til {from}–{to}.",
-    "placeTooShort": "{place}: ingen station inden for {reach} km, der stadig måler, har en række, der er lang nok til {from}–{to}. Den nærmeste, {station}, {distance} væk, bruges; dens række er for kort til de fleste tal."
+    "placeTooShort": "{place}: ingen station inden for {reach} km, der stadig måler, har en række, der er lang nok til {from}–{to}. Den nærmeste, {station}, {distance} væk, bruges; dens række er for kort til de fleste tal.",
+    "sidesTitleMany": "Stationer eller steder",
+    "addSide": "Tilføj en station eller et sted",
+    "removeSide": "Fjern side {letter}",
+    "reference": "Forskelle fra",
+    "referenceTag": "reference",
+    "emptyMany": "Vælg en station eller et sted til mindst to sider.",
+    "sameStationMany": "To sider er den samme station. Vælg en anden station eller et andet sted til den ene.",
+    "announceDoneMany": "Sammenligning indlæst. År, alle har: {shared} af {years}.",
+    "change": "Skift",
+    "changeSide": "Skift side {letter}",
+    "done": "Færdig",
+    "short": {
+      "without": "Intet tal: der kræves {min} fælles år, og disse sider har {shared}. Uden {station} er der {count}.",
+      "none": "Intet tal: der kræves {min} fælles år, og disse sider har {shared}. Det er ikke nok at fjerne en af dem.",
+      "remove": "Sammenlign uden {letter} ({station})",
+      "removed": "{station} sammenlignes ikke længere."
+    }
   },
   "getData": {
     "button": "Hent disse data",

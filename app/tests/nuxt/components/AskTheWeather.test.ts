@@ -8,7 +8,6 @@ import { clearNuxtData, clearNuxtState } from '#app'
 import { useSettings } from '#imports'
 import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import AskTheWeather from '~/components/AskTheWeather.vue'
-import SavedPlaces from '~/components/SavedPlaces.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 import { dayValues, KIEL_MOSMIX, rainValues, summerValues } from '../../e2e/accessibility/ask-backend'
@@ -180,6 +179,13 @@ function holdClock(at = TODAY) {
 }
 
 const mounted: Array<{ unmount: () => void }> = []
+/** What a press on a saved entry in the place dialog hands to the page (GH-5325) */
+async function chooseSaved(wrapper: Awaited<ReturnType<typeof mountAsk>>, entry: Record<string, unknown>) {
+  await wrapper.find('[data-testid="place-button"]').trigger('click')
+  await vi.waitFor(() => expect(wrapper.findComponent(AppCommandPalette).exists()).toBe(true))
+  wrapper.findComponent(AppCommandPalette).vm.$emit('saved', entry)
+}
+
 async function mountAsk(route = '/') {
   const wrapper = await mountSuspended(AskTheWeather, { attachTo: document.body, route })
   mounted.push(wrapper)
@@ -1324,7 +1330,7 @@ describe('a place chosen while the browser is still asked for the position (GH-5
       palette().vm.$emit('place', { id: '04466' })
       await vi.waitFor(() => expect(palette().exists()).toBe(false))
     }],
-    ['a saved place', (wrapper: any) => wrapper.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'station', id: 's', name: 'Schleswig', region: null, latitude: 54.5, longitude: 9.5, station: { provider: 'dwd', network: 'observation', id: '04466' } })],
+    ['a saved place', (wrapper: any) => chooseSaved(wrapper, { kind: 'station', id: 's', name: 'Schleswig', region: null, latitude: 54.5, longitude: 9.5, station: { provider: 'dwd', network: 'observation', id: '04466' } })],
   ])('keeps %s where the position arrives after it', async (_name, choose) => {
     let fix: (() => void) | undefined
     const getCurrentPosition = vi.fn((success: (position: unknown) => void) => {
@@ -1366,7 +1372,7 @@ describe('a lookup of the position that a chosen place drops (GH-5166)', () => {
     await button().trigger('click')
     await vi.waitFor(() => expect(asked('stations')).toHaveLength(1))
     expect(button().attributes('aria-busy')).toBe('true')
-    wrapper.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'station', id: 's', name: 'Schleswig', region: null, latitude: 54.5, longitude: 9.5, station: { provider: 'dwd', network: 'observation', id: '04466' } })
+    await chooseSaved(wrapper, { kind: 'station', id: 's', name: 'Schleswig', region: null, latitude: 54.5, longitude: 9.5, station: { provider: 'dwd', network: 'observation', id: '04466' } })
     await flushPromises()
     expect(button().attributes('aria-busy')).toBe('false')
   })
@@ -1489,7 +1495,7 @@ describe('a town with no region chosen over a link\'s town that has one (GH-5202
     holdStations = new Promise<void>((resolve) => {
       release = resolve
     })
-    wrapper.findComponent(SavedPlaces).vm.$emit('choose', { kind: 'town', id: 't', name: 'Monaco', region: null, latitude: 53.6, longitude: 10 })
+    await chooseSaved(wrapper, { kind: 'town', id: 't', name: 'Monaco', region: null, latitude: 53.6, longitude: 10 })
     await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
     await vi.waitFor(() => expect(fix).toBeDefined())
     holdStations = null

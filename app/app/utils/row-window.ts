@@ -484,7 +484,7 @@ function wholeSpanWindow(span: Span, resolution: Resolution, rows: number): Fitt
 }
 
 /**
- * The dates a required range starts with where no station says when its record begins (GH-4868: `wsv`, or a point): the last days up to today, as long as the
+ * The dates a required range starts with where no station says when its record begins (GH-4868: a network with no station records, or a point): the last days up to today, as long as the
  * resolution reads well, and no longer than the date range form takes of a high resolution. A forecast's readings lie ahead, so it starts at today.
  */
 export function lastDaysRange(input: { resolution: Resolution | undefined, stationCount: number, parameterCount: number, future: boolean, tidy?: boolean, maxRows?: number, now?: number }): { startDate: string, endDate: string } {

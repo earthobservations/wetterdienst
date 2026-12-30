@@ -12,7 +12,7 @@ import LoadingProgress from '~/components/LoadingProgress.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
-import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
+import { COMPARE_NETWORK, comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES, lastDaysRange, listRecords } from '~/utils/row-window'
@@ -481,6 +481,13 @@ watch(
   },
 )
 
+// A removed network the link named stays in the address while the reader is told of it (GH-5282), so that a reload or Back tells it again, and does not take the
+// address for one of the provider alone and choose the network that is left
+function removedAddress() {
+  const [provider, network] = parameterSelectionRef.value?.removedAsked?.split('/') ?? []
+  return provider ? { provider, ...(network ? { network } : {}) } : {}
+}
+
 // Update URL when parameter, station selection, or data settings change
 watch(
   [
@@ -504,6 +511,7 @@ watch(
     () => dataSettings.value.stationDistanceHeterogeneous,
     () => dataSettings.value.useStationDistancePerParameter,
     selectedLeadTime,
+    () => parameterSelectionRef.value?.removedAsked,
   ],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
@@ -512,6 +520,7 @@ watch(
     : router.replace({
         query: {
           ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
+          ...removedAddress(),
           ...dataSettingsToQuery(dataSettings.value),
           ...settingsAddress(dataSettings.value, startingSettings.value, radiiUnchecked ? Object.keys(dataSettings.value.useStationDistancePerParameter) : parameterSelectionState.value.selection.parameters, isPinned),
           // a range cleared stays so in a link: with none, the page would start one (GH-3457)
@@ -532,8 +541,8 @@ const modeOptions = computed(() => [
 ])
 
 /**
- * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary (the comparison takes the first two),
- * none otherwise (the comparison says where a station has no monthly values)
+ * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary, none otherwise (the comparison says where
+ * a station has no monthly values)
  */
 const compareStationIds = computed(() => {
   const picked = stationSelectionState.value
@@ -541,7 +550,7 @@ const compareStationIds = computed(() => {
   if (picked.mode !== 'station' || `${provider}/${network}` !== COMPARE_NETWORK || dataset !== 'climate_summary')
     return null
   const ids = picked.selection.stations.map(station => station.station_id)
-  return ids.length >= MAX_SIDES && ids.length <= 4 ? ids : null
+  return ids.length >= MIN_SIDES && ids.length <= MAX_SIDES ? ids : null
 })
 
 // show mode/station/datasource cards once a dataset is chosen; parameters are needed only for the actual fetch
@@ -661,7 +670,7 @@ function startDateRange() {
     defaultWindow.value = null
   }
   else if (dateRangeRequired.value) {
-    // a range is asked for, and no station says where its record begins: `wsv` (GH-4868)
+    // a range is asked for, and no station says where its record begins (GH-4868)
     startLastDays()
     defaultWindow.value = null
   }
@@ -1385,7 +1394,7 @@ function removeParameterDistance(id: string, paramName: string) {
           </template>
         </UCollapsible>
 
-        <!-- two to four stations of DWD's observations: the first two are compared (GH-4826), on a page of their own and no mode of this one -->
+        <!-- two to four stations of DWD's observations are compared (GH-4826, GH-4871), on a page of their own and no mode of this one -->
         <UButton
           v-if="compareStationIds"
           :to="localePath(comparePath(compareStationIds))"

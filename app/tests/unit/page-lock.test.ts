@@ -376,7 +376,9 @@ describe('the dialogs are laid out by the visual viewport (GH-3761)', () => {
       const text = component(file)
       expect(text, file).toContain('content: \'app-vv-dialog ')
       expect(text, file).toMatch(/useModalDialogHold\(/)
-      expect(text, file).toMatch(/@after:leave="\w+\.afterLeave"/)
+      // the hold's own handler, or a handler of the component that calls it (GH-5325)
+      expect(text, file).toMatch(/@after:leave="(\w+\.afterLeave|afterPlaceDialog)"/)
+      expect(text, file).toContain('.afterLeave')
     }
     expect(component('AppTabBar.vue')).toMatch(/useModalDialogHold\(open, \{ layout: false \}\)/)
   })

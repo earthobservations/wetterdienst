@@ -402,6 +402,22 @@ def _worker_unique_cache_dir(tmp_path_factory: pytest.TempPathFactory, worker_id
 
 
 @pytest.fixture(autouse=True)
+def _close_listing_stores() -> Generator[None]:
+    """Close the databases of the listings caches after each test (GH-5314).
+
+    fsspec keeps a filesystem for each cache directory until the process ends, and with it the open database of its
+    listings (two or three descriptors), so a test with a cache directory of its own would leave them open for the rest
+    of the run. Over the whole suite that can pass a thousand in one worker. A store that is used again opens a new
+    connection.
+    """
+    yield
+    from wetterdienst.util import listing_cache  # noqa: PLC0415
+
+    for store in list(listing_cache._stores):  # noqa: SLF001
+        store.close()
+
+
+@pytest.fixture(autouse=True)
 def _no_drop_held_back() -> None:
     """Forget the cached copies an earlier test dropped: a copy is dropped once in five minutes (GH-5248)."""
     from wetterdienst.util import network  # noqa: PLC0415

@@ -194,6 +194,76 @@ def test_chmi_daily_maximum_wind_is_the_gust_and_is_held_to_the_mean_wind(monkey
     assert [flag is not None and "relations" in flag for flag in flags] == [False, False, True]
 
 
+# Praha-Ruzyně, 1 August 2025, 00:00 and 00:10 UTC, as the 10-minute files write them; the second row of the mean and
+# the gust is Cheb's of 5 August 2025 23:50, where the mean written in whole m/s is above the gust in tenths
+_TEN_MINUTES_WIND = {
+    "F": ("3.2", "0.9"),
+    "Fprum": ("3.2", "1.0"),
+    "Fmax": ("4.0", "0.9"),
+    "D": ("210.0", "213.0"),
+    "Dprum": ("210.0", "0.0"),
+    "Dmax": ("207.0", "212.0"),
+}
+
+
+def test_chmi_10_minutes_wind_is_read_and_a_rounded_mean_does_not_break_the_gust(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every wind element has its parameter, and a mean in whole m/s above the gust is no broken relation (GH-4979)."""
+    _serve(
+        monkeypatch,
+        {
+            f"10m-{CHEB}-{element}-202508.csv": "STATION,ELEMENT,DT,VALUE,FLAG,QUALITY,\n"
+            f"{CHEB},{element},2025-08-01T00:00Z,{first},,0.0,\n"
+            f"{CHEB},{element},2025-08-01T00:10Z,{second},,0.0,\n"
+            for element, (first, second) in _TEN_MINUTES_WIND.items()
+        },
+    )
+    df = _values(
+        "10_minutes", start=dt.datetime(2025, 8, 1, tzinfo=UTC), end=dt.datetime(2025, 8, 1, 0, 10, tzinfo=UTC)
+    )
+    values = {name: part.sort("timestamp")["value"].to_list() for (name,), part in df.group_by("parameter")}
+    assert values == {
+        "wind_speed": [3.2, 0.9],
+        "wind_speed_mean": [3.2, 1.0],
+        "wind_gust_max": [4.0, 0.9],
+        "wind_direction": [210.0, 213.0],
+        "wind_direction_mean": [210.0, 0.0],
+        "wind_direction_gust_max": [207.0, 212.0],
+    }
+    assert df["quality_flags"].unique().to_list() == ["0"]
+
+
+_DAILY_DMAX = (
+    "STATION,ELEMENT,TIMEFUNC,DT,VALUE,FLAG,QUALITY,\n"
+    f"{CHEB},Dmax,00:00,2025-08-12T00:00Z,0.0,,0.0,\n"
+    f"{CHEB},Dmax,00:00,2025-08-13T00:00Z,0.0,,0.0,\n"
+    f"{CHEB},Dmax,00:00,2025-08-14T00:00Z,20.0,,0.0,\n"
+)
+
+
+def test_chmi_daily_gust_direction_of_a_calm_day_is_null_also_when_the_gust_is_not_asked_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The direction 0 beside a gust of 0 is a calm, which takes the gust's file; 0 beside a gust is north (GH-4979)."""
+    fmax = _DAILY_FMAX.replace("12.0,,0.0", "0.0,,0.0")
+    asked = _serve(monkeypatch, {f"dly-{CHEB}-Dmax.csv": _DAILY_DMAX, f"dly-{CHEB}-Fmax.csv": fmax})
+    request = ChmiObservationRequest(
+        parameters=[("daily", "data", "wind_direction_gust_max")],
+        start=dt.datetime(2025, 8, 12, tzinfo=UTC),
+        end=dt.datetime(2025, 8, 14, tzinfo=UTC),
+        settings=_settings(),
+        options=_options(drop_nulls=False),
+    )
+    df = stations_result(request, "daily", "data", CHEB).values().all().df.sort("timestamp")
+
+    assert df["parameter"].unique().to_list() == ["wind_direction_gust_max"]
+    assert df["value"].to_list() == [None, 0.0, 20.0]
+    assert df["quality_flags"].to_list() == ["0,raw:0.0", "0", "0"]
+    assert any(url.endswith("-Fmax.csv") for url in asked)
+    assert [warning["code"] for warning in recorded_warnings()] == ["calm-wind-direction"]
+
+
 def test_chmi_monthly_values_come_out_as_the_long_form(monkeypatch: pytest.MonkeyPatch) -> None:
     """The monthly files pin TIMEFUNCTION and MDFUNCTION, and the period start is the stamp."""
     _serve(monkeypatch, {f"mly-{CHEB}-T.csv": _MONTHLY_T, f"mly-{CHEB}-SRA.csv": _MONTHLY_SRA})

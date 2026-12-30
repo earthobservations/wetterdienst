@@ -149,6 +149,10 @@ def _station_metadata_url(midas_dataset: str, version: str) -> str:
     )
 
 
+#: the year before which no series begins, for a station the list gives no start: MIDAS Open begins in 1853
+_FIRST_YEAR = 1850
+
+
 class MetOfficeObservationValues(TimeseriesValues):
     """Values class for Met Office (MIDAS Open) observation data."""
 
@@ -304,9 +308,13 @@ class MetOfficeObservationValues(TimeseriesValues):
                 and start.year - 1 >= earliest
             ):
                 first_year = start.year - 1
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        if window is None:
+            return pl.DataFrame()
         frames = [
             df
-            for year in range(first_year, end.year + 1)
+            # the first day of a climatological year needs the file of the year before (`first_year`)
+            for year in range(max(first_year, window[0].year - climatological), window[1].year + 1)
             if (
                 df := self._collect_year(
                     midas_dataset,

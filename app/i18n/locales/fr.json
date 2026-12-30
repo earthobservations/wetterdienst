@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Température, précipitations, vent, humidité, pression, ensoleillement, neige et plus encore : des relevés de dix minutes aux moyennes annuelles, archives historiques comprises.",
     "kindForecastsTitle": "Prévisions",
     "kindForecastsDesc": "Prévisions par station issues des modèles MOSMIX et DMO du DWD, de quelques heures à plusieurs jours.",
-    "kindHydrologyTitle": "Niveaux d'eau",
-    "kindHydrologyDesc": "Hauteurs et débits des cours d'eau de l'administration allemande des voies navigables, de l'Environment Agency anglaise et de Hub'Eau en France.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Composites radar et balayages par site du DWD, pour suivre les précipitations.",
     "kindAlertsTitle": "Alertes météo",
@@ -315,7 +313,7 @@
       "radar": "Le radar de précipitations du DWD sur l'Allemagne, en boucle sur les deux dernières heures, avec la prévision des deux prochaines et les cellules orageuses par-dessus.",
       "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe sur des durées de 5 min à 7 jours et à quelle fréquence, en tableau et courbes, en mm ou en l/(s·ha).",
       "query": "SQL sur les données météo de nombreux fournisseurs : nomme dans une requête les stations, les paramètres et les dates, et elle s'exécute dans ton navigateur sur les lignes que le serveur envoie.",
-      "compare": "Compare côte à côte deux stations ou lieux du service météorologique allemand : température, précipitations, ensoleillement, jours de gel et d'été sur les années que les deux ont en commun."
+      "compare": "Compare côte à côte jusqu'à quatre stations ou lieux du service météorologique allemand : température, précipitations, ensoleillement, jours de gel et d'été sur les années que tous ont en commun."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Créateur et mainteneur",
     "maintainerAge": "{age} ans",
     "maintainerText2": "Il fait aussi tourner l'instance hébergée sur wetterdienst.eobs.org, qui sert gratuitement cette application, l'API et le point d'accès MCP.",
-    "maintainerBio": "Benjamin a inventé Wetterdienst et le développe encore aujourd'hui. Il a obtenu son master en hydrologie à Dresde en 2020 et travaille depuis comme data engineer ; l'hydrologie est restée : la bibliothèque couvre les hauteurs et les débits des cours d'eau autant que la météo.",
+    "maintainerBio": "Benjamin a inventé Wetterdienst et le développe encore aujourd'hui. Il a obtenu son master en hydrologie à Dresde en 2020 et travaille depuis comme data engineer.",
     "coAuthorRole": "Co-mainteneur",
     "coAuthorBio": "Andreas est sur Wetterdienst depuis juin 2020 et s'occupe de ce qui garde une bibliothèque en vie plutôt que de ce qui se voit : intégration continue, empaquetage, tests radar et documentation. Au-delà de ce projet, il construit des outils de données open source, dont Kotori et PatZilla, et il est cité comme co-auteur de Wetterdienst.",
     "contributorsText": "Bien d'autres personnes ont contribué des adaptateurs, des fonctionnalités et des corrections au fil des ans.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Afficher ce point sur la carte",
     "moreIn": "{count} de plus dans {page}",
     "resultsIn": "{group} : {count}",
+    "resultsOf": "{group} : {count} sur {total}",
     "stationsForecast": "Stations : prévisions du DWD",
     "stationsMeasured": "Stations : mesures du DWD",
     "stationsGhcn": "Stations : NOAA GHCN quotidien",
@@ -469,7 +468,6 @@
     "reset": "Rétablir les valeurs par défaut",
     "savedHint": "Les modifications sont enregistrées automatiquement.",
     "unitsWeather": "Météo",
-    "unitsOther": "Hydrologie et autres",
     "unitPrecipitationIntensity": "Intensité des précipitations",
     "unitAngle": "Angle / direction",
     "unitFraction": "Fraction / couverture",
@@ -483,15 +481,10 @@
     "unitTime": "Temps",
     "unitDuration": "Durée",
     "unitDegreeDay": "Degrés-jours",
-    "unitConcentration": "Concentration",
-    "unitConductivity": "Conductivité",
-    "unitVolumePerTime": "Débit",
-    "unitVolume": "Volume",
     "unitDegreeHour": "Degrés-heures",
     "unitDimensionless": "Sans dimension / indice",
     "unitMassPerVolume": "Masse par volume",
     "unitSignificantWeather": "Temps significatif",
-    "unitTurbidity": "Turbidité",
     "unitWindScale": "Échelle de vent",
     "bar": {
       "title": "Organiser les outils",
@@ -556,14 +549,6 @@
     "second": "Secondes (s)",
     "minute": "Minutes (min)",
     "hour": "Heures (h)",
-    "milligram_per_liter": "Milligrammes par litre (mg/l)",
-    "gram_per_liter": "Grammes par litre (g/l)",
-    "microsiemens_per_centimeter": "Microsiemens par centimètre (µS/cm)",
-    "microsiemens_per_meter": "Microsiemens par mètre (µS/m)",
-    "siemens_per_centimeter": "Siemens par centimètre (S/cm)",
-    "siemens_per_meter": "Siemens par mètre (S/m)",
-    "liter_per_second": "Litres par seconde (l/s)",
-    "cubic_meter_per_second": "Mètres cubes par seconde (m³/s)",
     "degree_celsius_day": "Degré-jour Celsius (°Cd)",
     "degree_kelvin_day": "Degré-jour Kelvin (Kd)",
     "degree_fahrenheit_day": "Degré-jour Fahrenheit (°Fd)"
@@ -704,7 +689,6 @@
       "roadStations": "Stations météorologiques routières",
       "fromMeasurementToValue": "De la mesure à la valeur",
       "normals": "Normales climatiques",
-      "waterLevel": "Hauteur d'eau et débit",
       "time": "Heure et jour",
       "observationForecastDerived": "Observation, prévision et données dérivées",
       "dataQuality": "Qualité des données"
@@ -989,6 +973,10 @@
     "stationNotFound": "Station introuvable",
     "openFull": "Ouvrir la prévision complète",
     "poweredBy": "Propulsé par Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} n'est plus proposé : Wetterdienst lit des données météorologiques et climatiques. Pour les données fluviales, utilise RivRetrieve.",
+    "link": "Données fluviales"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -1302,7 +1290,9 @@
     "nearest": "Station la plus proche de {place} : {station}, à {distance}.",
     "tooFar": "Aucune station n'est à moins de {reach} km de {place}. La plus proche, {station}, est à {distance} et n'est donc pas choisie.",
     "noneNear": "Aucune station n'a été trouvée près de {place}.",
-    "noLookup": "Choisis d'abord les données, puis un lieu enregistré peut être utilisé."
+    "noLookup": "Choisis d'abord les données, puis un lieu enregistré peut être utilisé.",
+    "starred": "Lieu enregistré",
+    "showAll": "Afficher tous les lieux enregistrés ({total})"
   },
   "interpolation": {
     "source": "Source",
@@ -2069,7 +2059,7 @@
   },
   "compare": {
     "title": "Comparaison",
-    "subtitle": "Deux stations ou lieux côte à côte : un résumé du climat sur les années que les deux ont en commun.",
+    "subtitle": "Jusqu'à quatre stations ou lieux côte à côte : un résumé du climat sur les années que tous ont en commun.",
     "navLabel": "Comparaison",
     "sidesTitle": "Deux stations ou lieux",
     "sideHeading": "Côté {letter}",
@@ -2122,7 +2112,12 @@
       "caption": "Résumé du climat de {a} et {b} sur les années que les deux ont en commun",
       "measure": "Grandeur",
       "monthsCaption": "{measure}, {unit} : les mois de l'année, moyenne sur les années que les deux ont en commun",
-      "month": "Mois"
+      "month": "Mois",
+      "captionMany": "Résumé du climat de {stations} sur les années que tous ont en commun",
+      "monthsCaptionMany": "{measure}, {unit} : les mois de l'année, moyenne sur les années que tous ont en commun",
+      "station": "Station",
+      "value": "Valeur",
+      "from": "Différence avec {letter}"
     },
     "row": {
       "years": "Années : {years}",
@@ -2134,7 +2129,8 @@
     },
     "chart": {
       "label": "{measure}, {unit} : douze mois, {a} et {b}. Les valeurs figurent dans le tableau sous le graphique.",
-      "none": "Pas de graphiques : aucune grandeur n'a assez d'années communes pour un chiffre."
+      "none": "Pas de graphiques : aucune grandeur n'a assez d'années communes pour un chiffre.",
+      "labelMany": "{measure}, {unit} : douze mois de {stations}. Les valeurs figurent dans le tableau sous le graphique."
     },
     "honesty": {
       "title": "Ce qui est comparé et ce qui manque",
@@ -2158,12 +2154,20 @@
       "outage": "Le DWD n'a pas livré tous les fichiers ou toutes les stations ; des années peuvent donc manquer pour cette raison. C'est une panne et non une lacune de la série : réessaie plus tard.",
       "differsText": "Les stations diffèrent par l'altitude et l'environnement. Les déplacements d'une station et les changements d'instruments ne sont pas examinés : les valeurs sont celles mesurées, non homogénéisées.",
       "rounding": "La différence est calculée à partir des nombres avant arrondi.",
-      "overYears": "Années {from}–{to}. Années où les deux ont les douze mois : {shared} sur {years}."
+      "overYears": "Années {from}–{to}. Années où les deux ont les douze mois : {shared} sur {years}.",
+      "overYearsMany": "Années {from}–{to}. Années où tous ont les douze mois : {shared} sur {years}.",
+      "overNoneMany": "Années {from}–{to}. Aucune année où tous ont les douze mois.",
+      "ruleMany": "Une année ne compte que si chaque côté a ses douze mois. Chaque grandeur est comptée à part, et si elle a moins d'années, sa ligne le dit. Un chiffre demande au moins {min} années communes.",
+      "apartPair": "{a} et {b} sont distantes de {distance}.",
+      "lapseMany": "En règle générale, l'air est environ {rate} K plus frais tous les 100 m d'altitude, ce qui ferait à soi seul environ : {list}. La règle est grossière et fausse en cas d'inversion et dans les vallées ; aucune valeur n'est corrigée.",
+      "costPair": "Années communes de {a} et {b} : {count}.",
+      "costWith": "Avec {letter} ({station}) : {count}.",
+      "heightMissingMany": "L'altitude de {list} n'est pas indiquée et ne peut pas être comparée."
     },
     "method": {
       "title": "Comment les chiffres sont établis",
       "link": "Comment les chiffres sont établis, sur la page des méthodes",
-      "sectionTitle": "Comparaison de deux stations ou lieux"
+      "sectionTitle": "Comparaison de stations ou de lieux"
     },
     "csv": {
       "measure": "Grandeur",
@@ -2184,11 +2188,29 @@
     "useStationOf": "Utiliser {station} pour {place}",
     "stationsPending": "Chargement des stations …",
     "brief": {
-      "years": "Années communes {from}–{to} : {shared} sur {years}."
+      "years": "Années communes {from}–{to} : {shared} sur {years}.",
+      "heights": "Altitudes : {list}."
     },
     "details": "Détails",
     "placeCloser": "{place} : station {station}, à {distance}. La station plus proche {closer}, à {closerDistance}, a une série de températures trop courte pour {from}–{to}.",
-    "placeTooShort": "{place} : aucune station encore en service à moins de {reach} km n'a une série assez longue pour {from}–{to}. La plus proche, {station}, à {distance}, est utilisée ; sa série est trop courte pour la plupart des chiffres."
+    "placeTooShort": "{place} : aucune station encore en service à moins de {reach} km n'a une série assez longue pour {from}–{to}. La plus proche, {station}, à {distance}, est utilisée ; sa série est trop courte pour la plupart des chiffres.",
+    "sidesTitleMany": "Stations ou lieux",
+    "addSide": "Ajouter une station ou un lieu",
+    "removeSide": "Retirer le côté {letter}",
+    "reference": "Différences par rapport à",
+    "referenceTag": "référence",
+    "emptyMany": "Choisis une station ou un lieu pour au moins deux côtés.",
+    "sameStationMany": "Deux côtés sont la même station. Choisis une autre station ou un autre lieu pour l'un d'eux.",
+    "announceDoneMany": "Comparaison chargée. Années que tous ont : {shared} sur {years}.",
+    "change": "Modifier",
+    "changeSide": "Modifier le côté {letter}",
+    "done": "Terminé",
+    "short": {
+      "without": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. Sans {station}, il y en a {count}.",
+      "none": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. En retirer un ne suffit pas.",
+      "remove": "Comparer sans {letter} ({station})",
+      "removed": "{station} n'est plus comparée."
+    }
   },
   "getData": {
     "button": "Obtenir ces données",

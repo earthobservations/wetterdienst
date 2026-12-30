@@ -667,7 +667,7 @@ def _read_dwd_road(monkeypatch: pytest.MonkeyPatch) -> object:
         pytest.skip("eccodes and pdbufr required")
     reading = _flat({"#1#shortStationName": "A006", "#1#airTemperature": 285.0})
     monkeypatch.setattr("pdbufr.read_bufr", lambda *_args, **_kwargs: reading)
-    _stub_downloads(monkeypatch, [BytesIO(b"x" * 500), BytesIO(b"x" * 500)])
+    _stub_downloads(monkeypatch, [BytesIO(b"BUFR" + b"x" * 496), BytesIO(b"BUFR" + b"x" * 496)])
     original = road_api.download_files
 
     def download_files(**kwargs: object) -> list[File]:

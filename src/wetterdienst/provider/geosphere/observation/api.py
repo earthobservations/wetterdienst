@@ -155,6 +155,15 @@ class GeosphereObservationValues(TimeseriesValues[DatasetModel]):
         # floored to the hour, so a repeat of an open-ended request builds the same URL (the cache key)
         # unless an hour boundary falls between them; the one-day buffer below still reaches past now
         end_date = self._sr.end or round_minutes(datetime.now(ZoneInfo("UTC")), 60)
+        # no window of slices before the record or after now (GH-5309)
+        # by the network's first year, as a request without dates is read: a station's archive can be older than its
+        # date in the list, and there are few slices to a century
+        window = self._read_window(
+            station_id, start_date, end_date, first_year=self._default_start_dates[resolution].year, by_station=False
+        )
+        if window is None:
+            return pl.DataFrame()
+        start_date, end_date = window
         # add buffers; the bounds are UTC, where a day is 24 hours, whatever zone the request was made in
         start_date -= timedelta(days=1)
         end_date += timedelta(days=1)

@@ -8,7 +8,7 @@ import datetime as dt
 import logging
 import threading
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from io import BytesIO
 from typing import TYPE_CHECKING, NamedTuple
@@ -46,13 +46,15 @@ from wetterdienst.util.response_warnings import (
     note_skipped_download,
     note_source_fallback,
 )
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Iterator
+    from collections.abc import Collection, Iterable, Iterator, Sequence
 
     from typing_extensions import Unpack
 
     from wetterdienst.model.metadata import ParameterModel
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.model.result import ValuesResult
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
@@ -656,6 +658,7 @@ def _download_daily_file(url: str, station_id: str, settings: Settings, *, prima
         if file.is_rate_limited:
             file.raise_if_exception()
         return _DailyFile(file)
+    start_reading()
     try:
         return _DailyFile(file, frame=_daily_rows(file.content))
     except (pl.exceptions.PolarsError, ValueError):
@@ -747,6 +750,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
             return pl.DataFrame()
         # the files hold every element of the station with five columns of codes each, of which only what is read is
         # parsed: the parameters asked for and those a check reads beside them (GH-4997)
+        start_reading()
         read = grouped_read()
         parameters = [
             parameter.name_original for parameter in dataset if read is None or parameter.name_original in read
@@ -1173,6 +1177,52 @@ class NoaaGhcnRequest(TimeseriesRequest):
 
     metadata = NoaaGhcnMetadata
     _values = NoaaGhcnValues
+    #: the first and last year of each daily station's file, over all elements, as the inventory of the list has it:
+    #: `daily_element_spans` sorted by station. A frame, as a result keeps its request: as a dict it holds about 30 MB
+    _years_of_files: pl.DataFrame | None = field(default=None, init=False, repr=False, compare=False)
+
+    def _years_of_file(self, station_id: str) -> tuple[int, int] | None:
+        """Give the first and last year of a daily station's file, None where the inventory has no line for it."""
+        of_files = self._years_of_files
+        if of_files is None:
+            return None
+        ids = of_files.get_column("station_id")
+        index = ids.search_sorted(station_id, side="left")
+        if index == of_files.height or ids[index] != station_id:
+            return None
+        _, first, last = of_files.row(index)
+        return first, last
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what reading the file of a station holds (GH-4997).
+
+        Measured, peak over idle: an hourly file of 20 years for one parameter of one day about 170 MB and for the
+        dataset about 420 MB, for the whole record about 260 to 420 MB for one parameter: the file is read by the
+        columns asked for, and the rows of the window come on top. A daily file of New York, 157 years, about 900 MB for
+        one parameter or all, whatever the window, as every element is read and laid out by day. An hourly record is
+        sparse in its early years (a station listed from 1893 holds 91,000 rows), so no more than 20 years of it are
+        counted.
+        """
+        rows = 0.0
+        for read in reads:
+            if read.parameters[0].dataset.resolution.value == Resolution.HOURLY:
+                per_reading = min(1.0 + 0.1 * (len(read.parameters) - 1), 2.4)
+                of_window = read.window_years(window, now, at_most=20) * len(read.parameters)
+                rows += (read.years(now, at_most=20) * per_reading + of_window) * 8760
+            else:
+                if (years := self._years_of_file(read.station_id)) is not None:
+                    first, last = years
+                    start = dt.datetime(first, 1, 1, tzinfo=dt.UTC)
+                    # a station that reports this year is counted to now
+                    end = dt.datetime(last, 12, 31, tzinfo=dt.UTC) if last < now.year else None
+                    read = read._replace(start=start, end=end)  # noqa: PLW2901
+                rows += read.years(now, at_most=200) * 4000
+        return round(rows)
 
     def _all(self) -> pl.LazyFrame:
         from typing import cast  # noqa: PLC0415
@@ -1465,6 +1515,8 @@ class NoaaGhcnRequest(TimeseriesRequest):
             return df.with_columns(pl.lit("daily").alias("resolution"), pl.lit("data").alias("dataset")).lazy()
 
         inventory_df = read_daily_inventory(settings)
+        # the list states the span of the elements asked for, but a station's file is read whole (`_peak_rows_of`)
+        self._years_of_files = daily_element_spans(inventory_df).sort("station_id")
         elements = None
         if {p.name for p in parameters} != {p.name for p in dataset.parameters}:
             elements = {p.name_original.upper() for p in parameters}

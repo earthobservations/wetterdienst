@@ -74,7 +74,7 @@ describe('index Page', () => {
     // the kinds of data, which are networks in the backend rather than a marketing list
     expect(text).toContain('Measurements')
     expect(text).toContain('Forecasts')
-    expect(text).toContain('Water levels')
+    expect(text).not.toContain('Water levels')
     expect(text).toContain('Radar')
   })
 
