@@ -274,6 +274,8 @@ def test_a_parameter_with_a_station_in_reach_is_not_told_while_another_without_o
 @pytest.mark.parametrize("estimate", ESTIMATES)
 def test_a_list_with_no_station_says_so_and_names_no_station(monkeypatch: pytest.MonkeyPatch, estimate: str) -> None:
     """Nothing is listed for the dataset: no nearest station is made up, and the text says no distance reaches one."""
+    # the core's answer to an empty list, where one is expected (`_expects_stations`, GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
     _serve(monkeypatch, {}, {})
 
     _estimate(estimate, POINT, TEMPERATURE)

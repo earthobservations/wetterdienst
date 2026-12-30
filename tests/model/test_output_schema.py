@@ -323,6 +323,8 @@ def test_the_stations_of_a_request_have_the_stations_schema(monkeypatch: pytest.
     populated = request.all().df
     assert populated.schema == STATIONS_SCHEMA
     assert populated.get_column("station_id").to_list() == ["1048"]
+    # the core's answer to an empty list, where one is expected (`_expects_stations`, GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: rows.clear())
     assert request.all().df.schema == STATIONS_SCHEMA
 

@@ -490,6 +490,8 @@ def test_an_unknown_region_names_the_cause_in_a_cli_line_without_control_charact
 
 def test_a_list_of_stations_that_is_empty_is_an_empty_answer_and_no_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
     """As every other selection answers a list without stations: nothing, not a 'lists no region'."""
+    # the core's answer to an empty list, where one is expected (`_expects_stations`, GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: _stations().clear().lazy())
 
     response = TestClient(app).get("/api/stations", params={**_SELECTION, "region": "Hamburg"})

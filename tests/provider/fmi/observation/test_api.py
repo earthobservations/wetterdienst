@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import polars as pl
 import pytest
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.model.schema import STATIONS_SCHEMA
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
 from wetterdienst.provider.fmi.observation import api as fmi_api
@@ -243,13 +244,12 @@ def test_fmi_observation_stations_read_the_operational_period_as_utc(monkeypatch
     ]
 
 
-def test_fmi_observation_stations_of_a_catalogue_without_a_facility_are_the_empty_frame(
+def test_fmi_observation_stations_of_a_catalogue_without_a_facility_are_a_download_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A catalogue that lists no facility is a network without stations, typed as the stations frame is."""
-    df = _stations_of(monkeypatch)
-    assert df.is_empty()
-    assert df.schema == STATIONS_SCHEMA
+    """A catalogue that lists no facility is no answer: FMI has stations (GH-5360)."""
+    with pytest.raises(DownloadError, match="holds no station"):
+        _stations_of(monkeypatch)
 
 
 def test_fmi_observation_stations_of_a_catalogue_without_any_period_keep_their_rows(

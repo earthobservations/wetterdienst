@@ -4760,6 +4760,9 @@ class _Read:
     url: str | None = None
     """The address of the body whose bytes were taken last, or of the file a reader named as unreadable."""
 
+    copies: dict[tuple[str, str, str, str], _Copy] = field(default_factory=dict)
+    """Every copy whose bytes a reader took, for an answer that is empty as a whole (`drop_downloads_of_the_read`)."""
+
 
 #: The read that is going on in this context; none where no read asked to be told
 _READ: ContextVar[_Read | None] = ContextVar("wetterdienst_read_of_downloads", default=None)
@@ -4774,6 +4777,8 @@ def _took(body: _ServedBody) -> None:
             read.last_body = body
         read.last = body.copy
         read.url = body.url
+        if body.copy is not None:
+            read.copies[body.copy.key()] = body.copy
 
 
 def _plain_body(payload: bytes, position: int) -> BytesIO:
@@ -5138,6 +5143,21 @@ def drop_unreadable_download(error: Exception, *, file: File | None = None) -> N
         copy = file.content.copy if isinstance(file.content, _ServedBody) else None
     if copy is not None:
         _drop_copy(copy, error)
+
+
+def drop_downloads_of_the_read(error: Exception) -> str | None:
+    """Drop the copy of every file the read that is going on took, for an answer that is empty as a whole (GH-5360).
+
+    For a read that found every file in order and nothing in them, so that which one is at fault cannot be told. The
+    same cooldown applies as to the copy `dropping_unreadable_downloads` drops. Gives the address of the body taken
+    last, None where none was taken or no read is going on.
+    """
+    read = _READ.get()
+    if read is None:
+        return None
+    for copy in read.copies.values():
+        _drop_copy(copy, error)
+    return read.url
 
 
 @contextlib.contextmanager

@@ -261,7 +261,8 @@ network, the proxy (`Settings(fsspec_client_kwargs={"trust_env": True})`, see
 ### `Failed to download <url>: <reason>`
 
 `DownloadError`, 502 `upstream-failed`, or 504 `upstream-timeout`. The provider answered with an error status, cut the
-answer short, or sent a file in a layout the parser does not know. Try again later. If the provider changed its files,
+answer short, sent a file in a layout the parser does not know, or a list of stations that holds none (`the station
+list of <provider>/<network> holds no station`). Try again later. If the provider changed its files,
 that is a [bug to report](#reporting-a-problem). The request itself was valid.
 
 ### `No station found ... went without the directory` (502)
