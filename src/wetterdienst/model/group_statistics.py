@@ -13,8 +13,8 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 - `by`: the groups besides the series, any of `year month day hour`, each once; none is one group per series
 - `filter`: `year month day hour` say which values are looked at, `value` which of them count
 - `year_start`: the month a `year` begins (1 to 12); the year is named by the year it ends in (winter 2023/24 is 2024)
-- `max_missing`: how many missing values a group may have and still be complete (and get a `mean` and a `sum`); a
-  group with no value at all is never complete
+- `max_missing` and `max_missing_run`: how many missing values a group may have, in all and in a row, and still be
+  complete (and get a `mean` and a `sum`); a group with no value at all is never complete
 - `having`: conditions on the results (the aggregates asked for, `searched`, `expected`, `complete`)
 - `sort`: the order of the groups (the aggregates, the columns of `by`, `station_id`, `searched`, `expected`)
 - `first`: the first N groups of the `sort` order, exactly N: how many more tie is a warning
@@ -161,6 +161,7 @@ def incomplete_groups_message(
     *,
     over_limit: bool = False,
     empty: int = 0,
+    run: int | None = None,
 ) -> str:
     """Write the warning about groups with fewer values than expected, for `total` of them, `shown` in the answer.
 
@@ -196,7 +197,13 @@ def incomplete_groups_message(
             f"{owner} {names} {'have' if len(asked) > 1 else 'has'} no value (null in JSON, an empty cell in the "
             "compact text)"
         )
-        if gap is not None:
+        if run is not None:
+            # no number to pass: a group may be incomplete for either limit, and the two were chosen together
+            clause += (
+                f" where {'it lacks' if one else 'they lack'} more than `max_missing` ({maximum}) values in all or "
+                f"more than `max_missing_run` ({run}) in a row (`missing_run` says how long the longest run is)"
+            )
+        elif gap is not None:
             # "it" for one group and one aggregate, "them" for more
             them = "it" if one and len(asked) == 1 else "them"
             clause += f" because `max_missing` is {maximum}; pass `max_missing={gap}` to have {them} over the values "
@@ -246,6 +253,7 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
     """
     verb = "ranked" if plan.sort else "in the answer"
     one = groups == 1
+    run = plan.max_missing_run
     means = any(name in ("mean", "sum") for name in plan.aggregate)
     if one:
         head = f"1 group lacks {_values_text(most)}"
@@ -254,14 +262,20 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
         head = f"{groups:,} groups lack up to {_values_text(most)} ({lacking:,} in all)"
         owner, says = "their", "beside them"
     leading = f"{owner} `mean` and `sum` are of the values there are, and " if means else ""
+    zero = "`max_missing` 0" if run is None else "`max_missing` 0 and no `max_missing_run`"
     advice = (
-        "Keep `max_missing` at 0 to rank only groups that have every value."
+        f"Keep {zero.replace(' 0', ' at 0')} to rank only groups that have every value."
         if means
-        else "To rank only groups that have every value, use `having=complete` with `max_missing` 0."
+        else f"To rank only groups that have every value, use `having=complete` with {zero}."
     )
+    limits = f"`max_missing` is {plan.max_missing}"
+    allowed = "no more than `max_missing` lack"
+    if run is not None:
+        limits += f" and `max_missing_run` {run}"
+        allowed += ", no more than `max_missing_run` in a row"
     return (
-        f"{head} and {'is' if one else 'are'} {verb} because `max_missing` is {plan.max_missing}: {leading}"
-        f"`complete` is true, which says no more than `max_missing` lack (`searched` and `expected` {says} say how "
+        f"{head} and {'is' if one else 'are'} {verb} because {limits}: {leading}"
+        f"`complete` is true, which says {allowed} (`searched` and `expected` {says} say how "
         f"many). {advice}"
     )
 
@@ -334,6 +348,8 @@ class StatisticsPlan:
     per: str = "station"
     year_start: int = 1
     max_missing: int = 0
+    #: the longest run of missing values a complete group may have; None: no limit of its own
+    max_missing_run: int | None = None
     max_rows: int | None = None
 
     @property
@@ -410,6 +426,7 @@ class StatisticsPlan:
             "first": self.first,
             "year_start": self.year_start,
             "max_missing": self.max_missing,
+            "max_missing_run": self.max_missing_run,
             "max_rows": self.max_rows,
         }
 
@@ -537,6 +554,7 @@ def parse_statistics(  # noqa: C901
     filter: str | None = None,  # noqa: A002
     year_start: int | str | None = None,
     max_missing: int | str | None = None,
+    max_missing_run: int | str | None = None,
     having: str | None = None,
     sort: str | None = None,
     first: int | str | None = None,
@@ -663,6 +681,17 @@ def parse_statistics(  # noqa: C901
             hint="add by=year",
         )
     missing = _read_whole("max_missing", max_missing, 0, MAX_MISSING, default=0)
+    run = (
+        _read_whole("max_missing_run", max_missing_run, 0, MAX_MISSING, default=0)
+        if max_missing_run not in (None, "")
+        else None
+    )
+    if run is not None and missing == 0:
+        raise _refusal(
+            "max_missing_run",
+            "`max_missing_run` limits the gaps that `max_missing` allows, and `max_missing` is 0",
+            hint="add max_missing=N, the most values a group may lack in all",
+        )
     return StatisticsPlan(
         aggregate=aggregates,
         by=columns,
@@ -673,6 +702,7 @@ def parse_statistics(  # noqa: C901
         per=per_name,
         year_start=start,
         max_missing=missing,
+        max_missing_run=run,
         max_rows=cap,
     )
 
@@ -1053,9 +1083,13 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
     stamp = pl.Datetime("us", "UTC")
     cells = pl.datetime_range(first_hour, last_hour, "1h", time_zone="UTC", eager=True)
     frame = pl.DataFrame({"timestamp": cells}).with_columns(pl.lit(full, pl.Int64).alias("_w"))
+    # `_from`: which step of its hour a cell begins with, which is the first but where the period begins inside an hour
+    from_first = low.minute // minutes
     if first_hour == last_hour:
         return frame.with_columns(
-            pl.lit(low, stamp).alias("timestamp"), pl.lit(1 + (last - low) // step, pl.Int64).alias("_w")
+            pl.lit(low, stamp).alias("timestamp"),
+            pl.lit(1 + (last - low) // step, pl.Int64).alias("_w"),
+            pl.lit(from_first, pl.Int64).alias("_from"),
         )
     # the steps of the first hour that begin at or after `low`, and those of the last that begin at or before `last`
     in_first = -((low - (first_hour + hour)) // step)
@@ -1069,7 +1103,63 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
         .otherwise(pl.col("timestamp"))
         .alias("timestamp"),
         pl.when(row == 0).then(in_first).when(row == end).then(in_last).otherwise(full).cast(pl.Int64).alias("_w"),
+        pl.when(row == 0).then(from_first).otherwise(0).cast(pl.Int64).alias("_from"),
     )
+
+
+def _longest_runs(cells: pl.DataFrame, looked: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+    """Give the longest run of missing values of each group, in the column `missing_run`.
+
+    A run is steps without a value that follow one another among the cells of the group, in the order of time: a step a
+    time condition leaves out neither counts nor ends it, but where a calendar month or more lies between two cells
+    (two Januaries of `by=month`, February and December of `month=12|1|2` of a calendar year) the run ends there. A run
+    never reaches into another group, so one that goes over the end of a month counts in each month by its own days.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    minutes = _STEP.get(resolution)
+    every = "1h" if minutes else _INTERVAL[resolution]
+    stamp = pl.col("timestamp")
+    month = stamp.dt.year().cast(pl.Int32) * 12 + stamp.dt.month()
+    # months between two neighbouring cells of a stretch: one, and twelve for the years of annual values
+    apart = 12 if resolution == "annual" else 1
+    starts = pl.any_horizontal([pl.col(k).ne_missing(pl.col(k).shift(1)) for k in keys]) | (month.diff() > apart)
+    cells = (
+        cells.sort([*keys, "timestamp"])
+        .with_columns(starts.fill_null(value=True).cum_sum().alias("_stretch"))
+        .with_columns((pl.col("_w").cum_sum().over("_stretch") - pl.col("_w")).alias("_at"))
+    )
+    # the steps that have a value, each by its place in its stretch: a cell of a step finer than an hour holds several
+    step = (stamp.dt.minute() // minutes).cast(pl.Int64) if minutes else pl.lit(0, pl.Int64)
+    first_step = pl.col("_from") if minutes else pl.lit(0, pl.Int64)
+    present = (
+        looked.select(stamp.dt.truncate(every).alias("_cell"), step.alias("_step"))
+        .unique()
+        .join(
+            cells.select(stamp.dt.truncate(every).alias("_cell"), "_stretch", "_at", "_w", first_step.alias("_first")),
+            on="_cell",
+        )
+        .with_columns((pl.col("_step") - pl.col("_first")).alias("_step"))
+        .filter(pl.col("_step").is_between(0, pl.col("_w") - 1))
+        .select("_stretch", (pl.col("_at") + pl.col("_step")).alias("_pos"))
+        .sort("_stretch", "_pos")
+    )
+    found = present.group_by("_stretch").agg(
+        pl.col("_pos").first().alias("_lead"),
+        pl.col("_pos").last().alias("_last"),
+        (pl.col("_pos").diff().max() - 1).alias("_inner"),
+    )
+    stretches = (
+        cells.group_by("_stretch")
+        .agg(*(pl.col(k).first() for k in keys), pl.col("_w").sum().alias("_length"))
+        .join(found, on="_stretch", how="left")
+    )
+    run = (
+        pl.when(pl.col("_lead").is_null())
+        .then(pl.col("_length"))
+        .otherwise(pl.max_horizontal("_lead", "_inner", pl.col("_length") - 1 - pl.col("_last")))
+    )
+    return stretches.group_by(keys).agg(run.max().cast(pl.Int64).alias("missing_run"))
 
 
 def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str]) -> pl.DataFrame:
@@ -1230,7 +1320,7 @@ def reduce_series(  # noqa: C901, PLR0915
 
     # ---- expected, per group: the steps of the resolution in the group's period -------------------------------------
     known = row["expected"] is not None
-    expected = None
+    expected = cells = None
     if known and (first_ts is not None or w0 is not None):
         period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)
         if period is not None:
@@ -1278,6 +1368,16 @@ def reduce_series(  # noqa: C901, PLR0915
         pl.when(pl.col("searched") > pl.col("expected")).then(None).otherwise(pl.col("expected")).alias("expected")
     )
 
+    # ---- the longest run of missing values, only where asked for --------------------------------------------------
+    limit = plan.max_missing_run
+    if limit is not None:
+        if expected is None or cells is None:
+            base = base.with_columns(pl.lit(None, pl.Int64).alias("missing_run"))
+        else:
+            base = base.join(_longest_runs(cells, looked, keys, series.resolution), on=keys, how="left")
+            known_run = pl.when(pl.col("expected").is_not_null()).then(pl.col("missing_run"))
+            base = base.with_columns(known_run.alias("missing_run"))
+
     # ---- the aggregates, of the values that count ------------------------------------------------------------------
     if matched.height:
         base = base.join(
@@ -1297,7 +1397,10 @@ def reduce_series(  # noqa: C901, PLR0915
     # at. Otherwise a group whose `expected` is null counts as complete; none of them has no value (a group of an
     # unknown `expected` is made of values), so the two rules do not meet
     no_value = pl.col("searched") == 0
-    incomplete = (no_value | ((pl.col("expected") - pl.col("searched")) > plan.max_missing)).fill_null(value=False)
+    too_many = (pl.col("expected") - pl.col("searched")) > plan.max_missing
+    if limit is not None:
+        too_many = too_many.fill_null(value=False) | (pl.col("missing_run") > limit)
+    incomplete = (no_value | too_many).fill_null(value=False)
     exprs = []
     for name in plan.aggregate:
         if name == "count":
@@ -1336,7 +1439,8 @@ def reduce_series(  # noqa: C901, PLR0915
             "mean": _number(usable.mean()),
         }
     base = base.drop("_matched", "_all", "_cmin", "_cmax", strict=False)
-    selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", "complete", "_incomplete"]
+    selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", *_run_columns(plan), "complete"]
+    selected.append("_incomplete")
     selected += _hidden_columns(plan)
     base = base.select(selected)
     largest_gap, gap_over_limit = _largest_gap(base)
@@ -1386,6 +1490,11 @@ def _largest_gap(base: pl.DataFrame) -> tuple[int | None, bool]:
 def _flags_of(aggregate: str) -> str:
     """Name the hidden column that holds the flags of the reading a `min` or a `max` is attained at."""
     return f"_{aggregate}_flags"
+
+
+def _run_columns(plan: StatisticsPlan) -> list[str]:
+    """Name the column of the longest run of missing values, which a group has only where a limit on it is asked."""
+    return [] if plan.max_missing_run is None else ["missing_run"]
 
 
 def _hidden_columns(plan: StatisticsPlan) -> list[str]:
@@ -1957,6 +2066,7 @@ class StatisticsResult:
             max(gaps) if gaps else None,
             over_limit=any(s.gap_over_limit for s in every),
             empty=sum(s.incomplete_empty for s in every),
+            run=plan.max_missing_run,
         )
         for s in every:
             name = s.name
@@ -2205,6 +2315,7 @@ def _group_fields(plan: StatisticsPlan) -> list[str]:
         *_aggregate_columns(plan),
         "searched",
         "expected",
+        *_run_columns(plan),
         "complete",
     ]
 
@@ -2217,7 +2328,7 @@ def _schema(plan: StatisticsPlan) -> dict[str, Any]:
     for name in _group_fields(plan):
         if name.endswith("_at"):
             schema[name] = pl.Datetime("us", "UTC")
-        elif name in ("rank", "count", "searched", "expected"):
+        elif name in ("rank", "count", "searched", "expected", "missing_run"):
             schema[name] = pl.Int64
         elif name == "complete":
             schema[name] = pl.Boolean

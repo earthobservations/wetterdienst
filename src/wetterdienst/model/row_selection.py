@@ -170,6 +170,8 @@ STEP_TWO_WORDS: Final = frozenset(
         "having",
         "per",
         "max_missing",
+        "max_missing_run",
+        "missing_run",
         "earliest",
         "latest",
         "complete",

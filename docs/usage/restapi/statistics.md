@@ -440,13 +440,13 @@ after the last value of a series is no row, but is counted (`groups_not_listed`)
 ## How complete a group is
 
 Every group says how many values it has (`searched`) and how many it should have (`expected`). A group that lacks more
-than `max_missing` values, or has none, is incomplete: it has no `mean` and no `sum`, and `complete` is false. A year is
+than `max_missing` values, or more than `max_missing_run` in a row, or has none, is incomplete: it has no `mean` and no `sum`, and `complete` is false. A year is
 taken whole, so the running year and a year that the window cuts are incomplete.
 
 <details>
-<summary>The twelve rules</summary>
+<summary>The thirteen rules</summary>
 
-The aggregates follow these twelve rules, each held by a test that works the case out by hand (`tests/model/test_group_statistics_rules.py`):
+The aggregates follow these thirteen rules, each held by a test that works the case out by hand (`tests/model/test_group_statistics_rules.py`):
 
 1. **Present and missing.** A value is present if it is not null in what `values` returns (after the plausibility checks
    and the conversion of units). A null the source wrote and a reading a check made null are missing, as is a step with
@@ -469,7 +469,8 @@ The aggregates follow these twelve rules, each held by a test that works the cas
    conditions). More values than cells (a source finer than its resolution) makes `expected` null for that group.
 5. **Incomplete.** A group with no present value (`searched` 0) is always incomplete, whatever `max_missing` is: nothing
    was looked at, so it is not "complete but for what `max_missing` allows". Any other group is incomplete if
-   `expected - searched` is more than `max_missing` (default 0). Where `expected` is null (a forecast, a resolution with
+   `expected - searched` is more than `max_missing` (default 0), or if the longest run of missing values is more than
+   `max_missing_run` (rule 13; no limit by default). Where `expected` is null (a forecast, a resolution with
    no fixed step, a series whose step is coarser than its resolution) completeness is not known: the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
    none.
@@ -506,8 +507,45 @@ The aggregates follow these twelve rules, each held by a test that works the cas
     the record or the window covers only in part is incomplete by rule 3.
 12. **Sub-daily data and forecasts.** The calendar parts are UTC, as in `filter` of `values`: 24 cells a day for hourly
     data, 144 for 10-minute data, and no daylight saving. A forecast has no `expected` (rule 5).
+13. **`max_missing_run`.** The longest run is the most cells without a present value that follow one another in the
+    group. It needs `max_missing` above 0 (with 0 a group may lack nothing) and is a second limit: a group over either
+    is incomplete. Each group then has `missing_run`, its longest run (null where `expected` is null).
+    - A run never reaches into another group: one from 29 January to 3 February counts 3 days in January and 3 in
+      February with `by=year,month`, and 6 with `by=year`.
+    - Cells before the first and after the last value that the group expects count: a window or a `year` that starts
+      before the record, and the days to come of a running period.
+    - A cell that a time condition of `filter` leaves out neither counts nor ends a run: with `filter=hour=12`, three
+      noons without a value are a run of 3. A value condition leaves nothing out: a value that does not match is
+      present.
+    - Where a calendar month or more lies between two cells of a group, the run ends: the Januaries of `by=month`, or
+      February and December of `filter=month=12|1|2` with a calendar `year`.
+    - Sub-daily runs are counted in steps of the data: 5 in a row of hourly values are 5 hours, of 10-minute values
+      50 minutes.
 
 </details>
+
+### The WMO's rule for a month
+
+A monthly mean or count is not valid if 11 or more days are missing, or 5 or more in a row: allow 10 in all and 4 in a
+row. The frost days of each month in Potsdam:
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_min_2m" \
+  -d "stations=03987" \
+  -d "timestamp=1991/2020" \
+  -d "filter=value<0" \
+  -d "aggregate=count" \
+  -d "by=year,month" \
+  -d "max_missing=10" \
+  -d "max_missing_run=4"
+```
+
+`count` is of the values there are, complete or not: read it where `complete` is true (or keep those groups with
+`having=complete`), and `missing_run` says why a month is not. The limits decide `complete`, and so whether a `mean` and
+a `sum` are given. A total of precipitation needs every day: leave both options out.
 
 ## Which aggregate for which parameter
 

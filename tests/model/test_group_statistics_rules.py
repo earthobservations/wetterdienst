@@ -1,6 +1,6 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""The twelve rules of the completeness of `statistics`, each against a case worked out by hand (GH-4412).
+"""The rules 1 to 12 of the completeness of `statistics`, each against a case worked out by hand (GH-4412).
 
 A station is served from memory with a few readings a person can add up, and the answer is held to the numbers of the
 hand: no oracle, no second implementation. The rules are those of `docs/usage/restapi/statistics.md`.

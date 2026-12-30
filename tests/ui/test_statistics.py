@@ -111,6 +111,10 @@ _REQUESTS = [
         {"aggregate": "sum,count", "by": "year", "filter": "month=12|1|2", "year_start": 12, "max_missing": 30},
         id="winters",
     ),
+    pytest.param(
+        {"aggregate": "count,mean", "by": "year,month", "filter": "value<0", "max_missing": 10, "max_missing_run": 4},
+        id="the rule for a month",
+    ),
     pytest.param({"aggregate": "earliest,latest", "by": "month", "having": "searched>0", "max_rows": 20}, id="capped"),
 ]
 
@@ -197,6 +201,7 @@ def test_the_block_says_what_was_calculated() -> None:
         "first": 2,
         "year_start": 1,
         "max_missing": 0,
+        "max_missing_run": None,
         "max_rows": None,
     }
     assert metadata["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
@@ -326,6 +331,7 @@ def test_a_sum_of_temperatures_is_in_degree_days() -> None:
         ("max_rows", "aggregate=count&max_rows=1&max_rows=2"),
         ("year_start", "aggregate=count&by=year&year_start=7&year_start=8"),
         ("max_missing", "aggregate=mean&max_missing=1&max_missing=2"),
+        ("max_missing_run", "aggregate=mean&max_missing=9&max_missing_run=1&max_missing_run=2"),
     ],
 )
 def test_an_option_given_twice_is_a_422(name: str, query: str) -> None:
