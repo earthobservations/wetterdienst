@@ -20,6 +20,8 @@ async function showTable(page: Page, baseURL: string, language = 'en') {
   await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(PATH)
+  // Show scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the result can be lost during the scroll (GH-5306)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: locale(language).common.fetch, exact: true }).click()
   await expect(page.getByRole('table').first()).toBeVisible()
 }
