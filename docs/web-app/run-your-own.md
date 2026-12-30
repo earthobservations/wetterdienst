@@ -8,11 +8,11 @@ of their own so that the app can reach the backend by its name.
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/run-your-own/result-narrow-light.webp" width="780" height="1408">
-<img src="/shots/run-your-own/result-wide-light.webp" alt="The API page of an instance, from its heading on how a request works" width="1100" height="720" loading="lazy" :zoom="false">
+<img src="/shots/run-your-own/result-wide-light.webp" alt="The top of the API page of an instance: its title and how a request works" width="1100" height="720" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
 <source media="(max-width: 640px)" srcset="/shots/run-your-own/result-narrow-dark.webp" width="780" height="1408">
-<img src="/shots/run-your-own/result-wide-dark.webp" alt="The API page of an instance, from its heading on how a request works" width="1100" height="720" loading="lazy" :zoom="false">
+<img src="/shots/run-your-own/result-wide-dark.webp" alt="The top of the API page of an instance: its title and how a request works" width="1100" height="720" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The API page, which every instance serves for itself.</figcaption>
 </figure>

@@ -211,7 +211,7 @@ To show it in Markdown (the README of a repository, a wiki) or in HTML:
 <details>
 <summary>
 
-### Parameters, freshness and failures of the stripes
+### Freshness and failures of the stripes
 
 </summary>
 

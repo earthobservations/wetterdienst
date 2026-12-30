@@ -1228,7 +1228,7 @@
     "networks": [
       {
         "network": "ghcn",
-        "total": 3,
+        "total": 14,
         "stations": [
           {
             "station_id": "GM000010147",
