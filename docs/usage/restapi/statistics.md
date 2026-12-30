@@ -288,13 +288,19 @@ long and the units are those of `values`.
   How many values a group may lack and still be `complete`, with a `mean` and a `sum`. Left out, none; a group with
   no value is never complete. Keep it 0 to rank. Example: `max_missing=40`
 
+- **`max_missing_run`** · whole number, 0 to 10000 · optional
+
+  The most values a group may lack in a row and still be `complete`. Needs `max_missing` above 0, the most in all; each
+  group then has `missing_run`. Left out, no limit of its own ([rule 13](#how-complete-a-group-is)). Example:
+  `max_missing=10&max_missing_run=4`
+
 <!-- /parameters -->
 
 The steps run in one order, and nothing is chained:
 
 1. `filter`: the time conditions, then the value conditions.
 2. The groups of `by` and their aggregates.
-3. Completeness (`max_missing`).
+3. Completeness (`max_missing`, `max_missing_run`).
 4. `having`, then `sort`, then `first` (in each series, or over the stations with `per=none`).
 5. `max_rows`.
 
@@ -339,7 +345,7 @@ One object per series (a station and a parameter) in `series`, and `metadata`:
 | --- | --- |
 | `series[]` | the station and parameter, its unit, and what was searched: `first_timestamp`, `last_timestamp`, `searched`, `expected`, `gaps` |
 | `series[].over_groups` | per aggregate, the number of groups and of complete ones with a value, and the `min`, `max` and `mean` over those |
-| `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`), `searched`, `expected`, `complete` |
+| `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`), `searched`, `expected`, `missing_run` (only with `max_missing_run`), `complete` |
 | `metadata` | [source, licence, your request, warnings](answers.md), and `search` with the options as read, the window and the totals |
 
 <details>
@@ -363,7 +369,7 @@ the normal period, equal to DWD's own `count_days_frost`.) The members of `serie
 [`metadata.search.series`](choose-the-rows.md#what-was-searched) of `values` has it (`first_timestamp`, `last_timestamp`, `searched`,
 `expected`, `gaps`), then the statistics over its groups, then its groups, which are in `series[].groups`: the `rank`
 (`per=none`), the columns of `by`, each aggregate (with `min_at`, `max_at`, `earliest_at`, `latest_at` for the four that
-have a date), `searched`, `expected` and `complete`; with `year_start` a group's `year` is the year its season ends in. A
+have a date), `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`; with `year_start` a group's `year` is the year its season ends in. A
 `sum` of temperatures says `degree_celsius_day` or `degree_celsius_hour` in the series' `units` and `°Cd` or `°Ch` in its
 `unit_symbols`, by aggregate. `metadata.search` has the options as read (with their
 defaults), the `window` and the `totals`: `stations_read`, `stations_with_values`, `series`, `searched`, `expected`,
@@ -376,7 +382,7 @@ defaults), the `window` and the `totals`: `stations_read`, `stations_with_values
 <summary>CSV, NDJSON and compact text</summary>
 
 `format=csv` is one row per group with the identity of its series in front (`station_id`, `resolution`, `dataset`,
-`parameter`, the `rank`, the columns of `by`, the aggregates and their dates, `searched`, `expected`, `complete`), and
+`parameter`, the `rank`, the columns of `by`, the aggregates and their dates, `searched`, `expected`, `missing_run` where asked, `complete`), and
 the block in the headers; `format=ndjson` is the block, a line for each group, and an `end` line with the counts, the
 warnings and the series without their groups. Both are one body and are not streamed. `format=compact` is
 [a text](../compact.md#statistics) with the header of `values`, the options as read (`search`) and the totals
@@ -392,9 +398,9 @@ tool answers it where a call gives no `format`.
 
 | Warning | Meaning |
 | --- | --- |
-| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"); a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
+| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"), and with `max_missing_run` it names no number but both limits; a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
 | `no-values-in-groups` | how many groups lie before the first or after the last value and are not listed |
-| `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` allows it, the most one lacks and what all lack; a group with no value at all is never one (it is incomplete, and `incomplete-groups` counts it); not told where there is none |
+| `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` (and `max_missing_run`, where given) allows it, the most one lacks and what all lack; a group with no value at all is never one (it is incomplete, and `incomplete-groups` counts it); not told where there is none |
 | `completeness-unknown` | for how many series how many values a group should have is not known |
 | `ties-not-shown` | how many more groups tie with the last one `first` shows |
 | `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
@@ -446,7 +452,8 @@ taken whole, so the running year and a year that the window cuts are incomplete.
 <details>
 <summary>The thirteen rules</summary>
 
-The aggregates follow these thirteen rules, each held by a test that works the case out by hand (`tests/model/test_group_statistics_rules.py`):
+The aggregates follow these thirteen rules, each held by a test that works the case out by hand (`tests/model/test_group_statistics_rules.py`, and
+`test_group_statistics_missing_run.py` for rule 13):
 
 1. **Present and missing.** A value is present if it is not null in what `values` returns (after the plausibility checks
    and the conversion of units). A null the source wrote and a reading a check made null are missing, as is a step with
@@ -544,7 +551,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 ```
 
 `count` is of the values there are, complete or not: read it where `complete` is true (or keep those groups with
-`having=complete`), and `missing_run` says why a month is not. The limits decide `complete`, and so whether a `mean` and
+`having=complete`); `searched`, `expected` and `missing_run` say why a month is not. The limits decide `complete`, and so whether a `mean` and
 a `sum` are given. A total of precipitation needs every day: leave both options out.
 
 ## Which aggregate for which parameter

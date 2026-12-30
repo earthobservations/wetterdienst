@@ -10,13 +10,16 @@ the warnings and the refusals say.
 from __future__ import annotations
 
 import datetime as dt
+import inspect
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from tests.model.statistics_stub import DAILY, at, serve_custom
 from wetterdienst.model import group_statistics
+from wetterdienst.model.result import ValuesResult
 from wetterdienst.model.row_selection import RowSelectionError
+from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
@@ -240,3 +243,34 @@ def test_a_limit_that_cannot_be_read_or_has_no_effect_is_refused(options: dict[s
 def test_a_limit_left_empty_is_none_given() -> None:
     """As an empty query parameter is."""
     assert group_statistics.parse_statistics("count", max_missing_run="").max_missing_run is None
+
+
+@pytest.mark.parametrize(
+    "window", [(None, None), (at(2020, 1, 1) + dt.timedelta(minutes=1), at(2020, 1, 1) + dt.timedelta(minutes=9))]
+)
+def test_a_period_without_a_step_of_the_clock_has_no_run(
+    window: tuple[dt.datetime | None, dt.datetime | None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A single value at 00:05 of 10-minute data: nothing is expected, so there is no run to count."""
+    result = _stats(
+        monkeypatch,
+        [at(2020, 1, 1) + dt.timedelta(minutes=5)],
+        parameter=_10_MINUTES,
+        window=window,
+        max_missing=5,
+        max_missing_run=2,
+    )
+    (row,) = _rows(result)
+    assert (row["searched"], row["expected"], row["missing_run"], row["complete"]) == (1, None, None, True)
+
+
+def test_the_statistics_of_a_result_takes_the_limit_as_that_of_the_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`values().all().statistics()` is the same function, with the same options and the same answer."""
+    assert (
+        inspect.signature(ValuesResult.statistics).parameters
+        == inspect.signature(TimeseriesValues.statistics).parameters
+    )
+    read = _stats(monkeypatch, _spring_with_a_hole(), by="month", max_missing=10, max_missing_run=2)
+    request = DwdObservationRequest(parameters=[DAILY]).all()
+    held = request.values().all().statistics("count", by="month", max_missing=10, max_missing_run=2)
+    assert _rows(held) == _rows(read)

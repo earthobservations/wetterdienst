@@ -224,7 +224,8 @@ def incomplete_groups_message(
     if others and not all_empty:
         listed = others[0] if len(others) == 1 else ", ".join(others[:-1]) + " and " + others[-1]
         parts.append(f"{owner} {listed} {'is' if len(others) == 1 else 'are'} of the values there are")
-    parts += ["`complete` is false", f"`searched` and `expected` {beside} say how many"]
+    counts = "`searched` and `expected`" if run is None else "`searched`, `expected` and `missing_run`"
+    parts += ["`complete` is false", f"{counts} {beside} say how many"]
     tail = ", ".join(parts[:-1]) + ", and " + parts[-1]
     if empty and not all_empty:
         tail += "; a group with no value has none of the aggregates asked for, whatever `max_missing` is"
@@ -1077,7 +1078,7 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
     first_hour = low.replace(minute=0, second=0, microsecond=0)
     last_hour = last.replace(minute=0, second=0, microsecond=0)
     if high < low:
-        return pl.DataFrame(schema={"timestamp": pl.Datetime("us", "UTC"), "_w": pl.Int64})
+        return pl.DataFrame(schema={"timestamp": pl.Datetime("us", "UTC"), "_w": pl.Int64, "_from": pl.Int64})
     _refuse_wide_window("hourly", (last_hour - first_hour) / hour + 1)
     full = 60 // minutes
     stamp = pl.Datetime("us", "UTC")
