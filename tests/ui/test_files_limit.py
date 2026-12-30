@@ -16,6 +16,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from wetterdienst.api import Wetterdienst
+from wetterdienst.provider.chmi.observation import ChmiObservationRequest
+from wetterdienst.provider.chmi.observation.api import ChmiObservationValues
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
 from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.ui.limits import _days_that_fit
@@ -186,3 +188,23 @@ COUNTED = json.loads((Path(__file__).parents[2] / "app" / "tests" / "fixtures" /
 def test_the_app_counts_the_files_as_the_server_does(case: dict, monkeypatch: pytest.MonkeyPatch) -> None:
     """The app sizes its own date ranges by these counts, so they are the server's for stations of any records."""
     assert _count(case, monkeypatch) == case["files"]
+
+
+@pytest.mark.parametrize(
+    ("parameters", "files"),
+    [
+        # the gust's speed is read with its direction
+        ([("data", "wind_direction_gust_max")], 2),
+        ([("data", "wind_gust_max"), ("data", "wind_direction_gust_max")], 2),
+    ],
+)
+def test_chmi_counts_the_gust_speed_read_with_its_daily_direction(
+    parameters: list[tuple[str, str]], files: int
+) -> None:
+    """A daily gust direction is read with the speed's file, which is counted once."""
+    request = ChmiObservationRequest(parameters=[("daily", *parameter) for parameter in parameters])
+    values = ChmiObservationValues.__new__(ChmiObservationValues)
+    values._sr = SimpleNamespace(request=request)  # noqa: SLF001  # ty: ignore[invalid-assignment]
+    dataset = request.parameters[0].dataset
+
+    assert values._files_of("0-20000-0-11518", dataset, list(dataset.parameters), None, None) == files  # noqa: SLF001

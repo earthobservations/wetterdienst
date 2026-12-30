@@ -388,7 +388,11 @@ class ChmiObservationValues(TimeseriesValues):
         config = _RESOLUTION_CONFIG[dataset.resolution.value]
         elements = [parameter for parameter, _ in self._elements_read(dataset, list(dataset.parameters), config)]
         if config["layout"] != "subdaily":
-            return len(elements)
+            names = {parameter.name_original for parameter in elements}
+            # a daily gust direction is read with the gust's speed (`_files_ahead`)
+            if config["layout"] == "daily":
+                names |= {speed for name in names if (speed := _SPEED_OF_DAILY_DIRECTION.get(name))}
+            return len(names)
         if start is None or end is None:
             return 0
         start = max(start, _SUBDAILY_START.replace(tzinfo=dt.UTC))
