@@ -111,6 +111,22 @@ with `--rank` or `--distance`. Choose the time with
 
   At most this many groups in the whole answer (up to 10000), after `--first`.
 
+- **`--plausibility`** · one of `hard`, `soft` · optional
+
+  The mode of all checks. An option for a single check takes precedence.
+
+- **`--plausibility-range`**, **`--plausibility-elevation`**, **`--plausibility-consistency`**, **`--plausibility-floor`**, **`--plausibility-limits`** · one of `hard`, `soft` · default `hard`
+
+  The mode of one check.
+
+- **`--plausibility-stuck`**, **`--plausibility-step`**, **`--plausibility-source`**, **`--plausibility-relations`** · one of `hard`, `soft` · default `soft`
+
+  The mode of one check.
+
+- **`--value-limits`** · text · optional
+
+  Your own bounds, judged by the check `limits`, as `name=low:high`. Repeat the option for more parameters.
+
 <!-- /parameters -->
 <!-- /options -->
 

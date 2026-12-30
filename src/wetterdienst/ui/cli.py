@@ -4134,6 +4134,8 @@ def kostra(
     type=click.IntRange(min=1),
     help="Return at most this many groups of the whole answer, the first of its order, after --first",
 )
+@plausibility_opts
+@value_limits_opt
 @click.option(
     "--format",
     "fmt",
@@ -4173,6 +4175,17 @@ def statistics(
     first: int | None,
     per: str,
     max_rows: int | None,
+    plausibility: Mode | None,
+    plausibility_range: Mode,
+    plausibility_elevation: Mode,
+    plausibility_stuck: Mode,
+    plausibility_consistency: Mode,
+    plausibility_floor: Mode,
+    plausibility_limits: Mode,
+    plausibility_source: Mode,
+    plausibility_step: Mode,
+    plausibility_relations: Mode,
+    value_limits: dict[str, Any] | None,
     fmt: str,
     pretty: bool,
     debug: bool,
@@ -4185,7 +4198,7 @@ def statistics(
     among the groups, and over_groups has the minimum, maximum and mean over a series' complete groups.
     """
     from wetterdienst import Settings
-    from wetterdienst.ui.core import StatisticsRequest, get_statistics
+    from wetterdienst.ui.core import PLAUSIBILITY_OPTIONS, StatisticsRequest, get_statistics
     from wetterdienst.ui.render import render_statistics
 
     request = _validate_request(
@@ -4215,6 +4228,17 @@ def statistics(
             "first": first,
             "per": per,
             "max_rows": max_rows,
+            "plausibility": plausibility,
+            "plausibility_range": plausibility_range,
+            "plausibility_elevation": plausibility_elevation,
+            "plausibility_stuck": plausibility_stuck,
+            "plausibility_consistency": plausibility_consistency,
+            "plausibility_floor": plausibility_floor,
+            "plausibility_limits": plausibility_limits,
+            "plausibility_source": plausibility_source,
+            "plausibility_step": plausibility_step,
+            "plausibility_relations": plausibility_relations,
+            "value_limits": value_limits,
             "format": fmt.lower(),
             "pretty": pretty,
         },
@@ -4227,7 +4251,14 @@ def statistics(
     # built first: a malformed host setting is not the command line's to fix, whatever the options say
     settings = Settings()
     # the shape is always long
-    options = _build_options({"shape": ("shape", "long")})
+    options = _build_options(
+        {
+            "shape": ("shape", "long"),
+            "plausibility": ("plausibility", request.plausibility),
+            **{name: (name, getattr(request, name)) for name in PLAUSIBILITY_OPTIONS},
+            "value_limits": ("value_limits", request.value_limits or {}),
+        }
+    )
 
     result = _collect_or_exit(
         get_statistics, api=api, request=request, settings=settings, options=options, what="statistics"

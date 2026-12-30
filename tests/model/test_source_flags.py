@@ -436,7 +436,7 @@ _LISTING_FILES: dict[str, int | None] = {
     "src/wetterdienst/model/plausibility.py": 1,
     "src/wetterdienst/model/plausibility_modes.py": 1,
     "src/wetterdienst/model/quality_legend.py": 1,
-    "tests/ui/cli/help.snapshot.txt": 1,
+    "tests/ui/cli/help.snapshot.txt": 2,
     "tests/ui/openapi.snapshot.json": None,
 }
 #: the files a list of them is looked for in: not the changelog, which tells a release as it

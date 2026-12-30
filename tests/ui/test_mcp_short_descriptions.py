@@ -55,8 +55,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: more, GH-4622; 26,220 once the `format` of the 14 tools that answer compact text stopped repeating "Default of this
 #: tool: compact; pass json only when the JSON is needed", which the server's instructions say once: 821 fewer,
 #: GH-4622; 25,385 once the `timestamp` of five tools said in 206 characters what took 373: 835 fewer, GH-4318).
+#: 25,736 with `plausibility` and `plausibility_range` of `statistics`, the texts of `values`, GH-5379.
 #: Raise it only for a text a model needs
-CEILING = 25_385
+CEILING = 25_736
 
 
 def _rest_description(tool: str, option: str) -> str:

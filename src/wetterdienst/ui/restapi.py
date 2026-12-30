@@ -1815,6 +1815,12 @@ def _openapi() -> dict[str, Any]:
         for endpoint, taking, applied in _ENDPOINT_SETTINGS
     }
     defaults[f"{API_PREFIX}/values"]["drop_nulls"] = server.drop_nulls
+    # `statistics` takes the modes of the checks as `values` does, which `/api/settings` reports under `values`
+    defaults[f"{API_PREFIX}/statistics"] = {
+        field: value
+        for field, value in defaults[f"{API_PREFIX}/values"].items()
+        if field in StatisticsRequest.model_fields and field.startswith("plausibility_")
+    }
     # a parameter several endpoints take sets one setting, which each reports alike
     defaults[f"{API_PREFIX}/settings"] = {
         field: value
@@ -3263,7 +3269,9 @@ def statistics(
     # outside the handlers: nothing of the caller's reaches the server's settings
     settings = Settings()
     # the shape is always long, whatever the server's default says
-    options = overlay_options(Options(), {"shape": "long"})
+    # the fields of the plausibility checks are those of `values`, so they are laid over the server's as there
+    options = _request_options(request, http_request.query_params.keys(), ValuesSettings)
+    options = overlay_options(options, {"shape": "long"})
     limits = limits_of(settings)
 
     result = _statistics(api, request, settings, options, limits)

@@ -1842,6 +1842,29 @@ class StatisticsRequest(_RefusesRenamedParameters):
     per: _PerField = "station"
     max_rows: _StatisticsMaxRowsField = None
 
+    # the plausibility checks, as `values` takes them: what a `hard` check withholds is missing in a group
+    plausibility: _PlausibilityField = None
+    plausibility_range: _PlausibilityRangeField = "hard"
+    plausibility_elevation: _PlausibilityElevationField = "hard"
+    plausibility_stuck: _PlausibilityStuckField = "soft"
+    plausibility_consistency: _PlausibilityConsistencyField = "hard"
+    plausibility_floor: _PlausibilityFloorField = "hard"
+    plausibility_limits: _PlausibilityLimitsField = "hard"
+    plausibility_source: _PlausibilitySourceField = "soft"
+    plausibility_step: _PlausibilityStepField = "soft"
+    plausibility_relations: _PlausibilityRelationsField = "soft"
+    value_limits: _ValueLimitsField = None
+
+    @field_validator("value_limits", mode="before")
+    @classmethod
+    def validate_value_limits(cls, v: str | dict | None) -> dict | None:
+        """Validate the value limits: a mapping, or the JSON text of one."""
+        if not v:
+            return None
+        if isinstance(v, dict):
+            return v
+        return _load_json(v)
+
     format: _StatisticsFormatField = "json"
     pretty: _PrettyField = False
 

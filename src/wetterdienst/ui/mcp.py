@@ -678,7 +678,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "plausibility",
-        "values",
+        "statistics values",
         "935fff2b6a89",
         "One mode for every plausibility check: `soft` keeps implausible values and flags them (`suspect:<check>` in "
         "`quality_flags`), `hard` nulls them (`floor`: sets them to 0.0) and keeps the number "
@@ -686,7 +686,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "whatever its mode. A `plausibility_range` beside it wins for that check.",
     ),
     *(
-        _short(f"plausibility_{check}", "values", of, _plausibility_description(check))
+        _short(f"plausibility_{check}", "statistics values", of, _plausibility_description(check))
         for check, (of, _) in _PLAUSIBILITY_CHECKS.items()
     ),
     # `filter` of `values` keeps its REST text: its "No arithmetic: a difference of two parameters can't be filtered"
