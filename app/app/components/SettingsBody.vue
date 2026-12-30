@@ -50,8 +50,7 @@ const themeOptions = computed(() => [
 
 // The unit choices this page offers and stores are the ones the requests of the Explorer send (GH-3878), from the
 // one list of `UNIT_TARGET_TYPES`, which also says which types and units are left out.
-const weatherUnitGroups = UNIT_TARGET_TYPES.filter(unitType => unitType.group === 'weather')
-const otherUnitGroups = UNIT_TARGET_TYPES.filter(unitType => unitType.group === 'other')
+const unitGroups = UNIT_TARGET_TYPES
 
 function unitItems(units: readonly string[]) {
   return units.map(u => ({ value: u, label: t(`units.${u}`) }))
@@ -178,45 +177,20 @@ function unitItems(units: readonly string[]) {
           <USwitch id="settings-convert-units" v-model="settings.convertUnits" />
         </div>
 
-        <div v-if="settings.convertUnits" class="space-y-5">
-          <div class="space-y-3">
-            <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              {{ t('settings.unitsWeather') }}
-            </div>
-            <div
-              v-for="group in weatherUnitGroups"
-              :key="group.type"
-              class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-            >
-              <label :for="`settings-unit-${group.type}`" class="text-sm">{{ t(group.label) }}</label>
-              <USelect
-                :id="`settings-unit-${group.type}`"
-                v-model="settings.units[group.type as keyof UnitSettings]"
-                :items="unitItems(group.units)"
-                :ui="unitSelectUi"
-                class="w-full sm:w-56"
-              />
-            </div>
-          </div>
-
-          <div class="space-y-3">
-            <div class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              {{ t('settings.unitsOther') }}
-            </div>
-            <div
-              v-for="group in otherUnitGroups"
-              :key="group.type"
-              class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-            >
-              <label :for="`settings-unit-${group.type}`" class="text-sm">{{ t(group.label) }}</label>
-              <USelect
-                :id="`settings-unit-${group.type}`"
-                v-model="settings.units[group.type as keyof UnitSettings]"
-                :items="unitItems(group.units)"
-                :ui="unitSelectUi"
-                class="w-full sm:w-56"
-              />
-            </div>
+        <div v-if="settings.convertUnits" class="space-y-3">
+          <div
+            v-for="group in unitGroups"
+            :key="group.type"
+            class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          >
+            <label :for="`settings-unit-${group.type}`" class="text-sm">{{ t(group.label) }}</label>
+            <USelect
+              :id="`settings-unit-${group.type}`"
+              v-model="settings.units[group.type as keyof UnitSettings]"
+              :items="unitItems(group.units)"
+              :ui="unitSelectUi"
+              class="w-full sm:w-56"
+            />
           </div>
         </div>
       </div>

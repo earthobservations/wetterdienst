@@ -2044,17 +2044,22 @@ html[data-dialog-viewport] .app-vv-dialog {
   }
 }
 
-/* The two sides of the comparison (GH-4826): the colours of A and B in the charts, the legends, the table's heads and the headings of the sides, one pair
-   everywhere. Marks of 3:1 or more on the paper (1.4.11): blue 3.7:1 and orange 3.2:1 on white, 4.1:1 and 7.5:1 on the dark paper. Colour is never the only
-   cue: A is a solid line with round marks or a solid bar, B a dashed line with square marks or a hatched bar (`CompareKey.vue`, `CompareMonthChart.vue`). */
+/* The sides of the comparison (GH-4826, GH-4871): the colours of A to D in the charts, the legends, the table's heads and the headings of the sides, one set
+   everywhere. Marks of 3:1 or more on the paper (1.4.11). On white: blue 3.7:1, orange 3.2:1, green 5.5:1, pink 4.6:1; the four are apart for the common
+   colour blindnesses (all pairs, CVD ΔE at least 8). Colour is never the only cue: each side has its own dashes and mark (`compare-marks.ts`), and two sides
+   drawn as bars are solid and hatched. */
 :root,
 .light {
   --compare-a: #3b82f6;
   --compare-b: #d97706;
+  --compare-c: #047857;
+  --compare-d: #db2777;
 }
 .dark {
   --compare-a: #3b82f6;
   --compare-b: #f59e0b;
+  --compare-c: #10b981;
+  --compare-d: #db2777;
 }
 
 /* the parameters of an endpoint (`docs/usage/restapi/*.md`, GH-5030): a list without bullets, each entry under a hairline with its

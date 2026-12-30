@@ -36,7 +36,7 @@ export const TOOLS: Section[] = [
 ]
 
 /**
- * The comparison of two stations or places (GH-4826): a page of its own, found in the search and reached from the Explorer, the map and the stripes. It is no tool of
+ * The comparison of stations or places (GH-4826): a page of its own, found in the search and reached from the Explorer, the map and the stripes. It is no tool of
  * the header's row or the phone's tab bar, so it is not in `TOOLS` (a tool takes a place there, and the header and the bar are full); `sectionOf` knows it, so its page has its header.
  */
 export const COMPARE: Section = { key: 'compare', to: '/compare', group: 'tools', label: 'compare.navLabel', description: 'compare.subtitle', icon: 'i-ph-scales-fill', tile: 'wind' }

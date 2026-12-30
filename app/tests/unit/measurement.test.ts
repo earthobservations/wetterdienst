@@ -67,7 +67,6 @@ describe('the anchors', () => {
       'road-stations',
       'from-measurement-to-value',
       'normals',
-      'water-level',
       'time',
       'observation-forecast-derived',
       'data-quality',
@@ -90,7 +89,6 @@ describe('the anchors', () => {
     expect(isTopic('road-stations')).toBe(true)
     expect(isTopic('from-measurement-to-value')).toBe(true)
     expect(isTopic('radar')).toBe(true)
-    expect(isTopic('water-level')).toBe(true)
     expect(isTopic('data-quality')).toBe(true)
     expect(isTopic('hydrology')).toBe(false)
     expect(isTopic(undefined)).toBe(false)
@@ -103,7 +101,6 @@ describe('the anchors', () => {
     expect(topicLabelKey('observation-forecast-derived')).toBe('measurement.topics.observationForecastDerived')
     expect(topicLabelKey('from-measurement-to-value')).toBe('measurement.topics.fromMeasurementToValue')
     expect(topicLabelKey('road-stations')).toBe('measurement.topics.roadStations')
-    expect(topicLabelKey('water-level')).toBe('measurement.topics.waterLevel')
     expect(topicLabelKey('data-quality')).toBe('measurement.topics.dataQuality')
     for (const locale of Object.keys(catalogs)) {
       for (const topic of TOPICS)
@@ -182,15 +179,6 @@ describe('the glossary parameters of an entry', () => {
     ['road_surface_condition', 'road-stations'],
     ['water_film_thickness', 'road-stations'],
     ['temperature_surface', 'road-stations'],
-    ['stage', 'water-level'],
-    ['stage_max', 'water-level'],
-    ['stage_mean', 'water-level'],
-    ['stage_min', 'water-level'],
-    ['discharge', 'water-level'],
-    ['discharge_max', 'water-level'],
-    ['discharge_mean', 'water-level'],
-    ['discharge_min', 'water-level'],
-    ['groundwater_level', 'water-level'],
     ['snow_depth', 'snow'],
     ['snow_depth_new', 'snow'],
     ['snow_cover', 'snow'],
@@ -205,17 +193,11 @@ describe('the glossary parameters of an entry', () => {
   })
 
   it.each([
-    // the water: the entry on water level and discharge explains the level, the discharge and the groundwater level, and not
-    // the temperature of the water, the speed or the direction of the current (WSV), the height of the gauge of GHCN-Daily
-    // (NOAA's difference between the height of the river and of the gauge, which is no gauge zero), the clearance height under
-    // a bridge or the content of a reservoir
+    // the temperature of the water and the height of the river gauge of GHCN-Daily (NOAA's difference between the height of
+    // the river and of the gauge, which is no gauge zero) are explained by no entry
     'temperature_water',
     'temperature_water_mean',
-    'flow_speed',
-    'flow_direction',
     'distance_river_gauge_height',
-    'clearance_height',
-    'volume_reservoir',
     // what the entries do not explain
     'precipitation_form',
     'precipitation_type_flags',
@@ -248,8 +230,7 @@ describe('the glossary parameters of an entry', () => {
   })
 
   it('take every rule at least one parameter of the glossary, and name them in the words the page shows', () => {
-    // the entry on water level goes with the app's part of GH-5282: its rule takes nothing of the glossary any more
-    for (const rule of TOPIC_RULES.filter(rule => rule.topic !== 'water-level')) {
+    for (const rule of TOPIC_RULES) {
       const taken = PARAMETERS.filter(name => topicOfParameter(name) === rule.topic)
       expect(taken.length, `the rule for ${rule.topic} takes nothing`).toBeGreaterThan(0)
       expect(rule.shown.length, rule.topic).toBeGreaterThan(0)
@@ -280,7 +261,7 @@ describe('the glossary parameters of an entry', () => {
   it('leave most of the glossary to entries that follow, but a family that has one is not left out', () => {
     // a parameter of a quantity the first phase explains has its entry: counting these is how a family that a new
     // parameter name starts is noticed (the pattern would not take it), here for the names that exist
-    const families = /^(?:temperature_(?:air|soil|dew_point|wet)|pressure_(?:air|vapor)|humidity_|vapor_pressure|wind_(?:speed|gust|direction|force)|precipitation_(?:amount|intensity)|radiation_|sunshine_duration|visibility|evapo|soil_moisture|soil_state|weather|cloud_(?:cover|height|type)|snow_depth|water_equivalent_snow_depth|road_surface_condition$|water_film|temperature_surface$|stage|discharge|groundwater_level)/
+    const families = /^(?:temperature_(?:air|soil|dew_point|wet)|pressure_(?:air|vapor)|humidity_|vapor_pressure|wind_(?:speed|gust|direction|force)|precipitation_(?:amount|intensity)|radiation_|sunshine_duration|visibility|evapo|soil_moisture|soil_state|weather|cloud_(?:cover|height|type)|snow_depth|water_equivalent_snow_depth|road_surface_condition$|water_film|temperature_surface$)/
     expect(PARAMETERS.filter(name => families.test(name) && topicOfParameter(name) === undefined)).toEqual([])
   })
 
@@ -296,7 +277,6 @@ describe('the glossary parameters of an entry', () => {
     expect(parameterPatterns('present-weather')).toEqual(['weather', 'weather_*', 'soil_state_index'])
     expect(parameterPatterns('clouds')).toEqual(['cloud_cover_*', 'cloud_height_*', 'cloud_type_*'])
     expect(parameterPatterns('road-stations')).toEqual(['road_surface_condition', 'water_film_thickness', 'temperature_surface'])
-    expect(parameterPatterns('water-level')).toEqual(['stage_*', 'discharge_*', 'groundwater_level'])
     // the entries on the kinds of station and on how a value is formed explain no parameter: a mean, a maximum or a
     // minimum is in the name of the parameter of every quantity, and the entry of that quantity says what it is
     expect(parameterPatterns('automatic-stations')).toEqual([])
@@ -326,7 +306,7 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
   })
 
   it('has the four parts the issue asks for in every entry that is a measurement', () => {
-    for (const topic of ['temperature', 'pressure', 'humidity', 'wind', 'precipitation', 'radiation', 'sunshine', 'visibility', 'evaporation', 'soil-moisture', 'present-weather', 'clouds', 'snow', 'automatic-stations', 'radar', 'urban-stations', 'road-stations', 'from-measurement-to-value', 'water-level'] as const)
+    for (const topic of ['temperature', 'pressure', 'humidity', 'wind', 'precipitation', 'radiation', 'sunshine', 'visibility', 'evaporation', 'soil-moisture', 'present-weather', 'clouds', 'snow', 'automatic-stations', 'radar', 'urban-stations', 'road-stations', 'from-measurement-to-value'] as const)
       expect(texts[topic].parts, topic).toHaveLength(4)
   })
 
@@ -335,7 +315,7 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
       expect(entry.sources.length, topic).toBeGreaterThan(0)
       for (const source of entry.sources) {
         // another site's page over https, or a page of this project's documentation, which the app serves (GH-3419)
-        expect(source.href, topic).toMatch(/^(?:https:\/\/[a-z0-9.-]+\/|\/docs\/[a-z0-9_/-]+(?:#[a-z0-9-]+)?$)/)
+        expect(source.href, topic).toMatch(/^(?:https:\/\/[a-z0-9.-]+\/|\/docs\/[a-z0-9_/-]+$)/)
         expect(source.plain.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
         expect(source.citation.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
       }
@@ -347,7 +327,7 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
     const own = Object.values(texts).flatMap(entry => entry.sources).filter(source => source.href.startsWith('/'))
     expect(own.length).toBeGreaterThan(0)
     for (const { href } of own) {
-      const page = href.replace(/^\/docs\//, '').replace(/#.*$/, '')
+      const page = href.replace(/^\/docs\//, '')
       expect(existsSync(join(docs, `${page}.md`)) || existsSync(join(docs, page, 'index.md')), href).toBe(true)
     }
     expect(JSON.stringify(texts)).not.toContain('readthedocs')
@@ -395,13 +375,6 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
     // radar III-7, and the data quality III-1 (sections 1.4.2 and 1.5) beside the pages of the library
     expect(texts.radar.sources[0]!.citation).toContain('Volume III (Observing systems), Chapter 7 (Radar measurements)')
     expect(texts['data-quality'].sources.map(source => source.citation).join(' ')).toContain('Volume III (Observing systems), Chapter 1 (Measurements at automatic weather stations), sections 1.4.2 and 1.5')
-    // water level and discharge rest on the Guide to Hydrological Practices (WMO-No. 168, Volume I, 2008 edition updated in 2025), not on WMO-No. 8
-    const hydrology = texts['water-level'].sources[0]!.citation
-    expect(hydrology).toContain('WMO-No. 168')
-    expect(hydrology).toContain('2008 edition, updated in 2025')
-    expect(hydrology).toContain('Chapter 5 (Surface water quantity and sediment measurement)')
-    expect(hydrology).toContain('Chapter 9 (Data processing and quality control), sections 9.6.2.1 to 9.6.2.4')
-    expect(hydrology).not.toContain('WMO-No. 8')
     expect(texts.normals.sources[0]!.citation).toContain('WMO-No. 1203')
     expect(texts['observation-forecast-derived'].sources.map(source => source.citation).join(' ')).toContain('Volume V')
     expect(texts.temperature.sources.map(source => source.citation).join(' ')).toContain('WMO (2023)')
@@ -551,16 +524,11 @@ describe('what the texts say about which provider has which parameter', () => {
     expect(JSON.stringify(en.radar.sources)).toContain('English page still gave the range of the precipitation scan as 150 km')
   })
 
-  it('names the pages of the services and of DWD that the entries on radar and on water level rest on', () => {
+  it('names the pages of the services and of DWD that the entries on radar rest on', () => {
     expect(JSON.stringify(en.radar.sources)).toContain('radar_products/radar_products.html')
     expect(JSON.stringify(de.radar.sources)).toContain('radarprodukte/radarprodukte.html')
     expect(JSON.stringify(en.radar.sources)).toContain('radvor/radvor.html')
     expect(JSON.stringify(en.radar.sources)).toContain('radolan/radolan.html')
-    for (const texts of [en, de]) {
-      const hydrology = JSON.stringify(texts['water-level'].sources)
-      for (const page of ['pegelonline.wsv.de/gast/hilfe', 'environment.data.gov.uk/hydrology/doc/reference', 'hubeau.eaufrance.fr/page/api-hydrometrie', 'danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/dane_hydrologiczne/'])
-        expect(hydrology, page).toContain(page)
-    }
   })
 
   describe('the quality of the data', () => {
@@ -580,7 +548,6 @@ describe('what the texts say about which provider has which parameter', () => {
         expect(JSON.stringify(en['data-quality'].parts), check).toContain(check)
     })
 
-    // the entry still says ten, which counts two river services: the app's part of GH-5282 rewrites it
     it('has the check `source` at eight providers', () => {
       const coverage = judging.slice(judging.indexOf('<!-- coverage:start -->'), judging.indexOf('<!-- coverage:end -->'))
       const providers = new Set([...coverage.matchAll(/^\| `source` \| `([a-z]+)\//gm)].map(match => match[1]))

@@ -61,10 +61,9 @@ describe('the answer', () => {
   it('has an incomplete group as a gap, which takes the year out of the roll-up of that measure for both sides', () => {
     const records = recordsOfAnswer(answer, ['03379', '01975'])
     expect(records.months.get('03379')!.precipitation!.get(monthKey(1999, 7))).toBeNull()
-    const rollup = rollUp(COMPARE_MEASURES[3]!, records.months.get('03379')!.precipitation!, records.months.get('01975')!.precipitation!, { from: 1991, to: 2020 })
+    const rollup = rollUp(COMPARE_MEASURES[3]!, [records.months.get('03379')!.precipitation!, records.months.get('01975')!.precipitation!], { from: 1991, to: 2020 })
     expect(rollup.sharedYears).toHaveLength(29)
-    expect(rollup.a.lackedYears).toEqual([1999])
-    expect(rollup.b.lackedYears).toEqual([])
+    expect(rollup.sides.map(side => side.lackedYears)).toEqual([[1999], []])
   })
 
   it('leaves out a series of a parameter the page did not ask for', () => {
@@ -132,5 +131,33 @@ describe('an answer that ran out of time', () => {
     const merged = mergeRecords(first, later)
     expect(merged.months.size).toBe(2)
     expect(merged.notRead).toEqual([])
+  })
+})
+
+describe('an answer of four stations that reads one more each time (GH-4871)', () => {
+  const ids = ['03379', '01975', '00433', '05792']
+
+  it('asks again for the ones not read while each asking reads another', async () => {
+    const asked: string[] = []
+    const records = await fetchCompareRecords((async (_url: string, options?: { query?: Record<string, string> }) => {
+      const stations = options!.query!.stations!.split(',')
+      asked.push(options!.query!.stations!)
+      const answer = statisticsAnswer(stations, { timestamp: '1991/2020', unread: stations.slice(1) })
+      return answer
+    }) as CompareFetch, ids, { from: 1991, to: 2020 })
+    expect(asked).toEqual(['03379,01975,00433,05792', '01975,00433,05792', '00433,05792', '05792'])
+    expect(records.notRead).toEqual([])
+    expect([...records.months.keys()].sort()).toEqual([...ids].sort())
+  })
+
+  it('stops where an asking reads nothing more', async () => {
+    let calls = 0
+    // the first asking reads one station, the second none
+    const records = await fetchCompareRecords((async (_url: string, options?: { query?: Record<string, string> }) => {
+      const stations = options!.query!.stations!.split(',')
+      return statisticsAnswer(stations, { timestamp: '1991/2020', unread: ++calls === 1 ? stations.slice(1) : stations })
+    }) as CompareFetch, ids, { from: 1991, to: 2020 })
+    expect(calls).toBe(2)
+    expect(records.notRead).toEqual(ids.slice(1))
   })
 })
