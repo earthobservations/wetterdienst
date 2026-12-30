@@ -215,6 +215,7 @@ def test_the_options_are_read_as_written_in_any_case_and_order() -> None:
         "first": 3,
         "year_start": 12,
         "max_missing": 2,
+        "max_missing_run": None,
         "max_rows": 9,
     }
 
