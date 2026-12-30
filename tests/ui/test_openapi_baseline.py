@@ -1335,3 +1335,281 @@ def test_a_field_titled_like_a_component_is_not_taken_for_it(rest: dict[str, Any
         documents.append(document)
 
     assert breaking_changes(*documents) == []
+
+
+def _both(before: dict[str, Any], after: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Put a schema of its own into the answer and the request body, before and after, and give the findings of each."""
+    answers, asked = _map_change(before, after)
+    return sorted(f.removeprefix(_ANSWER) for f in answers), sorted(f.removeprefix(_ASKED) for f in asked)
+
+
+_NUMBERS = {"type": "object", "additionalProperties": {"type": "number"}}
+_FLAGGED = {**_NUMBERS, "patternProperties": {"_flags$": {"type": "string"}}}
+_OPEN = {"type": "object"}
+_OPEN_FLAGGED = {**_OPEN, "patternProperties": {"_flags$": {"type": "string"}}}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "answers", "asked"),
+    [
+        pytest.param(
+            _FLAGGED,
+            _NUMBERS,
+            ["{_flags$}: type changed from string to number"],
+            ["{_flags$}: type changed from string to number"],
+            id="dropped-for-the-values-of-the-map",
+        ),
+        pytest.param(
+            _NUMBERS,
+            _FLAGGED,
+            ["{_flags$}: type changed from number to string"],
+            ["{_flags$}: type changed from number to string"],
+            id="added-over-the-values-of-the-map",
+        ),
+        pytest.param(
+            _FLAGGED,
+            {**_NUMBERS, "patternProperties": {"_flags$": {"type": "integer"}}},
+            ["{_flags$}: type changed from string to integer"],
+            ["{_flags$}: type changed from string to integer"],
+            id="changed",
+        ),
+        pytest.param(_OPEN_FLAGGED, _OPEN, ["{_flags$}: is no longer typed"], [], id="dropped-for-nothing"),
+        pytest.param(_OPEN, _OPEN_FLAGGED, [], [" keys: now has the pattern _flags$"], id="added-over-nothing"),
+        pytest.param(
+            _OPEN,
+            {**_OPEN, "patternProperties": {"_flags$": {"type": "string", "enum": ["a"]}}},
+            [],
+            [" keys: now has the pattern _flags$", '{_flags$}: now takes only the enum members "a"'],
+            id="added-over-nothing-with-an-enum",
+        ),
+        pytest.param(
+            _OPEN_FLAGGED,
+            {**_OPEN, "additionalProperties": False},
+            ["{_flags$}: is no longer given"],
+            [": is no longer an object of any key", "{_flags$}: is no longer taken"],
+            id="closed",
+        ),
+    ],
+)
+def test_a_change_of_the_values_of_a_pattern_of_keys(
+    before: dict[str, Any], after: dict[str, Any], answers: list[str], asked: list[str]
+) -> None:
+    """What stands under the keys of a pattern is compared, or what stands for them where the pattern is gone."""
+    assert _both(before, after) == (answers, asked)
+
+
+def _keyed(names: dict[str, Any] | None) -> dict[str, Any]:
+    return _NUMBERS if names is None else {**_NUMBERS, "propertyNames": names}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "answers", "asked"),
+    [
+        pytest.param(
+            {"enum": ["a", "b"], "type": "string"},
+            {"enum": ["a"], "type": "string"},
+            [],
+            [' keys: enum members "b" were removed'],
+            id="fewer-keys",
+        ),
+        pytest.param({"enum": ["a"], "type": "string"}, {"enum": ["a", "b"], "type": "string"}, [], [], id="more-keys"),
+        pytest.param(
+            None, {"enum": ["a"], "type": "string"}, [], [' keys: now takes only the enum members "a"'], id="restricted"
+        ),
+        pytest.param(
+            {"enum": ["a"], "type": "string"},
+            None,
+            [' keys: the enum members "a" became a free string'],
+            [],
+            id="freed",
+        ),
+        pytest.param(
+            None, {"type": "string", "pattern": "^a"}, [], [" keys: now has the pattern ^a"], id="names-patterned"
+        ),
+    ],
+)
+def test_a_change_of_what_a_key_may_be(
+    before: dict[str, Any] | None, after: dict[str, Any] | None, answers: list[str], asked: list[str]
+) -> None:
+    """A map that takes fewer keys breaks a request, and one that gives any key now breaks an answer."""
+    assert _both(_keyed(before), _keyed(after)) == (answers, asked)
+
+
+def _tuple_of(*types: str, **rest: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"type": "array", "prefixItems": [{"type": type_} for type_ in types], **rest}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "answers", "asked"),
+    [
+        pytest.param(
+            _tuple_of("number", "number"),
+            _tuple_of("number", "string"),
+            ["[1]: type changed from number to string"],
+            ["[1]: type changed from number to string"],
+            id="changed",
+        ),
+        pytest.param(
+            _tuple_of("number", "number", maxItems=2),
+            _tuple_of("number", maxItems=1),
+            ["[1]: is no longer given"],
+            [": maxItems became 1 (was 2)", "[1]: is no longer taken"],
+            id="shorter",
+        ),
+        pytest.param(
+            _tuple_of("number"), _tuple_of("number", "string"), [], [], id="longer-where-anything-could-follow"
+        ),
+        pytest.param(_tuple_of("string"), {"type": "array"}, ["[0]: is no longer typed"], [], id="untyped"),
+        pytest.param({"type": "array"}, _tuple_of("string"), [], [], id="typed"),
+        pytest.param(
+            _tuple_of("string", "string"),
+            {"type": "array", "items": {"type": "string"}},
+            [],
+            [],
+            id="a-list-of-the-same",
+        ),
+        pytest.param(
+            {"type": "array", "items": {"type": "string"}},
+            _tuple_of("string", "number"),
+            ["[1]: type changed from string to number"],
+            ["[1]: type changed from string to number"],
+            id="a-list-that-is-a-tuple",
+        ),
+    ],
+)
+def test_a_change_of_a_position_of_a_tuple(
+    before: dict[str, Any], after: dict[str, Any], answers: list[str], asked: list[str]
+) -> None:
+    """Each position is compared, with `items` where one side has no schema of its own for it."""
+    assert _both(before, after) == (answers, asked)
+
+
+_TREE = "#/components/schemas/Tree"
+_ONE_MEMBER = {"type": "object", "properties": {"unit": {"type": "string"}}}
+
+
+@pytest.mark.parametrize(
+    ("untyped", "tree"),
+    [
+        pytest.param(_OPEN, {"type": "object", "patternProperties": {"^x": {"$ref": _TREE}}}, id="pattern"),
+        pytest.param({"type": "array"}, {"type": "array", "prefixItems": [{"$ref": _TREE}]}, id="position"),
+    ],
+)
+def test_an_untyped_place_that_gains_a_schema_that_holds_itself_ends(
+    untyped: dict[str, Any], tree: dict[str, Any]
+) -> None:
+    """A schema that holds itself is compared once where the old document typed nothing."""
+    before, after = _document(), _document()
+    after["components"]["schemas"]["Tree"] = tree
+    before["components"]["schemas"]["Filter"]["properties"]["tree"] = untyped
+    after["components"]["schemas"]["Filter"]["properties"]["tree"] = {"$ref": _TREE}
+
+    # the comparison ends; a map of the pattern takes fewer keys than the object did, which is all there is to say
+    assert all("keys: now has the pattern ^x" in finding for finding in breaking_changes(before, after))
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "answers", "asked"),
+    [
+        pytest.param({**_NUMBERS, "propertyNames": True}, _NUMBERS, [], [], id="keys-true"),
+        pytest.param(
+            _NUMBERS,
+            {**_NUMBERS, "propertyNames": False},
+            [" keys: is no longer given"],
+            [" keys: is no longer taken"],
+            id="keys-false",
+        ),
+        pytest.param(
+            {**_OPEN, "additionalProperties": True, "propertyNames": {"enum": ["a"]}},
+            {**_OPEN, "properties": {"a": {}}, "additionalProperties": False},
+            [],
+            [": is no longer an object of any key"],
+            id="keys-to-fixed-members",
+        ),
+        pytest.param(
+            {**_OPEN, "properties": {"a": {"type": "number"}}, "additionalProperties": False},
+            {
+                **_OPEN,
+                "properties": {"a": {"type": "number"}},
+                "additionalProperties": {"type": "number"},
+                "propertyNames": {"enum": ["a", "b"]},
+            },
+            [],
+            [],
+            id="closed-opened-to-some-keys",
+        ),
+        pytest.param(
+            {"type": "array", "items": {"type": "number"}, "maxItems": 2},
+            {**_tuple_of("number", "number", "string"), "maxItems": 3},
+            [],
+            [],
+            id="a-position-that-was-not-there",
+        ),
+        pytest.param(
+            _tuple_of("number"),
+            _tuple_of("number", items=False),
+            ["[1]: is no longer given"],
+            ["[1]: is no longer taken"],
+            id="nothing-may-follow",
+        ),
+        pytest.param(
+            {"type": "object", "patternProperties": {"^a": {"type": "number"}}},
+            _ONE_MEMBER,
+            ["{^a}: is no longer given"],
+            ["{^a}: is no longer taken"],
+            id="pattern-map-to-fixed-members",
+        ),
+    ],
+)
+def test_the_corners_of_the_keywords(
+    before: dict[str, Any], after: dict[str, Any], answers: list[str], asked: list[str]
+) -> None:
+    """Boolean schemas, objects closed to their members and positions beyond the end of a list."""
+    assert _both(before, after) == (answers, asked)
+
+
+def _of_pattern(pattern: str, type_: str = "number") -> dict[str, Any]:
+    """Give a map of constrained keys as pydantic writes it: `patternProperties` alone."""
+    return {"type": "object", "patternProperties": {pattern: {"type": type_}}}
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "answers", "asked"),
+    [
+        pytest.param(_NUMBERS, _of_pattern("^a"), [], [" keys: now has the pattern ^a"], id="keys-held-to-a-pattern"),
+        pytest.param(
+            {"type": "object", "additionalProperties": True},
+            _of_pattern("^a"),
+            [],
+            [" keys: now has the pattern ^a"],
+            id="any-value-held-to-a-pattern",
+        ),
+        pytest.param(
+            _of_pattern("^a"),
+            _of_pattern("^b"),
+            ["{^a}: is no longer typed"],
+            [" keys: pattern changed from ^a to ^b"],
+            id="another-pattern",
+        ),
+        pytest.param(_of_pattern("^a"), _NUMBERS, [], [], id="keys-freed"),
+        pytest.param(
+            _NUMBERS,
+            _of_pattern("^a", "string"),
+            ["{^a}: type changed from number to string"],
+            [" keys: now has the pattern ^a", "{^a}: type changed from number to string"],
+            id="another-value-under-the-pattern",
+        ),
+        pytest.param(
+            {**_NUMBERS, "propertyNames": {"type": "integer", "enum": [1, 2]}},
+            _NUMBERS,
+            [" keys: the enum members 1, 2 became a free integer"],
+            [],
+            id="integer-keys-freed",
+        ),
+    ],
+)
+def test_a_change_of_the_pattern_or_type_of_keys(
+    before: dict[str, Any], after: dict[str, Any], answers: list[str], asked: list[str]
+) -> None:
+    """A map of constrained keys takes no other key, and integer keys are not compared as strings."""
+    assert _both(before, after) == (answers, asked)
