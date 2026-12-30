@@ -180,14 +180,18 @@ def test_a_sun_file_without_true_solar_time_is_flagged_nowhere() -> None:
     assert df.get_column("woz").to_list() == [False]
 
 
-def test_the_quality_level_has_no_column_of_mez_stamps() -> None:
-    """Only the parameters are stamps of their own."""
+def test_only_the_parameters_the_file_has_get_flags_of_their_stamps() -> None:
+    """The quality level gets none, and no more does a parameter of the dataset that the file is without."""
     file = ProductFile(
         url="",
-        content=BytesIO(b"STATIONS_ID;MESS_DATUM;QN_9;TT_TU;RF_TU;eor\n1;1970010100;3;1.0;80.0;eor\n"),
+        content=BytesIO(b"STATIONS_ID;MESS_DATUM;QN_9;TT_TU;eor\n1;1970010100;3;1.0;eor\n"),
         status=200,
     )
     df = parse_climate_observations_data(
         files=[file], dataset=Metadata.hourly.temperature_air, period=Period.HISTORICAL
     ).collect()
-    assert [column for column in df.columns if column.startswith("mez_md__")] == ["mez_md__tt_tu", "mez_md__rf_tu"]
+    assert [column for column in df.columns if column.startswith(("mez_", "local_mean_time"))] == [
+        "mez_md__tt_tu",
+        "mez_batch__tt_tu",
+        "local_mean_time__tt_tu",
+    ]

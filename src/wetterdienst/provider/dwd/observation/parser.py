@@ -625,7 +625,8 @@ def _parse_climate_observations_data(
 def _scan_product_file(file: File, cut: WindowCut | None) -> pl.LazyFrame | None:
     """Give the rows of a product file as text, with its column names lowercased, None where there are none to read.
 
-    A file that was not downloaded has none, and one that cannot be parsed is noted and logged.
+    A file that was not downloaded has none, and one whose scan polars refuses at once is noted and logged. Rows
+    that `cut` says are outside what is asked for are left out.
     """
     if isinstance(file.content, Exception):
         return None
