@@ -38,7 +38,7 @@ def breaker(monkeypatch: pytest.MonkeyPatch) -> Generator[HostBreaker]:
 
 
 @contextmanager
-def _server() -> Generator[tuple[str, list[str], threading.Event]]:
+def _server() -> Generator[tuple[str, list[str], threading.Event]]:  # noqa: C901
     """Serve by the path: `/silent...` sends nothing, `/slow...` answers late, `/stall...` stops in the body.
 
     Gives the base URL, the paths asked and the event that lets the silent ones answer.
@@ -52,6 +52,16 @@ def _server() -> Generator[tuple[str, list[str], threading.Event]]:
         def do_GET(self) -> None:
             """Answer as the path says."""
             asked.append(self.path)
+            if self.path.startswith("/reset"):
+                # close without a word, every time
+                self.close_connection = True
+                return
+            if self.path.startswith("/moved"):
+                self.send_response(302)
+                self.send_header("Location", "/silent/target")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if self.path.startswith("/drop") and self.path not in dropped:
                 # close without a word, once
                 dropped.add(self.path)
@@ -277,6 +287,61 @@ def test_one_request_tries_a_silent_host_after_the_pause(
         with pytest.raises(DownloadError, match="did not answer"):
             _get(f"{base}/e", tmp_path).raise_if_exception()
         assert asked.count("/silent/c") == 1
+
+
+def _clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Give the breaker a clock that moves a little at each look, and further as the test says."""
+    now = [1000.0]
+
+    def tick() -> float:
+        now[0] += 0.001
+        return now[0]
+
+    monkeypatch.setattr(HostBreaker, "_now", staticmethod(tick))
+    return now
+
+
+def test_one_slow_file_does_not_keep_a_host_shut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Asked as the try again and again, it pauses the host once and no more."""
+    now = _clock(monkeypatch)
+    with _server() as (base, _, _):
+        _get(f"{base}/silent/b", tmp_path, attempts=1)
+        _get(f"{base}/silent/slow", tmp_path, attempts=1)
+        now[0] += host_breaker_module.PAUSE_SECONDS
+        # differs from the one noted: the host is paused again
+        _get(f"{base}/silent/slow", tmp_path, attempts=1)
+        with pytest.raises(DownloadError, match="did not answer a moment ago"):
+            _get(f"{base}/c", tmp_path).raise_if_exception()
+        now[0] += host_breaker_module.PAUSE_SECONDS
+        _get(f"{base}/silent/slow", tmp_path, attempts=1)
+
+        assert _get(f"{base}/c", tmp_path).status == 200
+
+
+def test_a_connection_that_is_dropped_is_no_silence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """It says nothing, and a try that ends so leaves the next to try."""
+    now = _clock(monkeypatch)
+    with _server() as (base, _, _):
+        _get(f"{base}/silent/a", tmp_path, attempts=1)
+        _get(f"{base}/reset/b", tmp_path, attempts=1)
+        assert _get(f"{base}/c", tmp_path).status == 200
+
+        _get(f"{base}/silent/a", tmp_path, attempts=1)
+        _get(f"{base}/silent/b", tmp_path, attempts=1)
+        now[0] += host_breaker_module.PAUSE_SECONDS
+        _get(f"{base}/reset/x", tmp_path, attempts=1)
+
+        assert _get(f"{base}/d", tmp_path).status == 200
+
+
+def test_a_redirect_is_an_answer(tmp_path: Path) -> None:
+    """The address it leads to is asked after it, so its silence is the first one."""
+    with _server() as (base, asked, _):
+        _get(f"{base}/silent/a", tmp_path, attempts=1)
+        _get(f"{base}/moved", tmp_path, attempts=1)
+
+        assert _get(f"{base}/c", tmp_path).status == 200
+        assert "/silent/target" in asked
 
 
 def test_the_library_asks_every_time(tmp_path: Path) -> None:

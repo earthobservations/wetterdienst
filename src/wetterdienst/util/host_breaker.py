@@ -17,11 +17,13 @@ opens it, and one that is refused does only where its retry came a second or mor
 
 A host that takes the connection and never answers is told apart from one slow file: it is open once no response header
 came within the whole client timeout (`SILENT_SECONDS` at the least) for two different URLs of it, and no answer of
-any status came from it while either was waited for, nor between them. A response header and every piece of a body are
+any status came from it while either was waited for, nor between them. The second wait must begin within
+`_FORGET_SECONDS` of the end of the first. A response header and every piece of a body are
 an answer, so a host that is sending a file is not shut, and a body that stops half way is no silence: an answer clears
 what was noted. So one address asked again never opens it, and a host that answers anything else in the meantime
 never does. After the pause one request is let through, and the others fail at once until it is answered or given up:
-a connection made says nothing about such a host, so it is not waited for.
+a connection made says nothing about such a host, so it is not waited for. A try that gets no answer pauses the host
+again, unless it asked the address that was noted last: that one may just be slow, so it takes another one again.
 
 Off unless the server turns it on (`enable`, the lifespan of `ui.restapi`, which serves MCP too): the library and the
 command line ask every time, as their caller decides when to ask again. The state is that of the process.
@@ -176,9 +178,13 @@ class HostBreaker:
                 return
             now = self._now()
             if tried:
-                silence.open_until = now + PAUSE_SECONDS
+                # the address that was tried last may just be slow: only another one says it is the host still
+                same = silence.url == hash(url)
+                silence.url, silence.failed_at = hash(url), now
+                silence.open_until = 0.0 if same else now + PAUSE_SECONDS
             elif now >= silence.open_until:
-                if silence.url is None or now - silence.failed_at > _FORGET_SECONDS:
+                # one that is open, or being tried, is not forgotten by a late failure
+                if silence.url is None or (not silence.open_until and began - silence.failed_at > _FORGET_SECONDS):
                     silence.url, silence.failed_at, silence.open_until = hash(url), now, 0.0
                 elif silence.url == hash(url):
                     silence.failed_at = now
