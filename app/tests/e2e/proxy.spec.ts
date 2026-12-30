@@ -67,18 +67,21 @@ test.describe('API proxy', () => {
   })
 
   test('forwards repeated query parameters', async ({ request }) => {
-    const query = 'provider=dwd&network=observation&parameters=daily/kl&stations=00011&stations=00003'
+    // `coverage` reads a list given repeated, and answers it from wetterdienst's own metadata: no request to DWD, which the station list this asked
+    // for is, and which could take longer than the test has (GH-5306)
+    const query = 'provider=dwd&network=observation&resolutions=daily&resolutions=hourly'
 
-    const viaProxy = await request.get(`/api/stations?${query}`, { timeout: REQUEST_TIMEOUT })
+    const viaProxy = await request.get(`/api/coverage?${query}`, { timeout: REQUEST_TIMEOUT })
     // Assert success rather than branching on it: if the backend fails, both sides fail the same
     // way and a `viaProxy.ok()` guard would let the test pass while comparing nothing.
     expect(viaProxy.ok()).toBeTruthy()
 
-    const direct = await request.get(`${BACKEND_URL}/api/stations?${query}`, { timeout: REQUEST_TIMEOUT })
+    const direct = await request.get(`${BACKEND_URL}/api/coverage?${query}`, { timeout: REQUEST_TIMEOUT })
     expect(direct.ok()).toBeTruthy()
 
-    // A dropped repeat would silently return one station instead of two, so compare the payloads
+    // A dropped repeat would silently answer one resolution instead of two, so compare the payloads
     // rather than just the status.
+    expect(Object.keys((await viaProxy.json()).resolutions).sort()).toEqual(['daily', 'hourly'])
     expect(withoutRetrievalTime(await viaProxy.text())).toBe(withoutRetrievalTime(await direct.text()))
   })
 

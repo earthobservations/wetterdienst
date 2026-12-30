@@ -149,7 +149,7 @@ def _count(case: dict, monkeypatch: pytest.MonkeyPatch) -> int:
     """Count the files of a case as `check_files` does, over a station list of its records."""
     # keys that two providers ask for before they list their stations: nothing is sent anywhere
     monkeypatch.setenv("WD_AUTH__AEMET", "stub")
-    monkeypatch.setenv("WD_AUTH__METOFFICE", "stub")
+    monkeypatch.setenv("WD_AUTH__CEDA", "user:password")
     request_class = Wetterdienst.resolve(case["provider"], case["network"])
     resolution = request_class.metadata[case["resolution"]]
     dataset = resolution[case["dataset"]] if "dataset" in case else resolution[0]

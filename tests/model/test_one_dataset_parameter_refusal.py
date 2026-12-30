@@ -141,7 +141,7 @@ NO_BASE_HINT = [
     ("geosphere", "observation", "monthly/data/wind_gust_max"),
     ("geosphere", "observation", "monthly/data/wind_direction"),
     ("knmi", "observation", "monthly/data/precipitation_sum"),
-    ("smhi", "observation", "hourly/data/wind_direction_gust_max"),
+    ("smhi", "observation", "daily/data/wind_direction_gust_max"),
     ("smhi", "observation", "monthly/data/temperature_dew_point_mean_2m"),
     ("chmi", "observation", "hourly/data/temperature_air_2m"),
     ("metno", "frost", "10_minutes/data/wind_speed"),
@@ -481,9 +481,9 @@ def test_the_form_and_the_parameters_are_told_after_the_parse_error_of_a_resolut
 
 def test_the_parameters_of_a_resolution_written_alone_are_listed_by_the_first_of_a_request() -> None:
     """Several of them say the form each, and list the parameters once."""
-    text = _refusal("smhi", "observation", ["daily/", "daily:", "hourly/"])
+    text = _refusal("smhi", "observation", ["daily/", "daily:", "monthly/"])
     assert text.count("Write 'daily/data/<name>'.") == 2
-    assert text.count("Write 'hourly/data/<name>'.") == 1
+    assert text.count("Write 'monthly/data/<name>'.") == 1
     assert text.count("Available parameters") == 1
     assert text.count("could not be parsed") == 3
 

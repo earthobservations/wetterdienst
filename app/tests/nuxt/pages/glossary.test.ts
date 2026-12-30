@@ -31,8 +31,8 @@ registerEndpoint('/api/glossary', () => hangs ? new Promise(() => {}) : glossary
 // The page no longer awaits `/api/glossary` in setup -- awaiting suspended the whole route and
 // made its own loading state unreachable -- so mountSuspended() returns while the request is still
 // out. Every assertion here is about what the answer renders, so wait for it.
-async function mountGlossary() {
-  const wrapper = await mountSuspended(GlossaryPage)
+async function mountGlossary(route?: string) {
+  const wrapper = await mountSuspended(GlossaryPage, route ? { route } : {})
   await vi.waitFor(() => expect((wrapper.vm as any).pending).toBe(false), { timeout: 5000 })
   return wrapper
 }
@@ -220,5 +220,55 @@ describe('glossary Page', () => {
     expect(labels).toContain('Energy per area')
     expect(labels).not.toContain('energy per area')
     expect(labels).toContain('Temperature')
+  })
+})
+
+describe('glossary Page, the networks of a parameter (GH-4875)', () => {
+  const buttons = (wrapper: Awaited<ReturnType<typeof mountGlossary>>) => wrapper.findAll('[data-testid="glossary-networks-toggle"]')
+
+  it('keeps the opened parameter in the address, one at a time', async () => {
+    clearNuxtData()
+    served = entries
+    const wrapper = await mountGlossary('/glossary?q=s')
+    onTestFinished(() => wrapper.unmount())
+    const replace = vi.spyOn(useRouter(), 'replace')
+    onTestFinished(() => replace.mockRestore())
+    await buttons(wrapper)[0]!.trigger('click')
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith({ query: { q: 's', parameter: 'temperature_air_mean_2m' }, hash: '' }))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="glossary-networks"]')).toHaveLength(1), { timeout: 5000 })
+    await buttons(wrapper)[0]!.trigger('click')
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith({ query: { q: 's', parameter: undefined }, hash: '' }))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="glossary-networks"]')).toHaveLength(0), { timeout: 5000 })
+  })
+
+  it('opens the parameter the address names', async () => {
+    clearNuxtData()
+    served = entries
+    const wrapper = await mountGlossary('/glossary?parameter=temperature_air_mean_2m')
+    onTestFinished(() => wrapper.unmount())
+    expect(wrapper.find('[data-testid="glossary-networks-toggle"][aria-expanded="true"]').text()).toContain('2')
+    expect(wrapper.findAll('[data-testid="glossary-networks"]')).toHaveLength(1)
+  })
+})
+
+describe('glossary Page, search and descriptions (GH-4875)', () => {
+  const entry = (name: string, description = '') => ({ name, unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description })
+  const names = (wrapper: Awaited<ReturnType<typeof mountGlossary>>) => wrapper.findAll('[tabindex="-1"]').map(found => found.attributes('id'))
+
+  it('puts the parameter searched for by its whole name first, and writes a name in backticks as code', async () => {
+    clearNuxtData()
+    served = [entry('temperature_air_mean_2m_last_24h'), entry('temperature_air_mean_2m', 'Unlike `temperature_air_mean`, at 2 m.')]
+    onTestFinished(() => clearNuxtData())
+    const wrapper = await mountGlossary()
+    onTestFinished(() => wrapper.unmount())
+    ;(wrapper.vm as any).search = 'temperature_air_mean_2m'
+    await vi.waitFor(() => expect(names(wrapper)).toEqual(['temperature_air_mean_2m', 'temperature_air_mean_2m_last_24h']))
+    expect(wrapper.find('#temperature_air_mean_2m code').text()).toBe('temperature_air_mean')
+    expect(wrapper.text()).not.toContain('`')
+    // the name written otherwise than as it is: with spaces, and the label in other letters
+    for (const term of ['Temperature air mean 2m', 'MEAN AIR TEMPERATURE (2 M)']) {
+      ;(wrapper.vm as any).search = term
+      await vi.waitFor(() => expect(names(wrapper)[0]).toBe('temperature_air_mean_2m'))
+    }
   })
 })

@@ -200,10 +200,11 @@ def test_a_source_without_a_validto_and_series_without_one_read_as_open(monkeypa
 
 
 def test_no_series_is_asked_for_a_list_without_sources(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test that an empty list of sources is answered as it was, without the 30 s request for the series."""
+    """Test that an empty list of sources is raised (GH-5313), without the 30 s request for the series."""
     upstream = Upstream(monkeypatch, sources={"data": []})
 
-    assert _request()._all().collect().is_empty()  # noqa: SLF001
+    with pytest.raises(DownloadError, match="no source"):
+        _request()._all()  # noqa: SLF001
     assert upstream.urls(is_series_listing) == []
 
 

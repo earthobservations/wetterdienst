@@ -221,7 +221,7 @@ it reserves what it reads before it downloads anything.
 | `dwd/phenology` | 300,000 where the `historical` file is read |
 | `dwd/swsmos` | 240,000 |
 | `dwd/derived` | 9,000 (hourly) or 4,000 (daily) a year of record, at most 45 years, 2 with `periods=recent` |
-| `smhi/observation` hourly, daily | 0.3 + 0.3 a parameter (a wind direction is two) for each reading of the record, at most 60 years |
+| `smhi/observation` 15 minutes, hourly, daily | 0.3 + 0.3 a parameter (a wind direction is two, a 12 hour extreme 1/12; extremes alone scale the first 0.3 down too) for each reading of the record, at most 60 years (15 minutes: 32) |
 | `chmi/observation` daily | 0.7 a day of record for each parameter, at most 100 years |
 | `meteofrance/observation` | 400,000 (hourly, 6 minutes); 300,000 (daily, a window from before last year); 100,000 (monthly) |
 | `meteofrance/synop` | 500,000 (a window reaching 2025 or later), else 250,000 |

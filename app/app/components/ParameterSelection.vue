@@ -305,6 +305,30 @@ const paramItems = computed(() => params.value.map(p => ({
   description: parameterDescriptions.value[p] ?? '',
 })))
 
+// The parameters a link asked for that wait for the reader to choose the dataset
+const wanted = ref<string[]>([])
+function datasetsWith(names: readonly string[]): string[] {
+  if (!providerNetworkCoverage.value || !resolution.value)
+    return []
+  const entries = providerNetworkCoverage.value[resolution.value as Resolution]?.datasets ?? {}
+  return datasets.value.filter((name) => {
+    const has = new Set(entries[name]?.parameters.map((p: CoverageParameter) => p.name))
+    return names.every(parameter => has.has(parameter))
+  })
+}
+const datasetHint = computed<string>(() => {
+  if (dataset.value || !wanted.value.length)
+    return ''
+  const holders = datasetsWith(wanted.value)
+  if (holders.length < 2)
+    return ''
+  const parameter = wanted.value.map(parameterLabel).join(', ')
+  // a plant's phase is in dozens of datasets: the first few are named, the rest counted
+  if (holders.length <= 4)
+    return t('parameterSelection.datasetsWith', { parameter, datasets: holders.map(datasetLabel).join(', ') })
+  return t('parameterSelection.datasetsWithMore', { parameter, datasets: holders.slice(0, 3).map(datasetLabel).join(', '), count: holders.length - 3 })
+})
+
 // Initialize from query params and validate step by step
 // What the parent handed over when initialization first ran: a retry of a failed request restores from it, not from
 // what the parent holds by then
@@ -382,11 +406,22 @@ async function initializeFromProps(resume = false) {
     return
   }
 
-  // Step 4: Validate dataset
-  if (initial.dataset && datasets.value.includes(initial.dataset)) {
-    dataset.value = initial.dataset
+  // Step 4: Validate dataset. A link may name parameters and no dataset (the glossary's, GH-4875): the one dataset of the
+  // resolution that has them all is taken. Where several have them, the reader chooses, and the parameters wait for the choice
+  let datasetAsked = initial.dataset
+  if (!datasetAsked && initial.parameters?.length) {
+    const holders = datasetsWith(initial.parameters)
+    if (holders.length === 1)
+      datasetAsked = holders[0]
+    else
+      wanted.value = initial.parameters
+  }
+  if (datasetAsked && datasets.value.includes(datasetAsked)) {
+    dataset.value = datasetAsked
   }
   else {
+    // the resets of the choices above run first, while they are still this restore's
+    await nextTick()
     isInitializing.value = false
     emitInitial()
     return
@@ -445,6 +480,7 @@ watch(provider, () => {
   if (isInitializing.value)
     return
   restoreAfterRetry = false
+  wanted.value = []
   network.value = undefined
   resolution.value = undefined
   dataset.value = undefined
@@ -455,6 +491,7 @@ watch(network, () => {
   if (isInitializing.value)
     return
   restoreAfterRetry = false
+  wanted.value = []
   resolution.value = undefined
   dataset.value = undefined
   parameters.value = []
@@ -467,6 +504,7 @@ watch(network, () => {
 watch(resolution, () => {
   if (isInitializing.value)
     return
+  wanted.value = []
   dataset.value = undefined
   parameters.value = []
 })
@@ -475,7 +513,11 @@ watch(dataset, async () => {
   if (isInitializing.value)
     return
   await nextTick()
-  parameters.value = [...params.value]
+  // a link's parameters, whichever run carries them (`longRunOnly`), and only the first time a dataset has them
+  const asked = wanted.value.filter(p => parametersCarriedBy(undefined).includes(p))
+  if (asked.length)
+    wanted.value = []
+  parameters.value = asked.length ? asked : [...params.value]
 })
 
 // Another run carries other parameters: the ones it does not carry leave the selection, and a
@@ -563,6 +605,15 @@ const activeField = computed<'provider' | 'network' | 'resolution' | 'dataset' |
   return null
 })
 
+// Whether DWD DMO's long run alone carries what is selected: a link's parameter of that run is shown with it, not dropped by the short one
+function longRunOnly(): boolean {
+  const entries = providerNetworkCoverage.value?.[resolution.value as Resolution]?.datasets[dataset.value ?? '']?.parameters ?? []
+  return parameters.value.length > 0 && parameters.value.every((name) => {
+    const carriers = entries.find((p: CoverageParameter) => p.name === name)?.lead_times
+    return !!carriers && !carriers.includes('short')
+  })
+}
+
 function emitUpdate() {
   emit('update:modelValue', {
     provider: provider.value,
@@ -570,6 +621,9 @@ function emitUpdate() {
     resolution: resolution.value,
     dataset: dataset.value,
     parameters: parameters.value,
+    // what a link asked for and no dataset is chosen for yet, which the address keeps
+    wanted: dataset.value ? [] : wanted.value,
+    longRunOnly: longRunOnly(),
     dateRequired: dateRequired.value,
     kind: networkKind.value,
   })
@@ -641,7 +695,7 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
       <UFormField :label="t('parameterSelection.resolutionLabel')" :help="resolutionDescription">
         <USelect ref="resolutionSelect" v-model="resolution" :items="resolutionItems" :placeholder="t('parameterSelection.selectResolution')" :disabled="!network || networkCoveragePending" class="w-full" :class="{ 'needs-input': activeField === 'resolution' }" />
       </UFormField>
-      <UFormField :label="t('parameterSelection.datasetLabel')" :help="datasetDescription">
+      <UFormField :label="t('parameterSelection.datasetLabel')" :help="datasetHint || datasetDescription">
         <USelect v-model="dataset" :items="datasetItems" :placeholder="t('parameterSelection.selectDataset')" :disabled="!resolution || networkCoveragePending" class="w-full" :class="{ 'needs-input': activeField === 'dataset' }" />
       </UFormField>
       <UFormField v-if="props.showParameters !== false" :label="t('parameterSelection.parametersLabel')">

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { isLocalizedPath, localizedPath } from '../../shared/utils/locales'
 import { mockBackend } from './accessibility/mock-backend'
+import { stubDocsPicture } from './docs-picture'
 
 // The browser takes over the server's page without changing it (GH-4668): Vue says so on the console where the markup the browser would draw is not the
 // markup it was sent ("Hydration node mismatch", "Hydration completed but contains mismatches"). A development server says which node; a production build
@@ -55,6 +56,7 @@ for (const visit of VISITS) {
         })
         page.on('pageerror', error => messages.push(`pageerror: ${String(error).slice(0, 400)}`))
         await mockBackend(page, baseURL!)
+        await stubDocsPicture(page)
         await page.goto(isLocalizedPath(path) ? localizedPath(visit.locale, path) : path, { waitUntil: 'load' })
         // the page has been taken over once the script has run and the requests it made have been answered
         await page.waitForLoadState('networkidle')

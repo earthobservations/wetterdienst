@@ -498,25 +498,42 @@ def test_ceda_token_is_cached_until_expiry(monkeypatch: pytest.MonkeyPatch) -> N
     download._TOKEN_CACHE.clear()  # noqa: SLF001
 
 
-def test_ceda_token_missing_credentials_returns_none() -> None:
-    """With no CEDA credentials configured, token retrieval returns None rather than raising."""
+def test_ceda_token_without_credentials_raises_credential_missing() -> None:
+    """With no CEDA credentials there is no token, and no empty answer either (GH-5313)."""
+    from wetterdienst.exceptions import CredentialMissingError  # noqa: PLC0415
     from wetterdienst.provider.metoffice.observation.download import get_ceda_token  # noqa: PLC0415
     from wetterdienst.settings import Settings  # noqa: PLC0415
 
-    assert get_ceda_token(Settings(auth={"ceda": None})) is None
+    with pytest.raises(CredentialMissingError, match="WD_AUTH__CEDA"):
+        get_ceda_token(Settings(auth={"ceda": None}))
+
+
+def test_metoffice_request_without_credentials_raises_credential_missing() -> None:
+    """The request says so before anything is asked, as the other networks with a key do (GH-5313)."""
+    from wetterdienst.exceptions import CredentialMissingError  # noqa: PLC0415
+    from wetterdienst.settings import Settings  # noqa: PLC0415
+
+    with pytest.raises(CredentialMissingError, match="WD_AUTH__CEDA"):
+        MetOfficeObservationRequest(
+            parameters=[("daily", "rain", "precipitation_amount")], settings=Settings(auth={"ceda": None})
+        )
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "status"),
     [
-        "<html>login page</html>",  # non-JSON body on a 200 (e.g. redirected login page)
-        {"detail": "no token here"},  # JSON body missing the access_token field
-        ["unexpected"],  # JSON that is not even an object
+        pytest.param(b"<html>login page</html>", 200, id="no-json"),
+        pytest.param(b'{"detail": "no token here"}', 200, id="no-token"),
+        pytest.param(b'["unexpected"]', 200, id="no-object"),
+        pytest.param(b'{"access_token": null}', 200, id="null-token"),
+        pytest.param(b'{"access_token": ""}', 200, id="empty-token"),
+        pytest.param(b"", 302, id="redirect"),
     ],
 )
-def test_ceda_token_bad_response_returns_none(body: object, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A 200 whose body is not usable JSON with an access_token is an auth failure, not a crash."""
-    import json  # noqa: PLC0415
+def test_ceda_token_bad_response_raises_a_download_error(
+    body: bytes, status: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With credentials set, an answer without a token is an error and not an empty Met Office result (GH-5312)."""
     from io import BytesIO  # noqa: PLC0415
 
     from wetterdienst.provider.metoffice.observation import download  # noqa: PLC0415
@@ -526,29 +543,11 @@ def test_ceda_token_bad_response_returns_none(body: object, monkeypatch: pytest.
     download._TOKEN_CACHE.clear()  # noqa: SLF001
 
     def _fake_post(*_args: object, **_kwargs: object) -> File:
-        payload = body.encode() if isinstance(body, str) else json.dumps(body).encode()
-        return File(url=download._TOKEN_URL, content=BytesIO(payload), status=200)  # noqa: SLF001
+        return File(url=download._TOKEN_URL, content=BytesIO(body), status=status)  # noqa: SLF001
 
     monkeypatch.setattr(download, "post_file", _fake_post)
-    assert download.get_ceda_token(Settings(auth={"ceda": "user:pass"})) is None
-    download._TOKEN_CACHE.clear()  # noqa: SLF001
-
-
-def test_ceda_token_redirect_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    """CEDA answering the token request with a redirect is an auth failure, named by its status."""
-    from io import BytesIO  # noqa: PLC0415
-
-    from wetterdienst.provider.metoffice.observation import download  # noqa: PLC0415
-    from wetterdienst.settings import Settings  # noqa: PLC0415
-    from wetterdienst.util.network import File  # noqa: PLC0415
-
-    download._TOKEN_CACHE.clear()  # noqa: SLF001
-
-    def _fake_post(*_args: object, **_kwargs: object) -> File:
-        return File(url=download._TOKEN_URL, content=BytesIO(b""), status=302)  # noqa: SLF001
-
-    monkeypatch.setattr(download, "post_file", _fake_post)
-    assert download.get_ceda_token(Settings(auth={"ceda": "user:pass"})) is None
+    with pytest.raises(DownloadError, match="token"):
+        download.get_ceda_token(Settings(auth={"ceda": "user:pass"}))
     assert not download._TOKEN_CACHE  # noqa: SLF001
 
 
@@ -620,18 +619,114 @@ def test_ceda_token_valid_until_falls_back_on_unreadable_payload() -> None:
     assert time.time() < valid_until <= time.time() + download._FALLBACK_TTL_SECONDS + 5  # noqa: SLF001
 
 
-@pytest.mark.parametrize("body", [b"<html>temporary error</html>", b'["not", "a", "dict"]'])
-def test_latest_release_version_bad_listing_returns_none(body: bytes, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A non-JSON or unexpectedly-shaped archive listing reads as 'no release', not a crash."""
+_LISTING = b'{"items": [{"name": "midas-open-v202507-md5s.txt"}, {"name": "midas-open-v202407-md5s.txt"}]}'
+_BAD_LISTINGS = [
+    pytest.param(b"<html>temporary error</html>", "no JSON", id="no-json"),
+    pytest.param(b'["not", "a", "dict"]', "names no release", id="no-object"),
+    pytest.param(b'{"items": null}', "names no release", id="no-items"),
+    pytest.param(b'{"items": ["x", {"name": "readme"}]}', "names no release", id="no-release"),
+]
+
+
+def _serve_listings(monkeypatch: pytest.MonkeyPatch, *bodies: bytes) -> list[str]:
+    """Answer the requests of the archive listing with `bodies`, one each, and give the urls asked."""
     from io import BytesIO  # noqa: PLC0415
 
+    from wetterdienst.provider.metoffice.observation import fileindex  # noqa: PLC0415
+    from wetterdienst.util.network import File  # noqa: PLC0415
+
+    left = list(bodies)
+    asked: list[str] = []
+
+    def _download(**kwargs: object) -> File:
+        asked.append(str(kwargs["url"]))
+        return File(url=str(kwargs["url"]), content=BytesIO(left.pop(0)), status=200)
+
+    monkeypatch.setattr(fileindex, "download_file", _download)
+    return asked
+
+
+@pytest.mark.parametrize(("body", "reason"), _BAD_LISTINGS)
+def test_latest_release_version_bad_listing_is_asked_once_more_and_then_raises(
+    body: bytes, reason: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A listing that cannot be read, or names no release, is no answer (GH-5312)."""
+    from wetterdienst.provider.metoffice.observation import fileindex  # noqa: PLC0415
+    from wetterdienst.settings import Settings  # noqa: PLC0415
+
+    asked = _serve_listings(monkeypatch, body, body)
+    with pytest.raises(DownloadError, match=reason):
+        fileindex.latest_release_version(Settings(), token="t")  # noqa: S106
+    assert len(asked) == 2
+
+
+def test_latest_release_version_takes_the_second_answer_after_a_bad_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One bad body does not fail the request (GH-5312)."""
+    from wetterdienst.provider.metoffice.observation import fileindex  # noqa: PLC0415
+    from wetterdienst.settings import Settings  # noqa: PLC0415
+
+    asked = _serve_listings(monkeypatch, b"<html>temporary error</html>", _LISTING)
+    assert fileindex.latest_release_version(Settings(), token="t") == "202507"  # noqa: S106
+    assert len(asked) == 2
+
+
+def test_latest_release_version_rate_limited_is_the_rate_limit_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 429 of the listing is the `ProviderRateLimitError`, and is not asked again."""
+    from wetterdienst.exceptions import ProviderRateLimitError  # noqa: PLC0415
     from wetterdienst.provider.metoffice.observation import fileindex  # noqa: PLC0415
     from wetterdienst.settings import Settings  # noqa: PLC0415
     from wetterdienst.util.network import File  # noqa: PLC0415
 
-    file = File(url=fileindex._RELEASE_LISTING_URL, content=BytesIO(body), status=200)  # noqa: SLF001
-    monkeypatch.setattr(fileindex, "download_file", lambda **_kwargs: file)
-    assert fileindex.latest_release_version(Settings(), token="t") is None  # noqa: S106
+    asked: list[str] = []
+
+    def _download(**kwargs: object) -> File:
+        asked.append(str(kwargs["url"]))
+        error = ClientResponseError(request_info=MagicMock(), history=(), status=429)
+        return File(url=str(kwargs["url"]), content=error, status=429)
+
+    monkeypatch.setattr(fileindex, "download_file", _download)
+    with pytest.raises(ProviderRateLimitError):
+        fileindex.latest_release_version(Settings(), token="t")  # noqa: S106
+    assert len(asked) == 1
+
+
+@pytest.mark.parametrize(("body", "reason"), _BAD_LISTINGS[:1])
+def test_metoffice_station_list_and_values_raise_for_a_bad_listing(
+    body: bytes, reason: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither a station list nor values are answered empty after a listing that cannot be read (GH-5312)."""
+    from wetterdienst.provider.metoffice.observation import api  # noqa: PLC0415
+
+    monkeypatch.setattr(api, "get_ceda_token", lambda _settings: "token")
+    _serve_listings(monkeypatch, body, body, body, body)
+    request = MetOfficeObservationRequest(parameters=[("daily", "rain", "precipitation_amount")])
+    with pytest.raises(DownloadError, match=reason):
+        request.all()
+    values = api.MetOfficeObservationValues.__new__(api.MetOfficeObservationValues)
+    values._sr = MagicMock()  # noqa: SLF001
+    with pytest.raises(DownloadError, match=reason):
+        values._collect_station_parameter_or_dataset("00001", request.parameters[0].dataset)  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        pytest.param(b"<html>temporary error</html>", "no BADC-CSV file", id="page"),
+        pytest.param(b"<html>\xe9</html>", "no UTF-8", id="other-encoding"),
+        pytest.param(b"Conventions,G,BADC-CSV,1\ndata\n", "no BADC-CSV file", id="cut-after-data"),
+        pytest.param(b"Conventions,G,BADC-CSV,1\ndata\nend data\n", "no BADC-CSV file", id="no-column-names"),
+        pytest.param(b"Conventions,G,BADC-CSV,1\ndata\nsrc_id,stat", "no BADC-CSV file", id="cut-in-the-header"),
+        pytest.param(
+            b"Conventions,G,BADC-CSV,1\ndata\nsrc_id,station_name\n00001,FOU", "no BADC-CSV file", id="cut-in-a-row"
+        ),
+    ],
+)
+def test_metoffice_station_list_raises_for_a_catalogue_that_is_none(
+    monkeypatch: pytest.MonkeyPatch, content: bytes, reason: str
+) -> None:
+    """A catalogue answered with a page, or cut short, is no dataset without stations (GH-5312)."""
+    with pytest.raises(DownloadError, match=reason):
+        _stations_of(monkeypatch, content)
 
 
 def test_metoffice_station_list_gives_the_historic_county_as_region(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -748,9 +843,8 @@ def test_metoffice_station_list_bounds_a_station_by_the_years_of_its_first_and_l
             "station_latitude,station_longitude,station_elevation,first_year,last_year",
             b"",
         ),
-        b"Conventions,G,BADC-CSV,1\n",
     ],
-    ids=["header-only", "no-data-section"],
+    ids=["header-only"],
 )
 def test_metoffice_station_list_without_a_row_is_the_empty_frame(
     monkeypatch: pytest.MonkeyPatch, content: bytes
@@ -787,8 +881,8 @@ def test_ceda_token_exchange_that_ceda_refuses_raises_credential_rejected_error(
     assert not download._TOKEN_CACHE  # noqa: SLF001
 
 
-def test_ceda_token_exchange_that_failed_otherwise_still_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only a refusal (401, 403) is the credential's: any other failed exchange keeps its warning and no token."""
+def test_ceda_token_exchange_that_failed_otherwise_raises_a_download_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a refusal (401, 403) is the credential's: any other failed exchange is a download error (GH-5312)."""
     from wetterdienst.provider.metoffice.observation import download  # noqa: PLC0415
     from wetterdienst.settings import Settings  # noqa: PLC0415
     from wetterdienst.util.network import File  # noqa: PLC0415
@@ -799,7 +893,8 @@ def test_ceda_token_exchange_that_failed_otherwise_still_returns_none(monkeypatc
         return File(url=download._TOKEN_URL, content=OSError("400, message='bad request'"), status=400)  # noqa: SLF001
 
     monkeypatch.setattr(download, "post_file", _fake_post)
-    assert download.get_ceda_token(Settings(auth={"ceda": "user:pass"})) is None
+    with pytest.raises(DownloadError, match="400"):
+        download.get_ceda_token(Settings(auth={"ceda": "user:pass"}))
 
 
 @pytest.mark.parametrize(
@@ -1223,3 +1318,36 @@ def test_a_night_only_column_waits_for_the_night_row_of_1_january() -> None:
     assert awaiting.rows() == [("min_grss_temp", _NEW_YEAR)]
     _, _, without = split_days_a_release_completes(days, left_out, rows, 2001)
     assert without.is_empty()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"<html>temporary error</html>", id="page"),
+        pytest.param(b"data\nob_date,prcp_amt", id="cut-in-the-header"),
+        pytest.param(b"data\nob_date,prcp_amt\n2020-01-01 00:00:00,1", id="cut-in-a-row"),
+    ],
+)
+def test_metoffice_station_year_file_that_is_none_is_a_download_error(
+    monkeypatch: pytest.MonkeyPatch, content: bytes
+) -> None:
+    """A page or a file cut short is no year without data (GH-5313)."""
+    from wetterdienst.provider.metoffice.observation import api  # noqa: PLC0415
+    from wetterdienst.settings import Settings  # noqa: PLC0415
+
+    values = api.MetOfficeObservationValues.__new__(api.MetOfficeObservationValues)
+    monkeypatch.setattr(api.MetOfficeObservationValues, "_download", lambda *_args, **_kwargs: content)
+    with pytest.raises(DownloadError, match="station-year file is no BADC-CSV"):
+        values._collect_year(  # noqa: SLF001
+            "uk-daily-rain-obs",
+            "202507",
+            "county",
+            "1",
+            "slug",
+            year=2020,
+            config={"time_column": "ob_date", "period_count_column": None},
+            columns=["prcp_amt"],
+            granularity="1d",
+            settings=Settings(),
+            token="t",  # noqa: S106
+        )

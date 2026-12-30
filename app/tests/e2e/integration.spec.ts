@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
@@ -87,30 +88,31 @@ test.describe('History Provider/Network Restriction', () => {
     await expect(resolutionSelect).toBeEnabled()
   })
 
-  test('should fetch and expand a station history end to end via real clicks', async ({ page }) => {
+  test('should fetch and expand a station history end to end via real clicks', async ({ page, baseURL }) => {
+    // what is held here is that the clicks lead through the tool to a history, not what DWD answers: its station list alone can take longer than the
+    // test has (GH-5306)
+    await mockBackend(page, baseURL!)
     await page.goto('/history')
-    await page.waitForLoadState('networkidle')
-    await page.waitForTimeout(1000)
 
     // ParameterSelection's Resolution/Dataset are NuxtUI comboboxes (button +
     // popover listbox), not native <select> elements -- open and pick by click.
     await page.getByLabel('Resolution').click()
     await page.getByRole('option', { name: 'Daily', exact: true }).click()
-    await page.waitForTimeout(500)
     await page.getByLabel('Dataset').click()
     await page.getByRole('option', { name: 'Climate summary', exact: true }).click()
-    await page.waitForTimeout(500)
 
     // Station search is a searchable combobox: clicking its placeholder text
     // opens a popover containing the actual text input to type into.
     await page.getByText(/Search by name or station ID/i).click()
     await page.getByPlaceholder('Search…').fill('00011')
-    await page.waitForTimeout(500)
-    await page.getByRole('option').first().click()
-    await page.waitForTimeout(300)
+    await page.getByRole('option', { name: /00011/ }).click()
 
+    // the mock answers the same history whatever is asked: what the clicks chose is read from the request
+    const asked = page.waitForRequest(request => new URL(request.url()).pathname === '/api/history')
     await page.getByRole('button', { name: 'Show', exact: true }).click()
-    await page.waitForTimeout(2000)
+    const query = decodeURIComponent((await asked).url())
+    for (const chosen of ['dwd', 'observation', 'daily', 'climate_summary', '00011'])
+      expect(query).toContain(chosen)
 
     await expect(page.getByText(/Station ID: 00011/i)).toBeVisible()
 
@@ -154,7 +156,9 @@ test.describe('Real-time Data Loading', () => {
     expect(body).toBeTruthy()
   })
 
-  test('stripes page should fetch its stations from the generic API, and ask no stripes route of the backend (GH-4258)', async ({ page }) => {
+  test('stripes page should fetch its stations from the generic API, and ask no stripes route of the backend (GH-4258)', async ({ page, baseURL }) => {
+    // what is asked is held here, not what DWD answers (GH-5306)
+    await mockBackend(page, baseURL!)
     // Listen for API calls
     const apiCalls: string[] = []
     page.on('request', (request) => {

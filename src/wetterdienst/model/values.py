@@ -423,6 +423,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: whether `query` may have the files of the next stations fetched while one is read (GH-3454); a caller that stops
     #: the walk where the data says, not at a number it knows (summary), sets it False
     _fetch_ahead_allowed: bool = field(default=True, init=False, repr=False, compare=False)
+    #: the addresses of this walk that were answered with a 404, for a reader that builds them without a listing and
+    #: does not ask one again (GH-5326): those fetched ahead, and those the reader adds itself
+    _missing_files: set[str] = field(default_factory=set, init=False, repr=False, compare=False)
     #: whether the walk is one of the rounds of `_one_walk`
     _walk_held: bool = field(default=False, init=False, repr=False, compare=False)
     #: whether the walk leaves out the stations the window cannot have data in (`model.station_window`, GH-4426); a
@@ -823,6 +826,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         self._read_ids = None if ids is None else frozenset(ids)
         told_left_out = warn_left_out(self._sr, ids, self._begins_after_window) if ids is not None else set()
         groups = list(self._sr.df.group_by(["station_id"], maintain_order=True))
+        # nothing is remembered between walks: a file that was not there may be by now
+        self._missing_files = set()
         ahead = self._fetch_ahead(groups)
         # the bar of the caller where the walk is a part of its work (`_showing_progress`), else one of its own
         shared = self._progress
@@ -1307,6 +1312,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             stations=station,
             count=len(groups),
             files_of=self._files_ahead,
+            missing=self._missing_files,
         )
 
     def _requested_datasets(self, available_datasets: list[DatasetModel]) -> list[DatasetModel]:
