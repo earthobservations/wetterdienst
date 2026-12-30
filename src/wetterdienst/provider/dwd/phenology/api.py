@@ -39,12 +39,14 @@ from wetterdienst.provider.dwd.phenology.metadata import (
     DwdPhenologyMetadata,
 )
 from wetterdienst.util.network import download_file, list_remote_files_fsspec
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
+    from collections.abc import Collection, Sequence
 
     from portion import Interval
 
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -269,6 +271,7 @@ class DwdPhenologyValues(TimeseriesValues):
             file.raise_if_exception()
             if not isinstance(file.content, Exception):
                 self._written[key] = file.last_modified
+                start_reading()
                 df = _parse_values(
                     file.content.read(), DWD_PHENOLOGY_OBJECT_IDS[dataset.name], self._requested_station_ids()
                 )
@@ -305,6 +308,8 @@ class DwdPhenologyValues(TimeseriesValues):
         if not frames:
             return pl.DataFrame()
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(frames).select("parameter", "timestamp", "value", "quality_flags", UPDATED)
         return self._note_files_with_rows(df, dataset)
 
@@ -316,6 +321,23 @@ class DwdPhenologyRequest(TimeseriesRequest):
     metadata = DwdPhenologyMetadata
     _values = DwdPhenologyValues
     _selects_by_period = True
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,  # noqa: ARG002
+    ) -> int:
+        """Estimate what reading the file of a plant holds: the whole network, filtered as it is read (GH-4997).
+
+        Measured, peak over idle, a `historical` file of 141 MB (wheat): 260 to 290 MB. The files of `recent` are small.
+        One plant is read at a time.
+        """
+        historical = any(
+            Period.HISTORICAL in _periods_for(cast("set[Period]", self.periods), read.parameters[0].dataset)
+            for read in reads
+        )
+        return 300_000 if historical else 0
 
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:  # noqa: ARG002
         """Give no span: a dataset that has only recent files holds its whole record there (some from 2018).
