@@ -1427,7 +1427,7 @@ span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` i
 `# column: value` line is what every row has, not a filter.
 
 Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0; \
-`aggregate=longest_run` is the most steps in a row that `filter` keeps (`value<1`: dry days). A group says \
+`aggregate=longest_run` is the most steps in a row that `filter` keeps (`value<1`: dry). A group says \
 how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a year the \
 window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, `sort` \
 and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over the \
