@@ -35,6 +35,7 @@ The eight tools are tabs in the header. Each has a page here, which starts with 
 ## The other pages
 
 - [Ask the weather](ask-the-weather.md): the home page, which answers five questions from live data.
+- [Compare](compare.md): up to four stations or places side by side, in their climate over the years all have.
 - [Search and settings](search-and-settings.md): the search of the header, the places and stations it finds, and the Settings page.
 - [Reference pages](reference-pages.md): Providers, Glossary, Measurement, Methods and API.
 - [Embedding](embedding.md): the forecast as a frame or an image, the climate stripes as an image and the weather warnings as a badge, for another site.
