@@ -156,7 +156,9 @@ test.describe('Real-time Data Loading', () => {
     expect(body).toBeTruthy()
   })
 
-  test('stripes page should fetch its stations from the generic API, and ask no stripes route of the backend (GH-4258)', async ({ page }) => {
+  test('stripes page should fetch its stations from the generic API, and ask no stripes route of the backend (GH-4258)', async ({ page, baseURL }) => {
+    // what is asked is held here, not what DWD answers (GH-5306)
+    await mockBackend(page, baseURL!)
     // Listen for API calls
     const apiCalls: string[] = []
     page.on('request', (request) => {

@@ -74,6 +74,7 @@ test('without scripts every variant is shown, under its label', async ({ browser
   // a context of its own, whose pages wait for no hydration
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL })
   const page = await context.newPage()
+  await stubDocsPicture(page)
   await page.goto('/docs')
 
   await expect(page.locator('.docs-tabbar')).toBeHidden()

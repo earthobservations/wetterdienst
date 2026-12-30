@@ -59,7 +59,7 @@ test.describe('the footer', () => {
   test('is not on the widget, which has no footer', async ({ page, baseURL }) => {
     // the widget's station and values would come from DWD (GH-5306)
     await mockBackend(page, baseURL!)
-    await page.goto('/widget?station=10381')
+    await page.goto('/widget?station=10147')
     await page.waitForLoadState('networkidle')
 
     await expect(page.getByRole('contentinfo')).toHaveCount(0)

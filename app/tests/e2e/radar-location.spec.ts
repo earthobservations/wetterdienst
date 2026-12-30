@@ -292,6 +292,7 @@ test.describe('the box that keeps the position, on the radar', () => {
     await page.getByRole('navigation', { name: en.shell.mainNav }).getByRole('link', { name: en.nav.radar }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.radar.title)
     await expect(page.getByTestId('radar-newest')).toBeVisible()
+    await framesIn(page)
     await expect(page.getByRole('checkbox')).toHaveCount(0)
     await expect(page.getByTestId('use-my-location-note')).toHaveCount(0)
     await expect(marker(page)).toHaveCount(0)
