@@ -421,6 +421,18 @@ def test_a_server_that_holds_stations_to_a_share_of_the_window_gives_no_next(mon
     assert _nexts(answer) == []
 
 
+@pytest.mark.parametrize("end", ["9999-12-31T22:00:00Z", "9999-12-31T23:59:59Z", "9999-12-31T23:59:59"])
+def test_a_window_to_the_last_hour_of_all_is_cut_and_continued(stub: Stub, end: str) -> None:
+    """The request holds its end within the bounds it reads, which the question for the releases leaves alone."""
+    stub.hours = range(0, 24, 2)
+    params = _params(stations="00001,00004", timestamp=f"2020-01-01/{end}")
+
+    answers = _followed(params)
+
+    assert _nexts(answers[0])
+    _assert_joined_is_uncut(params, answers)
+
+
 def _set_clock(monkeypatch: pytest.MonkeyPatch, now: dt.datetime) -> None:
     """Have the DWD observations infer the releases of a window as on `now`."""
 

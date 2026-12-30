@@ -46,7 +46,7 @@ A warning has a `next` only where one request gives exactly the rest. There is n
 - for a forecast network, whose next run may land between the two requests;
 - for `interpolate`, `summarize`, `statistics` cut to a tool's budget, and `stations`;
 - for a cut answer whose rest begins within a day after one of the source's releases ends (`periods`, such as the turn
-  of the year between `historical` and `recent`): the next request would not read the release before;
+  of the year between `historical` and `recent`), or today: the next request would not read the release before;
 - where a timestamp alone is over the budget, or more stations are left than one request may name;
 - for a `rank` or `name` request that ran out of time;
 - where the next request could read a station otherwise: the station list says it ended long before the new window

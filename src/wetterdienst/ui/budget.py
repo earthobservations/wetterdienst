@@ -183,8 +183,9 @@ class _Selection:
         """
         if self.periods_named:
             return True
+        # the end of `rest` is the request's own, which the copy holds within the bounds the request reads (`9999`)
         follow = copy.copy(self.stations.request)
-        follow.start, follow.end = parse_timestamp_window(rest)
+        follow.start, _ = parse_timestamp_window(rest)
         earlier = copy.copy(follow)
         earlier.start = follow.start - dt.timedelta(days=1)
         return follow._get_periods() == earlier._get_periods()  # noqa: SLF001
