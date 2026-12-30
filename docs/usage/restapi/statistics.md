@@ -555,7 +555,14 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 and a `sum` are given. A total of precipitation needs every day: leave both options out.
 
 - A complete month with gaps still has the count of the days there are, which can be too low: 21 frost days of 21
-  observed in January read as 21, not 31. To estimate the whole month, scale it: `count / searched * expected`.
+  observed in January read as 21, not 31. The WMO turns such a count into a share of the days observed and states the
+  number of days to expect from it: `count / searched * expected`.
+- The WMO also treats a value that quality control finds suspect as missing. By default `statistics` counts the values
+  flagged `suspect:` in `quality_flags`; only those a check withholds are missing. To withhold what the checks find, set
+  `plausibility="hard"` in the `Options` of a Python request, or `WD_TS_PLAUSIBILITY=hard` for the command line or a
+  server of your own; `statistics` takes no such parameter over REST or MCP, nor as a command line option. Even then a
+  `floor` value is set to 0 rather than withheld, and the lower "suspect" level some sources have (GHCNh, CHMI, MADIS)
+  stays flagged and counts.
 - The days to come of a running month are missing days, so it turns complete once at most four are left (with no other
   gap). The same holds for a month that the window or the start of the record cuts by up to four days. Leave the running
   month out, or compare `searched` with `expected`.
