@@ -2820,13 +2820,13 @@ def _dwd_road(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.Da
         dwd_road_api,
         "download_files",
         lambda **kwargs: [
-            File(url=url, content=BytesIO(url.encode().ljust(500)), status=200) for url in kwargs["urls"]
+            File(url=url, content=BytesIO(b"BUFR" + url.encode().ljust(500)), status=200) for url in kwargs["urls"]
         ],
     )
 
     def read_bufr(path: Path, *_args: object, **_kwargs: object) -> pd.DataFrame:
         # the downloaded bytes name the file they stand for
-        return files[Path(path).read_bytes().decode().strip()]
+        return files[Path(path).read_bytes().decode().removeprefix("BUFR").strip()]
 
     monkeypatch.setattr("pdbufr.read_bufr", read_bufr)
     request = DwdRoadRequest(
