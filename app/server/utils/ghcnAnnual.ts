@@ -14,6 +14,9 @@ import { isSuspect, roundHalfEven, yearTimestamp } from '../../app/utils/stripes
 // - Precipitation: a month counts only when complete, every one of its days has a value. A year with all 12 months counting
 //   is the sum of the 12 monthly sums.
 // - A year that fails is a gap, as a year DWD has no value for is, and is never filled.
+// - The running year is judged by the same rules, its days still to come being missing ones: its temperature has a value once
+//   December is read up to the 27th (`MAX_MISSING_IN_A_ROW` days left), not quite final until the rest has come in; its
+//   precipitation only once every day is there.
 //
 // The midrange is no 24-hour mean, and it is used for every day, never mixed with the source's TAVG: GHCN's TAVG covers only
 // part of most records (mostly the 1990s on) and differs systematically from the midrange (at Los Angeles the recent years
@@ -197,8 +200,8 @@ export function annualFromDaily(rows: readonly DailyRow[], kind: AnnualKind): An
   }
   const firstYear = new Date(first * DAY_MS).getUTCFullYear()
   const lastYear = new Date(last * DAY_MS).getUTCFullYear()
-  // every day of every year between, so that a day without a row is a missing one, and a year not complete in the record (the
-  // first, the one still running) fails
+  // every day of every year between, so that a day without a row is a missing one: a year the record does not cover whole (the
+  // first, the one still running) is judged by the rules as any other
   const origin = epochDay(firstYear, 1, 1)
   const calendar = new Float64Array(epochDay(lastYear, 12, 31) - origin + 1).fill(Number.NaN)
   for (const [day, value] of usable)

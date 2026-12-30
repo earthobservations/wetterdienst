@@ -24,8 +24,8 @@ export const GHCN_UNIT_TYPE: Record<AnnualKind, string> = { temperature: 'temper
 
 /**
  * How long what was read and calculated is served: 12 hours, as the backend keeps the daily files and the lists of GHCN
- * (NOAA writes them once a night). The year that is running is no year with a value until it is complete, so the annual
- * values change when NOAA corrects a day or a year comes to its end, which a day's delay does not matter for.
+ * (NOAA writes them once a night). The annual values change when NOAA corrects a day or a year comes to its end (the running
+ * year has a value from the last days of December, `ghcnAnnual.ts`), which a day's delay does not matter for.
  */
 export const GHCN_TTL_MS = 12 * 60 * 60 * 1000
 
