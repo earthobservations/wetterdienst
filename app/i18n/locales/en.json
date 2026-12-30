@@ -690,6 +690,16 @@
         "title": "Who else measures this station?",
         "text": "The same WMO number at every provider.",
         "empty": "No station has this number."
+      },
+      "summary": {
+        "title": "Which station is closest with a value?",
+        "text": "The value for a place, taken from the nearest station that has one.",
+        "empty": "No station near the place has a value."
+      },
+      "history": {
+        "title": "What has this station been called?",
+        "text": "The names a station has had, from its metadata history.",
+        "empty": "No history is recorded."
       }
     },
     "mcpTitle": "MCP endpoint",
@@ -718,7 +728,8 @@
       "distance": "Radius around the place in km",
       "track": "Without the forecast track of each cell",
       "duration": "Length of the rain in minutes",
-      "wmo_id": "The WMO number of the station"
+      "wmo_id": "The WMO number of the station",
+      "sections": "Which parts of the history"
     }
   },
   "glossary": {

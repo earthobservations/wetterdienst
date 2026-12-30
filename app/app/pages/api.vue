@@ -49,6 +49,8 @@ const endpoints = [
   { name: 'values', example: 'yesterday', descKey: 'api.endpoints.values' },
   { name: 'statistics', example: 'frost', descKey: 'api.endpoints.statistics' },
   { name: 'interpolate', example: 'between', descKey: 'api.endpoints.interpolate' },
+  { name: 'summarize', example: 'summary', descKey: 'api.endpoints.summarize' },
+  { name: 'history', example: 'history', descKey: 'api.endpoints.history' },
   { name: 'alerts', example: 'warnings', descKey: 'api.endpoints.alerts' },
   { name: 'storm-cells', example: 'storms', descKey: 'api.endpoints.stormCells' },
   { name: 'kostra', example: 'rainfall', descKey: 'api.endpoints.kostra' },

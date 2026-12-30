@@ -166,6 +166,29 @@ export const API_EXAMPLES: ApiExample[] = [
     }),
   },
   {
+    id: 'summary',
+    icon: 'i-ph-stack',
+    inputs: ['point', 'day'],
+    request: values => ({
+      operation: 'summarize',
+      query: { ...DWD, parameters: `${DAILY}/temperature_air_mean_2m`, ...pointOf(values), timestamp: values.day },
+    }),
+    answer: (body, t) => ({
+      columns: [t('api.examples.date'), '°C', t('api.examples.fromStations'), 'km'],
+      rows: body.values.map((row: { timestamp: string, value: number | null, taken_station_id: string, distance: number }) => [day(row.timestamp), row.value, row.taken_station_id, row.distance]),
+    }),
+  },
+  {
+    id: 'history',
+    icon: 'i-ph-clock-counter-clockwise',
+    inputs: ['station'],
+    request: values => ({ operation: 'history', query: { ...DWD, parameters: DAILY, stations: values.station, sections: 'name' } }),
+    answer: (body, t) => ({
+      columns: [t('api.examples.station'), t('api.examples.from'), t('api.examples.until')],
+      rows: (body.histories[0]?.name?.station ?? []).map((row: { station_name: string, valid_from: string, valid_to: string | null }) => [row.station_name, day(row.valid_from), row.valid_to ? day(row.valid_to) : null]),
+    }),
+  },
+  {
     id: 'everywhere',
     icon: 'i-ph-globe-hemisphere-west',
     inputs: ['wmo'],
