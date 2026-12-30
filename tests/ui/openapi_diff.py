@@ -302,8 +302,12 @@ def _schema(
         return [*found, f"{where}: type changed from {old_type} to {new_type}"]
     told = _members(where, old_node, new_node, asked=asked)
     told += _object(old, new, where, old_node, new_node, asked=asked, seen=seen)
-    if isinstance(old_node.get("items"), dict) and isinstance(new_node.get("items"), dict):
-        told += _schema(old, new, f"{where}[]", old_node["items"], new_node["items"], asked=asked, seen=seen)
+    old_items = old_node.get("items")
+    # a list of a request that said nothing of its items took any
+    if asked and old_items in (None, True) and "prefixItems" not in old_node and "array" in _as_set(old_type or ""):
+        old_items = {}
+    if isinstance(old_items, dict) and isinstance(new_node.get("items"), dict):
+        told += _schema(old, new, f"{where}[]", old_items, new_node["items"], asked=asked, seen=seen)
     told += _tuple(old, new, where, old_node, new_node, asked=asked, seen=seen)
     return found + (told or (_typed_now(old, new, where, old_node, new_node) if asked else []))
 
@@ -375,9 +379,17 @@ def _union(
             f"{where}: {_label(candidate)} was added to the alternatives of the answer"
             for index, candidate in enumerate(new_alternatives)
             if index not in told
-            and all(
-                _schema(old, new, where, alternative, candidate, asked=False, seen=seen)
-                for alternative in old_alternatives
+            and (
+                # (one that holds its value to nothing differs from no other, and is new where none did before)
+                (
+                    len(new_alternatives) > 1
+                    and not _says_something(new, candidate)
+                    and all(_says_something(old, a) for a in old_alternatives)
+                )
+                or all(
+                    _schema(old, new, where, alternative, candidate, asked=False, seen=seen)
+                    for alternative in old_alternatives
+                )
             )
         ]
     return found
@@ -464,27 +476,37 @@ def _json_type(value: Any) -> str:  # noqa: ANN401
     return {float: "number", str: "string", list: "array", dict: "object"}[type(value)]
 
 
+_ALL_TYPES = frozenset({"array", "boolean", "null", "number", "object", "string"})
+
+
 def _typed_now(
     old: _Document, new: _Document, where: str, old_node: dict[str, Any], new_node: dict[str, Any]
 ) -> list[str]:
     """Find a request value that took anything and has a type now, where nothing else has said what it takes."""
-    if _says_something(old, old_node) or not (types := _types_of(new, new_node)):
+    types = _types_of(new, new_node)
+    # a value of one of all the types is any value
+    if _types_of(old, old_node) or not types or types >= _ALL_TYPES:
         return []
     return [f"{where}: was untyped and takes only {' or '.join(sorted(types))} now"]
 
 
 def _types_of(document: _Document, node: dict[str, Any], seen: frozenset[str] = frozenset()) -> frozenset[str]:
-    """Give the types a value of a schema may have, of a union those of its alternatives, or none where any passes."""
+    """Give the types a value of a schema may have, or none where any passes.
+
+    Those of a union are those of its alternatives, those of an `allOf` those of the first part that has some, and a
+    `type` that stands beside either says it by itself.
+    """
     if "$ref" in node:
         if node["$ref"] in seen:
             return frozenset()
         seen |= {node["$ref"]}
     node = document.resolve(node)
-    if alternatives := node.get("anyOf") or node.get("oneOf"):
+    if "type" not in node and (alternatives := node.get("anyOf") or node.get("oneOf")):
         types = [_types_of(document, alternative, seen) for alternative in alternatives]
         return frozenset().union(*types) if all(types) else frozenset()
-    type_ = _type_of(node)
-    return _as_set(type_) if type_ else frozenset()
+    if type_ := _type_of(node):
+        return _as_set(type_)
+    return next((types for part in node.get("allOf", []) if (types := _types_of(document, part, seen))), frozenset())
 
 
 def _members(where: str, old_node: dict[str, Any], new_node: dict[str, Any], *, asked: bool) -> list[str]:
@@ -635,10 +657,10 @@ def _pattern_keys(
     """Compare what stands under the keys that match a pattern of `patternProperties`, before and after (GH-5273)."""
     before, after = old_node.get("patternProperties", {}), new_node.get("patternProperties", {})
     # what stands for a pattern that a side does not have: an object closed to its members takes no key of one
-    # a map of constrained keys took no other key either, so none that is typed now took anything before
-    old_other = old_node.get(
-        "additionalProperties", False if _is_closed(old_node) or _is_of_patterns(old_node) else None
-    )
+    # a map of constrained keys took no other key either. That holds where the patterns alone name its keys, before and
+    # after: a `propertyNames` may let other keys in, and a new side that takes any key may hold one of them to less
+    by_patterns = _is_of_patterns(old_node) and _is_of_patterns(new_node) and "propertyNames" not in old_node
+    old_other = old_node.get("additionalProperties", False if _is_closed(old_node) or by_patterns else None)
     new_other = new_node.get("additionalProperties", False if _is_closed(new_node) else None)
     new_type = _type_of(new_node)
     if new_type is not None and "object" not in _as_set(new_type):
@@ -754,15 +776,14 @@ def _key_names(
     named = [(new, after), (old, before)]
     types = [document.resolve(names).get("type") for document, names in named if isinstance(names, dict)]
     any_key = {"type": next((type_ for type_ in types if type_), "string")}
-    return _schema(
-        old,
-        new,
-        f"{where} keys",
-        any_key if before is None or before is True else before,
-        any_key if after is None or after is True else after,
-        asked=asked,
-        seen=seen,
-    )
+
+    def held(document: _Document, names: Any) -> dict[str, Any]:  # noqa: ANN401
+        """Give what a key is held to with its type: a key has one, whether or not the schema of the keys says it."""
+        if not _says_something(document, names):
+            return any_key
+        return names if _types_of(document, names) else {**any_key, **names}
+
+    return _schema(old, new, f"{where} keys", held(old, before), held(new, after), asked=asked, seen=seen)
 
 
 def _names_of(node: dict[str, Any]) -> Any:  # noqa: ANN401

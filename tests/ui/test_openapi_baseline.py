@@ -1692,6 +1692,7 @@ def test_an_untyped_request_value_that_is_one_of_several_types_now_is_a_finding(
     [
         pytest.param({"description": "Any value"}, id="described"),
         pytest.param({"anyOf": [{"type": "string"}, {}]}, id="beside-an-alternative-that-takes-anything"),
+        pytest.param({"type": ["string", "number", "boolean", "object", "array", "null"]}, id="all-types"),
     ],
 )
 def test_an_untyped_request_value_that_still_takes_anything_passes(after: dict[str, Any]) -> None:
@@ -1747,3 +1748,80 @@ def test_a_changed_alternative_beside_one_paired_by_name_is_still_told(
 ) -> None:
     """Only an alternative that has no name of its own left to be paired with counts as dropped."""
     assert _both({"anyOf": [_A, _B]}, {"anyOf": after}) == (expected, expected)
+
+
+@pytest.mark.parametrize("items", [pytest.param({}, id="none"), pytest.param({"items": True}, id="true")])
+def test_the_items_of_a_request_list_that_gain_a_type_are_a_finding(items: dict[str, Any]) -> None:
+    """A list that said nothing of its items took any."""
+    strings = {"type": "array", "items": {"type": "string"}}
+    assert _both({"type": "array", **items}, strings) == ([], ["[]: was untyped and takes only string now"])
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "asked"),
+    [
+        pytest.param({}, {"allOf": [{"type": "string"}]}, [": was untyped and takes only string now"], id="all-of"),
+        pytest.param(
+            {},
+            {"type": "object", "anyOf": [{"required": []}, {"required": []}]},
+            [": was untyped and takes only object now"],
+            id="a-type-beside-a-union",
+        ),
+        pytest.param(
+            {"minimum": 0},
+            {"type": "integer", "minimum": 0},
+            [": was untyped and takes only integer now"],
+            id="a-bound-without-a-type",
+        ),
+    ],
+)
+def test_a_request_value_without_a_type_that_gains_one_is_a_finding(
+    before: dict[str, Any], after: dict[str, Any], asked: list[str]
+) -> None:
+    """A schema without a type takes values of any, whatever else it says, and one may give its type in parts."""
+    assert _both(before, after)[1] == asked
+
+
+@pytest.mark.parametrize("names", [{}, {"description": "A key"}, {"minLength": 1}], ids=["empty", "described", "bound"])
+def test_keys_that_are_said_to_be_strings_are_what_they_were(names: dict[str, Any]) -> None:
+    """A key is a string, whether or not the schema of the keys says so."""
+    of_strings = {**names, "type": "string"}
+    assert _both({**_NUMBERS, "propertyNames": names}, {**_NUMBERS, "propertyNames": of_strings}) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(
+            {**_of_pattern("^a"), "propertyNames": {"minLength": 1}},
+            {
+                **_of_pattern("^a"),
+                "patternProperties": {"^a": {"type": "number"}, "^b": {"type": "string", "enum": ["x"]}},
+                "propertyNames": {"minLength": 1},
+            },
+            id="keys-named-beside-the-patterns",
+        ),
+        pytest.param(
+            _of_pattern("^x"),
+            {
+                "type": "object",
+                "patternProperties": {"^x": {"type": "number"}, "_f$": {"type": "string", "enum": ["x"]}},
+                "additionalProperties": True,
+            },
+            id="any-key-beside-the-patterns-now",
+        ),
+    ],
+)
+def test_a_new_pattern_over_keys_that_were_taken_is_compared(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """A key that the old map took and the new pattern matches is held to more now."""
+    asked = _both(before, after)[1]
+    assert any("now takes only the enum members" in finding for finding in asked), asked
+
+
+@pytest.mark.parametrize("anything", [{}, {"title": "Anything"}], ids=["empty", "titled"])
+def test_an_answer_alternative_that_takes_anything_is_new_beside_a_scalar(anything: dict[str, Any]) -> None:
+    """The answer may be anything now, though the string of the union says nothing against it."""
+    before = {"anyOf": [_A, {"type": "string"}]}
+    after = {"anyOf": [_A, anything, {"type": "string"}]}
+    assert any("was added to the alternatives" in finding for finding in _both(before, after)[0])
+    assert _both(after, after) == ([], [])
