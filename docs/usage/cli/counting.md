@@ -85,6 +85,11 @@ with `--rank` or `--distance`. Choose the time with
 
   How many values a group may lack and still have a mean and a sum (default 0). Keep 0 when you rank groups.
 
+- **`--max-missing-run`** · whole number, 0 to 10000 · optional
+
+  The most values a group may lack in a row and still have a mean and a sum. Needs `--max-missing` above 0, the most
+  in all. Each group then has `missing_run`, its longest run.
+
 - **`--having`** · text · optional
 
   Keep only groups whose result meets a condition, such as `count>=100`, or `complete` for groups without gaps.
@@ -118,5 +123,5 @@ have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for da
 | What you see | Why | Exit |
 | --- | --- | --- |
 | `--aggregate` missing or unknown | it is required | `2` |
-| `mean` is null | the group has a gap: see `searched` and `expected`, and `--max-missing` | `0` |
+| `mean` is null | the group has a gap: see `searched` and `expected`, and `--max-missing` (and `--max-missing-run`) | `0` |
 | an empty answer | no values in the window | `0` |

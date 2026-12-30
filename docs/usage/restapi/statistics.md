@@ -550,9 +550,15 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   -d "max_missing_run=4"
 ```
 
-`count` is of the values there are, complete or not: read it where `complete` is true (or keep those groups with
-`having=complete`); `searched`, `expected` and `missing_run` say why a month is not. The limits decide `complete`, and so whether a `mean` and
-a `sum` are given. A total of precipitation needs every day: leave both options out.
+`count` is of the values there are: read it where `complete` is true (or keep those groups with `having=complete`);
+`searched`, `expected` and `missing_run` say why a month is not. The limits decide `complete`, and so whether a `mean`
+and a `sum` are given. A total of precipitation needs every day: leave both options out.
+
+- A complete month with gaps still has the count of the days there are, which can be too low: 21 frost days of 21
+  observed in January read as 21, not 31. To estimate the whole month, scale it: `count / searched * expected`.
+- The days to come of a running month are missing days, so it turns complete once at most four are left (with no other
+  gap). The same holds for a month that the window or the start of the record cuts by up to four days. Leave the running
+  month out, or compare `searched` with `expected`.
 
 ## Which aggregate for which parameter
 
