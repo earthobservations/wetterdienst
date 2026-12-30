@@ -203,7 +203,7 @@ def test_the_rows_of_one_timestamp_are_cut_to_the_most_that_fits_across_the_step
     _stub_values(monkeypatch, _values_of_many_stations(150))
     kept = []
     listed = set()
-    for legend in (14_400, 14_525, 14_550, 14_700, 14_800):
+    for legend in (14_500, 14_625, 14_650, 14_800, 14_900):
         monkeypatch.setattr("wetterdienst.ui.response_metadata.quality_legend", lambda *_, n=legend: _a_legend_of(n))
         answer, size = _the_client_gets(_client_sees("values", {**_VALUES, "with_metadata": True, "format": "json"}))
         assert size <= ANSWER_BUDGET, legend

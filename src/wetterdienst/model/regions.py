@@ -5,7 +5,7 @@
 ``region`` is a column of every stations frame (`wetterdienst.model.schema.STATIONS_SCHEMA`): the sub-national unit
 *the source* names, whatever it is called there, null where the source names none. What it holds differs by provider
 (DWD's federal state written out, ``Hamburg``; the two letters of the same state on ``dwd/road``, ``HH``; Météo-France's
-département number; Hub'Eau's département in capitals, ``FINISTERE``; Environment Canada's province, ``BC``), and a
+département number; Environment Canada's province, ``BC``), and a
 station is in the region its provider puts it in, which is not always where it stands: DWD's ``Hamburg`` also holds a
 lightship, a platform and a buoy in the North Sea. The region is the source's, and so is the spelling: ``Hesse`` is
 not ``Hessen`` and no table of names in other languages stands between the two, since a table would have to be right
@@ -14,7 +14,7 @@ for every provider.
 A region asked for is compared with the ones the list has the way a name is, whole (not fuzzily): without regard to
 case, accents or transliteration, and with a hyphen, an apostrophe or a space counting as the same break between words
 (`wetterdienst.util.names.fold_name`). ``hamburg``, ``HAMBURG`` and ``Hamburg`` are one region, ``Baden Wuerttemberg``
-and ``Baden-Württemberg`` are one, ``Cotes d'Armor`` is ``COTES-D'ARMOR``. A region the list does not have is refused
+and ``Baden-Württemberg`` are one. A region the list does not have is refused
 with the closest ones, if there are any, and the regions there are (a few, with the number of the others); a network
 whose list has none is refused with that reason. Neither is an answer without stations, which a caller could not tell
 from a region without stations in the window.

@@ -24,7 +24,7 @@ from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.download import download_climate_observations_data
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
-from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest
+from wetterdienst.provider.imgw.meteorology import ImgwMeteorologyRequest
 from wetterdienst.util import network
 from wetterdienst.util.network import list_remote_files_fsspec
 
@@ -75,7 +75,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         ),
         pytest.param(DwdMosmixRequest, {"parameters": [("hourly", "large")]}, "www.dwd.de", id="dwd/mosmix"),
         pytest.param(FmiObservationRequest, {"parameters": [("hourly", "data")]}, "opendata.fmi.fi", id="fmi"),
-        pytest.param(ImgwHydrologyRequest, {"parameters": [("daily", "hydrology")]}, "imgw.pl", id="imgw"),
+        pytest.param(ImgwMeteorologyRequest, {"parameters": [("daily", "climate")]}, "imgw.pl", id="imgw"),
     ],
 )
 def test_the_station_catalogue_of_an_offline_provider_raises(request_class: type, kwargs: dict, host: str) -> None:
@@ -179,28 +179,27 @@ def test_frost_offline_raises_before_a_status_that_would_drop_the_file() -> None
     _raise_if_unanswered(File(url="https://frost.met.no/x", content=FileNotFoundError("404"), status=404))
 
 
-def test_hubeau_elevations_are_not_left_out_for_want_of_a_connection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The sites referential only adds elevations, so a failure to read it is warned about, offline is not (GH-2640)."""
-    from wetterdienst.provider.eaufrance.hubeau import api as hubeau_api  # noqa: PLC0415
+def test_the_dmo_coverage_is_not_left_out_for_want_of_a_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The listing only narrows the catalogue, so a failure to read it is warned about, offline is not (GH-2640)."""
+    from wetterdienst.provider.dwd.dmo import api as dmo_api  # noqa: PLC0415
 
-    request = object.__new__(hubeau_api.HubeauRequest)
+    request = object.__new__(dmo_api.DwdDmoRequest)
     request.settings = Settings(cache_disable=True)
 
-    url = "https://hubeau.eaufrance.fr/sites"
-
     def failing(*_args: object, **_kwargs: object) -> list[dict]:
+        url = "https://opendata.dwd.de/weather/local_forecasts/"
         raise DownloadError(url, "503")
 
-    monkeypatch.setattr(hubeau_api, "_paged_rows", failing)
-    assert request._site_elevations().is_empty()
+    monkeypatch.setattr(dmo_api, "list_remote_directory_fsspec", failing)
+    assert request._read_covered_station_ids("icon") is None
 
     def offline(*_args: object, **_kwargs: object) -> list[dict]:
         msg = "offline"
         raise NoInternetError(msg)
 
-    monkeypatch.setattr(hubeau_api, "_paged_rows", offline)
+    monkeypatch.setattr(dmo_api, "list_remote_directory_fsspec", offline)
     with pytest.raises(NoInternetError):
-        request._site_elevations()
+        request._read_covered_station_ids("icon")
 
 
 def test_the_kml_reader_of_an_offline_library_raises_no_internet() -> None:

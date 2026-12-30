@@ -1260,7 +1260,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'The documentation of the library wetterdienst describes the four hydrology networks as the library serves them: the units, the gauge zeros and their datums, the intervals and the steps in some level series.',
         citation: 'Wetterdienst documentation, the pages "Pegel" (wsv/pegel), "Hydrology" (ea/hydrology, imgw/hydrology) and "Hubeau" (eaufrance/hubeau).',
-        href: `${WETTERDIENST_DOCS}provider/wsv/pegel`,
+        href: `${WETTERDIENST_DOCS}overview#river-data`,
       },
     ],
   },

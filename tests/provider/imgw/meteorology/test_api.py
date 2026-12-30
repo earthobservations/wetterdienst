@@ -67,7 +67,7 @@ def test_imgw_meteorology_station_list_gives_no_region(monkeypatch: pytest.Monke
 
 
 def test_imgw_meteorology_station_list_trims_the_river_and_gives_none_as_null(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A river the list pads with blanks is the river, one it leaves empty is null (GH-3603), as in imgw/hydrology."""
+    """A river the list pads with blanks is the river, one it leaves empty is null (GH-3603)."""
     catalogue = (
         "LP.;Kod 9-znakowy;Nazwa stacji;Rzeka;Rok założenia;Szerokość geograficzna;Długość geograficzna;"
         "Wysokość n.p.m.\r\n"

@@ -156,7 +156,14 @@ def test_every_member_is_defined_and_used() -> None:
 def test_a_plain_name_is_not_a_reading() -> None:
     """`instant` is never a canonical value: a plain name says "a reading, or no statistic stated", and stays `None`."""
     assert not [p.name for p in PARAMETER_TABLE if p.aggregation == "instant"]
-    for name in ("temperature_air_2m", "humidity_relative", "wind_speed", "pressure_air_site", "snow_depth", "stage"):
+    for name in (
+        "temperature_air_2m",
+        "humidity_relative",
+        "wind_speed",
+        "pressure_air_site",
+        "snow_depth",
+        "visibility",
+    ):
         assert PARAMETERS[name].aggregation is None, name
 
 

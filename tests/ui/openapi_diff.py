@@ -13,7 +13,9 @@ What is offered is, by operation:
 - each parameter by name and place, its type, its enum members, the members of an object, the items of an array, the
   alternatives of a union, and the `style` and `explode` of a list;
 - each status of the responses, each media type and header of it, and the schema of its body down to its members,
-  their types, enum members, union alternatives, and which of them are required.
+  their types, enum members, union alternatives, and which of them are required;
+- wherever a schema stands, the values under the keys that match a pattern (`patternProperties`), what a key of a map
+  may be (`propertyNames`) and each position of a tuple (`prefixItems`) (GH-5273).
 
 A request is asked more of when a parameter is newly required, or becomes required, or a member of an object it takes
 does, and when a parameter or a member of a request body takes **less** than it did:
@@ -55,6 +57,11 @@ members now is none. Once its values are held to something they are compared as 
 `true`, and an object with no `additionalProperties`, are not): a request is told of an enum or a required member, a
 request and an answer of a format.
 
+A pattern of keys or a position of a tuple that has no schema of its own any more, or had none before, is compared
+with what stands for it: `additionalProperties` or `items`. The keys themselves are compared as a string of the request
+or the answer is, so a map that takes fewer keys is a break of a request, and one that may give any key now is a break
+of an answer.
+
 A `format` is part of the type of a member (GH-4892): `date-time` makes a generated client read a string as a date, so
 one that is added, changed or taken away is a finding, of a request and of a response. The one exception: a request map
 whose values take anything now is not told of the format they lost.
@@ -78,7 +85,12 @@ from typing import Any
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    'GET /api/v1/glossary: parameter unit_type (query): enum members "concentration", "conductivity", '
+    '"turbidity", "volume", "volume_per_time" were removed': (
+        "only the river networks, removed in 0.212.0 (GH-5282), measured it"
+    ),
+}
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 
@@ -288,6 +300,7 @@ def _schema(
     found += _object(old, new, where, old_node, new_node, asked=asked, seen=seen)
     if isinstance(old_node.get("items"), dict) and isinstance(new_node.get("items"), dict):
         found += _schema(old, new, f"{where}[]", old_node["items"], new_node["items"], asked=asked, seen=seen)
+    found += _tuple(old, new, where, old_node, new_node, asked=asked, seen=seen)
     return found
 
 
@@ -509,6 +522,8 @@ def _object(
             if name in new_properties
         ]
     found += _map(old, new, where, old_node, new_node, asked=asked, seen=seen)
+    found += _pattern_keys(old, new, where, old_node, new_node, asked=asked, seen=seen)
+    found += _key_names(old, new, where, old_node, new_node, asked=asked, seen=seen)
     return found
 
 
@@ -549,7 +564,8 @@ def _map(
         found += _values(old, new, f"{where}{{}}", values, new_values, asked=asked, seen=seen)
     elif new_values is False or (new_properties and new_values is None):
         return [f"{where}: is no longer an object of any key"]
-    elif not asked:
+    elif not asked and not _is_of_patterns(new_node):
+        # (where the keys are of a pattern now, `_pattern_keys` compares their values)
         found.append(f"{where}: the values under its keys are no longer typed")
     return found + _named_keys(old, new, where, old_node, new_node, asked=asked, seen=seen)
 
@@ -574,6 +590,164 @@ def _named_keys(
         if _values(old, new, where, value, new_properties[name], asked=asked, seen=seen):
             found.append(f"{where}: member {name} is no value of the map it was added to")
     return found
+
+
+def _pattern_keys(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Compare what stands under the keys that match a pattern of `patternProperties`, before and after (GH-5273)."""
+    before, after = old_node.get("patternProperties", {}), new_node.get("patternProperties", {})
+    # what stands for a pattern that a side does not have: an object closed to its members takes no key of one
+    old_other = old_node.get("additionalProperties", False if _is_closed(old_node) else None)
+    new_other = new_node.get("additionalProperties", False if _is_closed(new_node) else None)
+    new_type = _type_of(new_node)
+    if new_type is not None and "object" not in _as_set(new_type):
+        return []
+    found = []
+    for pattern in sorted(before.keys() | after.keys()):
+        found += _stands_for(
+            old,
+            new,
+            f"{where}{{{pattern}}}",
+            before.get(pattern, old_other),
+            after.get(pattern, new_other),
+            asked=asked,
+            seen=seen,
+        )
+    return found
+
+
+def _tuple(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Compare each position that `prefixItems` types, before or after (GH-5273)."""
+    before, after = old_node.get("prefixItems", []), new_node.get("prefixItems", [])
+    new_type = _type_of(new_node)
+    if new_type is not None and "array" not in _as_set(new_type):
+        return []
+    found = []
+    # an `items` that lets nothing follow is compared one past the longer prefix: `_schema` compares no False
+    positions = max(len(before), len(after))
+    for position in range(positions + bool(positions and new_node.get("items") is False)):
+        value = before[position] if position < len(before) else old_node.get("items")
+        new_value = after[position] if position < len(after) else new_node.get("items")
+        # a position beyond a `maxItems` cannot be filled
+        if old_node.get("maxItems", position + 1) <= position:
+            value = False
+        if new_node.get("maxItems", position + 1) <= position:
+            new_value = False
+        found += _stands_for(old, new, f"{where}[{position}]", value, new_value, asked=asked, seen=seen)
+    return found
+
+
+def _stands_for(
+    old: _Document,
+    new: _Document,
+    where: str,
+    value: Any,  # noqa: ANN401
+    new_value: Any,  # noqa: ANN401
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Compare the schemas of one place: of a key or a position, its own or the one for all the others.
+
+    None or a schema of annotations alone holds the value to nothing, and False lets none stand there.
+    """
+    if value is False:
+        return []
+    if new_value is False:
+        return [f"{where}: is no longer {'taken' if asked else 'given'}"]
+    if not _says_something(new, new_value):
+        # a request takes anything now, a looser one; an answer that was typed is not any more
+        return [f"{where}: is no longer typed"] if not asked and _says_something(old, value) else []
+    if not _says_something(old, value):
+        # an answer that is typed now is narrowed
+        if not asked:
+            return []
+        value = value if isinstance(value, dict) else {}
+        # an untyped old side has no `$ref` for `_schema` to end a schema that holds itself by
+        step = ("untyped", json.dumps(new_value, sort_keys=True))
+        if step in seen:
+            return []
+        seen = seen | {step}
+    return _values(old, new, where, value, new_value, asked=asked, seen=seen)
+
+
+def _key_names(
+    old: _Document,
+    new: _Document,
+    where: str,
+    old_node: dict[str, Any],
+    new_node: dict[str, Any],
+    *,
+    asked: bool,
+    seen: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Compare what a key of an object may be, as a value that is sent or given (GH-5273).
+
+    `propertyNames` says it, or, where there is none, the patterns of an object typed by `patternProperties` alone:
+    pydantic writes a map of constrained keys so, and refuses any other key.
+    """
+    before, after = _names_of(old_node), _names_of(new_node)
+    if before is None and after is None:
+        return []
+    new_type = _type_of(new_node)
+    if new_type is not None and "object" not in _as_set(new_type):
+        return []
+    # an object closed to its members has no keys of any name, whether they were never there or are not any more
+    if any("propertyNames" not in node and _is_closed(node) for node in (old_node, new_node)):
+        return []
+    if before is False:
+        return []
+    if after is False:
+        return [f"{where} keys: is no longer {'taken' if asked else 'given'}"]
+    # a side that names none takes any key, of the type the other side gives them: `dict[int, V]` has no
+    # `propertyNames` where `dict[IntEnum, V]` has one of integers
+    named = [(new, after), (old, before)]
+    types = [document.resolve(names).get("type") for document, names in named if isinstance(names, dict)]
+    any_key = {"type": next((type_ for type_ in types if type_), "string")}
+    return _schema(
+        old,
+        new,
+        f"{where} keys",
+        any_key if before is None or before is True else before,
+        any_key if after is None or after is True else after,
+        asked=asked,
+        seen=seen,
+    )
+
+
+def _names_of(node: dict[str, Any]) -> Any:  # noqa: ANN401
+    """Give the schema a key of an object is held to, None where it names none."""
+    if "propertyNames" in node or not _is_of_patterns(node):
+        return node.get("propertyNames")
+    return {"type": "string", "pattern": "|".join(sorted(node["patternProperties"]))}
+
+
+def _is_of_patterns(node: dict[str, Any]) -> bool:
+    """Tell whether an object is typed by `patternProperties` alone."""
+    return bool(node.get("patternProperties")) and "additionalProperties" not in node and "properties" not in node
+
+
+def _is_closed(node: dict[str, Any]) -> bool:
+    """Tell whether an object takes no key but the members it names, as `_map` reads it."""
+    others = node.get("additionalProperties")
+    return others is False or (others is None and "properties" in node and "patternProperties" not in node)
 
 
 def _values(

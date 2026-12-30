@@ -17,7 +17,7 @@ of `Options`; a unit type converted to another unit is not checked) and are gene
 sentinel, a unit that was not converted or a column read from the wrong place, never a record. What they cannot catch is
 a sentinel that looks like data, such as 99.9 % relative humidity, a -1 for "no snow" in a depth that may be read from a
 gauge, or 0 for "not measured"; that part of #2615 is read off the source's own documentation, not off the numbers.
-Nor do they catch a -999 where the quantity has no bound at all (a discharge: a tidal river runs backwards), and a value
+Nor do they catch a -999 where the quantity has no bound at all (a distance to a river gauge), and a value
 that is converted on its way, such as -999 kJ/m² of radiation (-99.9 J/cm²) or -9999 mm of a depth (-999.9 cm),
 is caught only if the converted number lies outside.
 

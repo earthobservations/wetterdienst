@@ -49,13 +49,10 @@ from wetterdienst.provider.dwd.pollen import DwdPollenMetadata
 from wetterdienst.provider.dwd.road import DwdRoadMetadata, DwdRoadRequest
 from wetterdienst.provider.dwd.swsmos import DwdSwsmosMetadata
 from wetterdienst.provider.dwd.uvi import DwdUviMetadata
-from wetterdienst.provider.ea.hydrology import EAHydrologyMetadata, EAHydrologyRequest
-from wetterdienst.provider.eaufrance.hubeau import HubeauMetadata, HubeauRequest
 from wetterdienst.provider.eccc.observation import EcccObservationMetadata, EcccObservationRequest
 from wetterdienst.provider.fmi.observation import FmiObservationMetadata, FmiObservationRequest
 from wetterdienst.provider.geosphere.observation import GeosphereObservationMetadata, GeosphereObservationRequest
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationMetadata
-from wetterdienst.provider.imgw.hydrology import ImgwHydrologyMetadata, ImgwHydrologyRequest
 from wetterdienst.provider.imgw.meteorology import ImgwMeteorologyMetadata, ImgwMeteorologyRequest
 from wetterdienst.provider.ipma.observation import IpmaObservationMetadata
 from wetterdienst.provider.knmi.observation import KnmiObservationMetadata, KnmiObservationRequest
@@ -70,7 +67,6 @@ from wetterdienst.provider.nrcs.snotel import NrcsSnotelMetadata
 from wetterdienst.provider.nws.observation import NwsObservationMetadata, NwsObservationRequest
 from wetterdienst.provider.rmi.observation import RmiObservationMetadata, RmiObservationRequest
 from wetterdienst.provider.smhi.observation import SmhiObservationMetadata, SmhiObservationRequest
-from wetterdienst.provider.wsv.pegel import WsvPegelMetadata, WsvPegelRequest
 from wetterdienst.settings import Auth
 from wetterdienst.ui.core import resolve_network
 
@@ -89,13 +85,10 @@ ALL_METADATA = [
     DwdRoadMetadata,
     DwdSwsmosMetadata,
     DwdUviMetadata,
-    EAHydrologyMetadata,
     EcccObservationMetadata,
     FmiObservationMetadata,
     GeosphereObservationMetadata,
-    HubeauMetadata,
     HungaroMetObservationMetadata,
-    ImgwHydrologyMetadata,
     ImgwMeteorologyMetadata,
     IpmaObservationMetadata,
     KnmiObservationMetadata,
@@ -110,7 +103,6 @@ ALL_METADATA = [
     NwsObservationMetadata,
     RmiObservationMetadata,
     SmhiObservationMetadata,
-    WsvPegelMetadata,
 ]
 
 DF_STATIONS_MINIMUM_COLUMNS = {
@@ -896,34 +888,6 @@ def test_api_eccc_observation(default_settings: Settings) -> None:
 
 
 @pytest.mark.remote
-def test_api_imgw_hydrology(default_settings: Settings) -> None:
-    """Test imgw hydrology API."""
-    request = ImgwHydrologyRequest(
-        parameters=[("daily", "hydrology")],
-        start="2023-01-01",
-        end="2023-01-31",
-        settings=default_settings,
-    ).all()
-    assert not request.df.is_empty()
-    assert set(request.df.columns).issuperset(DF_STATIONS_MINIMUM_COLUMNS)
-    # the IMGW list gives a founding year, not the period of the record, and the gauge zero, not the station's
-    # elevation; the reader leaves these columns null, and no region is listed
-    assert _is_complete_stations_df(
-        request.df,
-        exclude_columns={"start_timestamp", "end_timestamp", "elevation", "region"},
-    )
-    first_start_date = request.df.get_column("start_timestamp").gather(0).to_list()[0]
-    if first_start_date:
-        assert first_start_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    values = next(request.values().query()).df
-    assert set(values.columns).issuperset(DF_VALUES_MINIMUM_COLUMNS)
-    assert _is_complete_values_df(values)
-    first_date = values.get_column("timestamp").gather(0).to_list()[0]
-    assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    assert not values.drop_nulls(subset="value").is_empty()
-
-
-@pytest.mark.remote
 def test_api_imgw_meteorology(default_settings: Settings) -> None:
     """Test imgw meteorology API."""
     request = ImgwMeteorologyRequest(
@@ -995,60 +959,6 @@ def test_api_noaa_ghcn_daily(default_settings: Settings) -> None:
 
 
 @pytest.mark.remote
-def test_api_wsv_pegel(default_settings: Settings) -> None:
-    """Test wsv pegel API."""
-    # stage at the 15-minute gauges, which is two thirds of the network
-    request = WsvPegelRequest(
-        parameters=[("15_minutes", "data", "stage")],
-        **_last_days(1),
-        settings=default_settings,
-    ).all()
-    assert not request.df.is_empty()
-    assert set(request.df.columns).issuperset(DF_STATIONS_MINIMUM_COLUMNS)
-    assert _is_complete_stations_df(
-        request.df,
-        exclude_columns={"start_timestamp", "end_timestamp", "latitude", "longitude", "elevation", "region"},
-    )
-    first_date = request.df.get_column("start_timestamp").gather(0).to_list()[0]
-    if first_date:
-        assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    values = next(request.values().query()).df
-    assert set(values.columns).issuperset(DF_VALUES_MINIMUM_COLUMNS)
-    assert _is_complete_values_df(values)
-    first_date = values.get_column("timestamp").gather(0).to_list()[0]
-    assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    assert not values.drop_nulls(subset="value").is_empty()
-
-
-@pytest.mark.remote
-def test_api_ea_hydrology(default_settings: Settings) -> None:
-    """Test ea hydrology API."""
-    request = EAHydrologyRequest(
-        parameters=[("daily", "data", "discharge_max")],
-        start="2023-01-01",
-        end="2023-01-31",
-        settings=default_settings,
-    ).all()
-    assert not request.df.is_empty()
-    assert set(request.df.columns).issuperset(DF_STATIONS_MINIMUM_COLUMNS)
-    # the listing gives "Banks Road" no position, the only one of 9537 stations (GH-2933)
-    positioned = request.df.filter(pl.col("station_id") != "32f5b1ea-29f7-4d6c-b473-a9e5da0e59d1_U30028")
-    assert request.df.height - positioned.height <= 1
-    assert _is_complete_stations_df(
-        positioned, exclude_columns={"start_timestamp", "end_timestamp", "region", "elevation"}
-    )
-    first_date = request.df.get_column("start_timestamp").gather(0).to_list()[0]
-    if first_date:
-        assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    values = next(request.values().query()).df
-    assert set(values.columns).issuperset(DF_VALUES_MINIMUM_COLUMNS)
-    assert _is_complete_values_df(values)
-    first_date = values.get_column("timestamp").gather(0).to_list()[0]
-    assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    assert not values.drop_nulls(subset="value").is_empty()
-
-
-@pytest.mark.remote
 def test_api_nws_observation(default_settings: Settings) -> None:
     """Test nws observation API."""
     request = NwsObservationRequest(
@@ -1068,31 +978,6 @@ def test_api_nws_observation(default_settings: Settings) -> None:
     first_date = values.get_column("timestamp").gather(0).to_list()[0]
     assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
     assert not values.drop_nulls(subset="value").is_empty()
-
-
-@pytest.mark.remote
-# up to 9 minutes in a green run: many pages of a slow API
-@pytest.mark.time_limit(1200)
-def test_api_eaufrance_hubeau(default_settings: Settings) -> None:
-    """Test eaufrance hubeau API."""
-    request = HubeauRequest(
-        parameters=[("5_minutes", "data", "discharge")],
-        **_last_days(1),
-        settings=default_settings,
-    ).all()
-    assert not request.df.is_empty()
-    assert set(request.df.columns).issuperset(DF_STATIONS_MINIMUM_COLUMNS)
-    first_date = request.df.get_column("start_timestamp").gather(0).to_list()[0]
-    if first_date:
-        assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    values = next(request.values().query()).df
-    first_date = values.get_column("timestamp").gather(0).to_list()[0]
-    assert first_date.tzinfo
-    assert set(values.columns).issuperset(DF_VALUES_MINIMUM_COLUMNS)
-    assert not values.drop_nulls(subset="value").is_empty()
-    # humanizing keys on `name_original` as declared, so emitting a lowercased "q" left the values
-    # un-humanized and made the skip criteria count the station as having no data
-    assert values.get_column("parameter").unique().to_list() == ["discharge"]
 
 
 @pytest.mark.remote

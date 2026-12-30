@@ -41,13 +41,6 @@ REMOVED: dict[tuple[str, str, str], str] = {
         "GH-3833: it read `max(wind_from_direction_of_gust PT10M)`, the upper limit of a varying wind direction and no "
         "gust's direction, which Frost lists at PT30M and PT1M only"
     ),
-    # GH-3245: no station of the service answers for them (`stations.json?timeseries=CL`, `NIEDERSCHLAG` and
-    # `NIEDERSCHLAGSINTENSITÄT` are each `[]`, 786 stations and 20 shortnames, 2026-10-21)
-    **{
-        ("WsvPegelMetadata", f"{resolution}/data", name): "GH-3245: no station of the service serves it"
-        for resolution in ("1_minute", "5_minutes", "10_minutes", "15_minutes", "hourly")
-        for name in ("chloride_concentration", "precipitation_amount", "precipitation_intensity")
-    },
     # GH-3235: null in all 49,688 observations of 108 stations; the METAR's 24 h group is only in the raw message
     **{
         (
@@ -125,17 +118,3 @@ def test_the_removals_and_source_names_are_all_gone_and_listed_once() -> None:
     assert sorted(set(REMOVED) - gone) == []
     assert sorted(set(SOURCE_NAMES) - gone) == []
     assert set(REMOVED).isdisjoint(SOURCE_NAMES)
-
-
-@pytest.mark.parametrize(
-    ("old", "new"), [("groundwater_level_max", "stage_max"), ("groundwater_level_min", "stage_min")]
-)
-def test_the_river_level_of_the_environment_agency_is_refused_with_the_stage_name(
-    old: str, new: str, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The daily river level was `groundwater_level_max` and `_min`, and the refusal names the stage (GH-3168)."""
-    from wetterdienst.model.metadata import parse_parameters  # noqa: PLC0415
-    from wetterdienst.provider.ea.hydrology import EAHydrologyMetadata  # noqa: PLC0415
-
-    assert parse_parameters(f"daily/data/{old}", EAHydrologyMetadata, on_unknown="warn") == []
-    assert f"It was renamed to '{new}' in this dataset." in caplog.text

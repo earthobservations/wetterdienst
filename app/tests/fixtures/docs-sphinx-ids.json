@@ -113,7 +113,6 @@
       "mcp-endpoint"
     ],
     "data/parameters.md": [
-      "term-clearance_height",
       "term-climate_correction_factor",
       "term-cloud_cover_above_7km",
       "term-cloud_cover_below_2km",

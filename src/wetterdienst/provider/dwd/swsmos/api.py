@@ -38,12 +38,14 @@ from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.network import download_file, drop_unreadable_cached_file, list_remote_files_fsspec
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from typing_extensions import Unpack
 
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.model.result import ValuesResult
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
@@ -321,6 +323,8 @@ class DwdSwsmosValues(TimeseriesValues):
             cause: SkipCause | None = None
             for url, ttl in candidates:
                 content = self._run_content(url, ttl, settings)
+                if content is not None:
+                    start_reading()
                 df = _read_run(content, url) if content is not None else None
                 if content is not None and df is None and not settings.cache_disable:
                     # a body that cannot be read is held under its URL for as long as a good one
@@ -339,6 +343,8 @@ class DwdSwsmosValues(TimeseriesValues):
                     # copy is held (`cache_disable`).
                     self._drop_run(url, ttl, settings)
                     content = self._run_content(url, ttl, settings)
+                    if content is not None:
+                        start_reading()
                     df = _read_run(content, url, asked_again=True) if content is not None else None
                 if df is not None:
                     frame = df
@@ -436,6 +442,18 @@ class DwdSwsmosRequest(TimeseriesRequest):
 
     metadata = DwdSwsmosMetadata
     _values = DwdSwsmosValues
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,  # noqa: ARG002
+    ) -> int:
+        """Estimate what a run holds, which is one file of every station, parsed whole (GH-4997).
+
+        Measured, peak over idle, a real run of 26 MB: about 240 MB, whatever is asked of it.
+        """
+        return 240_000 if reads else 0
 
     def _forecast_horizon_of(self, dataset: DatasetModel) -> dt.timedelta:  # noqa: ARG002
         """Give how far a run reaches: the hourly steps out to +167 h (GH-4939)."""
