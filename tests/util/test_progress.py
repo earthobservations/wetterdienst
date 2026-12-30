@@ -570,6 +570,8 @@ def test_reading_the_station_list_is_said(monkeypatch: pytest.MonkeyPatch) -> No
     """The station list is read before anything can be counted."""
     terminal = _terminal(monkeypatch)
     during: list[list[str]] = []
+    # the list is served empty, which is an error where stations are expected (GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
 
     def all_(_self: DwdObservationRequest) -> pl.LazyFrame:
         during.append(_screen(terminal.getvalue()))

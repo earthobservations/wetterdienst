@@ -380,10 +380,14 @@ defineExpose({
                 <UIcon name="i-ph-warning" class="size-4 shrink-0" />
                 {{ t('radar.stale') }}
               </p>
-              <p v-if="loading" class="radar-card-note radar-note-row" data-testid="radar-frames-loading">
-                <UIcon name="i-ph-circle-notch" class="size-4 shrink-0 motion-safe:animate-spin" />
-                {{ loading }}
-              </p>
+              <!-- the line of the loading keeps its place while nothing loads: every new list of frames brings it back, and what is under it must not
+                   jump down and up under the pointer (GH-5306) -->
+              <div v-if="frames.length" class="radar-frames-line">
+                <p v-if="loading" class="radar-card-note radar-note-row" data-testid="radar-frames-loading">
+                  <UIcon name="i-ph-circle-notch" class="size-4 shrink-0 motion-safe:animate-spin" />
+                  {{ loading }}
+                </p>
+              </div>
               <p v-if="skipped" class="radar-card-note radar-note-row radar-warning" data-testid="radar-skipped">
                 <UIcon name="i-ph-warning" class="size-4 shrink-0" />
                 {{ t('radar.framesSkipped', { count: skipped }) }}
@@ -637,6 +641,14 @@ defineExpose({
 .radar-card-note {
   font-size: 0.875rem;
   color: var(--ui-text-muted);
+}
+/* one line of a note (`.radar-card-note`), of a height said here, so that the empty line is as high as the full one */
+.radar-frames-line {
+  min-height: 1.25rem;
+  line-height: 1.25rem;
+}
+.radar-frames-line .radar-card-note {
+  line-height: inherit;
 }
 .radar-note-row {
   display: flex;

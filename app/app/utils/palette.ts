@@ -234,6 +234,17 @@ export function orderGroups(groups: PaletteGroup[]): PaletteGroup[] {
 }
 
 /**
+ * The groups with the rows that were there in the order they were in (`ids`, first to last), and what has arrived since below them: a group's new
+ * rows at its end, a new group after the ones that were there. For the rows a pointer is over, which must not move from under it (GH-5306).
+ */
+export function keepOrder(groups: PaletteGroup[], ids: readonly string[]): PaletteGroup[] {
+  const at = new Map(ids.map((id, index) => [id, index]))
+  const of = (item: PaletteItem) => at.get(item.id) ?? ids.length
+  const first = (group: PaletteGroup) => Math.min(...group.items.map(of))
+  return groups.map(group => ({ ...group, items: [...group.items].sort((a, b) => of(a) - of(b)) })).sort((a, b) => first(a) - first(b))
+}
+
+/**
  * How well a saved place answers a text, by the names it has (the reader's and the town's or station's own): null unless each word of the text starts a
  * word of one of them (after a space, a hyphen, a slash, an apostrophe), so that `ulm` is no match of `Kulmbach` and Enter never takes a saved place
  * for the middle of its name; 4 where a name is the text, 3 where it starts with it, 2 else

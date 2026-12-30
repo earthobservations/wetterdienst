@@ -39,6 +39,20 @@ if TYPE_CHECKING:
     _S = TypeVar("_S")
 
 
+# The same request with these arguments replaced; where `stations` is here, every other selection of stations (`name`,
+# `rank`, a point, a box, an id of another kind) is dropped, as a request takes one. The rows of the answer and of
+# this request are those of the uncut answer, none missing and none twice, while the source has not changed; a soft
+# flag of a check that reads a series (`stuck`, `step`, `relations`) may differ where the two meet. Its answer may
+# carry a `next` of its own. The docstring is short, as `tools/list` repeats it in the output schema of every tool.
+class NextRequest(TypedDict):
+    """Arguments to replace in the request to get what was left out; `stations` replaces any station selection."""
+
+    #: the `timestamp` argument to ask with
+    timestamp: NotRequired[str]
+    #: the stations to name, as the `stations` argument takes them, joined with commas
+    stations: NotRequired[list[str]]
+
+
 class ResponseWarning(TypedDict):
     """One thing an answer is missing, told by a `code` that stays and a `message` that may improve."""
 
@@ -53,6 +67,9 @@ class ResponseWarning(TypedDict):
     #: and the counted `missing-value-marker`, `calm-wind-direction` and
     #: `rejected-by-plausibility`, whose `message` gives the count at each, GH-4424)
     stations: NotRequired[list[str]]
+    #: how to ask for what was left out, where one request gives exactly that (`answer-truncated`, `timeout-partial`;
+    #: GH-4780): absent where no request does, which the `message` then words
+    next: NotRequired[NextRequest]
 
 
 #: the attribute of the log record of a response warning, holding its code: what tells the line that qualifies the
@@ -700,6 +717,7 @@ def warn_response(
     level: int = logging.WARNING,
     parameter: str | None = None,
     stations: Sequence[str] | None = None,
+    next_request: NextRequest | None = None,
 ) -> None:
     """Log `message` as `log` does at `level`, and record it under `code` for the answer of the request being served.
 
@@ -707,7 +725,7 @@ def warn_response(
     A warning recorded twice, as an estimate asks the same stations for each parameter, is told once.
     """
     log.log(level, message, extra={RESPONSE_WARNING_RECORD: code})
-    record_response_warning(code, message, parameter=parameter, stations=stations)
+    record_response_warning(code, message, parameter=parameter, stations=stations, next_request=next_request)
 
 
 def record_response_warning(
@@ -716,6 +734,7 @@ def record_response_warning(
     *,
     parameter: str | None = None,
     stations: Sequence[str] | None = None,
+    next_request: NextRequest | None = None,
 ) -> None:
     """Record the warning `code` for the answer of the request being served, and write nothing to a log.
 
@@ -734,6 +753,8 @@ def record_response_warning(
         warning["parameter"] = parameter
     if stations is not None:
         warning["stations"] = list(stations)
+    if next_request is not None:
+        warning["next"] = next_request
     if recorded is not None and warning not in recorded:
         recorded.append(warning)
     for call in _CALLS.get():
