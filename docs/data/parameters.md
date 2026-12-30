@@ -170,8 +170,10 @@ to either after that. The definitions above are the ones of the code, rendered a
 ## Renamed parameters
 
 Names were changed before 1.0 to say what the source's number is, mostly its statistic. A name is renamed only in the
-datasets where that applies; a request for the old name there is refused with the new one named
-(NWS's `visibility` is also the field name of its API, so it still selects the row).
+datasets where that applies; a request for the old name there is refused with the new one named, unless it is the
+source's own name, which still works and comes back under the new one (NWS's `visibility`, the Met Office's
+`wind_speed` and `wind_direction`). The tables start at 0.160.0; for an earlier name, the error of a request names the
+new one.
 
 <details>
 <summary>Wind</summary>
@@ -202,9 +204,10 @@ datasets where that applies; a request for the old name there is refused with th
 | `cloud_cover_total_midnight_to_midnight_manual` | `cloud_cover_total_mean_midnight_to_midnight_manual` | 0.160.0 |
 | `cloud_cover_total_sunrise_to_sunset` | `cloud_cover_total_mean_sunrise_to_sunset` | 0.160.0 |
 | `cloud_cover_total_sunrise_to_sunset_manual` | `cloud_cover_total_mean_sunrise_to_sunset_manual` | 0.160.0 |
+| `error_absolute_pressure_air_site` | `error_absolute_pressure_air_sea_level` | 0.206.0 |
 | `humidity_relative` | `humidity_relative_mean` | 0.160.0, 0.164.0 |
 | `humidity_relative_mean` | `humidity_relative` | 0.164.0 |
-| `pressure_air_sea_level` | `pressure_air_sea_level_mean` | 0.160.0, 0.164.0 |
+| `pressure_air_sea_level` | `pressure_air_sea_level_mean` | 0.160.0, 0.164.0, 0.186.0 |
 | `pressure_air_site` | `pressure_air_site_mean` | 0.160.0, 0.165.0 |
 | `pressure_vapor` | `pressure_vapor_mean` | 0.160.0 |
 | `visibility` | `visibility_mean` | 0.160.0 |
@@ -254,6 +257,7 @@ datasets where that applies; a request for the old name there is refused with th
 | `soil_moisture_winter_wheat_loamy_silt_00cm_60cm` | `soil_moisture_mean_winter_cereals_loamy_silt_00cm_60cm` | 0.160.0 (`winter_cereals` since 0.166.0) |
 | `soil_moisture_winter_wheat_sand_00cm_60cm` | `soil_moisture_mean_winter_cereals_sand_00cm_60cm` | 0.160.0 (`winter_cereals` since 0.166.0) |
 | `temperature_air_2m` | `temperature_air` | 0.164.0, 0.166.0 |
+| `temperature_air_mean_0_1m` | `temperature_air_0_1m` | 0.196.0 |
 | `temperature_air_min_0_05m` | `temperature_air_min_0_05m_night` | 0.163.0 |
 | `temperature_dew_point_2m` | `temperature_dew_point` | 0.164.0, 0.166.0 |
 
@@ -267,7 +271,7 @@ datasets where that applies; a request for the old name there is refused with th
 #### Wind
 
 <details>
-<summary>The rows by network, resolution and dataset (`field` is the source's own name)</summary>
+<summary>The rows by network, resolution and dataset (<code>field</code> is the source's own name)</summary>
 
 | network | resolution/dataset | field | old name | new name |
 | --- | --- | --- | --- | --- |
@@ -344,7 +348,7 @@ datasets where that applies; a request for the old name there is refused with th
 #### Humidity, pressure, cloud cover and visibility
 
 <details>
-<summary>The rows by network, resolution and dataset (`field` is the source's own name)</summary>
+<summary>The rows by network, resolution and dataset (<code>field</code> is the source's own name)</summary>
 
 | network | resolution/dataset | field | old name | new name |
 | --- | --- | --- | --- | --- |
@@ -435,7 +439,7 @@ datasets where that applies; a request for the old name there is refused with th
 #### Irradiance, soil moisture, snow depth, precipitation intensity and Beaufort
 
 <details>
-<summary>The rows by network, resolution and dataset (`field` is the source's own name)</summary>
+<summary>The rows by network, resolution and dataset (<code>field</code> is the source's own name)</summary>
 
 | network | resolution/dataset | field | old name | new name |
 | --- | --- | --- | --- | --- |
