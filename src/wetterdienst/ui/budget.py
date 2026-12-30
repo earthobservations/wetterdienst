@@ -185,6 +185,9 @@ class _Selection:
             return True
         # the end of `rest` is the request's own, which the copy holds within the bounds the request reads (`9999`)
         follow = copy.copy(self.stations.request)
+        if follow.end is None:
+            # no window on the request to ask the releases by
+            return False
         follow.start, _ = parse_timestamp_window(rest)
         earlier = copy.copy(follow)
         earlier.start = follow.start - dt.timedelta(days=1)
