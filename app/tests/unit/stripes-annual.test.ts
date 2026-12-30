@@ -135,6 +135,15 @@ describe('the annual values of GHCN daily', () => {
     expect(values(temperature(days('1999-07-01', '2002-09-30')))).toEqual({ 1999: null, 2000: 5, 2001: 5, 2002: null })
   })
 
+  it.each([['2026-12-27', 5], ['2026-12-26', null]])('count the temperature of a December read up to %s: %s', (last, value) => {
+    expect(values(temperature(days('2026-01-01', last)))).toEqual({ 2026: value })
+  })
+
+  it('count the precipitation of a December only when every day of it is there', () => {
+    expect(values(frame(PRECIPITATION, days('2026-01-01', '2026-12-30'), 1), 'precipitation')).toEqual({ 2026: null })
+    expect(values(frame(PRECIPITATION, year(2026), 1), 'precipitation')).toEqual({ 2026: 365 })
+  })
+
   it('end at the year of the last row, and start at the year of the first', () => {
     expect(Object.keys(values(temperature([...year(2010), ...year(2011)])))).toEqual(['2010', '2011'])
   })
