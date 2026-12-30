@@ -374,6 +374,8 @@ def test_search_radius_reaches_the_request(
 
     monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _record)
     # the request lists its stations before the search starts, which would otherwise be a request
+    # the core's answer to an empty list, where one is expected (`_expects_stations`, GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: pl.LazyFrame())
     request = DwdObservationRequest(
         parameters=[(resolution, dataset, "precipitation_amount")],

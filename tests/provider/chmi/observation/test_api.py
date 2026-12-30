@@ -133,13 +133,12 @@ def test_chmi_observation_stations_collapse_a_relocated_station(monkeypatch: pyt
     ]
 
 
-def test_chmi_observation_stations_of_a_catalogue_without_a_row_are_the_empty_frame(
+def test_chmi_observation_stations_of_a_catalogue_without_a_row_are_a_download_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A catalogue with its header and no station is a network without stations, typed as the stations frame is."""
-    df = _stations_of(monkeypatch, b"WSI,GH_ID,BEGIN_DATE,END_DATE,FULL_NAME,GEOGR1,GEOGR2,ELEVATION,\n")
-    assert df.is_empty()
-    assert df.schema == CHMI_STATIONS_SCHEMA
+    """A catalogue with its header and no station is no list of the network's stations (GH-5360)."""
+    with pytest.raises(DownloadError, match="holds no station"):
+        _stations_of(monkeypatch, b"WSI,GH_ID,BEGIN_DATE,END_DATE,FULL_NAME,GEOGR1,GEOGR2,ELEVATION,\n")
 
 
 _CATALOGUE = (

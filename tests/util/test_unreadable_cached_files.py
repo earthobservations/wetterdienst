@@ -815,6 +815,35 @@ def test_a_provider_that_cannot_read_a_station_list_has_it_dropped(
     assert not _held(url, tmp_path)
 
 
+def test_the_files_of_a_station_list_without_a_station_are_dropped(
+    server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every file of the list, as which of them is at fault cannot be told; within the cooldown they are kept (GH-5360).
+
+    Each reads fine and lists no station, so nothing but the empty answer says that it is none.
+    """
+    settings = Settings(cache_dir=tmp_path)
+    urls = [_url(server, "stations.csv"), _url(server, "inventory.csv")]
+
+    def all_stations(self: object) -> pl.LazyFrame:  # noqa: ARG001
+        rows = [_table(_fetch(url, settings)).clear() for url in urls]
+        return pl.concat(rows).select(pl.col("a").cast(pl.String).alias("station_id")).lazy()
+
+    monkeypatch.setattr(DwdObservationRequest, "_all", all_stations)
+    request = DwdObservationRequest(
+        parameters=[("daily", "climate_summary", "temperature_air_mean_2m")], settings=settings
+    )
+    with pytest.raises(DownloadError, match="holds no station") as raised:
+        request.all()
+    assert raised.value.url == urls[-1]
+    assert not any(_held(url, tmp_path) for url in urls)
+    for _ in range(2):
+        with pytest.raises(DownloadError):
+            request.all()
+    assert all(_held(url, tmp_path) for url in urls)
+    assert server.hits["/stations.csv"] == 2  # ty: ignore[unresolved-attribute]
+
+
 def test_a_provider_that_cannot_read_the_history_of_a_station_has_it_dropped(
     server: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
