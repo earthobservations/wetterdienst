@@ -33,6 +33,15 @@ describe('settings schema', () => {
     expect(result.friendlyLabels).toBe(false)
   })
 
+  // GH-5282
+  it('drops the units of the removed quantities from stored settings and keeps the other choices', () => {
+    const stored = {
+      ...structuredClone(SETTINGS_DEFAULTS),
+      units: { ...SETTINGS_DEFAULTS.units, temperature: 'degree_fahrenheit', concentration: 'milligram_per_liter', conductivity: 'siemens_per_meter', volume_per_time: 'liter_per_second' },
+    }
+    expect(coerceSettings(stored).units).toEqual({ ...SETTINGS_DEFAULTS.units, temperature: 'degree_fahrenheit' })
+  })
+
   it('drops invalid individual fields back to defaults', () => {
     const corrupted = {
       ...structuredClone(SETTINGS_DEFAULTS),
@@ -114,21 +123,19 @@ describe('settings schema', () => {
   })
 
   describe('the units the requests send (GH-3878)', () => {
-    it('are the backend\'s own default for the two types where the settings held another', () => {
+    it('are the backend\'s own default for the type where the settings held another', () => {
       expect(SETTINGS_DEFAULTS.units.power_per_area).toBe('watt_per_square_meter')
-      expect(SETTINGS_DEFAULTS.units.conductivity).toBe('microsiemens_per_centimeter')
     })
 
     it('are made the backend\'s default again for a settings of version 1 that holds the old default', () => {
       const stored = {
         ...structuredClone(SETTINGS_DEFAULTS),
         version: 1,
-        units: { ...SETTINGS_DEFAULTS.units, power_per_area: 'watt_per_square_centimeter', conductivity: 'siemens_per_meter', temperature: 'degree_fahrenheit' },
+        units: { ...SETTINGS_DEFAULTS.units, power_per_area: 'watt_per_square_centimeter', temperature: 'degree_fahrenheit' },
       }
       const result = coerceSettings(stored)
       expect(result.version).toBe(SETTINGS_VERSION)
       expect(result.units.power_per_area).toBe('watt_per_square_meter')
-      expect(result.units.conductivity).toBe('microsiemens_per_centimeter')
       // what else was chosen is kept
       expect(result.units.temperature).toBe('degree_fahrenheit')
     })
@@ -153,19 +160,19 @@ describe('settings schema', () => {
       expect(coerceSettings(decimal).units.fraction).toBe('decimal')
     })
 
-    it('keeps a choice of another unit of those two in a settings of version 1', () => {
+    it('keeps a choice of another unit of that type in a settings of version 1', () => {
       const stored = {
         ...structuredClone(SETTINGS_DEFAULTS),
         version: 1,
-        units: { ...SETTINGS_DEFAULTS.units, power_per_area: 'kilowatt_per_square_meter', conductivity: 'microsiemens_per_meter' },
+        units: { ...SETTINGS_DEFAULTS.units, power_per_area: 'kilowatt_per_square_meter' },
       }
-      expect(coerceSettings(stored).units).toMatchObject({ power_per_area: 'kilowatt_per_square_meter', conductivity: 'microsiemens_per_meter' })
+      expect(coerceSettings(stored).units).toMatchObject({ power_per_area: 'kilowatt_per_square_meter' })
     })
 
-    it('keeps W/cm² and S/m where a settings of the current version holds them: they are a choice by now', () => {
+    it('keeps W/cm² where a settings of the current version holds them: they are a choice by now', () => {
       const stored = {
         ...structuredClone(SETTINGS_DEFAULTS),
-        units: { ...SETTINGS_DEFAULTS.units, power_per_area: 'watt_per_square_centimeter', conductivity: 'siemens_per_meter' },
+        units: { ...SETTINGS_DEFAULTS.units, power_per_area: 'watt_per_square_centimeter' },
       }
       expect(coerceSettings(stored)).toEqual(stored)
     })
