@@ -177,12 +177,13 @@ def timeout_detail(seconds: float, *, tool: bool = False, point: bool = False, w
     """
     if waits_for in LIMITS:
         limit = LIMITS[waits_for]
-        return (
+        sentences = [
             f"The server did not answer within its request timeout of {seconds:g} seconds: it was waiting for "
-            f"{limit.provider}, which takes at most {limit.stated}, and this server keeps to that. What was read is "
-            "cached, so the same request usually gets further when it is made again. To get there at once, ask for a "
-            "shorter `timestamp` window."
-        )
+            f"{limit.provider}, which takes at most {limit.stated}, and this server keeps to that.",
+            limit.repeat,
+            "A request for fewer files, as one for a shorter `timestamp` window, waits less.",
+        ]
+        return " ".join(filter(None, sentences))
     if point:
         advice = "a shorter `timestamp` window or fewer `parameters`"
     elif tool:

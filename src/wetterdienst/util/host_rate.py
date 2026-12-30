@@ -43,14 +43,22 @@ class RateLimit(NamedTuple):
     #: who states it, and the limit in its words, for the answer of a request that ran out of time waiting for it
     provider: str
     stated: str
+    #: what a repeat of such a request can count on, empty where its copies expire before a window is over
+    repeat: str = ""
+
+
+_GETS_FURTHER = "What was read is cached, so the same request usually gets further when it is made again"
 
 
 LIMITS: dict[str, RateLimit] = {
-    "api.meteo.lt": RateLimit(180, 61.0, "LHMT (api.meteo.lt)", "180 requests a minute"),
-    # the FMI Download Service
+    "api.meteo.lt": RateLimit(180, 61.0, "LHMT (api.meteo.lt)", "180 requests a minute", f"{_GETS_FURTHER}."),
+    # the FMI Download Service. Its files are kept 5 minutes, less than the window, so a repeat of a request for more
+    # than one window's worth fetches the first of them again
     "opendata.fmi.fi": RateLimit(600, 301.0, "FMI (opendata.fmi.fi)", "600 requests in 5 minutes"),
     # their 240 an hour is not held: it would be a wait of up to an hour
-    "dataset.api.hub.geosphere.at": RateLimit(5, 1.1, "GeoSphere Austria", "5 requests a second"),
+    "dataset.api.hub.geosphere.at": RateLimit(
+        5, 1.1, "GeoSphere Austria", "5 requests a second", f"{_GETS_FURTHER} within 5 minutes."
+    ),
 }
 
 #: how long a waiting thread sleeps before it looks again whether its request has been given up

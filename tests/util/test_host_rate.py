@@ -275,8 +275,8 @@ def test_a_request_that_runs_out_of_time_while_it_waits_says_for_whom(
     assert response.json()["detail"] == (
         "The server did not answer within its request timeout of 0.5 seconds: it was waiting for LHMT (api.meteo.lt), "
         "which takes at most 180 requests a minute, and this server keeps to that. What was read is cached, so the "
-        "same request usually gets further when it is made again. To get there at once, ask for a shorter "
-        "`timestamp` window."
+        "same request usually gets further when it is made again. A request for fewer files, as one for a shorter "
+        "`timestamp` window, waits less."
     )
 
 
@@ -290,6 +290,12 @@ def test_a_wait_that_is_over_is_not_noted() -> None:
         assert cancellation.waits_for is None
         host_rate.wait("https://api.meteo.lt/v1/x")
         assert cancellation.waits_for is None
+
+
+def test_a_repeat_is_not_promised_to_get_further_where_the_copies_expire_first() -> None:
+    """FMI keeps a file 5 minutes and counts 600 over 5 minutes."""
+    assert "made again" not in timeout_detail(60, waits_for="opendata.fmi.fi")
+    assert "made again within 5 minutes" in timeout_detail(60, waits_for="dataset.api.hub.geosphere.at")
 
 
 def test_the_timeout_of_a_request_that_waited_for_no_host() -> None:
