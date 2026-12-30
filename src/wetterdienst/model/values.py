@@ -1019,7 +1019,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             for parameter in cast("Iterable[ParameterModel]", self._sr.request.parameters)
         }
         named = set(unread)
-        narrowed = self._sr._stations_filter not in NAMED_BY_ID and any(  # noqa: SLF001
+        # a WMO, WIGOS or ICAO id too is held by some datasets of a station alone (`dwd/derived`)
+        narrowed = self._sr._stations_filter != StationsFilter.BY_STATION_ID and any(  # noqa: SLF001
             not asked <= set(meta.select("resolution", "dataset").iter_rows())
             for (station_id,), meta in left
             if station_id in named

@@ -35,7 +35,7 @@ Send the same request with the arguments of `next` replaced:
   `distance`, a box, `region`, `all`, `sql` or an id of another kind.
 
 The rows of this answer and of that one are then the rows of the whole answer, none missing and none twice, as long as
-the source has not changed. A flag of a soft check that reads a series (`stuck`, `step`) may differ where the two meet.
+the source has not changed. A flag of a soft check that reads a series (`stuck`, `step`, `relations`) may differ where the two meet.
 That answer may have a `next` again: follow it until there is none. An answer may carry two, one on each warning; follow
 both.
 
@@ -49,8 +49,8 @@ A warning has a `next` only where one request gives exactly the rest. There is n
 - for a `rank` or `name` request that ran out of time;
 - where the next request could read a station otherwise: naming it by `stations` would read a dataset of it that your
   selection left out, or the station list says it ended long before the new window starts;
-- for a cut answer, where `plausibility_step` or `plausibility_stuck` is `hard` (they judge a reading by those around
-  it), or the server drops stations with too few values (`WD_TS_MIN_COVERAGE`).
+- for a cut answer, where `plausibility_step`, `plausibility_stuck` or `plausibility_relations` is `hard` (what they
+  find depends on the readings around it), or the server drops stations with too few values (`WD_TS_MIN_COVERAGE`).
 
 An answer that is both cut and out of time has a `next` on both warnings or on neither.
 

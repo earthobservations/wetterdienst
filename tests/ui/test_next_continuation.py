@@ -100,10 +100,12 @@ class Stub:
                     "elevation": 100.0,
                     "name": f"Station {station_id}",
                     "region": "x",
+                    "wmo_id": None,
                 }
                 for resolution, dataset in datasets
                 for index, station_id in enumerate(ids)
-            ]
+            ],
+            schema_overrides={"wmo_id": pl.String},
         )
 
         def catalogue(_request: DwdObservationRequest) -> pl.LazyFrame:
@@ -239,7 +241,6 @@ def test_a_rank_names_its_stations_as_a_shorter_window_would_pick_others() -> No
 
 
 @pytest.mark.usefixtures("stub")
-@pytest.mark.usefixtures("stub")
 @pytest.mark.parametrize(
     ("selection", "named"),
     [
@@ -304,7 +305,7 @@ def test_stations_that_the_next_window_would_read_otherwise_have_no_next(
     assert _nexts(answer) == []
 
 
-@pytest.mark.parametrize("check", ["step", "stuck"])
+@pytest.mark.parametrize("check", ["step", "stuck", "relations"])
 def test_a_hard_check_of_a_series_gives_no_next(stub: Stub, monkeypatch: pytest.MonkeyPatch, check: str) -> None:
     """It judges a reading by those around it, which the window for the rest may not read."""
     stub.hours = range(0, 24, 2)
@@ -493,6 +494,26 @@ def test_a_timeout_of_a_search_whose_stations_hold_one_dataset_has_no_next(
     (warning,) = [w for w in answer["metadata"]["warnings"] if w["code"] == "timeout-partial"]
     assert "00003" in warning["stations"]
     assert "next" not in warning
+
+
+@pytest.mark.parametrize("room", [1_000_000, 14_000], ids=["timeout", "timeout-and-cut"])
+def test_an_id_that_holds_a_station_for_one_dataset_has_no_next(
+    stub: Stub, monkeypatch: pytest.MonkeyPatch, room: int
+) -> None:
+    """A WMO id can name a station by the rows of one dataset (`dwd/derived`), which `stations` would widen."""
+    stub.hours = range(24)
+    monkeypatch.setattr(budget, "ANSWER_BUDGET", room)
+    for station_id in DAYS:
+        stub.listed[(station_id, "daily")] = {"wmo_id": f"1{station_id[1:]}"}
+    _slow(stub, monkeypatch)
+    params = _params(wmo_id="10001,10002,10003,10004", timestamp=WINDOW)
+
+    answer = _get(_tool(), params)
+
+    codes = [w["code"] for w in answer["metadata"]["warnings"]]
+    assert "timeout-partial" in codes
+    assert ("answer-truncated" in codes) == (room == 14_000)
+    assert _nexts(answer) == []
 
 
 def test_a_timeout_with_more_stations_left_than_a_request_may_name_has_no_next(

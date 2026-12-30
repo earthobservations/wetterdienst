@@ -176,7 +176,8 @@ class _Selection:
         listed = self.stations.df.filter(pl.col("station_id").is_in(list(ids)))
         if self.pins:
             # `stations` names a station with every dataset the list has of it, where the selection may have held some
-            if self.stations._stations_filter in NAMED_BY_ID:  # noqa: SLF001
+            # a WMO, WIGOS or ICAO id may hold a station for some datasets alone
+            if self.stations._stations_filter == StationsFilter.BY_STATION_ID:  # noqa: SLF001
                 return True
             asked = {(p.dataset.resolution.name, p.dataset.name) for p in self.stations.parameters}
             held: dict[str, set[tuple[str, str]]] = {}
@@ -214,8 +215,9 @@ def _selection_of(result: _SeriesResult, request: _SeriesRequest) -> _Selection 
         and stations.request.metadata.kind != "forecast"
         # a station's share is measured against the window
         and stations.options.min_coverage is None
-        # these judge a reading by those around it, which a shorter window may not read
-        and "hard" not in (plausibility.step, plausibility.stuck)
+        # these judge a reading by those around it, which a shorter window may not read (`relations` passes over a
+        # reading that `stuck` found)
+        and "hard" not in (plausibility.step, plausibility.stuck, plausibility.relations)
         # a row without a timestamp is in no window
         and result.df.get_column("timestamp").null_count() == 0
         # where stations are left unread too, the two `next` are only of use together
