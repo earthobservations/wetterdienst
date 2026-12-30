@@ -232,7 +232,9 @@ The provider hands over the stations of its catalogue and the core shapes them (
   [columns of a provider](../usage/python-api/select.md#columns-of-a-provider), which a test holds to the classes.
 - A frame with no rows is no stations, and a bare `pl.DataFrame()` is right: the core makes of it the empty frame of the
   columns. A provider whose catalogue can come back empty still returns early with an empty frame, because on polars
-  before 2.0 a frame without columns given a `pl.lit` column has one row, not none.
+  before 2.0 a frame without columns given a `pl.lit` column has one row, not none. The core raises a `DownloadError`
+  for a list without a station and drops the files it was made of from the cache, so a reader does neither
+  (`_expects_stations` of `TimeseriesRequest` names where none is expected).
 
 ## Step 3: Values class
 

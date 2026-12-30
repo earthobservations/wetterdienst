@@ -910,13 +910,16 @@ def test_aemet_observation_stations_raise_credential_rejected_error_for_a_refuse
         request.all()
 
 
-def test_aemet_observation_stations_keep_the_empty_result_for_an_answer(
+def test_aemet_observation_stations_of_an_estado_404_are_a_download_error(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """An `estado` of 404 for the station list is AEMET answering: no stations, warned about, as before."""
+    """An `estado` of 404 for the list of all stations is no list: AEMET has stations (GH-5360)."""
     request = _stations(monkeypatch, _AemetEnvelopeError(404, "No hay datos"))
-    with caplog.at_level(logging.WARNING, logger="wetterdienst.provider.aemet"):
-        assert request.all().df.is_empty()
+    with (
+        caplog.at_level(logging.WARNING, logger="wetterdienst.provider.aemet"),
+        pytest.raises(DownloadError, match="holds no station"),
+    ):
+        request.all()
     assert [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING] == [
         "Failed to fetch AEMET stations: No hay datos",
     ]

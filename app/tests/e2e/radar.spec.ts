@@ -248,6 +248,25 @@ test.describe('the thunderstorm cells on top of the radar', () => {
     await expect(page.getByTestId('radar-cells-faded')).toBeVisible()
   })
 
+  test('keep their place while the frames of the loop load: the line of the loading has its own (GH-5306)', async ({ page, baseURL }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    await mockBackend(page, baseURL!, { 'storm-cells': () => exampleScan() })
+    await page.route('**/api/radar/frame?**', async (route) => {
+      await held
+      await route.fallback()
+    })
+    await page.goto('/radar')
+    await expect(page.getByTestId('radar-frames-loading')).toBeVisible()
+    const control = page.getByRole('switch', { name: en.radar.cellsSwitch })
+    await expect(page.locator('.storm-cell-mark')).toHaveCount(4)
+    const before = (await control.boundingBox())!.y
+    release()
+    await loaded(page)
+    expect((await control.boundingBox())!.y).toBe(before)
+  })
+
   test('are off with the switch, which is a switch: nothing is drawn and the list is gone', async ({ page, baseURL }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page, baseURL!, { 'storm-cells': () => exampleScan() })

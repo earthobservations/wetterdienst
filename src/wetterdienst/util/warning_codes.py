@@ -369,7 +369,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "size",
         "An MCP tool's answer was cut to 40,000 characters. The message says how much is in the answer (rows, "
         "entries, warnings or cells, as the tool cuts), the range it covers and how to ask for the rest: the "
-        "`timestamp` to ask for next where the rows are cut by time, otherwise a narrower request.",
+        "`timestamp` to ask for next where the rows are cut by time (with the `stations` to name, where the request "
+        "selected them otherwise), otherwise a narrower request. The `next` member of the warning has the arguments "
+        "where one request gives exactly the rest.",
         "Ask for the rest as the message says, or narrow the request.",
         "An MCP tool's answer only: the REST API, the command line and Python answer all of it. A tool's CSV has the "
         "message in the sentence of the result (`Truncated:`). A tool's JSON `coverage` and `glossary` have it in the "
@@ -397,7 +399,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "how many stations were read (of how many, except for a `rank`), and names the stations that were not as the "
         "`stations=` that asks "
         "for them next. Rows chosen across stations (`sort` and `first`), and groups of `statistics` ranked across "
-        "them, are the best of the stations read.",
+        "them, are the best of the stations read. The `next` member of the warning has the stations where asking for "
+        "them gives exactly the rest.",
         "Ask again with the `stations=` the message gives (the `stations` member of the warning has them too, up to "
         "200), in place of the request's own selection (a `rank`, a box, a name), which `stations` cannot be "
         "combined with. A request that read no station is still the 504.",

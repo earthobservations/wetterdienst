@@ -842,6 +842,8 @@ def test_filter_by_distance_without_stations_finds_none(
     It ranked by the number of stations, which is 0 here, and so raised "'rank' has to be at least
     1." for a rank the caller never gave.
     """
+    # the core's answer to an empty list, where one is expected (`_expects_stations`, GH-5360)
+    monkeypatch.setattr(DwdObservationRequest, "_expects_stations", lambda _self: False)
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: pl.LazyFrame())
     request = DwdObservationRequest(parameters=[("daily", "climate_summary")], settings=default_settings)
 

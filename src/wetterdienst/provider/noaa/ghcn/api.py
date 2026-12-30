@@ -1180,6 +1180,8 @@ class NoaaGhcnRequest(TimeseriesRequest):
     #: the first and last year of each daily station's file, over all elements, as the inventory of the list has it:
     #: `daily_element_spans` sorted by station. A frame, as a result keeps its request: as a dict it holds about 30 MB
     _years_of_files: pl.DataFrame | None = field(default=None, init=False, repr=False, compare=False)
+    #: whether the daily list of some parameters was narrowed from one that holds stations, which may leave none
+    _narrowed_a_list: bool = field(default=False, init=False, repr=False, compare=False)
 
     def _years_of_file(self, station_id: str) -> tuple[int, int] | None:
         """Give the first and last year of a daily station's file, None where the inventory has no line for it."""
@@ -1228,6 +1230,7 @@ class NoaaGhcnRequest(TimeseriesRequest):
         from typing import cast  # noqa: PLC0415
 
         data = []
+        self._narrowed_a_list = False
         for dataset, parameters in group_parameters_by_dataset(cast("Iterable[ParameterModel]", self.parameters)):
             if dataset.resolution.value == Resolution.HOURLY:
                 data.append(self._create_metaindex_for_ghcn_hourly())
@@ -1252,6 +1255,15 @@ class NoaaGhcnRequest(TimeseriesRequest):
         if "start_timestamp" not in df.collect_schema().names():
             return df
         return df.filter(~(pl.col("resolution").eq("daily") & pl.col("start_timestamp").is_null()))
+
+    def _expects_stations(self) -> bool:
+        """Expect none where a list with stations was narrowed to elements that no station has (GH-5360).
+
+        Many of the soil temperatures are measured nowhere. An empty file of stations or inventory narrows nothing, and
+        so still raises, and so does a request that asks for the hourly list too, which is never narrowed.
+        """
+        hourly = any(resolution == Resolution.HOURLY.value for resolution, _ in self._requested_datasets)
+        return super()._expects_stations() and (hourly or not self._narrowed_a_list)
 
     def _stations_for_id_search(self) -> pl.DataFrame:
         """Build the stations of the id search without the inventory, which holds no id (GH-4075).
@@ -1520,6 +1532,7 @@ class NoaaGhcnRequest(TimeseriesRequest):
         elements = None
         if {p.name for p in parameters} != {p.name for p in dataset.parameters}:
             elements = {p.name_original.upper() for p in parameters}
+            self._narrowed_a_list = not df.join(self._years_of_files, on="station_id", how="semi").is_empty()
         inventory_df = daily_element_spans(inventory_df, elements)
         inventory_df = _years_to_timestamps(inventory_df, "first_year", "last_year").select(
             "station_id", "start_timestamp", "end_timestamp"

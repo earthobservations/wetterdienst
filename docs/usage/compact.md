@@ -86,7 +86,7 @@ of `stations` [after them](#stations) and those of `providers` [after that](#pro
 raises the version. A reader ignores a key of the header and a column of a table it does not know: adding one is no
 change of the version.
 
-**The header** has these keys, in this order, each once but the warnings:
+**The header** has these keys, in this order, each once but the warnings and `next`:
 
 - `provider`: the provider's English name and `(provider/network)`; `license`: the identifier of the licence and the
   URL of its terms, or `not stated by the provider`; `attribution`: the credit line to cite, or `none stated`; `source`:
@@ -98,6 +98,8 @@ change of the version.
   of the JSON; a warning that is about a parameter or stations the message does not name has them added in brackets.
   A cut to the size budget of a tool (`answer-truncated`) and a forecast that starts at now (`forecast-from-now`) are such
   warnings;
+- `next`, after the warnings: the arguments that ask for what a warning left out, as `timestamp=...; stations=...`
+  ([Ask for the rest](restapi/partial-answers.md#ask-for-the-rest)); one line for each warning that has them;
 - with `filter`, `sort`, `first`, `by` or `max_rows`: `search` (the options as read) and `search_totals` (what was
   searched, the rows that matched and those returned) and, where the series are not all listed, `series_not_listed`;
 - with `with_metadata`: `settings` and `unit_targets`, the settings the values were read with.

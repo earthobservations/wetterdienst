@@ -1405,6 +1405,9 @@ class DwdObservationRequest(TimeseriesRequest):
             subset=["resolution", "dataset", "station_id"], keep="first", maintain_order=True
         )
         stations_df = stations_df.sort(by=[pl.col("station_id").cast(int)], maintain_order=True)
+        if stations_df.lazy().limit(1).collect(background=False).is_empty():
+            # nothing to give an id: the core raises for this list, and names the files of the list alone (GH-5360)
+            return stations_df.lazy()
         # the WMO number is in none of the descriptions: DWD's Stationslexikon has it (GH-4073); the WIGOS id is in none
         # either: WMO's OSCAR/Surface has it for the stations whose Stations_ID is the local part of one (GH-4074)
         return with_oscar_wigos_id(with_wmo_id(stations_df, settings), settings, DWD_WIGOS_SCHEME)
