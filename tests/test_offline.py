@@ -156,6 +156,8 @@ def test_smhi_values_offline_raise_where_a_404_is_a_station_without_the_paramete
 
     parameter = SmhiObservationMetadata["daily"].datasets[0].parameters[0]
     values = object.__new__(smhi_api.SmhiObservationValues)
+    # no station list was read, which rules no station out
+    values._sr = SimpleNamespace(request=SimpleNamespace(_lists=lambda *_: True))
 
     monkeypatch.setattr(smhi_api, "_fetch", lambda *_args, **_kwargs: FileNotFoundError("404"))
     assert values._collect_parameter("1", parameter, Settings()).is_empty()

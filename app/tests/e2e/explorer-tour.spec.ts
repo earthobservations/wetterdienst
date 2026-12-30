@@ -133,6 +133,8 @@ for (const [device, viewport] of Object.entries(sizes)) {
 
     test('ends with Escape, with what was chosen still there', async ({ page, baseURL }) => {
       await mockTour(page, baseURL!)
+      // Show scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the result can be lost during the scroll (GH-5306)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=00011&startDate=2020-01-01&endDate=2020-01-31')
       await page.getByRole('button', { name: en.common.fetch, exact: true }).click()
       await expect(page.getByRole('table').first()).toBeVisible()

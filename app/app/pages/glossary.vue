@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GlossaryEntry, GlossaryResponse } from '#shared/types/api'
 import { isTopic, measurementPath, parameterPatterns, topicLabelKey, topicOfParameter } from '~/utils/measurement'
-import { matchesQuery } from '~/utils/search-index'
+import { matchesQuery, tokenize } from '~/utils/search-index'
 import { CATALOGUE_TIMEOUT_MS, gaveUpWaiting } from '~/utils/within-deadline'
 
 const { t } = useI18n()
@@ -87,16 +87,42 @@ const entries = computed<GlossaryEntry[]>(() => {
   })
   // the API returns them ordered by raw id, which bears no relation to the order of the labels on
   // screen once those are translated
-  return matching.sort((a, b) => collator.value.compare(parameterLabel(a.name), parameterLabel(b.name)))
+  // the parameter searched for by its whole name or label comes first, not wherever the alphabet has it
+  // compared as the filter reads them, so that accents, spaces and underscores count for nothing
+  const key = (text: string) => tokenize(text).join(' ')
+  const wanted = key(term)
+  const isNamed = (entry: GlossaryEntry) => !!wanted && (key(entry.name) === wanted || key(parameterLabel(entry.name)) === wanted)
+  return matching.sort((a, b) => Number(isNamed(b)) - Number(isNamed(a)) || collator.value.compare(parameterLabel(a.name), parameterLabel(b.name)))
 })
+// The parameter whose networks are shown, one at a time (GH-4875): `?parameter=` keeps it in the address, to be shared
+const opened = computed(() => typeof route.query.parameter === 'string' ? route.query.parameter : undefined)
+const router = useRouter()
+async function toggleNetworks(name: string, event: Event) {
+  const button = event.currentTarget as HTMLElement
+  const top = button.getBoundingClientRect().top
+  // without the hash, which would name another entry than the address opens
+  await router.replace({ query: { ...route.query, parameter: opened.value === name ? undefined : name }, hash: '' })
+  await nextTick()
+  // the router scrolls to the top of a page whose anchor it drops, and an entry closed above moves this one: the button is put
+  // back where it was, after the router has scrolled and before the screen is drawn
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  window.scrollBy({ top: button.getBoundingClientRect().top - top, behavior: 'instant' })
+}
+
+// a description names other parameters between backticks, which are shown as code: the odd parts, where the backticks pair up
+function codeParts(description: string): string[] {
+  const parts = description.split('`')
+  return parts.length % 2 ? parts : [description]
+}
+
 // An entry the search of the header leads to (`/glossary#temperature_dew_point`, GH-3790): once the list is there the page
 // scrolls to it, shows it as the one the reader came for (the focus is on it, which is its mark) and keeps the list as it is. An
 // entry that the field or the unit hides is shown: the link names it
 const reveal = useRevealHash()
-async function revealNamed() {
-  if (!glossary.value || !route.hash)
+async function revealNamed(hash: string = route.hash) {
+  if (!glossary.value || !hash)
     return
-  let name = route.hash.slice(1)
+  let name = hash.slice(1)
   try {
     name = decodeURIComponent(name)
   }
@@ -110,11 +136,20 @@ async function revealNamed() {
     unitType.value = undefined
   }
   await nextTick()
-  reveal(route.hash)
+  reveal(hash)
 }
 // not while the page is set up: the server's page has no hash, and the browser's first render must be the server's (GH-4668)
-watch([glossary, () => route.hash], revealNamed)
-onMounted(revealNamed)
+watch([glossary, () => route.hash], () => revealNamed())
+// the page arrived at: the entry the address names by its anchor, else the one it opens. Not again when a button opens one
+let arrived = false
+async function revealArrived() {
+  if (arrived || !glossary.value)
+    return
+  arrived = true
+  await revealNamed(route.hash || (opened.value ? `#${encodeURIComponent(opened.value)}` : ''))
+}
+watch(glossary, revealArrived)
+onMounted(revealArrived)
 </script>
 
 <template>
@@ -190,16 +225,32 @@ onMounted(revealNamed)
               <span class="text-xs font-mono text-gray-500 dark:text-gray-400">{{ entry.unit_symbol || entry.unit }}</span>
             </div>
             <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              {{ entry.description }}
+              <template v-for="(part, index) in codeParts(entry.description)" :key="index">
+                <code v-if="index % 2" class="text-[0.9em] [overflow-wrap:anywhere]">{{ part }}</code>
+                <template v-else>
+                  {{ part }}
+                </template>
+              </template>
             </p>
             <p class="text-xs font-mono text-gray-500 dark:text-gray-400 mt-1">
               {{ entry.name }}
             </p>
-            <p v-if="topicOfParameter(entry.name)" class="text-sm mt-1">
-              <NuxtLink :to="localePath(measurementPath(topicOfParameter(entry.name)!))" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm mt-1">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 min-h-6 text-primary-700 dark:text-primary-500 underline hover:no-underline text-left cursor-pointer"
+                :aria-expanded="opened === entry.name"
+                data-testid="glossary-networks-toggle"
+                @click="toggleNetworks(entry.name, $event)"
+              >
+                <span>{{ t('glossary.networks.toggle') }}<span class="sr-only">: {{ parameterLabel(entry.name) }}</span></span>
+                <UIcon :name="opened === entry.name ? 'i-ph-caret-up' : 'i-ph-caret-down'" class="shrink-0" aria-hidden="true" />
+              </button>
+              <NuxtLink v-if="topicOfParameter(entry.name)" :to="localePath(measurementPath(topicOfParameter(entry.name)!))" class="inline-flex items-center min-h-6 text-primary-700 dark:text-primary-500 underline hover:no-underline">
                 {{ t('glossary.howMeasured') }}<span class="sr-only">: {{ parameterLabel(entry.name) }}</span>
               </NuxtLink>
-            </p>
+            </div>
+            <GlossaryNetworks v-if="opened === entry.name" :parameter="entry.name" class="mt-2" />
           </div>
         </div>
       </UCard>

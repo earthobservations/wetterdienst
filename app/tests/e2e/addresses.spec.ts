@@ -32,21 +32,24 @@ const EXPLORER = '/explorer?provider=dwd&network=observation&resolution=daily&da
 const HISTORY = '/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations='
 
 test.describe('the link of the tool that is open (GH-4853)', () => {
+  // the last of each is what the tool adds to the address it was opened with, once it has its data: empty where it adds nothing
   const VIEWS = [
-    ['/stripes', '/stripes?station=00011', 'station', '00011'],
-    ['/meteogram', '/meteogram?station=10147', 'station', '10147'],
-    ['/explorer', `${EXPLORER}00011`, 'stations', '00011'],
-    ['/history', `${HISTORY}00011`, 'stations', '00011'],
-    ['/map', '/map?station=10147', 'station', '10147'],
-    ['/kostra', '/kostra?lat=52.5200&lon=13.4000', 'lat', '52.5200'],
+    ['/stripes', '/stripes?station=00011', 'station', '00011', 'show_title='],
+    ['/meteogram', '/meteogram?station=10147', 'station', '10147', ''],
+    ['/explorer', `${EXPLORER}00011`, 'stations', '00011', 'parameters='],
+    ['/history', `${HISTORY}00011`, 'stations', '00011', ''],
+    ['/map', '/map?station=10147', 'station', '10147', ''],
+    ['/kostra', '/kostra?lat=52.5200&lon=13.4000', 'lat', '52.5200', ''],
   ] as const
-  for (const [tool, view, name, value] of VIEWS) {
+  for (const [tool, view, name, value, written] of VIEWS) {
     test(`${tool}: a click on its tab leaves the view and its address`, async ({ page, baseURL }) => {
       await open(page, baseURL!, view)
       // the header's tab, or the footer's link for a tool the header has in its More menu
       const header = page.getByRole('navigation', { name: en.shell.mainNav }).locator(`a[aria-current="page"]`)
       const tab = tool === '/kostra' ? page.locator(`footer a[href^="${tool}"]`) : header
-      // the tab is the address as it is now, which the tool has written
+      // the tab is the address as it is now, which the tool has written; the address the view was opened with names the station too, so what the tool
+      // adds is waited for before the address is read (GH-5306)
+      await expect.poll(() => page.url()).toContain(written)
       await expect.poll(() => tab.getAttribute('href')).toContain(`${name}=${value}`)
       const before = page.url()
       await tab.click()

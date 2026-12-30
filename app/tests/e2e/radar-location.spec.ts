@@ -24,7 +24,13 @@ const toOrigin: string[] = []
 /** What the status says of a marked position (the position rounded, as the page writes it) */
 const shown = (position: string) => en.radar.positionShown.replace('{position}', position)
 
-/** Opens the radar page; `answered` waits for the list of the frames, which a test that presses before it has come does not */
+/**
+ * Waits for the frames of the loop: once they are all in, the line of their loading goes and the button of the position moves up with what is under it,
+ * and a press that is held while it does is lost (GH-5306)
+ */
+const framesIn = (page: Page) => expect(page.getByText(en.radar.framesReady)).toBeAttached()
+
+/** Opens the radar page; `answered` waits for the list of the frames and the frames, which a test that presses before they have come does not */
 async function open(page: Page, baseURL: string, handlers = {}, answered = true) {
   toOrigin.length = 0
   await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
@@ -35,8 +41,10 @@ async function open(page: Page, baseURL: string, handlers = {}, answered = true)
   })
   await page.goto('/radar')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.radar.title)
-  if (answered)
+  if (answered) {
     await expect(page.getByTestId('radar-newest')).toBeVisible()
+    await framesIn(page)
+  }
 }
 
 /** The highest zoom of the map's tiles: where the map is */
@@ -162,6 +170,7 @@ test.describe('the position on the radar, allowed', () => {
     // a later visit: nothing is marked until a press, and the press does not ask the browser
     await page.reload()
     await expect(page.getByTestId('radar-newest')).toBeVisible()
+    await framesIn(page)
     await expect(marker(page)).toHaveCount(0)
     await expect(page.getByRole('button', { name: en.location.storedLabel })).toBeVisible()
     await press(page).click()
@@ -283,6 +292,7 @@ test.describe('the box that keeps the position, on the radar', () => {
     await page.getByRole('navigation', { name: en.shell.mainNav }).getByRole('link', { name: en.nav.radar }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.radar.title)
     await expect(page.getByTestId('radar-newest')).toBeVisible()
+    await framesIn(page)
     await expect(page.getByRole('checkbox')).toHaveCount(0)
     await expect(page.getByTestId('use-my-location-note')).toHaveCount(0)
     await expect(marker(page)).toHaveCount(0)

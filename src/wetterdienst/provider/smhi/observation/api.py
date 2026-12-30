@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 import polars as pl
@@ -53,6 +53,7 @@ _BASE_URL = "https://opendata-download-metobs.smhi.se/api/version/1.0"
 # (no historical archive at all), via "latest-day" instead.
 _PERIODS_BY_RESOLUTION = {
     Resolution.MINUTE_1: ("latest-day",),
+    Resolution.MINUTE_15: ("corrected-archive", "latest-months"),
     Resolution.HOURLY: ("corrected-archive", "latest-months"),
     Resolution.DAILY: ("corrected-archive", "latest-months"),
     Resolution.MONTHLY: ("corrected-archive", "latest-months"),
@@ -77,6 +78,20 @@ _WIND_SPEED_OF_DIRECTION = {"3": "4", "48": "47"}
 # it is null (GH-3122).
 _CLOUD_COVER_SKY_OBSCURED = Sentinel("113")
 _CLOUD_COVER_PARAMETER = "16"
+
+# The cloud amount of a layer (parameters 29, 31, 33 and 35, "momentanvärde, 1 gång/tim", a code) is the oktas 0 to
+# 8. The code list of the parameter (parameter/29/codes.json) goes on with 9 "Molnmängden kan ej observeras på grund
+# av dimma eller högt och tätt snödrev, eller andra meteorologiska fenomen", 10 "Himlen delvis skymd", 11 to 13 words
+# for an amount ("Spridda moln", "Brutet molntäcke", "Enstaka moln"), 14 "Reserverad" and 15 "Molnmängden är inte
+# observerbar ... eller observationen är inte utförd": none is a number of oktas. -1 is in no list: station 188790
+# writes it in 1,223 hours from June to December 2019, each with the quality `Y` and a height of 0 (read 2026-12-30).
+_CLOUD_COVER_NO_AMOUNT = Sentinel("-1", "9", "10", "11", "12", "13", "14", "15")
+_CLOUD_COVER_LAYER_PARAMETERS = ("29", "31", "33", "35")
+# The height of a layer's base (parameters 28, 30, 32 and 34, meter) is 0 where none is given: station 188790 writes 0
+# beside the -1 above, and beside 3 to 8 oktas of the second to fourth layer (`latest-months`: 63, 50 and 16 hours),
+# which lie above the lowest and cannot stand on the ground (read 2026-12-30). SMHI does not document it.
+_CLOUD_NO_HEIGHT = Sentinel("0")
+_CLOUD_HEIGHT_LAYER_PARAMETERS = ("28", "30", "32", "34")
 
 
 #: the expiry the series are downloaded with: the data is rolling, so it is short
@@ -139,6 +154,7 @@ class SmhiObservationValues(TimeseriesValues):
         the speed beside it, which is read whether or not it was asked for. A station without the file of a direction
         has its speed fetched for nothing, as the collection does not go on to it.
         """
+        request = cast("SmhiObservationRequest", self._sr.request)
         urls: dict[str, None] = {}
         ttls: dict[str, CacheExpiry] = {}
         for dataset, parameters in group_parameters_by_dataset(
@@ -147,7 +163,12 @@ class SmhiObservationValues(TimeseriesValues):
             if dataset not in datasets:
                 continue
             for parameter in parameters:
+                # the speed beside a direction is read only where the direction has a series
+                if not request._lists(parameter.name_original, station_id):  # noqa: SLF001
+                    continue
                 for name in _series_names(parameter.name_original):
+                    if not request._lists(name, station_id):  # noqa: SLF001
+                        continue
                     for period, url in _series_urls(station_id, name, dataset.resolution.value).items():
                         urls[url] = None
                         ttls[url] = _series_ttl(period)
@@ -179,6 +200,9 @@ class SmhiObservationValues(TimeseriesValues):
 
     def _collect_parameter(self, station_id: str, parameter: ParameterModel, settings: Settings) -> pl.DataFrame:
         resolution = parameter.dataset.resolution.value
+        request = cast("SmhiObservationRequest", self._sr.request)
+        if not request._lists(parameter.name_original, station_id):  # noqa: SLF001
+            return pl.DataFrame()
         df = self._read_series(station_id, parameter.name_original, resolution, settings)
         if df.is_empty():
             return pl.DataFrame()
@@ -189,7 +213,11 @@ class SmhiObservationValues(TimeseriesValues):
         if beside:
             (speed,) = beside
             # the speed of the same reading, which a station without it leaves null: a 0 beside it is no calm
-            speeds = self._read_series(station_id, speed, resolution, settings)
+            speeds = (
+                self._read_series(station_id, speed, resolution, settings)
+                if request._lists(speed, station_id)  # noqa: SLF001
+                else pl.DataFrame()
+            )
             # where the speed has no file its downloads gave back what the direction took to read, which is worked on
             # now (`util.row_claim`)
             start_reading()
@@ -201,6 +229,10 @@ class SmhiObservationValues(TimeseriesValues):
             sentinels = (calm(pl.col(SPEED_BESIDE)),)
         if parameter.name_original == _CLOUD_COVER_PARAMETER:
             sentinels = (_CLOUD_COVER_SKY_OBSCURED,)
+        elif parameter.name_original in _CLOUD_COVER_LAYER_PARAMETERS:
+            sentinels = (_CLOUD_COVER_NO_AMOUNT,)
+        elif parameter.name_original in _CLOUD_HEIGHT_LAYER_PARAMETERS:
+            sentinels = (_CLOUD_NO_HEIGHT,)
         value, raw = null_sentinels(pl.col("value"), *sentinels)
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`), and so is the reading of
         # the text that is left of `value` as a number
@@ -276,6 +308,21 @@ class SmhiObservationRequest(TimeseriesRequest):
     metadata = SmhiObservationMetadata
     _values = SmhiObservationValues
 
+    #: the stations of the station list of each SMHI parameter `_all` has read
+    _station_lists: dict[str, frozenset[str]] = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    def _lists(self, name_original: str, station_id: str) -> bool:
+        """Whether a series of the parameter is to be asked for at the station (GH-4783).
+
+        Not where the parameter's station list does not have the station, which has no file of it then. The list's
+        `from` and `to` of a station are not looked at, nor the periods: the list is kept for hours (`METAINDEX`) and
+        lags the files, so a station it has is asked for every period, whatever the window. A station that SMHI adds to
+        a parameter is asked for it once the list is read anew. A list that was not read (the speed of a direction
+        asked for alone) or that names no station rules nothing out.
+        """
+        listed = self._station_lists.get(name_original)
+        return listed is None or station_id in listed
+
     def _peak_rows_of(
         self,
         reads: Sequence[DatasetRead],
@@ -284,17 +331,23 @@ class SmhiObservationRequest(TimeseriesRequest):
     ) -> int:
         """Estimate what the whole records of the parameters hold, read and kept together (GH-4997).
 
-        Measured, peak over idle, 60 hourly years: about 330 MB for one parameter and 1.6 GB for all nine; the daily
-        records of 120 years about 110 MB for the dataset.
+        Measured, peak over idle, 60 hourly years: about 330 MB for one parameter and 1.6 GB for nine; the daily
+        records of 120 years about 110 MB for the dataset. The parameters of GH-4783 and the 15 minute records have
+        not been measured and are counted the same way.
         """
         rows = 0.0
         for read in reads:
-            per_year = {Resolution.HOURLY: 8760, Resolution.DAILY: 365}.get(
-                read.parameters[0].dataset.resolution.value, 0
+            resolution = read.parameters[0].dataset.resolution.value
+            per_year = {Resolution.MINUTE_15: 35040, Resolution.HOURLY: 8760, Resolution.DAILY: 365}.get(resolution, 0)
+            # the 15 minute records begin in 1995, the others reach further back
+            at_most = 32 if resolution == Resolution.MINUTE_15 else 60
+            # a direction reads the series of its speed as well, and the 12 hour extremes are two rows a day, 1/12 of
+            # an hourly series
+            series = sum(
+                1 / 12 if parameter.name.endswith("_last_12h") else len(_series_names(parameter.name_original))
+                for parameter in read.parameters
             )
-            # a direction reads the series of its speed as well
-            series = sum(len(_series_names(parameter.name_original)) for parameter in read.parameters)
-            rows += read.years(now, at_most=60) * per_year * (0.3 + 0.3 * series)
+            rows += read.years(now, at_most=at_most) * per_year * (0.3 * min(series, 1) + 0.3 * series)
         return round(rows)
 
     def _all(self) -> pl.LazyFrame:
@@ -331,7 +384,9 @@ class SmhiObservationRequest(TimeseriesRequest):
                 raise DownloadError(file.url, msg) from file.content
             stations = json.loads(file.content.read().decode("utf-8-sig")).get("station", [])
             if not stations:
+                self._station_lists.pop(parameter.name_original, None)
                 continue
+            self._station_lists[parameter.name_original] = frozenset(str(station["id"]) for station in stations)
             df = pl.DataFrame(stations).select(
                 pl.lit(parameter.dataset.resolution.name, dtype=pl.String).alias("resolution"),
                 pl.lit(parameter.dataset.name, dtype=pl.String).alias("dataset"),

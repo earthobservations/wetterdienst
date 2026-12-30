@@ -476,12 +476,17 @@ def test_a_host_that_opens_during_a_shared_download_refuses_all_who_wait_alike(
     gate = threading.Event()
     key = ("127.0.0.1", 9, None)
 
-    def open_it() -> None:
-        for _ in range(2):
-            _fail(key, clock)
-        gate.set()
-
     with _connections(monkeypatch, gate) as tries:
+
+        def open_it() -> None:
+            # the 15 may wait before the one that asks has come to connect, and it would then be refused without a try
+            until = time.monotonic() + 30
+            while not tries and time.monotonic() < until:
+                time.sleep(0.01)
+            for _ in range(2):
+                _fail(key, clock)
+            gate.set()
+
         files = _together("http://127.0.0.1:9/a", tmp_path, ttl, monkeypatch, open_it)
         assert len(tries) == 1
         began = time.monotonic()

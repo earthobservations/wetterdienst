@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtState } from '#app'
 import { DEFAULT_PLACE, draftOfPlace, PLACE_STORAGE_KEY, placeOfEntry } from '~/composables/usePlace'
 import { SAVED_PLACES_MAX, SAVED_PLACES_STORAGE_KEY } from '~/utils/saved-places'
@@ -391,7 +391,6 @@ describe('a storage that fails', () => {
   it('follows what another tab keeps (the storage event)', async () => {
     const saved = fresh()
     saved.save(hamburg)
-    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ default: null, places: [{ id: 'other', ...toelz }] }))
     // a listener exists only inside a component's scope: the composable of the page is under test here through one
     const { mountSuspended } = await import('@nuxt/test-utils/runtime')
     const { defineComponent, h } = await import('vue')
@@ -400,8 +399,14 @@ describe('a storage that fails', () => {
       inside = useSavedPlaces()
       return () => h('div')
     } }))
+    // written once the component is there: what it read as it started is not this
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ default: null, places: [{ id: 'other', ...toelz }] }))
     window.dispatchEvent(new StorageEvent('storage', { key: SAVED_PLACES_STORAGE_KEY }))
     expect(inside.places.value.map(place => place.name)).toEqual(['Bad Tölz'])
+    // what was read is the list, also in a tab that had a write refused: it is read anew from here on
+    useState('saved-places-kept').value = false
+    window.dispatchEvent(new StorageEvent('storage', { key: SAVED_PLACES_STORAGE_KEY }))
+    expect(useState('saved-places-kept').value).toBe(true)
     wrapper.unmount()
   })
 })
@@ -424,5 +429,156 @@ describe('a place as an entry and back', () => {
 
   it('is no entry for the station of the reader\'s own position', () => {
     expect(draftOfPlace({ id: '01975', name: 'Hamburg', latitude: 53.6, longitude: 10, region: null, fromPosition: true })).toBeNull()
+  })
+})
+
+// GH-5330: another tab's changes arrive by an event that a page without the list does not hear
+describe('what another tab changed, unheard', () => {
+  /** What another tab writes: straight into the storage, with no event in this one */
+  const elsewhere = (places: Array<Record<string, unknown>>, defaultId: string | null = null) =>
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ v: 1, default: defaultId, places }))
+  const entry = (index: number) => ({ id: `o${index}`, ...town(index) })
+  const names = () => (kept().places as Array<{ name: string }>).map(place => place.name)
+
+  it('is read by a component that starts to use the list', () => {
+    fresh()
+    elsewhere([entry(1)])
+    expect(useSavedPlaces().places.value.map(place => place.name)).toEqual(['Town 1'])
+  })
+
+  it('is what a change is applied to: nothing of the other tab is written over', () => {
+    const list = fresh()
+    elsewhere([entry(1)])
+    expect(list.save(hamburg)).toBe('saved')
+    expect(names()).toEqual(['Town 1', 'Hamburg-Fuhlsbüttel'])
+    elsewhere([...kept().places, entry(2)])
+    list.rename('o1', 'Home')
+    elsewhere([...kept().places, entry(3)])
+    list.setDefault('o2')
+    elsewhere([...kept().places, entry(4)], 'o2')
+    list.move('o2', -1)
+    elsewhere([...kept().places, entry(5)], 'o2')
+    const removed = list.remove('o1')!
+    elsewhere([...kept().places, entry(6)], 'o2')
+    expect(list.restore(removed)).toBe('restored')
+    expect(names()).toHaveLength(7)
+    expect(kept().default).toBe('o2')
+  })
+
+  it('counts towards the limit, and a place or a removal it made already is no second one', () => {
+    const list = fresh()
+    elsewhere(Array.from({ length: SAVED_PLACES_MAX }, (_, index) => entry(index)))
+    expect(list.save(hamburg)).toBe('full')
+    expect(list.save(town(0))).toBe('exists')
+    elsewhere([])
+    expect(list.remove('o0')).toBeNull()
+    expect(list.places.value).toEqual([])
+  })
+
+  it('is not written over by an Undo that puts back what the other tab saved again', () => {
+    const list = fresh()
+    list.save(hamburg)
+    const removed = list.remove(list.places.value[0]!.id)!
+    elsewhere([{ ...hamburg, id: 'again' }])
+    expect(list.restore(removed)).toBe('exists')
+    expect(names()).toEqual(['Hamburg-Fuhlsbüttel'])
+  })
+
+  it('is read again after a refused write once a later one works, and by the take-over of a leftover', () => {
+    const list = fresh()
+    const refused = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+    list.save(hamburg)
+    refused.mockRestore()
+    localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '00125', name: 'Andechs', latitude: 47.9, longitude: 11.1, region: null }))
+    list.takeOverLeftover()
+    elsewhere([...kept().places, entry(1)])
+    list.save(toelz)
+    expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Andechs', 'Town 1', 'Bad Tölz'])
+  })
+
+  it('is what the take-over of a leftover adds to', () => {
+    const list = fresh()
+    elsewhere([entry(1)])
+    localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '00125', name: 'Andechs', latitude: 47.9, longitude: 11.1, region: null }))
+    list.takeOverLeftover()
+    expect(names()).toEqual(['Town 1', 'Andechs'])
+  })
+
+  it('leaves the visit\'s list where what is stored is no list', () => {
+    const list = fresh()
+    list.save(hamburg)
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, '{"places": 1}')
+    expect(useSavedPlaces().places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel'])
+  })
+
+  it('is not read into the first render of a page that is taken over from the server\'s, but once that is mounted', async () => {
+    fresh()
+    elsewhere([entry(1)])
+    const { mountSuspended } = await import('@nuxt/test-utils/runtime')
+    const { defineComponent, h } = await import('vue')
+    const nuxtApp = useNuxtApp()
+    const rendered: number[] = []
+    nuxtApp.isHydrating = true
+    onTestFinished(() => {
+      nuxtApp.isHydrating = false
+    })
+    const wrapper = await mountSuspended(defineComponent({ setup: () => {
+      const { places } = useSavedPlaces()
+      return () => {
+        rendered.push(places.value.length)
+        return h('div')
+      }
+    } }))
+    await nextTick()
+    expect(rendered).toEqual([0, 1])
+    wrapper.unmount()
+  })
+
+  it('is an empty list where the other tab cleared the storage', () => {
+    const list = fresh()
+    list.save(hamburg)
+    localStorage.removeItem(SAVED_PLACES_STORAGE_KEY)
+    list.save(toelz)
+    expect(names()).toEqual(['Bad Tölz'])
+  })
+
+  it('does not take the visit\'s list from a browser that keeps nothing', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+    })
+    const list = fresh()
+    list.save(hamburg)
+    list.save(toelz)
+    expect(useSavedPlaces().places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz'])
+  })
+
+  it('keeps an old place that the browser refused to take over into the list', () => {
+    localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.63, longitude: 10, region: 'Hamburg' }))
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError')
+    })
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+    })
+    const list = fresh()
+    expect(useSavedPlaces().places.value).toEqual(list.places.value)
+    expect(list.places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel'])
+  })
+
+  it('does not take it where the browser cannot be read', () => {
+    const list = fresh()
+    list.save(hamburg)
+    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+    })
+    expect(useSavedPlaces().places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel'])
   })
 })
