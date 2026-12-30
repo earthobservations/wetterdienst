@@ -38,7 +38,7 @@ const NOT_MET = [
   'network-not-configured',
   'station-file-unchecked',
   'network-not-importable',
-  // `glossary` with `parameter`: the app asks for the whole list, and filters it itself
+  // `glossary` with `parameter`: the app asks with a name from the list it has
   'unknown-parameter',
   'no-alerts-for-place',
   'no-storm-cells-for-place',
