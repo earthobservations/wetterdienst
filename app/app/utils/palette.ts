@@ -41,7 +41,7 @@ export interface PaletteGroup {
    * then keep `GROUP_ORDER`.
    */
   rank?: number
-  /** The documentation, where the page or section Enter would take has the text in neither its title nor its headings: it only mentions it (GH-5374) */
+  /** The documentation, where the page or section Enter would take has the text in neither its title, its headings nor its address: it only mentions it (GH-5374) */
   mentionsOnly?: boolean
   /** How many results there are where the group shows only some of them and has no page for the rest, which the live region says (GH-5325) */
   total?: number

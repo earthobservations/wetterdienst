@@ -48,6 +48,7 @@ const DOCS_INDEX = buildIndex([
   { kind: 'docs-page', title: 'Find a station by id', alias: 'station ids', text: 'Hamburg airport is EDDH, Frankfurt EDDF', to: '/docs/usage/station_ids' },
   // a page whose text has station ids, as the documentation of the ids has them, and one whose title is one (GH-5374)
   { kind: 'docs-page', title: 'Station ids', alias: 'ids', text: 'WMO 10381, WIGOS 0-20000-0-10381, ICAO EDDB, at Dresden 01048', to: '/docs/usage/ids' },
+  { kind: 'docs-page', title: 'Wetterdienst', alias: 'docs', summary: 'Everything about it', text: 'The docs', to: '/docs' },
   { kind: 'docs-page', title: 'The station 10999', summary: 'A page about one station', to: '/docs/usage/station-10999' },
   { kind: 'docs', title: 'Dark mode', context: 'Web app', contextAsText: true, summary: 'The theme follows the system', to: '/docs/web-app/search-and-settings' },
   { kind: 'docs-page', title: 'Dew point', alias: 'dew point', summary: 'The temperature at which the air is saturated', to: '/docs/data/dew-point' },
@@ -768,6 +769,15 @@ describe('the command palette finding the words of the app', () => {
       // a station of a list is the highlight, not the page
       await vi.waitFor(() => expect(selected(wrapper)).toContain('GHCN daily'))
       expect(headings(wrapper).indexOf('All networks')).toBeLessThan(headings(wrapper).indexOf('Documentation'))
+    })
+
+    it('leaves a page that the text names by its address above the offer for four capitals', async () => {
+      searchMode = 'none'
+      noForecastStations = true
+      const wrapper = await mountPalette()
+      await wrapper.find('input[role="combobox"]').setValue('DOCS')
+      await vi.waitFor(() => expect(headings(wrapper)).toContain('Documentation'))
+      expect(selected(wrapper)).toContain('Everything about it')
     })
 
     it('leaves a page whose title has the number above the offer', async () => {

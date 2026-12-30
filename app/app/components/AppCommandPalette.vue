@@ -463,6 +463,11 @@ function wordGroup(id: string, label: string, hits: Hit[], more: (hidden: number
 }
 
 /** The words of the app that answer what is typed: the entries and methods, the glossary, the settings; none before a word is typed */
+/** Whether a hit of the documentation has the text in its title, its headings or its page's address, which the index counts as a title (`/docs` is found by `docs`) */
+function namesText(hit: Hit): boolean {
+  return matchesQuery(text.value, [hit.title, hit.context, hit.to.split('#')[0]!.split('/').pop()])
+}
+
 const wordGroups = computed<PaletteGroup[]>(() => {
   if (!site || !text.value)
     return []
@@ -475,7 +480,7 @@ const wordGroups = computed<PaletteGroup[]>(() => {
     wordGroup('glossary', t('glossary.title'), site.findGlossary(text.value), moreItem('glossary', t('glossary.title'), `/glossary?q=${encodeURIComponent(text.value)}`)),
     // the documentation's pages and sections (GH-3419): English whatever the language of the interface, so its words are marked as that language; no "more" option, the
     // documentation has no page that lists a search's results
-    { id: 'docs', label: t('common.documentation'), rank: rankOfDocs(docHits, textWords.value), mentionsOnly: !!docHits[0] && !matchesQuery(text.value, [docHits[0].title, docHits[0].context]), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
+    { id: 'docs', label: t('common.documentation'), rank: rankOfDocs(docHits, textWords.value), mentionsOnly: !!docHits[0] && !namesText(docHits[0]), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
     wordGroup('settings', t('common.settings'), of('settings'), moreItem('settings', t('common.settings'), '/settings')),
   ]
 })
@@ -734,7 +739,7 @@ const ranked = computed<PaletteGroup[]>(() => {
   // bonus of a page's title would otherwise put it above (GH-5374)
   const asId = !!typedId.value && (typedId.value.kind !== 'icao' || typedId.value.id === text.value)
   const after = asId ? answering.filter(group => group.mentionsOnly) : []
-  // the offer for four letters is below every group that answers, which is how Enter is never taken for it
+  // the offer for four letters is below every group that answers (but for a page that only mentions a code in capitals), which is how Enter is never taken for it
   const below = Math.min(RANK.idOfferWord, ...answering.filter(group => !after.includes(group)).map(group => (group.rank ?? 0) - 0.01))
   const offer = idGroupsFor(others, settled, below)
   const placed = found.map(group => after.includes(group) && offer[0] ? { ...group, rank: Math.min(group.rank!, offer[0].rank! - 0.01) } : group)
