@@ -2,7 +2,53 @@
 
 The search of the header finds a page, a station, a place, a word of the app or a section of the documentation. The Settings page keeps what the reader chooses in the browser: the language, the theme, the units and the tools of the tab bar.
 
-## Search
+<p><a class="docs-open-tool" href="/settings">Open the settings</a></p>
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/search-and-settings/result-narrow-light.webp" width="780" height="1408">
+<img src="/shots/search-and-settings/result-wide-light.webp" alt="The search of the header with “hamburg” typed in: the city of Hamburg and stations named after it" width="1100" height="720" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/search-and-settings/result-narrow-dark.webp" width="780" height="1408">
+<img src="/shots/search-and-settings/result-wide-dark.webp" alt="The search of the header with “hamburg” typed in: the city of Hamburg and stations named after it" width="1100" height="720" loading="lazy" :zoom="false">
+</picture>
+<figcaption>A search for “hamburg”. Places © OpenStreetMap contributors, via Photon.</figcaption>
+</figure>
+
+## What you can do
+
+Three steps make the app find your places and speak your units.
+
+### 1. Search
+
+Press **Search** in the header, or Ctrl+K or ⌘K, and type the name or number of a station, the name of a town or a word of the app. Choose a result to open it.
+
+**Tip:** a position such as `52.52, 13.40` opens the map at that point.
+
+### 2. Save a place
+
+**Save place**, the star beside the name of what a tool shows, keeps it in your browser. [Ask the weather](ask-the-weather.md) starts at your default place.
+
+### 3. Choose language, theme and units
+
+On the Settings page choose the language, light or dark, the units and the tools of the tab bar. They are kept in your browser.
+
+<picture class="docs-shot docs-shot-light">
+<img src="/shots/search-and-settings/units-light.webp" alt="The Units card of the Settings page on a phone" width="390" height="540" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<img src="/shots/search-and-settings/units-dark.webp" alt="The Units card of the Settings page on a phone" width="390" height="540" loading="lazy" :zoom="false">
+</picture>
+
+## More details
+
+<details>
+<summary>
+
+### Search
+
+</summary>
 
 **Search** (the button in the header, or Ctrl+K or ⌘K) goes to any page, to a station by its name or number or to a provider, and sets the theme or the language.
 
@@ -20,7 +66,14 @@ A result leads to its anchor: an entry (`/measurement#wind`), a glossary paramet
 
 The index of the pages is built from the sources when the app is built, one file for each language, and loaded the first time the search is opened, not with the page; the glossary is the one the glossary page loads, asked for at that moment; the index of the documentation's sections is one file for all languages (`/docs-search.json`, about 260 kB compressed), loaded then too; nothing is sent anywhere else.
 
+</details>
+
+<details>
+<summary>
+
 ### Stations in the search
+
+</summary>
 
 From three letters on, a moment after the last key, the search looks in the lists that you choose in the settings, under "Stations in the search" (kept in the browser like the other settings): the forecast's points (DWD MOSMIX), DWD's measuring stations (the daily climate summary's list) and NOAA GHCN daily (133k stations). **MOSMIX and GHCN are on, DWD's measuring stations are off** until you turn them on.
 
@@ -36,7 +89,14 @@ A list that is not there yet (the first read after a start: GHCN daily's takes s
 
 A **WMO number** (five digits, `10381`), a **WIGOS identifier** (`0-20000-0-10381`, `0-276-3-…`) or an **ICAO code** (four letters, `EDDH`) typed in also offers "Search all networks for 10381", **whatever the settings choose**: it is run on Enter or a click and never for a key (it asks the backend's `GET /api/station-ids`, which reads about 30 MB of station lists: about 9 s the first time, a second after), says "Searching all networks …" while it runs, is given up when you type something else, and lists the stations of every network that carries the id, each with its provider, network and id: a network the map shows leads to the map with the station picked, any other to the Explorer with the provider, network, resolution, dataset and station chosen (it says "opens the Explorer"). Four letters are a word as often as a code (`wind`, `kiel`): unless they are typed in capitals, the offer for them is made only where nothing else answers the text and every list has answered, and it never comes before what the text finds, so Enter does not take it.
 
+</details>
+
+<details>
+<summary>
+
 ### Places in the search
+
+</summary>
 
 From three letters, 400 ms after the last key, the search finds a place by its name in OpenStreetMap's data, as a group "Places" after a point typed in and before the stations, each with what it is (town, county, mountain, airport, …) and where it lies (`Bad Tölz`, Town · Bayern, Germany). A place opens the map at its point (`/map?lat=47.7614&lon=11.5583`), which picks the nearest station as a click there would. The group is shown with the credit that OpenStreetMap's licence (ODbL) asks for and "via Photon".
 
@@ -50,7 +110,14 @@ The requests count against the limit of the client like the other `/_search` rou
 
 Nothing of a request is logged. The operator switches the places off with `NUXT_PLACES_SEARCH=off` (the route then answers `state: "off"` and asks nobody, and the search shows no group; `on`, `true`, `1`, `yes` and `enabled` leave it on, and any other text switches it off, so a typing mistake never leaves it running, and the server says so once when it starts, naming the value); `NUXT_PLACES_PHOTON_BASE` is the address of Photon's API, empty for komoot's public server (a Photon of your own, or a stand-in in tests, which never ask komoot).
 
-## Places in the tools
+</details>
+
+<details>
+<summary>
+
+### Places in the tools
+
+</summary>
 
 The same places (GH-3791), asked for by the same route and under the same rules (from three letters, after a pause, never a position, with the credit shown and `NUXT_PLACES_SEARCH=off` honoured), are found in three more places. What is typed in them goes to Photon through the app's server, as it does in the search.
 
@@ -60,11 +127,25 @@ A link of the tools below carries a place as `lat`, `lon`, `placeName` and `plac
 
 The places are used in [Forecast](forecast.md#places), [Ask the weather](ask-the-weather.md#places) and the [Explorer](explorer.md#places). [Compare](compare.md#places) takes a place too, with its own rule for the station.
 
-## Other names of a place
+</details>
+
+<details>
+<summary>
+
+### Other names of a place
+
+</summary>
 
 The station lists of the tools (Forecast, Map, Climate stripes, Comparison, Explorer, History) match the text against the names they hold, so `Munich` is in none of them. Where a list matches fewer than five stations of its own, the app also asks the backend (`GET /api/stations?name=`, backend 0.209.0 or later) after a short pause in typing, and lists what it finds behind the list's own matches: `Munich` finds the stations of München. A lookup that fails or takes long leaves the list as it is.
 
-## Saved places
+</details>
+
+<details>
+<summary>
+
+### Saved places
+
+</summary>
 
 Up to ten places are kept in the browser (`localStorage` `wd-places`: in no link, and sent nowhere), as a town found by its name or a station, in the order you give them; the first, or the one you make the default, is where [Ask the weather](ask-the-weather.md) starts. A list that the browser will not keep (a private window blocks its storage) is the visit's, and the notice says so.
 
@@ -76,11 +157,25 @@ The dropdown "Saved places" in the station searches only chooses an entry and ma
 
 The [place dialog of Ask the weather](ask-the-weather.md#places) lists the saved places as it opens, the default one first, each marked with a star; **Manage saved places** below the list opens the same panel on the page. While you type, there and in the search of the header, the saved places of which a word of a name (yours or the place's own) starts with what you typed come before the towns and stations, which do not list them a second time. Five are shown and **Show all saved places** lists the rest. In the search of the header a saved station of a network the map shows opens the map with it picked; a saved town, and a station of any other network, open the map at that point.
 
-## Settings and units
+</details>
+
+<details>
+<summary>
+
+### Settings and units
+
+</summary>
 
 What the Settings page (`/settings`) holds is kept in the browser: the language, light or dark, which four tools are in the tab bar of a phone (see [Arrange tools](index.md#arrange-tools)), plain-language labels for the parameters, and whether and in which units the values are converted. Where the browser refuses its storage the settings hold for the visit and are the defaults at the next.
 
+</details>
+
+<details>
+<summary>
+
 ### Request options and the Explorer
+
+</summary>
 
 The settings of a request that the explorer offers are the [options](../usage/settings.md#options) of the library (`shape`, `min_coverage`, `drop_nulls`, the estimate radii), under the names the REST API takes them by.
 
@@ -96,7 +191,14 @@ A link of an earlier version is compared with the settings once the server has a
 
 **Reset** on the Settings page goes back to the server's settings where it has answered in that load, and else to the defaults of the app, and the next load asks the server again.
 
+</details>
+
+<details>
+<summary>
+
 ### Units in the tools
+
+</summary>
 
 The climate stripes, on their page and in the map's panel, ask for the unit the Settings page chooses for their kind (`unit_targets` of `/api/values`, or of the app's own `/_ghcn/annual` for GHCN daily) and write the unit the answer names in the sentence, the table and the hover texts; the colours are relative and do not change with it.
 
@@ -105,3 +207,5 @@ The forecast, its widget, the forecast in the map's panel, and the home page's q
 What they compare a value with (rain or snow, the weather of a day, the wind barbs, "hotter than usual", "stormy") is judged in millimetres, degrees Celsius and metres per second, so a verdict is the same in every unit.
 
 The widget has no unit parameter in its address: it takes the units from the settings of the browser it runs in.
+
+</details>

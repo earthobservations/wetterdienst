@@ -2,6 +2,33 @@
 
 Three things of the app can be put on another page: the forecast of a station, as a frame or as an image, the climate stripes of a station, as an image, and the DWD weather warnings of a place, as a badge. An image needs no script and no frame, so it works in a README, a wiki, an e-mail or a chat message.
 
+<p><a class="docs-open-tool" href="/meteogram?station=10147">Open the Forecast of Hamburg</a></p>
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-light.webp" width="780" height="1408">
+<img src="/shots/embedding/result-wide-light.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="720" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-dark.webp" width="780" height="1408">
+<img src="/shots/embedding/result-wide-dark.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="720" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The frame with the forecast of Hamburg-Fuhlsbüttel. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
+
+## What you can do
+
+Three steps put the weather of a station on your page.
+
+### 1. Choose what to put there
+
+The forecast of a station can be put on another page in two ways: as a **frame** (`/widget`) on a website, and as an
+**image** (`/meteogram.svg`) everywhere else.
+
+The stripes and the warnings are images too.
+
+### 2. Copy its address
+
 The app hands you the address of each image, for what is on your screen:
 
 | Image | Where the button is |
@@ -10,10 +37,11 @@ The app hands you the address of each image, for what is on your screen:
 | Climate stripes, `/stripes.svg` | on the Climate stripes page, **Copy image address** in the **Download image** menu under the stripes (**Copy address of the stripes image** in the views with bars), once they are drawn, with their kind and window (not in the table view) |
 | Weather warnings, `/warnings.svg` | on the Map, **Copy address of the warnings image** under the warnings of the place, while **Warnings** is on and the address names a place (`lat` and `lon`) in the area the Map shows warnings for (Germany and its surroundings): a point clicked on the map away from its station, or one a link names. A station clicked on the map has no place in the address, and your own position is never in it |
 
-## Embed the forecast on another site
+### 3. Put it on your page
 
-The forecast of a station can be put on another page in two ways: as a **frame** (`/widget`) on a website, and as an
-**image** (`/meteogram.svg`) everywhere else.
+Paste the frame, or the image, with the snippet of its section below.
+
+## Embed the forecast on another site
 
 | | The frame, `/widget` | The image, `/meteogram.svg` |
 |---|---|---|
@@ -44,6 +72,13 @@ setting for it):
   loading="lazy"
   referrerpolicy="strict-origin-when-cross-origin"></iframe>
 ```
+
+<details>
+<summary>
+
+#### Height, theme and the site's policies
+
+</summary>
 
 - The height of the frame depends on what the forecast shows. In a frame wider than 40 rem (640 px at the usual text
   size) the widget draws the chart, whose height is that of the panels it shows: 674 px for the wind, the
@@ -79,6 +114,8 @@ If a reverse proxy in front of the app rewrites the path before it forwards it (
 `/widget` while it is framed by another site (by any ancestor of another origin, not only the top window), so such an
 address shows a blank frame.
 
+</details>
+
 ### The forecast as an image
 
 `GET /meteogram.svg?station=10147` answers the chart of the Forecast page for a station of MOSMIX-L as an SVG image, for a
@@ -88,6 +125,17 @@ draws that option with ECharts' own SVG renderer, in the process, with no browse
 makes to the SVG of the page's chart for the same forecast, in the light and the dark scheme, to be the same one. The weather
 symbols of Yr are inline SVG (each is defined once and placed where it is used), so the image loads nothing, and a heading
 with the station, the provider's credit line, the model run and the credit that Yr's licence asks for are in the image.
+
+```markdown
+![Weather forecast for Hamburg-Fuhlsbüttel](https://wetterdienst.eobs.org/meteogram.svg?station=10147)
+```
+
+<details>
+<summary>
+
+#### Parameters, freshness and failures
+
+</summary>
 
 | Parameter | |
 |---|---|
@@ -103,10 +151,6 @@ band), and a heading above and two lines of credit below. The chart starts at th
 the moment it is, so the image is the same until the next run, and shows the hours that have passed since the run was issued, as the page's chart does.
 The default image is about 70 kB of SVG, and the whole run (240 hours) at 1,400 px about 200 kB. To show it in Markdown (the README of a repository, a wiki) or in HTML, and
 in the dark theme for a reader whose setting is dark (GitHub's READMEs follow `prefers-color-scheme` in a `<picture>`):
-
-```markdown
-![Weather forecast for Hamburg-Fuhlsbüttel](https://wetterdienst.eobs.org/meteogram.svg?station=10147)
-```
 
 ```html
 <picture>
@@ -137,6 +181,8 @@ and `502`, `503`, `504` or `429` for a backend that failed, answered something t
 (`Cache-Control: no-store` and a `Retry-After`; a `404` and a `422` are kept for five minutes). The first image after the server starts loads ECharts (about 100 MB more resident
 memory than a server that has drawn none, measured; it is not loaded before), and an image of 800 px is drawn in some 20 ms. Like the other routes of the app's server it is not part of the backend's API.
 
+</details>
+
 ## Climate stripes as an image
 
 The stripes of a station are also an image, for a page that can show an image and not a page of the app (a README, a blog, a
@@ -150,11 +196,18 @@ Without an `end_year` the stripes end with the last complete year (the year befo
 as the years end and never shows a running year; an `end_year` that is asked for is taken as it is.
 The image names the station, the years, what the colours are relative to and the provider's credit in its title and description.
 
-To show it in Markdown (the README of a repository, a wiki) or in HTML:
-
 ```markdown
 ![Warming stripes for Hohenpeißenberg, 1781 to the last complete year](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)
 ```
+
+<details>
+<summary>
+
+### Parameters, freshness and failures of the stripes
+
+</summary>
+
+To show it in Markdown (the README of a repository, a wiki) or in HTML:
 
 ```html
 <img src="https://wetterdienst.eobs.org/stripes.svg?station=02290&amp;start_year=1781" alt="Warming stripes for Hohenpeißenberg" width="640" height="80"/>
@@ -175,6 +228,8 @@ backend that failed, answered something that is no answer, or is busy (`Cache-Co
 minutes. The route is not counted by the limit per client (a refusal would be a `429` with a JSON body where an image stands).
 Like the other routes of the app's server it is not part of the backend's API.
 
+</details>
+
 ## Weather warnings as a badge
 
 DWD's weather warnings for a place are a badge too, for a page that can show an image and no script (a README, a wiki, a status
@@ -185,6 +240,17 @@ four decimals, 11 m, from any decimal), a `name` as `alerts` takes it (DWD's Ger
 warn cell id), or both, and `language` (`en`, the default, `de`, `es`, `fr` or `mul`: the language of DWD's names of the events in the
 description; the words of the badge are English). `label` replaces the left part, which is "DWD" and the name (or the point) otherwise,
 up to 32 characters.
+
+```markdown
+![DWD weather warnings for Hamburg](https://wetterdienst.eobs.org/warnings.svg?lat=53.55&lon=9.99&label=Hamburg)
+```
+
+<details>
+<summary>
+
+### What the badge says, and when
+
+</summary>
 
 | The badge says | Fill | When |
 |---|---|---|
@@ -233,10 +299,6 @@ outline says (Norddeich's centre, `53.6247, 7.1608`, is land; the same place rou
 
 To show it in Markdown (the README of a repository, a wiki) or in HTML:
 
-```markdown
-![DWD weather warnings for Hamburg](https://wetterdienst.eobs.org/warnings.svg?lat=53.55&lon=9.99&label=Hamburg)
-```
-
 ```html
 <img src="https://wetterdienst.eobs.org/warnings.svg?lat=53.55&amp;lon=9.99&amp;label=Hamburg" alt="DWD weather warnings for Hamburg" height="20"/>
 ```
@@ -255,3 +317,5 @@ As the stripes' image, the route is not counted by the limit per client (a refus
 stands); its reads wait in a queue of its own, two at a time with eight waiting (a read beyond that is a `503` badge with a
 `Retry-After` of 10 seconds), apart from the queues of the stripes and the `/_ghcn` routes. Like them it is not part of the
 backend's API.
+
+</details>

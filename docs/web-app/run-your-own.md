@@ -3,6 +3,26 @@
 The app needs a backend. The simplest is the Docker image of each, from the registry of the project, on a network
 of their own so that the app can reach the backend by its name:
 
+<p><a class="docs-open-tool" href="../usage/docker.md">Read about the Docker images</a></p>
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/run-your-own/result-narrow-light.webp" width="780" height="1408">
+<img src="/shots/run-your-own/result-wide-light.webp" alt="The API page of an instance: how a request works, and the endpoints" width="1100" height="720" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/run-your-own/result-narrow-dark.webp" width="780" height="1408">
+<img src="/shots/run-your-own/result-wide-dark.webp" alt="The API page of an instance: how a request works, and the endpoints" width="1100" height="720" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The API page, which every instance serves for itself.</figcaption>
+</figure>
+
+## What you can do
+
+Three steps bring the app and its backend up on your own machine.
+
+### 1. Start both
+
 ```bash
 docker network create wetterdienst
 docker run -d --network wetterdienst --name backend ghcr.io/earthobservations/wetterdienst
@@ -11,12 +31,27 @@ docker run -d --network wetterdienst --name app --publish=4000:4000 \
     ghcr.io/earthobservations/wetterdienst-app
 ```
 
+### 2. Open the app
+
 The app is then at <http://localhost:4000>. `NUXT_API_BASE` is the backend's `/api` (or `/api/v1`) URL, as the
 app's server reaches it: only the server reads it (no page carries it), the browser only talks to the app, which
 proxies `/api`, `/openapi.json` and the [MCP endpoint](../usage/mcp.md) `/mcp/v1` to the backend (the interactive API reference,
 at `/docs/rest-api/reference`, is a page of the app that reads the `/openapi.json`).
 The image of the backend listens on port 7890, see [Docker](../usage/docker.md). Every other option below is an environment
 variable too, read when the server starts: no rebuild.
+
+### 3. Fit it to your host
+
+Before others use it, give it the memory of [Sizing the backend](#sizing-the-backend), set its address for [search engines](#search-engines) and check the [rate limit](#rate-limit) behind a proxy.
+
+## Other ways to run it
+
+<details>
+<summary>
+
+### Docker Compose, without Docker, and versions
+
+</summary>
 
 ```{note}
 `NUXT_API_BASE` was `NUXT_PUBLIC_API_BASE` before the backend URL became private. The old name is still read when
@@ -59,7 +94,16 @@ The app is released on its own, with its own [changelog](https://github.com/eart
 as a pair with the backend: run versions of the two that were released together, as an app that is older than its
 backend can fail on a request the backend has since changed.
 
-## Sizing the backend
+</details>
+
+## More details
+
+<details>
+<summary>
+
+### Sizing the backend
+
+</summary>
 
 The backend holds an answer in memory while it builds it, and what a host can take is set by five settings of the
 backend (`WD_RESTAPI_*`, see [Settings](../usage/settings.md)). Measured on a local server with the answer of one
@@ -138,7 +182,14 @@ lets one thread work) does not make the answers faster, it makes more of them wa
 rows is a 400 `limit-exceeded` that says what to narrow, and one that waited too long for the rows of others is a 503
 `server-busy` with `Retry-After`.
 
-## What the cache needs on disk
+</details>
+
+<details>
+<summary>
+
+### What the cache needs on disk
+
+</summary>
 
 The backend keeps what it downloads from the weather services in its cache directory
 (`/home/wetterdienst/.cache/wetterdienst` in the image, a volume if you mount one, see [Docker](../usage/docker.md#user-and-cache)),
@@ -171,7 +222,14 @@ fails for (the server answers from the services without keeping the files and `G
 [Health and readiness](../usage/restapi/server.md#health-and-readiness)), but it is slower. The sizes of the cache in use:
 `du -sh` of the cache directory.
 
-## What the server draws
+</details>
+
+<details>
+<summary>
+
+### What the server draws
+
+</summary>
 
 The server sends the pages as finished HTML, not an empty shell: the home page, About, Methods, Glossary,
 Measurement, Providers, the REST API, the legal pages and the documentation hold their text in what it sends, and a
@@ -189,7 +247,14 @@ the browser alone. Two things follow for a deployment:
   write beside the server. Where you run the built server yourself, or the container with a read-only root file system,
   make the file's directory writable (a `tmpfs` at `/tmp`, say) or point the variable at a path that is.
 
-## Search engines
+</details>
+
+<details>
+<summary>
+
+### Search engines
+
+</summary>
 
 The server writes what a crawler or a link preview needs into the HTML it sends: the title, the description, the
 canonical link and the `og:` and `twitter:` tags of the path, a `<noscript>` text that is the page's own summary,
@@ -233,7 +298,14 @@ hex is ignored, and the server logs a warning when it starts. The variable is re
 rebuild. It is a setting and not a file of the build so that an instance does not serve the token of another's
 Google account.
 
-## Rate limit
+</details>
+
+<details>
+<summary>
+
+### Rate limit
+
+</summary>
 
 The server limits what costs something, per client. It counts the requests to
 
@@ -268,7 +340,14 @@ ends, in seconds since the epoch).
 The count is kept in the memory of the server process: a restart resets it, and several instances count
 separately.
 
+</details>
+
+<details>
+<summary>
+
 ### Requests under way at once
+
+</summary>
 
 The backend serves a limited number of requests at the same time for everyone (`WD_RESTAPI_MAX_CONCURRENT`, 20 by default), and a
 request that is slow by nature (a hundred stations on a cold cache, a provider that is slow that day) holds one of those places
@@ -302,7 +381,14 @@ A client whose socket takes nothing of the answer for five minutes is let go: it
 does not hold the place for ever. Node hands the socket the answer in steps of up to about 1.8 MB, so a client that reads
 less than about 6 KB/s can look like one that reads nothing.
 
+</details>
+
+<details>
+<summary>
+
 ### Who the client is
+
+</summary>
 
 By default the client is the **address of the connection**, the one thing a client cannot choose. That is right when
 users reach the app directly; behind a reverse proxy or a load balancer (and on some container networks) it
@@ -319,13 +405,27 @@ the outermost one sets alone. A request without the header is counted under the 
 A limit in the proxy in front of the app and the backend is the real protection: the app limits what passes through
 it, and a backend that is also reachable directly has no limit of its own.
 
-## Compression
+</details>
+
+<details>
+<summary>
+
+### Compression
+
+</summary>
 
 The app's server compresses the files of its build, and not its pages or what it passes on from the backend, so have the proxy in front compress HTML, JSON
 and the API's answers (`text/html`, `application/json`, `application/problem+json`, `text/csv`, `text/plain` and `text/vnd.wetterdienst.compact`). Leave `application/x-ndjson` and
 `text/event-stream` out, or make sure your proxy passes them on piece by piece: a compressor that waits for more holds back the progress of a load.
 
-## Other origins (CORS)
+</details>
+
+<details>
+<summary>
+
+### Other origins (CORS)
+
+</summary>
 
 The app answers **no** `Access-Control-Allow-Origin` unless told to: only its own pages can read it. The app used to
 answer `*` on everything, which let any web page read the API through the app, and a local instance be read by every
@@ -336,7 +436,14 @@ page its user visited.
 old behaviour. **If a page of another origin reads your instance, set it, or that page gets a CORS error after the
 update.**
 
-## What the app serves itself
+</details>
+
+<details>
+<summary>
+
+### What the app serves itself
+
+</summary>
 
 Nothing the browser runs comes from a CDN. The query panel's DuckDB-wasm (about 35 MB, about 5 MB over the wire)
 and Swagger UI (about 1.6 MB) at `/docs/rest-api/reference` are files of the app (`/_nuxt/` and `/_swagger-ui/`), so the Content
@@ -354,3 +461,5 @@ answers a note in its place.
 The app does not forward the cookies or the `Authorization` of a client to the backend, on `/api` or on `/mcp`.
 The `/api` and `/mcp` proxies are for their own path of the backend and nothing else: a request whose path resolves
 to somewhere else (`/api/../health`, `/mcp/../health`) is a `404`, and the backend is not asked.
+
+</details>
