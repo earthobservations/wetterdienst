@@ -78,6 +78,8 @@ const { questionText } = useQuestions()
 const site = props.mode === 'place' ? null : useSiteSearch()
 
 const query = ref('')
+/** What is typed, as it is searched and matched: a space at its end asks nothing new, and takes no row from the reader (GH-5306) */
+const text = computed(() => query.value.trim())
 const activeIndex = ref(0)
 const listId = useId()
 
@@ -237,20 +239,19 @@ async function searchNames(text: string, ticket: number, attempt = 0, forecast?:
 }
 
 // a key that changes what is asked gives up what is in flight for the text before it: the answer is no longer wanted
-watch(query, () => {
+watch(text, () => {
   nameSearch?.abort()
   clearTimeout(nameRetry)
 })
 
-watchDebounced(query, async (value) => {
+watchDebounced(text, async (typed) => {
   if (closed)
     return
-  const text = value.trim()
   const ticket = ++stationTicket
-  if (text.length < MIN_STATION_QUERY.value) {
+  if (typed.length < MIN_STATION_QUERY.value) {
     stations.value = []
-    stationsFor.value = text
-    stationsSearchedFor.value = text
+    stationsFor.value = typed
+    stationsSearchedFor.value = typed
     stationAnswer.value = null
     stationsPending.value = false
     // a failure was of the text before: the text now is a hint, announced as one
@@ -260,10 +261,10 @@ watchDebounced(query, async (value) => {
   stationsPending.value = true
   stationsFailed.value = false
   if (!placeMode.value) {
-    await searchNames(text, ticket)
+    await searchNames(typed, ticket)
     // not where a key gave the request up: that text was not answered (the next asks again)
     if (ticket === stationTicket && !nameSearch?.signal.aborted)
-      stationsSearchedFor.value = text
+      stationsSearchedFor.value = typed
     return
   }
   // the search of the places has its own deadline, as that of the picker's stations has, but a longer one: the backend's first answer after a start, or after
@@ -277,7 +278,7 @@ watchDebounced(query, async (value) => {
     controller.abort()
   }, PLACE_SEARCH_TIMEOUT_MS)
   try {
-    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: text }, signal: controller.signal, retry: 0, ...API_ANSWER })
+    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: typed }, signal: controller.signal, retry: 0, ...API_ANSWER })
     // an answer that comes after the deadline is none: the failure has been decided (and a fetch that does not honour its signal returns it)
     if (timedOut)
       throw new Error('timeout')
@@ -285,14 +286,14 @@ watchDebounced(query, async (value) => {
       // a station that stopped reporting years ago has no recent weather to ask about
       const recent = Date.now() - 2 * 365 * 86_400_000
       stations.value = (answer.stations ?? []).filter(station => !station.end_timestamp || Date.parse(station.end_timestamp) > recent).slice(0, 8)
-      stationsFor.value = text
+      stationsFor.value = typed
     }
   }
   catch {
     // a station search that fails leaves the pages and actions to choose from
     if (ticket === stationTicket) {
       stations.value = []
-      stationsFor.value = text
+      stationsFor.value = typed
       stationsFailed.value = true
     }
   }
@@ -331,7 +332,7 @@ function choosePlace(place: Place) {
 const { places: savedPlaces, defaultId } = useSavedPlaces()
 /** Whether the reader has asked for all of the saved places of this text */
 const allSaved = ref(false)
-watch(query, () => {
+watch(text, () => {
   allSaved.value = false
 })
 
@@ -392,8 +393,6 @@ const savedStationIds = computed(() => new Set(savedShown.value.flatMap(entry =>
 
 // ---- the groups ----------------------------------------------------------------------------------------------------
 
-/** What is typed, for the words of the app */
-const text = computed(() => query.value.trim())
 /** How many words the text has, which the rank of an index's hit is measured by */
 const textWords = computed(() => wordCount(text.value))
 /** A position typed in, with the letters this language writes the hemispheres with */
@@ -768,7 +767,6 @@ const activeId = computed(() => active.value ? optionId(active.value) : undefine
 
 /** Whether the reader has moved the highlight for the text that is typed: an arrow key, a page key, the pointer over an option */
 let moved = false
-// the text as it is searched: a space at its end asks nothing new, and takes no row from the reader
 watch(text, () => {
   activeIndex.value = 0
   moved = false

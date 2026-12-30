@@ -1487,6 +1487,22 @@ describe('the command palette finding places by name', () => {
     }
   })
 
+  it('asks nothing again for a space at the end of the text, which would take the marked station of the lists from the reader (GH-5306)', async () => {
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    const marked = () => wrapper.find('[role="option"][aria-selected="true"]')
+    await input.setValue('berlin')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-SCHONEFELD'))
+    for (let step = 0; step < 30 && !marked().text().includes('BERLIN-SCHONEFELD'); step++)
+      await input.trigger('keydown', { key: 'ArrowDown' })
+    const before = marked().attributes('id')
+    const rows = wrapper.findAll('[role="option"]').map(option => option.attributes('id'))
+    await input.setValue('berlin ')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(marked().attributes('id')).toBe(before)
+    expect(wrapper.findAll('[role="option"]').map(option => option.attributes('id'))).toEqual(rows)
+  })
+
   it('does not show the answer for a text that a newer one has taken the place of, which arrives late', async () => {
     placesMode = 'slow-first'
     const wrapper = await mountPalette()
