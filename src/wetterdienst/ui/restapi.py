@@ -162,6 +162,7 @@ from wetterdienst.ui.limits import (
     Limits,
     check_chosen_groups,
     check_chosen_rows,
+    check_files,
     check_point_rows,
     check_rows,
     check_series_count,
@@ -2251,6 +2252,7 @@ def _check_values_limits(
         reads_streamed = streamed or chooses
         if limits.max_stream_rows if reads_streamed else limits.max_rows:
             check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
+    check_files(stations, limits)
     if hold and limits.max_rows_in_flight:
         _hold_station_rows(
             stations,
@@ -2363,6 +2365,10 @@ def _geo_limit_check(limits: Limits, kind: Kind, pending: list[int]) -> Callable
     return check
 
 
+#: the stations an interpolation or a summary reads at least, which is what its files are counted for
+_STATIONS_NEEDED = {"interpolation": 4, "summary": 1}
+
+
 def _geo_reach_check(limits: Limits, distance: str, kind: Kind, pending: list[int]) -> Callable[[StationsResult], None]:
     """Give the check of `interpolate` and `summarize` of the stations within the radius around the point.
 
@@ -2373,6 +2379,17 @@ def _geo_reach_check(limits: Limits, distance: str, kind: Kind, pending: list[in
 
     def check(stations: StationsResult) -> None:
         check_stations_in_reach(stations.df.get_column("station_id").n_unique(), limits, distance=distance)
+        needed = _STATIONS_NEEDED[kind]
+        # a station this near to the point answers an interpolation alone (`core.interpolate.Weights`)
+        options = cast("Options | None", getattr(stations.request, "options", None))
+        nearby = options.estimate_nearby_radius if options is not None and kind == "interpolation" else None
+        if (
+            nearby is not None
+            and not stations.df.is_empty()
+            and cast("float", stations.df.get_column("distance").min()) < nearby
+        ):
+            needed = 1
+        check_files(stations, limits, nearest=needed)
         while pending:
             rows = pending.pop()
             read = 0

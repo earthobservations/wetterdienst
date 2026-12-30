@@ -430,6 +430,7 @@ def test_the_refusal_of_the_rows_chosen_names_a_stream_over_rest_only_and_what_t
         max_stations=0,
         max_rows=1000,
         max_stream_rows=1000,
+        max_files=0,
         max_groups=0,
         max_rows_in_flight=0,
         timeout=0,

@@ -34,7 +34,7 @@ from wetterdienst.util.network import cached_copy_is_held, download_file
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, records_warnings
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from typing_extensions import Unpack
 
@@ -167,6 +167,30 @@ class KnmiObservationValues(TimeseriesValues):
         self._edr = None
         self._edr_reads.clear()
         self._requests_counted = 0
+
+    def _count_files(self, station_ids: Sequence[str], start: dt.datetime | None, end: dt.datetime | None) -> int:
+        """Count the requests, of several stations each, as for the quota of the key (`_check_quota`)."""
+        settings = cast("Settings", self._sr.request.settings)
+        if not start or not end or "wigos_id" not in self._sr.df.columns:
+            return 0
+        requests = 0
+        for resolution_name, dataset_name in self._sr.df.select("resolution", "dataset").unique().rows():
+            dataset = self._sr.request.metadata[resolution_name][dataset_name]
+            resolution = dataset.resolution.value
+            bounds = edr.stamp_bounds(start, end, resolution, _now())
+            if bounds is None:
+                continue
+            rows = (
+                self._sr.df.filter((pl.col("resolution") == resolution_name) & (pl.col("dataset") == dataset_name))
+                .filter(pl.col("station_id").is_in(list(station_ids)))
+                .select("station_id", "wigos_id")
+                .unique(subset="station_id", maintain_order=True)
+                .rows()
+            )
+            rows = [row for row in rows if edr.is_wsi(row[1])]
+            if rows:
+                requests += self._count_requests(settings, dataset, resolution, bounds, rows)
+        return requests
 
     def _check_quota(self) -> None:
         """Refuse a query that takes more requests than the quota of the key for an hour, before anything is asked.

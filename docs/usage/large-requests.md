@@ -440,6 +440,7 @@ The limits are settings of the host, so your own server sets them for its users.
 - `WD_RESTAPI_MAX_STATIONS`
 - `WD_RESTAPI_MAX_ROWS`
 - `WD_RESTAPI_MAX_STREAM_ROWS`
+- `WD_RESTAPI_MAX_FILES`
 - `WD_RESTAPI_MAX_ROWS_IN_FLIGHT`
 - `WD_RESTAPI_TIMEOUT`
 

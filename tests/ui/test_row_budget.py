@@ -12,6 +12,7 @@ import asyncio
 import contextvars
 import threading
 import time
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
@@ -62,6 +63,7 @@ def _limits(**changes: Any) -> Limits:  # noqa: ANN401
         "max_stations": 100,
         "max_rows": 0,
         "max_stream_rows": 0,
+        "max_files": 0,
         "max_groups": 0,
         "max_rows_in_flight": _TOTAL,
         "timeout": 60.0,
@@ -1013,8 +1015,6 @@ def test_the_station_of_a_geo_request_is_counted_in_reach_before_it_waits_for_ro
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`interpolate` of a `station` is refused for the stations around it with the budget full, and does not wait."""
-    from types import SimpleNamespace  # noqa: PLC0415
-
     monkeypatch.setattr(restapi, "estimated_parameters", lambda _request, _kind: ())
     monkeypatch.setattr(restapi, "estimate_point_rows", lambda *_args: 70_000)
     monkeypatch.setattr(restapi, "estimate_point_rows_read", lambda *_args, **_kwargs: 0)

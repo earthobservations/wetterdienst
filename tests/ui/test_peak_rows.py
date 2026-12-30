@@ -344,6 +344,8 @@ def test_the_point_routes_reserve_the_station_read_where_it_is_more_than_the_win
     ticket = RowTicket(budget, None)
     limits = limits_of(restapi.Settings())
     stations = _point(DwdObservationRequest, [("hourly", "temperature_air", "temperature_air_2m")], 4)
+    # a ranking around a point says how far each station is
+    stations = replace(stations, df=stations.df.with_columns(pl.lit(5.0).alias("distance")))
     with ticketed(ticket):
         restapi._geo_reach_check(limits, "estimate_radius", "interpolation", [24])(stations)  # noqa: SLF001
     assert budget.held == estimate_point_rows_read(stations, interpolated=True)
