@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 from abc import ABC, abstractmethod
 from collections import defaultdict
@@ -83,7 +84,6 @@ from wetterdienst.util.row_claim import done_reading, start_reading
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
-    import datetime as dt
     from collections.abc import Callable, Collection, Generator, Iterable, Iterator, Mapping, Sequence
     from contextlib import AbstractContextManager
 
@@ -403,6 +403,11 @@ class StationsWalked(NamedTuple):
     total: int
 
 
+#: how far before the first date of its station list a station is still asked for: a list's date is no sure bound of
+#: the first reading (SNOTEL has elements from four years before it, ECCC from six), so `_read_window` leaves room
+_LIST_START_MARGIN_YEARS = 10
+
+
 @dataclass
 class TimeseriesValues(ABC, Generic[_UnitT]):
     """Core for sources of timeseries where data is related to a station.
@@ -719,6 +724,40 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             yield group
             if bar is not None:
                 bar.update(1 if bar.has_total else self._stations_read - read)
+
+    def _read_window(
+        self,
+        station_id: str,
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+        *,
+        first_year: int,
+        by_station: bool = True,
+    ) -> tuple[dt.datetime, dt.datetime] | None:
+        """Cut a window to what there can be files for, for a reader that asks for one per stretch of time (GH-5309).
+
+        Nothing is asked for past now, taken as far ahead as any time zone is (UTC+14) and to the full hour, so that
+        repeats within the hour ask for the same files. Nothing is asked for before the station's first year as the
+        station list has it, less `_LIST_START_MARGIN_YEARS`, or before ``first_year`` where the list has none or
+        ``by_station`` is off (where the network's first year costs little enough). The window of the request is left
+        as it is: this is for what is downloaded.
+
+        Returns:
+            The first and last instant to read, or None where no file can hold a reading of the window.
+
+        """
+        if start is None or end is None:
+            return None
+        began = None
+        if by_station and "start_timestamp" in self._sr.df.columns:
+            starts = self._sr.df.filter(pl.col("station_id") == station_id).get_column("start_timestamp")
+            # a station has a row per dataset: where one of them has no date, the others' are not its date
+            began = None if starts.null_count() else starts.min()
+        year = cast("dt.datetime", began).year - _LIST_START_MARGIN_YEARS if began is not None else first_year
+        ahead = dt.datetime.now(dt.UTC) + dt.timedelta(hours=15)
+        first = max(start, dt.datetime(max(year, 1), 1, 1, tzinfo=dt.UTC))
+        last = min(end, ahead.replace(minute=0, second=0, microsecond=0))
+        return (first, last) if first <= last else None
 
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Query data for all stations and parameters and return a DataFrame for each station.

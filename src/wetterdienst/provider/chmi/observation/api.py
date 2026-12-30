@@ -281,7 +281,10 @@ class ChmiObservationValues(TimeseriesValues):
             return [f"{_BASE_URL}/data/{config['path']}/{category}/{config['prefix']}-{station_id}-{element}.csv"]
         urls = []
         # the month files are named by UTC calendar month, which is the zone of the request's bounds
-        for year, month in _months(cast("dt.datetime", self._sr.start), cast("dt.datetime", self._sr.end)):
+        # the station list dates the whole archive, which began long before the month files did
+        start = max(cast("dt.datetime", self._sr.start), _SUBDAILY_START.replace(tzinfo=dt.UTC))
+        window = self._read_window(station_id, start, self._sr.end, first_year=SUBDAILY_FIRST_YEAR)
+        for year, month in _months(*window) if window else ():
             # the source publishes none of the years after the last one of an element that it stopped publishing
             if last_year is not None and year > last_year:
                 break
