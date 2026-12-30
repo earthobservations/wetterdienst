@@ -20,7 +20,7 @@ import polars as pl
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.routing import APIRoute
 from fastapi.utils import is_body_allowed_for_status_code
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, with_config
@@ -30,7 +30,7 @@ from starlette.routing import Route
 # not `typing.TypedDict`: pydantic refuses that as a response model on Python below 3.12
 from typing_extensions import TypedDict
 
-from wetterdienst import Author, Info, Settings, Wetterdienst, __version__
+from wetterdienst import Info, Settings, Wetterdienst, __version__
 from wetterdienst.core.reach_warnings import Kind, estimated_parameters
 from wetterdienst.core.station_search import find_stations_by_id
 from wetterdienst.exceptions import (
@@ -472,26 +472,11 @@ app.add_middleware(MetricsMiddleware, routes=lambda: _metric_routes(), mcp_serve
 _mcp_server = None
 
 # Set to True at the bottom of this module when the optional ``[mcp]`` extra (fastmcp) is installed
-# and an MCP endpoint has been mounted onto ``app`` at ``MCP_PREFIX`` and ``MCP_ALIAS_PREFIX``. Read by the index page.
+# and an MCP endpoint has been mounted onto ``app`` at ``MCP_PREFIX`` and ``MCP_ALIAS_PREFIX``. Read by `/` and
+# `/api/v1/version`.
 mcp_enabled = False
 
 log = get_one_line_logger(__name__)
-
-
-REQUEST_EXAMPLES = {
-    "dwd_observation_daily_climate_stations": "api/stations?provider=dwd&network=observation&parameters=daily/kl&periods=recent&all=true",  # noqa:E501
-    "dwd_observation_daily_climate_values": "api/values?provider=dwd&network=observation&parameters=daily/kl&periods=recent&stations=00011",  # noqa:E501
-    "dwd_observation_daily_climate_history": "api/history?provider=dwd&network=observation&parameters=daily/kl&stations=00011",  # noqa:E501
-    "dwd_observation_daily_climate_interpolation": "api/interpolate?provider=dwd&network=observation&parameters=daily/kl/temperature_air_mean_2m&station=00071&timestamp=1986-10-31/1986-11-01",  # noqa:E501
-    "dwd_observation_daily_climate_summary": "api/summarize?provider=dwd&network=observation&parameters=daily/kl/temperature_air_mean_2m&station=00071&timestamp=1986-10-31/1986-11-01",  # noqa:E501
-    "dwd_mosmix_issues": "api/issues?provider=dwd&network=mosmix&station=10147",
-    "dwd_dmo_issues": "api/issues?provider=dwd&network=dmo&station=10147",
-    "dwd_swsmos_issues": "api/issues?provider=dwd&network=swsmos&station=A006",
-    "dwd_weather_alerts": "api/alerts?granularity=community&format=geojson",
-    "dwd_storm_cells": "api/storm-cells?format=geojson&track=false",
-    "dwd_kostra": "api/kostra?latitude=52.52&longitude=13.40&duration=60",
-    "station_ids": "api/station-ids?wmo_id=10381",
-}
 
 
 def _problem_response(
@@ -846,9 +831,6 @@ _MEDIA_TYPES = {
 }
 
 
-#: the policy of the index page, which needs no script, request or image: its styles are in the page. It cannot be
-#: given a `<base>` to re-point its links, nor send a form (GH-3349)
-_PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 #: the policy of an SVG answer, which a browser shows as a document where its address is opened, and runs script in:
 #: no script and no request, styles in the file, images only inlined. That is all a chart written by vl-convert has;
 #: its `url(#...)` is a clip path of its own. Not for `html`, which is a script by design, and not for `pdf`, whose
@@ -1068,157 +1050,31 @@ class _StationIdsWithMetadataDict(TypedDict):
     stations: list[_StationIdsStation]
 
 
-@app.get(
-    "/",
-    response_class=HTMLResponse,
-    tags=[TAG_SERVER],
-    responses={200: {"content": {"text/html": {"schema": {"type": "string"}}}}},
-)
-def index() -> HTMLResponse:
-    """Provide index page."""
+class IndexAnswer(BaseModel):
+    """What the root of the server answers: what it is, and where the way in is."""
 
-    def _create_author_entry(author: Author) -> str:
-        # create author string Max Mustermann (Github href, Mailto)
-        mail = f"<a href='mailto:{author.email}'>mail</a>"
-        if not author.github_handle:
-            return f"{author.name} ({mail})"
-        return f"{author.name} (<a href='https://github.com/{author.github_handle}' target='_blank' rel='noopener'>github</a>, {mail})"  # noqa:E501
+    name: str
+    version: str = Field(description="The version of wetterdienst this instance runs.")
+    reference: str = Field(description="The interactive reference of this server's REST API.")
+    openapi: str = Field(description="The OpenAPI document of this server.")
+    mcp: str | None = Field(description="The MCP endpoint of this server; null without the `mcp` extra.")
+    documentation: str = Field(description="The documentation of wetterdienst.")
+    app: str = Field(description="The hosted web app.")
 
-    title = f"{info.slogan} | {info.name}"
-    provider_rows = []
 
-    for provider in Wetterdienst.registry:
-        # take the first network api
-        first_network = next(iter(Wetterdienst.registry[provider].keys()))
-        try:
-            api = Wetterdienst.resolve(provider, first_network)
-        except ImportError:
-            # one provider whose module does not import is not a reason for the page to be a 5xx (GH-2801)
-            log.warning(
-                f"Left {provider} out of the index, {provider}/{first_network} cannot be imported.", exc_info=True
-            )
-            continue
-        shortname = api.metadata.name_short
-        name = api.metadata.name_local
-        country = api.metadata.country
-        copyright_ = api.metadata.copyright
-        url = api.metadata.url
-        provider_rows.append(
-            f"<tr><td><a href='{url}' target='_blank' rel='noopener'>{shortname}</a></td>"
-            f"<td>{name}</td>"
-            f"<td>{country}</td>"
-            f"<td>{copyright_}</td></tr>"
-        )
-    providers_table = (
-        "<table>"
-        "<thead><tr><th>Provider</th><th>Name</th><th>Country</th><th>Copyright</th></tr></thead>"
-        f"<tbody>{''.join(provider_rows)}</tbody>"
-        "</table>"
-    )
-    return HTMLResponse(
-        content=f"""
-    <html lang="en">
-        <head>
-            <title>{title}</title>
-            <meta name="description" content="{info.name} - {info.slogan}">
-            <meta name="keywords" content="weather, climate, data, api, open, source, wetterdienst">
-            <style>
-                body {{
-                    font-family: Arial, sans-serif;
-                    margin: 0;
-                    padding: 20px;
-                    background-color: #f4f4f4;
-                }}
-                .container {{
-                    max-width: 800px;
-                    margin: 50px auto;
-                    padding: 20px;
-                    background-color: #fff;
-                    border-radius: 8px;
-                    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-                }}
-                h1 {{
-                    color: #333;
-                    border-bottom: 2px solid #0074d9;
-                    padding-bottom: 10px;
-                }}
-                p {{
-                    margin-bottom: 10px;
-                    line-height: 1.6;
-                }}
-                li {{
-                    margin-bottom: 10px;
-                }}
-                a {{
-                    text-decoration: none;
-                    color: #0074d9;
-                }}
-                a:hover {{
-                    text-decoration: underline;
-                }}
-                table {{
-                    width: 100%;
-                    border-collapse: collapse;
-                }}
-                th, td {{
-                    border: 1px solid #ddd;
-                    padding: 8px;
-                    text-align: left;
-                }}
-                th {{
-                    background-color: #f2f2f2;
-                }}
-            </style>
-        </head>
-        <body>
-            <div class="container">
-                <h1>{info.slogan}</h1>
-                <h2>Endpoints</h2>
-                <ul>
-                    <li><a href="api/providers" target="_blank" rel="noopener">providers</a></li>
-                    <li><a href="api/coverage?provider=dwd&amp;network=observation" target="_blank" rel="noopener">coverage</a></li>
-                    <li><a href="api/glossary" target="_blank" rel="noopener">glossary</a></li>
-                    <li><a href="api/settings" target="_blank" rel="noopener">settings</a></li>
-                    <li><a href="api/stations" target="_blank" rel="noopener">stations</a></li>
-                    <li><a href="api/values" target="_blank" rel="noopener">values</a></li>
-                    <li><a href="api/interpolate" target="_blank" rel="noopener">interpolation</a></li>
-                    <li><a href="api/summarize" target="_blank" rel="noopener">summary</a></li>
-                    <li><a href="api/alerts" target="_blank" rel="noopener">weather alerts</a></li>
-                    <li><a href="api/storm-cells" target="_blank" rel="noopener">storm cells</a></li>
-                    <li><a href="api/kostra" target="_blank" rel="noopener">heavy rainfall (KOSTRA)</a></li>
-                    <li><a href="api/station-ids" target="_blank" rel="noopener">station by WMO, WIGOS or ICAO id</a></li>
-                    {f"<li>MCP endpoint (streamable HTTP): <code>{MCP_PREFIX}</code> (<code>{MCP_ALIAS_PREFIX}</code> follows the current version)</li>" if mcp_enabled else ""}
-                </ul>
-                <h2>Examples</h2>
-                <ul>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_observation_daily_climate_stations"]}" target="_blank" rel="noopener">DWD Observation Daily Climate Stations</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_observation_daily_climate_values"]}" target="_blank" rel="noopener">DWD Observation Daily Climate Values</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_observation_daily_climate_history"]}" target="_blank" rel="noopener">DWD Observation Daily Climate History</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_observation_daily_climate_interpolation"]}" target="_blank" rel="noopener">DWD Observation Daily Climate Interpolation</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_observation_daily_climate_summary"]}" target="_blank" rel="noopener">DWD Observation Daily Climate Summary</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_weather_alerts"]}" target="_blank" rel="noopener">DWD Weather Alerts</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_storm_cells"]}" target="_blank" rel="noopener">DWD Storm Cells</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["dwd_kostra"]}" target="_blank" rel="noopener">DWD Heavy Rainfall (KOSTRA)</a></li>
-                    <li><a href="{REQUEST_EXAMPLES["station_ids"]}" target="_blank" rel="noopener">Station 10381 at every provider</a></li>
-                </ul>
-                <h2>Producer</h2>
-                <ul>
-                    <li>Version: {info.version}</li>
-                    <li>Authors: {", ".join(_create_author_entry(author) for author in info.authors)}</li>
-                    <li>Repository: <a href="{info.repository}" target="_blank" rel="noopener">{info.repository}</a></li>
-                    <li>Documentation: <a href="{info.documentation}" target="_blank" rel="noopener">{info.documentation}</a></li>
-                </ul>
-                <h2>Providers</h2>
-                {providers_table}
-                <h2>Legal</h2>
-                <ul>
-                    <li><a href="/impressum" target="_blank" rel="noopener">Impressum</a></li>
-                </ul>
-            </div>
-        </body>
-    </html>
-    """,  # noqa:E501
-        headers={"Content-Security-Policy": _PAGE_CSP},
+@app.get("/", response_model=IndexAnswer, tags=[TAG_SERVER])
+def index(request: Request) -> IndexAnswer:
+    """Say what this server is and where to go on: the reference, the OpenAPI document, MCP, the documentation."""
+    # behind a proxy that serves the server under a path, the links are under it too
+    root = request.scope.get("root_path", "").rstrip("/")
+    return IndexAnswer(
+        name=info.name,
+        version=info.version,
+        reference=f"{root}{app.docs_url}",
+        openapi=f"{root}{app.openapi_url}",
+        mcp=f"{root}{MCP_PREFIX}" if mcp_enabled else None,
+        documentation=info.documentation,
+        app=info.documentation.removesuffix("/docs"),
     )
 
 

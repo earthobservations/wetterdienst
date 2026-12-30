@@ -22,7 +22,7 @@ from pydantic import TypeAdapter, ValidationError
 from starlette.testclient import TestClient
 
 from tests.conftest import skip_if_upstream_problem
-from wetterdienst import Author, Settings, Wetterdienst, __version__
+from wetterdienst import Settings, Wetterdienst, __version__
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE
 from wetterdienst.metadata.unit_type import UnitType
 from wetterdienst.model.history import TimeseriesHistory
@@ -41,7 +41,6 @@ from wetterdienst.ui.core import (
 from wetterdienst.ui.mcp import _TOOL_NAMES
 from wetterdienst.ui.problems import status_phrase
 from wetterdienst.ui.response_metadata import metadata_to_dict, response_metadata
-from wetterdienst.ui.restapi import REQUEST_EXAMPLES
 from wetterdienst.util.datetime import TIMESTAMP_FORMS
 
 if TYPE_CHECKING:
@@ -138,61 +137,29 @@ def _is_an_unhandled_500(response: object, exception_type: str = "ValidationErro
 
 
 def test_index(client: TestClient) -> None:
-    """Test index."""
+    """The root says what the server is and where to go on, in a few lines of JSON (GH-5369)."""
     response = client.get("/")
     assert response.status_code == 200
-    assert "wetterdienst - open weather data for humans" in response.text
+    assert response.headers["content-type"] == "application/json"
+    body = response.json()
+    assert body == {
+        "name": "wetterdienst",
+        "version": restapi.info.version,
+        "reference": "/docs",
+        "openapi": "/openapi.json",
+        "mcp": "/mcp/v1" if restapi.mcp_enabled else None,
+        "documentation": "https://wetterdienst.eobs.org/docs",
+        "app": "https://wetterdienst.eobs.org",
+    }
+    # the links of this server answer
+    assert client.get(body["reference"]).status_code == 200
+    assert client.get(body["openapi"]).status_code == 200
 
 
-def test_index_links_an_author_to_github_only_where_it_knows_the_account(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Test that an author without a GitHub handle is listed with the mail link alone."""
-    monkeypatch.setattr(
-        restapi.info,
-        "authors",
-        [Author("Jane Doe", "jane@example.org", ""), Author("Max Mustermann", "max@example.org", "maxm")],
-    )
-    text = client.get("/").text
-    assert "Jane Doe (<a href='mailto:jane@example.org'>mail</a>)" in text
-    assert "https://github.com/maxm'" in text
-    assert "github.com/'" not in text
-
-
-def test_index_leaves_out_a_provider_whose_module_fails_to_import(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    """One provider that does not import costs its row, not the page (GH-2801)."""
-    resolve = restapi.Wetterdienst.resolve
-
-    def failing_fmi(provider: str, network: str) -> object:
-        if provider == "fmi":
-            msg = "Module wetterdienst.provider.fmi.observation failed to import: lxml.etree not found."
-            raise ImportError(msg)
-        return resolve(provider, network)
-
-    monkeypatch.setattr("wetterdienst.ui.restapi.Wetterdienst.resolve", failing_fmi)
-    with caplog.at_level(logging.WARNING):
-        response = client.get("/")
-
-    assert response.status_code == 200
-    assert "Deutscher Wetterdienst" in response.text
-    assert "Ilmatieteen laitos" not in response.text
-    assert "Left fmi out of the index" in caplog.text
-
-
-@pytest.mark.remote
-@pytest.mark.parametrize("url", REQUEST_EXAMPLES.values())
-def test_index_examples(client: TestClient, url: str) -> None:
-    """Test index examples.
-
-    Every example URL fetches live provider data, so this is marked ``remote``. The REST API answers a
-    provider that did not answer in time with a 504 ``upstream-timeout``, which skips the test through the
-    ``client`` (GH-2522); any other status, a 502 from a provider that sent what the parser did not expect
-    included, fails it.
-    """
-    response = client.get(url)
-    assert response.status_code == 200
+def test_index_links_are_under_the_path_the_server_is_served_at() -> None:
+    """Behind a proxy that serves the server under a path, the links of `/` are under it."""
+    body = TestClient(restapi.app, root_path="/weather").get("/").json()
+    assert (body["reference"], body["openapi"]) == ("/weather/docs", "/weather/openapi.json")
 
 
 def _answers_with(monkeypatch: pytest.MonkeyPatch, status: int, kind: str) -> None:
@@ -2231,19 +2198,6 @@ def test_mcp_endpoint_mounted() -> None:
     paths = [getattr(route, "path", None) for route in restapi.app.routes]
     assert "/mcp/v1" in paths
     assert "/mcp" in paths
-
-
-def test_mcp_index_link() -> None:
-    """The index page advertises the MCP endpoint when it is enabled."""
-    pytest.importorskip("fastmcp")
-    from fastapi.testclient import TestClient  # noqa: PLC0415
-
-    from wetterdienst.ui import restapi  # noqa: PLC0415
-
-    if not restapi.mcp_enabled:
-        pytest.skip("fastmcp not installed")
-    response = TestClient(restapi.app).get("/")
-    assert "/mcp/v1" in response.text
 
 
 def test_mcp_initialize_handshake() -> None:

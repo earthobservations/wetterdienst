@@ -11,7 +11,6 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
-from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -119,11 +118,12 @@ def test_an_unhandled_error_answers_nosniff(client: TestClient, monkeypatch: pyt
     """A 500 that no handler of the route wraps is answered by Starlette's outermost middleware, outside the app's."""
 
     class _Broken:
-        def __iter__(self) -> None:
+        @property
+        def name(self) -> str:
             msg = "bug"
             raise RuntimeError(msg)
 
-    monkeypatch.setattr(restapi.Wetterdienst, "registry", _Broken())
+    monkeypatch.setattr(restapi, "info", _Broken())
     response = client.get("/")
 
     assert response.status_code == 500
@@ -226,45 +226,6 @@ def test_no_policy_on_data_and_the_html_chart(client: TestClient, monkeypatch: p
 
     assert response.status_code == 200
     assert _CSP not in response.headers
-
-
-class _Elements(HTMLParser):
-    """Collect the tags of a page, the attributes that run script or load something, and its inline `<style>`."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.tags: set[str] = set()
-        self.loading: list[tuple[str, str, str]] = []
-        self.handlers: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.tags.add(tag)
-        for name, value in attrs:
-            if name.startswith("on"):
-                self.handlers.append(name)
-            if name in {"src", "srcset", "data", "poster", "action", "formaction", "ping"} or (
-                tag == "link" and name == "href"
-            ):
-                self.loading.append((tag, name, value or ""))
-
-
-def test_the_index_has_a_policy_and_needs_nothing_it_forbids(client: TestClient) -> None:
-    """The policy allows the page's own `<style>` and nothing else; the page has no script, image, form or frame."""
-    response = client.get("/")
-
-    policy = response.headers[_CSP]
-    assert policy == "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-    page = _Elements()
-    page.feed(response.text)
-    # what the policy blocks, and so what the page must not use: scripts, requests, images, fonts, frames, forms
-    assert not page.tags & {"script", "img", "link", "iframe", "frame", "object", "embed", "form", "base", "svg"}
-    assert not page.tags & {"input", "button", "video", "audio", "source", "picture"}
-    assert page.loading == []
-    assert "http-equiv" not in response.text.lower()
-    assert page.handlers == []
-    assert "javascript:" not in response.text.lower()
-    assert "@import" not in response.text
-    assert "url(" not in response.text
 
 
 def test_a_chart_as_svg_has_the_policy(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

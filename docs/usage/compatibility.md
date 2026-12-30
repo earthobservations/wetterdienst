@@ -105,7 +105,7 @@ These may change in a minor or a patch release, with a changelog entry where a c
   the request class a package exports, which is frozen, see [Python API](#python-api)), `wetterdienst.util`, the
   model internals, and every name that starts with an underscore;
 - the texts of error messages, hints (`Did you mean`), `detail` of a problem, the `message` of a warning and the log;
-- the HTML pages of the server (the index page), and the pixels of an image: its format, its size and its data are
+- what the server answers at `/`, and the pixels of an image: its format, its size and its data are
   asked for, how it is drawn is not;
 - which parameters a provider offers in a dataset: a provider can gain one, and one whose upstream source has ended is
   removed in a minor release, announced as **Breaking** (see [Which release a break takes](#which-release-a-break-takes));

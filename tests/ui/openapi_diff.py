@@ -91,6 +91,9 @@ ACCEPTED_BREAKS: dict[str, str] = {
     '"turbidity", "volume", "volume_per_time" were removed': (
         "only the river networks, removed in 0.212.0 (GH-5282), measured it"
     ),
+    "GET / 200: media type text/html was removed": (
+        "the index page was never part of the API (docs/usage/compatibility.md): `/` answers JSON instead (GH-5369)"
+    ),
 }
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})

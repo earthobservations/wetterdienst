@@ -262,7 +262,7 @@ it reserves what it reads before it downloads anything.
 
 Every answer, errors and streams included, carries `X-Content-Type-Options: nosniff`.
 
-- A `Content-Security-Policy` is sent with the index page and the `svg` answers only.
+- A `Content-Security-Policy` is sent with the `svg` answers only.
 - Not with data answers, the `html` chart (a script by design), `pdf`, or `/docs` and `/redoc` (they load from a CDN).
 - Add HSTS, a `Referrer-Policy` and policies for those answers in the reverse proxy.
 

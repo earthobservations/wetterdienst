@@ -31,15 +31,15 @@
           "Server"
         ],
         "summary": "Index",
-        "description": "Provide index page.",
+        "description": "Say what this server is and where to go on: the reference, the OpenAPI document, MCP, the documentation.",
         "operationId": "index__get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/html": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/IndexAnswer"
                 }
               }
             }
@@ -7795,6 +7795,63 @@
             "status": "OK"
           }
         ]
+      },
+      "IndexAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The version of wetterdienst this instance runs."
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "The interactive reference of this server's REST API."
+          },
+          "openapi": {
+            "type": "string",
+            "title": "Openapi",
+            "description": "The OpenAPI document of this server."
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp",
+            "description": "The MCP endpoint of this server; null without the `mcp` extra."
+          },
+          "documentation": {
+            "type": "string",
+            "title": "Documentation",
+            "description": "The documentation of wetterdienst."
+          },
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "The hosted web app."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "reference",
+          "openapi",
+          "mcp",
+          "documentation",
+          "app"
+        ],
+        "title": "IndexAnswer",
+        "description": "What the root of the server answers: what it is, and where the way in is."
       },
       "InterpolationSettings": {
         "properties": {

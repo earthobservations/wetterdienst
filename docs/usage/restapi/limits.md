@@ -241,7 +241,7 @@ A server works on 20 requests at once, and builds answers of 500,000 rows in all
 <details>
 <summary>What counts, and when a request waits</summary>
 
-- `/health`, `/ready` and the index page are not counted. A tool of the MCP endpoint is counted as one request.
+- `/health`, `/ready` and `/` are not counted. A tool of the MCP endpoint is counted as one request.
 - A request over the row budget waits its turn, at most half the timeout (30 seconds where it is 0), then is a 503. A
   request of more rows than the whole budget is served alone.
 - A request keeps its place until the work is done and the answer is sent. See
