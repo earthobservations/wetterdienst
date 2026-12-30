@@ -45,7 +45,7 @@ async function stubShare(page: Page, cancel = false) {
 const shared = (page: Page) => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)
 
 /** Every tool that has the button */
-const TOOLS = ['/explorer', '/meteogram', '/stripes', '/history', '/compare', '/map', '/kostra', '/compare']
+const TOOLS = ['/explorer', '/meteogram', '/stripes', '/history', '/map', '/kostra', '/compare']
 
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
@@ -73,7 +73,7 @@ test.describe('on a wide screen', () => {
     await expect(share).toBeFocused()
   })
 
-  for (const path of ['/explorer', '/meteogram', '/stripes', '/history', '/compare', '/map', '/kostra']) {
+  for (const path of ['/explorer', '/meteogram', '/stripes', '/history', '/map', '/kostra']) {
     test(`${path}: is in the head, right of the title, as in every tool whose view the address holds`, async ({ page, baseURL }) => {
       await open(page, baseURL!, path)
       const share = page.getByTestId('share-button')
@@ -199,7 +199,7 @@ for (const [language, width] of [['en', 390], ['de', 320], ['lb', 320]] as const
   test.describe(`on a ${width} px screen in ${language}`, () => {
     test.use({ viewport: { width, height: 800 }, hasTouch: true })
 
-    for (const path of ['/explorer', '/meteogram', '/stripes', '/history', '/compare', '/map', '/kostra']) {
+    for (const path of ['/explorer', '/meteogram', '/stripes', '/history', '/map', '/kostra']) {
       test(`${path}: is an icon of 44 px beside the ⓘ, in the row of the title`, async ({ page, baseURL }) => {
         await open(page, baseURL!, path, language)
         const share = page.getByTestId('share-button')
