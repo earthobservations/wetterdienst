@@ -46,15 +46,15 @@ function flat(text: string): string {
 }
 
 /**
- * The blocks of a page in order, those of the parts it lays out (`::div`) and of its folds among them: a heading in one starts a section like any
- * other. With `folds`, the parts of a fold are blocks too, and a `####` in one is where a section that was folded away has its heading
- * (GH-5029), one of the third level here
+ * The blocks of a page in order, those of the parts it lays out (`::div`) and of its folds and their titles among them: a heading in one starts a
+ * section like any other. With `folds`, a `####` in a fold is where a section that was folded away has its heading (GH-5029), one of the third
+ * level here
  */
 function blocks(nodes: readonly Node[], folds: boolean, inFold = false): Node[] {
   return nodes.flatMap((node) => {
-    if (node.type === 'element' && (node.tag === 'div' || (folds && node.tag === 'details')))
+    if (node.type === 'element' && (node.tag === 'div' || node.tag === 'details' || node.tag === 'summary'))
       return blocks(node.children ?? [], folds, inFold || node.tag === 'details')
-    return inFold && node.type === 'element' && node.tag === 'h4' ? [{ ...node, tag: 'h3' }] : [node]
+    return folds && inFold && node.type === 'element' && node.tag === 'h4' ? [{ ...node, tag: 'h3' }] : [node]
   })
 }
 

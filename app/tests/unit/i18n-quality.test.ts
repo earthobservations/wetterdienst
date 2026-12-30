@@ -342,6 +342,8 @@ const COGNATE = 'the ordinary word in that language is spelled the same'
 interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
+  'compare.table.station': { en: ['da', 'de', 'de-hh', 'fr', 'nl'], why: COGNATE },
+  'compare.referenceTag': { en: ['da'], why: COGNATE },
   'estimateMap.parameter': { en: ['da', 'de', 'de-hh', 'lb', 'nl'], why: COGNATE },
   'estimateMap.station': { en: ['da', 'de', 'de-hh', 'fr', 'nl'], why: COGNATE },
   'estimateMap.distance': { en: ['fr'], why: COGNATE },
@@ -419,8 +421,6 @@ const UI_SAME: Record<string, Same> = {
   'settings.themeSystem': { en: ['da', 'de-hh', 'de', 'lb'], why: COGNATE },
   'settings.unitTemperature': { de: ['da'], why: COGNATE },
   'settings.unitAngle': { en: ['fr'], why: COGNATE },
-  'settings.unitConcentration': { en: ['fr'], why: COGNATE },
-  'settings.unitVolume': { en: ['fr', 'it', 'nl'], de: ['da', 'es'], why: COGNATE },
   'units.degree_kelvin': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl'], why: UNIT },
   'units.beaufort': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
   'units.pascal': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl'], why: UNIT },

@@ -4,7 +4,7 @@ import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS } from './compare-rollup'
 import { PLACE_LINK_TEXT_MAX } from './place-link'
 
 // What the address of a comparison keeps (GH-4826), as the reader chose it: the sides, repeated as `side=dwd/observation/<id>` and in the order of their letters
-// (A, then B; a link keeps its order, GH-4314), the period as `period=<from>/<to>` in years, the view as `view=table` where it is not the summary, and for a
+// (A, B, then C and D, at most four, GH-4871; a link keeps its order, GH-4314), the side the differences are taken from as `ref=b` where it is not A, the period as `period=<from>/<to>` in years, the view as `view=table` where it is not the summary, and for a
 // side that was a place and not a station its name and position, in the order of the sides: `placeName` and `placeAt` (`lat,lon`), an empty text for a side
 // that is a station. What is invalid is left out and never an error: a side that is none of DWD's observations is no side (its letter stays free: the sides keep
 // their places, and an empty `side=` holds one), a period of the wrong length is the default one, a view that is none is the summary.
@@ -14,8 +14,13 @@ export type CompareView = 'summary' | 'table'
 /** The network the first version of the page compares: DWD's observations, whose monthly values are rolled up */
 export const COMPARE_NETWORK = 'dwd/observation'
 
-/** The sides a link names at most: two, the first two of a link that names more (the Explorer links its first two stations) */
-export const MAX_SIDES = 2
+/** The sides there always are, and the most there can be: a link that names more is cut to the first four */
+export const MIN_SIDES = 2
+export const MAX_SIDES = 4
+
+/** The letters of the sides, in their order */
+export const SIDE_LETTERS = ['A', 'B', 'C', 'D'] as const
+export type SideLetter = typeof SIDE_LETTERS[number]
 
 /** The normal period of the WMO's climate normals, which the page starts with */
 export const DEFAULT_PERIOD: PeriodYears = { from: 1991, to: 2020 }
@@ -27,8 +32,10 @@ export interface CompareSideLink {
 }
 
 export interface CompareLink {
-  /** Side A and side B, each null where the link names none (or names what is none of DWD's observations) */
-  sides: [CompareSideLink | null, CompareSideLink | null]
+  /** Two to four sides, each null where the link names none (or names what is none of DWD's observations) */
+  sides: (CompareSideLink | null)[]
+  /** The index of the side the differences are taken from */
+  reference: number
   view: CompareView
   period: PeriodYears
 }
@@ -83,8 +90,14 @@ export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date
     const position = placePosition(positions[index])
     return { id, place: name && position ? { name, region: null, ...position } : null }
   }
+  // as many sides as the link names up to the last that is one, so that each keeps its letter, and never fewer than two
+  const all = Array.from({ length: MAX_SIDES }, (_, index) => side(index))
+  const sides = all.slice(0, Math.max(MIN_SIDES, all.findLastIndex(entry => entry !== null) + 1))
+  const letter = list(query.ref)[0]?.toUpperCase()
+  const reference = SIDE_LETTERS.findIndex(entry => entry === letter)
   return {
-    sides: [side(0), side(1)],
+    sides,
+    reference: reference > 0 && reference < sides.length ? reference : 0,
     view: list(query.view)[0] === 'table' ? 'table' : 'summary',
     period: periodOfQuery(query.period, now),
   }
@@ -93,8 +106,8 @@ export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date
 /** The keys of a link for a comparison: the default period and the summary are left out */
 export function queryOfCompareLink(link: CompareLink): Record<string, string | string[]> {
   const query: Record<string, string | string[]> = {}
-  // side B alone is written after an empty side, so that it is B when the link is read: the sides keep their letters
-  const written = link.sides[1] ? [link.sides[0], link.sides[1]] : link.sides[0] ? [link.sides[0]] : []
+  // an empty side is written before one that is not, so that each keeps its letter when the link is read
+  const written = link.sides.slice(0, link.sides.findLastIndex(side => side !== null) + 1)
   if (written.length) {
     query.side = written.map(side => side ? `${COMPARE_NETWORK}/${side.id}` : '')
     if (written.some(side => side?.place)) {
@@ -102,6 +115,8 @@ export function queryOfCompareLink(link: CompareLink): Record<string, string | s
       query.placeAt = written.map(side => side?.place ? `${side.place.latitude.toFixed(4)},${side.place.longitude.toFixed(4)}` : '')
     }
   }
+  if (link.reference > 0 && link.reference < written.length)
+    query.ref = SIDE_LETTERS[link.reference]!.toLowerCase()
   if (link.view === 'table')
     query.view = 'table'
   if (link.period.from !== DEFAULT_PERIOD.from || link.period.to !== DEFAULT_PERIOD.to)
@@ -109,7 +124,7 @@ export function queryOfCompareLink(link: CompareLink): Record<string, string | s
   return query
 }
 
-/** The address of a comparison of stations, as the pages that lead to it write it (the Explorer's, the map's, the stripes'): the sides in the order given, the first two */
+/** The address of a comparison of stations, as the pages that lead to it write it (the Explorer's, the map's, the stripes'): the sides in the order given, the first four */
 export function comparePath(stationIds: readonly string[]): string {
   const sides = stationIds.slice(0, MAX_SIDES).map(id => `side=${encodeURIComponent(`${COMPARE_NETWORK}/${id}`).replaceAll('%2F', '/')}`)
   return sides.length ? `/compare?${sides.join('&')}` : '/compare'

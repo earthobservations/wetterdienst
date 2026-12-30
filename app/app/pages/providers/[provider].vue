@@ -2,6 +2,7 @@
 import type { ProviderNetwork } from '#shared/types/api'
 import type { ProviderTool, ProviderToolKey } from '~/utils/provider-tools'
 import type { Section, Tile } from '~/utils/sections'
+import { isRemovedNetwork } from '#shared/utils/removed-networks'
 import { alternateLinks, canonicalUrl, countryName, providerHeading, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
 import { explorerOffers, providerTools } from '~/utils/provider-tools'
 import { TOOLS } from '~/utils/sections'
@@ -147,6 +148,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
       />
       <UEmpty v-else-if="pending && !data" loading :title="t('common.loading')" />
+      <RemovedNetworkNotice v-else-if="isRemovedNetwork(id)" :name="id" />
       <UEmpty
         v-else
         icon="i-ph-buildings"

@@ -138,6 +138,10 @@ def _chunks(
         cursor = stop + dt.timedelta(hours=1)
 
 
+#: the year before which no series begins, for a station the list gives no start: the snow courses of the 1930s
+_FIRST_YEAR = 1930
+
+
 class NrcsSnotelValues(TimeseriesValues):
     """Values class for the NRCS SNOTEL network."""
 
@@ -157,7 +161,8 @@ class NrcsSnotelValues(TimeseriesValues):
         dataset = (
             parameter_or_dataset if isinstance(parameter_or_dataset, DatasetModel) else parameter_or_dataset.dataset
         )
-        if not self._sr.start or not self._sr.end:
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None:
             return pl.DataFrame()
         settings = cast("Settings", self._sr.request.settings)
         hourly = dataset.resolution.name == "hourly"
@@ -166,12 +171,12 @@ class NrcsSnotelValues(TimeseriesValues):
             # a station that is not in the list, or that has no offset in it, is read at the offset of nearly all (-8)
             shift = dt.timedelta(hours=self._offsets(settings).get(station_id, DEFAULT_OFFSET))
             # the window in the station's own standard time, which the API asks for and writes its hours in
-            start, end = self._sr.start + shift, self._sr.end + shift
+            start, end = window[0] + shift, window[1] + shift
             windows = _chunks(start.replace(minute=0, second=0, microsecond=0), end, _HOURLY_CHUNK)
             fmt = "%Y-%m-%d %H:%M"
         else:
             shift = dt.timedelta()
-            windows = _chunks(_floor_to_day(self._sr.start), _floor_to_day(self._sr.end), _DAILY_CHUNK)
+            windows = _chunks(_floor_to_day(window[0]), _floor_to_day(window[1]), _DAILY_CHUNK)
             fmt = "%Y-%m-%d"
         frames = []
         for begin, finish in windows:

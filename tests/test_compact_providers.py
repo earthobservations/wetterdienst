@@ -306,7 +306,7 @@ def test_a_box_and_a_count_are_numbers_as_short_as_they_read_back() -> None:
 
     row = parse(text).table("networks").rows[0]
     assert row[parse(text).table("networks").columns.index("bbox")] == "12 48.5 18.9 51.1"
-    assert row[parse(text).table("networks").columns.index("parameters")] == "26"
+    assert row[parse(text).table("networks").columns.index("parameters")] == "32"
 
 
 def test_the_header_words_the_block_and_its_warnings() -> None:

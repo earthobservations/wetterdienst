@@ -80,7 +80,7 @@ from wetterdienst.provider.dwd.kostra.metadata import ALL_DURATIONS as KOSTRA_DU
 from wetterdienst.provider.dwd.kostra.metadata import ALL_RETURN_PERIODS as KOSTRA_RETURN_PERIODS
 from wetterdienst.provider.dwd.kostra.metadata import DEFAULT_VERSION as KOSTRA_DEFAULT_VERSION
 from wetterdienst.provider.dwd.kostra.metadata import VERSIONS as KOSTRA_VERSIONS
-from wetterdienst.util.datetime import format_timestamp, parse_date_window, timestamp_parts
+from wetterdienst.util.datetime import format_timestamp, parse_timestamp_window
 from wetterdienst.util.geo import LATITUDE_MAX, LATITUDE_MIN, LONGITUDE_MAX, LONGITUDE_MIN
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.response_warnings import warn_response
@@ -3416,10 +3416,7 @@ def _get_stations_request(
 
     start_date, end_date = None, None
     if timestamp:
-        parts = timestamp_parts(timestamp)
-        # the window opens with the span the first half names and closes with the second's
-        start_date, _ = parse_date_window(parts[0])
-        _, end_date = parse_date_window(parts[-1])
+        start_date, end_date = parse_timestamp_window(timestamp)
 
     parameters = parse_parameters(request.parameters, api.metadata)
     if not parameters:

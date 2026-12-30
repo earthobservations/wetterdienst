@@ -22,6 +22,7 @@ _PRECIPITATION = {"unit": "millimeter"}
 _PRESSURE = {"unit": "hectopascal"}
 _HUMIDITY = {"unit": "percent"}
 _WIND_SPEED = {"unit": "meter_per_second"}
+_WIND_DIRECTION = {"unit": "degree"}
 
 # daily/monthly/annual share the same climatological element codes; only the file layout, the date
 # granularity and what an element means differ (handled in api.py). TMA and TMI are the daily
@@ -49,6 +50,9 @@ _DAILY_PARAMETERS = [
     # 10-minute `Fmax` readings on 14 of 14 days at Praha-Ruzyně and Brno-Tuřany (12 to 18 August 2025) and is 1.4 to
     # 2.2 times the highest 10-minute mean (`Fprum`) (GH-4863)
     {"name": "wind_gust_max", "name_original": "Fmax", **_WIND_SPEED},
+    # "Směr Fmax", the direction of `Fmax`: on 31 of 31 days of August 2025 at Praha-Ruzyně the daily value is the
+    # 10-minute `Dmax` beside the day's highest 10-minute `Fmax` (GH-4979)
+    {"name": "wind_direction_gust_max", "name_original": "Dmax", **_WIND_DIRECTION},
     {"name": "snow_depth", "name_original": "SCE", "unit": "centimeter", "aggregation": "instant"},
     {"name": "sunshine_duration", "name_original": "SSV", "unit": "hour"},
 ]
@@ -57,7 +61,16 @@ _MINUTE_10_PARAMETERS = [
     {"name": "temperature_air_2m", "name_original": "T", **_TEMPERATURE},
     {"name": "humidity_relative", "name_original": "H", **_HUMIDITY},
     {"name": "pressure_air_site", "name_original": "P", **_PRESSURE},
+    # CHMI states a statistic for neither `F` nor `D`, and says "prům" (průměr, mean) for `Fprum` and `Dprum` and "max"
+    # for `Fmax`; `Casmax` is the time of the gust, in seconds after the start of its ten minutes, and is not read. Each
+    # value is of the ten minutes that end at its timestamp: `Casmax` added to the timestamp less ten minutes is the
+    # time the daily `Casmax` gives (in UTC+1) on 93 of 93 days (three stations, August 2025) (GH-4979)
     {"name": "wind_speed", "name_original": "F", **_WIND_SPEED},
+    {"name": "wind_speed_mean", "name_original": "Fprum", **_WIND_SPEED},
+    {"name": "wind_gust_max", "name_original": "Fmax", **_WIND_SPEED},
+    {"name": "wind_direction", "name_original": "D", **_WIND_DIRECTION},
+    {"name": "wind_direction_mean", "name_original": "Dprum", **_WIND_DIRECTION},
+    {"name": "wind_direction_gust_max", "name_original": "Dmax", **_WIND_DIRECTION},
 ]
 
 # The hourly SYNOP directory (``1hour/synop/<year>/``) holds one file per station, element and month. CHMI stopped

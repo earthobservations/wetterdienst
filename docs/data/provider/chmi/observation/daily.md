@@ -9,6 +9,7 @@ CHMI does not state the hours of a day. These were found by comparing the daily 
 
 - `precipitation_amount`: 06 UTC of the date to 06 UTC of the next day.
 - Maximum and minimum temperature: 20 UTC of the day before to 20 UTC of the date.
+- Gust and its direction: 23 UTC of the day before to 23 UTC of the date (the day in UTC+1).
 
 More in [Time zones and reference times](../../../time_reference/chmi.md).
 

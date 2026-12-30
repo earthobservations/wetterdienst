@@ -25,6 +25,7 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.fetch_ahead import FilesAhead
 from wetterdienst.model.metadata import DatasetModel, ParameterModel, group_parameters_by_dataset
+from wetterdienst.model.quality_flags import SPEED_BESIDE, calm, join_quality_flags, null_sentinels
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.chmi.observation.metadata import LAST_YEAR, ChmiObservationMetadata
@@ -85,6 +86,11 @@ _RESOLUTION_CONFIG: dict[Resolution, dict] = {
             "H": ("humidity", None),
             "P": ("air_pressure", None),
             "F": ("wind", None),
+            "Fprum": ("wind", None),
+            "Fmax": ("wind", None),
+            "D": ("wind", None),
+            "Dprum": ("wind", None),
+            "Dmax": ("wind", None),
         },
     },
     Resolution.HOURLY: {
@@ -111,6 +117,7 @@ _RESOLUTION_CONFIG: dict[Resolution, dict] = {
             "P": ("air_pressure", "AVG"),
             "F": ("wind", "AVG"),
             "Fmax": ("wind", "00:00"),
+            "Dmax": ("wind", "00:00"),
             "SCE": ("snow", "06:00"),
             "SSV": ("sunshine", "00:00"),
         },
@@ -130,6 +137,23 @@ _RESOLUTION_CONFIG: dict[Resolution, dict] = {
         "elements": _AGGREGATE_ELEMENTS,
     },
 }
+
+
+# the daily files write a gust direction of 0 beside a gust of 0, so the gust's speed is read with its direction
+_SPEED_OF_DAILY_DIRECTION = {"Dmax": "Fmax"}
+
+
+def _without_calm_directions(directions: pl.DataFrame, speeds: list[pl.DataFrame]) -> pl.DataFrame:
+    """Null the direction 0 of a day whose gust is 0, a calm, which keeps ``raw:0.0``, the file's own text (GH-3222)."""
+    if not speeds:
+        return directions
+    beside = pl.concat(speeds).select("timestamp", pl.col("value").alias(SPEED_BESIDE))
+    value, raw = null_sentinels(pl.col("value"), calm(pl.col(SPEED_BESIDE)))
+    return (
+        directions.join(beside, on="timestamp", how="left", maintain_order="left")
+        .with_columns(value.alias("value"), join_quality_flags(pl.col("quality_flags"), raw=raw))
+        .drop(SPEED_BESIDE)
+    )
 
 
 def _months(start: dt.datetime, end: dt.datetime) -> Iterator[tuple[int, int]]:
@@ -281,7 +305,10 @@ class ChmiObservationValues(TimeseriesValues):
             return [f"{_BASE_URL}/data/{config['path']}/{category}/{config['prefix']}-{station_id}-{element}.csv"]
         urls = []
         # the month files are named by UTC calendar month, which is the zone of the request's bounds
-        for year, month in _months(cast("dt.datetime", self._sr.start), cast("dt.datetime", self._sr.end)):
+        # the station list dates the whole archive, which began long before the month files did
+        start = max(cast("dt.datetime", self._sr.start), _SUBDAILY_START.replace(tzinfo=dt.UTC))
+        window = self._read_window(station_id, start, self._sr.end, first_year=SUBDAILY_FIRST_YEAR)
+        for year, month in _months(*window) if window else ():
             # the source publishes none of the years after the last one of an element that it stopped publishing
             if last_year is not None and year > last_year:
                 break
@@ -343,7 +370,10 @@ class ChmiObservationValues(TimeseriesValues):
                 if ended := LAST_YEAR.get(dataset.resolution.name, {}).get(parameter.name_original):
                     last_year = ended[0]
                 urls += self._element_urls(station_id, parameter.name_original, element_config, config, last_year)
-        return FilesAhead(urls=urls, ttl=CacheExpiry.TWELVE_HOURS)
+                if config["layout"] == "daily" and (speed := _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)):
+                    urls += self._element_urls(station_id, speed, config["elements"][speed], config)
+        # the gust is named for itself and for its direction
+        return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS)
 
     def _collect_station_parameter_or_dataset(
         self,
@@ -366,16 +396,26 @@ class ChmiObservationValues(TimeseriesValues):
             return pl.DataFrame()
 
         frames: list[pl.DataFrame] = []
+        # the frames of the elements read so far, so that the gust is not read again for the calm of its direction
+        by_element: dict[str, list[pl.DataFrame]] = {}
         for parameter, element_config in self._elements_read(dataset, parameters, config):
             last_year = None
             if ended := LAST_YEAR.get(dataset.resolution.name, {}).get(parameter.name_original):
                 last_year, hint = ended
                 self._warn_if_ended(parameter, last_year, hint)
-            frames.extend(
-                self._collect_element(
-                    station_id, parameter.name_original, element_config, config, settings=settings, last_year=last_year
-                )
+            read = self._collect_element(
+                station_id, parameter.name_original, element_config, config, settings=settings, last_year=last_year
             )
+            speed = _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)
+            if read and speed and config["layout"] == "daily":
+                speeds = by_element.get(speed)
+                if speeds is None:
+                    speeds = self._collect_element(
+                        station_id, speed, config["elements"][speed], config, settings=settings
+                    )
+                read = [_without_calm_directions(df, speeds) for df in read]
+            by_element[parameter.name_original] = read
+            frames.extend(read)
         if not frames:
             return pl.DataFrame()
 

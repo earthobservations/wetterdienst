@@ -50,7 +50,12 @@
     "temperature_air_2m | degree_celsius | T",
     "humidity_relative | percent | H",
     "pressure_air_site | hectopascal | P",
-    "wind_speed | meter_per_second | F"
+    "wind_speed | meter_per_second | F",
+    "wind_speed_mean | meter_per_second | Fprum",
+    "wind_gust_max | meter_per_second | Fmax",
+    "wind_direction | degree | D",
+    "wind_direction_mean | degree | Dprum",
+    "wind_direction_gust_max | degree | Dmax"
   ],
   "chmi/observation/annual/data": [
     "temperature_air_mean_2m | degree_celsius | T",
@@ -67,6 +72,7 @@
     "pressure_air_site_mean | hectopascal | P",
     "wind_speed_mean | meter_per_second | F",
     "wind_gust_max | meter_per_second | Fmax",
+    "wind_direction_gust_max | degree | Dmax",
     "snow_depth | centimeter | SCE",
     "sunshine_duration | hour | SSV"
   ],

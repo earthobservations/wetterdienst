@@ -27,6 +27,7 @@ from wetterdienst.util.datetime import (
     parse_date_span,
     parse_date_window,
     parse_source_date,
+    parse_timestamp_window,
     raster_minutes,
     refuse_span_with_offset,
     round_minutes,
@@ -633,3 +634,16 @@ def test_a_span_with_an_offset_is_refused_by_the_helper_every_reader_asks(text: 
     assert span_with_offset(text) is not None
     with pytest.raises(InvalidTimeIntervalError, match="with an offset"):
         refuse_span_with_offset(text, "issue")
+
+
+@pytest.mark.parametrize(
+    ("timestamp", "first", "last"),
+    [
+        ("2020-05", "2020-05", "2020-05"),
+        ("2019/2020-02", "2019", "2020-02"),
+        ("2020-05-01T12:00:00Z", "2020-05-01T12:00:00Z", "2020-05-01T12:00:00Z"),
+    ],
+)
+def test_parse_timestamp_window(timestamp: str, first: str, last: str) -> None:
+    """A window opens with the span of the first part of a `timestamp` and closes with that of the last (GH-4983)."""
+    assert parse_timestamp_window(timestamp) == (parse_date_window(first)[0], parse_date_window(last)[1])

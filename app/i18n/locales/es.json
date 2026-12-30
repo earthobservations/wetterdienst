@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Temperatura, precipitación, viento, humedad, presión, insolación, nieve y más: desde valores de diez minutos hasta medias anuales, con archivos históricos.",
     "kindForecastsTitle": "Predicciones",
     "kindForecastsDesc": "Predicciones por estación de los modelos MOSMIX y DMO del DWD, de horas a días vista.",
-    "kindHydrologyTitle": "Niveles de agua",
-    "kindHydrologyDesc": "Niveles y caudales de ríos de la administración de vías navegables alemana, la Environment Agency inglesa y Hub'Eau en Francia.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Composiciones de radar y barridos de estaciones individuales del DWD, para seguir la precipitación.",
     "kindAlertsTitle": "Avisos meteorológicos",
@@ -315,7 +313,7 @@
       "radar": "El radar de precipitación del DWD sobre Alemania como bucle de las dos últimas horas, con el pronóstico de las dos siguientes y las celdas de tormenta encima.",
       "kostra": "La lluvia de diseño (KOSTRA) del DWD para cualquier punto de Alemania: cuánta lluvia cae en duraciones de 5 minutos a 7 días y con qué frecuencia, en tabla y en curvas, en mm o l/(s·ha).",
       "query": "SQL sobre los datos meteorológicos de muchos proveedores: nombra en una consulta las estaciones, los parámetros y las fechas, y se ejecuta en tu navegador sobre las filas que envía el servidor.",
-      "compare": "Compara lado a lado dos estaciones o lugares del servicio meteorológico alemán: temperatura, precipitación, sol, días de helada y de verano en los años que ambos tienen."
+      "compare": "Compara lado a lado hasta cuatro estaciones o lugares del Servicio Meteorológico Alemán: temperatura, precipitación, sol, días de helada y de verano en los años que todos tienen."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Creador y mantenedor",
     "maintainerAge": "{age} años",
     "maintainerText2": "También gestiona la instancia alojada en wetterdienst.eobs.org, que ofrece gratuitamente esta aplicación, la API y el punto de acceso MCP.",
-    "maintainerBio": "Benjamin inventó Wetterdienst y lo sigue desarrollando hoy. Terminó su máster en hidrología en Dresde en 2020 y desde entonces trabaja como data engineer; la hidrología se quedó: la biblioteca cubre niveles y caudales de ríos junto al tiempo.",
+    "maintainerBio": "Benjamin inventó Wetterdienst y lo sigue desarrollando hoy. Terminó su máster en hidrología en Dresde en 2020 y desde entonces trabaja como data engineer.",
     "coAuthorRole": "Comantenedor",
     "coAuthorBio": "Andreas está en Wetterdienst desde junio de 2020 y se ocupa de lo que mantiene viva una biblioteca más que de lo que se ve: integración continua, empaquetado, las pruebas de radar y la documentación. Fuera de este proyecto crea herramientas de datos de código abierto, entre ellas Kotori y PatZilla, y figura como coautor de Wetterdienst.",
     "contributorsText": "Muchas más personas han aportado adaptadores, funciones y correcciones a lo largo de los años.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Mostrar este punto en el mapa",
     "moreIn": "{count} más en {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} de {total}",
     "stationsForecast": "Estaciones: pronóstico del DWD",
     "stationsMeasured": "Estaciones: mediciones del DWD",
     "stationsGhcn": "Estaciones: NOAA GHCN diario",
@@ -469,7 +468,6 @@
     "reset": "Restablecer valores predeterminados",
     "savedHint": "Los cambios se guardan automáticamente.",
     "unitsWeather": "Meteorología",
-    "unitsOther": "Hidrología y otros",
     "unitPrecipitationIntensity": "Intensidad de precipitación",
     "unitAngle": "Ángulo / dirección",
     "unitFraction": "Fracción / cobertura",
@@ -483,15 +481,10 @@
     "unitTime": "Tiempo",
     "unitDuration": "Duración",
     "unitDegreeDay": "Grados-día",
-    "unitConcentration": "Concentración",
-    "unitConductivity": "Conductividad",
-    "unitVolumePerTime": "Caudal",
-    "unitVolume": "Volumen",
     "unitDegreeHour": "Grados-hora",
     "unitDimensionless": "Adimensional / índice",
     "unitMassPerVolume": "Masa por volumen",
     "unitSignificantWeather": "Tiempo significativo",
-    "unitTurbidity": "Turbidez",
     "unitWindScale": "Escala de viento",
     "bar": {
       "title": "Ordenar herramientas",
@@ -556,14 +549,6 @@
     "second": "Segundos (s)",
     "minute": "Minutos (min)",
     "hour": "Horas (h)",
-    "milligram_per_liter": "Miligramos por litro (mg/l)",
-    "gram_per_liter": "Gramos por litro (g/l)",
-    "microsiemens_per_centimeter": "Microsiemens por centímetro (µS/cm)",
-    "microsiemens_per_meter": "Microsiemens por metro (µS/m)",
-    "siemens_per_centimeter": "Siemens por centímetro (S/cm)",
-    "siemens_per_meter": "Siemens por metro (S/m)",
-    "liter_per_second": "Litros por segundo (l/s)",
-    "cubic_meter_per_second": "Metros cúbicos por segundo (m³/s)",
     "degree_celsius_day": "Grado-día Celsius (°Cd)",
     "degree_kelvin_day": "Grado-día Kelvin (Kd)",
     "degree_fahrenheit_day": "Grado-día Fahrenheit (°Fd)"
@@ -704,7 +689,6 @@
       "roadStations": "Estaciones meteorológicas de carretera",
       "fromMeasurementToValue": "De la medición al valor",
       "normals": "Normales climáticas",
-      "waterLevel": "Nivel del agua y caudal",
       "time": "Hora y día",
       "observationForecastDerived": "Observación, predicción y datos derivados",
       "dataQuality": "Calidad de los datos"
@@ -989,6 +973,10 @@
     "stationNotFound": "Estación no encontrada",
     "openFull": "Abrir el pronóstico completo",
     "poweredBy": "Con la tecnología de Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} ya no se ofrece: Wetterdienst lee datos meteorológicos y climáticos. Para datos fluviales, usa RivRetrieve.",
+    "link": "Datos fluviales"
   },
   "notFound": {
     "title": "Página no encontrada",
@@ -1302,7 +1290,9 @@
     "nearest": "Estación más cercana a {place}: {station}, a {distance}.",
     "tooFar": "No hay ninguna estación a menos de {reach} km de {place}. La más cercana, {station}, está a {distance}, por eso no se elige.",
     "noneNear": "No se encontró ninguna estación cerca de {place}.",
-    "noLookup": "Elige primero los datos; después se puede usar un lugar guardado."
+    "noLookup": "Elige primero los datos; después se puede usar un lugar guardado.",
+    "starred": "Lugar guardado",
+    "showAll": "Mostrar todos los lugares guardados ({total})"
   },
   "interpolation": {
     "source": "Fuente",
@@ -2069,7 +2059,7 @@
   },
   "compare": {
     "title": "Comparar",
-    "subtitle": "Dos estaciones o lugares lado a lado: un resumen del clima de los años que ambos tienen.",
+    "subtitle": "Hasta cuatro estaciones o lugares lado a lado: un resumen del clima de los años que todos tienen.",
     "navLabel": "Comparar",
     "sidesTitle": "Dos estaciones o lugares",
     "sideHeading": "Lado {letter}",
@@ -2122,7 +2112,12 @@
       "caption": "Resumen del clima de {a} y {b} en los años que ambos tienen",
       "measure": "Magnitud",
       "monthsCaption": "{measure}, {unit}: los meses del año, media de los años que ambos tienen",
-      "month": "Mes"
+      "month": "Mes",
+      "captionMany": "Resumen del clima de {stations} en los años que todos tienen",
+      "monthsCaptionMany": "{measure}, {unit}: los meses del año, media de los años que todos tienen",
+      "station": "Estación",
+      "value": "Valor",
+      "from": "Diferencia respecto a {letter}"
     },
     "row": {
       "years": "Años: {years}",
@@ -2134,7 +2129,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: doce meses, {a} y {b}. Los valores están en la tabla debajo del gráfico.",
-      "none": "Sin gráficos: ninguna magnitud tiene suficientes años en común para una cifra."
+      "none": "Sin gráficos: ninguna magnitud tiene suficientes años en común para una cifra.",
+      "labelMany": "{measure}, {unit}: doce meses de {stations}. Los valores están en la tabla debajo del gráfico."
     },
     "honesty": {
       "title": "Qué se compara y qué falta",
@@ -2158,12 +2154,20 @@
       "outage": "El DWD no entregó todos los archivos o estaciones, por lo que pueden faltar años por ese motivo. Es una avería y no una laguna en la serie: inténtalo más tarde.",
       "differsText": "Las estaciones difieren en altura y entorno. No se examinan los traslados de una estación ni los cambios de instrumentos: los valores son los medidos, no homogeneizados.",
       "rounding": "La diferencia se calcula con los números antes de redondearlos.",
-      "overYears": "Años {from}–{to}. Años en los que ambos tienen los doce meses: {shared} de {years}."
+      "overYears": "Años {from}–{to}. Años en los que ambos tienen los doce meses: {shared} de {years}.",
+      "overYearsMany": "Años {from}–{to}. Años en los que todos tienen los doce meses: {shared} de {years}.",
+      "overNoneMany": "Años {from}–{to}. Ningún año en el que todos tengan los doce meses.",
+      "ruleMany": "Un año cuenta solo si cada lado tiene sus doce meses. Cada magnitud se cuenta por separado, y si tiene menos años, su fila lo dice. Una cifra necesita al menos {min} años en común.",
+      "apartPair": "{a} y {b} están a {distance} una de otra.",
+      "lapseMany": "Como regla general, el aire es unos {rate} K más fresco por cada 100 m de altura, lo que por sí solo sería aproximadamente: {list}. La regla es aproximada y falla en inversiones y valles; no se ajusta ningún valor.",
+      "costPair": "Años en común de {a} y {b}: {count}.",
+      "costWith": "Con {letter} ({station}): {count}.",
+      "heightMissingMany": "No se indica la altitud de {list}, por lo que no se puede comparar."
     },
     "method": {
       "title": "Cómo se obtienen las cifras",
       "link": "Cómo se obtienen las cifras, en la página de métodos",
-      "sectionTitle": "Comparación de dos estaciones o lugares"
+      "sectionTitle": "Comparación de estaciones o lugares"
     },
     "csv": {
       "measure": "Magnitud",
@@ -2184,11 +2188,29 @@
     "useStationOf": "Usar {station} para {place}",
     "stationsPending": "Cargando las estaciones …",
     "brief": {
-      "years": "Años en común {from}–{to}: {shared} de {years}."
+      "years": "Años en común {from}–{to}: {shared} de {years}.",
+      "heights": "Altitudes: {list}."
     },
     "details": "Detalles",
     "placeCloser": "{place}: estación {station}, a {distance}. La estación más cercana {closer}, a {closerDistance}, tiene un registro de temperaturas demasiado corto para {from}–{to}.",
-    "placeTooShort": "{place}: ninguna estación en funcionamiento a menos de {reach} km tiene un registro lo bastante largo para {from}–{to}. Se usa la más cercana, {station}, a {distance}; su registro es demasiado corto para la mayoría de las cifras."
+    "placeTooShort": "{place}: ninguna estación en funcionamiento a menos de {reach} km tiene un registro lo bastante largo para {from}–{to}. Se usa la más cercana, {station}, a {distance}; su registro es demasiado corto para la mayoría de las cifras.",
+    "sidesTitleMany": "Estaciones o lugares",
+    "addSide": "Añadir una estación o un lugar",
+    "removeSide": "Quitar el lado {letter}",
+    "reference": "Diferencias respecto a",
+    "referenceTag": "referencia",
+    "emptyMany": "Elige una estación o un lugar para al menos dos lados.",
+    "sameStationMany": "Dos lados son la misma estación. Elige otra estación u otro lugar para uno de ellos.",
+    "announceDoneMany": "Comparación cargada. Años que todos tienen: {shared} de {years}.",
+    "change": "Cambiar",
+    "changeSide": "Cambiar el lado {letter}",
+    "done": "Listo",
+    "short": {
+      "without": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. Sin {station} son {count}.",
+      "none": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. No basta con quitar uno.",
+      "remove": "Comparar sin {letter} ({station})",
+      "removed": "{station} ya no se compara."
+    }
   },
   "getData": {
     "button": "Obtener estos datos",

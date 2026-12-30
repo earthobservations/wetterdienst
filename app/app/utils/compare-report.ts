@@ -1,7 +1,8 @@
+import type { SideLetter } from './compare-link'
 import type { CompareMeasure, MeasureId } from './compare-measures'
 import type { MeasureRollup, Overlap, PeriodYears } from './compare-rollup'
 import { basisKey, COMPARE_MEASURES } from './compare-measures'
-import { MIN_SHARED_YEARS } from './compare-rollup'
+import { differenceOf, differencePairs, MIN_SHARED_YEARS } from './compare-rollup'
 import { formatNumber, formatSigned, withData } from './format'
 import { distanceKm, formatDistance } from './map-tool'
 import { valuesToCsv } from './values-export'
@@ -14,7 +15,7 @@ type Translate = (key: string, params?: Record<string, unknown>) => string
 
 /** What is known of one side: its letter, its station, and the place it stands for where the reader chose a place */
 export interface SideFacts {
-  letter: 'A' | 'B'
+  letter: SideLetter
   id: string
   name: string
   elevation: number | null
@@ -25,7 +26,12 @@ export interface SideFacts {
 }
 
 export interface ReportContext {
-  sides: readonly [SideFacts, SideFacts]
+  /** Two to four, in the order of their letters */
+  sides: readonly SideFacts[]
+  /** The index of the side the differences are taken from */
+  reference: number
+  /** The years the first two sides have in common, then the first three, and so on: what each added side costs (GH-4871) */
+  sharedByCount: readonly number[]
   period: PeriodYears
   rollups: readonly MeasureRollup[]
   overlap: Overlap
@@ -51,6 +57,8 @@ export type HonestyGroup = 'what' | 'over' | 'left' | 'differs'
 export interface HonestyLine {
   group: HonestyGroup
   text: string
+  /** Set on the line that lists the measures with no figure, which the page leaves out where it says so itself */
+  id?: 'noFigure'
 }
 
 const heightOf = (side: SideFacts, t: Translate, language: string) => side.elevation === null ? t('compare.honesty.heightUnknown') : t('compare.honesty.height', { height: formatNumber(side.elevation, language, 0) })
@@ -68,13 +76,29 @@ export function distanceBetween(a: SideFacts, b: SideFacts): number | null {
   return distanceKm({ latitude: a.latitude, longitude: a.longitude }, { latitude: b.latitude, longitude: b.longitude })
 }
 
+/** How much higher or lower each side stands than the one it is compared with, as `[minuend, subtrahend, metres]`: only where both have a height that differs */
+function rises(context: ReportContext): [SideFacts, SideFacts, number][] {
+  return differencePairs(context.sides.length, context.reference).flatMap(([first, second]) => {
+    const [other, base] = [context.sides[first]!, context.sides[second]!]
+    if (other.elevation === null || base.elevation === null)
+      return []
+    const rise = Math.round(other.elevation - base.elevation)
+    return rise === 0 ? [] : [[other, base, rise] as [SideFacts, SideFacts, number]]
+  })
+}
+
+function higherText([other, base, rise]: [SideFacts, SideFacts, number], t: Translate, language: string) {
+  const [higher, lower] = rise > 0 ? [other, base] : [base, other]
+  return t('compare.honesty.higher', { higher: higher.letter, lower: lower.letter, meters: formatNumber(Math.abs(rise), language, 0) })
+}
+
 /**
  * The block of four things a reader needs to read a difference rightly: what is compared (the stations, and for a place the station that stands for
- * it), over what (the years both have), what was left out, and what differs besides the weather. Always shown, and in the file.
+ * it), over what (the years all have), what was left out, and what differs besides the weather. Always shown, and in the file.
  */
 export function honestyLines(context: ReportContext): HonestyLine[] {
   const { sides, overlap, t, language } = context
-  const [a, b] = sides
+  const many = sides.length > 2
   const lines: HonestyLine[] = []
   const add = (group: HonestyGroup, text: string) => lines.push({ group, text })
 
@@ -83,33 +107,52 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
       ? t('compare.honesty.place', { letter: side.letter, place: side.place.name, name: side.name, id: side.id, distance: formatDistance(side.place.distanceKm, language), height: heightOf(side, t, language) })
       : t('compare.honesty.station', { letter: side.letter, name: side.name, id: side.id, height: heightOf(side, t, language) }))
   }
-  const apart = distanceBetween(a, b)
-  if (apart !== null)
-    add('what', t('compare.honesty.apart', { distance: formatDistance(apart, language) }))
-  const rise = a.elevation !== null && b.elevation !== null ? Math.round(b.elevation - a.elevation) : null
-  if (rise !== null && rise !== 0) {
-    const [higher, lower] = rise > 0 ? [b, a] : [a, b]
-    add('differs', t('compare.honesty.higher', { higher: higher.letter, lower: lower.letter, meters: formatNumber(Math.abs(rise), language, 0) }))
-    // said where the stations differ enough in height for it to matter, and as the rough rule it is
-    if (Math.abs(rise) >= 50)
-      add('differs', t('compare.honesty.lapse', { rate: formatNumber(LAPSE_RATE_K_PER_100M, language, 2), kelvin: formatNumber(Math.abs(rise) / 100 * LAPSE_RATE_K_PER_100M, language, 1) }))
+  for (const [first, second] of differencePairs(sides.length, context.reference)) {
+    const [other, base] = [sides[first]!, sides[second]!]
+    const apart = distanceBetween(base, other)
+    if (apart === null)
+      continue
+    add('what', many
+      ? t('compare.honesty.apartPair', { a: base.letter, b: other.letter, distance: formatDistance(apart, language) })
+      : t('compare.honesty.apart', { distance: formatDistance(apart, language) }))
   }
-  else if (rise === null) {
-    add('differs', t('compare.honesty.heightMissing'))
+  const higher = rises(context)
+  for (const rise of higher)
+    add('differs', higherText(rise, t, language))
+  // said where the stations differ enough in height for it to matter, and as the rough rule it is
+  const steep = higher.filter(([,, rise]) => Math.abs(rise) >= 50)
+  if (steep.length) {
+    const rate = formatNumber(LAPSE_RATE_K_PER_100M, language, 2)
+    const kelvin = (rise: number) => formatNumber(Math.abs(rise) / 100 * LAPSE_RATE_K_PER_100M, language, 1)
+    add('differs', many
+      ? t('compare.honesty.lapseMany', { rate, list: steep.map(([other, base, rise]) => `${other.letter}/${base.letter} ${kelvin(rise)} K`).join(', ') })
+      : t('compare.honesty.lapse', { rate, kelvin: kelvin(steep[0]![2]) }))
   }
+  const unknown = sides.filter(side => side.elevation === null).map(side => side.letter)
+  if (unknown.length)
+    add('differs', many ? t('compare.honesty.heightMissingMany', { list: unknown.join(', ') }) : t('compare.honesty.heightMissing'))
 
   add('over', overlap.shared > 0
-    ? t('compare.honesty.overYears', { from: overlap.window.from, to: overlap.window.to, shared: overlap.shared, years: overlap.years })
-    : t('compare.honesty.overNone', { from: overlap.window.from, to: overlap.window.to }))
-  for (const [side, lacked] of [[a, overlap.lackedA], [b, overlap.lackedB]] as const) {
-    if (lacked.length)
-      add('left', t('compare.honesty.lacked', { letter: side.letter, years: yearList(lacked, t) }))
+    ? t(many ? 'compare.honesty.overYearsMany' : 'compare.honesty.overYears', { from: overlap.window.from, to: overlap.window.to, shared: overlap.shared, years: overlap.years })
+    : t(many ? 'compare.honesty.overNoneMany' : 'compare.honesty.overNone', { from: overlap.window.from, to: overlap.window.to }))
+  // what each side that was added costs, so that nobody loses figures without noticing
+  const [pair] = context.sharedByCount
+  if (many && pair !== undefined && overlap.shared < pair) {
+    add('left', [
+      t('compare.honesty.costPair', { a: sides[0]!.letter, b: sides[1]!.letter, count: pair }),
+      ...sides.slice(2).map((side, index) => t('compare.honesty.costWith', { letter: side.letter, station: side.name, count: context.sharedByCount[index + 1]! })),
+    ].join(' '))
   }
-  add('over', t('compare.honesty.rule', { min: MIN_SHARED_YEARS }))
+  sides.forEach((side, index) => {
+    const lacked = overlap.lacked[index]
+    if (lacked?.length)
+      add('left', t('compare.honesty.lacked', { letter: side.letter, years: yearList(lacked, t) }))
+  })
+  add('over', t(many ? 'compare.honesty.ruleMany' : 'compare.honesty.rule', { min: MIN_SHARED_YEARS }))
   // a measure that has fewer years than the heading says is told in its own row; the ones with no figure are told here as well, since a reader may read only this block
   const few = context.rollups.filter(rollup => !rollup.usable)
   if (few.length)
-    add('left', t('compare.honesty.noFigure', { measures: few.map(rollup => t(measureOf(rollup.measure).label)).join(', '), min: MIN_SHARED_YEARS }))
+    lines.push({ group: 'left', id: 'noFigure', text: t('compare.honesty.noFigure', { measures: few.map(rollup => t(measureOf(rollup.measure).label)).join(', '), min: MIN_SHARED_YEARS }) })
   if (context.outage)
     add('left', t('compare.honesty.outage'))
   add('differs', t('compare.honesty.differsText'))
@@ -122,20 +165,22 @@ function measureOf(id: MeasureId): CompareMeasure {
 }
 
 /**
- * The short line above the table, which says over how many years the two have all twelve months, of which period, and how much higher one stands: the rest of the
- * honesty block is behind "Details" (and whole in the file). A reader who sees this line and the table has what the numbers rest on.
+ * The short line above the table, which says over how many years all have all twelve months, of which period, and how much higher one stands (for more than
+ * two, how high each stands): the rest of the honesty block is behind "Details" (and whole in the file). A reader who sees this line and the table has what
+ * the numbers rest on.
  */
 export function briefLine(context: ReportContext): string {
   const { overlap, sides, t, language } = context
+  const many = sides.length > 2
   const years = overlap.shared > 0
     ? t('compare.brief.years', { from: overlap.window.from, to: overlap.window.to, shared: overlap.shared, years: overlap.years })
-    : t('compare.honesty.overNone', { from: overlap.window.from, to: overlap.window.to })
-  const [a, b] = sides
-  const rise = a.elevation !== null && b.elevation !== null ? Math.round(b.elevation - a.elevation) : null
-  if (rise === null || rise === 0)
-    return years
-  const [higher, lower] = rise > 0 ? [b, a] : [a, b]
-  return `${years} ${t('compare.honesty.higher', { higher: higher.letter, lower: lower.letter, meters: formatNumber(Math.abs(rise), language, 0) })}`
+    : t(many ? 'compare.honesty.overNoneMany' : 'compare.honesty.overNone', { from: overlap.window.from, to: overlap.window.to })
+  if (many) {
+    const list = sides.filter(side => side.elevation !== null).map(side => `${side.letter} ${formatNumber(side.elevation!, language, 0)} m`).join(', ')
+    return list ? `${years} ${t('compare.brief.heights', { list })}` : years
+  }
+  const [rise] = rises(context)
+  return rise ? `${years} ${higherText(rise, t, language)}` : years
 }
 
 // ---------------------------------------------------------------------------------------------------- the summary table
@@ -159,17 +204,24 @@ export function differenceUnit(measure: CompareMeasure, unit: string): string {
   return measure.temperature && unit === '°C' ? 'K' : unit
 }
 
+/** One difference of a row: between the sides at `minuend` and `subtrahend` */
+export interface DifferenceCell {
+  minuend: number
+  subtrahend: number
+  text: string
+  /** What a reader who does not see the sign is told of the difference: "A is 0.4 K lower than B" */
+  speech: string
+}
+
 export interface SummaryRow {
   measure: MeasureId
   label: string
   unit: string
   differenceUnit: string
-  /** The figures as they are written, or null where there is none (fewer than the shared years a figure needs) */
-  a: string | null
-  b: string | null
-  difference: string | null
-  /** What a reader who does not see the sign is told of the difference: "A is 0.4 K lower than B" */
-  differenceSpeech: string | null
+  /** The figure of each side as it is written, or null where there is none (fewer than the shared years a figure needs) */
+  values: string[] | null
+  /** The differences (`differencePairs`), empty where there is no figure */
+  differences: DifferenceCell[]
   /** The shared years of this measure, and whether it has fewer than the heading's: then its row says so */
   years: number
   fewerThanHeading: boolean
@@ -191,10 +243,9 @@ function differenceText(measure: CompareMeasure, value: number, language: string
   return formatSigned(value, language, differenceDigits(measure, value))
 }
 
-/** The row of each measure of the summary: the figures of A and B and A - B written for the table, with what is to be said of its years */
+/** The row of each measure of the summary: the figure of each side and the differences written for the table, with what is to be said of its years */
 export function summaryRows(context: ReportContext): SummaryRow[] {
-  const { rollups, overlap, units, language, t } = context
-  const [a, b] = context.sides
+  const { rollups, overlap, units, language, t, sides } = context
   return rollups.map((rollup) => {
     const measure = measureOf(rollup.measure)
     const unit = unitOf(measure, units, t)
@@ -206,10 +257,8 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       label: measureLabel(measure, t, 'year'),
       unit,
       differenceUnit: delta,
-      a: null,
-      b: null,
-      difference: null,
-      differenceSpeech: null,
+      values: null,
+      differences: [],
       years,
       fewerThanHeading: fewer,
       note: null,
@@ -218,16 +267,22 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       row.note = t('compare.row.tooFew', { years, min: MIN_SHARED_YEARS })
       return row
     }
-    row.a = figureText(measure, rollup.year.a!, language)
-    row.b = figureText(measure, rollup.year.b!, language)
-    row.difference = differenceText(measure, rollup.year.difference!, language)
-    const digits = differenceDigits(measure, rollup.year.difference!)
-    const size = `${formatNumber(Math.abs(rollup.year.difference!), language, digits)} ${delta}`
-    // a difference that is nothing at the digits it is written with is said to be none, whichever way it falls
-    const none = Number(Math.abs(rollup.year.difference!).toFixed(digits)) === 0
-    row.differenceSpeech = none
-      ? t('compare.row.equal', { a: a.letter, b: b.letter })
-      : t(rollup.year.difference! > 0 ? 'compare.row.higher' : 'compare.row.lower', { a: a.letter, b: b.letter, size })
+    row.values = rollup.year.map(value => figureText(measure, value!, language))
+    row.differences = differencePairs(sides.length, context.reference).map((pair) => {
+      const [minuend, subtrahend] = pair
+      const difference = differenceOf(rollup.year, pair)!
+      const [a, b] = [sides[minuend]!.letter, sides[subtrahend]!.letter]
+      const digits = differenceDigits(measure, difference)
+      const size = `${formatNumber(Math.abs(difference), language, digits)} ${delta}`
+      // a difference that is nothing at the digits it is written with is said to be none, whichever way it falls
+      const none = Number(Math.abs(difference).toFixed(digits)) === 0
+      return {
+        minuend,
+        subtrahend,
+        text: differenceText(measure, difference, language),
+        speech: none ? t('compare.row.equal', { a, b }) : t(difference > 0 ? 'compare.row.higher' : 'compare.row.lower', { a, b, size }),
+      }
+    })
     if (fewer)
       row.note = t('compare.row.years', { years })
     return row
@@ -242,16 +297,19 @@ export function monthNames(language: string, style: 'narrow' | 'short' | 'long')
   return Array.from({ length: 12 }, (_, index) => format.format(Date.UTC(2001, index, 1)))
 }
 
-/** The rows of the table of a measure's months: the month and A, B and A - B, written as the summary writes them; `-` where the measure has no figure */
-export function monthRows(rollup: MeasureRollup, language: string, dash: string): string[][] {
+/** The rows of the table of a measure's months: the month, each side and each difference, written as the summary writes them; `-` where the measure has no figure */
+export function monthRows(rollup: MeasureRollup, language: string, dash: string, reference = 0): string[][] {
   const names = monthNames(language, 'long')
+  const pairs = differencePairs(rollup.months.length, reference)
   return names.map((name, index) => {
-    const [a, b, difference] = [rollup.months.a[index], rollup.months.b[index], rollup.months.difference[index]]
+    const values = rollup.months.map(side => side[index] ?? null)
     return [
       name,
-      a == null ? dash : formatNumber(a, language, 1),
-      b == null ? dash : formatNumber(b, language, 1),
-      difference == null ? dash : formatSigned(difference, language, 1),
+      ...values.map(value => value === null ? dash : formatNumber(value, language, 1)),
+      ...pairs.map((pair) => {
+        const difference = differenceOf(values, pair)
+        return difference === null ? dash : formatSigned(difference, language, 1)
+      }),
     ]
   })
 }
@@ -270,26 +328,33 @@ function plain(value: number | null): string {
 
 /**
  * The CSV of the comparison: the lines of `comments` first, each after a `#` (the sides, the overlap, what was left out, the credit and the licence, so
- * that the file carries them away from the page), then one table: for each measure the year and the twelve months with A, B and A - B and the shared years the
+ * that the file carries them away from the page), then one table: for each measure the year and the twelve months with each side, the differences and the shared years the
  * figures rest on. The numbers are plain (a point, no unit: it is a column), whatever the page's language. It starts with a UTF-8 byte order mark, as the stripes'
  * file does. An empty string where no measure has a row.
  */
 export function compareCsv(context: ReportContext, comments: readonly string[]): string {
-  const { t, language } = context
-  const [a, b] = context.sides
-  const columns = [t('compare.csv.measure'), t('compare.csv.unit'), t('compare.csv.scope'), a.letter, b.letter, `${a.letter} - ${b.letter}`, t('compare.csv.years')]
+  const { t, language, sides } = context
+  const pairs = differencePairs(sides.length, context.reference)
+  const differences = pairs.map(([a, b]) => `${sides[a]!.letter} - ${sides[b]!.letter}`)
+  const [measureColumn, unitColumn, scopeColumn, yearsColumn] = [t('compare.csv.measure'), t('compare.csv.unit'), t('compare.csv.scope'), t('compare.csv.years')]
+  const columns = [measureColumn, unitColumn, scopeColumn, ...sides.map(side => side.letter), ...differences, yearsColumn]
   const months = monthNames(language, 'long')
   const rows: Record<string, string | number>[] = []
   for (const rollup of context.rollups) {
     const measure = measureOf(rollup.measure)
     const unit = unitOf(measure, context.units, t)
     // the unit of a difference of temperatures is another one (kelvin): said in the cell, since the file has one unit column
-    const unitCell = differenceUnit(measure, unit) === unit ? unit : `${unit} (${a.letter} - ${b.letter}: ${differenceUnit(measure, unit)})`
-    const base = { [columns[0]!]: t(measure.label), [columns[1]!]: unitCell, [columns[6]!]: rollup.sharedYears.length }
-    rows.push({ ...base, [columns[2]!]: t('compare.csv.year'), [columns[3]!]: plain(rollup.year.a), [columns[4]!]: plain(rollup.year.b), [columns[5]!]: plain(rollup.year.difference) })
-    months.forEach((month, index) => {
-      rows.push({ ...base, [columns[2]!]: month, [columns[3]!]: plain(rollup.months.a[index] ?? null), [columns[4]!]: plain(rollup.months.b[index] ?? null), [columns[5]!]: plain(rollup.months.difference[index] ?? null) })
+    const unitCell = differenceUnit(measure, unit) === unit ? unit : `${unit} (${differences.join(', ')}: ${differenceUnit(measure, unit)})`
+    const row = (scope: string, values: (number | null)[]) => rows.push({
+      [measureColumn]: t(measure.label),
+      [unitColumn]: unitCell,
+      [scopeColumn]: scope,
+      ...Object.fromEntries(sides.map((side, index) => [side.letter, plain(values[index] ?? null)])),
+      ...Object.fromEntries(pairs.map((pair, index) => [differences[index]!, plain(differenceOf(values, pair))])),
+      [yearsColumn]: rollup.sharedYears.length,
     })
+    row(t('compare.csv.year'), rollup.year)
+    months.forEach((month, index) => row(month, rollup.months.map(side => side[index] ?? null)))
   }
   const body = valuesToCsv(rows, columns)
   if (!body)

@@ -87,6 +87,19 @@ export function newPlaceId(): string {
   }
 }
 
+/** The list with the default entry first, the others in the reader's order: as the place dialog lists them */
+export function defaultFirst(places: readonly SavedPlace[], defaultId: string | null): SavedPlace[] {
+  return [...places.filter(entry => entry.id === defaultId), ...places.filter(entry => entry.id !== defaultId)]
+}
+
+/** What an entry is, in a line: a town or a station (with its network), where it lies, and that it is the default; `t` gives the words */
+export function savedPlaceLine(entry: SavedPlace, isDefault: boolean, t: (key: string, named: Record<string, unknown>) => string): string {
+  const kind = entry.kind === 'station' && entry.station
+    ? t('savedPlaces.kindStation', { network: `${entry.station.provider}/${entry.station.network}` })
+    : t('savedPlaces.kindTown', {})
+  return [kind, entry.region, isDefault ? t('savedPlaces.defaultTag', {}) : null].filter(Boolean).join(' · ')
+}
+
 /** A name as an entry holds it: on one line, without end spaces, at most `SAVED_PLACE_NAME_MAX` characters; empty where there is none */
 export function cleanName(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, SAVED_PLACE_NAME_MAX).trim()

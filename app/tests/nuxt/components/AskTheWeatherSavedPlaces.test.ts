@@ -9,7 +9,7 @@ import { dayValues, rainValues, summerValues } from '../../e2e/accessibility/ask
 import { providersAnswer } from '../fixtures/providers'
 
 // "Ask the weather" with the saved places (GH-4618): the place it starts at is the default entry of the list, the
-// place that `wd-place` kept is taken over once, the dropdown chooses an entry (a station as it is, a town or another
+// place that `wd-place` kept is taken over once, the place dialog chooses an entry (a station as it is, a town or another
 // network's station by its position, with the station nearest to it), and a link names one place and writes no list.
 
 const requests: Array<{ path: string, query: URLSearchParams }> = []
@@ -94,11 +94,16 @@ async function mountAsk(route = '/', saved: Array<Record<string, unknown>> = [])
   return { wrapper, list }
 }
 const placeButton = (wrapper: { find: (selector: string) => { text: () => string } }) => wrapper.find('[data-testid="place-button"]')
-const items = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+const items = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
+
+/** Opens the place dialog, which lists the saved places (GH-5325) */
+async function openDialog(wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper']) {
+  await wrapper.find('[data-testid="place-button"]').trigger('click')
+  await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
+}
 
 async function choose(wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper'], name: string) {
-  await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
-  await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
+  await openDialog(wrapper)
   items().find(entry => entry.textContent?.includes(name))!.click()
   await vi.waitFor(() => expect(items()).toHaveLength(0))
 }
@@ -123,7 +128,7 @@ afterEach(() => {
 })
 
 describe('the place it starts at', () => {
-  it('is Kiel where nothing is saved, with no dropdown of none and no offer to save Kiel: the app\'s own default is what nobody chose (GH-4793)', async () => {
+  it('is Kiel where nothing is saved, with no list of none and no offer to save Kiel: the app\'s own default is what nobody chose (GH-4793)', async () => {
     const { wrapper } = await mountAsk()
     expect(placeButton(wrapper).text()).toContain('Kiel-Holtenau')
     expect(wrapper.find('[data-testid="saved-places-button"]').exists()).toBe(false)
@@ -248,7 +253,7 @@ describe('choosing an entry', () => {
 describe('saving the place of the questions (GH-4793)', () => {
   const control = (wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper']) => wrapper.find('[data-testid="save-place"]')
 
-  it('offers the place the reader chose, beside the place, and keeps it as an entry the dropdown then has', async () => {
+  it('offers the place the reader chose, beside the place, and keeps it as an entry the place dialog then lists', async () => {
     const { wrapper, list } = await mountAsk()
     // Kiel searched for is a place somebody chose, not the app's own default object
     usePlace().setPlace({ ...DEFAULT_PLACE })
@@ -259,9 +264,10 @@ describe('saving the place of the questions (GH-4793)', () => {
     expect(list.places.value.map(place => place.name)).toEqual(['Kiel-Holtenau'])
     expect(list.places.value[0]).toMatchObject({ kind: 'station', station: { provider: 'dwd', network: 'observation', id: '02564' } })
     expect(control(wrapper).text()).toBe('Saved')
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-button"]').text()).toBe('Saved places (1)'))
     // it sits in the line of the place
     expect(control(wrapper).element.closest('div')).toBe(wrapper.find('[data-testid="place-button"]').element.closest('div'))
+    await openDialog(wrapper)
+    expect(items().map(entry => entry.textContent)).toEqual([expect.stringContaining('Saved place, Kiel-Holtenau')])
   })
 
   it('offers nothing of the station that the reader\'s own position made: the position is no entry', async () => {
@@ -452,9 +458,8 @@ describe('the name in a link', () => {
     await choose(wrapper, 'Hamburg-Fuhlsbüttel')
     list.rename(list.places.value[0]!.id, 'Home')
     await vi.waitFor(() => expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel'))
-    await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
-    expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
+    await openDialog(wrapper)
+    expect(items().map(entry => entry.textContent)).toEqual([expect.stringContaining('Saved place, Home')])
   })
 })
 
@@ -716,4 +721,113 @@ describe('a saved station without the daily climate summary (GH-4881)', () => {
     await useRouter().replace('/')
     await vi.waitFor(() => expect(notice().exists()).toBe(false))
   }, 30_000)
+})
+
+describe('the place dialog (GH-5325)', () => {
+  const named = () => items().map(option => option.querySelector('.font-semibold')!.textContent)
+  const type = async (text: string) => {
+    const field = document.body.querySelector<HTMLInputElement>('[role="combobox"]')!
+    field.value = text
+    field.dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+
+  it('lists the saved places as it opens, the default one first, each under its group and said to be saved', async () => {
+    const list = useSavedPlaces()
+    list.save(toelzWithStation)
+    list.save({ ...mosmixEntry, name: 'Ärø Ferienhaus' })
+    list.setDefault(list.places.value[1]!.id)
+    const { wrapper } = await mountAsk()
+    await openDialog(wrapper)
+    expect(named()).toEqual(['Saved place, Ärø Ferienhaus', 'Saved place, Bad Tölz'])
+    expect(items()[0]!.textContent).toContain('Station of dwd/mosmix · default')
+    const group = items()[0]!.closest('[role="group"]')!
+    expect(document.getElementById(group.getAttribute('aria-labelledby')!)!.textContent!.trim()).toBe('Saved places')
+  })
+
+  it('puts the name the text is before a default that only starts with it, and none for the middle of a name', async () => {
+    const list = useSavedPlaces()
+    list.save({ ...toelzWithStation, name: 'Hamburg-Altona' })
+    list.save({ ...toelzWithStation, name: 'Hamburg', latitude: 53.55 })
+    list.save({ ...toelzWithStation, name: 'Kulmbach', latitude: 50.1 })
+    const { wrapper } = await mountAsk()
+    await openDialog(wrapper)
+    await type('hamburg')
+    expect(named()).toEqual(['Saved place, Hamburg', 'Saved place, Hamburg-Altona'])
+    await type('ulm')
+    expect(named().filter(name => name!.startsWith('Saved place'))).toEqual([])
+  })
+
+  it('lists a saved station once, once the search has answered, a renamed one with its own name', async () => {
+    const list = useSavedPlaces()
+    list.save({ ...hamburgEntry, id: undefined, name: 'Mum', origin: 'Andechs-Rothenfeld', station: { provider: 'dwd', network: 'observation', id: '00125' } } as never)
+    const { wrapper } = await mountAsk()
+    await openDialog(wrapper)
+    await type('andechs')
+    // the stations of the backend (the stub answers the station of Andechs) are asked for after a pause
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.get('name') === 'andechs')).toBe(true))
+    await flushPromises()
+    expect(named()).toEqual(['Saved place, Mum'])
+    expect(items()[0]!.textContent).toContain('Andechs-Rothenfeld · Station of dwd/observation')
+  })
+
+  it('finds them by the reader\'s name and the place\'s own, without accents and with the umlaut written out', async () => {
+    const list = useSavedPlaces()
+    list.save({ ...hamburgEntry, name: 'Büro', origin: 'Arkona' })
+    list.save(toelzWithStation)
+    const { wrapper } = await mountAsk()
+    await openDialog(wrapper)
+    await type('buro')
+    expect(named()).toEqual(['Saved place, Büro'])
+    await type('arko')
+    expect(named()).toEqual(['Saved place, Büro'])
+    list.save({ ...toelzWithStation, name: 'Work', origin: 'Köln' })
+    await type('koeln')
+    expect(named()).toEqual(['Saved place, Work'])
+  })
+
+  it('shows five of many and the rest on a press, which leaves the dialog open', async () => {
+    const list = useSavedPlaces()
+    for (let number = 1; number <= 8; number++)
+      list.save({ ...toelzWithStation, name: `Town ${number}`, latitude: 47 + number / 10 })
+    const { wrapper } = await mountAsk()
+    await openDialog(wrapper)
+    expect(items()).toHaveLength(6)
+    const status = () => document.body.querySelector('[role="dialog"] [role="status"]')!.textContent!.trim()
+    expect(status()).toBe('5 results. Saved places: 5 of 8')
+    items().at(-1)!.click()
+    await vi.waitFor(() => expect(items()).toHaveLength(8))
+    expect(status()).toBe('8 results')
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
+  })
+
+  it('lists nothing and offers no "Manage" where nothing is saved', async () => {
+    const { wrapper } = await mountAsk()
+    await wrapper.find('[data-testid="place-button"]').trigger('click')
+    await vi.waitFor(() => expect(document.body.querySelector('[role="combobox"]')).not.toBeNull())
+    expect(items()).toHaveLength(0)
+    expect(document.body.querySelector('[data-testid="palette-manage-saved"]')).toBeNull()
+  })
+
+  it('takes back what the panel said of the default when the dialog makes another the default', async () => {
+    const { wrapper, list } = await mountAsk('/', [toelzWithStation, hamburgEntry])
+    await openDialog(wrapper)
+    document.body.querySelector<HTMLElement>('[data-testid="palette-manage-saved"]')!.click()
+    const status = () => wrapper.find('[data-testid="saved-places-status"]').text()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
+    await wrapper.findAll('[data-saved-action="default"]')[1]!.trigger('click')
+    expect(status()).toBe('Hamburg-Fuhlsbüttel is now the default.')
+    list.setDefault(list.places.value[0]!.id)
+    await flushPromises()
+    expect(status()).toBe('')
+  })
+
+  it('opens the panel from "Manage", once the dialog is gone', async () => {
+    const { wrapper } = await mountAsk('/', [toelzWithStation])
+    await openDialog(wrapper)
+    expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(false)
+    document.body.querySelector<HTMLElement>('[data-testid="palette-manage-saved"]')!.click()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
+    expect(items()).toHaveLength(0)
+  })
 })

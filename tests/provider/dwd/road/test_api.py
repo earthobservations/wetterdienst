@@ -818,7 +818,7 @@ def test_dwd_road_weather_parses_a_group_once_for_all_its_stations(monkeypatch: 
         api,
         "download_files",
         lambda **_kwargs: [
-            File(url="swis2-ISXD70_DWDD_131200-2609131200-DD---bin", content=BytesIO(b"x" * 500), status=200)
+            File(url="swis2-ISXD70_DWDD_131200-2609131200-DD---bin", content=BytesIO(b"BUFR" + b"x" * 496), status=200)
         ],
     )
     values = _stub_stations(("A006", "B999", "C111")).values()
@@ -1395,7 +1395,9 @@ def test_dwd_road_weather_empty_is_one_shape(
     from wetterdienst.provider.dwd.road import api  # noqa: PLC0415
 
     # big enough to clear the size filter, and holding nothing a reader can use
-    file = File(url=files_upstream_has[0] if files_upstream_has else "", content=BytesIO(b"x" * 500), status=200)
+    file = File(
+        url=files_upstream_has[0] if files_upstream_has else "", content=BytesIO(b"BUFR" + b"x" * 496), status=200
+    )
     monkeypatch.setattr(api, "list_remote_files_fsspec", lambda *_args, **_kwargs: files_upstream_has)
     monkeypatch.setattr(api, "download_files", lambda **_kwargs: [file] if files_upstream_has else [])
     monkeypatch.setattr("pdbufr.read_bufr", lambda *_args, **_kwargs: pd.DataFrame())
@@ -1429,7 +1431,7 @@ def test_dwd_road_weather_keeps_the_station_that_was_asked_for(monkeypatch: pyte
         api,
         "download_files",
         lambda **_kwargs: [
-            File(url="swis2-ISXD70_DWDD_131200-2609131200-DD---bin", content=BytesIO(b"x" * 500), status=200)
+            File(url="swis2-ISXD70_DWDD_131200-2609131200-DD---bin", content=BytesIO(b"BUFR" + b"x" * 496), status=200)
         ],
     )
     df = _collected(_stub_stations().values(), "A006")
@@ -1462,7 +1464,7 @@ def test_dwd_road_weather_returns_the_verdict_as_a_quality_flag_string(monkeypat
     name = "swis2-ISXD70_DWDD_131200-2609131200-DD---bin"
     monkeypatch.setattr(api, "list_remote_files_fsspec", lambda *_args, **_kwargs: [name])
     monkeypatch.setattr(
-        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"x" * 500), status=200)]
+        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"BUFR" + b"x" * 496), status=200)]
     )
     df = _collected(_stub_stations(("P034",)).values(), "P034")
     assert df.schema["quality_flags"] == pl.String
@@ -1677,7 +1679,7 @@ def test_dwd_road_weather_an_impossible_value_is_null_with_its_number(monkeypatc
     name = "swis2-ISXD70_DWDD_131200-2609131200-DD---bin"
     monkeypatch.setattr(api, "list_remote_files_fsspec", lambda *_args, **_kwargs: [name])
     monkeypatch.setattr(
-        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"x" * 500), status=200)]
+        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"BUFR" + b"x" * 496), status=200)]
     )
     df = _collected(_stub_stations(("P034",)).values(), "P034")
     rows = {
@@ -1709,7 +1711,7 @@ def _collect_many(monkeypatch: pytest.MonkeyPatch, subsets: list[dict[str, objec
     name = "swis2-ISXD70_DWDD_131200-2609131200-DD---bin"
     monkeypatch.setattr(api, "list_remote_files_fsspec", lambda *_args, **_kwargs: [name])
     monkeypatch.setattr(
-        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"x" * 500), status=200)]
+        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"BUFR" + b"x" * 496), status=200)]
     )
     return _collected(_stub_stations().values(), "A006")
 
@@ -2020,7 +2022,7 @@ def test_dwd_road_weather_the_surface_is_held_to_an_air_that_was_not_asked_for(m
     name = "swis2-ISXD70_DWDD_131200-2609131200-DD---bin"
     monkeypatch.setattr(api, "list_remote_files_fsspec", lambda *_args, **_kwargs: [name])
     monkeypatch.setattr(
-        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"x" * 500), status=200)]
+        api, "download_files", lambda **_kwargs: [File(url=name, content=BytesIO(b"BUFR" + b"x" * 496), status=200)]
     )
     stations = _stub_stations(
         parameters=[("15_minutes", "data", "temperature_surface")], options=Options(drop_nulls=False)
@@ -2132,7 +2134,7 @@ def test_dwd_road_weather_raises_for_no_internet_among_files_that_arrived(monkey
 
     reading = _flat({"#1#shortStationName": "A006", "#1#airTemperature": 285.0})
     monkeypatch.setattr("pdbufr.read_bufr", lambda *_args, **_kwargs: reading)
-    _stub_downloads(monkeypatch, [BytesIO(b"x" * 500), NoInternetError("x")])
+    _stub_downloads(monkeypatch, [BytesIO(b"BUFR" + b"x" * 496), NoInternetError("x")])
     with pytest.raises(NoInternetError):
         _stub_stations().values().all()
 
@@ -2145,7 +2147,7 @@ def test_dwd_road_weather_warns_for_files_that_failed_among_files_that_arrived(
     """A window with some files missing returns the readings it has and says how many it lacks."""
     reading = _flat({"#1#shortStationName": "A006", "#1#airTemperature": 285.0})
     monkeypatch.setattr("pdbufr.read_bufr", lambda *_args, **_kwargs: reading)
-    _stub_downloads(monkeypatch, [BytesIO(b"x" * 500), ConnectionError("x")])
+    _stub_downloads(monkeypatch, [BytesIO(b"BUFR" + b"x" * 496), ConnectionError("x")])
     with caplog.at_level(logging.WARNING, logger="wetterdienst.provider.dwd.road.api"):
         df = _stub_stations().values().all().df
 

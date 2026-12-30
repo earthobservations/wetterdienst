@@ -133,6 +133,26 @@ CHMI's station catalogue (`meta1.csv`) also lists two stations abroad, Reykjavik
 (`0-20000-0-04030`) and Marambio Base in Antarctica (`0-20000-0-89055`). The portal has no file
 for them in any resolution (checked 2026-10-29), so they are left out of the station lists.
 
+#### Wind
+
+CHMI documents none of this. Its files give an element a short name and a unit and no more, so what follows about the
+meaning of the elements was read from the data (Praha-Ruzyně, Brno-Tuřany and Cheb, August 2025):
+
+- A 10-minute value is of the ten minutes that end at its timestamp. The gust's time, `Casmax`, fits the daily one only
+  that way.
+- `F` and `Fprum` are two series of the wind speed, close to each other and not equal. CHMI states a statistic for
+  `Fprum` ("prům", mean) and none for `F`, and does not say how either is averaged, nor over how many seconds a gust is.
+  Cheb writes `Fprum` in whole m/s (August 2025, and January and November 2025).
+- A wind direction of 360 is north. `Dprum` writes north as 0 too.
+- A day whose gust is 0 is written with the gust direction 0, a calm: the direction is null, with `raw:0.0`.
+- At 10 minutes `F` and `Fmax` are never 0 in the files read, and CHMI does not say how it writes a calm. `Fprum` is 0
+  where a light mean is rounded to whole m/s (368 of 4,464 readings at Cheb in August 2025), beside a gust above 0, so it
+  is no sign of a calm and nothing is mapped. A `Dprum` of 0 beside such an `Fprum` of 0 is therefore kept, as north.
+- CHMI's `meta3.csv` names a flag `V` ("Variable") of `D` and `Dmax`. It is handed on as `element:V` in
+  `quality_flags`; no file read holds one, so what value stands beside it is not known.
+- `Casmax`, the time of the gust (10 minutes: seconds after the start of the ten minutes; daily: the clock time in
+  UTC+1, written `hhmm`), is not read: it is a time and no measurement.
+
 #### The source's own verdict (`source`)
 
 The daily, hourly and 10 minute files give every value a `QUALITY`, the plain flag of `quality_flags`, which CHMI explains in
