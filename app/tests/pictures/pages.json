@@ -1,1267 +1,1267 @@
 {
- "glossary": {
-  "metadata": {
-   "api_version": "1",
-   "schema_version": "1",
-   "retrieved_at": "2026-12-30T19:14:08.702906+00:00",
-   "producer": {
-    "name": "wetterdienst",
-    "version": "0.211.0",
-    "repository": "https://github.com/earthobservations/wetterdienst",
-    "documentation": "https://wetterdienst.eobs.org/docs",
-    "doi": "10.5281/zenodo.3960624"
-   },
-   "request": {
-    "parameter": null,
-    "unit_type": null,
-    "limit": null
-   },
-   "counts": {
-    "parameters": 638
-   },
-   "warnings": []
+  "glossary": {
+    "metadata": {
+      "api_version": "1",
+      "schema_version": "1",
+      "retrieved_at": "2026-12-30T19:14:08.702906+00:00",
+      "producer": {
+        "name": "wetterdienst",
+        "version": "0.211.0",
+        "repository": "https://github.com/earthobservations/wetterdienst",
+        "documentation": "https://wetterdienst.eobs.org/docs",
+        "doi": "10.5281/zenodo.3960624"
+      },
+      "request": {
+        "parameter": null,
+        "unit_type": null,
+        "limit": null
+      },
+      "counts": {
+        "parameters": 638
+      },
+      "warnings": []
+    },
+    "parameters": [
+      {
+        "name": "precipitation_amount",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the period.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_day",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected during the daytime hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_droplet",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation measured by the droplet sensor of the gauge.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_12h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 12 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_15h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 15 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_18h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 18 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_1h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding hour.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_21h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 21 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_24h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 24 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_3h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 3 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_6h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 6 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_last_9h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected over the preceding 9 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_liquid",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of the liquid part of the precipitation.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_liquid_last_6h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of the liquid part of the precipitation over the preceding 6 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_liquid_significant_weather_last_1h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of liquid precipitation from significant weather in the preceding hour.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_max",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Greatest precipitation depth recorded in any single interval of the period.",
+        "aggregation": "max"
+      },
+      {
+        "name": "precipitation_amount_max_30min",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Greatest precipitation depth recorded in any 30 minutes of the period.",
+        "aggregation": "max"
+      },
+      {
+        "name": "precipitation_amount_multiday",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation over several days, reported as one total.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_night",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation collected during the night hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_normal",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Climatological normal of the precipitation amount for the period.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_rocker",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation measured by the tipping-bucket sensor of the gauge.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_since_last_routine_report",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation since the last routine METAR, as the precipitation group of the report kept for the hour gives it: a running total, which a routine report holds for the whole hour and a special report (SPECI) for the part that had fallen when it was filed, not the amount of a fixed clock hour.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_significant_weather_last_12h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation from significant weather over the preceding 12 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_significant_weather_last_1h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation from significant weather over the preceding hour.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_significant_weather_last_24h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation from significant weather over the preceding 24 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_significant_weather_last_3h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation from significant weather over the preceding 3 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_significant_weather_last_6h",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation from significant weather over the preceding 6 hours.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "precipitation_amount_water_year",
+        "unit_type": "precipitation",
+        "unit": "millimeter",
+        "unit_symbol": "mm",
+        "description": "Depth of precipitation accumulated since the start of the water year (1 October) up to the stamp of the row, a running total that falls back to 0 at the start of the next one.",
+        "aggregation": "sum"
+      },
+      {
+        "name": "pressure_air_sea_level",
+        "unit_type": "pressure",
+        "unit": "hectopascal",
+        "unit_symbol": "hPa",
+        "description": "Air pressure reduced to mean sea level, so that stations at different heights compare, where the source states no statistic or a reading at one moment; the stated mean is `pressure_air_sea_level_mean`.",
+        "aggregation": null
+      },
+      {
+        "name": "pressure_air_sea_level_max",
+        "unit_type": "pressure",
+        "unit": "hectopascal",
+        "unit_symbol": "hPa",
+        "description": "Highest air pressure reduced to mean sea level over the period, so that stations at different heights compare.",
+        "aggregation": "max"
+      },
+      {
+        "name": "pressure_air_sea_level_mean",
+        "unit_type": "pressure",
+        "unit": "hectopascal",
+        "unit_symbol": "hPa",
+        "description": "Mean air pressure reduced to mean sea level over the period, so that stations at different heights compare.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "pressure_air_sea_level_min",
+        "unit_type": "pressure",
+        "unit": "hectopascal",
+        "unit_symbol": "hPa",
+        "description": "Lowest air pressure reduced to mean sea level over the period, so that stations at different heights compare.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_max",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Maximum air temperature at a height above ground that the name does not state, over the interval of the row: the source's sensor stands elsewhere than at the 2 m of `temperature_air_max_2m`, or the source states no height.",
+        "aggregation": "max"
+      },
+      {
+        "name": "temperature_air_max_0_05m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Maximum air temperature at 0.05 m above ground.",
+        "aggregation": "max"
+      },
+      {
+        "name": "temperature_air_max_2m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Maximum air temperature at 2 m above ground.",
+        "aggregation": "max"
+      },
+      {
+        "name": "temperature_air_max_2m_last_12h",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Maximum air temperature at 2 m above ground over the preceding 12 hours.",
+        "aggregation": "max"
+      },
+      {
+        "name": "temperature_air_max_2m_last_24h",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Maximum air temperature at 2 m above ground over the preceding 24 hours.",
+        "aggregation": "max"
+      },
+      {
+        "name": "temperature_air_max_2m_mean",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean of the daily maximum air temperature at 2 m above ground over the period.",
+        "aggregation": "mean_of_max"
+      },
+      {
+        "name": "temperature_air_max_2m_multiday",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Maximum air temperature at 2 m above ground, covering several days where a station did not report daily.",
+        "aggregation": "max"
+      },
+      {
+        "name": "temperature_air_max_2m_yesterday",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Maximum air temperature at 2 m above ground on the previous day.",
+        "aggregation": "max"
+      },
+      {
+        "name": "temperature_air_mean",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean air temperature at a height above ground that the name does not state, over the interval of the row: the source's sensor stands elsewhere than at the 2 m of `temperature_air_mean_2m`, or the source states no height.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_mean_0_05m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean air temperature at 0.05 m above ground.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_mean_grass_height",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean air temperature at grass height, 5 to 20 cm above ground.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_mean_2m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean air temperature at 2 m above ground.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_mean_2m_last_24h",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean air temperature at 2 m above ground over the preceding 24 hours.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_mean_2m_yesterday",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean air temperature at 2 m above ground on the previous day.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_mean_minmax_2m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean air temperature at 2 m above ground computed as the average of the maximum and the minimum of the day, (max + min) / 2, not a mean of readings through the day like `temperature_air_mean_2m`; of a month, the mean of those daily values.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_mean_minmax_2m_normal",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Climatological normal of the mean air temperature at 2 m above ground, built from the mean of the daily values of `temperature_air_mean_minmax_2m`, (max + min) / 2.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "temperature_air_min",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at a height above ground that the name does not state, over the interval of the row: the source's sensor stands elsewhere than at the 2 m of `temperature_air_min_2m`, or the source states no height.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_0_05m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 0.05 m above ground.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_0_05m_last_12h",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 0.05 m above ground over the preceding 12 hours.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_0_05m_night",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 0.05 m above ground over the night, from 18 UTC of the previous day to 06 UTC.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_0_05m_yesterday",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 0.05 m above ground on the previous day.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_2m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 2 m above ground.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_2m_last_12h",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 2 m above ground over the preceding 12 hours.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_2m_last_24h",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 2 m above ground over the preceding 24 hours.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_2m_mean",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Mean of the daily minimum air temperature at 2 m above ground over the period.",
+        "aggregation": "mean_of_min"
+      },
+      {
+        "name": "temperature_air_min_2m_multiday",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 2 m above ground, covering several days where a station did not report daily.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_air_min_2m_yesterday",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Minimum air temperature at 2 m above ground on the previous day.",
+        "aggregation": "min"
+      },
+      {
+        "name": "temperature_dew_point",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Dew point at a height above ground that the name does not state, at a moment: the source's sensor stands elsewhere than at the 2 m of `temperature_dew_point_2m`, or the source states no height.",
+        "aggregation": null
+      },
+      {
+        "name": "temperature_dew_point_2m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Dew point at 2 m above ground at a moment, the temperature at which the air would saturate.",
+        "aggregation": null
+      },
+      {
+        "name": "temperature_dew_point_mean_2m",
+        "unit_type": "temperature",
+        "unit": "degree_celsius",
+        "unit_symbol": "°C",
+        "description": "Dew point at 2 m above ground, the temperature at which the air would become saturated.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "wind_speed",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Speed of the wind where the source states no statistic or a reading at one moment; the stated mean over the interval is `wind_speed_mean`.",
+        "aggregation": null
+      },
+      {
+        "name": "wind_speed_arithmetic",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Arithmetic mean of the wind speed, unweighted by direction.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "wind_speed_max",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Highest wind speed over the period, where the source states a maximum speed and neither a gust (`wind_gust_max`) nor the window it is averaged over (`wind_speed_rolling_mean_max` is the highest rolling mean).",
+        "aggregation": "max"
+      },
+      {
+        "name": "wind_speed_mean",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Mean speed of the wind over the period.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "wind_speed_mean_last_10min",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Mean wind speed over the 10 minutes before the timestamp, a window shorter than the dataset's own interval, not the mean over the interval that `wind_speed_mean` is.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "wind_speed_mean_last_2min",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Mean wind speed over the 2 minutes before the timestamp, a window shorter than the dataset's own interval, not the mean over the interval that `wind_speed_mean` is.",
+        "aggregation": "mean"
+      },
+      {
+        "name": "wind_speed_min",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Lowest wind speed over the period.",
+        "aggregation": "min"
+      },
+      {
+        "name": "wind_speed_rolling_mean_max",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Highest rolling mean wind speed over the period.",
+        "aggregation": "max"
+      },
+      {
+        "name": "wind_speed_rolling_mean_max_last_6h",
+        "unit_type": "speed",
+        "unit": "meter_per_second",
+        "unit_symbol": "m/s",
+        "description": "Highest rolling mean wind speed over the preceding 6 hours.",
+        "aggregation": "max"
+      }
+    ]
   },
-  "parameters": [
-   {
-    "name": "precipitation_amount",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the period.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_day",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected during the daytime hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_droplet",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation measured by the droplet sensor of the gauge.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_12h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 12 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_15h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 15 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_18h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 18 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_1h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding hour.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_21h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 21 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_24h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 24 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_3h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 3 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_6h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 6 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_last_9h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected over the preceding 9 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_liquid",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of the liquid part of the precipitation.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_liquid_last_6h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of the liquid part of the precipitation over the preceding 6 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_liquid_significant_weather_last_1h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of liquid precipitation from significant weather in the preceding hour.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_max",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Greatest precipitation depth recorded in any single interval of the period.",
-    "aggregation": "max"
-   },
-   {
-    "name": "precipitation_amount_max_30min",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Greatest precipitation depth recorded in any 30 minutes of the period.",
-    "aggregation": "max"
-   },
-   {
-    "name": "precipitation_amount_multiday",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation over several days, reported as one total.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_night",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation collected during the night hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_normal",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Climatological normal of the precipitation amount for the period.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_rocker",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation measured by the tipping-bucket sensor of the gauge.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_since_last_routine_report",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation since the last routine METAR, as the precipitation group of the report kept for the hour gives it: a running total, which a routine report holds for the whole hour and a special report (SPECI) for the part that had fallen when it was filed, not the amount of a fixed clock hour.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_significant_weather_last_12h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation from significant weather over the preceding 12 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_significant_weather_last_1h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation from significant weather over the preceding hour.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_significant_weather_last_24h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation from significant weather over the preceding 24 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_significant_weather_last_3h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation from significant weather over the preceding 3 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_significant_weather_last_6h",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation from significant weather over the preceding 6 hours.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "precipitation_amount_water_year",
-    "unit_type": "precipitation",
-    "unit": "millimeter",
-    "unit_symbol": "mm",
-    "description": "Depth of precipitation accumulated since the start of the water year (1 October) up to the stamp of the row, a running total that falls back to 0 at the start of the next one.",
-    "aggregation": "sum"
-   },
-   {
-    "name": "pressure_air_sea_level",
-    "unit_type": "pressure",
-    "unit": "hectopascal",
-    "unit_symbol": "hPa",
-    "description": "Air pressure reduced to mean sea level, so that stations at different heights compare, where the source states no statistic or a reading at one moment; the stated mean is `pressure_air_sea_level_mean`.",
-    "aggregation": null
-   },
-   {
-    "name": "pressure_air_sea_level_max",
-    "unit_type": "pressure",
-    "unit": "hectopascal",
-    "unit_symbol": "hPa",
-    "description": "Highest air pressure reduced to mean sea level over the period, so that stations at different heights compare.",
-    "aggregation": "max"
-   },
-   {
-    "name": "pressure_air_sea_level_mean",
-    "unit_type": "pressure",
-    "unit": "hectopascal",
-    "unit_symbol": "hPa",
-    "description": "Mean air pressure reduced to mean sea level over the period, so that stations at different heights compare.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "pressure_air_sea_level_min",
-    "unit_type": "pressure",
-    "unit": "hectopascal",
-    "unit_symbol": "hPa",
-    "description": "Lowest air pressure reduced to mean sea level over the period, so that stations at different heights compare.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_max",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Maximum air temperature at a height above ground that the name does not state, over the interval of the row: the source's sensor stands elsewhere than at the 2 m of `temperature_air_max_2m`, or the source states no height.",
-    "aggregation": "max"
-   },
-   {
-    "name": "temperature_air_max_0_05m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Maximum air temperature at 0.05 m above ground.",
-    "aggregation": "max"
-   },
-   {
-    "name": "temperature_air_max_2m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Maximum air temperature at 2 m above ground.",
-    "aggregation": "max"
-   },
-   {
-    "name": "temperature_air_max_2m_last_12h",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Maximum air temperature at 2 m above ground over the preceding 12 hours.",
-    "aggregation": "max"
-   },
-   {
-    "name": "temperature_air_max_2m_last_24h",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Maximum air temperature at 2 m above ground over the preceding 24 hours.",
-    "aggregation": "max"
-   },
-   {
-    "name": "temperature_air_max_2m_mean",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean of the daily maximum air temperature at 2 m above ground over the period.",
-    "aggregation": "mean_of_max"
-   },
-   {
-    "name": "temperature_air_max_2m_multiday",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Maximum air temperature at 2 m above ground, covering several days where a station did not report daily.",
-    "aggregation": "max"
-   },
-   {
-    "name": "temperature_air_max_2m_yesterday",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Maximum air temperature at 2 m above ground on the previous day.",
-    "aggregation": "max"
-   },
-   {
-    "name": "temperature_air_mean",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean air temperature at a height above ground that the name does not state, over the interval of the row: the source's sensor stands elsewhere than at the 2 m of `temperature_air_mean_2m`, or the source states no height.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_mean_0_05m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean air temperature at 0.05 m above ground.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_mean_grass_height",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean air temperature at grass height, 5 to 20 cm above ground.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_mean_2m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean air temperature at 2 m above ground.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_mean_2m_last_24h",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean air temperature at 2 m above ground over the preceding 24 hours.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_mean_2m_yesterday",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean air temperature at 2 m above ground on the previous day.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_mean_minmax_2m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean air temperature at 2 m above ground computed as the average of the maximum and the minimum of the day, (max + min) / 2, not a mean of readings through the day like `temperature_air_mean_2m`; of a month, the mean of those daily values.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_mean_minmax_2m_normal",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Climatological normal of the mean air temperature at 2 m above ground, built from the mean of the daily values of `temperature_air_mean_minmax_2m`, (max + min) / 2.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "temperature_air_min",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at a height above ground that the name does not state, over the interval of the row: the source's sensor stands elsewhere than at the 2 m of `temperature_air_min_2m`, or the source states no height.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_0_05m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 0.05 m above ground.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_0_05m_last_12h",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 0.05 m above ground over the preceding 12 hours.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_0_05m_night",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 0.05 m above ground over the night, from 18 UTC of the previous day to 06 UTC.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_0_05m_yesterday",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 0.05 m above ground on the previous day.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_2m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 2 m above ground.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_2m_last_12h",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 2 m above ground over the preceding 12 hours.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_2m_last_24h",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 2 m above ground over the preceding 24 hours.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_2m_mean",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Mean of the daily minimum air temperature at 2 m above ground over the period.",
-    "aggregation": "mean_of_min"
-   },
-   {
-    "name": "temperature_air_min_2m_multiday",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 2 m above ground, covering several days where a station did not report daily.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_air_min_2m_yesterday",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Minimum air temperature at 2 m above ground on the previous day.",
-    "aggregation": "min"
-   },
-   {
-    "name": "temperature_dew_point",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Dew point at a height above ground that the name does not state, at a moment: the source's sensor stands elsewhere than at the 2 m of `temperature_dew_point_2m`, or the source states no height.",
-    "aggregation": null
-   },
-   {
-    "name": "temperature_dew_point_2m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Dew point at 2 m above ground at a moment, the temperature at which the air would saturate.",
-    "aggregation": null
-   },
-   {
-    "name": "temperature_dew_point_mean_2m",
-    "unit_type": "temperature",
-    "unit": "degree_celsius",
-    "unit_symbol": "°C",
-    "description": "Dew point at 2 m above ground, the temperature at which the air would become saturated.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "wind_speed",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Speed of the wind where the source states no statistic or a reading at one moment; the stated mean over the interval is `wind_speed_mean`.",
-    "aggregation": null
-   },
-   {
-    "name": "wind_speed_arithmetic",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Arithmetic mean of the wind speed, unweighted by direction.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "wind_speed_max",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Highest wind speed over the period, where the source states a maximum speed and neither a gust (`wind_gust_max`) nor the window it is averaged over (`wind_speed_rolling_mean_max` is the highest rolling mean).",
-    "aggregation": "max"
-   },
-   {
-    "name": "wind_speed_mean",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Mean speed of the wind over the period.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "wind_speed_mean_last_10min",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Mean wind speed over the 10 minutes before the timestamp, a window shorter than the dataset's own interval, not the mean over the interval that `wind_speed_mean` is.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "wind_speed_mean_last_2min",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Mean wind speed over the 2 minutes before the timestamp, a window shorter than the dataset's own interval, not the mean over the interval that `wind_speed_mean` is.",
-    "aggregation": "mean"
-   },
-   {
-    "name": "wind_speed_min",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Lowest wind speed over the period.",
-    "aggregation": "min"
-   },
-   {
-    "name": "wind_speed_rolling_mean_max",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Highest rolling mean wind speed over the period.",
-    "aggregation": "max"
-   },
-   {
-    "name": "wind_speed_rolling_mean_max_last_6h",
-    "unit_type": "speed",
-    "unit": "meter_per_second",
-    "unit_symbol": "m/s",
-    "description": "Highest rolling mean wind speed over the preceding 6 hours.",
-    "aggregation": "max"
-   }
-  ]
- },
- "providers": {
-  "metadata": {
-   "api_version": "1",
-   "schema_version": "1",
-   "retrieved_at": "2026-12-30T19:14:09.732705+00:00",
-   "producer": {
-    "name": "wetterdienst",
-    "version": "0.211.0",
-    "repository": "https://github.com/earthobservations/wetterdienst",
-    "documentation": "https://wetterdienst.eobs.org/docs",
-    "doi": "10.5281/zenodo.3960624"
-   },
-   "counts": {
-    "providers": 21,
-    "networks": 34,
-    "parameters": 638
-   },
-   "warnings": []
+  "providers": {
+    "metadata": {
+      "api_version": "1",
+      "schema_version": "1",
+      "retrieved_at": "2026-12-30T19:14:09.732705+00:00",
+      "producer": {
+        "name": "wetterdienst",
+        "version": "0.211.0",
+        "repository": "https://github.com/earthobservations/wetterdienst",
+        "documentation": "https://wetterdienst.eobs.org/docs",
+        "doi": "10.5281/zenodo.3960624"
+      },
+      "counts": {
+        "providers": 21,
+        "networks": 34,
+        "parameters": 638
+      },
+      "warnings": []
+    },
+    "providers": [
+      {
+        "provider": "chmi",
+        "name_short": "CHMI",
+        "name_local": "Český hydrometeorologický ústav",
+        "name_english": "Czech Hydrometeorological Institute",
+        "country": "Czechia",
+        "country_code": "CZ",
+        "license": {
+          "spdx_id": "CC-BY-4.0",
+          "name": "Creative Commons Attribution 4.0 International",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        "attribution": "Český hydrometeorologický ústav (ČHMÚ)",
+        "networks": [
+          {
+            "network": "observation",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                12,
+                48.5,
+                18.9,
+                51.1
+              ]
+            },
+            "url": "https://opendata.chmi.cz/",
+            "copyright": "© Czech Hydrometeorological Institute (CHMI)",
+            "auth": false,
+            "configured": true,
+            "date_required": true,
+            "parameters": 32
+          }
+        ]
+      },
+      {
+        "provider": "dmi",
+        "name_short": "DMI",
+        "name_local": "Danmarks Meteorologiske Institut",
+        "name_english": "Danish Meteorological Institute",
+        "country": "Denmark",
+        "country_code": "DK",
+        "license": {
+          "spdx_id": "CC-BY-4.0",
+          "name": "Creative Commons Attribution 4.0 International",
+          "url": "https://www.dmi.dk/friedata/dokumentation/terms-of-use"
+        },
+        "attribution": "© DMI (Danish Meteorological Institute)",
+        "networks": [
+          {
+            "network": "observation",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe",
+                "north_america"
+              ],
+              "bbox": [
+                -75,
+                54,
+                16,
+                84
+              ]
+            },
+            "url": "https://www.dmi.dk/friedata/",
+            "copyright": "© DMI (Danish Meteorological Institute), CC BY 4.0",
+            "auth": false,
+            "configured": true,
+            "date_required": true,
+            "parameters": 127
+          }
+        ]
+      },
+      {
+        "provider": "eccc",
+        "name_short": "ECCC",
+        "name_local": "Environnement Et Changement Climatique Canada",
+        "name_english": "Environment And Climate Change Canada",
+        "country": "Canada",
+        "country_code": "CA",
+        "license": {
+          "spdx_id": null,
+          "name": "Environment and Climate Change Canada Data Services End-use Licence",
+          "url": "https://eccc-msc.github.io/open-data/en/licence/"
+        },
+        "attribution": "Data Source: Environment and Climate Change Canada. Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada.",
+        "networks": [
+          {
+            "network": "observation",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "north_america"
+              ],
+              "bbox": [
+                -142,
+                41,
+                -52,
+                84
+              ]
+            },
+            "url": "https://api.weather.gc.ca/",
+            "copyright": "© Environment And Climate Change Canada (ECCC)",
+            "auth": false,
+            "configured": true,
+            "date_required": true,
+            "parameters": 43
+          }
+        ]
+      },
+      {
+        "provider": "fmi",
+        "name_short": "FMI",
+        "name_local": "Ilmatieteen laitos",
+        "name_english": "Finnish Meteorological Institute",
+        "country": "Finland",
+        "country_code": "FI",
+        "license": {
+          "spdx_id": "CC-BY-4.0",
+          "name": "Creative Commons Attribution 4.0 International",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        "attribution": "© Finnish Meteorological Institute",
+        "networks": [
+          {
+            "network": "observation",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "antarctica",
+                "europe"
+              ],
+              "bbox": [
+                -14,
+                -74,
+                32,
+                70.2
+              ]
+            },
+            "url": "https://en.ilmatieteenlaitos.fi/open-data",
+            "copyright": "© Finnish Meteorological Institute",
+            "auth": false,
+            "configured": true,
+            "date_required": true,
+            "parameters": 15
+          }
+        ]
+      },
+      {
+        "provider": "dwd",
+        "name_short": "DWD",
+        "name_local": "Deutscher Wetterdienst",
+        "name_english": "German Weather Service",
+        "country": "Germany",
+        "country_code": "DE",
+        "license": {
+          "spdx_id": "CC-BY-4.0",
+          "name": "Creative Commons Attribution 4.0 International",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        "attribution": "Source: Deutscher Wetterdienst",
+        "networks": [
+          {
+            "network": "observation",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                5.8,
+                47.2,
+                15.1,
+                55.1
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/CDC/",
+            "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 246
+          },
+          {
+            "network": "mosmix",
+            "kind": "forecast",
+            "extent": {
+              "scope": "global",
+              "continents": [
+                "africa",
+                "antarctica",
+                "asia",
+                "europe",
+                "north_america",
+                "oceania",
+                "south_america"
+              ],
+              "bbox": [
+                -180,
+                -90,
+                180,
+                90
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/CDC/",
+            "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 174
+          },
+          {
+            "network": "dmo",
+            "kind": "forecast",
+            "extent": {
+              "scope": "global",
+              "continents": [
+                "africa",
+                "antarctica",
+                "asia",
+                "europe",
+                "north_america",
+                "oceania",
+                "south_america"
+              ],
+              "bbox": [
+                -180,
+                -90,
+                180,
+                90
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/CDC/",
+            "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 42
+          },
+          {
+            "network": "road",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                5.8,
+                47.2,
+                15.1,
+                55.1
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/CDC/",
+            "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
+            "auth": false,
+            "configured": true,
+            "date_required": true,
+            "parameters": 14
+          },
+          {
+            "network": "swsmos",
+            "kind": "forecast",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                5.8,
+                47.2,
+                15.1,
+                55.1
+              ]
+            },
+            "url": "https://opendata.dwd.de/weather/local_forecasts/swsmos/",
+            "copyright": "© Deutscher Wetterdienst (DWD), SWSMOS road weather forecast",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 8
+          },
+          {
+            "network": "poi",
+            "kind": "observation",
+            "extent": {
+              "scope": "regional",
+              "continents": [
+                "africa",
+                "asia",
+                "europe"
+              ],
+              "bbox": [
+                -32,
+                27,
+                129,
+                79
+              ]
+            },
+            "url": "https://opendata.dwd.de/weather/weather_reports/poi/",
+            "copyright": "© Deutscher Wetterdienst (DWD), POI weather reports",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 39
+          },
+          {
+            "network": "uvi",
+            "kind": "forecast",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                5.8,
+                47.2,
+                15.1,
+                55.1
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/health/alerts/",
+            "copyright": "© Deutscher Wetterdienst (DWD), UV index forecast",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 1
+          },
+          {
+            "network": "phenology",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                5.8,
+                47.2,
+                15.1,
+                55.1
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/",
+            "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC), phenology",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 404
+          },
+          {
+            "network": "pollen",
+            "kind": "forecast",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                5.8,
+                47.2,
+                15.1,
+                55.1
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/health/alerts/",
+            "copyright": "© Deutscher Wetterdienst (DWD), pollen forecast",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 8
+          },
+          {
+            "network": "radar",
+            "kind": "radar",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                1,
+                45,
+                18,
+                56
+              ]
+            },
+            "url": "https://opendata.dwd.de/weather/radar/",
+            "copyright": "© Deutscher Wetterdienst (DWD), radar products",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 0
+          },
+          {
+            "network": "alerts",
+            "kind": "alerts",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                3,
+                47,
+                16,
+                56
+              ]
+            },
+            "url": "https://opendata.dwd.de/weather/alerts/cap",
+            "copyright": "© Deutscher Wetterdienst (DWD), weather warnings (CAP)",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 0
+          },
+          {
+            "network": "storm_cells",
+            "kind": "storm_cells",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                1.4,
+                45.7,
+                18.8,
+                55.9
+              ]
+            },
+            "url": "https://opendata.dwd.de/weather/radar/konrad3d",
+            "copyright": "© Deutscher Wetterdienst (DWD), KONRAD3D convective cells",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 0
+          },
+          {
+            "network": "derived",
+            "kind": "derived",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe"
+              ],
+              "bbox": [
+                5.8,
+                47.2,
+                15.1,
+                55.1
+              ]
+            },
+            "url": "https://opendata.dwd.de/climate_environment/CDC/",
+            "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
+            "auth": false,
+            "configured": true,
+            "date_required": false,
+            "parameters": 80
+          }
+        ]
+      },
+      {
+        "provider": "noaa",
+        "name_short": "NOAA",
+        "name_local": "National Oceanic And Atmospheric Administration",
+        "name_english": "National Oceanic And Atmospheric Administration",
+        "country": "United States Of America",
+        "country_code": "US",
+        "license": {
+          "spdx_id": "CC0-1.0",
+          "name": "Creative Commons Zero v1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        "attribution": "NOAA National Centers for Environmental Information (NCEI), Global Historical Climatology Network",
+        "networks": [
+          {
+            "network": "ghcn",
+            "kind": "observation",
+            "extent": {
+              "scope": "global",
+              "continents": [
+                "africa",
+                "antarctica",
+                "asia",
+                "europe",
+                "north_america",
+                "oceania",
+                "south_america"
+              ],
+              "bbox": [
+                -180,
+                -90,
+                180,
+                90
+              ]
+            },
+            "url": "https://www.ncei.noaa.gov/pub/data/ghcn/daily/",
+            "copyright": "© National Oceanic And Atmospheric Administration (NOAA), Global Historical Climatology Network",
+            "auth": false,
+            "configured": true,
+            "date_required": true,
+            "parameters": 232
+          }
+        ]
+      },
+      {
+        "provider": "knmi",
+        "name_short": "KNMI",
+        "name_local": "Koninklijk Nederlands Meteorologisch Instituut",
+        "name_english": "Royal Netherlands Meteorological Institute",
+        "country": "Netherlands",
+        "country_code": "NL",
+        "license": {
+          "spdx_id": "CC-BY-4.0",
+          "name": "Creative Commons Attribution 4.0 International",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        "attribution": "© KNMI",
+        "networks": [
+          {
+            "network": "observation",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "europe",
+                "north_america"
+              ],
+              "bbox": [
+                -70.5,
+                12,
+                8,
+                56
+              ]
+            },
+            "url": "https://dataplatform.knmi.nl/",
+            "copyright": "© KNMI",
+            "auth": true,
+            "configured": false,
+            "date_required": true,
+            "parameters": 87
+          }
+        ]
+      },
+      {
+        "provider": "aemet",
+        "name_short": "AEMET",
+        "name_local": "Agencia Estatal de Meteorología",
+        "name_english": "State Meteorological Agency of Spain",
+        "country": "Spain",
+        "country_code": "ES",
+        "license": {
+          "spdx_id": null,
+          "name": "AEMET legal notice, conditions for the reuse of information",
+          "url": "https://www.aemet.es/en/nota_legal"
+        },
+        "attribution": "Source: AEMET",
+        "networks": [
+          {
+            "network": "observation",
+            "kind": "observation",
+            "extent": {
+              "scope": "national",
+              "continents": [
+                "africa",
+                "europe"
+              ],
+              "bbox": [
+                -18.5,
+                27.5,
+                5,
+                44
+              ]
+            },
+            "url": "https://opendata.aemet.es/",
+            "copyright": "© AEMET",
+            "auth": true,
+            "configured": false,
+            "date_required": true,
+            "parameters": 39
+          }
+        ]
+      }
+    ]
   },
-  "providers": [
-   {
-    "provider": "chmi",
-    "name_short": "CHMI",
-    "name_local": "Český hydrometeorologický ústav",
-    "name_english": "Czech Hydrometeorological Institute",
-    "country": "Czechia",
-    "country_code": "CZ",
-    "license": {
-     "spdx_id": "CC-BY-4.0",
-     "name": "Creative Commons Attribution 4.0 International",
-     "url": "https://creativecommons.org/licenses/by/4.0/"
-    },
-    "attribution": "Český hydrometeorologický ústav (ČHMÚ)",
+  "places": {
+    "query": "hamburg",
+    "state": "ok",
+    "attribution": "© OpenStreetMap contributors",
+    "places": [
+      {
+        "id": "R62782",
+        "name": "Hamburg",
+        "kind": "city",
+        "region": "Germany",
+        "latitude": 53.5503,
+        "longitude": 9.9925
+      }
+    ]
+  },
+  "stationSearch": {
+    "query": "hamburg",
+    "pending": [],
+    "failed": [],
     "networks": [
-     {
-      "network": "observation",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        12,
-        48.5,
-        18.9,
-        51.1
-       ]
-      },
-      "url": "https://opendata.chmi.cz/",
-      "copyright": "© Czech Hydrometeorological Institute (CHMI)",
-      "auth": false,
-      "configured": true,
-      "date_required": true,
-      "parameters": 32
-     }
+      {
+        "network": "ghcn",
+        "total": 3,
+        "stations": [
+          {
+            "station_id": "GM000010147",
+            "name": "HAMBURG FUHLSBUETTEL",
+            "latitude": 53.635,
+            "longitude": 9.99,
+            "wmo_id": "10147",
+            "first_year": 1891,
+            "last_year": 2026,
+            "reporting": true
+          },
+          {
+            "station_id": "GME00121150",
+            "name": "HAMBURG NEUWIEDENTHAL",
+            "latitude": 53.4775,
+            "longitude": 9.8957,
+            "wmo_id": null,
+            "first_year": 2004,
+            "last_year": 2026,
+            "reporting": true
+          },
+          {
+            "station_id": "GME00111445",
+            "name": "HAMBURG BERGEDORF",
+            "latitude": 53.48,
+            "longitude": 10.2,
+            "wmo_id": null,
+            "first_year": 1951,
+            "last_year": 1996,
+            "reporting": false
+          }
+        ]
+      }
     ]
-   },
-   {
-    "provider": "dmi",
-    "name_short": "DMI",
-    "name_local": "Danmarks Meteorologiske Institut",
-    "name_english": "Danish Meteorological Institute",
-    "country": "Denmark",
-    "country_code": "DK",
-    "license": {
-     "spdx_id": "CC-BY-4.0",
-     "name": "Creative Commons Attribution 4.0 International",
-     "url": "https://www.dmi.dk/friedata/dokumentation/terms-of-use"
-    },
-    "attribution": "© DMI (Danish Meteorological Institute)",
-    "networks": [
-     {
-      "network": "observation",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe",
-        "north_america"
-       ],
-       "bbox": [
-        -75,
-        54,
-        16,
-        84
-       ]
-      },
-      "url": "https://www.dmi.dk/friedata/",
-      "copyright": "© DMI (Danish Meteorological Institute), CC BY 4.0",
-      "auth": false,
-      "configured": true,
-      "date_required": true,
-      "parameters": 127
-     }
-    ]
-   },
-   {
-    "provider": "eccc",
-    "name_short": "ECCC",
-    "name_local": "Environnement Et Changement Climatique Canada",
-    "name_english": "Environment And Climate Change Canada",
-    "country": "Canada",
-    "country_code": "CA",
-    "license": {
-     "spdx_id": null,
-     "name": "Environment and Climate Change Canada Data Services End-use Licence",
-     "url": "https://eccc-msc.github.io/open-data/en/licence/"
-    },
-    "attribution": "Data Source: Environment and Climate Change Canada. Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada.",
-    "networks": [
-     {
-      "network": "observation",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "north_america"
-       ],
-       "bbox": [
-        -142,
-        41,
-        -52,
-        84
-       ]
-      },
-      "url": "https://api.weather.gc.ca/",
-      "copyright": "© Environment And Climate Change Canada (ECCC)",
-      "auth": false,
-      "configured": true,
-      "date_required": true,
-      "parameters": 43
-     }
-    ]
-   },
-   {
-    "provider": "fmi",
-    "name_short": "FMI",
-    "name_local": "Ilmatieteen laitos",
-    "name_english": "Finnish Meteorological Institute",
-    "country": "Finland",
-    "country_code": "FI",
-    "license": {
-     "spdx_id": "CC-BY-4.0",
-     "name": "Creative Commons Attribution 4.0 International",
-     "url": "https://creativecommons.org/licenses/by/4.0/"
-    },
-    "attribution": "© Finnish Meteorological Institute",
-    "networks": [
-     {
-      "network": "observation",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "antarctica",
-        "europe"
-       ],
-       "bbox": [
-        -14,
-        -74,
-        32,
-        70.2
-       ]
-      },
-      "url": "https://en.ilmatieteenlaitos.fi/open-data",
-      "copyright": "© Finnish Meteorological Institute",
-      "auth": false,
-      "configured": true,
-      "date_required": true,
-      "parameters": 15
-     }
-    ]
-   },
-   {
-    "provider": "dwd",
-    "name_short": "DWD",
-    "name_local": "Deutscher Wetterdienst",
-    "name_english": "German Weather Service",
-    "country": "Germany",
-    "country_code": "DE",
-    "license": {
-     "spdx_id": "CC-BY-4.0",
-     "name": "Creative Commons Attribution 4.0 International",
-     "url": "https://creativecommons.org/licenses/by/4.0/"
-    },
-    "attribution": "Source: Deutscher Wetterdienst",
-    "networks": [
-     {
-      "network": "observation",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        5.8,
-        47.2,
-        15.1,
-        55.1
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/CDC/",
-      "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 246
-     },
-     {
-      "network": "mosmix",
-      "kind": "forecast",
-      "extent": {
-       "scope": "global",
-       "continents": [
-        "africa",
-        "antarctica",
-        "asia",
-        "europe",
-        "north_america",
-        "oceania",
-        "south_america"
-       ],
-       "bbox": [
-        -180,
-        -90,
-        180,
-        90
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/CDC/",
-      "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 174
-     },
-     {
-      "network": "dmo",
-      "kind": "forecast",
-      "extent": {
-       "scope": "global",
-       "continents": [
-        "africa",
-        "antarctica",
-        "asia",
-        "europe",
-        "north_america",
-        "oceania",
-        "south_america"
-       ],
-       "bbox": [
-        -180,
-        -90,
-        180,
-        90
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/CDC/",
-      "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 42
-     },
-     {
-      "network": "road",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        5.8,
-        47.2,
-        15.1,
-        55.1
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/CDC/",
-      "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
-      "auth": false,
-      "configured": true,
-      "date_required": true,
-      "parameters": 14
-     },
-     {
-      "network": "swsmos",
-      "kind": "forecast",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        5.8,
-        47.2,
-        15.1,
-        55.1
-       ]
-      },
-      "url": "https://opendata.dwd.de/weather/local_forecasts/swsmos/",
-      "copyright": "© Deutscher Wetterdienst (DWD), SWSMOS road weather forecast",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 8
-     },
-     {
-      "network": "poi",
-      "kind": "observation",
-      "extent": {
-       "scope": "regional",
-       "continents": [
-        "africa",
-        "asia",
-        "europe"
-       ],
-       "bbox": [
-        -32,
-        27,
-        129,
-        79
-       ]
-      },
-      "url": "https://opendata.dwd.de/weather/weather_reports/poi/",
-      "copyright": "© Deutscher Wetterdienst (DWD), POI weather reports",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 39
-     },
-     {
-      "network": "uvi",
-      "kind": "forecast",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        5.8,
-        47.2,
-        15.1,
-        55.1
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/health/alerts/",
-      "copyright": "© Deutscher Wetterdienst (DWD), UV index forecast",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 1
-     },
-     {
-      "network": "phenology",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        5.8,
-        47.2,
-        15.1,
-        55.1
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/phenology/",
-      "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC), phenology",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 404
-     },
-     {
-      "network": "pollen",
-      "kind": "forecast",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        5.8,
-        47.2,
-        15.1,
-        55.1
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/health/alerts/",
-      "copyright": "© Deutscher Wetterdienst (DWD), pollen forecast",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 8
-     },
-     {
-      "network": "radar",
-      "kind": "radar",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        1,
-        45,
-        18,
-        56
-       ]
-      },
-      "url": "https://opendata.dwd.de/weather/radar/",
-      "copyright": "© Deutscher Wetterdienst (DWD), radar products",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 0
-     },
-     {
-      "network": "alerts",
-      "kind": "alerts",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        3,
-        47,
-        16,
-        56
-       ]
-      },
-      "url": "https://opendata.dwd.de/weather/alerts/cap",
-      "copyright": "© Deutscher Wetterdienst (DWD), weather warnings (CAP)",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 0
-     },
-     {
-      "network": "storm_cells",
-      "kind": "storm_cells",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        1.4,
-        45.7,
-        18.8,
-        55.9
-       ]
-      },
-      "url": "https://opendata.dwd.de/weather/radar/konrad3d",
-      "copyright": "© Deutscher Wetterdienst (DWD), KONRAD3D convective cells",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 0
-     },
-     {
-      "network": "derived",
-      "kind": "derived",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe"
-       ],
-       "bbox": [
-        5.8,
-        47.2,
-        15.1,
-        55.1
-       ]
-      },
-      "url": "https://opendata.dwd.de/climate_environment/CDC/",
-      "copyright": "© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",
-      "auth": false,
-      "configured": true,
-      "date_required": false,
-      "parameters": 80
-     }
-    ]
-   },
-   {
-    "provider": "noaa",
-    "name_short": "NOAA",
-    "name_local": "National Oceanic And Atmospheric Administration",
-    "name_english": "National Oceanic And Atmospheric Administration",
-    "country": "United States Of America",
-    "country_code": "US",
-    "license": {
-     "spdx_id": "CC0-1.0",
-     "name": "Creative Commons Zero v1.0 Universal",
-     "url": "https://creativecommons.org/publicdomain/zero/1.0/"
-    },
-    "attribution": "NOAA National Centers for Environmental Information (NCEI), Global Historical Climatology Network",
-    "networks": [
-     {
-      "network": "ghcn",
-      "kind": "observation",
-      "extent": {
-       "scope": "global",
-       "continents": [
-        "africa",
-        "antarctica",
-        "asia",
-        "europe",
-        "north_america",
-        "oceania",
-        "south_america"
-       ],
-       "bbox": [
-        -180,
-        -90,
-        180,
-        90
-       ]
-      },
-      "url": "https://www.ncei.noaa.gov/pub/data/ghcn/daily/",
-      "copyright": "© National Oceanic And Atmospheric Administration (NOAA), Global Historical Climatology Network",
-      "auth": false,
-      "configured": true,
-      "date_required": true,
-      "parameters": 232
-     }
-    ]
-   },
-   {
-    "provider": "knmi",
-    "name_short": "KNMI",
-    "name_local": "Koninklijk Nederlands Meteorologisch Instituut",
-    "name_english": "Royal Netherlands Meteorological Institute",
-    "country": "Netherlands",
-    "country_code": "NL",
-    "license": {
-     "spdx_id": "CC-BY-4.0",
-     "name": "Creative Commons Attribution 4.0 International",
-     "url": "https://creativecommons.org/licenses/by/4.0/"
-    },
-    "attribution": "© KNMI",
-    "networks": [
-     {
-      "network": "observation",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "europe",
-        "north_america"
-       ],
-       "bbox": [
-        -70.5,
-        12,
-        8,
-        56
-       ]
-      },
-      "url": "https://dataplatform.knmi.nl/",
-      "copyright": "© KNMI",
-      "auth": true,
-      "configured": false,
-      "date_required": true,
-      "parameters": 87
-     }
-    ]
-   },
-   {
-    "provider": "aemet",
-    "name_short": "AEMET",
-    "name_local": "Agencia Estatal de Meteorología",
-    "name_english": "State Meteorological Agency of Spain",
-    "country": "Spain",
-    "country_code": "ES",
-    "license": {
-     "spdx_id": null,
-     "name": "AEMET legal notice, conditions for the reuse of information",
-     "url": "https://www.aemet.es/en/nota_legal"
-    },
-    "attribution": "Source: AEMET",
-    "networks": [
-     {
-      "network": "observation",
-      "kind": "observation",
-      "extent": {
-       "scope": "national",
-       "continents": [
-        "africa",
-        "europe"
-       ],
-       "bbox": [
-        -18.5,
-        27.5,
-        5,
-        44
-       ]
-      },
-      "url": "https://opendata.aemet.es/",
-      "copyright": "© AEMET",
-      "auth": true,
-      "configured": false,
-      "date_required": true,
-      "parameters": 39
-     }
-    ]
-   }
-  ]
- },
- "places": {
-  "query": "hamburg",
-  "state": "ok",
-  "attribution": "© OpenStreetMap contributors",
-  "places": [
-   {
-    "id": "R62782",
-    "name": "Hamburg",
-    "kind": "city",
-    "region": "Germany",
-    "latitude": 53.5503,
-    "longitude": 9.9925
-   }
-  ]
- },
- "stationSearch": {
-  "query": "hamburg",
-  "pending": [],
-  "failed": [],
-  "networks": [
-   {
-    "network": "ghcn",
-    "total": 3,
-    "stations": [
-     {
-      "station_id": "GM000010147",
-      "name": "HAMBURG FUHLSBUETTEL",
-      "latitude": 53.635,
-      "longitude": 9.99,
-      "wmo_id": "10147",
-      "first_year": 1891,
-      "last_year": 2026,
-      "reporting": true
-     },
-     {
-      "station_id": "GME00121150",
-      "name": "HAMBURG NEUWIEDENTHAL",
-      "latitude": 53.4775,
-      "longitude": 9.8957,
-      "wmo_id": null,
-      "first_year": 2004,
-      "last_year": 2026,
-      "reporting": true
-     },
-     {
-      "station_id": "GME00111445",
-      "name": "HAMBURG BERGEDORF",
-      "latitude": 53.48,
-      "longitude": 10.2,
-      "wmo_id": null,
-      "first_year": 1951,
-      "last_year": 1996,
-      "reporting": false
-     }
-    ]
-   }
-  ]
- }
+  }
 }
