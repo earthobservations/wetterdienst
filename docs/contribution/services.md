@@ -517,8 +517,8 @@ parameters as soon as they have a canonical name (`tests/test_docs_plausibility.
 A parameter the table has no bound for gets the one of its family, or of
 its unit type; a new quantity with a record is added to the table with its source (the WMO record rounded outward, then
 the definition, then a named source), once for all networks, and `tests/provider/physical_ranges.py` reads the same
-table for the provider tests. A bound a provider alone would want is not an entry: the rules it hands over (next
-point) are, and `Bound` is the one narrow case.
+table for the provider tests. A bound a provider alone would want is not an entry: the rules it hands over (see
+"Rules only the provider knows" below) are, and `Bound` is the one narrow case.
 
 The other checks are declared in `model/judge.py`: the station pressure held to the elevation of the station
 (`ELEVATION_PRESSURE`, for every network that has an elevation; a list that writes 0.0 for an elevation it does not

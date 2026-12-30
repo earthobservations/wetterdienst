@@ -200,7 +200,7 @@ declaration fails when the module is imported.
 
 The `metadata` block of every REST answer reports its `name_local`,
 `name_english`, `country`, `copyright`, `url`, `license` and `attribution`; `Wetterdienst.discover()` reads
-`name_short`, `country`, `kind`, `url` and `auth` from them, and `date_required` from the datasets.
+`name_short`, `country`, `kind`, `url`, `auth` and the `scope` of `extent` from them, and `date_required` from the datasets.
 
 `coverage` reports the unit the source publishes as `unit_source` where it differs from `unit`, the target of its unit
 type, which is what the values come back in.
@@ -460,9 +460,9 @@ Two pydantic-settings classes, kept apart on purpose ([the user's view](../usage
 
 Both read `.env` as they read the environment, and only for names they know. The request resolves them once, in
 `__post_init__`, and the results read them back through `StationsResult.settings` and `.options`. A provider that
-needs a credential reads it from `settings.auth` and reports it through `is_configured()`; one that needs a switch
-asks for it in `Settings`, not in `Options`, because only `Settings` is a provider's. The `ts_*` settings of earlier
-releases are gone: `Settings` refuses them with an error that names the option to pass instead
+needs a credential reads it from `settings.auth` and reports it through `is_configured()`. A switch of the provider or
+the host goes in `Settings`; a per-request one is an `Options` field, which a provider reads only where the table above
+says so. The `ts_*` settings of earlier releases are gone: `Settings` refuses them with an error that names the option to pass instead
 (`refuse_removed_ts_settings` in `settings.py`).
 
 </details>
