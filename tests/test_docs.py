@@ -1967,6 +1967,7 @@ def test_docs_units_table_is_the_units_of_the_converter() -> None:
     table = {}
     for row in rows:
         kind, default, others = (cell.strip() for cell in row.strip("|").split("|"))
+        default = default.replace("\\", "")  # a symbol with brackets is escaped on the page
         table[kind.strip("`")] = (re.findall(r"`(\w+)`|\((.*)\)$", default), set(re.findall(r"`(\w+)`", others)))
     assert table == {
         kind: (

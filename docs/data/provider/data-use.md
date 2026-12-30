@@ -158,7 +158,7 @@ cache.
 | --- | --- |
 | the values of most networks | five minutes |
 | catalogues (station lists, file indexes, metadata) | twelve hours, a few listings a minute or an hour |
-| exceptions | longer, see the fold below |
+| the exceptions | see the fold below |
 
 `wetterdienst cache` prints the directory, `WD_CACHE_DIR` moves it and `WD_CACHE_DISABLE=true` keeps nothing.
 
@@ -204,11 +204,11 @@ until you delete the directory.
   wrote in `quality_flags` as `rejected:<check>,raw:<number>`; they can be switched to flag it only. See
   [plausibility checks](../plausibility.md). Whichever the mode, the answer shows what was done.
 - **`interpolate` and `summarize`** calculate or select values from the readings of several stations; they add a
-  sentence to the note.
+  sentence to the answer's `processing_note`.
 
 Every answer says in its `processing_note` that the data was reshaped and its units converted (the
-[wording is on the licences page](licenses.md#what-wetterdienst-does-to-the-data)); what was done to a single value is in
-its `quality_flags`. A CSV or a spreadsheet written without `with_metadata=True` does not carry the note.
+[wording is on the licences page](licenses.md#what-wetterdienst-does-to-the-data)). A CSV or a spreadsheet written
+without `with_metadata=True` does not carry the note.
 
 <details>
 <summary>

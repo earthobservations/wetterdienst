@@ -55,7 +55,7 @@ a `ValidationError` of `Options`, a 400 of the REST API, a usage error of the co
 | `precipitation` | `millimeter` (mm) | `liter_per_square_meter` |
 | `precipitation_intensity` | `millimeter_per_hour` (mm/h) | `liter_per_square_meter_per_hour` |
 | `pressure` | `hectopascal` (hPa) | `pascal`, `kilopascal` |
-| `significant_weather` | `significant_weather` (sign [0..95]) | nothing |
+| `significant_weather` | `significant_weather` (sign \[0..95\]) | nothing |
 | `speed` | `meter_per_second` (m/s) | `kilometer_per_hour`, `knots`, `beaufort` |
 | `temperature` | `degree_celsius` (°C) | `degree_kelvin`, `degree_fahrenheit` |
 | `temperature_difference` | `degree_kelvin` (K) | nothing |
