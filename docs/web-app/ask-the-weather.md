@@ -22,7 +22,7 @@ Three steps take you to an answer.
 
 ### 1. Pick the place
 
-**Asking about** names the place. Change it to a DWD station or a town, or press **Use my location**.
+**Asking about** names the place. Press it to pick one of your [saved places](search-and-settings.md#saved-places), a DWD station or a town, or press **Use my location**.
 
 ### 2. Pick a question
 
