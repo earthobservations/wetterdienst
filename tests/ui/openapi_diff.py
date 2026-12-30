@@ -209,13 +209,20 @@ def _as_text(document: _Document, schema: dict[str, Any]) -> dict[str, Any]:
     A query, path or header value is text whatever the document says of it, and so is each item of a list of them.
     """
     node = document.resolve(schema)
-    if not _says_something(document, node):
-        return {**node, "type": "string"}
-    if alternatives := node.get("anyOf"):
-        return {**node, "anyOf": [_as_text(document, alternative) for alternative in alternatives]}
+    for union in ("anyOf", "oneOf"):
+        if alternatives := node.get(union):
+            return {**node, union: [_as_text(document, alternative) for alternative in alternatives]}
     if node.get("type") == "array":
-        return {**node, "items": _as_text(document, node.get("items") or {})}
-    return schema
+        typed = dict(node)
+        if (items := node.get("items")) is not False:
+            typed["items"] = _as_text(document, items if isinstance(items, dict) else {})
+        if places := node.get("prefixItems"):
+            typed["prefixItems"] = [_as_text(document, place) for place in places]
+        return typed
+    # members of an enum say what they are without a type, as those of `Literal["a", 1]` do
+    if _types_of(document, node) or node.keys() & {"enum", "const"}:
+        return schema
+    return {**node, "type": "string"}
 
 
 def _request_body(
@@ -832,7 +839,8 @@ def _key_names(
     # keys that may be anything take no less than any others, and an answer that had them may give nothing more,
     # whatever types the other side says its keys are of
     if not (_says_something(new, after) if asked else _says_something(old, before)):
-        return []
+        # (the format of a key is told all the same: a generated client types its keys by it)
+        return _format(f"{where} keys", old.resolve(held(old, before)), new.resolve(held(new, after)))
     return _schema(old, new, f"{where} keys", held(old, before), held(new, after), asked=asked, seen=seen)
 
 

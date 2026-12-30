@@ -1958,3 +1958,52 @@ def test_keys_that_were_anything_are_no_narrower_for_the_types_they_are_said_to_
 
     assert _both(_NUMBERS, after)[0] == []
     assert _both(after, _NUMBERS)[1] == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param({"minLength": 1}, {"type": "string", "minLength": 1}, id="bound"),
+        pytest.param(
+            {"type": "array", "prefixItems": [{}, {}], "minItems": 2, "maxItems": 2},
+            {"type": "array", "prefixItems": [{"type": "string"}] * 2, "minItems": 2, "maxItems": 2},
+            id="tuple",
+        ),
+        pytest.param({"type": "array", "items": True}, {"type": "array", "items": True}, id="true-items"),
+        pytest.param(
+            {"type": "array", "prefixItems": [{"type": "number"}], "items": False},
+            {"type": "array", "prefixItems": [{"type": "number"}], "items": False},
+            id="false-items",
+        ),
+        pytest.param({"enum": ["a", 1]}, {"enum": ["a", 1]}, id="mixed-enum"),
+    ],
+)
+def test_a_parameter_is_read_as_text_only_where_it_has_no_type(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """What is added to a parameter's schema to read it is no finding by itself."""
+    documents = [_document(), _document()]
+    for document, schema in zip(documents, (before, after), strict=True):
+        _parameter(document, "kind").clear()
+        _parameter(document, "kind").update(schema)
+
+    assert breaking_changes(*documents) == []
+
+
+def test_an_untyped_nullable_parameter_that_gains_a_type_is_a_finding() -> None:
+    """`Any | None` that is `int | None` now takes no text any more."""
+    documents = [_document(), _document()]
+    for document, value in zip(documents, ({}, {"type": "integer"}), strict=True):
+        _parameter(document, "kind").clear()
+        _parameter(document, "kind").update({"anyOf": [value, {"type": "null"}]})
+
+    assert breaking_changes(*documents) == [
+        "GET /api/v1/things: parameter kind (query): string is no longer one of the alternatives"
+    ]
+
+
+@pytest.mark.parametrize("key_format", ["date", "date-time"])
+def test_a_format_that_the_keys_of_a_map_gain_or_lose_is_a_finding(key_format: str) -> None:
+    """`dict[str, V]` and `dict[date, V]` differ for a generated client."""
+    dated = {**_NUMBERS, "propertyNames": {"format": key_format}}
+
+    assert _both(_NUMBERS, dated)[0] == [f" keys: format changed from none to {key_format}"]
+    assert _both(dated, _NUMBERS)[1] == [f" keys: format changed from {key_format} to none"]
