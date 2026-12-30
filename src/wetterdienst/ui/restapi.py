@@ -170,6 +170,7 @@ from wetterdienst.ui.limits import (
     estimate_largest_station_rows,
     estimate_largest_station_rows_read,
     estimate_point_rows,
+    estimate_point_rows_read,
     estimate_rows,
     limits_of,
     selected_station_count,
@@ -2395,18 +2396,41 @@ def _check_values_limits(
         if limits.max_stream_rows if reads_streamed else limits.max_rows:
             check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
     if hold and limits.max_rows_in_flight:
-        hold_rows(
-            _rows_held(
-                stations,
-                limits,
-                one_body=one_body and not streamed,
-                chooses=chooses,
-                first=first,
-                max_rows=max_rows,
-                per_station=per_station,
-            ),
+        _hold_station_rows(
+            stations,
             limits,
+            one_body=one_body and not streamed,
+            chooses=chooses,
+            first=first,
+            max_rows=max_rows,
+            per_station=per_station,
         )
+
+
+def _hold_station_rows(
+    stations: StationsResult,
+    limits: Limits,
+    *,
+    one_body: bool,
+    chooses: bool,
+    first: int | None,
+    max_rows: int | None,
+    per_station: bool = True,
+) -> None:
+    """Reserve what a values request holds (`_rows_held`), the read of large files only while they are read."""
+    # a provider that reads files whole holds them from the start, as `_rows_held` counts them
+    staged = not stations.request._reads_whole_files  # noqa: SLF001
+    rows = _rows_held(
+        stations,
+        limits,
+        one_body=one_body,
+        chooses=chooses,
+        first=first,
+        max_rows=max_rows,
+        per_station=per_station,
+        files=not staged,
+    )
+    hold_rows(rows, limits, read=estimate_largest_station_rows_read(stations) if staged else 0)
 
 
 def _rows_held(
@@ -2418,6 +2442,7 @@ def _rows_held(
     first: int | None,
     max_rows: int | None,
     per_station: bool = True,
+    files: bool = True,
 ) -> int:
     """Estimate the rows a values request holds at its peak, to reserve them (`ui.row_budget`).
 
@@ -2440,7 +2465,7 @@ def _rows_held(
     """
     # what the files of the largest station hold while they are parsed, for a provider that reads them whole (GH-4946):
     # a week of one parameter holds the record of its station, not its 7 rows; the larger of the two is held
-    read = estimate_largest_station_rows_read(stations)
+    read = estimate_largest_station_rows_read(stations) if files else 0
     if not one_body:
         return max(estimate_largest_station_rows(stations, held=True), read)
     if not chooses:
@@ -2477,24 +2502,29 @@ def _geo_limit_check(limits: Limits, kind: Kind, pending: list[int]) -> Callable
                 cast("dt.datetime | None", request.end),
             )
             check_point_rows(rows, limits)
-            # the readings of the stations around the point are polars columns, lighter than a row of an answer: the
-            # window's rows are what is reserved, not a multiple of them by the stations read (not measured separately)
             pending.append(rows)
 
     return check
 
 
-def _geo_reach_check(limits: Limits, distance: str, pending: list[int]) -> Callable[[int], None]:
+def _geo_reach_check(limits: Limits, distance: str, kind: Kind, pending: list[int]) -> Callable[[StationsResult], None]:
     """Give the check of `interpolate` and `summarize` of the stations within the radius around the point.
 
     `distance` is the name of the field that sets the radius of the endpoint, which a refusal names. It reserves the
-    rows `_geo_limit_check` left in `pending`, once the request is known to be within reach.
+    rows of the window, which `_geo_limit_check` left in `pending`, or what the station files hold while they are read
+    where that is more (GH-4998), once the request is known to be within reach.
     """
 
-    def check(count: int) -> None:
-        check_stations_in_reach(count, limits, distance=distance)
+    def check(stations: StationsResult) -> None:
+        check_stations_in_reach(stations.df.get_column("station_id").n_unique(), limits, distance=distance)
         while pending:
-            hold_rows(pending.pop(), limits)
+            rows = pending.pop()
+            read = 0
+            if limits.max_rows_in_flight:
+                read = estimate_point_rows_read(stations, interpolated=kind == "interpolation")
+                if stations.request._reads_whole_files:  # noqa: SLF001
+                    rows, read = max(rows, read), 0
+            hold_rows(rows, limits, read=read)
 
     return check
 
@@ -3124,10 +3154,7 @@ def _check_statistics_limits(stations: StationsResult, limits: Limits) -> None:
     _check_values_limits(stations, limits, streamed=False, chooses=True, hold=False)
     check_series_count(selected_station_count(stations) * len(stations.parameters), MAX_REPORTED_SERIES)
     if limits.max_rows_in_flight:
-        hold_rows(
-            _rows_held(stations, limits, one_body=False, chooses=True, first=None, max_rows=None),
-            limits,
-        )
+        _hold_station_rows(stations, limits, one_body=False, chooses=True, first=None, max_rows=None)
 
 
 def _statistics(
@@ -3658,7 +3685,7 @@ def _geo_values(
             settings=settings,
             options=options,
             check=_geo_limit_check(limits, kind, pending),
-            check_reach=_geo_reach_check(limits, distance, pending),
+            check_reach=_geo_reach_check(limits, distance, kind, pending),
         )
     except (AssertionError, HTTPException):
         # a request its model should have refused reached the lookup: our bug, which FastAPI answers

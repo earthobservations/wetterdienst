@@ -39,11 +39,14 @@ from wetterdienst.util.network import (
     fetchable_link,
 )
 from wetterdienst.util.response_warnings import note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    import datetime as dt
+    from collections.abc import Mapping, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -1100,6 +1103,7 @@ class MeteoFranceObservationValues(TimeseriesValues):
         # as complete (GH-2461). Raised before any bucket is parsed, as each can run to 100+ MB
         _raise_if_climate_download_failed(files_by_url)
         dfs = []
+        start_reading()
         for resource in matches:
             file = files_by_url[resource["url"]]
             if isinstance(file.content, Exception):
@@ -1179,6 +1183,33 @@ class MeteoFranceObservationRequest(TimeseriesRequest):
 
     metadata = MeteoFranceObservationMetadata
     _values = MeteoFranceObservationValues
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what reading the department files holds, one block at a time (GH-4997, GH-5297).
+
+        Measured on real files, peak of the process: hourly and 6 minutes about 450 MB at most, daily 350 MB for the
+        files up to 2024, monthly under 200 MB. It grows with the rows of the station, not with the department's. The
+        daily files of the years since 2025 are small.
+        """
+        start, _ = window
+        rows = 0
+        # the files are chosen by their years: none is read for a later year
+        if start is not None and start.year > now.year:
+            return rows
+        for read in reads:
+            resolution = read.parameters[0].dataset.resolution.name
+            if resolution in ("6_minutes", "hourly"):
+                rows = max(rows, 400_000)
+            elif resolution == "daily" and (start is None or start.year < now.year - 1):
+                rows = max(rows, 300_000)
+            elif resolution == "monthly":
+                rows = max(rows, 100_000)
+        return rows
 
     def _all(self) -> pl.LazyFrame:
         # one catalogue for every dataset: the core copies it over the request's datasets
