@@ -2133,6 +2133,7 @@
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_a_row_at_hour_24_does_not_fail_the_request_and_is_not_taken_for_the_next_midnight": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_a_row_at_hour_24_is_counted_in_one_warning_for_the_request": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_text_that_is_no_date_is_left_out_too": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
+  "tests/provider/noaa/ghcn/test_api_stations.py::test_noaa_ghcn_daily_parameters_that_no_station_measures_are_an_empty_list": [["NoaaGhcnRequest", "8b758427", 0, "e3b0c44298fc1c14"]],
   "tests/provider/noaa/ghcn/test_api_stations.py::test_noaa_ghcn_daily_station_reporting_this_year_has_no_end": [["NoaaGhcnRequest", "8b758427", 3, "25a87870f6436f51"]],
   "tests/provider/noaa/ghcn/test_api_stations.py::test_noaa_ghcn_daily_stations_all_parameters_but_one_are_filtered": [["NoaaGhcnRequest", "8b758427", 4, "cc458ecf1a519c3d"]],
   "tests/provider/noaa/ghcn/test_api_stations.py::test_noaa_ghcn_daily_stations_are_fetched_over_https": [["NoaaGhcnRequest", "8b758427", 1, "4faf2145d6d3b107"]],
