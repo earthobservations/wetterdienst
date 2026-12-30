@@ -771,6 +771,17 @@ describe('the command palette finding the words of the app', () => {
       expect(headings(wrapper).indexOf('All networks')).toBeLessThan(headings(wrapper).indexOf('Documentation'))
     })
 
+    it('gives the offer for a code the place of the page, above the weaker matches the page was above', async () => {
+      // a station of the forecast that the backend names for the text, which ranks below the page
+      searchMode = 'none'
+      const wrapper = await mountPalette()
+      await wrapper.find('input[role="combobox"]').setValue('EDDB')
+      await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+      await vi.waitFor(() => expect(headings(wrapper)).toContain('Documentation'))
+      expect(headings(wrapper).slice(0, 2)).toEqual(['All networks', 'Documentation'])
+      expect(selected(wrapper)).toContain('Search all networks for EDDB')
+    })
+
     it('leaves a page that the text names by its address above the offer for four capitals', async () => {
       searchMode = 'none'
       noForecastStations = true

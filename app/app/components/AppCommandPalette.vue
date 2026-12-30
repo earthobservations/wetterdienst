@@ -462,12 +462,12 @@ function wordGroup(id: string, label: string, hits: Hit[], more: (hidden: number
   return { id, label, rank: rankOfHits(hits, textWords.value), items: limitItems(hits.map(hit => itemOfHit(hit, HIT_ICONS[hit.kind] ?? 'i-ph-arrow-right')), GROUP_LIMITS[id] ?? 3, more) }
 }
 
-/** The words of the app that answer what is typed: the entries and methods, the glossary, the settings; none before a word is typed */
 /** Whether a hit of the documentation has the text in its title, its headings or its page's address, which the index counts as a title (`/docs` is found by `docs`) */
 function namesText(hit: Hit): boolean {
   return matchesQuery(text.value, [hit.title, hit.context, hit.to.split('#')[0]!.split('/').pop()])
 }
 
+/** The words of the app that answer what is typed: the entries and methods, the glossary, the settings; none before a word is typed */
 const wordGroups = computed<PaletteGroup[]>(() => {
   if (!site || !text.value)
     return []
@@ -741,7 +741,8 @@ const ranked = computed<PaletteGroup[]>(() => {
   const after = asId ? answering.filter(group => group.mentionsOnly) : []
   // the offer for four letters is below every group that answers (but for a page that only mentions a code in capitals), which is how Enter is never taken for it
   const below = Math.min(RANK.idOfferWord, ...answering.filter(group => !after.includes(group)).map(group => (group.rank ?? 0) - 0.01))
-  const offer = idGroupsFor(others, settled, below)
+  // a code in capitals has no rank of its own as an offer: it takes that of the page, so that nothing the page was above passes the two
+  const offer = idGroupsFor(others, settled, Math.max(below, ...after.map(group => group.rank!)))
   const placed = found.map(group => after.includes(group) && offer[0] ? { ...group, rank: Math.min(group.rank!, offer[0].rank! - 0.01) } : group)
   return orderGroups([...placed, ...offer])
 })
