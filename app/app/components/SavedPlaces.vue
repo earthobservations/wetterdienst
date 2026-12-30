@@ -130,8 +130,11 @@ function makeDefault(entry: SavedPlace) {
   // the default already: nothing changes, so nothing is announced
   if (entry.id === defaultId.value)
     return
-  saidDefault = entry.id
   setDefault(entry.id)
+  // taken out by another tab, unheard until this press: it is no default, and nothing is said of it
+  if (defaultId.value !== entry.id)
+    return
+  saidDefault = entry.id
   status.value = t('savedPlaces.nowDefault', { name: entry.name })
 }
 
