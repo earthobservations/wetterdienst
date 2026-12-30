@@ -16,7 +16,7 @@ import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/
 import { rankOfDocs } from '~/utils/docs-search'
 import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, keepOrder, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
 import { defaultFirst, draftOfTown, originOf, samePlace, savedPlaceLine } from '~/utils/saved-places'
-import { wordCount } from '~/utils/search-index'
+import { matchesQuery, wordCount } from '~/utils/search-index'
 import { COMPARE, EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, savedPlaceLink, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
@@ -475,7 +475,7 @@ const wordGroups = computed<PaletteGroup[]>(() => {
     wordGroup('glossary', t('glossary.title'), site.findGlossary(text.value), moreItem('glossary', t('glossary.title'), `/glossary?q=${encodeURIComponent(text.value)}`)),
     // the documentation's pages and sections (GH-3419): English whatever the language of the interface, so its words are marked as that language; no "more" option, the
     // documentation has no page that lists a search's results
-    { id: 'docs', label: t('common.documentation'), rank: rankOfDocs(docHits, textWords.value), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
+    { id: 'docs', label: t('common.documentation'), rank: rankOfDocs(docHits, textWords.value), mentionsOnly: !!docHits[0] && !matchesQuery(text.value, [docHits[0].title, docHits[0].context]), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
     wordGroup('settings', t('common.settings'), of('settings'), moreItem('settings', t('common.settings'), '/settings')),
   ]
 })
@@ -730,9 +730,15 @@ const ranked = computed<PaletteGroup[]>(() => {
   const answering = found.filter(group => group.items.some(item => !item.stale))
   // the documentation's sections are no answer that makes four letters a word: `eddh` is in the text of two pages, and is still an ICAO code
   const others = answering.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.filter(item => !item.stale).length, 0)
+  // an id typed as one (a WMO number, a WIGOS identifier, a code in capitals) is what the reader means: a page that only mentions it comes after the offer, which the
+  // bonus of a page's title would otherwise put it above (GH-5374)
+  const asId = !!typedId.value && (typedId.value.kind !== 'icao' || typedId.value.id === text.value)
+  const after = asId ? answering.filter(group => group.mentionsOnly) : []
   // the offer for four letters is below every group that answers, which is how Enter is never taken for it
-  const below = Math.min(RANK.idOfferWord, ...answering.map(group => (group.rank ?? 0) - 0.01))
-  return orderGroups([...found, ...idGroupsFor(others, settled, below)])
+  const below = Math.min(RANK.idOfferWord, ...answering.filter(group => !after.includes(group)).map(group => (group.rank ?? 0) - 0.01))
+  const offer = idGroupsFor(others, settled, below)
+  const placed = found.map(group => after.includes(group) && offer[0] ? { ...group, rank: Math.min(group.rank!, offer[0].rank! - 0.01) } : group)
+  return orderGroups([...placed, ...offer])
 })
 /**
  * The rows listed since a mouse moved over the list, in the order they came in: until it leaves, or another text is typed, what arrives is listed below them,

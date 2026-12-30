@@ -46,6 +46,9 @@ const DOCS_INDEX = buildIndex([
   { kind: 'docs', title: 'Docker', context: 'Scheduling', contextAsText: true, summary: 'Run a job in a container', to: '/docs/usage/scheduling#docker' },
   // pages whose text says the code of an airport and the word `dark`: neither makes the text a word, or a documentation page the first of what the search finds
   { kind: 'docs-page', title: 'Find a station by id', alias: 'station ids', text: 'Hamburg airport is EDDH, Frankfurt EDDF', to: '/docs/usage/station_ids' },
+  // a page whose text has station ids, as the documentation of the ids has them, and one whose title is one (GH-5374)
+  { kind: 'docs-page', title: 'Station ids', alias: 'ids', text: 'WMO 10381, WIGOS 0-20000-0-10381, ICAO EDDB, at Dresden 01048', to: '/docs/usage/ids' },
+  { kind: 'docs-page', title: 'The station 10999', summary: 'A page about one station', to: '/docs/usage/station-10999' },
   { kind: 'docs', title: 'Dark mode', context: 'Web app', contextAsText: true, summary: 'The theme follows the system', to: '/docs/web-app/search-and-settings' },
   { kind: 'docs-page', title: 'Dew point', alias: 'dew point', summary: 'The temperature at which the air is saturated', to: '/docs/data/dew-point' },
   { kind: 'docs-page', title: 'Compact format', alias: 'compact', summary: 'A text of a header and tables', to: '/docs/usage/compact' },
@@ -63,6 +66,7 @@ registerEndpoint('/docs-search.json', async () => {
 const stationQueries: string[] = []
 const stationNetworks: string[] = []
 let failStations = false
+let noForecastStations = false
 /** The stations of the place mode that never answer (`hangStations`) until the test lets them go: a backend that hangs, which the request's own deadline ends */
 let hangStations = false
 let releaseStations: (() => void) | null = null
@@ -89,6 +93,8 @@ registerEndpoint('/api/stations', async (event) => {
       ],
     }
   }
+  if (noForecastStations)
+    return { stations: [] }
   return { stations: [{ station_id: '10384', name: 'BERLIN-TEMPELHOF', region: null, latitude: 52.47, longitude: 13.4, elevation: 49, start_timestamp: null, end_timestamp: null }] }
 })
 
@@ -230,6 +236,7 @@ afterEach(() => {
   failStations = false
   docsIndexMissing = false
   docsIndexHeld = false
+  noForecastStations = false
   releaseDocsIndex?.()
   releaseDocsIndex = null
   forgetDocsIndex()
@@ -717,6 +724,60 @@ describe('the command palette finding the words of the app', () => {
     // the documentation is there (and, a page whose title is the text, may rank first), and the highlight is where the reader put it
     expect(wrapper.find('[role="option"][aria-selected="true"]').attributes('id')).toBe(before)
     expect(input.attributes('aria-activedescendant')).toBe(before)
+  })
+
+  // an id typed as an id (a WMO number, a WIGOS identifier, an ICAO code in capitals) is what the reader means: a page that only has it in its text comes after the
+  // offer to search every network for it, however late the index of the documentation arrives (GH-5374)
+  describe('an id typed in, and a documentation page that only mentions it', () => {
+    const selected = (wrapper: Awaited<ReturnType<typeof mountPalette>>) => wrapper.find('[role="option"][aria-selected="true"]').text()
+
+    it.each([
+      ['10381', 'at once', 0],
+      ['10381', 'late', 0],
+      ['10381', 'after the offer was marked for a second', 1200],
+      ['0-20000-0-10381', 'after the offer was marked for a second', 1200],
+      ['EDDB', 'at once', 0],
+      ['EDDB', 'after the offer was marked for a second', 1200],
+    ])('keeps the offer for %s first and marked where the page arrives %s', async (id, arrives, wait) => {
+      searchMode = 'none'
+      noForecastStations = true
+      docsIndexHeld = arrives !== 'at once'
+      const wrapper = await mountPalette()
+      await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue(id)
+      if (arrives !== 'at once') {
+        await vi.waitFor(() => expect(selected(wrapper)).toContain(`Search all networks for ${id}`))
+        expect(headings(wrapper)).not.toContain('Documentation')
+        await new Promise(resolve => setTimeout(resolve, wait))
+        releaseDocsIndex?.()
+      }
+      await vi.waitFor(() => expect(headings(wrapper)).toContain('Documentation'))
+      expect(headings(wrapper).indexOf('All networks')).toBeLessThan(headings(wrapper).indexOf('Documentation'))
+      expect(selected(wrapper)).toContain(`Search all networks for ${id}`)
+      await input.trigger('keydown', { key: 'Enter' })
+      expect(navigateTo).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(idQueries).toHaveLength(1))
+    })
+
+    it('keeps the station that has the number, with its leading zero, before the page', async () => {
+      noForecastStations = true
+      const wrapper = await mountPalette()
+      await wrapper.find('input[role="combobox"]').setValue('01048')
+      await vi.waitFor(() => expect(headings(wrapper)).toContain('Documentation'))
+      // a station of a list is the highlight, not the page
+      await vi.waitFor(() => expect(selected(wrapper)).toContain('GHCN daily'))
+      expect(headings(wrapper).indexOf('All networks')).toBeLessThan(headings(wrapper).indexOf('Documentation'))
+    })
+
+    it('leaves a page whose title has the number above the offer', async () => {
+      searchMode = 'none'
+      noForecastStations = true
+      const wrapper = await mountPalette()
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue('10999')
+      await vi.waitFor(() => expect(selected(wrapper)).toContain('The station 10999'))
+    })
   })
 
   it('starts at the first result again for a new text, whatever was highlighted for the one before', async () => {
