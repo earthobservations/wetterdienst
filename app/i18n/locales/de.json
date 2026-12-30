@@ -391,6 +391,7 @@
     "placeOnMap": "Diesen Punkt auf der Karte zeigen",
     "moreIn": "{count} weitere in {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} von {total}",
     "stationsForecast": "Stationen: DWD-Vorhersage",
     "stationsMeasured": "Stationen: DWD-Messwerte",
     "stationsGhcn": "Stationen: NOAA GHCN täglich",
@@ -1289,7 +1290,9 @@
     "nearest": "Nächste Station zu {place}: {station}, {distance} entfernt.",
     "tooFar": "Keine Station liegt innerhalb von {reach} km um {place}. Die nächste, {station}, ist {distance} entfernt und wird deshalb nicht gewählt.",
     "noneNear": "In der Nähe von {place} wurde keine Station gefunden.",
-    "noLookup": "Wähle zuerst die Daten; dann kann ein gespeicherter Ort verwendet werden."
+    "noLookup": "Wähle zuerst die Daten; dann kann ein gespeicherter Ort verwendet werden.",
+    "starred": "Gespeicherter Ort",
+    "showAll": "Alle gespeicherten Orte anzeigen ({total})"
   },
   "interpolation": {
     "source": "Quelle",

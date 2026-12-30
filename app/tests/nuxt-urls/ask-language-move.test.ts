@@ -39,8 +39,8 @@ const gauge = { kind: 'station' as const, name: 'Kirchheim gauge', region: 'Baye
 type Ask = Awaited<ReturnType<typeof mountSuspended>>
 
 async function chooseSavedGauge(wrapper: Ask) {
-  await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
-  const entry = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.includes(gauge.name))
+  await wrapper.find('[data-testid="place-button"]').trigger('click')
+  const entry = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find(item => item.textContent?.includes(gauge.name))
   await vi.waitFor(() => expect(entry()).toBeDefined())
   entry()!.click()
 }

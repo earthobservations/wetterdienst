@@ -9,6 +9,8 @@ export interface PaletteItem {
   label: string
   /** One line that says what it is for */
   description?: string
+  /** What a screen reader says before the name, for what the icon says to the eye (a saved place's star, GH-5325) */
+  mark?: string
   /** More words it is found by, which it does not show (a provider's English name, a language's code) */
   keywords?: string
   icon?: string
@@ -39,6 +41,8 @@ export interface PaletteGroup {
    * then keep `GROUP_ORDER`.
    */
   rank?: number
+  /** How many results there are where the group shows only some of them and has no page for the rest, which the live region says (GH-5325) */
+  total?: number
   /** The words a text names the whole group by (`language`, `theme`): a text that is one of them is an exact match for the group's actions */
   names?: string[]
 }
@@ -94,6 +98,8 @@ export function scoreOf(item: PaletteItem, query: string): number | null {
  */
 export const RANK = {
   point: 3,
+  /** A saved place that matches (`scoreOfSaved`), which is one whose name, or a word of it, starts with the text: before the places and stations, which are 1 at most (GH-5325) */
+  saved: 1.05,
   /** A text that is the name of an item (`dark`, `deutsch`) or of its group (`language`, `theme`) */
   exact: 1.5,
   /** The offer to search every network for an id that is typed as an id (a WMO number, a code in capitals): after the stations, before what only mentions it */
@@ -182,7 +188,7 @@ export function filterGroups(groups: PaletteGroup[], query: string): PaletteGrou
 // ------------------------------------------------------------------------------------------------ the groups (GH-3790)
 
 /**
- * The order of the groups, which follows what a reader most likely means: a point they typed, then the places OpenStreetMap has for a name, then stations (the three networks whose
+ * The order of the groups, which follows what a reader most likely means: a point they typed, then their saved places, then the places OpenStreetMap has for a name, then stations (the three networks whose
  * lists are matched by name, then the stations of every network that carry an id typed in; the offer of that search for four letters, which are as
  * often a word, is after the words), then the
  * pages (which a name finds: `glossary` is the Glossary before any text that says the word), then the words of the app and,
@@ -190,6 +196,7 @@ export function filterGroups(groups: PaletteGroup[], query: string): PaletteGrou
  */
 export const GROUP_ORDER = [
   'place',
+  'saved',
   'places-osm',
   'stations-forecast',
   'stations-measured',
@@ -226,10 +233,38 @@ export function orderGroups(groups: PaletteGroup[]): PaletteGroup[] {
     .map(({ group }) => group)
 }
 
+/**
+ * How well a saved place answers a text, by the names it has (the reader's and the town's or station's own): null unless each word of the text starts a
+ * word of one of them (after a space, a hyphen, a slash, an apostrophe), so that `ulm` is no match of `Kulmbach` and Enter never takes a saved place
+ * for the middle of its name; 4 where a name is the text, 3 where it starts with it, 2 else
+ */
+export function scoreOfSaved(names: readonly string[], query: string): number | null {
+  let best: number | null = null
+  for (const name of names) {
+    for (const folded of [fold, foldSpelled]) {
+      const whole = oneSpaced(folded(query))
+      const label = oneSpaced(folded(name))
+      const startsAWord = (word: string) => {
+        for (let at = label.indexOf(word); at !== -1; at = label.indexOf(word, at + 1)) {
+          if (at === 0 || !/[\p{L}\p{N}]/u.test(label[at - 1]!))
+            return true
+        }
+        return false
+      }
+      if (!whole || !whole.split(' ').every(startsAWord))
+        continue
+      best = Math.max(best ?? 0, label === whole ? 4 : label.startsWith(whole) ? 3 : 2)
+    }
+  }
+  return best
+}
+
 /** How many results each group of the words of the app shows before its "more" */
 export const GROUP_LIMITS: Record<string, number> = {
   // the stations of each network the search matches by name (GH-3790)
   stations: 3,
+  // the saved places (GH-5325): the rest of them open in place, as they have no page of their own
+  saved: 5,
   questions: 4,
   measurement: 3,
   method: 3,
@@ -274,6 +309,6 @@ export function itemOfHit(hit: Hit, icon: string, lang?: string): PaletteItem {
 }
 
 /** How the live region says what there is: the number of results, then the number in each group (`label`, the group's name) */
-export function countsByGroup(groups: PaletteGroup[], say: (group: string, count: number) => string): string {
-  return groups.map(group => say(group.label, group.items.filter(item => !item.more).length)).join('. ')
+export function countsByGroup(groups: PaletteGroup[], say: (group: string, count: number, total?: number) => string): string {
+  return groups.map(group => say(group.label, group.items.filter(item => !item.more).length, group.total)).join('. ')
 }

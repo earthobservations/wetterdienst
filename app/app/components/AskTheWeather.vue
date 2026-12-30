@@ -20,8 +20,8 @@ import { withinDeadline } from '~/utils/within-deadline'
 
 // Ask the weather (GH-3518): the questions people bring to a weather service, as suggestions on the home page, each
 // answered here from live data (components/AnswerPanel.vue) and leading into the tool that holds that data, filled in.
-// All about one place, a DWD station, which the reader can change (the place button opens a search of stations), or choose from
-// the places they saved (GH-4618, `SavedPlaces`: the default one is where the page starts, where the link names none).
+// All about one place, a DWD station, which the reader can change (the place button opens a search of stations, which lists the
+// places they saved (GH-4618, GH-5325) and leads to managing them in `SavedPlaces`; the default one is where the page starts, where the link names none).
 // Each question is one definition (utils/ask/chip.ts, the registry in utils/ask/registry.ts): nothing here is about one
 // of them.
 //
@@ -510,6 +510,26 @@ function onTown(match: PlaceMatch) {
 
 // ---- the saved places (GH-4618) ----------------------------------------------------------------------------------
 
+// "Manage" is in the place dialog, the panel on the page: it is asked for once the dialog is gone, which has given the focus back to the place button by then
+const manager = useSavedPlacesManager()
+let manageNext = false
+// a dialog opened again before it had left has no "Manage" pending: its next close is that of its own choice
+watch(placeOpen, (open) => {
+  if (open)
+    manageNext = false
+})
+function onManage() {
+  manageNext = true
+  placeOpen.value = false
+}
+function afterPlaceDialog() {
+  placeHold.afterLeave()
+  if (!manageNext)
+    return
+  manageNext = false
+  void manager.request()
+}
+
 /**
  * What of the place of the questions can be kept by the Save control (GH-4793): not the station of the reader's own position, which is no entry; not the app's own
  * default (Kiel-Holtenau), which is where the page starts and nobody chose (the very object, never a Kiel the reader searched for: that is a copy); and not a place
@@ -596,7 +616,7 @@ async function applyAsTown(entry: SavedPlace, writeLink: boolean, asked: 'town' 
     }
   }
 }
-/** An entry chosen in the dropdown: it is the default once it is the place, not before (a lookup that finds no station, or is overtaken, changes nothing of the list) */
+/** An entry chosen in the place dialog: it is the default once it is the place, not before (a lookup that finds no station, or is overtaken, changes nothing of the list) */
 async function onSavedChoose(entry: SavedPlace) {
   choseByHand()
   if (await applyEntry(entry))
@@ -673,7 +693,7 @@ const stationLine = computed(() => {
       {{ townPending ? '' : stationLine }}
     </p>
 
-    <SavedPlaces class="mt-3" @choose="onSavedChoose" />
+    <SavedPlaces panel-only @closed="placeButton?.focus()" />
 
     <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @press="onLocate" @position="onLocated" />
 
@@ -714,10 +734,10 @@ const stationLine = computed(() => {
       :description="t('ask.placeHint')"
       :close="false"
       :ui="{ content: 'app-vv-dialog sm:max-w-2xl sm:top-[12vh] sm:translate-y-0 max-h-[min(36rem,calc(100dvh-2rem))] sm:max-h-[min(36rem,calc(100dvh-16vh))]', header: 'sr-only', body: 'p-0 sm:p-0 flex flex-col min-h-0' }"
-      @after:leave="placeHold.afterLeave"
+      @after:leave="afterPlaceDialog"
     >
       <template #body>
-        <AppCommandPalette mode="place" @place="onPlace" @town="onTown" @done="placeOpen = false" />
+        <AppCommandPalette mode="place" @place="onPlace" @town="onTown" @saved="onSavedChoose" @manage="onManage" @done="placeOpen = false" />
       </template>
     </UModal>
   </section>
