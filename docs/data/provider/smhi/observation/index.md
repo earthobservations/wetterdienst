@@ -2,7 +2,7 @@
 
 ## Overview
 
-SMHI's Open Data platform provides access to 1-minute, hourly, daily and monthly
+SMHI's Open Data platform provides access to 1-minute, 15-minute, hourly, daily and monthly
 observation values from SMHI's meteorological station network across Sweden. No API
 key or registration is required — the API is fully public.
 
@@ -43,6 +43,7 @@ conditions.
 :hidden:
 
 1_minute.md
+15_minutes.md
 hourly.md
 daily.md
 monthly.md

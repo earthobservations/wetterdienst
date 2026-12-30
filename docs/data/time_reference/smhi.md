@@ -4,6 +4,7 @@ SMHI timestamps in UTC. Which hours a daily value covers depends on the paramete
 
 - Mean temperature: the UTC day. Precipitation: 06 UTC to 06 UTC the next day. Maximum and minimum: 18 UTC the day before to 18 UTC.
 - Snow depth is one reading at 06 UTC of the date.
+- The hourly sunshine, global radiation and 12 hour extremes are stamped at the end of their period.
 
 [How to read the tables and the evidence](../time_reference.md#how-to-read-the-details).
 
@@ -13,9 +14,13 @@ SMHI timestamps in UTC. Which hours a daily value covers depends on the paramete
 | --- | --- |
 | 1\_minute (readings) | instant |
 | 1\_minute (means and sum) | not stated by SMHI: the position of a 1-minute value |
+| 15\_minutes | not stated by SMHI; found by comparing the data: consistent with end |
 | hourly (readings) | instant |
 | hourly (10-minute wind) | not stated by SMHI: a 10-minute mean, without its position |
 | hourly (wind\_gust\_max, precipitation\_amount) | not stated by SMHI; found by comparing the data: consistent with end |
+| hourly (sunshine and global radiation) | end of the hour; found by comparing the data |
+| hourly (long-wave radiation) | not stated by SMHI: an hourly mean, without its position |
+| hourly (12-hour extremes) | end of the twelve hours, at 06 and 18 UTC; found by comparing the data |
 | daily (temperature\_air\_mean\_2m) | start of the UTC day, 00:00:01 to 24:00, labelled with it |
 | daily (precipitation\_amount) | start: 06 UTC of D to 06 UTC of D+1, labelled D |
 | daily (temperature\_air\_max\_2m, temperature\_air\_min\_2m) | end: 18 UTC of D-1 to 18 UTC of D, labelled D |
@@ -42,21 +47,37 @@ SMHI timestamps in UTC. Which hours a daily value covers depends on the paramete
 
   In full: differs (instant: temperature\_air\_2m, humidity\_relative, pressure\_air\_sea\_level, snow\_depth; not stated: visibility\_mean, wind\_speed\_mean and wind\_direction\_mean (1-minute means) and precipitation\_amount ('under en minut'), timestamp position unstated).
 
+#### 15\_minutes
+
+- **observation/15\_minutes**: Library: parser.py builds the timestamp from 'Datum'+'Tid (UTC)' and tags it UTC; no shift.
+
+  Source time zone: UTC. Verified: partly.
+
+  Source: 'Nederbördsmängd;summa 15 min, 4 gånger/tim' with header 'Datum;Tid (UTC);Nederbördsmängd' (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/14/station/188790/period/latest-months/data.csv), which does not say which end of the 15 minutes the timestamp is. Compared with the hourly sum (parameter 7, `latest-months`, read 2026-12-30), the four quarters ending at the hourly stamp match it best: 92 of 171 hours with precipitation at 188790 and 264 of 417 at 71420 to 0.05 mm, mean difference 0.05 and 0.04 mm, against 49 to 119 matches and 0.14 to 0.26 mm one quarter hour earlier or later. It aligns the two series and says nothing of their common stamp, which for the hourly sum is not stated either.
+
+  In full: not stated (found by comparing the data: consistent with end).
+
 #### hourly
 
 - **observation/hourly**: Library: parser.py builds the timestamp from 'Datum'+'Tid (UTC)' (sub-daily) or 'Representativt dygn' / 'Representativ månad'+'-01' (daily/monthly) and tags it UTC with replace\_time\_zone; no shift.
 
   Source time zone: UTC. Verified: partly.
 
-  Source: Header 'Datum;Tid (UTC);Lufttemperatur;Kvalitet' with 'Lufttemperatur;momentanvärde, 1 gång/tim' (instantaneous, once per hour) and 'Nederbördsmängd;summa 1 timme, 1 gång/tim' (sum 1 hour) (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/1/station/98230/period/latest-months/data.csv, https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/7/station/98230/period/latest-months/data.csv). Wind: parameters 3 and 4 read 'Vindriktning' and 'Vindhastighet' with 'medelvärde 10 min, 1 gång/tim' (mean of 10 min, once per hour; https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/3.json and /4.json), which does not say which end of the 10 minutes the timestamp is, so it is not filed as an instant. Docs do not say whether a sum/mean is timestamped at its start or end; the JSON period of latest-day begins at xx:00:01 and its first value is timestamped one hour later (observed 2026-10-10), which fits end-stamping but is not a statement.
+  Source: Header 'Datum;Tid (UTC);Lufttemperatur;Kvalitet' with 'Lufttemperatur;momentanvärde, 1 gång/tim' (instantaneous, once per hour) and 'Nederbördsmängd;summa 1 timme, 1 gång/tim' (sum 1 hour) (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/1/station/98230/period/latest-months/data.csv, https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/7/station/98230/period/latest-months/data.csv). Wind: parameters 3 and 4 read 'Vindriktning' and 'Vindhastighet' with 'medelvärde 10 min, 1 gång/tim' (mean of 10 min, once per hour; https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/3.json and /4.json), which does not say which end of the 10 minutes the timestamp is, so it is not filed as an instant. Docs do not say whether a sum/mean is timestamped at its start or end; the JSON period of latest-day begins at xx:00:01 and its first value is timestamped one hour later (observed 2026-10-10), which fits end-stamping but is not a statement. Sunshine and global radiation ('summa 1 timme', 'medelvärde 1 timma'; parameters 10 and 11): the centre of the daily course, summed by hour over March and April, June and September of the whole `corrected-archive` of 180025 (20.4° E) and 86655 (16.1° E), lies at the stamp of solar noon plus half an hour, within 0.1 h, which is that of an end-stamped hour (read 2026-12-30). Long-wave radiation (parameter 24) has no such course. 12 hour extremes ('min/max, 2 gånger per dygn, kl 06 och 18', 'Samplingstid = 12 timmar'; parameters 26 and 27): at 188790, 71420 and 180940 (`latest-months`, read 2026-12-30) no minimum lay above and no maximum below the hourly readings of the 12 hours before the stamp (0 of 251 to 260 each), against 101 to 118 for the 12 hours after it. The cloud layers are 'momentanvärde, 1 gång/tim' (parameters 28 to 35).
 
-  Rows: readings; 10-minute wind; wind\_gust\_max, precipitation\_amount.
+  Rows: readings; 10-minute wind; wind\_gust\_max, precipitation\_amount; sunshine and global radiation; long-wave radiation; 12-hour extremes.
 
-  Parameters, readings: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility.
+  Parameters, readings: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility, cloud\_cover\_layer1, cloud\_cover\_layer2, cloud\_cover\_layer3, cloud\_cover\_layer4, cloud\_height\_layer1, cloud\_height\_layer2, cloud\_height\_layer3, cloud\_height\_layer4.
 
   Parameters, 10-minute wind: wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min.
 
-  In full: differs (instant: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility; wind (wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min): a 10-min mean, its position relative to the timestamp not stated; wind\_gust\_max (hourly gust max) and precipitation\_amount (hourly precipitation sum): timestamp position unstated (found by comparing the data: consistent with end)).
+  Parameters, sunshine and global radiation: sunshine\_duration, radiation\_global\_intensity\_mean.
+
+  Parameters, long-wave radiation: radiation\_sky\_long\_wave\_intensity\_mean.
+
+  Parameters, 12-hour extremes: temperature\_air\_min\_2m\_last\_12h, temperature\_air\_max\_2m\_last\_12h.
+
+  In full: differs (end: sunshine\_duration, radiation\_global\_intensity\_mean, temperature\_air\_min\_2m\_last\_12h and temperature\_air\_max\_2m\_last\_12h (found by comparing the data); not stated: radiation\_sky\_long\_wave\_intensity\_mean; instant: the cloud layers; instant: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility; wind (wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min): a 10-min mean, its position relative to the timestamp not stated; wind\_gust\_max (hourly gust max) and precipitation\_amount (hourly precipitation sum): timestamp position unstated (found by comparing the data: consistent with end)).
 
 #### daily, temperature\_air\_mean\_2m
 

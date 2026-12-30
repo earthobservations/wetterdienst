@@ -93,6 +93,27 @@ _SmhiObservationMetadataSpec = {
             ],
         },
         {
+            "name": "15_minutes",
+            "name_original": "15_minutes",
+            "periods": ["historical", "recent"],
+            "date_required": False,
+            "datasets": [
+                {
+                    "name": DATASET_NAME_DEFAULT,
+                    "name_original": DATASET_NAME_DEFAULT,
+                    "grouped": False,
+                    "parameters": [
+                        # "summa 15 min, 4 gånger/tim"
+                        {
+                            "name": "precipitation_amount",
+                            "name_original": "14",
+                            "unit": "millimeter",
+                        },
+                    ],
+                },
+            ],
+        },
+        {
             "name": "hourly",
             "name_original": "hourly",
             "periods": ["historical", "recent"],
@@ -161,6 +182,99 @@ _SmhiObservationMetadataSpec = {
                         {
                             "name": "visibility",
                             "name_original": "12",
+                            "timestamp_position": "instant",
+                            "unit": "meter",
+                            "aggregation": "instant",
+                        },
+                        # "summa 1 timme, 1 gång/tim". The stamp is the end of the hour, as that of the global
+                        # irradiance, which SMHI does not say: docs/data/time_reference/smhi.md
+                        {
+                            "name": "sunshine_duration",
+                            "name_original": "10",
+                            "timestamp_position": "end",
+                            "unit": "second",
+                        },
+                        # "medelvärde 1 timma, varje timme"
+                        {
+                            "name": "radiation_global_intensity_mean",
+                            "name_original": "11",
+                            "timestamp_position": "end",
+                            "unit": "watt_per_square_meter",
+                        },
+                        # "medelvärde 1 timma, varje timme"; "den från atmosfären nedåtriktade värmestrålningen"
+                        # as SMHI words it on smhi.se/kunskapsbanken/meteorologi/stralning/olika-sorters-stralning
+                        {
+                            "name": "radiation_sky_long_wave_intensity_mean",
+                            "name_original": "24",
+                            "unit": "watt_per_square_meter",
+                        },
+                        # "min, 2 gånger per dygn, kl 06 och 18", "Samplingstid = 12 timmar": read at 06 and 18 UTC,
+                        # over the 12 hours before
+                        {
+                            "name": "temperature_air_min_2m_last_12h",
+                            "name_original": "26",
+                            "timestamp_position": "end",
+                            "unit": "degree_celsius",
+                        },
+                        # "max, 2 gånger per dygn, kl 06 och 18"
+                        {
+                            "name": "temperature_air_max_2m_last_12h",
+                            "name_original": "27",
+                            "timestamp_position": "end",
+                            "unit": "degree_celsius",
+                        },
+                        {
+                            "name": "cloud_cover_layer1",
+                            "name_original": "29",
+                            "timestamp_position": "instant",
+                            "unit": "one_eighth",
+                            "aggregation": "instant",
+                        },
+                        {
+                            "name": "cloud_height_layer1",
+                            "name_original": "28",
+                            "timestamp_position": "instant",
+                            "unit": "meter",
+                            "aggregation": "instant",
+                        },
+                        {
+                            "name": "cloud_cover_layer2",
+                            "name_original": "31",
+                            "timestamp_position": "instant",
+                            "unit": "one_eighth",
+                            "aggregation": "instant",
+                        },
+                        {
+                            "name": "cloud_height_layer2",
+                            "name_original": "30",
+                            "timestamp_position": "instant",
+                            "unit": "meter",
+                            "aggregation": "instant",
+                        },
+                        {
+                            "name": "cloud_cover_layer3",
+                            "name_original": "33",
+                            "timestamp_position": "instant",
+                            "unit": "one_eighth",
+                            "aggregation": "instant",
+                        },
+                        {
+                            "name": "cloud_height_layer3",
+                            "name_original": "32",
+                            "timestamp_position": "instant",
+                            "unit": "meter",
+                            "aggregation": "instant",
+                        },
+                        {
+                            "name": "cloud_cover_layer4",
+                            "name_original": "35",
+                            "timestamp_position": "instant",
+                            "unit": "one_eighth",
+                            "aggregation": "instant",
+                        },
+                        {
+                            "name": "cloud_height_layer4",
+                            "name_original": "34",
                             "timestamp_position": "instant",
                             "unit": "meter",
                             "aggregation": "instant",
