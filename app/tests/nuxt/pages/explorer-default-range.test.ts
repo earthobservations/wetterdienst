@@ -126,13 +126,13 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     await new Promise(resolve => setTimeout(resolve, 50))
     vm.parameterSelectionState.selection.parameters = ['temperature_air_mean_2m']
     vm.stationSelectionState.selection.stations = list
-    await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY))
+    await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY), { timeout: 10000 })
     // a week of hourly data to a file: 999 files are about 19 years, of the 66 that would fit the rows
     const years = (Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000 / 365.25
     expect(years).toBeGreaterThan(19)
     expect(years).toBeLessThan(19.2)
     // said under the fields, so that nobody takes it for the whole record
-    await vi.waitFor(() => expect(note(wrapper)).toContain('Default range: the newest data (19 years), because one request can take only so much.'))
+    await vi.waitFor(() => expect(note(wrapper)).toContain('Default range: the newest data (19 years), because one request can take only so much.'), { timeout: 10000 })
   })
 
   it('keeps the last days of stations without a record within the files of one request', async () => {

@@ -51,12 +51,15 @@ A request whose estimate is over a limit is a 400 `limit-exceeded`, before anyth
 
 Some providers serve their data in many files: `fmi` a week of hourly data each, `lhmt` a day. `files` refuses a
 request for more of them than the limit before the first is asked for, for `values` in every format, `statistics`,
-`interpolate` and `summarize`. Such a refusal has `fits_days` as well, the days of the longest window that would fit
-(about 19 years of hourly `fmi` data for one station).
+`interpolate` and `summarize`. Where a shorter window helps, such a refusal has `fits_days` as well, the days of the
+longest window that would fit (about 19 years of hourly `fmi` data for one station).
 
 Counted are `aemet`, `chmi`, `dmi`, `eccc`, `fmi`, `geosphere`, `knmi`, `lhmt`, `metoffice`, `nrcs/snotel` and `rmi`,
 over all stations, datasets and parameters of the request; for `interpolate` and `summarize` the nearest stations they
-need at least. A file is what is asked for one period: `aemet` takes two requests for each, counted as one, and `metoffice` a second one for a station's year that has no quality-controlled file.
+need at least. Where a file holds a station's whole record, no shorter window helps: the `chmi` dataset `daily/data` is
+11 files per station, so 91 or more stations of the whole dataset are refused. A file is what is asked for one period:
+`aemet` takes two requests for each, counted as one, and `metoffice` a second one for a station's year that has no
+quality-controlled file.
 The other providers are not counted: what they ask for is only known from a listing of their files.
 
 An answer over `rows` that fits `stream_rows` is told to use `format=ndjson` or `format=csv`; one with a `first` is

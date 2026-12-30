@@ -22,4 +22,19 @@ describe('limitNotice for a refusal of files', () => {
     expect(notice.text()).toContain(advice)
     expect(notice.text().includes('parameter')).toBe(more.filesByParameter)
   })
+
+  // a file of `chmi`'s daily values holds a station's whole record: 100 stations are too many for any dates
+  it.each([
+    ['each parameter has files of its own', { filesByParameter: true }, 'choose fewer parameters or fewer stations. You have selected 100 stations and 11 parameters.'],
+    ['a file holds every parameter', { filesByParameter: false }, 'Remove stations from the selection'],
+    ['a point, each parameter has files of its own', { filesByParameter: true, point: true }, 'To see it here, choose fewer parameters.'],
+  ])('advises no shorter date range where none fits and %s', async (_, more, advice) => {
+    const refusal = { limit: 'files' as const, maximum: 1000, requested: 1100 }
+    const notice = await mountSuspended(LimitNotice, {
+      props: { ...props, refusal, stationCount: 100, parameterCount: 11, ...more },
+    })
+    expect(notice.text()).toContain('Too many files for one request')
+    expect(notice.text()).toContain(advice)
+    expect(notice.text()).not.toMatch(/date range|period/i)
+  })
 })

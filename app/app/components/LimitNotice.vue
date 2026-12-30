@@ -60,9 +60,21 @@ const body = computed(() => {
 
 // what can be done, with the counts of the selection where the page has them
 const narrow = computed(() => {
-  // most providers hold all parameters in one file: fewer of them would be refused the same (GH-5316)
-  if (isFiles.value && !props.filesByParameter)
-    return props.point ? t('dataViewer.limitNarrowFilesPoint') : t('dataViewer.limitNarrowFiles', { stations: stationsText.value })
+  if (isFiles.value) {
+    // no `fits_days`: the files hold the whole record, and no shorter date range would help (GH-5316)
+    const anyWindow = !!props.refusal.fitsDays
+    // most providers hold all parameters in one file: fewer of them would be refused the same
+    if (!props.filesByParameter) {
+      if (props.point)
+        return anyWindow ? t('dataViewer.limitNarrowFilesPoint') : ''
+      return t(anyWindow ? 'dataViewer.limitNarrowFiles' : 'dataViewer.limitNarrowStations', { stations: stationsText.value })
+    }
+    if (!anyWindow) {
+      return props.point
+        ? t('dataViewer.limitNarrowPointNoWindow', { parameters: parametersText.value })
+        : t('dataViewer.limitNarrowNoWindow', { stations: stationsText.value, parameters: parametersText.value })
+    }
+  }
   if (isStations.value)
     return t('dataViewer.limitNarrowStations', { stations: stationsText.value })
   if (props.point)
@@ -105,7 +117,7 @@ const headingId = useId()
       <p class="text-sm text-gray-700 dark:text-gray-300">
         {{ body }}
       </p>
-      <p class="text-sm text-gray-700 dark:text-gray-300">
+      <p v-if="narrow" class="text-sm text-gray-700 dark:text-gray-300">
         {{ narrow }}
       </p>
       <p v-if="showNoReadings" class="text-sm text-gray-700 dark:text-gray-300" data-testid="limit-no-readings">
