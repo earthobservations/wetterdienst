@@ -103,7 +103,8 @@ const said = computed(() => (result.value?.body.metadata as { warnings?: Respons
 // words (the server's text about a network without a key is about the settings of the host)
 const SAID_BY_THE_PAGE = new Set(['no-alerts-for-place', 'incomplete-groups', 'no-values-in-groups', 'network-not-configured'])
 const warnings = computed(() => said.value.filter(warning => !SAID_BY_THE_PAGE.has(warning.code)))
-const unsearched = computed(() => said.value.some(warning => warning.code === 'network-not-configured'))
+/** The notes the page words itself: what was left unsearched, and the years that are not listed at all */
+const notes = computed(() => [['network-not-configured', 'api.examples.unsearched'], ['no-values-in-groups', 'api.examples.unlisted']].flatMap(([code, key]) => said.value.some(warning => warning.code === code) ? [key!] : []))
 
 const copied = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -218,8 +219,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         <UAlert v-if="failed" role="alert" color="error" variant="subtle" icon="i-ph-warning-circle" :title="t('api.examples.failed')" :description="failed" data-testid="api-example-failed" />
 
         <div v-if="answer && result" data-testid="api-example-answer" class="space-y-3">
-          <p v-if="unsearched" class="text-sm text-muted">
-            {{ t('api.examples.unsearched') }}
+          <p v-for="note in notes" :key="note" class="text-sm text-muted">
+            {{ t(note) }}
           </p>
           <ResponseWarnings v-if="warnings.length" page="query" :warnings="warnings" :request="{ query: request.query, stations: [] }" />
           <UTabs v-model="view" :items="[{ label: t('api.examples.answer'), value: 'answer', slot: 'answer' }, { label: t('api.examples.raw'), value: 'raw', slot: 'raw' }]" variant="link">

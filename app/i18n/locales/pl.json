@@ -708,7 +708,8 @@
         "empty": "Brak zapisanej historii."
       },
       "operator": "Operator",
-      "unsearched": "Niektóre sieci wymagają klucza, którego ten serwer nie ma, więc nie zostały przeszukane."
+      "unsearched": "Niektóre sieci wymagają klucza, którego ten serwer nie ma, więc nie zostały przeszukane.",
+      "unlisted": "Lata przed pierwszą i po ostatniej wartości stacji nie są wymienione."
     },
     "mcpTitle": "Punkt końcowy MCP",
     "mcpText": "Wetterdienst obsługuje także Model Context Protocol, dzięki czemu asystenci AI mogą pobierać dane pogodowe jako narzędzia: znaleźć stację, a potem odczytać jej pomiary. Udostępnione są te same punkty końcowe co powyżej, przez transport streamable HTTP.",

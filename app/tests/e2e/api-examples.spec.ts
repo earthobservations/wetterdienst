@@ -71,6 +71,14 @@ test.describe('the examples of the API page', () => {
     expect(asked[0]!.searchParams.get('language')).toBe('en')
   })
 
+  test('says that years without any value are not listed', async ({ page }) => {
+    await api(page, route => json(route, { ...FROST, metadata: { provider: PROVIDER, warnings: [{ code: 'no-values-in-groups', message: '6 groups are not listed.' }] } }))
+    await page.goto('/api')
+    await pick(page, 'How many frost days did each year have?')
+    await run(page).click()
+    await expect(page.getByTestId('api-example-answer').getByText('Years before the station\'s first value or after its last are not listed.')).toBeVisible()
+  })
+
   test('takes an endpoint button to the question, with the keyboard\'s focus', async ({ page }) => {
     await page.goto('/api')
     await page.getByRole('button', { name: 'kostra', exact: true }).click()

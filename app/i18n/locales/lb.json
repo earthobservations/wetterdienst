@@ -708,7 +708,8 @@
         "empty": "Keen Historique erfaasst."
       },
       "operator": "Bedreiwer",
-      "unsearched": "Verschidden Netzwierker brauchen e Schlëssel, deen dëse Server net huet; si goufen net duerchsicht."
+      "unsearched": "Verschidden Netzwierker brauchen e Schlëssel, deen dëse Server net huet; si goufen net duerchsicht.",
+      "unlisted": "Joren virum éischten oder nom leschte Wäert vun der Statioun sinn net opgezielt."
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst schwätzt och d'Model Context Protocol, sou datt KI-Assistente Wiederdaten als Tools ofruffe kënnen: eng Statioun fannen an duerno hir Miessunge liesen. Et ginn déi selwecht Endpunkte wéi hei uewen, iwwer de Streamable-HTTP-Transport.",
