@@ -208,8 +208,7 @@ until you delete the directory.
 
 Every answer says in its `processing_note` that the data was reshaped and its units converted (the
 [wording is on the licences page](licenses.md#what-wetterdienst-does-to-the-data)); what was done to a single value is in
-its `quality_flags`. A CSV or a spreadsheet written
-without `with_metadata=True` does not carry it.
+its `quality_flags`. A CSV or a spreadsheet written without `with_metadata=True` does not carry the note.
 
 <details>
 <summary>
