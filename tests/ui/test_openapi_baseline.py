@@ -10,13 +10,16 @@ addition passes.
 from __future__ import annotations
 
 import copy
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from tests.ui.openapi_baseline import RELEASE, project_version, read_baseline
 from tests.ui.openapi_diff import ACCEPTED_BREAKS, CLOSED_RESPONSE_ENUMS, breaking_changes, unaccepted
 from tests.ui.openapi_snapshot import build_document, installed_versions, locked_versions
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _BREAK = (
     "The served OpenAPI document no longer offers what the last release did (tests/ui/openapi.baseline.json). "
@@ -1311,7 +1314,8 @@ def test_a_default_beside_a_union_is_not_held_against_a_value() -> None:
     of_strings = {"type": "object", "additionalProperties": values}
 
     assert _map_change(of_strings, _with_member(of_strings, "a", {"default": 5})) == ([], [])
-    assert _map_change({"type": "object", "additionalProperties": {"default": "b"}}, of_strings)[1] == []
+    defaulted = {"type": "object", "additionalProperties": {**values, "default": "b"}}
+    assert _map_change(defaulted, of_strings)[1] == []
 
 
 @pytest.mark.parametrize(
@@ -1374,7 +1378,13 @@ _OPEN_FLAGGED = {**_OPEN, "patternProperties": {"_flags$": {"type": "string"}}}
             id="changed",
         ),
         pytest.param(_OPEN_FLAGGED, _OPEN, ["{_flags$}: is no longer typed"], [], id="dropped-for-nothing"),
-        pytest.param(_OPEN, _OPEN_FLAGGED, [], [" keys: now has the pattern _flags$"], id="added-over-nothing"),
+        pytest.param(
+            _OPEN,
+            _OPEN_FLAGGED,
+            [],
+            [" keys: now has the pattern _flags$", "{_flags$}: was untyped and takes only string now"],
+            id="added-over-nothing",
+        ),
         pytest.param(
             _OPEN,
             {**_OPEN, "patternProperties": {"_flags$": {"type": "string", "enum": ["a"]}}},
@@ -1457,10 +1467,16 @@ def _tuple_of(*types: str, **rest: Any) -> dict[str, Any]:  # noqa: ANN401
             id="shorter",
         ),
         pytest.param(
-            _tuple_of("number"), _tuple_of("number", "string"), [], [], id="longer-where-anything-could-follow"
+            _tuple_of("number"),
+            _tuple_of("number", "string"),
+            [],
+            ["[1]: was untyped and takes only string now"],
+            id="longer-where-anything-could-follow",
         ),
         pytest.param(_tuple_of("string"), {"type": "array"}, ["[0]: is no longer typed"], [], id="untyped"),
-        pytest.param({"type": "array"}, _tuple_of("string"), [], [], id="typed"),
+        pytest.param(
+            {"type": "array"}, _tuple_of("string"), [], ["[0]: was untyped and takes only string now"], id="typed"
+        ),
         pytest.param(
             _tuple_of("string", "string"),
             {"type": "array", "items": {"type": "string"}},
@@ -1504,8 +1520,10 @@ def test_an_untyped_place_that_gains_a_schema_that_holds_itself_ends(
     before["components"]["schemas"]["Filter"]["properties"]["tree"] = untyped
     after["components"]["schemas"]["Filter"]["properties"]["tree"] = {"$ref": _TREE}
 
-    # the comparison ends; a map of the pattern takes fewer keys than the object did, which is all there is to say
-    assert all("keys: now has the pattern ^x" in finding for finding in breaking_changes(before, after))
+    # the comparison ends; a map of the pattern takes fewer keys than the object did, and a place that is typed
+    # now takes less than anything
+    told = ("keys: now has the pattern ^x", "was untyped and takes only")
+    assert all(any(part in finding for part in told) for finding in breaking_changes(before, after))
 
 
 @pytest.mark.parametrize(
@@ -1581,7 +1599,7 @@ def _of_pattern(pattern: str, type_: str = "number") -> dict[str, Any]:
             {"type": "object", "additionalProperties": True},
             _of_pattern("^a"),
             [],
-            [" keys: now has the pattern ^a"],
+            [" keys: now has the pattern ^a", "{^a}: was untyped and takes only number now"],
             id="any-value-held-to-a-pattern",
         ),
         pytest.param(
@@ -1613,3 +1631,119 @@ def test_a_change_of_the_pattern_or_type_of_keys(
 ) -> None:
     """A map of constrained keys takes no other key, and integer keys are not compared as strings."""
     assert _both(before, after) == (answers, asked)
+
+
+_NOW_STRING = ["{}: was untyped and takes only string now"]
+
+
+@pytest.mark.parametrize(
+    "anything", [{}, {"description": "Any value"}, {"x-unit": "C"}], ids=["empty", "described", "x"]
+)
+@pytest.mark.parametrize(
+    ("place", "asked"),
+    [
+        pytest.param(lambda s: s, [": was untyped and takes only string now"], id="itself"),
+        pytest.param(
+            lambda s: {"type": "object", "properties": {"v": s}},
+            [".v: was untyped and takes only string now"],
+            id="member",
+        ),
+        pytest.param(
+            lambda s: {"type": "array", "items": s}, ["[]: was untyped and takes only string now"], id="items"
+        ),
+        pytest.param(lambda s: {"type": "object", "additionalProperties": s}, _NOW_STRING, id="values-of-a-map"),
+    ],
+)
+def test_an_untyped_request_value_that_gains_a_type_is_a_finding(
+    anything: dict[str, Any],
+    place: Callable[[dict[str, Any]], dict[str, Any]],
+    asked: list[str],
+) -> None:
+    """A caller that sent a number is refused now; an answer that is typed now gives no more than it did."""
+    assert _both(place(anything), place({"type": "string"})) == ([], asked)
+
+
+def test_a_map_of_true_that_is_typed_now_is_a_finding_of_a_request() -> None:
+    """`additionalProperties: true` takes any value, as `{}` does."""
+    any_value = {"type": "object", "additionalProperties": True}
+    assert _both(any_value, {"type": "object", "additionalProperties": {"type": "string"}}) == ([], _NOW_STRING)
+
+
+def test_an_untyped_parameter_that_gains_a_type_is_a_finding() -> None:
+    """A parameter is compared as a member of a request body is."""
+    before, after = _document(), _document()
+    for document, schema in ((before, {}), (after, {"type": "integer"})):
+        _parameter(document, "kind").clear()
+        _parameter(document, "kind").update(schema)
+
+    assert breaking_changes(before, after) == [
+        "GET /api/v1/things: parameter kind (query): was untyped and takes only integer now"
+    ]
+
+
+def test_an_untyped_request_value_that_is_one_of_several_types_now_is_a_finding() -> None:
+    """A union holds a value to something where each of its alternatives does."""
+    union = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+    assert _both({}, union) == ([], [": was untyped and takes only null or string now"])
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        pytest.param({"description": "Any value"}, id="described"),
+        pytest.param({"anyOf": [{"type": "string"}, {}]}, id="beside-an-alternative-that-takes-anything"),
+    ],
+)
+def test_an_untyped_request_value_that_still_takes_anything_passes(after: dict[str, Any]) -> None:
+    """Nothing is refused that was taken."""
+    assert _both({}, after) == ([], [])
+
+
+def _object_of(name: str, type_: str, **more: Any) -> dict[str, Any]:  # noqa: ANN401
+    return {"title": name, "type": "object", "properties": {"v": {"type": type_}}, **more}
+
+
+_A, _B = _object_of("A", "number"), _object_of("B", "string")
+
+
+@pytest.mark.parametrize("before", [[_A, _B], [_B, _A]], ids=["last", "first"])
+def test_a_dropped_alternative_is_not_told_as_the_change_of_another(before: list[dict[str, Any]]) -> None:
+    """`A` is still there, paired by its name: only `B` was dropped, which a request misses and an answer does not."""
+    assert _both({"anyOf": before}, {"anyOf": [_A]}) == ([], [": object is no longer one of the alternatives"])
+
+
+def test_a_dropped_alternative_is_named_by_its_component() -> None:
+    """The same where the alternatives refer to components."""
+    documents = []
+    for names in (("A", "B"), ("A",)):
+        document = _document()
+        document["components"]["schemas"].update(A=_A, B=_B)
+        union = {"anyOf": [{"$ref": f"#/components/schemas/{name}"} for name in names]}
+        document["components"]["schemas"]["Filter"]["properties"]["either"] = union
+        documents.append(document)
+
+    assert [f.rpartition(".either")[2] for f in breaking_changes(*documents)] == [
+        ": B is no longer one of the alternatives"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("after", "expected"),
+    [
+        pytest.param(
+            [_object_of("A", "string"), _B],
+            ["<A>.v: type changed from number to string"],
+            id="the-namesake-changed",
+        ),
+        pytest.param(
+            [_A, _object_of("C", "number")],
+            [".v: type changed from string to number"],
+            id="renamed-and-changed",
+        ),
+    ],
+)
+def test_a_changed_alternative_beside_one_paired_by_name_is_still_told(
+    after: list[dict[str, Any]], expected: list[str]
+) -> None:
+    """Only an alternative that has no name of its own left to be paired with counts as dropped."""
+    assert _both({"anyOf": [_A, _B]}, {"anyOf": after}) == (expected, expected)

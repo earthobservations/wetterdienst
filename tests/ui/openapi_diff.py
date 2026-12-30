@@ -22,6 +22,7 @@ does, and when a parameter or a member of a request body takes **less** than it 
 
 - a changed `default`, as what an omitted parameter means is part of the contract (a missing default and a null one
   are the same);
+- a type where there was none: a value that took anything (`{}`, a schema of annotations alone, a map's `true`);
 - a tighter bound: a larger `minimum`, `exclusiveMinimum`, `minLength` or `minItems`, a smaller `maximum`,
   `exclusiveMaximum`, `maxLength` or `maxItems`, or a bound where there was none;
 - a `pattern` that was added or changed (which of two patterns is the tighter cannot be told);
@@ -283,6 +284,9 @@ def _schema(
     new_alternatives = new_node.get("anyOf") or new_node.get("oneOf")
     found = _default(where, old_node, new_node) if asked else []
     if old_alternatives or new_alternatives:
+        # (a value that took anything is told that it has a type now, not that a union lacks "anything")
+        if asked and (typed := _typed_now(old, new, where, old_node, new_node)):
+            return found + typed
         return found + _union(
             old, new, where, old_alternatives or [raw_old], new_alternatives or [raw_new], asked=asked, seen=seen
         )
@@ -296,12 +300,12 @@ def _schema(
     )
     if old_type is not None and new_type is not None and _as_set(old_type) != _as_set(new_type) and not narrowed:
         return [*found, f"{where}: type changed from {old_type} to {new_type}"]
-    found += _members(where, old_node, new_node, asked=asked)
-    found += _object(old, new, where, old_node, new_node, asked=asked, seen=seen)
+    told = _members(where, old_node, new_node, asked=asked)
+    told += _object(old, new, where, old_node, new_node, asked=asked, seen=seen)
     if isinstance(old_node.get("items"), dict) and isinstance(new_node.get("items"), dict):
-        found += _schema(old, new, f"{where}[]", old_node["items"], new_node["items"], asked=asked, seen=seen)
-    found += _tuple(old, new, where, old_node, new_node, asked=asked, seen=seen)
-    return found
+        told += _schema(old, new, f"{where}[]", old_node["items"], new_node["items"], asked=asked, seen=seen)
+    told += _tuple(old, new, where, old_node, new_node, asked=asked, seen=seen)
+    return found + (told or (_typed_now(old, new, where, old_node, new_node) if asked else []))
 
 
 def _union(
@@ -331,6 +335,9 @@ def _union(
         if _is_container(old.resolve(old_alternatives[position]))
     }
     containers = sum(_is_container(old.resolve(a)) for a in old_alternatives)
+    # one that is paired by name is the counterpart of its namesake, and of no alternative that was dropped
+    unpaired_old = [a for position, a in enumerate(old_alternatives) if position not in namesakes]
+    unpaired_new = [a for index, a in enumerate(new_alternatives) if index not in namesakes.values()]
     for position, alternative in enumerate(old_alternatives):
         if position in namesakes:
             index = namesakes[position]
@@ -353,9 +360,9 @@ def _union(
         same_type = [
             (index, result)
             for index, (candidate, result) in enumerate(zip(new_alternatives, results, strict=True))
-            if old_type == _as_set(_type_of(new.resolve(candidate)) or "")
+            if index not in namesakes.values() and old_type == _as_set(_type_of(new.resolve(candidate)) or "")
         ]
-        if not asked and _alternative_is_gone(old, new, alternative, old_alternatives, new_alternatives, seen):
+        if not asked and _alternative_is_gone(old, new, alternative, unpaired_old, unpaired_new, seen):
             continue
         if len(same_type) == 1:
             told.add(same_type[0][0])
@@ -455,6 +462,29 @@ def _json_type(value: Any) -> str:  # noqa: ANN401
     if isinstance(value, int):
         return "integer"
     return {float: "number", str: "string", list: "array", dict: "object"}[type(value)]
+
+
+def _typed_now(
+    old: _Document, new: _Document, where: str, old_node: dict[str, Any], new_node: dict[str, Any]
+) -> list[str]:
+    """Find a request value that took anything and has a type now, where nothing else has said what it takes."""
+    if _says_something(old, old_node) or not (types := _types_of(new, new_node)):
+        return []
+    return [f"{where}: was untyped and takes only {' or '.join(sorted(types))} now"]
+
+
+def _types_of(document: _Document, node: dict[str, Any], seen: frozenset[str] = frozenset()) -> frozenset[str]:
+    """Give the types a value of a schema may have, of a union those of its alternatives, or none where any passes."""
+    if "$ref" in node:
+        if node["$ref"] in seen:
+            return frozenset()
+        seen |= {node["$ref"]}
+    node = document.resolve(node)
+    if alternatives := node.get("anyOf") or node.get("oneOf"):
+        types = [_types_of(document, alternative, seen) for alternative in alternatives]
+        return frozenset().union(*types) if all(types) else frozenset()
+    type_ = _type_of(node)
+    return _as_set(type_) if type_ else frozenset()
 
 
 def _members(where: str, old_node: dict[str, Any], new_node: dict[str, Any], *, asked: bool) -> list[str]:
@@ -605,7 +635,10 @@ def _pattern_keys(
     """Compare what stands under the keys that match a pattern of `patternProperties`, before and after (GH-5273)."""
     before, after = old_node.get("patternProperties", {}), new_node.get("patternProperties", {})
     # what stands for a pattern that a side does not have: an object closed to its members takes no key of one
-    old_other = old_node.get("additionalProperties", False if _is_closed(old_node) else None)
+    # a map of constrained keys took no other key either, so none that is typed now took anything before
+    old_other = old_node.get(
+        "additionalProperties", False if _is_closed(old_node) or _is_of_patterns(old_node) else None
+    )
     new_other = new_node.get("additionalProperties", False if _is_closed(new_node) else None)
     new_type = _type_of(new_node)
     if new_type is not None and "object" not in _as_set(new_type):
