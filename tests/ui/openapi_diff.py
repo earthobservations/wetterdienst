@@ -270,8 +270,13 @@ def _schema(
     *,
     asked: bool,
     seen: frozenset[tuple[str, str]] = frozenset(),
+    bare: bool = True,
 ) -> list[str]:
-    """Compare two schemas; `asked` says the schema is a request's, whose new requirements break, not a response's."""
+    """Compare two schemas; `asked` says the schema is a request's, whose new requirements break, not a response's.
+
+    `bare` says the two stand for a whole value, so that a type the value gained is told. An alternative of a union
+    is only a part of one, which the union has been asked about, and so is a key that a map of patterns refused.
+    """
     if "$ref" in old_node and "$ref" in new_node:
         pair = (old_node["$ref"], new_node["$ref"])
         if pair in seen:
@@ -285,7 +290,7 @@ def _schema(
     found = _default(where, old_node, new_node) if asked else []
     if old_alternatives or new_alternatives:
         # (a value that took anything is told that it has a type now, not that a union lacks "anything")
-        if asked and (typed := _typed_now(old, new, where, old_node, new_node)):
+        if asked and bare and (typed := _typed_now(old, new, where, old_node, new_node)):
             return found + typed
         return found + _union(
             old, new, where, old_alternatives or [raw_old], new_alternatives or [raw_new], asked=asked, seen=seen
@@ -309,7 +314,7 @@ def _schema(
     if isinstance(old_items, dict) and isinstance(new_node.get("items"), dict):
         told += _schema(old, new, f"{where}[]", old_items, new_node["items"], asked=asked, seen=seen)
     told += _tuple(old, new, where, old_node, new_node, asked=asked, seen=seen)
-    return found + (told or (_typed_now(old, new, where, old_node, new_node) if asked else []))
+    return found + (told or (_typed_now(old, new, where, old_node, new_node) if asked and bare else []))
 
 
 def _union(
@@ -346,17 +351,19 @@ def _union(
         if position in namesakes:
             index = namesakes[position]
             place = f"{where}<{_name(alternative)}>" if containers > 1 else where
-            result = _schema(old, new, place, alternative, new_alternatives[index], asked=asked, seen=seen)
+            result = _schema(old, new, place, alternative, new_alternatives[index], asked=asked, seen=seen, bare=False)
             # a component that was renamed and whose old name another took is still offered under its new one
             if result and not any(
-                not _schema(old, new, where, alternative, candidate, asked=asked, seen=seen)
+                not _schema(old, new, where, alternative, candidate, asked=asked, seen=seen, bare=False)
                 for other, candidate in enumerate(new_alternatives)
                 if other not in namesakes.values()
             ):
                 told.add(index)
                 found += result
             continue
-        results = [_schema(old, new, where, alternative, c, asked=asked, seen=seen) for c in new_alternatives]
+        results = [
+            _schema(old, new, where, alternative, c, asked=asked, seen=seen, bare=False) for c in new_alternatives
+        ]
         if not all(results):
             continue
         # an alternative that has a single counterpart of its type says what changed of it
@@ -387,7 +394,7 @@ def _union(
                     and all(_says_something(old, a) for a in old_alternatives)
                 )
                 or all(
-                    _schema(old, new, where, alternative, candidate, asked=False, seen=seen)
+                    _schema(old, new, where, alternative, candidate, asked=False, seen=seen, bare=False)
                     for alternative in old_alternatives
                 )
             )
@@ -503,7 +510,8 @@ def _types_of(document: _Document, node: dict[str, Any], seen: frozenset[str] = 
     node = document.resolve(node)
     if "type" not in node and (alternatives := node.get("anyOf") or node.get("oneOf")):
         types = [_types_of(document, alternative, seen) for alternative in alternatives]
-        return frozenset().union(*types) if all(types) else frozenset()
+        if all(types):
+            return frozenset().union(*types)
     if type_ := _type_of(node):
         return _as_set(type_)
     return next((types for part in node.get("allOf", []) if (types := _types_of(document, part, seen))), frozenset())
@@ -657,10 +665,9 @@ def _pattern_keys(
     """Compare what stands under the keys that match a pattern of `patternProperties`, before and after (GH-5273)."""
     before, after = old_node.get("patternProperties", {}), new_node.get("patternProperties", {})
     # what stands for a pattern that a side does not have: an object closed to its members takes no key of one
-    # a map of constrained keys took no other key either. That holds where the patterns alone name its keys, before and
-    # after: a `propertyNames` may let other keys in, and a new side that takes any key may hold one of them to less
-    by_patterns = _is_of_patterns(old_node) and _is_of_patterns(new_node) and "propertyNames" not in old_node
-    old_other = old_node.get("additionalProperties", False if _is_closed(old_node) or by_patterns else None)
+    old_other = old_node.get("additionalProperties", False if _is_closed(old_node) else None)
+    # a map of constrained keys took no other key either, so a type under a new pattern of it takes nothing away
+    constrained = _is_of_patterns(old_node) and "propertyNames" not in old_node
     new_other = new_node.get("additionalProperties", False if _is_closed(new_node) else None)
     new_type = _type_of(new_node)
     if new_type is not None and "object" not in _as_set(new_type):
@@ -675,6 +682,7 @@ def _pattern_keys(
             after.get(pattern, new_other),
             asked=asked,
             seen=seen,
+            bare=pattern in before or not constrained,
         )
     return found
 
@@ -718,6 +726,7 @@ def _stands_for(
     *,
     asked: bool,
     seen: frozenset[tuple[str, str]],
+    bare: bool = True,
 ) -> list[str]:
     """Compare the schemas of one place: of a key or a position, its own or the one for all the others.
 
@@ -740,7 +749,7 @@ def _stands_for(
         if step in seen:
             return []
         seen = seen | {step}
-    return _values(old, new, where, value, new_value, asked=asked, seen=seen)
+    return _values(old, new, where, value, new_value, asked=asked, seen=seen, bare=bare)
 
 
 def _key_names(
@@ -774,8 +783,8 @@ def _key_names(
     # a side that names none takes any key, of the type the other side gives them: `dict[int, V]` has no
     # `propertyNames` where `dict[IntEnum, V]` has one of integers
     named = [(new, after), (old, before)]
-    types = [document.resolve(names).get("type") for document, names in named if isinstance(names, dict)]
-    any_key = {"type": next((type_ for type_ in types if type_), "string")}
+    types = [_types_of(document, names) for document, names in named if isinstance(names, dict)]
+    any_key = {"type": next((min(found) for found in types if found), "string")}
 
     def held(document: _Document, names: Any) -> dict[str, Any]:  # noqa: ANN401
         """Give what a key is held to with its type: a key has one, whether or not the schema of the keys says it."""
@@ -813,6 +822,7 @@ def _values(
     *,
     asked: bool,
     seen: frozenset[tuple[str, str]],
+    bare: bool = True,
 ) -> list[str]:
     """Compare what stands under a key of a map, before and after, their defaults aside.
 
@@ -820,7 +830,7 @@ def _values(
     `_schema`, whose guard ends the comparison of a recursive schema.
     """
     old_node, new_node = ({k: v for k, v in node.items() if k != "default"} for node in (old_node, new_node))
-    return _schema(old, new, where, old_node, new_node, asked=asked, seen=seen)
+    return _schema(old, new, where, old_node, new_node, asked=asked, seen=seen, bare=bare)
 
 
 # the keywords of a schema that hold a value to nothing, beside those of an `x-` name

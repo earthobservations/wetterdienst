@@ -1825,3 +1825,55 @@ def test_an_answer_alternative_that_takes_anything_is_new_beside_a_scalar(anythi
     after = {"anyOf": [_A, anything, {"type": "string"}]}
     assert any("was added to the alternatives" in finding for finding in _both(before, after)[0])
     assert _both(after, after) == ([], [])
+
+
+_EITHER_REQUIRED = [{"required": ["a"]}, {"required": ["b"]}]
+_ANY_TYPE = [{"type": type_} for type_ in ("string", "number", "boolean", "null", "array", "object")]
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param({}, {"anyOf": _ANY_TYPE}, id="a-union-of-all-types"),
+        pytest.param(
+            {"type": "object", "additionalProperties": True},
+            {"type": "object", "additionalProperties": {"anyOf": _ANY_TYPE}},
+            id="values-of-all-types",
+        ),
+        pytest.param({"type": "object", "anyOf": _EITHER_REQUIRED}, {"type": "object"}, id="a-type-beside-a-union"),
+        pytest.param(
+            {"anyOf": [{"type": "object", "anyOf": _EITHER_REQUIRED}, {"type": "null"}]},
+            {"anyOf": [{"type": "object"}, {"type": "null"}]},
+            id="the-same-nullable",
+        ),
+        pytest.param(
+            {"allOf": [{"type": "object"}], "anyOf": _EITHER_REQUIRED},
+            {"type": "object", "anyOf": _EITHER_REQUIRED},
+            id="an-all-of-beside-a-union",
+        ),
+        pytest.param(
+            _of_pattern("^x"),
+            {
+                **_of_pattern("^x"),
+                "patternProperties": {"^x": {"type": "number"}, "^y": {"type": "string"}},
+                "additionalProperties": True,
+            },
+            id="a-pattern-map-that-is-opened",
+        ),
+    ],
+)
+def test_a_request_that_takes_no_less_is_no_finding(before: dict[str, Any], after: dict[str, Any]) -> None:
+    """A part of a value without a type of its own is not a value that took anything."""
+    assert _both(before, after)[1] == []
+
+
+def test_a_pattern_that_is_split_is_compared() -> None:
+    """A key of the old pattern that a new one holds to more is found, though the keys are the same."""
+    before = _of_pattern("a|b", "string")
+    after = {"type": "object", "patternProperties": {"a": {"type": "string"}, "b": {"type": "string", "enum": ["x"]}}}
+    assert _both(before, after)[1] == ['{b}: now takes only the enum members "x"']
+
+
+def test_integer_keys_told_by_their_enum_alone_are_no_change_of_type() -> None:
+    """The side that names no type has the one the other side gives its keys."""
+    assert _both({**_NUMBERS, "propertyNames": {}}, {**_NUMBERS, "propertyNames": {"enum": [1, 2]}})[0] == []
