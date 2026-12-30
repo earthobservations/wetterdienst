@@ -439,7 +439,7 @@ def test_cli_values_geojson_no_metadata() -> None:
 
 
 @pytest.mark.remote
-@mock.patch("json.dumps", create=True)
+@mock.patch("json.dumps", create=True, wraps=json.dumps)
 def test_cli_values_geojson_pretty_false(json_dumps_mock: MagicMock) -> None:
     """Test pretty print."""
     invoke_wetterdienst_values_static(
@@ -459,7 +459,7 @@ def test_cli_values_geojson_pretty_false(json_dumps_mock: MagicMock) -> None:
 
 
 @pytest.mark.remote
-@mock.patch("json.dumps", create=True)
+@mock.patch("json.dumps", create=True, wraps=json.dumps)
 def test_cli_values_geojson_pretty_true(json_dumps_mock: MagicMock) -> None:
     """Test pretty print."""
     invoke_wetterdienst_values_static(
