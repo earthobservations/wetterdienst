@@ -2,19 +2,21 @@
 export const LIMIT_EXCEEDED_TYPE = 'urn:wetterdienst:problem:limit-exceeded'
 
 /**
- * What a request was refused for: `rows` (an answer of more rows than the server sends as one body)
- * or `stations` (a request that reads more stations than one may). `stream_rows`, the limit of a
+ * What a request was refused for: `rows` (an answer of more rows than the server sends as one body),
+ * `files` (more files asked of the data provider than the server asks for in one request) or `stations` (a request that reads more stations than one may). `stream_rows`, the limit of a
  * streamed answer, is read as well, but it has no state of its own: a stream the app asked for is asked again as JSON.
  */
 export interface LimitRefusal {
-  limit: 'rows' | 'stations' | 'stream_rows'
+  limit: 'rows' | 'stations' | 'stream_rows' | 'files'
   /** what the server allows */
   maximum: number
   /** what the request comes to, by the server's count */
   requested: number
+  /** the days of the longest window that would fit, of a refusal of `files` that names one */
+  fitsDays?: number
 }
 
-const LIMITS: readonly string[] = ['rows', 'stations', 'stream_rows']
+const LIMITS: readonly string[] = ['rows', 'stations', 'stream_rows', 'files']
 
 /**
  * The refusal a failed request carries, or null for any other failure. The problem's fields are read
@@ -35,10 +37,10 @@ export function limitRefusal(error: unknown): LimitRefusal | null {
   const problem = body as Record<string, unknown> | null | undefined
   if (!problem || typeof problem !== 'object' || problem.type !== LIMIT_EXCEEDED_TYPE)
     return null
-  const { limit, maximum, requested } = problem
+  const { limit, maximum, requested, fits_days: fitsDays } = problem
   if (typeof limit !== 'string' || !LIMITS.includes(limit))
     return null
   if (typeof maximum !== 'number' || typeof requested !== 'number' || !Number.isFinite(maximum) || !Number.isFinite(requested))
     return null
-  return { limit: limit as LimitRefusal['limit'], maximum, requested }
+  return { limit: limit as LimitRefusal['limit'], maximum, requested, ...(typeof fitsDays === 'number' ? { fitsDays } : {}) }
 }

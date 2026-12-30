@@ -15,6 +15,7 @@ export function limitsOf(answer: unknown): RowLimits {
     max_rows: limit(reported?.max_rows, DEFAULT_ROW_LIMITS.max_rows),
     max_stations: limit(reported?.max_stations, DEFAULT_ROW_LIMITS.max_stations),
     max_stream_rows: limit(reported?.max_stream_rows, DEFAULT_ROW_LIMITS.max_stream_rows),
+    max_files: limit(reported?.max_files, DEFAULT_ROW_LIMITS.max_files),
   }
 }
 

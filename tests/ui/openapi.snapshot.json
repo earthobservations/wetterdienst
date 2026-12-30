@@ -8197,6 +8197,11 @@
             "title": "Max Stream Rows",
             "description": "The most rows (estimated) of an answer streamed as `ndjson` or `csv` by `stations` or `values`."
           },
+          "max_files": {
+            "type": "integer",
+            "title": "Max Files",
+            "description": "The most files one request may ask a data provider for, counted before the first is asked for, where the provider serves its data in many files (a week, a day or a year each); 0 for none."
+          },
           "max_groups": {
             "type": "integer",
             "title": "Max Groups",
@@ -8228,6 +8233,7 @@
           "max_stations",
           "max_rows",
           "max_stream_rows",
+          "max_files",
           "max_groups",
           "max_rows_in_flight",
           "timeout",
@@ -13521,7 +13527,7 @@
     },
     "responses": {
       "BadRequest": {
-        "description": "Bad Request. The body is a problem (`Problem`) of one of the kinds:\n\n- `request-refused`: The request is understood and cannot be served as phrased: a window that ends before it starts, a parameter the network does not have, a point out of range.\n- `limit-exceeded`: The request would return more than the server allows. `limit` names the limit (`stations`, `rows`, `stream_rows`, `groups`, `series` or `image_points`), `maximum` its value and `requested` what the request comes to; `detail` says how to narrow it.\n- `image-too-large`: A chart would be longer than 8192 px on a side.\n- `host-not-allowed`: The `Host` of the request is not one the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). Reach the server by a name it lists.\n- `origin-not-allowed`: The `Origin` of a request to the MCP endpoint is not a host the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). A page of another origin cannot use the endpoint.",
+        "description": "Bad Request. The body is a problem (`Problem`) of one of the kinds:\n\n- `request-refused`: The request is understood and cannot be served as phrased: a window that ends before it starts, a parameter the network does not have, a point out of range.\n- `limit-exceeded`: The request would return more than the server allows. `limit` names the limit (`stations`, `rows`, `stream_rows`, `files`, `groups`, `series` or `image_points`), `maximum` its value and `requested` what the request comes to; `detail` says how to narrow it. A refusal of `files` also has `fits_days`, the days of the longest window that would fit, where one does.\n- `image-too-large`: A chart would be longer than 8192 px on a side.\n- `host-not-allowed`: The `Host` of the request is not one the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). Reach the server by a name it lists.\n- `origin-not-allowed`: The `Origin` of a request to the MCP endpoint is not a host the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). A page of another origin cannot use the endpoint.",
         "content": {
           "application/problem+json": {
             "schema": {

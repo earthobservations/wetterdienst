@@ -21,8 +21,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/version"
   "mcp_path": "/mcp/v1",
   "mcp_alias_path": "/mcp",
   "plotting": false,
-  "limits": {"max_stations": 100, "max_rows": 500000, "max_stream_rows": 10000000, "max_groups": 50000,
-             "max_rows_in_flight": 500000, "timeout": 60.0, "stall_timeout": 600.0, "max_concurrent": 20}
+  "limits": {"max_stations": 100, "max_rows": 500000, "max_stream_rows": 10000000, "max_files": 1000,
+             "max_groups": 50000, "max_rows_in_flight": 500000, "timeout": 60.0, "stall_timeout": 600.0, "max_concurrent": 20}
 }
 ```
 
