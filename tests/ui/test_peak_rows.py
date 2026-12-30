@@ -115,7 +115,7 @@ def test_a_large_read_is_counted_by_its_measured_peak(
         (NoaaGhcnRequest, [("daily", "data", "temperature_air_max_2m")], 2005),
         (SmhiObservationRequest, [("daily", "data", "temperature_air_mean_2m")], 1900),
         # two rows a day, and no hourly series beside them
-        (SmhiObservationRequest, [("hourly", "data", "temperature_air_min_2m_last_12h")], 1965),
+        (SmhiObservationRequest, [("hourly", "temperature_extreme", "temperature_air_min_2m_last_12h")], 1965),
         (ChmiObservationRequest, [("daily", "data", "temperature_air_mean_2m")], 1925),
         (MeteoswissObservationRequest, [("hourly", "data", "temperature_air_mean_2m")], 1980),
         # the second read, which only some parameters need, is claimed as it happens

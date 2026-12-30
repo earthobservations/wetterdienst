@@ -186,21 +186,46 @@ _SmhiObservationMetadataSpec = {
                             "unit": "meter",
                             "aggregation": "instant",
                         },
-                        # "min, 2 gånger per dygn, kl 06 och 18", "Samplingstid = 12 timmar": read at 06 and 18 UTC,
-                        # over the 12 hours before
+                    ],
+                },
+                # the radiation stations ("... Sol"), most of which measure nothing else: a dataset of its own, so that
+                # they are no stations of `data`
+                {
+                    "name": "solar",
+                    "name_original": "solar",
+                    "grouped": False,
+                    "parameters": [
+                        # "summa 1 timme, 1 gång/tim". The stamp is the end of the hour, as that of the global
+                        # irradiance, which SMHI does not say: docs/data/time_reference/smhi.md
                         {
-                            "name": "temperature_air_min_2m_last_12h",
-                            "name_original": "26",
+                            "name": "sunshine_duration",
+                            "name_original": "10",
                             "timestamp_position": "end",
-                            "unit": "degree_celsius",
+                            "unit": "second",
                         },
-                        # "max, 2 gånger per dygn, kl 06 och 18"
+                        # "medelvärde 1 timma, varje timme"
                         {
-                            "name": "temperature_air_max_2m_last_12h",
-                            "name_original": "27",
+                            "name": "radiation_global_intensity_mean",
+                            "name_original": "11",
                             "timestamp_position": "end",
-                            "unit": "degree_celsius",
+                            "unit": "watt_per_square_meter",
                         },
+                        # "medelvärde 1 timma, varje timme"; "den från atmosfären nedåtriktade värmestrålningen"
+                        # as SMHI words it on smhi.se/kunskapsbanken/meteorologi/stralning/olika-sorters-stralning
+                        {
+                            "name": "radiation_sky_long_wave_intensity_mean",
+                            "name_original": "24",
+                            "unit": "watt_per_square_meter",
+                        },
+                    ],
+                },
+                # apart from `data`, as is `temperature_extreme`: a request for `data` asks for what it did
+                {
+                    "name": "cloudiness",
+                    "name_original": "cloudiness",
+                    "grouped": False,
+                    "timestamp_position": "instant",
+                    "parameters": [
                         {
                             "name": "cloud_cover_layer1",
                             "name_original": "29",
@@ -259,34 +284,26 @@ _SmhiObservationMetadataSpec = {
                         },
                     ],
                 },
-                # the radiation stations ("... Sol"), most of which measure nothing else: a dataset of its own, so that
-                # they are no stations of `data`
                 {
-                    "name": "solar",
-                    "name_original": "solar",
+                    "name": "temperature_extreme",
+                    "name_original": "temperature_extreme",
                     "grouped": False,
+                    "timestamp_position": "end",
                     "parameters": [
-                        # "summa 1 timme, 1 gång/tim". The stamp is the end of the hour, as that of the global
-                        # irradiance, which SMHI does not say: docs/data/time_reference/smhi.md
+                        # "min, 2 gånger per dygn, kl 06 och 18", "Samplingstid = 12 timmar": read at 06 and 18 UTC,
+                        # over the 12 hours before
                         {
-                            "name": "sunshine_duration",
-                            "name_original": "10",
+                            "name": "temperature_air_min_2m_last_12h",
+                            "name_original": "26",
                             "timestamp_position": "end",
-                            "unit": "second",
+                            "unit": "degree_celsius",
                         },
-                        # "medelvärde 1 timma, varje timme"
+                        # "max, 2 gånger per dygn, kl 06 och 18"
                         {
-                            "name": "radiation_global_intensity_mean",
-                            "name_original": "11",
+                            "name": "temperature_air_max_2m_last_12h",
+                            "name_original": "27",
                             "timestamp_position": "end",
-                            "unit": "watt_per_square_meter",
-                        },
-                        # "medelvärde 1 timma, varje timme"; "den från atmosfären nedåtriktade värmestrålningen"
-                        # as SMHI words it on smhi.se/kunskapsbanken/meteorologi/stralning/olika-sorters-stralning
-                        {
-                            "name": "radiation_sky_long_wave_intensity_mean",
-                            "name_original": "24",
-                            "unit": "watt_per_square_meter",
+                            "unit": "degree_celsius",
                         },
                     ],
                 },

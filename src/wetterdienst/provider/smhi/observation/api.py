@@ -200,6 +200,9 @@ class SmhiObservationValues(TimeseriesValues):
 
     def _collect_parameter(self, station_id: str, parameter: ParameterModel, settings: Settings) -> pl.DataFrame:
         resolution = parameter.dataset.resolution.value
+        request = cast("SmhiObservationRequest", self._sr.request)
+        if not request._lists(parameter.name_original, station_id):  # noqa: SLF001
+            return pl.DataFrame()
         df = self._read_series(station_id, parameter.name_original, resolution, settings)
         if df.is_empty():
             return pl.DataFrame()
@@ -210,7 +213,11 @@ class SmhiObservationValues(TimeseriesValues):
         if beside:
             (speed,) = beside
             # the speed of the same reading, which a station without it leaves null: a 0 beside it is no calm
-            speeds = self._read_series(station_id, speed, resolution, settings)
+            speeds = (
+                self._read_series(station_id, speed, resolution, settings)
+                if request._lists(speed, station_id)  # noqa: SLF001
+                else pl.DataFrame()
+            )
             # where the speed has no file its downloads gave back what the direction took to read, which is worked on
             # now (`util.row_claim`)
             start_reading()
@@ -236,12 +243,9 @@ class SmhiObservationValues(TimeseriesValues):
             join_quality_flags(pl.col("quality_flags"), raw=raw),
         )
 
-    def _read_series(
-        self, station_id: str, name_original: str, resolution: Resolution, settings: Settings
-    ) -> pl.DataFrame:
+    @staticmethod
+    def _read_series(station_id: str, name_original: str, resolution: Resolution, settings: Settings) -> pl.DataFrame:
         """Read the series of one parameter of a station, of every period, one row per timestamp as SMHI writes it."""
-        if not cast("SmhiObservationRequest", self._sr.request)._lists(name_original, station_id):  # noqa: SLF001
-            return pl.DataFrame()
         frames = []
         for period, url in _series_urls(station_id, name_original, resolution).items():
             payload = _fetch(url, settings, _series_ttl(period))

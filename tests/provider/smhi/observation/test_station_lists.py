@@ -11,6 +11,7 @@ import pytest
 from wetterdienst import Settings
 from wetterdienst.provider.smhi.observation import SmhiObservationRequest
 from wetterdienst.provider.smhi.observation import api as smhi_api
+from wetterdienst.provider.smhi.observation.metadata import SmhiObservationMetadata
 from wetterdienst.util.network import File
 
 # the stations of each parameter's list: 2 is a radiation station, 3 measures temperature as well as sunshine, and the
@@ -66,6 +67,12 @@ def test_a_radiation_station_is_no_station_of_the_data_dataset(requested: list) 
     solar = _request(("hourly", "solar")).all().df
     assert sorted(data["station_id"]) == ["1", "3"]
     assert sorted(solar["station_id"]) == ["2", "3"]
+
+
+def test_a_request_for_data_asks_for_what_it_did_before() -> None:
+    """The new hourly parameters are in datasets of their own (GH-4783)."""
+    data = SmhiObservationMetadata["hourly"]["data"]
+    assert [parameter.name_original for parameter in data] == ["1", "39", "4", "3", "21", "7", "6", "9", "16", "12"]
 
 
 def test_no_series_is_asked_for_that_the_station_list_does_not_have(requested: list) -> None:

@@ -2804,26 +2804,24 @@ def _smhi_hourly_more(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) 
         smhi_api,
         {f"parameter/{number}/station/188790/period": content for number, content in files.items()},
     )
-    request = SmhiObservationRequest(
-        parameters=[
-            ("hourly", "data", name)
-            for name in (
-                "temperature_air_min_2m_last_12h",
-                "temperature_air_max_2m_last_12h",
-                "cloud_cover_layer1",
-                "cloud_height_layer1",
-                "cloud_cover_layer2",
-                "cloud_height_layer2",
-            )
-        ],
-        start=_day(2019, 6, 4),
-        end=_day(2019, 6, 5),
-        settings=_settings(),
-        options=_options(drop_nulls),
-    )
-    data = stations_result(request, "hourly", "data", "188790").values().all().df
-    # a stub's station has one dataset, so `solar` has a request of its own
-    return pl.concat([data, _smhi_solar(monkeypatch, drop_nulls)])
+    frames = []
+    # a stub's station has one dataset, so each has a request of its own
+    for dataset, names in (
+        ("temperature_extreme", ("temperature_air_min_2m_last_12h", "temperature_air_max_2m_last_12h")),
+        (
+            "cloudiness",
+            ("cloud_cover_layer1", "cloud_height_layer1", "cloud_cover_layer2", "cloud_height_layer2"),
+        ),
+    ):
+        request = SmhiObservationRequest(
+            parameters=[("hourly", dataset, name) for name in names],
+            start=_day(2019, 6, 4),
+            end=_day(2019, 6, 5),
+            settings=_settings(),
+            options=_options(drop_nulls),
+        )
+        frames.append(stations_result(request, "hourly", dataset, "188790").values().all().df)
+    return pl.concat([*frames, _smhi_solar(monkeypatch, drop_nulls)])
 
 
 def _smhi_15_minutes(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
@@ -3753,7 +3751,7 @@ STUBS = [
         tokens=(("wind_direction_mean_last_10min", "0", None), ("cloud_cover_total", "113", None)),
     ),
     ValueStub(
-        "smhi/observation hourly/data and hourly/solar",
+        "smhi/observation hourly/cloudiness, temperature_extreme and solar",
         _smhi_hourly_more,
         reading=("temperature_air_min_2m_last_12h", 9.4),
         # the oktas are converted to percent on their way

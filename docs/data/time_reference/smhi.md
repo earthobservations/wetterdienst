@@ -18,9 +18,10 @@ SMHI timestamps in UTC. Which hours a daily value covers depends on the paramete
 | hourly: data (readings) | instant |
 | hourly: data (10-minute wind) | not stated by SMHI: a 10-minute mean, without its position |
 | hourly: data (wind\_gust\_max, precipitation\_amount) | not stated by SMHI; found by comparing the data: consistent with end |
-| hourly: data (12-hour extremes) | end of the twelve hours, at 06 and 18 UTC; found by comparing the data |
 | hourly: solar (sunshine and global radiation) | end of the hour; found by comparing the data |
 | hourly: solar (long-wave radiation) | not stated by SMHI: an hourly mean, without its position |
+| hourly: cloudiness (cloud layers) | instant |
+| hourly: temperature\_extreme (12-hour extremes) | end of the twelve hours, at 06 and 18 UTC; found by comparing the data |
 | daily (temperature\_air\_mean\_2m) | start of the UTC day, 00:00:01 to 24:00, labelled with it |
 | daily (precipitation\_amount) | start: 06 UTC of D to 06 UTC of D+1, labelled D |
 | daily (temperature\_air\_max\_2m, temperature\_air\_min\_2m) | end: 18 UTC of D-1 to 18 UTC of D, labelled D |
@@ -63,17 +64,15 @@ SMHI timestamps in UTC. Which hours a daily value covers depends on the paramete
 
   Source time zone: UTC. Verified: partly.
 
-  Source: Header 'Datum;Tid (UTC);Lufttemperatur;Kvalitet' with 'Lufttemperatur;momentanvärde, 1 gång/tim' (instantaneous, once per hour) and 'Nederbördsmängd;summa 1 timme, 1 gång/tim' (sum 1 hour) (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/1/station/98230/period/latest-months/data.csv, https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/7/station/98230/period/latest-months/data.csv). Wind: parameters 3 and 4 read 'Vindriktning' and 'Vindhastighet' with 'medelvärde 10 min, 1 gång/tim' (mean of 10 min, once per hour; https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/3.json and /4.json), which does not say which end of the 10 minutes the timestamp is, so it is not filed as an instant. Docs do not say whether a sum/mean is timestamped at its start or end; the JSON period of latest-day begins at xx:00:01 and its first value is timestamped one hour later (observed 2026-10-10), which fits end-stamping but is not a statement. 12 hour extremes ('min/max, 2 gånger per dygn, kl 06 och 18', 'Samplingstid = 12 timmar'; parameters 26 and 27): at 188790, 71420 and 180940 (`latest-months`, read 2026-12-30) no minimum lay above and no maximum below the hourly readings of the 12 hours before the stamp (0 of 251 to 260 each), against 101 to 118 for the 12 hours after it. The cloud layers are 'momentanvärde, 1 gång/tim' (parameters 28 to 35).
+  Source: Header 'Datum;Tid (UTC);Lufttemperatur;Kvalitet' with 'Lufttemperatur;momentanvärde, 1 gång/tim' (instantaneous, once per hour) and 'Nederbördsmängd;summa 1 timme, 1 gång/tim' (sum 1 hour) (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/1/station/98230/period/latest-months/data.csv, https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/7/station/98230/period/latest-months/data.csv). Wind: parameters 3 and 4 read 'Vindriktning' and 'Vindhastighet' with 'medelvärde 10 min, 1 gång/tim' (mean of 10 min, once per hour; https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/3.json and /4.json), which does not say which end of the 10 minutes the timestamp is, so it is not filed as an instant. Docs do not say whether a sum/mean is timestamped at its start or end; the JSON period of latest-day begins at xx:00:01 and its first value is timestamped one hour later (observed 2026-10-10), which fits end-stamping but is not a statement.
 
-  Rows: readings; 10-minute wind; wind\_gust\_max, precipitation\_amount; 12-hour extremes.
+  Rows: readings; 10-minute wind; wind\_gust\_max, precipitation\_amount.
 
-  Parameters, readings: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility, cloud\_cover\_layer1, cloud\_cover\_layer2, cloud\_cover\_layer3, cloud\_cover\_layer4, cloud\_height\_layer1, cloud\_height\_layer2, cloud\_height\_layer3, cloud\_height\_layer4.
+  Parameters, readings: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility.
 
   Parameters, 10-minute wind: wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min.
 
-  Parameters, 12-hour extremes: temperature\_air\_min\_2m\_last\_12h, temperature\_air\_max\_2m\_last\_12h.
-
-  In full: differs (end: temperature\_air\_min\_2m\_last\_12h and temperature\_air\_max\_2m\_last\_12h (found by comparing the data); instant: the cloud layers; instant: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility; wind (wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min): a 10-min mean, its position relative to the timestamp not stated; wind\_gust\_max (hourly gust max) and precipitation\_amount (hourly precipitation sum): timestamp position unstated (found by comparing the data: consistent with end)).
+  In full: differs (instant: temperature\_air\_2m, temperature\_dew\_point\_2m, humidity\_relative, pressure\_air\_sea\_level, cloud\_cover\_total, visibility; wind (wind\_speed\_mean\_last\_10min, wind\_direction\_mean\_last\_10min): a 10-min mean, its position relative to the timestamp not stated; wind\_gust\_max (hourly gust max) and precipitation\_amount (hourly precipitation sum): timestamp position unstated (found by comparing the data: consistent with end)).
 
 - **observation/hourly (solar)**: Library: as for the dataset `data`.
 
@@ -88,6 +87,30 @@ SMHI timestamps in UTC. Which hours a daily value covers depends on the paramete
   Parameters, long-wave radiation: radiation\_sky\_long\_wave\_intensity\_mean.
 
   In full: differs (end: sunshine\_duration, radiation\_global\_intensity\_mean (found by comparing the data); not stated: radiation\_sky\_long\_wave\_intensity\_mean).
+
+- **observation/hourly (cloudiness)**: Library: as for the dataset `data`.
+
+  Source time zone: UTC. Verified: yes.
+
+  Source: 'Molnbas;lägsta molnlager, momentanvärde, 1 gång/tim' and 'Molnmängd;lägsta molnlager, momentanvärde, 1 gång/tim' (momentary, once per hour), and so for the second to fourth layer (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/28/station/188790/period/latest-months/data.csv, https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/29/station/188790/period/latest-months/data.csv).
+
+  Rows: cloud layers.
+
+  Parameters, cloud layers: cloud\_cover\_layer1, cloud\_cover\_layer2, cloud\_cover\_layer3, cloud\_cover\_layer4, cloud\_height\_layer1, cloud\_height\_layer2, cloud\_height\_layer3, cloud\_height\_layer4.
+
+  In full: instant.
+
+- **observation/hourly (temperature\_extreme)**: Library: as for the dataset `data`.
+
+  Source time zone: UTC. Verified: partly.
+
+  Source: 'Lufttemperatur;min, 2 gånger per dygn, kl 06 och 18' and 'Samplingstid = 12 timmar' (https://opendata-download-metobs.smhi.se/api/version/1.0/parameter/26/station/188790/period/latest-months/data.csv), which does not say which 12 hours. 12 hour extremes ('min/max, 2 gånger per dygn, kl 06 och 18', 'Samplingstid = 12 timmar'; parameters 26 and 27): at 188790, 71420 and 180940 (`latest-months`, read 2026-12-30) no minimum lay above and no maximum below the hourly readings of the 12 hours before the stamp (0 of 251 to 260 each), against 101 to 118 for the 12 hours after it.
+
+  Rows: 12-hour extremes.
+
+  Parameters, 12-hour extremes: temperature\_air\_min\_2m\_last\_12h, temperature\_air\_max\_2m\_last\_12h.
+
+  In full: end (found by comparing the data).
 
 #### daily, temperature\_air\_mean\_2m
 

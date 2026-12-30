@@ -186,12 +186,12 @@ KEPT_HINT = [
     ("dwd", "observation", "daily/climate_summary/temperature_air_mean", "'temperature_air_mean_2m'"),
     ("rmi", "observation", "daily/data/temperature_air_max", "'daily/data/temperature_air_max_2m'"),
     # the `_min` of minutes (`10_min`) is no minimum: main's hint stays
-    ("smhi", "observation", "hourly/data/wind_speed_mean_last_10_min", "'hourly/data/wind_speed_mean_last_10min'"),
+    ("smhi", "observation", "hourly/data/wind_speed_mean_last_10_min", "'wind_speed_mean_last_10min'"),
     (
         "smhi",
         "observation",
         "hourly/data/wind_direction_mean_last_10_min",
-        "'hourly/data/wind_direction_mean_last_10min'",
+        "'wind_direction_mean_last_10min'",
     ),
     ("dwd", "observation", "10_minutes/precipitation/precipitation_duration_10_min", "'precipitation_duration'"),
     ("ipma", "observation", "hourly/data/wind_speed_10_min", "'hourly/data/wind_speed'"),
