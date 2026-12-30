@@ -1453,6 +1453,40 @@ describe('the command palette finding places by name', () => {
     expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz')
   })
 
+  it('keeps the mark on a seen row where a space is then typed at the end of the text (GH-5306)', async () => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    const before = wrapper.find('[role="option"][aria-selected="true"]').attributes('id')
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    await input.setValue('bad tölz ')
+    await new Promise(resolve => setTimeout(resolve, 400))
+    releasePlaces!()
+    await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
+    expect(wrapper.find('[role="option"][aria-selected="true"]').attributes('id')).toBe(before)
+  })
+
+  it('leaves the mark where "Show all" of the saved places was, which is on the first place it brought (GH-5306)', async () => {
+    const saved = Array.from({ length: 9 }, (_, index) => ({ id: `town-${index}`, kind: 'town' as const, name: `Town ${index}`, latitude: 50 + index / 10, longitude: 10 }))
+    useState('saved-places').value = { places: saved, defaultId: null }
+    try {
+      const wrapper = await mountSuspended(AppCommandPalette, { attachTo: document.body, props: { mode: 'place' } })
+      const input = wrapper.find('input[role="combobox"]')
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Show all'))
+      await input.trigger('keydown', { key: 'ArrowUp' })
+      expect(wrapper.find('[role="option"][aria-selected="true"]').text()).toContain('Show all')
+      await input.trigger('keydown', { key: 'Enter' })
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Town 8'))
+      expect(wrapper.find('[role="option"][aria-selected="true"]').text()).toContain('Town 5')
+    }
+    finally {
+      useState('saved-places').value = { places: [], defaultId: null }
+    }
+  })
+
   it('does not show the answer for a text that a newer one has taken the place of, which arrives late', async () => {
     placesMode = 'slow-first'
     const wrapper = await mountPalette()

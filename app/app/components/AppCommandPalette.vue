@@ -736,16 +736,23 @@ const ranked = computed<PaletteGroup[]>(() => {
   return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
 /**
- * The rows that were listed when a mouse moved over the list: until it leaves, or another text is typed, what arrives is listed below them, so that no row
- * moves from under the pointer between looking and pressing (GH-5306)
+ * The rows listed since a mouse moved over the list, in the order they came in: until it leaves, or another text is typed, what arrives is listed below them,
+ * so that a row does not move from under the pointer between looking and pressing (GH-5306). A group that gains rows still pushes those below it down, and
+ * so do the greyed rows of a text before as they are replaced: there is no hold while there are any.
  */
 const heldOrder = shallowRef<string[] | null>(null)
-watch(query, () => {
-  heldOrder.value = null
-})
 /** What is listed */
 const shown = computed(() => heldOrder.value ? keepOrder(ranked.value, heldOrder.value) : ranked.value)
 const flat = computed(() => shown.value.flatMap(group => group.items))
+// what arrives under the hold holds its place too, against what arrives after it
+watch(flat, (list) => {
+  const held = heldOrder.value
+  if (!held)
+    return
+  const came = list.filter(item => !held.includes(item.id)).map(item => item.id)
+  if (came.length)
+    heldOrder.value = [...held, ...came]
+})
 
 function holdRows(event: PointerEvent) {
   // a finger has no place it rests at; the greyed rows of the text before are about to be replaced
@@ -761,14 +768,16 @@ const activeId = computed(() => active.value ? optionId(active.value) : undefine
 
 /** Whether the reader has moved the highlight for the text that is typed: an arrow key, a page key, the pointer over an option */
 let moved = false
-watch(query, () => {
+// the text as it is searched: a space at its end asks nothing new, and takes no row from the reader
+watch(text, () => {
   activeIndex.value = 0
   moved = false
+  heldOrder.value = null
 })
 // The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option) or has had the time to see it
 // (GH-5306): results that arrive right after the first (the places after a pause, the documentation's index when the search is first opened) may rank above it, and the
-// best match is what Enter takes then. Once the reader has chosen or seen it, the highlight stays on that option, by its id, whatever arrives in front of it, so that
-// Enter never opens something else than what was marked.
+// best match is what Enter takes then. Once the reader has chosen or seen it, the highlight stays on that option, by its id, whatever arrives in front of it (but for
+// the offer for four letters, below).
 // A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters holds it only until something
 // new comes above, unless the reader has chosen it.
 let highlightedFor = ''
@@ -802,7 +811,10 @@ watch(flat, (list, old) => {
   }
   const at = list.findIndex(item => item.id === previous.id)
   if (at === -1) {
-    // the row is gone: the best match, and not whatever stands where it stood
+    // "Show all" of the saved places is gone once it is pressed: the mark stays where it was, on the first place it brought
+    if (previous.id === 'more-saved')
+      return
+    // any other row that is gone: the best match, and not whatever stands where it stood
     activeIndex.value = 0
     moved = false
     return
@@ -832,6 +844,8 @@ watch(idSearch, async (search) => {
   await nextTick()
   const first = flat.value.findIndex(item => item.id.startsWith('station-id-'))
   if (first !== -1) {
+    // asked for, and listed where the offer was: no rows are held in their places around them
+    heldOrder.value = null
     activeIndex.value = first
     // the stations the reader asked for are the highlight, and results that arrive later are not above it
     moved = true
