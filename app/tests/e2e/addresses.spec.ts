@@ -44,9 +44,9 @@ test.describe('the link of the tool that is open (GH-4853)', () => {
   for (const [tool, view, name, value, written] of VIEWS) {
     test(`${tool}: a click on its tab leaves the view and its address`, async ({ page, baseURL }) => {
       await open(page, baseURL!, view)
-      // the header's tab, or the footer's link for a tool the header has in its More menu
+      // the header's tab, or the footer's link for the tools the header has in its More menu
       const header = page.getByRole('navigation', { name: en.shell.mainNav }).locator(`a[aria-current="page"]`)
-      const tab = tool === '/kostra' ? page.locator(`footer a[href^="${tool}"]`) : header
+      const tab = tool === '/kostra' || tool === '/map' ? page.locator(`footer a[href^="${tool}"]`) : header
       // the tab is the address as it is now, which the tool has written; the address the view was opened with names the station too, so what the tool
       // adds is waited for before the address is read (GH-5306)
       await expect.poll(() => page.url()).toContain(written)
