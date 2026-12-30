@@ -403,6 +403,10 @@ describe('a storage that fails', () => {
     localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ default: null, places: [{ id: 'other', ...toelz }] }))
     window.dispatchEvent(new StorageEvent('storage', { key: SAVED_PLACES_STORAGE_KEY }))
     expect(inside.places.value.map(place => place.name)).toEqual(['Bad Tölz'])
+    // what was read is the list, also in a tab that had a write refused: it is read anew from here on
+    useState('saved-places-kept').value = false
+    window.dispatchEvent(new StorageEvent('storage', { key: SAVED_PLACES_STORAGE_KEY }))
+    expect(useState('saved-places-kept').value).toBe(true)
     wrapper.unmount()
   })
 })
@@ -492,6 +496,44 @@ describe('what another tab changed, unheard', () => {
     elsewhere([...kept().places, entry(1)])
     list.save(toelz)
     expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Andechs', 'Town 1', 'Bad Tölz'])
+  })
+
+  it('is what the take-over of a leftover adds to', () => {
+    const list = fresh()
+    elsewhere([entry(1)])
+    localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '00125', name: 'Andechs', latitude: 47.9, longitude: 11.1, region: null }))
+    list.takeOverLeftover()
+    expect(names()).toEqual(['Town 1', 'Andechs'])
+  })
+
+  it('leaves the visit\'s list where what is stored is no list', () => {
+    const list = fresh()
+    list.save(hamburg)
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, '{"places": 1}')
+    expect(useSavedPlaces().places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel'])
+  })
+
+  it('is not read into the first render of a page that is taken over from the server\'s, but once that is mounted', async () => {
+    fresh()
+    elsewhere([entry(1)])
+    const { mountSuspended } = await import('@nuxt/test-utils/runtime')
+    const { defineComponent, h } = await import('vue')
+    const nuxtApp = useNuxtApp()
+    const rendered: number[] = []
+    nuxtApp.isHydrating = true
+    onTestFinished(() => {
+      nuxtApp.isHydrating = false
+    })
+    const wrapper = await mountSuspended(defineComponent({ setup: () => {
+      const { places } = useSavedPlaces()
+      return () => {
+        rendered.push(places.value.length)
+        return h('div')
+      }
+    } }))
+    await nextTick()
+    expect(rendered).toEqual([0, 1])
+    wrapper.unmount()
   })
 
   it('is an empty list where the other tab cleared the storage', () => {

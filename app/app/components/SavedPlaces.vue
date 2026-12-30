@@ -103,6 +103,9 @@ function focusRow(id: string, action: string) {
 async function moveEntry(entry: SavedPlace, step: -1 | 1) {
   move(entry.id, step)
   const index = places.value.findIndex(one => one.id === entry.id)
+  // taken out by another tab, unheard until this press: there is nothing to say of its place
+  if (index < 0)
+    return
   status.value = t('savedPlaces.moved', { name: entry.name, position: index + 1, total: places.value.length })
   await nextTick()
   // at the end of the list the control that was pressed is disabled: the other one takes the focus

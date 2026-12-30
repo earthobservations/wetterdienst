@@ -3,6 +3,7 @@ import {
   cleanName,
   heldSavedPlaces,
   newPlaceId,
+  placeKey,
   readSavedPlaces,
   samePlace,
   SAVED_PLACES_MAX,
@@ -49,7 +50,7 @@ export function useSavedPlaces() {
     ? readSavedPlaces(true, onWrite)
     : { places: [], defaultId: null })
 
-  /** Takes what the browser holds now as the list, where it keeps it (`kept`) and can be asked; the list as it is where it reads the same */
+  /** Takes what the browser holds now as the list, where it keeps it (`kept`) and can be asked; the list as it is where its JSON is the same */
   function refresh() {
     const held = kept.value ? heldSavedPlaces() : null
     if (held && JSON.stringify(held) !== JSON.stringify(list.value))
@@ -125,7 +126,7 @@ export function useSavedPlaces() {
   function restore(removed: RemovedPlace): RestoreResult {
     refresh()
     // by the entry or by the place: another tab may have saved it again meanwhile, under an id of its own
-    if (list.value.places.some(entry => entry.id === removed.entry.id || samePlace(entry, removed.entry)))
+    if (list.value.places.some(entry => entry.id === removed.entry.id || placeKey(entry) === placeKey(removed.entry)))
       return 'exists'
     if (full.value)
       return 'full'
