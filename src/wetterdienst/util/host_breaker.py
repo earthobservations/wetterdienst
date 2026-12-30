@@ -1,6 +1,6 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Remember a host that refuses or does not accept a connection, and do not ask it for a short while (GH-4902).
+"""Remember a host that refuses, does not accept or never answers, and do not ask it for a short while (GH-4902).
 
 A server has a limited number of requests it works on at once, and one whose provider does not accept a connection
 keeps its place for two attempts of the client timeout, a minute by default. After two failed connections that were
@@ -15,6 +15,16 @@ refuses a certificate or resets; a name that does not resolve fails at once and 
 close together count as one: a blip that cuts parallel downloads is one blip. So a download that times out twice
 opens it, and one that is refused does only where its retry came a second or more later.
 
+A host that takes the connection and never answers is told apart from one slow file: it is open once no response header
+came within the whole client timeout (`SILENT_SECONDS` at the least) for two different URLs of it, and no answer of
+any status came from it while either was waited for, nor between them. The second wait must begin within
+`_FORGET_SECONDS` of the end of the first. A response header and every piece of a body are
+an answer, so a host that is sending a file is not shut, and a body that stops half way is no silence: an answer clears
+what was noted. So one address asked again never opens it, and a host that answers anything else in the meantime
+never does. After the pause one request is let through, and the others fail at once until it is answered or given up:
+a connection made says nothing about such a host, so it is not waited for. A try that gets no answer pauses the host
+again, unless it asked the address that was noted last: that one may just be slow, so it takes another one again.
+
 Off unless the server turns it on (`enable`, the lifespan of `ui.restapi`, which serves MCP too): the library and the
 command line ask every time, as their caller decides when to ask again. The state is that of the process.
 """
@@ -27,7 +37,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, TypeVar
 from urllib.parse import urlsplit
 
 #: how long a host is not asked
@@ -41,12 +51,16 @@ _APART_SECONDS = 1.0
 #: a connection begun this long after the last failure is not "in a row" with it. A host whose pause has been over
 #: for this long is forgotten too, and a try that has not ended in this long leaves the next to try
 _FORGET_SECONDS = 90.0
+#: the wait for a response header that says something about a host: a caller that gives up sooner (a probe, NCEI before
+#: its mirror) may be asking one that is only slow
+SILENT_SECONDS = 25.0
 #: the most hosts remembered at once; the one heard of longest ago goes first
 _MAX_HOSTS = 256
 
-Kind = Literal["refused", "timeout"]
+Kind = Literal["refused", "timeout", "silent"]
 #: a host and port, and the proxy the connection goes through, where there is one
 Key = tuple[str, int | None, str | None]
+_T = TypeVar("_T")
 
 
 @dataclass
@@ -64,14 +78,30 @@ class _Host:
     made_at: float = -math.inf
 
 
+@dataclass
+class _Silence:
+    """What is known of the answers of a host."""
+
+    #: when the last response header or piece of a body came from it
+    answered_at: float = -math.inf
+    #: a URL (by its hash: it may carry a credential) that was not answered, and when that was noted
+    url: int | None = None
+    failed_at: float = -math.inf
+    #: 0 while it is not open
+    open_until: float = 0.0
+    probe: int | None = None
+    probe_since: float = 0.0
+
+
 class HostBreaker:
-    """The hosts that failed to connect lately, safe to use from several threads."""
+    """The hosts that failed to connect or to answer lately, safe to use from several threads."""
 
     def __init__(self) -> None:
         """Make one that is off and remembers nothing."""
         self.enabled = False
         self._lock = threading.Lock()
         self._hosts: dict[Key, _Host] = {}
+        self._silences: dict[Key, _Silence] = {}
         self._probes = itertools.count(1)
 
     @staticmethod
@@ -83,6 +113,7 @@ class HostBreaker:
         with self._lock:
             self.enabled = enabled
             self._hosts.clear()
+            self._silences.clear()
 
     def admit(self, key: Key) -> tuple[Kind | None, int | None]:
         """Ask whether a connection to a host may be tried.
@@ -106,6 +137,61 @@ class HostBreaker:
             host.probe, host.probe_since = next(self._probes), now
             return None, host.probe
 
+    def admit_request(self, key: Key) -> tuple[bool, int | None]:
+        """Ask whether a request may be sent to a host that may not be answering.
+
+        Returns:
+            Whether it may, and, for the one that tries a host whose pause is over, the number of that try, which
+            must end with `answered`, `silent` or `released`.
+
+        """
+        with self._lock:
+            silence = self._silences.get(key) if self.enabled else None
+            if silence is None or not silence.open_until:
+                return True, None
+            now = self._now()
+            if now < silence.open_until or (silence.probe is not None and now - silence.probe_since < _FORGET_SECONDS):
+                return False, None
+            if silence.probe is None and now >= silence.open_until + _FORGET_SECONDS:
+                del self._silences[key]
+                return True, None
+            silence.probe, silence.probe_since = next(self._probes), now
+            return True, silence.probe
+
+    def answered(self, key: Key) -> None:
+        """Note a response header from a host, of whatever status: it answers, and nothing before counts."""
+        with self._lock:
+            if self.enabled:
+                self._remember(self._silences, key, _Silence(answered_at=self._now()))
+
+    def silent(self, key: Key, url: str, *, began: float, probe: int | None = None) -> None:
+        """Note a request, begun at `began`, that got no response header within the whole client timeout."""
+        with self._lock:
+            if not self.enabled:
+                return
+            silence = self._silences.get(key) or _Silence()
+            tried = probe is not None and silence.probe == probe
+            if tried:
+                silence.probe = None
+            # it answered something while this one was waited for
+            if silence.answered_at >= began:
+                return
+            now = self._now()
+            if tried:
+                # the address that was tried last may just be slow: only another one says it is the host still
+                same = silence.url == hash(url)
+                silence.url, silence.failed_at = hash(url), now
+                silence.open_until = 0.0 if same else now + PAUSE_SECONDS
+            elif now >= silence.open_until:
+                # one that is open, or being tried, is not forgotten by a late failure
+                if silence.url is None or (not silence.open_until and began - silence.failed_at > _FORGET_SECONDS):
+                    silence.url, silence.failed_at, silence.open_until = hash(url), now, 0.0
+                elif silence.url == hash(url):
+                    silence.failed_at = now
+                else:
+                    silence.open_until = now + PAUSE_SECONDS
+            self._remember(self._silences, key, silence)
+
     def shut(self, url: str) -> bool:
         """Tell whether the host of a url is one that is not asked now, or by one try at a time.
 
@@ -124,6 +210,13 @@ class HostBreaker:
             return False
         with self._lock:
             now = self._now()
+            if any(
+                (key[0].lower(), key[1]) == (host_of_url, port)
+                and silence.open_until
+                and (silence.probe is not None or now < silence.open_until + _FORGET_SECONDS)
+                for key, silence in self._silences.items()
+            ):
+                return True
             return any(
                 # the key holds the host as the connector has it, whose case may be the url's
                 (key[0].lower(), key[1]) == (host_of_url, port)
@@ -151,7 +244,7 @@ class HostBreaker:
         """Note a connection that was made: the host is asked again like any other."""
         with self._lock:
             if self.enabled:
-                self._remember(key, _Host(made_at=self._now()))
+                self._remember(self._hosts, key, _Host(made_at=self._now()))
 
     def failed(self, key: Key, kind: Kind, *, began: float, probe: int | None = None) -> None:
         """Note a connection, begun at `began`, that was refused or not accepted in time."""
@@ -174,25 +267,28 @@ class HostBreaker:
                 host.probe = None
             if host.failures >= _THRESHOLD and (probe is not None or now >= host.open_until):
                 host.open_until = now + PAUSE_SECONDS
-            self._remember(key, host)
+            self._remember(self._hosts, key, host)
 
     def released(self, key: Key, probe: int) -> None:
         """Give up a try of a host without an answer about it (it was cancelled, or failed for another reason)."""
         with self._lock:
-            if (host := self._hosts.get(key)) and host.probe == probe:
-                host.probe = None
+            for known in (self._hosts, self._silences):
+                if (host := known.get(key)) and host.probe == probe:
+                    host.probe = None
 
-    def _remember(self, key: Key, host: _Host) -> None:
+    @staticmethod
+    def _remember(known: dict[Key, _T], key: Key, host: _T) -> None:
         """Keep what is known of a host as the latest, the caller holding the lock."""
-        self._hosts.pop(key, None)
-        while len(self._hosts) >= _MAX_HOSTS:
-            del self._hosts[next(iter(self._hosts))]
-        self._hosts[key] = host
+        known.pop(key, None)
+        while len(known) >= _MAX_HOSTS:
+            del known[next(iter(known))]
+        known[key] = host
 
     def after_fork(self) -> None:
         """Start afresh in a forked process: the lock may be held by a thread that is not there."""
         self._lock = threading.Lock()
         self._hosts = {}
+        self._silences = {}
 
 
 host_breaker = HostBreaker()
