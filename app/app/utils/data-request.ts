@@ -15,7 +15,7 @@
 import { requestClassOf } from './request-classes'
 import { requestUnitTargets } from './unit-targets'
 
-export type DataOperation = 'values' | 'interpolate' | 'summarize' | 'history' | 'kostra'
+export type DataOperation = 'values' | 'interpolate' | 'summarize' | 'history' | 'kostra' | 'statistics' | 'stations' | 'alerts' | 'storm-cells' | 'station-ids'
 
 export interface DataRequest {
   operation: DataOperation
@@ -86,33 +86,68 @@ const REQUEST_KEYS: Record<string, Kind> = {
   version: 'text',
   duration: 'integer',
   return_period: 'integer',
+  rank: 'integer',
+  first: 'integer',
+  sort: 'text',
+  filter: 'text',
+  by: 'text',
+  aggregate: 'list',
+  language: 'text',
+  distance: 'number',
+  track: 'bool',
+  wmo_id: 'text',
 }
 
 /** The keys each operation takes: the path it is asked at, the request's own keys and whether the options of `OPTION_KEYS` go with it */
 const OPERATIONS: Record<DataOperation, { path: string, keys: readonly string[], options: readonly string[] }> = {
-  values: {
+  'values': {
     path: 'values',
-    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'stations'],
+    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'stations', 'sort', 'first'],
     options: ['humanize', 'convert_units', 'shape', 'min_coverage', 'min_coverage_by', 'drop_nulls', 'unit_targets'],
   },
-  interpolate: {
+  'interpolate': {
     path: 'interpolate',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
     options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy', 'estimate_nearby_radius'],
   },
-  summarize: {
+  'summarize': {
     path: 'summarize',
     keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
     options: ['humanize', 'convert_units', 'unit_targets', 'estimate_radius', 'estimate_radius_smooth', 'estimate_radius_patchy'],
   },
-  history: {
+  'history': {
     path: 'history',
     keys: ['provider', 'network', 'parameters', 'stations', 'sections'],
     options: [],
   },
-  kostra: {
+  'kostra': {
     path: 'kostra',
     keys: ['latitude', 'longitude', 'version', 'duration', 'return_period'],
+    options: [],
+  },
+  'statistics': {
+    path: 'statistics',
+    keys: ['provider', 'network', 'parameters', 'timestamp', 'stations', 'filter', 'aggregate', 'by'],
+    options: [],
+  },
+  'stations': {
+    path: 'stations',
+    keys: ['provider', 'network', 'parameters', 'timestamp', 'latitude', 'longitude', 'rank'],
+    options: [],
+  },
+  'alerts': {
+    path: 'alerts',
+    keys: ['latitude', 'longitude', 'language'],
+    options: [],
+  },
+  'storm-cells': {
+    path: 'storm-cells',
+    keys: ['latitude', 'longitude', 'distance', 'track'],
+    options: [],
+  },
+  'station-ids': {
+    path: 'station-ids',
+    keys: ['wmo_id'],
     options: [],
   },
 }
@@ -315,6 +350,25 @@ function optionsOf(options: [string, unknown][]): string {
   return call('Options', options.map(([name, value]) => `${name}=${pythonValue(value)}`), '')
 }
 
+/** The requests that are no timeseries: what is imported, and what is done with the arguments */
+const STANDALONE_PYTHON: Partial<Record<DataOperation, { module: string, name: string, lines: (args: string[]) => string[] }>> = {
+  'alerts': {
+    module: 'wetterdienst.provider.dwd.alerts',
+    name: 'DwdWeatherAlertRequest',
+    lines: args => [`alerts = ${call('DwdWeatherAlertRequest', args, '')}.query()`, 'print(alerts.df)'],
+  },
+  'storm-cells': {
+    module: 'wetterdienst.provider.dwd.storm_cells',
+    name: 'DwdStormCellsRequest',
+    lines: args => [`cells = ${call('DwdStormCellsRequest', args, '')}.query()`, 'print(cells.df)'],
+  },
+  'station-ids': {
+    module: 'wetterdienst.core.station_search',
+    name: 'find_stations_by_id',
+    lines: args => [`result = ${call('find_stations_by_id', args, '')}`, 'print(result.df)'],
+  },
+}
+
 /** The Python of the library for the request: what is imported, the request, the stations or the point, and what is read from them */
 export function pythonOf(request: DataRequest): string {
   const { request: given, options } = typedParams(request)
@@ -328,6 +382,12 @@ export function pythonOf(request: DataRequest): string {
       `request = ${call('DwdKostraRequest', args, '')}`,
       'print(request.query().to_dict())',
     ].join('\n')
+  }
+
+  const standalone = STANDALONE_PYTHON[request.operation]
+  if (standalone) {
+    const args = [...given].map(([key, value]) => `${key}=${pythonValue(value)}`)
+    return [`from ${standalone.module} import ${standalone.name}`, '', ...standalone.lines(args)].join('\n')
   }
 
   for (const key of ['provider', 'network', 'parameters']) {
@@ -362,11 +422,35 @@ export function pythonOf(request: DataRequest): string {
   const construct = known ? known.name : `Wetterdienst.resolve(${pythonString(provider)}, ${pythonString(network)})`
   const lines = [...imports, '', `request = ${construct}(\n${requestArguments.map(argument => `    ${argument.split('\n').join('\n    ')},`).join('\n')}\n)`]
 
+  if (request.operation === 'stations') {
+    lines.push(
+      `stations = request.filter_by_rank(latlon=(${pythonValue(given.get('latitude'))}, ${pythonValue(given.get('longitude'))}), rank=${pythonValue(given.get('rank'))})`,
+      'print(stations.df)',
+    )
+    return lines.join('\n')
+  }
+
+  if (request.operation === 'statistics') {
+    const ids = (given.get('stations') as string[] | undefined) ?? []
+    const [aggregate] = given.get('aggregate') as string[]
+    const args = [pythonString(aggregate!), ...['by', 'filter'].filter(key => given.has(key)).map(key => `${key}=${pythonString(given.get(key) as string)}`)]
+    lines.push(
+      `values = request.filter_by_station_id(station_id=(${ids.map(pythonString).join(', ')}${ids.length === 1 ? ',' : ''})).values()`,
+      `result = ${call('values.statistics', args, '')}`,
+      'print(result.df)',
+    )
+    return lines.join('\n')
+  }
+
   if (request.operation === 'values' || request.operation === 'history') {
     const ids = (given.get('stations') as string[] | undefined) ?? []
     lines.push(`stations = request.filter_by_station_id(station_id=(${ids.map(pythonString).join(', ')}${ids.length === 1 ? ',' : ''}))`)
     if (request.operation === 'values') {
-      lines.push('result = stations.values().all()', 'print(result.df)')
+      const sort = given.get('sort') as string | undefined
+      const first = given.get('first') as number | undefined
+      // the order of an answer is the REST API's: the library's frame is ordered by polars
+      const ordered = sort ? `.sort(${pythonString(sort.replace(/^-/, ''))}, descending=${pythonValue(sort.startsWith('-'))})${first ? `.head(${first})` : ''}` : ''
+      lines.push('result = stations.values().all()', `print(result.df${ordered})`)
     }
     else {
       const sections = given.get('sections') as string[] | undefined
@@ -384,6 +468,17 @@ export function pythonOf(request: DataRequest): string {
     lines.push(`${estimated} = request.${request.operation}(latlon=(${pythonValue(given.get('latitude'))}, ${pythonValue(given.get('longitude'))})${elevation})`)
   lines.push(`print(${estimated}.df)`)
   return lines.join('\n')
+}
+
+// ------------------------------------------------------------------------------------------------------------------ MCP
+
+/** The call of the MCP tool of the same name, whose arguments are the query of the REST request */
+export function mcpOf(request: DataRequest): string {
+  const args = libraryParamsOf(request).map(({ key, text }) => {
+    const kind = REQUEST_KEYS[key]
+    return `  ${key}=${kind === 'number' || kind === 'integer' || kind === 'bool' ? text : JSON.stringify(text)}`
+  })
+  return `${OPERATIONS[request.operation].path.replace(/-/g, '_')}(\n${args.join(',\n')}\n)`
 }
 
 // ------------------------------------------------------------------------------------------------------------------ all of them

@@ -612,14 +612,85 @@
       "history": "Retrieve station history (name, operator, devices, geography, missing data)",
       "values": "Retrieve observation values for selected stations and parameters",
       "interpolate": "Interpolate values for a specific location",
-      "summarize": "Get summarized values for a location"
+      "summarize": "Get summarized values for a location",
+      "glossary": "What each parameter means, with its unit",
+      "settings": "What this server allows",
+      "statistics": "Counts, sums and means per year, month or day",
+      "alerts": "DWD weather warnings",
+      "stormCells": "Thunderstorm cells from DWD’s radar",
+      "kostra": "Heavy rainfall statistics (KOSTRA) for a point",
+      "stationIds": "A station by its WMO, WIGOS or ICAO id"
     },
     "examples": {
-      "stationsDwd": "DWD Observation Daily Climate Stations",
-      "historyDwd": "DWD Observation Station History",
-      "valuesDwd": "DWD Observation Daily Climate Values",
-      "interpolateDwd": "DWD Observation Daily Climate Interpolation",
-      "summarizeDwd": "DWD Observation Daily Climate Summary"
+      "date": "Date",
+      "year": "Year",
+      "frostDays": "Frost days",
+      "station": "Station",
+      "event": "Warning",
+      "severity": "Severity",
+      "from": "From",
+      "until": "Until",
+      "returnPeriod": "Return period (years)",
+      "fromStations": "From stations",
+      "provider": "Provider",
+      "network": "Network",
+      "place": "Place",
+      "firstYear": "First year",
+      "lastYear": "Last year",
+      "wmo": "WMO number",
+      "run": "Run",
+      "open": "Open the answer",
+      "copy": "Copy",
+      "parts": "What the parts mean",
+      "answer": "Answer",
+      "raw": "Raw JSON",
+      "failed": "The request failed",
+      "answered": "{count} rows",
+      "yesterday": {
+        "title": "What was the weather yesterday?",
+        "text": "The daily temperatures and precipitation of one station.",
+        "empty": "The station has no value for this day yet."
+      },
+      "record": {
+        "title": "How hot has it ever been?",
+        "text": "The five highest daily maxima in the record of one station.",
+        "empty": "The station has no value."
+      },
+      "frost": {
+        "title": "How many frost days did each year have?",
+        "text": "Days with a minimum below 0 °C, counted by year.",
+        "empty": "The station has no value in these years."
+      },
+      "nearest": {
+        "title": "Which stations are nearest?",
+        "text": "The five stations closest to a place that report daily values.",
+        "empty": "No station was found."
+      },
+      "warnings": {
+        "title": "Are there weather warnings?",
+        "text": "The DWD warnings in force at a place now.",
+        "empty": "No warning is in force at this place."
+      },
+      "storms": {
+        "title": "Are there thunderstorms around?",
+        "text": "The thunderstorm cells within 200 km of a place, from the newest radar scan.",
+        "empty": "No thunderstorm cell within 200 km."
+      },
+      "rainfall": {
+        "title": "How much rain must a drain take?",
+        "text": "DWD’s design rainfall (KOSTRA): the depth that falls within one hour, by how often it happens.",
+        "empty": "The point is outside the grid."
+      },
+      "between": {
+        "title": "What was it between the stations?",
+        "text": "A value for a place without a station, interpolated from those around it.",
+        "empty": "No value could be interpolated."
+      },
+      "everywhere": {
+        "title": "Who else measures this station?",
+        "text": "The same WMO number at every provider.",
+        "empty": "No station has this number."
+      }
     },
     "mcpTitle": "MCP endpoint",
     "mcpText": "Wetterdienst also speaks the Model Context Protocol, so AI assistants can query weather data as tools: find a station, then read its measurements. The same endpoints as above are exposed, over the streamable HTTP transport.",
@@ -633,7 +704,21 @@
       "parameters": "Parameter path (e.g., daily/kl/temperature_air_mean_2m)",
       "stations": "Station ID(s), comma-separated",
       "timestamp": "Date or date range (e.g., 2020-01-01/2020-12-31)",
-      "format": "Output format (json, csv, geojson)"
+      "format": "Output format (json, csv, geojson)",
+      "periods": "Which releases of the record are read: the older years and the recent ones",
+      "sort": "The order: the highest value first",
+      "first": "How many rows are kept",
+      "filter": "Only the days that meet this condition are counted",
+      "aggregate": "What is computed for each group",
+      "by": "One group for each year",
+      "latitude": "Latitude of the place",
+      "longitude": "Longitude of the place",
+      "rank": "How many of the nearest stations",
+      "language": "Language of the warning texts",
+      "distance": "Radius around the place in km",
+      "track": "Without the forecast track of each cell",
+      "duration": "Length of the rain in minutes",
+      "wmo_id": "The WMO number of the station"
     }
   },
   "glossary": {
