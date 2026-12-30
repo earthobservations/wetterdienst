@@ -769,7 +769,7 @@ def test_chmi_observation_month_files_follow_the_utc_month_of_the_bounds(
     """
     asked: list[str] = []
 
-    def download(_self: object, url: str, _settings: object, _station_id: str) -> None:
+    def download(_self: object, url: str, _settings: object, _station_id: str, **_: object) -> None:
         # the dataset is collected whole: the months of the one element asked for are the ones counted
         if f"-{CHEB}-T-" in url:
             asked.append(url.rsplit("-", 1)[-1].removesuffix(".csv"))
@@ -795,6 +795,7 @@ def test_chmi_observation_debug_line_of_a_missing_file_names_the_url_without_its
         lambda **kwargs: File(url=kwargs["url"], content=OSError("404"), status=404),
     )
     values = object.__new__(ChmiObservationValues)
+    values._missing_files = set()
     with caplog.at_level("DEBUG", logger="wetterdienst"):
         assert values._download(f"{url}?sig=SECRET#frag", Settings(cache_disable=True), "X") is None
 

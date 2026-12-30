@@ -446,7 +446,9 @@ def _bare_environment() -> dict[str, str]:
     at import (Linux and macOS find the home in the password database).
     """
     root = str(Path(pytest.importorskip("tests").__path__[0]).parent)
-    kept = {name: os.environ[name] for name in ("SYSTEMROOT", "TEMP", "TMP", "USERPROFILE") if name in os.environ}
+    # the PROCESSOR_* variables are what `platform.machine()` reads if WMI gives nothing; polars needs it at import
+    names = ("SYSTEMROOT", "TEMP", "TMP", "USERPROFILE", "PROCESSOR_ARCHITECTURE", "PROCESSOR_ARCHITEW6432")
+    kept = {name: os.environ[name] for name in names if name in os.environ}
     return {**kept, "PYTHONPATH": root, "PATH": ""}
 
 

@@ -311,17 +311,16 @@ def test_with_no_station_closed_the_dates_are_not_asked_for(edr_server: EdrStub,
     assert _paths(edr_server) == ["locations", "locations?datetime="]
 
 
-def test_a_list_that_cannot_be_read_is_the_empty_frame_and_is_not_kept(
+def test_a_list_that_cannot_be_read_is_a_download_error_and_is_not_kept(
     caplog: pytest.LogCaptureFixture, edr_server: EdrStub, tmp_path: Path
 ) -> None:
-    """A 200 that is no list of stations is warned about, dropped from the cache and asked for again."""
+    """A 200 that is no list of stations is raised (GH-5312), dropped from the cache and asked for again."""
     edr_server.locations_bodies.append(b"<html>maintenance</html>")
-    with caplog.at_level(logging.WARNING):
-        first = _stations(tmp_path, "daily")
-        second = _stations(tmp_path, "daily")
+    with caplog.at_level(logging.WARNING), pytest.raises(DownloadError, match="no list of stations"):
+        _stations(tmp_path, "daily")
 
-    assert first.is_empty()
     assert "no list of stations" in caplog.text
+    second = _stations(tmp_path, "daily")
     assert second.get_column("station_id").to_list() == [s for s in ALL if s not in FOG]
 
 

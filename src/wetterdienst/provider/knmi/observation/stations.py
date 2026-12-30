@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.knmi.observation import edr
@@ -186,23 +187,20 @@ def _last_data(settings: Settings, wsis: list[str], now: dt.datetime) -> dict[st
 def read_stations(settings: Settings, now: dt.datetime) -> pl.DataFrame:
     """Read the stations of KNMI's network, one row each, with `end_timestamp` for those that have closed.
 
-    The empty frame where the API has no list. `end_timestamp` is the end of the last day with a value, and empty for
-    a station that is open, which is still reporting, and for a closed one that has no value. `start_timestamp` is
-    empty:
-    the start of a station in KNMI's catalogue is not that of its data (Schiphol's data begins in 1951 and its
-    station in
-    1990, 15 of the 77 stations are such), so none is stated.
+    `end_timestamp` is the end of the last day with a value, and empty for a station that is open, which is still
+    reporting, and for a closed one that has no value. `start_timestamp` is empty: the start of a station in KNMI's
+    catalogue is not that of its data (Schiphol's data begins in 1951 and its station in 1990, 15 of the 77 stations
+    are such), so none is stated.
 
     Raises:
         CredentialRejectedError: the key is refused. ProviderRateLimitError: its quota is used up.
-        NoInternetError, DownloadError: no answer.
+        NoInternetError, DownloadError: no answer, or no list of all stations in it (GH-5312).
 
     """
-    all_stations = _listing(
-        f"{edr.EDR_BASE_URL}/collections/{COLLECTION_BY_RESOLUTION[Resolution.DAILY]}/locations", settings
-    )
+    url = f"{edr.EDR_BASE_URL}/collections/{COLLECTION_BY_RESOLUTION[Resolution.DAILY]}/locations"
+    all_stations = _listing(url, settings)
     if all_stations is None:
-        return pl.DataFrame(schema=_SCHEMA)
+        raise DownloadError(url, "KNMI's EDR API answered with no list of stations")
     features = all_stations["features"]
     df = pl.DataFrame(
         {

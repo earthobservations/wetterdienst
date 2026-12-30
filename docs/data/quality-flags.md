@@ -497,6 +497,8 @@ A text with `rejected:<check>` before it is a number a [plausibility check](plau
 | Météo-France synop | any text that is no number (null) |
 | SMHI | `0` in the wind directions beside a speed of 0, a calm wind (null) |
 | SMHI | `113` in the hourly cloud cover, the sky is obscured (null) |
+| SMHI | `-1` and `9` to `15` in the cloud amount of a layer, no number of oktas, such as `9` for an obscured sky (null) |
+| SMHI | `0` in the height of a cloud layer, no height given (null) |
 | RMI | a value outside the range of its parameter at the resolution, such as the 4021 degrees of a daily maximum or the 569.7 m/s of an hourly gust (null; the 81.5 m/s of a daily gust is inside the range and stays) |
 | MeteoSwiss | `0` in the wind directions beside a speed of 0, a calm (null) |
 | NWS | `0` in the wind direction, a calm, all of them beside a speed of 0 (null) |

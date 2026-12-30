@@ -10,6 +10,14 @@ export function explorerAddress(provider: string, network: string): string {
   return `/explorer?provider=${encodeURIComponent(provider)}&network=${encodeURIComponent(network)}`
 }
 
+/**
+ * The explorer on one parameter of a network at a resolution. No dataset: the explorer takes the one dataset of the resolution that
+ * has the parameter, and asks the reader where several do (`ParameterSelection`)
+ */
+export function explorerParameterAddress(provider: string, network: string, resolution: string, parameter: string): string {
+  return `${explorerAddress(provider, network)}&resolution=${encodeURIComponent(resolution)}&parameters=${encodeURIComponent(parameter)}`
+}
+
 /** The pages of `docs/data/provider/<provider>/<network>`: the page of one network, which is what the explorer is opened on */
 const NETWORK_PAGE = /^\/docs\/data\/provider\/([^/]+)\/([^/]+)$/
 

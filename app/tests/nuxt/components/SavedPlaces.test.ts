@@ -9,6 +9,8 @@ import SavedPlaces from '~/components/SavedPlaces.vue'
 // used by keyboard, a full list that asks for the panel, and rename, reorder, default and remove with the
 // focus where a keyboard user left it. The menu is teleported to the body.
 
+import { SAVED_PLACES_STORAGE_KEY } from '~/utils/saved-places'
+
 const hamburg = { kind: 'station' as const, name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'observation', id: '01975' } }
 const potsdam = { ...hamburg, name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, station: { provider: 'dwd', network: 'observation', id: '03987' } }
 const toelz = { kind: 'town' as const, name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
@@ -281,6 +283,20 @@ describe('the panel that manages the list', () => {
     await flushPromises()
     expect(status(wrapper)).toBe('Bad Tölz is now the default.')
     expect(list.defaultPlace.value?.name).toBe('Bad Tölz')
+  })
+})
+
+describe('an entry another tab took out, unheard until it is pressed (GH-5330)', () => {
+  it.each(['default', 'down'])('says nothing of a press on "%s"', async (action) => {
+    const { wrapper } = await mountPlaces([], [hamburg, potsdam])
+    await wrapper.find('[data-testid="saved-places-manage"]').trigger('click')
+    const stored = JSON.parse(localStorage.getItem(SAVED_PLACES_STORAGE_KEY)!)
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ ...stored, places: [stored.places[0]] }))
+    // the default is the first entry: the press is on a second, which is gone
+    const second = wrapper.findAll(`[data-saved-action="${action === 'down' ? 'up' : action}"]`)[1]!
+    await second.trigger('click')
+    expect(status(wrapper)).toBe('')
+    expect(wrapper.findAll('[data-saved-row]')).toHaveLength(1)
   })
 })
 
