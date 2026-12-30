@@ -1,4 +1,4 @@
-Průzkumník najde meteorologické stanice na mapě a přečte jejich pozorování bez psaní kódu. Vyber poskytovatele a síť, pak rozlišení, datovou sadu a parametry a poté vyber stanice na mapě. Prohlížeč dat ukáže výsledek jako tabulku a graf a stáhne ho jako CSV, JSON nebo GeoJSON. Pod ním podrobnosti hodnot udávají počet, minimum, maximum, průměr a součet každého parametru pro každou vybranou stanici.
+Průzkumník najde meteorologické stanice na mapě a přečte jejich pozorování bez psaní kódu. Vyber poskytovatele a síť, pak rozlišení, datovou sadu a parametry a poté vyber stanice na mapě. Prohlížeč dat ukáže výsledek jako tabulku a graf a stáhne ho jako CSV, JSON nebo GeoJSON. Nad ním podrobnosti hodnot udávají počet, minimum, maximum, průměr a součet každého parametru pro každou vybranou stanici.
 
 Má tři režimy. **Stanice** čte měření vybraných stanic. **Interpolace** odhaduje hodnoty bodu ze stanic kolem něj. **Sumarizace** bere v každém časovém okamžiku nejbližší stanici, která má hodnotu.
 

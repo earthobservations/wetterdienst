@@ -1,4 +1,4 @@
-Eksplorator znajduje stacje pogodowe na mapie i odczytuje ich obserwacje bez pisania kodu. Wybierz dostawcę i sieć, potem rozdzielczość, zbiór danych i parametry, a następnie wskaż stacje na mapie. Przeglądarka danych pokazuje wynik jako tabelę i wykres i pobiera go jako CSV, JSON lub GeoJSON. Pod nią szczegóły wartości podają liczbę, minimum, maksimum, średnią i sumę każdego parametru dla każdej wybranej stacji.
+Eksplorator znajduje stacje pogodowe na mapie i odczytuje ich obserwacje bez pisania kodu. Wybierz dostawcę i sieć, potem rozdzielczość, zbiór danych i parametry, a następnie wskaż stacje na mapie. Przeglądarka danych pokazuje wynik jako tabelę i wykres i pobiera go jako CSV, JSON lub GeoJSON. Nad nią szczegóły wartości podają liczbę, minimum, maksimum, średnią i sumę każdego parametru dla każdej wybranej stacji.
 
 Ma trzy tryby. **Stacja** odczytuje pomiary wybranych stacji. **Interpolacja** szacuje wartości punktu na podstawie stacji wokół niego. **Podsumowanie** bierze w każdym znaczniku czasu najbliższą stację, która ma wartość.
 
