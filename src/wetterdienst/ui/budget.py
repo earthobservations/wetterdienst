@@ -341,6 +341,7 @@ def _without_next(warnings: Sequence[ResponseWarning]) -> list[ResponseWarning]:
     The stations not read would complete only what the walk read, of which the cut left out what nothing asks for.
     """
     return [
+        # the required keys are among those copied, which `ty` cannot see through a comprehension
         ResponseWarning(**{k: v for k, v in warning.items() if k != "next"})  # ty: ignore[missing-typed-dict-key]
         if warning["code"] == TIMEOUT_PARTIAL
         else warning
