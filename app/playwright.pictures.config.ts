@@ -16,6 +16,8 @@ export default defineConfig({
   use: { ...base.use, baseURL: `http://localhost:${process.env.E2E_PORT || '4000'}` },
   retries: 0,
   workers: 1,
+  // a failure in a run with the real map ends it: a new worker would ask for the tiles again
+  maxFailures: process.env.PICTURES_REAL_MAP === '1' ? 1 : 0,
   reporter: 'list',
   // no backend: the server's own requests for data go nowhere, so that one running on this machine changes no picture
   webServer: (Array.isArray(base.webServer) ? base.webServer : []).map(server => ({ ...server, env: { ...server.env, NUXT_API_BASE: 'http://127.0.0.1:9' } })),
