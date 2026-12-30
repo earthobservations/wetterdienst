@@ -80,7 +80,9 @@ class _Handler(BaseHTTPRequestHandler):
         headers = {"ETag": server.etag, "Last-Modified": server.modified}
         if server.status is not None:
             self._answer(server.status, {}, b"")
-        elif server.conditional == "always" or (server.conditional and matches):
+        elif server.conditional in {"always", "once"} or (server.conditional and matches):
+            if server.conditional == "once":
+                server.conditional = False
             # as nginx and others do, the length of the file that is not sent
             named = {} if server.bare else headers
             self._answer(304, {**named, "Content-Length": str(len(server.body))}, b"")
@@ -575,6 +577,28 @@ def test_an_etag_that_cannot_be_sent_back_is_none(server: _Server, tmp_path: Pat
 
     assert _body(_get(server, tmp_path)) == b"first"
     assert server.answered == [200, 200]
+
+
+@pytest.mark.parametrize(
+    ("etag", "new_etag", "new_modified"),
+    [
+        # an older file put back, under a server that answers 304 to any date at or before the one asked with
+        pytest.param(None, None, "Sun, 01 Dec 2019 00:00:00 GMT", id="an-older-date"),
+        pytest.param('"1"', '"0"', _OLD, id="another-etag"),
+    ],
+)
+def test_a_304_that_names_another_file_is_not_taken(
+    server: _Server, tmp_path: Path, clock: Callable, etag: str | None, new_etag: str | None, new_modified: str
+) -> None:
+    """The whole file, and its own date."""
+    server.etag = etag
+    _get(server, tmp_path)
+    server.etag, server.modified, server.body, server.conditional = new_etag, new_modified, b"older", "once"
+    clock()
+    second = _get(server, tmp_path)
+
+    assert server.answered == [200, 304, 200]
+    assert _body(second) == b"older"
 
 
 def test_neither_the_query_of_an_address_nor_a_credential_is_written_beside_the_copy(

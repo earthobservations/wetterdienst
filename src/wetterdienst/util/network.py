@@ -3301,6 +3301,18 @@ def _held_to_ask_about(
         return None
 
 
+def _speaks_of_another(got: _Got, asked: _Validators) -> bool:
+    """Tell whether a `304` names another file than the one asked about, whatever its status says.
+
+    Another `ETag` does. So does another date where there was no `ETag` to match: a server answers `304` to any date at
+    or before the one asked with, and so also where an older file has been put back.
+    """
+    etag = None if got.validators is None else got.validators.etag
+    if asked.etag is not None:
+        return etag is not None and etag.removeprefix("W/") != asked.etag.removeprefix("W/")
+    return got.last_modified is not None and got.last_modified != parse_http_date(asked.modified)
+
+
 def _renew(filesystem: _LockedWholeFileCacheFileSystem, path: str, held: _Held, got: _Got, asked_at: float) -> bool:
     """Start the term of a copy anew after a `304`, False where that answer does not speak for the copy any more.
 
@@ -3308,7 +3320,7 @@ def _renew(filesystem: _LockedWholeFileCacheFileSystem, path: str, held: _Held, 
     asked with (a drop that the cooldown kept), or where the answer came from another address than the copy did. The
     term begins when the server was asked.
     """
-    if got.origin != held.validators.origin:
+    if got.origin != held.validators.origin or _speaks_of_another(got, held.validators):
         return False
     directory = Path(filesystem.storage[-1])
     with _locked_across_processes(directory, otherwise="the term of the copy is not renewed") as proceed:
