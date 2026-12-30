@@ -1222,21 +1222,11 @@ class TimeseriesRequest:
     def _expects_stations(self) -> bool:
         """Tell whether an empty station list of this request can only be an answer that is none (GH-5360).
 
-        Every network has stations, so it can, except where the request leaves nothing to look up (no parameter; periods
-        that no dataset asked for publishes, on a provider that reads its lists by period) or where the lookup went
-        without a listing and has said so (`_lookup_gaps`).
+        Every network has stations, so it can, except where the lookup went without a listing and has said so
+        (`_lookup_gaps`), and where a provider narrows a list that it read to the parameters asked for, which may leave
+        none (`noaa/ghcn`).
         """
-        if not self._requested_datasets or self._lookup_gaps():
-            return False
-        if not self._selects_by_period or not self.periods:
-            return True
-        published = {
-            period
-            for parameter in self.parameters
-            if isinstance(parameter, ParameterModel)
-            for period in parameter.dataset.periods
-        }
-        return bool(published & cast("set[Period]", self.periods))
+        return not self._lookup_gaps()
 
     def _raise_for_no_station(self) -> None:
         """Raise for a station list without a station, and keep none of the files it was made of (GH-5360).

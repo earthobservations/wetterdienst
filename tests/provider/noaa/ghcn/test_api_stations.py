@@ -1656,3 +1656,28 @@ def test_noaa_ghcn_lost_latitude_sign_table_entries_are_not_dead(default_setting
         if listed != recorded and not (listed or (0.0, 0.0))[0] * recorded[0] < 0:
             dead[station_id] = (recorded, listed)
     assert not dead, f"entries that match no row and are not corrected, id: (recorded, listed): {dead}"
+
+
+def test_noaa_ghcn_daily_parameters_that_no_station_measures_are_an_empty_list(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings
+) -> None:
+    """Narrowed to an element that is in no line of the inventory, the list holds no station, truly (GH-5360)."""
+    _serve_ghcnd(monkeypatch, _ELEMENT_STATIONS, _ELEMENT_INVENTORY)
+
+    request = NoaaGhcnRequest(
+        parameters=[("daily", "data", "temperature_soil_max_brome_grass_0_1m")], settings=default_settings
+    )
+
+    assert request.all().df.is_empty()
+
+
+@pytest.mark.parametrize(("stations", "inventory"), [("", _ELEMENT_INVENTORY), (_ELEMENT_STATIONS, "")])
+def test_noaa_ghcn_daily_list_narrowed_from_an_empty_file_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings, stations: str, inventory: str
+) -> None:
+    """An empty file of stations or inventory narrows nothing (GH-5360)."""
+    _serve_ghcnd(monkeypatch, stations, inventory)
+    request = NoaaGhcnRequest(parameters=[("daily", "data", "precipitation_amount")], settings=default_settings)
+
+    with pytest.raises((DownloadError, pl.exceptions.PolarsError, IndexError)):
+        request.all()
