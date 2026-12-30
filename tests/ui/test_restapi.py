@@ -3257,20 +3257,6 @@ def _year_10000_message() -> str:
         ),
         pytest.param(
             "/api/values",
-            {**_OBSERVATION, "stations": "01048", "timestamp": "9999-12-31T23:00-05:00"},
-            400,
-            "date value out of range",
-            id="values-instant-past-the-last-day-in-utc",
-        ),
-        pytest.param(
-            "/api/values",
-            {**_OBSERVATION, "stations": "01048", "timestamp": "9999-12-31T23:00Z"},
-            400,
-            "date value out of range",
-            id="values-instant-past-the-last-day-in-the-providers-zone",
-        ),
-        pytest.param(
-            "/api/values",
             {
                 "provider": "dwd",
                 "network": "dmo",

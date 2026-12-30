@@ -97,6 +97,29 @@ def reading_interval(resolution: Resolution) -> str | None:
     return _RESOLUTION_INTERVALS.get(resolution)
 
 
+def _count_calendar_readings(
+    resolution: Resolution, start_date: dt.datetime, end_date: dt.datetime, *, own_stamp: bool
+) -> int:
+    """Count the months or years whose anchors, their first days, a window holds (`count_readings`)."""
+    monthly = resolution == Resolution.MONTHLY
+    anchor = start_date.replace(
+        month=start_date.month if monthly else 1, day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+    if (anchor.date() < start_date.date()) if own_stamp else (anchor < start_date):
+        if anchor.year == dt.MAXYEAR and (not monthly or anchor.month == 12):
+            # no anchor follows the last month or year a `datetime` holds (GH-5298)
+            return 0
+        anchor = (
+            anchor.replace(year=anchor.year + anchor.month // 12, month=anchor.month % 12 + 1)
+            if monthly
+            else anchor.replace(year=anchor.year + 1)
+        )
+    if anchor > end_date:
+        return 0
+    years = end_date.year - anchor.year
+    return years * 12 + end_date.month - anchor.month + 1 if monthly else years + 1
+
+
 def count_readings(
     resolution: Resolution, start_date: dt.datetime, end_date: dt.datetime, *, own_stamp: bool = False
 ) -> int | None:
@@ -120,21 +143,6 @@ def count_readings(
         return None
     if end_date < start_date:
         return 0
-    if resolution == Resolution.MONTHLY:
-        anchor = start_date.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        if (anchor.date() < start_date.date()) if own_stamp else (anchor < start_date):
-            anchor = anchor.replace(
-                year=anchor.year + anchor.month // 12,
-                month=anchor.month % 12 + 1,
-            )
-        if anchor > end_date:
-            return 0
-        return (end_date.year - anchor.year) * 12 + end_date.month - anchor.month + 1
-    if resolution == Resolution.ANNUAL:
-        anchor = start_date.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
-        if (anchor.date() < start_date.date()) if own_stamp else (anchor < start_date):
-            anchor = anchor.replace(year=anchor.year + 1)
-        if anchor > end_date:
-            return 0
-        return end_date.year - anchor.year + 1
+    if resolution in (Resolution.MONTHLY, Resolution.ANNUAL):
+        return _count_calendar_readings(resolution, start_date, end_date, own_stamp=own_stamp)
     return (end_date - start_date) // _RESOLUTION_STEPS[resolution] + 1

@@ -59,6 +59,13 @@ def raster_minutes(timestamp: dt.datetime, value: int) -> dt.datetime:
     return timestamp.replace(minute=value)
 
 
+#: the first and the last instant a bound of a time window is kept to (GH-5298): no source holds anything before or
+#: after, and what a reader adds to a bound or takes from it (a margin, a decade, a step to UTC or to a local zone)
+#: stays within the years 1 to 9999 a `datetime` holds
+EARLIEST_BOUND = dt.datetime(1000, 1, 1, tzinfo=dt.UTC)
+LATEST_BOUND = dt.datetime(8999, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+
+
 def add_months(timestamp: dt.datetime, months: int) -> dt.datetime:
     """Add calendar months to a timestamp, clamping the day to the end of a shorter month.
 
