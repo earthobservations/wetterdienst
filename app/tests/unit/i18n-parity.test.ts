@@ -44,8 +44,6 @@ describe('unit type labels', () => {
   // copy too, which tests/e2e/i18n-coverage.spec.ts catches against the backend itself.
   const unitTypes = [
     'angle',
-    'concentration',
-    'conductivity',
     'degree_day',
     'degree_hour',
     'dimensionless',
@@ -67,9 +65,6 @@ describe('unit type labels', () => {
     'temperature',
     'temperature_difference',
     'time',
-    'turbidity',
-    'volume',
-    'volume_per_time',
     'wind_scale',
   ]
 
