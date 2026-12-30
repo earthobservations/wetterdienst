@@ -97,7 +97,7 @@ const retrievedText = computed(() => {
 const estimate = computed(() => props.request.operation === 'interpolate' || props.request.operation === 'summarize' ? props.request.operation : null)
 const citationLines = computed(() => {
   const lines: string[] = []
-  // the provider's own credit line; the name of the provider where it states none (WSV, the National Weather Service), so that the source is always named
+  // the provider's own credit line; the name of the provider where it states none (the National Weather Service), so that the source is always named
   const source = credit.value || provider.value?.name_local || providerId.value
   if (source)
     lines.push(source)

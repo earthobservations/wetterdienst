@@ -35,8 +35,8 @@ function contextOf(options: { a?: SideFacts, b?: SideFacts, aFrom?: number, lack
     temperatureMean: months(first, 2020, () => 10 + offset, lacking),
     precipitation: months(first, 2020, () => 50 + offset * 10, lacking),
   })
-  const rollups = rollUpAll(side(options.aFrom ?? 1991, 1), side(1991, 0, options.lackingB), WINDOW)
-  return { sides: [a, b], period: WINDOW, rollups, overlap: overlapOf(rollups, WINDOW), units: { temperatureMean: '°C', precipitation: 'mm', frostDays: '-' }, outage: options.outage ?? false, language: 'en', t }
+  const rollups = rollUpAll([side(options.aFrom ?? 1991, 1), side(1991, 0, options.lackingB)], WINDOW)
+  return { sides: [a, b], reference: 0, sharedByCount: [overlapOf(rollups, WINDOW).shared], period: WINDOW, rollups, overlap: overlapOf(rollups, WINDOW), units: { temperatureMean: '°C', precipitation: 'mm', frostDays: '-' }, outage: options.outage ?? false, language: 'en', t }
 }
 
 describe('the honesty block', () => {
@@ -124,30 +124,31 @@ describe('the rows of the summary', () => {
   it('writes the figures of A and B and the signed difference, kelvin for a temperature', () => {
     const rows = summaryRows(contextOf())
     const temperature = rows.find(row => row.measure === 'temperatureMean')!
-    expect(temperature).toMatchObject({ a: '11.0', b: '10.0', difference: '+1.0', unit: '°C', differenceUnit: 'K', years: 30, fewerThanHeading: false, note: null })
-    expect(temperature.differenceSpeech).toBe('A is 1.0 K higher than B')
+    expect(temperature).toMatchObject({ values: ['11.0', '10.0'], differences: [{ minuend: 1, subtrahend: 0, text: '-1.0' }], unit: '°C', differenceUnit: 'K', years: 30, fewerThanHeading: false, note: null })
+    expect(temperature.differences[0]!.speech).toBe('B is 1.0 K lower than A')
     const rain = rows.find(row => row.measure === 'precipitation')!
     // 12 months of 60 and of 50 mm
-    expect(rain).toMatchObject({ a: '720', b: '600', difference: '+120', unit: 'mm', differenceUnit: 'mm' })
+    expect(rain).toMatchObject({ values: ['720', '600'], differences: [{ text: '-120' }], unit: 'mm', differenceUnit: 'mm' })
   })
 
   it('has the sign of a fall as the language\'s minus, and words for a difference that is none', () => {
-    const swapped = contextOf({ a: HAMBURG, b: MUNICH })
-    const rows = summaryRows({ ...swapped, rollups: rollUpAll({ temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50) }, { temperatureMean: months(1991, 2020, () => 11), precipitation: months(1991, 2020, () => 50) }, WINDOW) })
-    expect(rows.find(row => row.measure === 'temperatureMean')!.difference).toBe('-1.0')
-    expect(rows.find(row => row.measure === 'temperatureMean')!.differenceSpeech).toBe('B is 1.0 K lower than A')
-    expect(rows.find(row => row.measure === 'precipitation')!.differenceSpeech).toBe('B and A are equal at this precision')
+    // the second of the two as the reference
+    const swapped = { ...contextOf({ a: HAMBURG, b: MUNICH }), reference: 1 }
+    const rows = summaryRows({ ...swapped, rollups: rollUpAll([{ temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50) }, { temperatureMean: months(1991, 2020, () => 11), precipitation: months(1991, 2020, () => 50) }], WINDOW) })
+    expect(rows.find(row => row.measure === 'temperatureMean')!.differences[0]!.text).toBe('-1.0')
+    expect(rows.find(row => row.measure === 'temperatureMean')!.differences[0]!.speech).toBe('B is 1.0 K lower than A')
+    expect(rows.find(row => row.measure === 'precipitation')!.differences[0]!.speech).toBe('B and A are equal at this precision')
   })
 
   it('writes one more decimal for a difference that would round to nothing, and says equal only where it is none', () => {
-    const rows = summaryRows({ ...contextOf(), rollups: rollUpAll({ summerDays: months(1991, 2020, () => 0.4) }, { summerDays: months(1991, 2020, () => 0.3) }, WINDOW) })
+    const rows = summaryRows({ ...contextOf(), rollups: rollUpAll([{ summerDays: months(1991, 2020, () => 0.4) }, { summerDays: months(1991, 2020, () => 0.3) }], WINDOW) })
     const summer = rows.find(row => row.measure === 'summerDays')!
     // 4.8 and 3.6 days a year, 1.2 apart; and with 0.45 against 0.4 a month, 5.4 against 4.8
-    expect(summer.difference).toBe('+1')
-    const near = summaryRows({ ...contextOf(), rollups: rollUpAll({ summerDays: months(1991, 2020, () => 0.38) }, { summerDays: months(1991, 2020, () => 0.37) }, WINDOW) }).find(row => row.measure === 'summerDays')!
+    expect(summer.differences[0]!.text).toBe('-1')
+    const near = summaryRows({ ...contextOf(), rollups: rollUpAll([{ summerDays: months(1991, 2020, () => 0.38) }, { summerDays: months(1991, 2020, () => 0.37) }], WINDOW) }).find(row => row.measure === 'summerDays')!
     // 4.56 and 4.44: both 5 and 4 at no decimals, the difference 0.12 is written with one
-    expect(near).toMatchObject({ a: '5', b: '4', difference: '+0.1' })
-    expect(near.differenceSpeech).toBe('A is 0.1 days higher than B')
+    expect(near).toMatchObject({ values: ['5', '4'], differences: [{ text: '-0.1' }] })
+    expect(near.differences[0]!.speech).toBe('B is 0.1 days lower than A')
   })
 
   it('has the unit of the measure where the answer holds no series of it, and days only for a count', () => {
@@ -159,18 +160,17 @@ describe('the rows of the summary', () => {
   it('writes no number for a measure with too few shared years and says why, in the row', () => {
     const rows = summaryRows(contextOf({ aFrom: 2005 }))
     const temperature = rows.find(row => row.measure === 'temperatureMean')!
-    expect(temperature).toMatchObject({ a: null, b: null, difference: null, differenceSpeech: null, years: 16 })
+    expect(temperature).toMatchObject({ values: null, differences: [], years: 16 })
     expect(temperature.note).toBe('No figure: shared years 16, at least 20 are needed.')
   })
 
   it('says how many years a measure has where it has fewer than the heading, and nothing where it has as many', () => {
     const context = contextOf({ lackingB: [2001, 2002] })
     // temperature and rain both lack the two years here, so give the rain more
-    const rollups = rollUpAll(
+    const rollups = rollUpAll([
       { temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50) },
       { temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50, [2001, 2002, 2003]) },
-      WINDOW,
-    )
+    ], WINDOW)
     const rows = summaryRows({ ...context, rollups, overlap: overlapOf(rollups, WINDOW) })
     expect(rows.find(row => row.measure === 'temperatureMean')).toMatchObject({ years: 30, fewerThanHeading: false, note: null })
     expect(rows.find(row => row.measure === 'precipitation')).toMatchObject({ years: 27, fewerThanHeading: true, note: 'Years: 27' })
@@ -184,7 +184,7 @@ describe('the rows of the summary', () => {
 
   it('writes the numbers in the language\'s way', () => {
     const rows = summaryRows({ ...contextOf(), language: 'de' })
-    expect(rows.find(row => row.measure === 'temperatureMean')!.a).toBe('11,0')
+    expect(rows.find(row => row.measure === 'temperatureMean')!.values![0]).toBe('11,0')
   })
 
   it('calls the unit of a difference of temperatures kelvin and no other unit anything else', () => {
@@ -214,7 +214,7 @@ describe('the months', () => {
     const rollup = contextOf().rollups.find(entry => entry.measure === 'temperatureMean')!
     const rows = monthRows(rollup, 'en', '–')
     expect(rows).toHaveLength(12)
-    expect(rows[0]).toEqual(['January', '11.0', '10.0', '+1.0'])
+    expect(rows[0]).toEqual(['January', '11.0', '10.0', '-1.0'])
   })
 
   it('has a dash for a month with no figure', () => {
@@ -246,24 +246,44 @@ describe('the file', () => {
     expect(header.every(line => !line.includes('\n'))).toBe(true)
   })
 
-  it('has one table: the year and the twelve months of each measure, A, B and A - B, and the years they rest on', () => {
+  it('has one table: the year and the twelve months of each measure, A, B and B - A, and the years they rest on', () => {
     const table = lines.filter(line => !line.startsWith('# ') && line !== '')
-    expect(table[0]).toBe('Measure,Unit,Year or month,A,B,A - B,Shared years')
+    expect(table[0]).toBe('Measure,Unit,Year or month,A,B,B - A,Shared years')
     expect(table).toHaveLength(1 + 7 * 13)
     // the unit cell says the unit of the difference where it is another one
-    expect(table[1]).toBe('Air temperature,°C (A - B: K),Year,11,10,1,30')
-    expect(table[2]).toBe('Air temperature,°C (A - B: K),January,11,10,1,30')
-    expect(table.find(line => line.startsWith('Precipitation,'))).toBe('Precipitation,mm,Year,720,600,120,30')
+    expect(table[1]).toBe('Air temperature,°C (B - A: K),Year,11,10,-1,30')
+    expect(table[2]).toBe('Air temperature,°C (B - A: K),January,11,10,-1,30')
+    expect(table.find(line => line.startsWith('Precipitation,'))).toBe('Precipitation,mm,Year,720,600,-120,30')
     // plain numbers with a point whatever the language
     expect(csv).not.toContain('11,0')
   })
 
   it('has empty cells for a measure with no figure, and says how many years it has', () => {
     const short = compareCsv(contextOf({ aFrom: 2005 }), ['x'])
-    expect(short).toContain('Air temperature,°C (A - B: K),Year,,,,16')
+    expect(short).toContain('Air temperature,°C (B - A: K),Year,,,,16')
   })
 
   it('names the file by the stations and the years', () => {
     expect(compareFilename([MUNICH, HAMBURG], WINDOW, 'csv')).toBe('compare_03379_01975_1991-2020.csv')
+  })
+})
+
+describe('three sides (GH-4871)', () => {
+  const BERLIN: SideFacts = { letter: 'C', id: '00433', name: 'Berlin-Tempelhof', elevation: null, latitude: 52.4676, longitude: 13.4021, place: null }
+  const sides = [10, 11, 12].map(value => ({ temperatureMean: months(1991, 2020, () => value) }))
+  const rollups = rollUpAll(sides, WINDOW)
+  const context: ReportContext = { ...contextOf(), sides: [MUNICH, HAMBURG, BERLIN], reference: 1, sharedByCount: [30, 30], rollups, overlap: overlapOf(rollups, WINDOW) }
+
+  it('writes the file and the month rows with each side\'s difference from the reference', () => {
+    const lines = compareCsv(context, []).replace('\uFEFF', '').split('\n')
+    expect(lines[0]).toBe('Measure,Unit,Year or month,A,B,C,A - B,C - B,Shared years')
+    expect(lines[1]).toBe('Air temperature,"°C (A - B, C - B: K)",Year,10,11,12,-1,1,30')
+    expect(monthRows(rollups[0]!, 'en', '–', 1)[0]).toEqual(['January', '10.0', '11.0', '12.0', '-1.0', '+1.0'])
+  })
+
+  it('names the side whose height is not given', () => {
+    const text = honestyLines(context).map(line => line.text)
+    expect(text).toContain('The height of C is not given, so it cannot be compared.')
+    expect(text).toContain('A stands 504 m higher than B.')
   })
 })

@@ -89,6 +89,10 @@ _RESOLUTION_CONFIG: dict[Resolution, dict[str, object]] = {
 }
 
 
+#: the year the oldest series begins, at most: what is asked from where the station list gives a station no start
+_FIRST_YEAR = 1800
+
+
 def _time_windows(
     start: dt.datetime,
     end: dt.datetime,
@@ -126,10 +130,10 @@ class FmiObservationValues(TimeseriesValues):
             return pl.DataFrame()
 
         settings = cast("Settings", self._sr.request.settings)
-        start_date = self._sr.start
-        end_date = self._sr.end
-        if not start_date or not end_date:
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None:
             return pl.DataFrame()
+        start_date, end_date = window
 
         resolution = dataset.resolution.value
         config = _RESOLUTION_CONFIG[resolution]

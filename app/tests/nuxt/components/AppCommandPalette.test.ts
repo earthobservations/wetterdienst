@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
+import { useSavedPlaces } from '~/composables/useSavedPlaces'
 import { SEARCH_STATIONS_DEFAULTS, useSettings } from '~/composables/useSettings'
 import { forgetDocsIndex } from '~/utils/docs-search'
 import { buildIndex } from '~/utils/search-index'
@@ -1554,5 +1555,36 @@ describe('the command palette finding places by name', () => {
       await new Promise(resolve => setTimeout(resolve, 700))
       expect(placeQueries).toHaveLength(1)
     })
+  })
+})
+
+describe('a saved place and the result it stands for (GH-5325)', () => {
+  const toelz = { kind: 'town' as const, name: 'Bad Tölz', region: 'Bayern, Deutschland', latitude: 47.7614, longitude: 11.5583 }
+  const dahlem = { kind: 'station' as const, name: 'Berlin-Dahlem (FU)', region: null, latitude: 52.45, longitude: 13.3, station: { provider: 'dwd', network: 'observation', id: '00403' } }
+  const saved: string[] = []
+  const save = (place: typeof toelz | typeof dahlem) => saved.push(useSavedPlaces().add(place).entry!.id)
+  afterEach(() => {
+    saved.splice(0).forEach(id => useSavedPlaces().remove(id))
+  })
+  const labels = (wrapper: Awaited<ReturnType<typeof mountPalette>>) => wrapper.findAll('[role="option"] .font-semibold').map(label => label.text())
+
+  it('lists a saved town once in the search and in the place mode, and the other places as they were', async () => {
+    save(toelz)
+    for (const mode of ['search', 'place'] as const) {
+      const wrapper = await mountSuspended(AppCommandPalette, { attachTo: document.body, props: { mode } })
+      mounted.push(wrapper)
+      await wrapper.find('input[role="combobox"]').setValue('bad t')
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Landkreis Bad Tölz-Wolfratshausen'))
+      expect(labels(wrapper).filter(label => label.endsWith('Bad Tölz'))).toEqual(['Saved place, Bad Tölz'])
+    }
+  })
+
+  it('lists a saved station once in the search', async () => {
+    chooseLists({ measured: true })
+    save(dahlem)
+    const wrapper = await mountPalette()
+    await wrapper.find('input[role="combobox"]').setValue('berl')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Berlin-Marzahn'))
+    expect(labels(wrapper).filter(label => label.includes('Berlin-Dahlem'))).toEqual(['Saved place, Berlin-Dahlem (FU)'])
   })
 })

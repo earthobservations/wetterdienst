@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Teplota, srážky, vítr, vlhkost, tlak, sluneční svit, sníh a další – od desetiminutových hodnot po roční průměry, včetně historických archivů.",
     "kindForecastsTitle": "Předpovědi",
     "kindForecastsDesc": "Staniční předpovědi z modelů DWD MOSMIX a DMO, na hodiny až dny dopředu.",
-    "kindHydrologyTitle": "Vodní stavy",
-    "kindHydrologyDesc": "Stavy a průtoky řek od německé správy vodních cest, anglické Environment Agency a francouzského Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarové kompozity a snímky jednotlivých stanovišť od DWD, pro srážky v pohybu.",
     "kindAlertsTitle": "Výstrahy",
@@ -315,7 +313,7 @@
       "radar": "Srážkový radar DWD nad Německem jako smyčka posledních dvou hodin s předpovědí na další dvě a bouřkovými buňkami navrchu.",
       "kostra": "Návrhové srážky (KOSTRA) DWD pro libovolný bod v Německu: kolik deště spadne za 5 minut až 7 dní a jak často, v tabulce i na křivkách, v mm nebo l/(s·ha).",
       "query": "SQL nad meteorologickými daty mnoha poskytovatelů: pojmenuj v dotazu stanice, parametry a data a dotaz se spustí ve tvém prohlížeči nad řádky, které pošle server.",
-      "compare": "Porovnej vedle sebe dvě stanice nebo místa německé meteorologické služby: teplota, srážky, sluneční svit, mrazové a letní dny za roky, které mají obě."
+      "compare": "Porovnej vedle sebe až čtyři stanice nebo místa německé meteorologické služby: teplota, srážky, sluneční svit, mrazové a letní dny za roky, které mají všechny."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Tvůrce a správce",
     "maintainerAge": "věk: {age}",
     "maintainerText2": "Provozuje také hostovanou instanci na wetterdienst.eobs.org, která zdarma poskytuje tuto aplikaci, API i koncový bod MCP.",
-    "maintainerBio": "Benjamin Wetterdienst vymyslel a dodnes jej rozvíjí. V roce 2020 dokončil v Drážďanech magisterské studium hydrologie a od té doby pracuje jako datový inženýr – hydrologie mu zůstala: knihovna vedle počasí pokrývá i vodní stavy a průtoky.",
+    "maintainerBio": "Benjamin Wetterdienst vymyslel a dodnes jej rozvíjí. V roce 2020 dokončil v Drážďanech magisterské studium hydrologie a od té doby pracuje jako datový inženýr.",
     "coAuthorRole": "Spolusprávce",
     "coAuthorBio": "Andreas je u Wetterdienstu od června 2020 a stará se o to, co udržuje knihovnu při životě, spíš než o to, co je vidět: průběžnou integraci, balení, radarové testy a dokumentaci. Mimo tento projekt vyvíjí otevřené nástroje pro data, mezi nimi Kotori a PatZilla, a je uveden jako spoluautor Wetterdienstu.",
     "contributorsText": "V průběhu let přispěla řada dalších lidí adaptéry, funkcemi a opravami.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Zobrazit tento bod na mapě",
     "moreIn": "Dalších {count} v: {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} z {total}",
     "stationsForecast": "Stanice: předpověď DWD",
     "stationsMeasured": "Stanice: měření DWD",
     "stationsGhcn": "Stanice: NOAA GHCN denní",
@@ -469,7 +468,6 @@
     "reset": "Obnovit výchozí hodnoty",
     "savedHint": "Změny se ukládají automaticky.",
     "unitsWeather": "Počasí",
-    "unitsOther": "Hydrologie a další",
     "unitPrecipitationIntensity": "Intenzita srážek",
     "unitAngle": "Úhel / směr",
     "unitFraction": "Podíl / pokrytí",
@@ -483,15 +481,10 @@
     "unitTime": "Čas",
     "unitDuration": "Doba trvání",
     "unitDegreeDay": "Denostupně",
-    "unitConcentration": "Koncentrace",
-    "unitConductivity": "Vodivost",
-    "unitVolumePerTime": "Průtok",
-    "unitVolume": "Objem",
     "unitDegreeHour": "Hodinostupně",
     "unitDimensionless": "Bezrozměrné / index",
     "unitMassPerVolume": "Hmotnost na objem",
     "unitSignificantWeather": "Významné počasí",
-    "unitTurbidity": "Zákal",
     "unitWindScale": "Stupnice větru",
     "bar": {
       "title": "Uspořádat nástroje",
@@ -556,14 +549,6 @@
     "second": "Sekundy (s)",
     "minute": "Minuty (min)",
     "hour": "Hodiny (h)",
-    "milligram_per_liter": "Miligramy na litr (mg/l)",
-    "gram_per_liter": "Gramy na litr (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens na centimetr (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens na metr (µS/m)",
-    "siemens_per_centimeter": "Siemens na centimetr (S/cm)",
-    "siemens_per_meter": "Siemens na metr (S/m)",
-    "liter_per_second": "Litry za sekundu (l/s)",
-    "cubic_meter_per_second": "Krychlové metry za sekundu (m³/s)",
     "degree_celsius_day": "Denostupeň Celsia (°Cd)",
     "degree_kelvin_day": "Denostupeň Kelvina (Kd)",
     "degree_fahrenheit_day": "Denostupeň Fahrenheita (°Fd)"
@@ -704,7 +689,6 @@
       "roadStations": "Silniční meteorologické stanice",
       "fromMeasurementToValue": "Od měření k hodnotě",
       "normals": "Klimatické normály",
-      "waterLevel": "Vodní stav a průtok",
       "time": "Čas",
       "observationForecastDerived": "Pozorování, předpověď a odvozená data",
       "dataQuality": "Kvalita dat"
@@ -989,6 +973,10 @@
     "stationNotFound": "Stanice nenalezena",
     "openFull": "Otevřít úplnou předpověď",
     "poweredBy": "Pohání Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} už není v nabídce: Wetterdienst čte data o počasí a klimatu. Pro data o řekách použij RivRetrieve.",
+    "link": "Data o řekách"
   },
   "notFound": {
     "title": "Stránka nenalezena",
@@ -1302,7 +1290,9 @@
     "nearest": "Nejbližší stanice u místa {place}: {station}, vzdálená {distance}.",
     "tooFar": "V okruhu {reach} km od místa {place} není žádná stanice. Nejbližší, {station}, je vzdálená {distance}, proto se nevybírá.",
     "noneNear": "U místa {place} nebyla nalezena žádná stanice.",
-    "noLookup": "Nejprve vyber data, pak lze použít uložené místo."
+    "noLookup": "Nejprve vyber data, pak lze použít uložené místo.",
+    "starred": "Uložené místo",
+    "showAll": "Zobrazit všechna uložená místa ({total})"
   },
   "interpolation": {
     "source": "Zdroj",
@@ -2069,7 +2059,7 @@
   },
   "compare": {
     "title": "Porovnání",
-    "subtitle": "Dvě stanice nebo místa vedle sebe: klimatický přehled za roky, které mají obě.",
+    "subtitle": "Až čtyři stanice nebo místa vedle sebe: klimatický přehled za roky, které mají všechny.",
     "navLabel": "Porovnání",
     "sidesTitle": "Dvě stanice nebo místa",
     "sideHeading": "Strana {letter}",
@@ -2122,7 +2112,12 @@
       "caption": "Klimatický přehled stanic {a} a {b} za roky, které mají obě",
       "measure": "Veličina",
       "monthsCaption": "{measure}, {unit}: měsíce roku, průměr za roky, které mají obě",
-      "month": "Měsíc"
+      "month": "Měsíc",
+      "captionMany": "Klimatický přehled stanic {stations} za roky, které mají všechny",
+      "monthsCaptionMany": "{measure}, {unit}: měsíce roku, průměr za roky, které mají všechny",
+      "station": "Stanice",
+      "value": "Hodnota",
+      "from": "Rozdíl oproti {letter}"
     },
     "row": {
       "years": "Roky: {years}",
@@ -2134,7 +2129,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: dvanáct měsíců, {a} a {b}. Hodnoty jsou v tabulce pod grafem.",
-      "none": "Žádné grafy: žádná veličina nemá dost společných let na číslo."
+      "none": "Žádné grafy: žádná veličina nemá dost společných let na číslo.",
+      "labelMany": "{measure}, {unit}: dvanáct měsíců stanic {stations}. Hodnoty jsou v tabulce pod grafem."
     },
     "honesty": {
       "title": "Co se porovnává a co chybí",
@@ -2158,12 +2154,20 @@
       "outage": "DWD nedodal každý soubor nebo každou stanici, takže z toho důvodu mohou některé roky chybět. Je to výpadek, ne mezera v řadě: zkus to později.",
       "differsText": "Stanice se liší výškou a okolím. Přesuny stanice a výměny přístrojů se nezkoumají: hodnoty jsou naměřené, nehomogenizované.",
       "rounding": "Rozdíl se počítá z čísel před zaokrouhlením.",
-      "overYears": "Roky {from}–{to}. Roky, v nichž mají obě všech dvanáct měsíců: {shared} z {years}."
+      "overYears": "Roky {from}–{to}. Roky, v nichž mají obě všech dvanáct měsíců: {shared} z {years}.",
+      "overYearsMany": "Roky {from}–{to}. Roky, v nichž mají všechny všech dvanáct měsíců: {shared} z {years}.",
+      "overNoneMany": "Roky {from}–{to}. Žádný rok, v němž by všechny měly všech dvanáct měsíců.",
+      "ruleMany": "Rok se počítá, jen když má každá strana všech jeho dvanáct měsíců. Každá veličina se počítá zvlášť, a má-li méně let, řekne to její řádek. Číslo potřebuje alespoň {min} společných let.",
+      "apartPair": "{a} a {b} jsou od sebe {distance}.",
+      "lapseMany": "Jako hrubé pravidlo je vzduch na každých 100 m výšky asi o {rate} K chladnější, což by samo činilo asi: {list}. Pravidlo je hrubé a neplatí při inverzích a v údolích; žádná hodnota se neupravuje.",
+      "costPair": "Společné roky {a} a {b}: {count}.",
+      "costWith": "S {letter} ({station}): {count}.",
+      "heightMissingMany": "Nadmořská výška stran {list} není uvedena, nelze ji porovnat."
     },
     "method": {
       "title": "Jak čísla vznikají",
       "link": "Jak čísla vznikají, na stránce metod",
-      "sectionTitle": "Porovnání dvou stanic nebo míst"
+      "sectionTitle": "Porovnání stanic nebo míst"
     },
     "csv": {
       "measure": "Veličina",
@@ -2184,11 +2188,29 @@
     "useStationOf": "Použít {station} pro {place}",
     "stationsPending": "Načítám stanice …",
     "brief": {
-      "years": "Společné roky {from}–{to}: {shared} z {years}."
+      "years": "Společné roky {from}–{to}: {shared} z {years}.",
+      "heights": "Nadmořské výšky: {list}."
     },
     "details": "Podrobnosti",
     "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu teploty.",
-    "placeTooShort": "{place}: žádná stále měřící stanice do {reach} km nemá dost dlouhou řadu pro {from}–{to}. Použita je nejbližší, {station}, {distance} daleko; její řada je příliš krátká pro většinu čísel."
+    "placeTooShort": "{place}: žádná stále měřící stanice do {reach} km nemá dost dlouhou řadu pro {from}–{to}. Použita je nejbližší, {station}, {distance} daleko; její řada je příliš krátká pro většinu čísel.",
+    "sidesTitleMany": "Stanice nebo místa",
+    "addSide": "Přidat stanici nebo místo",
+    "removeSide": "Odebrat stranu {letter}",
+    "reference": "Rozdíly oproti",
+    "referenceTag": "srovnávací",
+    "emptyMany": "Vyber stanici nebo místo aspoň pro dvě strany.",
+    "sameStationMany": "Dvě strany jsou tatáž stanice. Vyber pro jednu z nich jinou stanici nebo místo.",
+    "announceDoneMany": "Porovnání načteno. Roky, které mají všechny: {shared} z {years}.",
+    "change": "Změnit",
+    "changeSide": "Změnit stranu {letter}",
+    "done": "Hotovo",
+    "short": {
+      "without": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Bez {station} je jich {count}.",
+      "none": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Odebrat jednu z nich nestačí.",
+      "remove": "Porovnat bez {letter} ({station})",
+      "removed": "{station} se už neporovnává."
+    }
   },
   "getData": {
     "button": "Získat tato data",

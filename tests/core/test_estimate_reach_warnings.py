@@ -446,7 +446,7 @@ def test_the_ranking_is_cut_to_the_window_with_or_without_a_check_of_the_number(
 
     without_check = hold_stations_in_reach(request, ranked, _estimated(request))
     counted: list[int] = []
-    request._check_reach = counted.append  # noqa: SLF001
+    request._check_reach = lambda stations: counted.append(stations.df.get_column("station_id").n_unique())  # noqa: SLF001
     with_check = hold_stations_in_reach(request, ranked, _estimated(request))
 
     assert without_check.df.get_column("station_id").to_list() == with_check.df.get_column("station_id").to_list()
@@ -1037,7 +1037,7 @@ def test_a_network_whose_list_bounds_state_nothing_is_not_cut_to_the_window(monk
 
     library = hold_stations_in_reach(request, ranked, _estimated(request))
     counted: list[int] = []
-    request._check_reach = counted.append  # noqa: SLF001
+    request._check_reach = lambda stations: counted.append(stations.df.get_column("station_id").n_unique())  # noqa: SLF001
     checked = hold_stations_in_reach(request, ranked, _estimated(request))
 
     assert library.df.get_column("station_id").to_list() == ["27174", "11111"]
@@ -1471,7 +1471,7 @@ def test_a_request_of_only_uncovered_parameters_ranks_no_station_and_reads_no_va
     reached: list[int] = []
     begin_response()
     request = _request(*UNCOVERED[estimate])
-    request._check_reach = reached.append  # noqa: SLF001
+    request._check_reach = lambda stations: reached.append(stations.df.get_column("station_id").n_unique())  # noqa: SLF001
 
     result = getattr(request, estimate)(INSIDE)
 
@@ -1514,7 +1514,7 @@ def test_the_radius_and_the_count_of_stations_read_the_parameters_that_are_estim
     reached: list[int] = []
     begin_response()
     request = _request(UNCOVERED[estimate][0], TEMPERATURE, options=Options(estimate_radius={left_out: 500.0}))
-    request._check_reach = reached.append  # noqa: SLF001
+    request._check_reach = lambda stations: reached.append(stations.df.get_column("station_id").n_unique())  # noqa: SLF001
 
     getattr(request, estimate)(POINT)
 
@@ -1708,7 +1708,7 @@ def test_a_station_of_an_uncovered_dataset_is_not_ranked_counted_or_read(
     reached: list[int] = []
     begin_response()
     request = _request(ZENITH, TEMPERATURE)
-    request._check_reach = reached.append  # noqa: SLF001
+    request._check_reach = lambda stations: reached.append(stations.df.get_column("station_id").n_unique())  # noqa: SLF001
 
     getattr(request, estimate)(INSIDE)
 

@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Temperatur, Nedderslag, Wind, Füchtigkeit, Druck, Sünnschien, Snee un mehr – vun Tien-Minuten-Weerten bet to Jöhrsmiddeln, mit oole Archiven.",
     "kindForecastsTitle": "Utsichten",
     "kindForecastsDesc": "Stationsutsichten ut de DWD-Modelle MOSMIX un DMO, Stünnen bet Daag vörut.",
-    "kindHydrologyTitle": "Waterstänn",
-    "kindHydrologyDesc": "Waterstänn un Afloop vun de Waterstraten- un Schippfohrtsverwaltung, vun de Environment Agency ut England un vun dat franzöösche Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarkomposite un Enkelstandort-Scans vun'n DWD, för den Nedderslag op sien Gang.",
     "kindAlertsTitle": "Wedderwarnungen",
@@ -315,7 +313,7 @@
       "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de neegsten twee un de Dunnerwedder-Zellen dorop.",
       "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Daag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
       "query": "SQL över de Wedderdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Datumsangaven, un se löppt in dien Browser op de Reegen, de de Server schickt.",
-      "compare": "Vergliek twee Stationen oder Oorten vun den Düütschen Wedderdeenst blangenanner: Temperatur, Nedderslag, Sünnschien, Frost- un Summerdaag över de Johren, de beide hebbt."
+      "compare": "Vergliek bet to veer Stationen oder Oorten vun'n Düütschen Wederdeenst blangenanner: Temperatur, Nedderslag, Sünnschien, Frost- un Sommerdaag över de Johren, de all hebbt."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Erfinner un Maintainer",
     "maintainerAge": "{age} Johr oold",
     "maintainerText2": "He bedrifft ok de apenbare Instanz ünner wetterdienst.eobs.org, de disse App, de API un den MCP-Endpunkt ümsüss bereitstellt.",
-    "maintainerBio": "Benjamin hett Wetterdienst erfunnen un entwickelt dat bet vundaag wieter. He hett 2020 in Dresden sienen MSc in Hydrologie maakt un arbeit siet dat as Data Engineer – de Hydrologie is em bleven: Blangen dat Wedder deckt de Bibliotheek ok Waterstänn un Afloop af.",
+    "maintainerBio": "Benjamin hett Wetterdienst erfunnen un entwickelt dat bet vundaag wieter. He hett 2020 in Dresden sienen MSc in Hydrologie maakt un arbeit siet dat as Data Engineer.",
     "coAuthorRole": "Co-Maintainer",
     "coAuthorBio": "Andreas is siet Juni 2020 bi Wetterdienst dorbi un kümmert sik üm dat, wat een Bibliotheek an't Leven höllt, nich üm dat, wat man süht: Continuous Integration, Paketeren, de Radar-Tests un de Dokumentatschoon. Doröver ut boot he Open-Source-Warktüüg för Daten, dorünner Kotori un PatZilla, un is as Co-Autor vun Wetterdienst nöömt.",
     "contributorsText": "Noch väl mehr hebbt över de Johren Adapters, Funkschonen un Korrekturen bidragen.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Düssen Punkt op de Kaart wiesen",
     "moreIn": "{count} mehr in {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} vun {total}",
     "stationsForecast": "Stationen: DWD-Utsicht",
     "stationsMeasured": "Stationen: DWD-Meetweerten",
     "stationsGhcn": "Stationen: NOAA GHCN, daglich",
@@ -469,7 +468,6 @@
     "reset": "Op Standard trüchsetten",
     "savedHint": "Ännern warrt vun sülvst spiekert.",
     "unitsWeather": "Wedder",
-    "unitsOther": "Hydrologie & Tüdelkraam",
     "unitPrecipitationIntensity": "Nedderslagsintensität",
     "unitAngle": "Winkel / Richten",
     "unitFraction": "Deel / Bedeckung",
@@ -483,15 +481,10 @@
     "unitTime": "Tiet",
     "unitDuration": "Duur",
     "unitDegreeDay": "Graaddaag",
-    "unitConcentration": "Konzentratschoon",
-    "unitConductivity": "Leetfähigkeit",
-    "unitVolumePerTime": "Dörchfloot",
-    "unitVolume": "Volumen",
     "unitDegreeHour": "Graadstünn",
     "unitDimensionless": "Dimensionslos / Index",
     "unitMassPerVolume": "Masse je Volumen",
     "unitSignificantWeather": "Signifikantes Wedder",
-    "unitTurbidity": "Trübung",
     "unitWindScale": "Windskala",
     "bar": {
       "title": "Warktüüch ordnen",
@@ -556,14 +549,6 @@
     "second": "Sekunnen (s)",
     "minute": "Minuten (min)",
     "hour": "Stünnen (h)",
-    "milligram_per_liter": "Milligramm je Liter (mg/l)",
-    "gram_per_liter": "Gramm je Liter (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens je Zentimeter (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens je Meter (µS/m)",
-    "siemens_per_centimeter": "Siemens je Zentimeter (S/cm)",
-    "siemens_per_meter": "Siemens je Meter (S/m)",
-    "liter_per_second": "Liter je Sekunn (l/s)",
-    "cubic_meter_per_second": "Kubikmeter je Sekunn (m³/s)",
     "degree_celsius_day": "Graaddaag Celsius (°Cd)",
     "degree_kelvin_day": "Graaddaag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graaddaag Fahrenheit (°Fd)"
@@ -704,7 +689,6 @@
       "roadStations": "Weerstationen an de Straat",
       "fromMeasurementToValue": "Vun't Meten to'n Weert",
       "normals": "Klimanormaalweerten",
-      "waterLevel": "Waterstand un Afloop",
       "time": "Tiet",
       "observationForecastDerived": "Beobachten, Utsicht un afleedte Daten",
       "dataQuality": "Qualiteet vun de Daten"
@@ -989,6 +973,10 @@
     "stationNotFound": "Station nich funnen",
     "openFull": "Hele Utsicht apenmaken",
     "poweredBy": "Bereitstellt vun Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} gifft dat nich mehr: Wetterdienst leest Wetter- un Klimadaten. För Stroomdaten gifft dat RivRetrieve.",
+    "link": "Stroomdaten"
   },
   "notFound": {
     "title": "Siet nich funnen",
@@ -1302,7 +1290,9 @@
     "nearest": "Neegste Station bi {place}: {station}, {distance} weg.",
     "tooFar": "Binnen {reach} km vun {place} liggt keen Station. De neegste, {station}, is {distance} weg un warrt dorüm nich utsöcht.",
     "noneNear": "Bi {place} wöör keen Station funnen.",
-    "noLookup": "Söök eerst de Daten ut; denn kann en spiekerten Oort bruukt warrn."
+    "noLookup": "Söök eerst de Daten ut; denn kann en spiekerten Oort bruukt warrn.",
+    "starred": "Spiekerten Oort",
+    "showAll": "All spiekerten Oorte wiesen ({total})"
   },
   "interpolation": {
     "source": "Quell",
@@ -2069,7 +2059,7 @@
   },
   "compare": {
     "title": "Vergliek",
-    "subtitle": "Twee Stationen oder Oorten blangenanner: en Klimaöverblick över de Johren, de beide hebbt.",
+    "subtitle": "Bet to veer Stationen oder Oorten blangenanner: en Klimaöverblick över de Johren, de all hebbt.",
     "navLabel": "Vergliek",
     "sidesTitle": "Twee Stationen oder Oorten",
     "sideHeading": "Siet {letter}",
@@ -2122,7 +2112,12 @@
       "caption": "Klimaöverblick vun {a} un {b} över de Johren, de beide hebbt",
       "measure": "Grött",
       "monthsCaption": "{measure}, {unit}: de Maanden vun dat Johr, Dörchschnitt över de Johren, de beide hebbt",
-      "month": "Maand"
+      "month": "Maand",
+      "captionMany": "Klimaöverblick vun {stations} över de Johren, de all hebbt",
+      "monthsCaptionMany": "{measure}, {unit}: de Maanden vun dat Johr, Dörchschnitt över de Johren, de all hebbt",
+      "station": "Station",
+      "value": "Weert",
+      "from": "Ünnerscheed to {letter}"
     },
     "row": {
       "years": "Johren: {years}",
@@ -2134,7 +2129,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: twölf Maanden, {a} un {b}. De Weerten staht in de Tabell ünner dat Diagramm.",
-      "none": "Keen Diagrammen: Keen Grött hett nog gemeensame Johren för en Tall."
+      "none": "Keen Diagrammen: Keen Grött hett nog gemeensame Johren för en Tall.",
+      "labelMany": "{measure}, {unit}: twölf Maanden vun {stations}. De Weerten staht in de Tabell ünner dat Diagramm."
     },
     "honesty": {
       "title": "Wat vergleken warrt un wat fehlt",
@@ -2158,12 +2154,20 @@
       "outage": "De DWD hett nich elke Datei oder Station levert, köönt dorüm en poor Johren fehlen. Dat is en Utfall un keen Lück in de Reeg: Versöök dat later noch eenmal.",
       "differsText": "De Stationen unnerscheedt sik in Höögde un Ümgeven. Ümtööch vun en Station un Wessel vun de Geräte warrt nich ankeken: De Weerten sünd meten, nich homogeniseert.",
       "rounding": "De Unnerscheed warrt ut de Tallen vör dat Runnen maakt.",
-      "overYears": "Johren {from}–{to}. Johren, in de beide all twölf Maanden hebbt: {shared} vun {years}."
+      "overYears": "Johren {from}–{to}. Johren, in de beide all twölf Maanden hebbt: {shared} vun {years}.",
+      "overYearsMany": "Johren {from}–{to}. Johren, in de all de twölf Maanden vull hebbt: {shared} vun {years}.",
+      "overNoneMany": "Johren {from}–{to}. Keen Johr, in dat all de twölf Maanden vull hebbt.",
+      "ruleMany": "En Johr telt blots, wenn elke Siet all sien twölf Maanden hett. Elke Grött warrt för sik tellt, un hett se weniger Johren, seggt dat ehr Reeg. För en Tall warrt mindestens {min} gemeensame Johren bruukt.",
+      "apartPair": "{a} un {b} liggt {distance} utenanner.",
+      "lapseMany": "As Daumenregel is de Luft pro 100 m Höögde ungefähr {rate} K koolder, wat alleen ungefähr so veel utmaken schull: {list}. De Regel is grof un stimmt bi Inversionen un in Dalen nich; keen Weert warrt anpasst.",
+      "costPair": "Gemeensame Johren vun {a} un {b}: {count}.",
+      "costWith": "Mit {letter} ({station}): {count}.",
+      "heightMissingMany": "De Höögde vun {list} is nich angeven un kann nich vergleken warrn."
     },
     "method": {
       "title": "Wo de Tallen maakt warrt",
       "link": "Wo de Tallen maakt warrt, op de Siet vun de Methoden",
-      "sectionTitle": "Vergliek vun twee Stationen oder Oorten"
+      "sectionTitle": "Vergliek vun Stationen oder Oorten"
     },
     "csv": {
       "measure": "Grött",
@@ -2184,11 +2188,29 @@
     "useStationOf": "{station} för {place} bruken",
     "stationsPending": "De Stationen warrt laadt …",
     "brief": {
-      "years": "Gemeensame Johren {from}–{to}: {shared} vun {years}."
+      "years": "Gemeensame Johren {from}–{to}: {shared} vun {years}.",
+      "heights": "Höögden: {list}."
     },
     "details": "Enkelheiten",
     "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Temperaturreeg.",
-    "placeTooShort": "{place}: Keen Station binnen {reach} km, de noch Weerten levert, hett en Reeg, de för {from}–{to} lang genoog is. Bruukt warrt de neegste, {station}, {distance} weg; ehr Reeg is för de meisten Tallen to kort."
+    "placeTooShort": "{place}: Keen Station binnen {reach} km, de noch Weerten levert, hett en Reeg, de för {from}–{to} lang genoog is. Bruukt warrt de neegste, {station}, {distance} weg; ehr Reeg is för de meisten Tallen to kort.",
+    "sidesTitleMany": "Stationen oder Oorten",
+    "addSide": "Station oder Oort dortodoon",
+    "removeSide": "Siet {letter} wegnehmen",
+    "reference": "Ünnerscheden to",
+    "referenceTag": "Betog",
+    "emptyMany": "Söök för mindestens twee Sieden en Station oder en Oort ut.",
+    "sameStationMany": "Twee Sieden sünd de sülve Station. Söök för een dorvun en anner Station oder en annern Oort ut.",
+    "announceDoneMany": "Vergliek laadt. Johren, de all hebbt: {shared} vun {years}.",
+    "change": "Ännern",
+    "changeSide": "Siet {letter} ännern",
+    "done": "Trech",
+    "short": {
+      "without": "Keen Tall: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Ahn {station} sünd dat {count}.",
+      "none": "Keen Tall: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Een dorvun wegtonehmen langt nich.",
+      "remove": "Ahn {letter} ({station}) verglieken",
+      "removed": "{station} warrt nich mehr vergleken."
+    }
   },
   "getData": {
     "button": "Disse Daten halen",

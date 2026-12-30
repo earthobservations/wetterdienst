@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ContentSurroundLink } from '@nuxt/ui'
 import { createReusableTemplate } from '@vueuse/core'
+import { docsRedirect } from '#shared/utils/docs-redirects'
 import { canonicalUrl } from '#shared/utils/seo'
 import DocsCodeBlock from '~/components/DocsCodeBlock.vue'
 import DocsInlineCode from '~/components/DocsInlineCode.vue'
@@ -38,8 +39,14 @@ if (moved)
   await navigateTo(moved, { replace: true })
 
 const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isServerRoute.value || moved ? Promise.resolve(null) : queryCollection('docs').path(path.value).first(), { watch: [path] })
-if (!page.value && !isServerRoute.value && !moved)
-  throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
+if (!page.value && !isServerRoute.value && !moved) {
+  // a page that was removed (the river networks', GH-5282) is redirected by the server, which a click inside the app never asks: a backend from before the
+  // removal still lists its providers, and their pages link here
+  const redirected = docsRedirect(path.value)
+  if (!redirected)
+    throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
+  await navigateTo(redirected, { replace: true })
+}
 
 // the navigation is the layout's (`layouts/docs.vue`): the path above the title, and the groups for the neighbours
 const { groups, crumbs } = useDocsNavigation()

@@ -360,21 +360,21 @@ describe('two stations of a link', () => {
     expect(wrapper.find('[data-testid="compare-chart-temperatureMean"] [data-testid="compare-chart-legend"] defs pattern').exists()).toBe(false)
   })
 
-  it('writes a row for each of the seven measures with the figures of A, B and A - B, made by the roll-up', async () => {
+  it('writes a row for each of the seven measures with the figures of A, B and B - A, made by the roll-up', async () => {
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await shown(wrapper)
     const records = recordsOfAnswer(statisticsAnswer(['03379', '01975'], { timestamp: '1991/2020' }), ['03379', '01975'])
-    const rollups = rollUpAll(records.months.get('03379')!, records.months.get('01975')!, { from: 1991, to: 2020 })
+    const rollups = rollUpAll([records.months.get('03379')!, records.months.get('01975')!], { from: 1991, to: 2020 })
     expect(overlapOf(rollups, { from: 1991, to: 2020 }).shared).toBe(30)
     const rows = wrapper.findAll('[data-testid="compare-table"] tbody tr')
     expect(rows).toHaveLength(COMPARE_MEASURES.length)
     const temperature = rollups[0]!
     const cells = rows[0]!.findAll('td').map(cell => cell.text())
-    expect(cells[0]).toBe(temperature.year.a!.toFixed(1))
-    expect(cells[1]).toBe(temperature.year.b!.toFixed(1))
-    expect(cells[2]!.replace('\u00A0', ' ')).toContain(`${temperature.year.difference! > 0 ? '+' : ''}${temperature.year.difference!.toFixed(1)} K`)
+    expect(cells[0]).toBe(temperature.year[0]!.toFixed(1))
+    expect(cells[1]).toBe(temperature.year[1]!.toFixed(1))
+    expect(cells[2]!.replace('\u00A0', ' ')).toContain(`${temperature.year[1]! > temperature.year[0]! ? '+' : ''}${(temperature.year[1]! - temperature.year[0]!).toFixed(1)} K`)
     // the sign is spelled out for a screen reader
-    expect(rows[0]!.find('td.font-medium .sr-only').text()).toMatch(/^A is \d\.\d K (higher|lower) than B$/)
+    expect(rows[0]!.find('td.font-medium .sr-only').text()).toMatch(/^B is \d\.\d K (higher|lower) than A$/)
     expect(rows[0]!.find('th').text()).toContain('Air temperature, mean of the year')
   })
 
@@ -587,7 +587,7 @@ describe('the address', () => {
   it('keeps the sides in their order and the order is swapped by Swap', async () => {
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await shown(wrapper)
-    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975']))
+    expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975'])
     await byId(wrapper, 'compare-swap').trigger('click')
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
     // the letters follow: Hamburg is A now, and the statistics of the pair are the ones kept for the visit
@@ -603,7 +603,7 @@ describe('the address', () => {
     await swap.trigger('click')
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975']))
     await new Promise(resolve => setTimeout(resolve, 300))
-    expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975'])
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975']))
     expect(byId(wrapper, 'compare-honesty').text()).toContain('A: München-Stadt (station 03379)')
   })
 
@@ -716,5 +716,130 @@ describe('a station chosen under a place while the browser is still asked for th
     fix!()
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/19912'])
+  })
+})
+
+const FOUR = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433&side=dwd/observation/05792'
+const THREE = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433'
+
+describe('the comparison of three and four sides (GH-4871)', () => {
+  it('asks once for all of them, and shows a column for each with the difference from the reference under it', async () => {
+    const wrapper = await mountCompare(THREE)
+    await shown(wrapper)
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.stations).toBe('00433,01975,03379')
+    const heads = wrapper.findAll('[data-testid="compare-table"] thead th').map(head => head.text())
+    expect(heads).toHaveLength(4)
+    expect(heads[1]).toContain('reference')
+    expect(heads[2]).toContain('B − A')
+    expect(heads[3]).toContain('C − A')
+    // the made-up Hamburg is 0.4 K colder than Munich
+    expect(wrapper.find('[data-testid="compare-row-temperatureMean"] [data-testid="compare-cell-b"] .sr-only').text()).toBe('B is 0.4 K lower than A')
+    expect(byId(wrapper, 'compare-swap').exists()).toBe(false)
+  })
+
+  it('takes the differences from the side the link names', async () => {
+    const wrapper = await mountCompare(`${THREE}&ref=b`)
+    await shown(wrapper)
+    expect(wrapper.find('[data-testid="compare-row-temperatureMean"] [data-testid="compare-cell-a"] .sr-only').text()).toBe('A is 0.4 K higher than B')
+    expect(queryOfRoute().ref).toBe('b')
+  })
+
+  it('says how many years each added side costs', async () => {
+    const wrapper = await mountCompare(FOUR)
+    await shown(wrapper)
+    // Zugspitze has twelve full years of 1991-2020
+    expect(byId(wrapper, 'compare-left').text()).toContain('Shared years of A and B: 30. With C (Berlin-Tempelhof): 30. With D (Zugspitze): 12.')
+  })
+
+  it('adds a side up to four and takes it away again, keeping what was compared', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-add').trigger('click')
+    expect(byId(wrapper, 'compare-side-c').exists()).toBe(true)
+    // a side still to be chosen changes nothing of the comparison and asks for nothing
+    expect(byId(wrapper, 'compare-table').exists()).toBe(true)
+    expect(asked).toHaveLength(1)
+    await byId(wrapper, 'compare-add').trigger('click')
+    expect(byId(wrapper, 'compare-add').exists()).toBe(false)
+    await byId(wrapper, 'compare-remove-d').trigger('click')
+    await byId(wrapper, 'compare-remove-c').trigger('click')
+    expect(byId(wrapper, 'compare-remove-a').exists()).toBe(false)
+    expect(byId(wrapper, 'compare-swap').exists()).toBe(true)
+    expect(byId(wrapper, 'compare-table').exists()).toBe(true)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('draws each side with its letter\'s mark where a slot between is empty', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/03379&side=&side=dwd/observation/00433')
+    await shown(wrapper)
+    const chart = byId(wrapper, 'compare-chart-temperatureMean')
+    expect(chart.find('svg.compare-chart .cc-c').exists()).toBe(true)
+    expect(chart.find('svg.compare-chart .cc-b').exists()).toBe(false)
+    const rain = byId(wrapper, 'compare-chart-precipitation')
+    // two sides are bars, the second hatched, in the chart as in its legend
+    expect(rain.findAll('svg.compare-chart rect.cc-c.cc-line')).toHaveLength(12)
+    expect(rain.findAll('[data-testid="compare-chart-legend"] [data-side="C"] rect[fill^="url"]')).toHaveLength(1)
+    expect(rain.findAll('[data-testid="compare-chart-legend"] [data-side="A"] rect[fill^="url"]')).toHaveLength(0)
+  })
+
+  it('keeps the reference the station it was where a side before it goes, and takes A where it goes itself', async () => {
+    const wrapper = await mountCompare(`${THREE}&ref=c`)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-remove-a').trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute().ref).toBe('b'))
+    expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/00433'])
+  })
+
+  it('takes A as the reference where the reference itself is taken away', async () => {
+    const wrapper = await mountCompare(`${FOUR}&ref=b`)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-remove-b').trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute().side).toHaveLength(3))
+    expect(queryOfRoute().ref).toBeUndefined()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="compare-table"] thead').text()).toContain('B − A'), { timeout: 5000 })
+    expect(wrapper.findAll('[data-testid="compare-table"] thead th')[1]!.text()).toContain('reference')
+  })
+
+  it('takes a link that names more sides than the page has, while it is open', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    await useRouter().push(`/compare${FOUR}`)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-d').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="compare-table"] thead th')).toHaveLength(5), { timeout: 5000 })
+  })
+})
+
+describe('the differences of two sides, and a short record that would leave none of three or four (GH-4871)', () => {
+  const SHORT = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/05792'
+
+  it('counts two sides from the reference as well, A unless the link says B', async () => {
+    const wrapper = await mountCompare(`${MUNICH_HAMBURG}&ref=b`)
+    await shown(wrapper)
+    expect(wrapper.find('[data-testid="compare-table"] thead').text()).toContain('A − B')
+    expect(byId(wrapper, 'compare-reference').exists()).toBe(true)
+  })
+
+  it('names the side that costs the years, once, and compares without it', async () => {
+    const wrapper = await mountCompare(SHORT)
+    await shown(wrapper)
+    const short = byId(wrapper, 'compare-short')
+    expect(short.text()).toContain('No figure: 20 shared years are needed, and these sides have 12. Without C (Zugspitze) there are 30.')
+    expect(wrapper.findAll('[data-testid="compare-short"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid^="compare-note-"]').exists()).toBe(false)
+    expect(byId(wrapper, 'compare-left').exists() ? byId(wrapper, 'compare-left').text() : '').not.toContain('Too few shared years')
+    expect(byId(wrapper, 'compare-no-charts').exists()).toBe(false)
+    await byId(wrapper, 'compare-short-remove').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-status').text()).toContain('Zugspitze is no longer compared. Comparison loaded.'), { timeout: 5000 })
+    expect(document.activeElement?.tagName).toBe('H2')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975']))
+  })
+
+  it('offers no button where taking one side away is not enough', async () => {
+    // two stations with short records
+    const wrapper = await mountCompare(`${SHORT}&side=dwd/observation/19913`)
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-short').text()).toContain('Taking one of them away is not enough.')
+    expect(byId(wrapper, 'compare-short-remove').exists()).toBe(false)
   })
 })

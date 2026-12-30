@@ -24,7 +24,6 @@ export interface ProviderTool {
  * network's code. `tests/ui/test_app_provider_tools.py` holds that each such network of the registry is named here.
  */
 export const NETWORK_LABELS: Readonly<Record<string, string>> = {
-  hydrology: 'home.kindHydrologyTitle',
   meteorology: 'settings.unitsWeather',
 }
 
@@ -52,7 +51,7 @@ export function explorerOffers(network: ProviderNetwork): boolean {
 }
 
 // "Measurements" are observations: the network named `observation`, which is a provider's main one, or else each observation network
-// (IMGW's hydrology and meteorology). The other networks keep their own buttons in the list further down the page.
+// of an older backend (IMGW's hydrology and meteorology). The other networks keep their own buttons in the list further down the page.
 function measurementNetworks(provider: Provider): ProviderNetwork[] {
   const kind: NetworkKind = 'observation'
   const offered = provider.networks.filter(network => network.kind === kind && explorerOffers(network))

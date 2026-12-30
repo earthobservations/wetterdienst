@@ -428,7 +428,12 @@ function choseByHand() {
 }
 
 // a station chosen outside the picker (the Forecast's list under a place) is a choice by hand too (GH-5200)
-defineExpose({ choseByHand })
+/**
+ * What the picker says of a pick it made by itself, the nearest station to a position or to a saved place. It is written after the pick is told, and stays
+ * until the next position or saved place: whoever would fold the picker away looks whether it changed with the pick
+ */
+const told = () => `${found.value}${savedStatus.value}`
+defineExpose({ choseByHand, told })
 
 // What was asked for while the list the picker holds (`locate` is `'list'`) is on its way: it is applied once the list is in, and never told as having no station near.
 // The position (GH-5078) and the saved place each have their own, and the latest of the two is the only one kept

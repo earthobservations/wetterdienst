@@ -80,7 +80,7 @@ from wetterdienst.provider.dwd.kostra.metadata import ALL_DURATIONS as KOSTRA_DU
 from wetterdienst.provider.dwd.kostra.metadata import ALL_RETURN_PERIODS as KOSTRA_RETURN_PERIODS
 from wetterdienst.provider.dwd.kostra.metadata import DEFAULT_VERSION as KOSTRA_DEFAULT_VERSION
 from wetterdienst.provider.dwd.kostra.metadata import VERSIONS as KOSTRA_VERSIONS
-from wetterdienst.util.datetime import format_timestamp, parse_date_window, timestamp_parts
+from wetterdienst.util.datetime import format_timestamp, parse_timestamp_window
 from wetterdienst.util.geo import LATITUDE_MAX, LATITUDE_MIN, LONGITUDE_MAX, LONGITUDE_MIN
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.response_warnings import warn_response
@@ -3416,10 +3416,7 @@ def _get_stations_request(
 
     start_date, end_date = None, None
     if timestamp:
-        parts = timestamp_parts(timestamp)
-        # the window opens with the span the first half names and closes with the second's
-        start_date, _ = parse_date_window(parts[0])
-        _, end_date = parse_date_window(parts[-1])
+        start_date, end_date = parse_timestamp_window(timestamp)
 
     parameters = parse_parameters(request.parameters, api.metadata)
     if not parameters:
@@ -3693,11 +3690,11 @@ def get_interpolate(
     options: Options | None = None,
     *,
     check: Callable[[TimeseriesRequest], None] | None = None,
-    check_reach: Callable[[int], None] | None = None,
+    check_reach: Callable[[StationsResult], None] | None = None,
 ) -> InterpolatedValuesResult:
     """Get interpolated values based on request.
 
-    `check` is given the request before any value is downloaded, and `check_reach` the number of stations within
+    `check` is given the request before any value is downloaded, and `check_reach` the stations within
     the radius of the request, once the stations are ranked against the point and before any value is downloaded.
     """
     r = _get_stations_request(api=api, request=request, timestamp=request.timestamp, settings=settings, options=options)
@@ -3728,7 +3725,7 @@ def get_summarize(
     options: Options | None = None,
     *,
     check: Callable[[TimeseriesRequest], None] | None = None,
-    check_reach: Callable[[int], None] | None = None,
+    check_reach: Callable[[StationsResult], None] | None = None,
 ) -> SummarizedValuesResult:
     """Get summarized values based on request, with the checks of `get_interpolate`."""
     r = _get_stations_request(api=api, request=request, timestamp=request.timestamp, settings=settings, options=options)
