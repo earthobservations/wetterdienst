@@ -184,7 +184,7 @@ describe('settings Page', () => {
     await wrapper.vm.$nextTick()
     vm.reset()
     await wrapper.vm.$nextTick()
-    expect(vm.settings.tabBar).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+    expect(vm.settings.tabBar).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
   })
 
   it('takes the focus to the heading when the address changes to `#bar` on the page it is already on', async () => {

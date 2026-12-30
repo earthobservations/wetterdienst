@@ -6,14 +6,14 @@ import { BAR_SIZE, barKeys, DEFAULT_TOOL_ORDER, describeMove, HEADER_SIZE, isDef
 // bar. Whatever is stored or moved, the list is valid: all the tools once each, four above the line (GH-3788: the Map is the seventh tool,
 // so it is below the line by default).
 
-const DEFAULT = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query']
+const DEFAULT = ['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
 
 describe('the default', () => {
   it('is the tools in the order of the header: the four there were before the map, then History, the map and the heavy rainfall below the line', () => {
     expect(DEFAULT_TOOL_ORDER).toEqual(DEFAULT)
     expect(DEFAULT_TOOL_ORDER).toEqual(TOOLS.map(tool => tool.key))
     expect(barKeys(DEFAULT_TOOL_ORDER)).toEqual(['forecast', 'explorer', 'stripes', 'radar'])
-    expect(menuKeys(DEFAULT_TOOL_ORDER)).toEqual(['history', 'compare', 'map', 'kostra', 'query'])
+    expect(menuKeys(DEFAULT_TOOL_ORDER)).toEqual(['compare', 'history', 'map', 'kostra', 'query'])
     expect(BAR_SIZE).toBe(4)
     expect(isDefaultOrder(DEFAULT)).toBe(true)
     expect(isDefaultOrder(['history', ...DEFAULT.slice(0, 4), 'compare', 'map', 'kostra', 'query'])).toBe(false)
@@ -45,9 +45,9 @@ describe('normalizeToolOrder', () => {
 
   it('fills a list with too few tools from the default, after the ones it names', () => {
     expect(normalizeToolOrder(['history'])).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query'])
-    expect(normalizeToolOrder(['radar', 'stripes'])).toEqual(['radar', 'stripes', 'forecast', 'explorer', 'history', 'compare', 'map', 'kostra', 'query'])
+    expect(normalizeToolOrder(['radar', 'stripes'])).toEqual(['radar', 'stripes', 'forecast', 'explorer', 'compare', 'history', 'map', 'kostra', 'query'])
     // the bar of a list that named only the four: the others are below the line, where a tool added later goes
-    expect(normalizeToolOrder(['stripes', 'radar', 'explorer', 'forecast'])).toEqual(['stripes', 'radar', 'explorer', 'forecast', 'history', 'compare', 'map', 'kostra', 'query'])
+    expect(normalizeToolOrder(['stripes', 'radar', 'explorer', 'forecast'])).toEqual(['stripes', 'radar', 'explorer', 'forecast', 'compare', 'history', 'map', 'kostra', 'query'])
     // a list saved before the radar existed (GH-3788) keeps its choice, and the radar is below the line
     expect(normalizeToolOrder(['history', 'radar', 'explorer', 'forecast', 'stripes'])).toEqual(['history', 'radar', 'explorer', 'forecast', 'stripes', 'compare', 'map', 'kostra', 'query'])
   })
@@ -94,30 +94,30 @@ describe('normalizeToolOrder', () => {
 
 describe('moveTool', () => {
   it('moves a tool inside the bar', () => {
-    expect(moveTool(DEFAULT, 0, 2)).toEqual(['explorer', 'stripes', 'forecast', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
-    expect(moveTool(DEFAULT, 3, 0)).toEqual(['radar', 'forecast', 'explorer', 'stripes', 'history', 'compare', 'map', 'kostra', 'query'])
+    expect(moveTool(DEFAULT, 0, 2)).toEqual(['explorer', 'stripes', 'forecast', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
+    expect(moveTool(DEFAULT, 3, 0)).toEqual(['radar', 'forecast', 'explorer', 'stripes', 'compare', 'history', 'map', 'kostra', 'query'])
   })
 
   it('moves one in across the line, which pushes the fourth out: four stay in the bar', () => {
     const next = moveTool(DEFAULT, 4, 0)
-    expect(next).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query'])
-    expect(barKeys(next)).toEqual(['history', 'forecast', 'explorer', 'stripes'])
-    expect(menuKeys(next)).toEqual(['radar', 'compare', 'map', 'kostra', 'query'])
+    expect(next).toEqual(['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
+    expect(barKeys(next)).toEqual(['compare', 'forecast', 'explorer', 'stripes'])
+    expect(menuKeys(next)).toEqual(['radar', 'history', 'map', 'kostra', 'query'])
     // the same by one step, which is what a button does
-    expect(moveTool(DEFAULT, 4, 3)).toEqual(['forecast', 'explorer', 'stripes', 'history', 'radar', 'compare', 'map', 'kostra', 'query'])
+    expect(moveTool(DEFAULT, 4, 3)).toEqual(['forecast', 'explorer', 'stripes', 'compare', 'radar', 'history', 'map', 'kostra', 'query'])
   })
 
   it('moves one out across the line, which pulls the first one below it in', () => {
     const next = moveTool(DEFAULT, 1, 4)
-    expect(next).toEqual(['forecast', 'stripes', 'radar', 'history', 'explorer', 'compare', 'map', 'kostra', 'query'])
-    expect(barKeys(next)).toEqual(['forecast', 'stripes', 'radar', 'history'])
-    expect(moveTool(DEFAULT, 3, 4)).toEqual(['forecast', 'explorer', 'stripes', 'history', 'radar', 'compare', 'map', 'kostra', 'query'])
+    expect(next).toEqual(['forecast', 'stripes', 'radar', 'compare', 'explorer', 'history', 'map', 'kostra', 'query'])
+    expect(barKeys(next)).toEqual(['forecast', 'stripes', 'radar', 'compare'])
+    expect(moveTool(DEFAULT, 3, 4)).toEqual(['forecast', 'explorer', 'stripes', 'compare', 'radar', 'history', 'map', 'kostra', 'query'])
   })
 
   it('is no move to the place a tool is at, and clamps to the list', () => {
     expect(moveTool(DEFAULT, 2, 2)).toEqual(DEFAULT)
-    expect(moveTool(DEFAULT, 0, 99)).toEqual(['explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query', 'forecast'])
-    expect(moveTool(DEFAULT, 4, -3)).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query'])
+    expect(moveTool(DEFAULT, 0, 99)).toEqual(['explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query', 'forecast'])
+    expect(moveTool(DEFAULT, 4, -3)).toEqual(['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
     expect(moveTool(DEFAULT, 9, 0)).toEqual(DEFAULT)
     expect(moveTool(DEFAULT, -1, 0)).toEqual(DEFAULT)
   })
@@ -142,12 +142,12 @@ describe('describeMove', () => {
   })
 
   it('names the tool a move into the bar pushed out', () => {
-    expect(describeMove(DEFAULT, moveTool(DEFAULT, 4, 1), 'history')).toEqual({ kind: 'enteredBar', tool: 'history', position: 2, total: 4, other: 'radar' })
+    expect(describeMove(DEFAULT, moveTool(DEFAULT, 4, 1), 'compare')).toEqual({ kind: 'enteredBar', tool: 'compare', position: 2, total: 4, other: 'radar' })
   })
 
   it('names the tool a move out of the bar pulled in, and its place', () => {
-    expect(describeMove(DEFAULT, moveTool(DEFAULT, 0, 4), 'forecast')).toEqual({ kind: 'leftBar', tool: 'forecast', position: 4, total: 4, other: 'history' })
-    expect(describeMove(DEFAULT, moveTool(DEFAULT, 3, 4), 'radar')).toEqual({ kind: 'leftBar', tool: 'radar', position: 4, total: 4, other: 'history' })
+    expect(describeMove(DEFAULT, moveTool(DEFAULT, 0, 4), 'forecast')).toEqual({ kind: 'leftBar', tool: 'forecast', position: 4, total: 4, other: 'compare' })
+    expect(describeMove(DEFAULT, moveTool(DEFAULT, 3, 4), 'radar')).toEqual({ kind: 'leftBar', tool: 'radar', position: 4, total: 4, other: 'compare' })
   })
 
   it('names the place of a tool moved among those that are only in the Menu', () => {
@@ -206,7 +206,7 @@ describe('the split with a size of its own (GH-3936)', () => {
   })
 
   it('describes a move by the size of the layout: with all the tools in the header, a move never leaves it', () => {
-    expect(describeMove(DEFAULT, moveTool(DEFAULT, 4, 0), 'history', HEADER_SIZE)).toEqual({ kind: 'reorderedBar', tool: 'history', position: 1, total: 9 })
-    expect(describeMove(DEFAULT, moveTool(DEFAULT, 4, 0), 'history')).toEqual({ kind: 'enteredBar', tool: 'history', position: 1, total: 4, other: 'radar' })
+    expect(describeMove(DEFAULT, moveTool(DEFAULT, 4, 0), 'compare', HEADER_SIZE)).toEqual({ kind: 'reorderedBar', tool: 'compare', position: 1, total: 9 })
+    expect(describeMove(DEFAULT, moveTool(DEFAULT, 4, 0), 'compare')).toEqual({ kind: 'enteredBar', tool: 'compare', position: 1, total: 4, other: 'radar' })
   })
 })

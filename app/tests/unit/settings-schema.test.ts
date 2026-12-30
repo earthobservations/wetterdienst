@@ -217,7 +217,7 @@ describe('settings schema', () => {
     const withBar = (tabBar: unknown) => ({ ...structuredClone(SETTINGS_DEFAULTS), tabBar })
 
     it('is the default order, Forecast, Explorer, Stripes and Radar in the bar', () => {
-      expect(SETTINGS_DEFAULTS.tabBar).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(SETTINGS_DEFAULTS.tabBar).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       expect(SETTINGS_DEFAULTS.tabBar).toEqual([...DEFAULT_TOOL_ORDER])
     })
 

@@ -20,7 +20,7 @@ const WIDTHS = [1024, 1280, 1366, 1440]
 // The links of a page in a language have its prefix (GH-4669); what these tests hold is which tool each is, so they are read without it
 const PREFIX = String.raw`^\/(?:de-hh|de|fr|es|it|pl|nl|cs|da|lb)(?=\/|$)`
 const bare = (href: string) => href.replace(new RegExp(PREFIX), '') || '/'
-const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/compare', '/map', '/kostra', '/query']
+const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query']
 
 const messages = (code: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))
 
@@ -167,14 +167,14 @@ test.describe('the More menu', () => {
   })
 
   test('is measured again where the reader changes the order of the tools: the tools at the end of the list are the ones in it', async ({ page, baseURL }) => {
-    await page.addInitScript(() => localStorage.setItem('wd_settings', JSON.stringify({ version: 2, tabBar: ['kostra', 'map', 'history', 'compare', 'radar', 'stripes', 'explorer', 'forecast'] })))
+    await page.addInitScript(() => localStorage.setItem('wd_settings', JSON.stringify({ version: 2, tabBar: ['kostra', 'map', 'compare', 'history', 'radar', 'stripes', 'explorer', 'forecast'] })))
     await open(page, baseURL!, 'it')
     const header = await readHeader(page)
     expect(header.tabs[0]).toBe('/kostra')
     expect(header.hasMore).toBe(true)
     await page.getByTestId('nav-more-button').click()
     const inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
-    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/history', '/compare', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
+    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/compare', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
   })
 
   test('does not jump on load: the row is not seen until it is measured, and what is seen is never a row that changes', async ({ page, baseURL }) => {

@@ -8,7 +8,7 @@ import { nextTick } from 'vue'
 // loads a module of its own. Every test starts with the empty storage of tests/setup/storage.ts; the tests here put a
 // storage of their own over it, one they can make fail, and give the shared one back afterwards.
 
-const DEFAULT_BAR = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query']
+const DEFAULT_BAR = ['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
 
 function memoryStorage() {
   const items = new Map<string, string>()
@@ -109,10 +109,10 @@ describe('the settings where the storage fails', () => {
 
   it('keep a choice in the storage, which the next load reads', async () => {
     const first = await freshSettings()
-    first.settings.value.tabBar = ['stripes', 'radar', 'explorer', 'forecast', 'history', 'compare', 'map', 'kostra', 'query']
+    first.settings.value.tabBar = ['stripes', 'radar', 'explorer', 'forecast', 'compare', 'history', 'map', 'kostra', 'query']
     await nextTick()
-    expect(JSON.parse(storage.getItem('wd_settings')!).tabBar).toEqual(['stripes', 'radar', 'explorer', 'forecast', 'history', 'compare', 'map', 'kostra', 'query'])
+    expect(JSON.parse(storage.getItem('wd_settings')!).tabBar).toEqual(['stripes', 'radar', 'explorer', 'forecast', 'compare', 'history', 'map', 'kostra', 'query'])
     const next = await freshSettings()
-    expect(next.settings.value.tabBar).toEqual(['stripes', 'radar', 'explorer', 'forecast', 'history', 'compare', 'map', 'kostra', 'query'])
+    expect(next.settings.value.tabBar).toEqual(['stripes', 'radar', 'explorer', 'forecast', 'compare', 'history', 'map', 'kostra', 'query'])
   })
 })

@@ -68,8 +68,8 @@ describe('the tab bar of the narrow layout', () => {
 
     it('has all nine tools, the Home page and the link to the chooser, with the default choice', async () => {
       const tools = links(await openSheet())
-      expect(tools.map(link => link.textContent!.replace(/, (in the bar|only in the Menu)$/, '').trim())).toEqual(['Home', 'Forecast', 'Explorer', 'Climate stripes', 'Radar', 'History', 'Compare', 'Map', 'Heavy rainfall', 'Query', 'Arrange tools'])
-      expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/history', '/compare', '/map', '/kostra', '/query', '/settings#bar'])
+      expect(tools.map(link => link.textContent!.replace(/, (in the bar|only in the Menu)$/, '').trim())).toEqual(['Home', 'Forecast', 'Explorer', 'Climate stripes', 'Radar', 'Compare', 'History', 'Map', 'Heavy rainfall', 'Query', 'Arrange tools'])
+      expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query', '/settings#bar'])
     })
 
     it('has the documentation in the reference part, once, as a page of the app, and the code and the package as outside links in the project\'s (GH-3419, GH-4672)', async () => {
@@ -101,7 +101,7 @@ describe('the tab bar of the narrow layout', () => {
     it('follows setOrder while it is open, as the bar does', async () => {
       const { setOrder } = useTabBar()
       const sheet = await openSheet()
-      expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       setOrder(['history', 'stripes', 'explorer', 'forecast', 'compare', 'radar', 'map', 'kostra', 'query'])
       await vi.waitFor(() => expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['history', 'stripes', 'explorer', 'forecast', 'compare', 'radar', 'map', 'kostra', 'query']))
     })
@@ -240,7 +240,7 @@ describe('the tab bar of the narrow layout', () => {
       await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['History', 'Forecast', 'Explorer', 'Climate stripes', 'Menu']))
       expect(menuButton(wrapper).attributes('aria-current')).toBeUndefined()
       expect(current(wrapper)).toEqual(['/history'])
-      useSettings().settings.value.tabBar = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query']
+      useSettings().settings.value.tabBar = ['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
       await vi.waitFor(() => expect(tabs(wrapper)).toEqual(DEFAULT_BAR))
       expect(menuButton(wrapper).attributes('aria-current')).toBe('true')
     })

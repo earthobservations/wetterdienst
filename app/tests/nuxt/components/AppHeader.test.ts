@@ -25,7 +25,7 @@ afterEach(() => {
 type Header = Awaited<ReturnType<typeof mountHeader>>
 const tabs = (wrapper: Header) => wrapper.findAll('nav ul a.nav-tab').map(link => link.attributes('href'))
 
-const DEFAULT = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/compare', '/map', '/kostra', '/query']
+const DEFAULT = ['/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query']
 
 describe('the tool tabs of the header', () => {
   it('are in the order of the tools until the reader chooses', async () => {
@@ -33,17 +33,17 @@ describe('the tool tabs of the header', () => {
   })
 
   it('follow the order the reader chose, all nine of them, not only the first four', async () => {
-    useTabBar().setOrder(['map', 'history', 'compare', 'radar', 'forecast', 'stripes', 'explorer', 'kostra', 'query'])
+    useTabBar().setOrder(['map', 'compare', 'history', 'radar', 'forecast', 'stripes', 'explorer', 'kostra', 'query'])
     const wrapper = await mountHeader()
-    expect(tabs(wrapper)).toEqual(['/map', '/history', '/compare', '/radar', '/meteogram', '/stripes', '/explorer', '/kostra', '/query'])
-    expect(wrapper.findAll('nav ul a.nav-tab .nav-label').map(label => label.text())).toEqual(['Map', 'History', 'Compare', 'Radar', 'Forecast', 'Climate stripes', 'Explorer', 'Heavy rainfall', 'Query'])
+    expect(tabs(wrapper)).toEqual(['/map', '/compare', '/history', '/radar', '/meteogram', '/stripes', '/explorer', '/kostra', '/query'])
+    expect(wrapper.findAll('nav ul a.nav-tab .nav-label').map(label => label.text())).toEqual(['Map', 'Compare', 'History', 'Radar', 'Forecast', 'Climate stripes', 'Explorer', 'Heavy rainfall', 'Query'])
   })
 
   it('follow a change of the order while they are shown, and the reset', async () => {
     const { setOrder, resetOrder } = useTabBar()
     const wrapper = await mountHeader()
-    setOrder(['stripes', 'history', 'compare', 'explorer', 'forecast', 'radar', 'map', 'kostra'])
-    await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['/stripes', '/history', '/compare', '/explorer', '/meteogram', '/radar', '/map', '/kostra', '/query']))
+    setOrder(['stripes', 'compare', 'history', 'explorer', 'forecast', 'radar', 'map', 'kostra'])
+    await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['/stripes', '/compare', '/history', '/explorer', '/meteogram', '/radar', '/map', '/kostra', '/query']))
     resetOrder()
     await vi.waitFor(() => expect(tabs(wrapper)).toEqual(DEFAULT))
   })
@@ -180,14 +180,14 @@ describe('the tabs that do not fit', () => {
 
   it('keep every tool one click away, whatever the room: the tabs and the menu are the nine, in the order the reader chose', async () => {
     stubWidths()
-    useTabBar().setOrder(['kostra', 'history', 'compare', 'map', 'forecast', 'explorer', 'stripes', 'radar'])
+    useTabBar().setOrder(['kostra', 'compare', 'history', 'map', 'forecast', 'explorer', 'stripes', 'radar'])
     for (const width of [1050, 900, 600, 400, 200, 0]) {
       room = width
       const wrapper = await mountHeader()
       const kept = tabs(wrapper)
       const menu = more(wrapper).exists() ? await inMore(wrapper) : []
       expect(kept.length + menu.length, `${width} px`).toBe(9)
-      expect([...kept, ...menu.map(key => `/${key === 'forecast' ? 'meteogram' : key}`)], `${width} px`).toEqual(['/kostra', '/history', '/compare', '/map', '/meteogram', '/explorer', '/stripes', '/radar', '/query'])
+      expect([...kept, ...menu.map(key => `/${key === 'forecast' ? 'meteogram' : key}`)], `${width} px`).toEqual(['/kostra', '/compare', '/history', '/map', '/meteogram', '/explorer', '/stripes', '/radar', '/query'])
       wrapper.unmount()
       mounted.pop()
     }

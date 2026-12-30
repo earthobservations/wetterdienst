@@ -39,7 +39,7 @@ test.describe('the wide header', () => {
   test('names the tools as tabs and marks the one of the page, the tabs that do not fit being in the More menu (GH-4500)', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/stripes')
     const nav = page.getByRole('navigation', { name: en.shell.mainNav })
-    const keys = ['meteogram', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query']
+    const keys = ['meteogram', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
     // every tool is a tab of the row or an item of the More menu, one click away
     const names = await nav.locator('ul > li > a.nav-tab').allInnerTexts()
     const more = nav.getByTestId('nav-more-button')

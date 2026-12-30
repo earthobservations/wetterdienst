@@ -13,7 +13,7 @@ const message = (key: string) => key.split('.').reduce<any>((node, part) => node
 
 describe('the sections', () => {
   it('are the nine tools, each with a tile of its own', () => {
-    expect(TOOLS.map(tool => tool.to)).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/compare', '/map', '/kostra', '/query'])
+    expect(TOOLS.map(tool => tool.to)).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query'])
     expect(new Set(TOOLS.map(tool => tool.tile)).size).toBe(9)
     // the map's is the fifth, violet one (GH-3650), the radar's (GH-3788) the logo's navy and the heavy rainfall's (GH-4500) a green of its own
     expect(MAP_TOOL).toBe(TOOLS[6])
@@ -24,15 +24,15 @@ describe('the sections', () => {
     // and the query's (GH-4554) a rose
     expect(TOOLS[8]!.key).toBe('query')
     expect(TOOLS[8]!.tile).toBe('rose')
-    // the comparison (GH-5366) is between History and the Map, in an orchid of its own
-    expect(TOOLS[5]!.key).toBe('compare')
-    expect(TOOLS[5]!.tile).toBe('orchid')
+    // the comparison (GH-5366) is between the Radar and History, in an orchid of its own
+    expect(TOOLS[4]!.key).toBe('compare')
+    expect(TOOLS[4]!.tile).toBe('orchid')
   })
 
-  it('are in the tab bar of the narrow layout as the reader chose, with Forecast, Explorer, Stripes and the Radar as the default, History, Compare, the map, the heavy rainfall and the query in the Menu', () => {
+  it('are in the tab bar of the narrow layout as the reader chose, with Forecast, Explorer, Stripes and the Radar as the default, Compare, History, the map, the heavy rainfall and the query in the Menu', () => {
     // nine tools and the Menu are ten items, more than a tab bar holds (GH-3650); which four is a choice (GH-3846)
     expect(barKeys(DEFAULT_TOOL_ORDER)).toEqual(['forecast', 'explorer', 'stripes', 'radar'])
-    expect(menuKeys(DEFAULT_TOOL_ORDER)).toEqual(['history', 'compare', 'map', 'kostra', 'query'])
+    expect(menuKeys(DEFAULT_TOOL_ORDER)).toEqual(['compare', 'history', 'map', 'kostra', 'query'])
     // every tool is one or the other, so that none is lost from the narrow layout
     expect([...barKeys(DEFAULT_TOOL_ORDER), ...menuKeys(DEFAULT_TOOL_ORDER)].sort()).toEqual(TOOLS.map(tool => tool.key).sort())
   })

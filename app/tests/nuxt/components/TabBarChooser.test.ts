@@ -52,7 +52,7 @@ describe('the chooser of the tools in the phone bar', () => {
   it('lists the four tools of the bar above the line and the others below it, in the order of the bar', async () => {
     const wrapper = await mountChooser()
     expect(rows(wrapper, 'bar')).toEqual(['forecast', 'explorer', 'stripes', 'radar'])
-    expect(rows(wrapper, 'menu')).toEqual(['history', 'compare', 'map', 'kostra', 'query'])
+    expect(rows(wrapper, 'menu')).toEqual(['compare', 'history', 'map', 'kostra', 'query'])
     expect(names(wrapper, 'bar')).toEqual(['Forecast', 'Explorer', 'Climate stripes', 'Radar'])
     // each list is named by the heading over it
     const headings = wrapper.findAll('h3').map(heading => heading.text())
@@ -69,7 +69,7 @@ describe('the chooser of the tools in the phone bar', () => {
     // a picture with a name that lists what it shows
     expect(preview.attributes('role')).toBe('img')
     expect(preview.attributes('aria-label')).toBe('Preview of the bar: Forecast, Explorer, Climate stripes, Radar, Menu')
-    expect(wrapper.find('[data-testid="bar-preview-menu"]').text()).toBe('Only in the Menu: History, Compare, Map, Heavy rainfall, Query')
+    expect(wrapper.find('[data-testid="bar-preview-menu"]').text()).toBe('Only in the Menu: Compare, History, Map, Heavy rainfall, Query')
   })
 
   it('has a handle that is no stop of the keyboard and is not read out, and two buttons on a row that are (their size is set in main.css, measured in the e2e spec)', async () => {
@@ -87,7 +87,7 @@ describe('the chooser of the tools in the phone bar', () => {
     it('moves a tool up inside the bar, and says where it is now', async () => {
       const wrapper = await mountChooser()
       await button(wrapper, 'stripes', 'up').trigger('click')
-      expect(stored()).toEqual(['forecast', 'stripes', 'explorer', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'stripes', 'explorer', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       expect(rows(wrapper, 'bar')).toEqual(['forecast', 'stripes', 'explorer', 'radar'])
       expect(status(wrapper)).toBe('Climate stripes moved to place 2 of 4 in the bar.')
       expect(previewNames(wrapper)).toEqual(['Forecast', 'Climate stripes', 'Explorer', 'Radar'])
@@ -95,24 +95,24 @@ describe('the chooser of the tools in the phone bar', () => {
 
     it('moves a tool into the bar over the line, which pushes the fourth out, and says both', async () => {
       const wrapper = await mountChooser()
-      await button(wrapper, 'history', 'up').trigger('click')
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'history', 'radar', 'compare', 'map', 'kostra', 'query'])
-      expect(rows(wrapper, 'bar')).toEqual(['forecast', 'explorer', 'stripes', 'history'])
-      expect(rows(wrapper, 'menu')).toEqual(['radar', 'compare', 'map', 'kostra', 'query'])
-      expect(status(wrapper)).toBe('History is now in the bar, at place 4 of 4. Radar is now only in the Menu.')
-      expect(wrapper.find('[data-testid="bar-preview-menu"]').text()).toBe('Only in the Menu: Radar, Compare, Map, Heavy rainfall, Query')
+      await button(wrapper, 'compare', 'up').trigger('click')
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'compare', 'radar', 'history', 'map', 'kostra', 'query'])
+      expect(rows(wrapper, 'bar')).toEqual(['forecast', 'explorer', 'stripes', 'compare'])
+      expect(rows(wrapper, 'menu')).toEqual(['radar', 'history', 'map', 'kostra', 'query'])
+      expect(status(wrapper)).toBe('Compare is now in the bar, at place 4 of 4. Radar is now only in the Menu.')
+      expect(wrapper.find('[data-testid="bar-preview-menu"]').text()).toBe('Only in the Menu: Radar, History, Map, Heavy rainfall, Query')
     })
 
     it('moves a tool out of the bar over the line, which pulls the one below it in, and says both', async () => {
       const wrapper = await mountChooser()
       await button(wrapper, 'radar', 'down').trigger('click')
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'history', 'radar', 'compare', 'map', 'kostra', 'query'])
-      expect(status(wrapper)).toBe('Radar is now only in the Menu. History is now in the bar, at place 4 of 4.')
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'compare', 'radar', 'history', 'map', 'kostra', 'query'])
+      expect(status(wrapper)).toBe('Radar is now only in the Menu. Compare is now in the bar, at place 4 of 4.')
     })
 
     it('always has four tools in the bar, whichever way the tools are moved', async () => {
       const wrapper = await mountChooser()
-      const presses: Array<[string, 'up' | 'down']> = [['history', 'up'], ['history', 'up'], ['forecast', 'down'], ['radar', 'down'], ['explorer', 'down'], ['stripes', 'up'], ['history', 'down']]
+      const presses: Array<[string, 'up' | 'down']> = [['compare', 'up'], ['compare', 'up'], ['forecast', 'down'], ['radar', 'down'], ['explorer', 'down'], ['stripes', 'up'], ['compare', 'down']]
       for (const [tool, dir] of presses) {
         await button(wrapper, tool, dir).trigger('click')
         expect(rows(wrapper, 'bar'), `${tool} ${dir}`).toHaveLength(4)
@@ -123,18 +123,18 @@ describe('the chooser of the tools in the phone bar', () => {
 
     it('keeps the focus on the button that was pressed, also where the row is built again on the other side of the line', async () => {
       const wrapper = await mountChooser()
-      focusOn(button(wrapper, 'history', 'up'))
-      await button(wrapper, 'history', 'up').trigger('click')
-      await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper, 'history', 'up').element))
-      await button(wrapper, 'history', 'up').trigger('click')
-      await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper, 'history', 'up').element))
-      expect(stored().indexOf('history')).toBe(2)
+      focusOn(button(wrapper, 'compare', 'up'))
+      await button(wrapper, 'compare', 'up').trigger('click')
+      await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper, 'compare', 'up').element))
+      await button(wrapper, 'compare', 'up').trigger('click')
+      await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper, 'compare', 'up').element))
+      expect(stored().indexOf('compare')).toBe(2)
       // and the other way, back across the line
-      focusOn(button(wrapper, 'history', 'down'))
-      await button(wrapper, 'history', 'down').trigger('click')
-      await button(wrapper, 'history', 'down').trigger('click')
-      await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper, 'history', 'down').element))
-      expect(rows(wrapper, 'menu')).toEqual(['history', 'compare', 'map', 'kostra', 'query'])
+      focusOn(button(wrapper, 'compare', 'down'))
+      await button(wrapper, 'compare', 'down').trigger('click')
+      await button(wrapper, 'compare', 'down').trigger('click')
+      await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper, 'compare', 'down').element))
+      expect(rows(wrapper, 'menu')).toEqual(['compare', 'history', 'map', 'kostra', 'query'])
     })
 
     it('does nothing at the ends of the list, where the button stays a stop and says it is unavailable', async () => {
@@ -147,7 +147,7 @@ describe('the chooser of the tools in the phone bar', () => {
       expect(button(wrapper, 'explorer', 'up').attributes('aria-disabled')).toBeUndefined()
       await first.trigger('click')
       await last.trigger('click')
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       expect(status(wrapper)).toBe('')
     })
 
@@ -163,11 +163,11 @@ describe('the chooser of the tools in the phone bar', () => {
   describe('reset', () => {
     it('puts the default back and says what the bar is', async () => {
       const wrapper = await mountChooser()
-      await button(wrapper, 'history', 'up').trigger('click')
-      await button(wrapper, 'history', 'up').trigger('click')
-      expect(stored()).not.toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      await button(wrapper, 'compare', 'up').trigger('click')
+      await button(wrapper, 'compare', 'up').trigger('click')
+      expect(stored()).not.toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       await wrapper.find('[data-testid="bar-reset"]').trigger('click')
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       expect(rows(wrapper, 'bar')).toEqual(['forecast', 'explorer', 'stripes', 'radar'])
       expect(status(wrapper)).toBe('The bar is back to its default: Forecast, Explorer, Climate stripes, Radar.')
     })
@@ -219,7 +219,7 @@ describe('the chooser of the tools in the phone bar', () => {
       expect(wrapper.find('li[data-tool="history"]').attributes('data-dragging')).toBeDefined()
       expect(previewNames(wrapper)).toEqual(['Forecast', 'History', 'Explorer', 'Climate stripes'])
       expect(wrapper.find('[data-testid="bar-preview-menu"]').text()).toBe('Only in the Menu: Radar, Compare, Map, Heavy rainfall, Query')
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       await handle(wrapper, 'history').trigger('pointerup', pointer(1, middle(1)))
       expect(stored()).toEqual(['forecast', 'history', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query'])
       expect(rows(wrapper, 'bar')).toEqual(['forecast', 'history', 'explorer', 'stripes'])
@@ -234,11 +234,11 @@ describe('the chooser of the tools in the phone bar', () => {
       layOut(wrapper)
       await handle(wrapper, 'forecast').trigger('pointerdown', pointer(2, middle(0)))
       await handle(wrapper, 'forecast').trigger('pointermove', pointer(2, middle(4) + 20))
-      expect(previewNames(wrapper)).toEqual(['Explorer', 'Climate stripes', 'Radar', 'History'])
-      expect(wrapper.find('li[data-tool="history"]').attributes('data-drop')).toBe('after')
+      expect(previewNames(wrapper)).toEqual(['Explorer', 'Climate stripes', 'Radar', 'Compare'])
+      expect(wrapper.find('li[data-tool="compare"]').attributes('data-drop')).toBe('after')
       await handle(wrapper, 'forecast').trigger('pointerup', pointer(2, middle(4) + 20))
-      expect(stored()).toEqual(['explorer', 'stripes', 'radar', 'history', 'forecast', 'compare', 'map', 'kostra', 'query'])
-      expect(status(wrapper)).toBe('Forecast is now only in the Menu. History is now in the bar, at place 4 of 4.')
+      expect(stored()).toEqual(['explorer', 'stripes', 'radar', 'compare', 'forecast', 'history', 'map', 'kostra', 'query'])
+      expect(status(wrapper)).toBe('Forecast is now only in the Menu. Compare is now in the bar, at place 4 of 4.')
     })
 
     it('reorders inside the bar, down as well as up', async () => {
@@ -247,7 +247,7 @@ describe('the chooser of the tools in the phone bar', () => {
       await handle(wrapper, 'radar').trigger('pointerdown', pointer(3, middle(3)))
       await handle(wrapper, 'radar').trigger('pointermove', pointer(3, middle(0)))
       await handle(wrapper, 'radar').trigger('pointerup', pointer(3, middle(0)))
-      expect(stored()).toEqual(['radar', 'forecast', 'explorer', 'stripes', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['radar', 'forecast', 'explorer', 'stripes', 'compare', 'history', 'map', 'kostra', 'query'])
       expect(status(wrapper)).toBe('Radar moved to place 1 of 4 in the bar.')
     })
 
@@ -258,7 +258,7 @@ describe('the chooser of the tools in the phone bar', () => {
       await handle(wrapper, 'stripes').trigger('pointermove', pointer(4, middle(2) + 10))
       expect(wrapper.find('[data-drop]').exists()).toBe(false)
       await handle(wrapper, 'stripes').trigger('pointerup', pointer(4, middle(2) + 10))
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       expect(status(wrapper)).toBe('')
     })
 
@@ -269,7 +269,7 @@ describe('the chooser of the tools in the phone bar', () => {
       await handle(wrapper, 'history').trigger('pointermove', pointer(5, middle(0)))
       expect(previewNames(wrapper)[0]).toBe('History')
       await handle(wrapper, 'history').trigger('pointercancel', pointer(5, middle(0)))
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       expect(previewNames(wrapper)).toEqual(['Forecast', 'Explorer', 'Climate stripes', 'Radar'])
       expect(wrapper.find('[data-dragging]').exists()).toBe(false)
     })
@@ -284,7 +284,7 @@ describe('the chooser of the tools in the phone bar', () => {
       expect(wrapper.find('[data-dragging]').exists()).toBe(false)
       expect(previewNames(wrapper)).toEqual(['Forecast', 'Explorer', 'Climate stripes', 'Radar'])
       await handle(wrapper, 'history').trigger('pointerup', pointer(6, middle(0)))
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
     })
 
     it('does not start with another button than the main one of a mouse, and ignores a second pointer while one drags', async () => {
@@ -299,7 +299,7 @@ describe('the chooser of the tools in the phone bar', () => {
       await handle(wrapper, 'history').trigger('pointermove', pointer(9, middle(0)))
       expect(wrapper.find('[data-drop]').exists()).toBe(false)
       await handle(wrapper, 'history').trigger('pointerup', pointer(9, middle(0)))
-      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
+      expect(stored()).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query'])
       await handle(wrapper, 'history').trigger('pointerup', pointer(8, middle(0)))
       expect(stored()).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query'])
     })
@@ -364,7 +364,7 @@ describe('the chooser of the tools in the phone bar', () => {
 })
 
 describe('the chooser from the header\'s breakpoint (GH-3936)', () => {
-  const ORDER = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query']
+  const ORDER = ['forecast', 'explorer', 'stripes', 'radar', 'compare', 'history', 'map', 'kostra', 'query']
   async function mountWide() {
     stubWide(true)
     return mountChooser()
@@ -396,14 +396,14 @@ describe('the chooser from the header\'s breakpoint (GH-3936)', () => {
 
   it('moves a tool by the buttons across the whole list, the setting is the same list, and says the place in the header', async () => {
     const wrapper = await mountWide()
-    // the History, which the narrow chooser keeps below the line, goes up to the first place: one list, no line to cross
+    // Compare, which the narrow chooser keeps below the line, goes up to the first place: one list, no line to cross
     for (let step = 0; step < 4; step++)
-      await button(wrapper, 'history', 'up').trigger('click')
-    expect(stored()).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query'])
-    expect(all(wrapper)).toEqual(['history', 'forecast', 'explorer', 'stripes', 'radar', 'compare', 'map', 'kostra', 'query'])
-    expect(status(wrapper)).toBe('History moved to place 1 of 9 in the header.')
+      await button(wrapper, 'compare', 'up').trigger('click')
+    expect(stored()).toEqual(['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
+    expect(all(wrapper)).toEqual(['compare', 'forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
+    expect(status(wrapper)).toBe('Compare moved to place 1 of 9 in the header.')
     // the first of the list cannot go further up, the last cannot go down
-    expect(button(wrapper, 'history', 'up').attributes('aria-disabled')).toBe('true')
+    expect(button(wrapper, 'compare', 'up').attributes('aria-disabled')).toBe('true')
     expect(button(wrapper, 'query', 'down').attributes('aria-disabled')).toBe('true')
   })
 
@@ -412,7 +412,7 @@ describe('the chooser from the header\'s breakpoint (GH-3936)', () => {
     await button(wrapper, 'forecast', 'down').trigger('click')
     await wrapper.find('[data-testid="bar-reset"]').trigger('click')
     expect(stored()).toEqual(ORDER)
-    expect(status(wrapper)).toBe('The order is back to its default: Forecast, Explorer, Climate stripes, Radar, History, Compare, Map, Heavy rainfall, Query.')
+    expect(status(wrapper)).toBe('The order is back to its default: Forecast, Explorer, Climate stripes, Radar, Compare, History, Map, Heavy rainfall, Query.')
   })
 
   it('is the phone\'s chooser again below the breakpoint, from the same setting', async () => {

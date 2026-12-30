@@ -29,8 +29,8 @@ export const TOOLS: Section[] = [
   { key: 'explorer', to: '/explorer', group: 'tools', label: 'nav.explorer', description: 'home.explorerDesc', icon: 'i-ph-compass-fill', tile: 'rain' },
   { key: 'stripes', to: '/stripes', group: 'tools', label: 'nav.stripes', description: 'home.stripesDesc', icon: 'i-ph-thermometer-simple-fill', tile: 'heat' },
   { key: 'radar', to: '/radar', group: 'tools', label: 'nav.radar', description: 'radar.subtitle', icon: 'i-ph-target-fill', tile: 'navy' },
-  { key: 'history', to: '/history', group: 'tools', label: 'nav.history', description: 'history.subtitle', icon: 'i-ph-clock-counter-clockwise-fill', tile: 'wind' },
   { key: 'compare', to: '/compare', group: 'tools', label: 'compare.navLabel', description: 'compare.subtitle', icon: 'i-ph-scales-fill', tile: 'orchid' },
+  { key: 'history', to: '/history', group: 'tools', label: 'nav.history', description: 'history.subtitle', icon: 'i-ph-clock-counter-clockwise-fill', tile: 'wind' },
   { key: 'map', to: '/map', group: 'tools', label: 'nav.map', description: 'mapTool.subtitle', icon: 'i-ph-map-trifold-fill', tile: 'map' },
   { key: 'kostra', to: '/kostra', group: 'tools', label: 'nav.kostra', description: 'kostra.subtitle', icon: 'i-ph-cloud-rain-fill', tile: 'lime' },
   { key: 'query', to: '/query', group: 'tools', label: 'nav.query', description: 'queryPage.subtitle', icon: 'i-ph-terminal-window-fill', tile: 'rose' },
@@ -41,7 +41,7 @@ export const MAP_TOOL: Section = TOOLS.find(tool => tool.key === 'map')!
 
 // Which of the tools have a tab in the bar of the narrow layout is the reader's choice, with Forecast, Explorer, Stripes
 // and the Radar as the default (`utils/tab-bar.ts`, GH-3846): nine tools and the Menu are ten items, more than a tab bar
-// holds (GH-3650), so the bar holds four tools and the Menu; History, Compare, the Map, the Heavy rainfall and the Query are in the Menu until the reader moves them (the default bar is Forecast, Explorer, Stripes and the Radar, GH-3788). The header of the wide layout shows all of `TOOLS`.
+// holds (GH-3650), so the bar holds four tools and the Menu; Compare, History, the Map, the Heavy rainfall and the Query are in the Menu until the reader moves them (the default bar is Forecast, Explorer, Stripes and the Radar, GH-3788). The header of the wide layout shows all of `TOOLS`.
 
 export const REFERENCE: Section[] = [
   { key: 'providers', to: '/providers', group: 'reference', label: 'nav.providers', description: 'providers.subtitle', icon: 'i-ph-buildings' },
