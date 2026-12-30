@@ -15,6 +15,7 @@ import pytest
 
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.model import fetch_ahead
 from wetterdienst.provider.chmi.observation import ChmiObservationRequest
 from wetterdienst.provider.chmi.observation import api as chmi_api
 from wetterdienst.provider.lhmt.observation import LhmtObservationRequest
@@ -23,7 +24,7 @@ from wetterdienst.provider.metoffice.observation import MetOfficeObservationRequ
 from wetterdienst.provider.metoffice.observation import api as metoffice_api
 from wetterdienst.settings import Settings
 from wetterdienst.util import network
-from wetterdienst.util.network import download_file, download_files
+from wetterdienst.util.network import File, RemoteFileNotFoundError, download_file, download_files
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -141,6 +142,33 @@ def test_a_file_that_goes_while_it_is_written_is_asked_again(tmp_path: Path, mon
     download_file("http://127.0.0.1:1/x", tmp_path, CacheExpiry.FIVE_MINUTES, retry_missing=False)
 
     assert len(reads) == 2
+
+
+@pytest.mark.parametrize(
+    ("error", "noted"),
+    [(RemoteFileNotFoundError("x"), True), (FileNotFoundError("a cache file that went"), False)],
+)
+def test_fetch_ahead_notes_the_404_of_the_server_alone(
+    error: FileNotFoundError, *, noted: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file lost on this machine is left to the station's own download."""
+    url = "http://127.0.0.1:1/x"
+    monkeypatch.setattr(fetch_ahead, "download_file", lambda **_: File(url=url, content=error, status=404))
+    missing: set[str] = set()
+    ahead = fetch_ahead.FetchAhead(
+        settings=Settings(cache_dir=tmp_path),
+        depth=1,
+        stations=lambda _: None,
+        count=0,
+        files_of=lambda *_: None,
+        missing=missing,
+    )
+
+    ahead._fetch(  # noqa: SLF001
+        fetch_ahead._Fetch(urls=[url], ttls={url: CacheExpiry.FIVE_MINUTES}, stop=threading.Event())  # noqa: SLF001
+    )
+
+    assert (url in missing) is noted
 
 
 @pytest.mark.usefixtures("fetch_ahead_wanted")

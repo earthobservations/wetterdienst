@@ -35,7 +35,7 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.settings import FETCH_AHEAD_MAX
 from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import current as current_cancellation
-from wetterdienst.util.network import _without_url_secrets, download_file, rate_limited
+from wetterdienst.util.network import RemoteFileNotFoundError, _without_url_secrets, download_file, rate_limited
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Mapping, Sequence
@@ -387,7 +387,8 @@ class FetchAhead:
                     error.__cause__ = file.content if isinstance(file.content, Exception) else None
                     self._note_rate_limit(error)
                     return
-                if file.status == HTTPStatus.NOT_FOUND:
+                # the server's 404 alone: a cache file that went on this machine reads as one too
+                if isinstance(file.content, RemoteFileNotFoundError):
                     self._missing.add(url)
                 if isinstance(file.content, Exception) and file.status != HTTPStatus.NOT_FOUND:
                     log.info(f"Fetch-ahead stops: {_without_url_secrets(url)} failed with {file.status}")

@@ -36,6 +36,7 @@ from wetterdienst.provider.chmi.observation.parser import (
     parse_chmi_values_subdaily,
 )
 from wetterdienst.util.network import (
+    RemoteFileNotFoundError,
     _without_url_secrets,
     download_file,
     list_remote_files_fsspec,
@@ -249,7 +250,8 @@ class ChmiObservationValues(TimeseriesValues):
             file.raise_if_exception()
         if isinstance(file.content, Exception):
             log.debug(f"No CHMI file {_without_url_secrets(url)} for station {station_id}: {file.content}")
-            self._missing_files.add(url)
+            if isinstance(file.content, RemoteFileNotFoundError):
+                self._missing_files.add(url)
             return None
         self._written[url] = file.last_modified
         return file.content.read()
