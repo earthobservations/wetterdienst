@@ -1,7 +1,7 @@
-import { COMPARE, TOOLS } from '~/utils/sections'
+import { TOOLS } from '~/utils/sections'
 
 /** The paths of the tools, whose address holds the view that is on the screen */
-const TOOL_PATHS = new Set([...TOOLS, COMPARE].map(tool => tool.to))
+const TOOL_PATHS = new Set(TOOLS.map(tool => tool.to))
 
 /** A path as the router matches it: with a slash at its end or without */
 const withoutSlash = (path: string) => path.replace(/\/+$/, '') || '/'

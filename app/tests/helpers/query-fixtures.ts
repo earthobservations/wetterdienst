@@ -95,5 +95,5 @@ export const DWD_STATIONS: ListedStation[] = [
   station('04411', 'Schleswig', 54.5275, 9.5486, 43, '1950-01-01T00:00:00+00:00', null, 'Schleswig-Holstein'),
 ]
 
-export const LIMITS = { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000 }
+export const LIMITS = { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000, max_files: 1000 }
 export const NOW = Date.UTC(2026, 10, 30)

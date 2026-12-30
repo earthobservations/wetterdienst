@@ -39,7 +39,7 @@ from wetterdienst.util.network import download_file
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from wetterdienst.settings import Settings
 
@@ -116,6 +116,18 @@ def _time_windows(
 
 class FmiObservationValues(TimeseriesValues):
     """Values class for FMI observation data."""
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        span = cast("dt.timedelta", _RESOLUTION_CONFIG[dataset.resolution.value]["window"])
+        return sum(1 for _ in _time_windows(*window, span)) if window else 0
 
     def _collect_station_parameter_or_dataset(
         self,

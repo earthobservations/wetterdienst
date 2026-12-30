@@ -97,7 +97,7 @@ test.describe('the content pages', () => {
 // Real links in the HTML of every page (GH-4668): the header's tabs, the footer and the way back are `<a href>` in what the server sends, whatever the width of the
 // window the script measures later, so a crawler and a reader with no script can follow them.
 test.describe('the links of the shell', () => {
-  const TOOL_LINKS = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
+  const TOOL_LINKS = ['/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/history', '/map', '/kostra', '/query']
   const hrefsOf = (fragment: string) => [...fragment.matchAll(/<a\s[^>]*href="([^"]+)"/g)].map(match => match[1]!)
 
   // the documentation has a header of its own (GH-5029); the app's tools are in the tab bar of its narrow layout, which the server writes

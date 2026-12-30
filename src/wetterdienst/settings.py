@@ -66,6 +66,9 @@ RESTAPI_MAX_STATIONS = 100
 RESTAPI_MAX_ROWS = 500_000
 #: the rows of an answer streamed (ndjson, csv), which is held one station at a time: bounded by the time it takes
 RESTAPI_MAX_STREAM_ROWS = 10_000_000
+#: the files one request may ask a provider for, where a reader asks file by file and can count them beforehand
+#: (GH-5316): a week, a day or a year to a file, so a long window is thousands of requests from one of ours
+RESTAPI_MAX_FILES = 1000
 #: the rows the answers being built hold all together, over every request (GH-4899): a request that would pass it
 #: waits for the others to be sent (`ui.row_budget`), and one of more rows than the whole budget is served alone. As
 #: many as one answer may have (`RESTAPI_MAX_ROWS`), so that the largest answer fits an idle server and then holds it
@@ -583,6 +586,7 @@ class Settings(BaseSettings):
     # the others, up to a share of the timeout, else a 503 `server-busy`. 0 switches the budget off
     restapi_max_rows_in_flight: int = Field(default=RESTAPI_MAX_ROWS_IN_FLIGHT, ge=0)
     restapi_max_stream_rows: int = Field(default=RESTAPI_MAX_STREAM_ROWS, ge=0)
+    restapi_max_files: int = Field(default=RESTAPI_MAX_FILES, ge=0)
     restapi_max_groups: int = Field(default=RESTAPI_MAX_GROUPS, ge=0)
     # seconds a request may take until its answer begins (and a streamed answer between two of its chunks),
     # else a 504, and the work of the request stops at the next station or file (GH-4429). 0 switches the timeout off
@@ -672,6 +676,7 @@ class Settings(BaseSettings):
             restapi_max_rows_in_flight: int = ...,
             restapi_max_stream_rows: int = ...,
             restapi_max_groups: int = ...,
+            restapi_max_files: int = ...,
             restapi_timeout: float = ...,
             restapi_stall_timeout: float = ...,
             restapi_max_concurrent: int = ...,

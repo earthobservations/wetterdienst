@@ -94,10 +94,10 @@ async function clickMapCentre(page: Page) {
 test.describe('the map tool on a wide screen', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('is the sixth tool of the header, with its violet tile, and marks itself as the page one is on', async ({ page, baseURL }) => {
+  test('is a tool of the header, with its violet tile, and marks itself as the page one is on', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/map')
     const nav = page.getByRole('navigation', { name: en.shell.mainNav })
-    // the tools in the order of the header: the tabs of the row, then the ones that did not fit, which are in its More menu (GH-4500); the map is the sixth of the seven
+    // the tools in the order of the header: the tabs of the row, then the ones that did not fit, which are in its More menu (GH-4500); the map is the seventh of the nine
     const tabs = (await nav.locator('ul > li > a.nav-tab').allInnerTexts()).map(name => name.trim())
     const more = nav.getByTestId('nav-more-button')
     const inMenu: string[] = []
@@ -105,7 +105,7 @@ test.describe('the map tool on a wide screen', () => {
       await more.click()
       inMenu.push(...(await nav.getByTestId('nav-more-panel').locator('a span.font-semibold').allInnerTexts()).map(name => name.trim()))
     }
-    expect([...tabs, ...inMenu]).toEqual([en.nav.meteogram, en.nav.explorer, en.nav.stripes, en.nav.radar, en.nav.history, en.nav.map, en.nav.kostra, en.nav.query])
+    expect([...tabs, ...inMenu]).toEqual([en.nav.meteogram, en.nav.explorer, en.nav.stripes, en.nav.radar, en.compare.navLabel, en.nav.history, en.nav.map, en.nav.kostra, en.nav.query])
     // and it marks itself as the page one is on: its tab where it is in the row, else the More button and its item in the menu
     if (tabs.includes(en.nav.map)) {
       await expect(nav.getByRole('link', { name: en.nav.map, exact: true })).toHaveAttribute('aria-current', 'page')
@@ -1108,7 +1108,7 @@ test.describe('the map tool on a phone', () => {
     await expect(page.getByTestId('map-panel')).toBeVisible()
   })
 
-  test('is found from the home page, whose sixth tile is the map, and from the search, which opens it on a station', async ({ page, baseURL }) => {
+  test('is found from the home page, which has a tile for the map, and from the search, which opens it on a station', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/', {}, 'Wetterdienst')
     // a phone's tools are under the questions (GH-4876)
     await page.locator('.home-phone-tools').getByRole('link', { name: en.mapTool.title }).click()

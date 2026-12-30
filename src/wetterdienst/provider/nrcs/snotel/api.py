@@ -38,7 +38,7 @@ from wetterdienst.provider.nrcs.snotel.parser import (
 from wetterdienst.util.network import _without_url_secrets, download_file, drop_cached_file
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
     from wetterdienst.model.metadata import ParameterModel
     from wetterdienst.settings import Settings
@@ -152,6 +152,20 @@ class NrcsSnotelValues(TimeseriesValues):
         if self._station_offsets_cache is None:
             self._station_offsets_cache = station_offsets(_download_stations(settings))
         return self._station_offsets_cache
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        if window is None:
+            return 0
+        step = _HOURLY_CHUNK if dataset.resolution.name == "hourly" else _DAILY_CHUNK
+        return sum(1 for _ in _chunks(*window, step))
 
     def _collect_station_parameter_or_dataset(
         self,
