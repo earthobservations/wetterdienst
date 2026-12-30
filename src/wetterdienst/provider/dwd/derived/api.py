@@ -50,12 +50,14 @@ from wetterdienst.provider.dwd.observation.fileindex import (
 )
 from wetterdienst.provider.dwd.observation.stationslexikon import with_wmo_id
 from wetterdienst.provider.dwd.observation.wigos import DWD_DERIVED_WIGOS_SCHEME
+from wetterdienst.provider.dwd.product_file import check_header
 from wetterdienst.util.network import (
     File,
     _UnreadableBodyError,
     _without_url_secrets,
     download_file,
     list_remote_files_fsspec,
+    naming_unreadable_download,
 )
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 from wetterdienst.util.row_claim import start_reading
@@ -90,12 +92,14 @@ class CoolingDegreeHoursReferenceTemperature(Enum):
 
 def _get_data_from_file(
     downloaded_file: File,
-    skip_rows: int = 3,
+    skip_rows: int,
+    id_column: str,
 ) -> pl.DataFrame:
     """Parse file content to DataFrame.
 
     :param downloaded_file: Downloaded file to parse
     :param skip_rows: How many rows to skip in the beginning of the file
+    :param id_column: The column of the station's id, which the header of a data file names
     :return: Parsed DataFrame
     """
     if isinstance(downloaded_file.content, Exception):
@@ -103,12 +107,22 @@ def _get_data_from_file(
     head = downloaded_file.content.getvalue()[:256].lstrip()
     if not head or head.startswith(b"<"):
         raise _UnreadableBodyError(_without_url_secrets(downloaded_file.url), "what arrived is no data file")
+    body = downloaded_file.content.getvalue()
+    start = 0
+    for _ in range(skip_rows):
+        # 0 where the body ends within the lines above the header, which leaves no header to find
+        start = body.find(b"\n", start) + 1 or len(body)
+    check_header(body[start:], downloaded_file.url, {id_column.lower()})
     df = pl.read_csv(
         downloaded_file.content,
         separator=";",
         skip_rows=skip_rows,
     )
-    return df.select(pl.all().name.map(str.strip))
+    df = df.select(pl.all().name.map(str.strip))
+    # a row without a station is none, such as the one polars reads from a blank line under the header. A header
+    # without rows gives columns of text, which compare to no station number (GH-5363)
+    df = df.filter(pl.col(id_column).is_not_null())
+    return df.with_columns(pl.col(id_column).cast(pl.Int64)) if df.is_empty() else df
 
 
 class DwdDerivedValues(TimeseriesValues):
@@ -590,16 +604,17 @@ class DwdDerivedValues(TimeseriesValues):
                     continue
 
                 start_reading()
-                df = _get_data_from_file(
-                    downloaded_file=downloaded_file,
-                    skip_rows=DwdDerivedValues._N_ROWS_TO_SKIP.get(
-                        parameter.dataset.name,
-                        2,
-                    ),
-                )
-                df = df.filter(
-                    pl.col(DwdDerivedValues._STATION_ID_COLUMN_NAME[parameter.dataset.name]).eq(int(station_id))
-                )
+                id_column = DwdDerivedValues._STATION_ID_COLUMN_NAME[parameter.dataset.name]
+                with naming_unreadable_download(downloaded_file):
+                    df = _get_data_from_file(
+                        downloaded_file=downloaded_file,
+                        skip_rows=DwdDerivedValues._N_ROWS_TO_SKIP.get(
+                            parameter.dataset.name,
+                            2,
+                        ),
+                        id_column=id_column,
+                    )
+                df = df.filter(pl.col(id_column).eq(int(station_id)))
 
                 if df.is_empty():
                     log.info(f"No data found for ID {station_id} at {first_day_of_month_to_fetch.strftime('%m/%Y')}")

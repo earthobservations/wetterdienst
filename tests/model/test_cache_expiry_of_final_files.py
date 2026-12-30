@@ -263,7 +263,8 @@ def test_dwd_phenology_downloads_the_historical_file_for_a_week_and_the_recent_o
 
     def download_file(*, url: str, ttl: CacheExpiry, **_: object) -> File:
         asked.append(ttl)
-        return File(url=url, content=BytesIO(b""), status=200)
+        header = b"Stations_id;Referenzjahr;Qualitaetsniveau;Objekt_id;Phase_id;Jultag;eor\n"
+        return File(url=url, content=BytesIO(header), status=200)
 
     monkeypatch.setattr(phenology_api, "download_file", download_file)
     monkeypatch.setattr(phenology_api, "_file_url", lambda *_args, **_kwargs: "https://x/hazel.txt")
