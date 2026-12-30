@@ -109,9 +109,7 @@ buttons show the chart as a table, repeat a request that failed, draw the chart 
   more lines. The widget picks the chart or the cards once, when it loads, and keeps
   them when the frame is resized later, so a frame whose width can change (a phone turned) needs the chart's height.
   A larger text size in the visitor's browser makes the text under the chart taller.
-- `theme=dark` or `theme=light` sets the colours; leave it out to follow the visitor's setting. The browser keeps the
-  colours it was last given in the frame's own storage, so a visitor who has seen `theme=dark` keeps it until a
-  `theme` says otherwise, even if you drop the parameter later.
+- `theme=dark` or `theme=light` sets the colours; leave it out to follow the visitor's setting.
 - If your page has a Content Security Policy of its own, it has to allow the app's origin in `frame-src` (or
   `child-src`).
 - If you add `sandbox`, give it `allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox`. Without
