@@ -2108,6 +2108,7 @@ def _metoffice_daily_rain(
 
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_token", lambda _self, _settings: "token")
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_download", download)
+    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
     monkeypatch.setattr(metoffice_api, "latest_release_version", lambda *_args, **_kwargs: "202507")
     request = MetOfficeObservationRequest(
         parameters=[("daily", "rain")],
@@ -2152,6 +2153,7 @@ def _metoffice_hourly_weather(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool 
 
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_token", lambda _self, _settings: "token")
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_download", download)
+    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
     monkeypatch.setattr(metoffice_api, "latest_release_version", lambda *_args, **_kwargs: "202507")
     request = MetOfficeObservationRequest(
         parameters=[
@@ -2194,6 +2196,7 @@ def _metoffice_hourly_wind(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = T
 
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_token", lambda _self, _settings: "token")
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_download", download)
+    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
     monkeypatch.setattr(metoffice_api, "latest_release_version", lambda *_args, **_kwargs: "202507")
     request = MetOfficeObservationRequest(
         parameters=[("hourly", "wind", "wind_direction_mean")],

@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, cast
 
 import polars as pl
@@ -47,7 +48,11 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.metadata import DatasetModel, ParameterModel
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
-from wetterdienst.provider.metoffice.observation.download import get_ceda_token, raise_if_ceda_rejected
+from wetterdienst.provider.metoffice.observation.download import (
+    get_ceda_token,
+    raise_if_ceda_rejected,
+    require_ceda_credentials,
+)
 from wetterdienst.provider.metoffice.observation.fileindex import download_url, latest_release_version
 from wetterdienst.provider.metoffice.observation.metadata import MetOfficeObservationMetadata
 from wetterdienst.provider.metoffice.observation.parser import (
@@ -68,6 +73,7 @@ from wetterdienst.util.network import (
 from wetterdienst.util.response_warnings import note_left_out, note_open_window
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import datetime
 
 log = logging.getLogger(__name__)
@@ -160,28 +166,25 @@ def _station_metadata_url(midas_dataset: str, version: str) -> str:
 _FIRST_YEAR = 1850
 
 
-def _parse_catalogue(content: bytes, url: str) -> pl.DataFrame:
-    """Parse a dataset's station catalogue, a ``DownloadError`` for a body that is none (GH-5312).
+def _parse_file(parse: Callable[[bytes], pl.DataFrame], content: bytes, url: str, what: str) -> pl.DataFrame:
+    """Parse a BADC-CSV file, a ``DownloadError`` for a body that is none (GH-5312, GH-5313).
 
-    An error page answered with a 200 has no ``data`` section, which read as a dataset without stations.
+    An error page answered with a 200, or a file cut short, read as a dataset without stations or a year without data.
     """
     try:
         with naming_unreadable_download():
-            stations = parse_station_metadata(content)
-            complete = has_table(content)
+            if has_table(content):
+                return parse(content)
     except UnicodeDecodeError as error:
-        raise DownloadError(_without_url_secrets(url), "the station catalogue is no UTF-8 text") from error
-    if not complete:
-        # a body without a `data` line is dropped by the parser, one that ends right after it here
-        drop_unreadable_download(ValueError("no table"))
-        raise DownloadError(_without_url_secrets(url), "the station catalogue is no BADC-CSV file")
-    return stations
+        raise DownloadError(_without_url_secrets(url), f"the {what} is no UTF-8 text") from error
+    drop_unreadable_download(ValueError("no table"))
+    raise DownloadError(_without_url_secrets(url), f"the {what} is no BADC-CSV file")
 
 
 class MetOfficeObservationValues(TimeseriesValues):
     """Values class for Met Office (MIDAS Open) observation data."""
 
-    def _token(self, settings: Settings) -> str | None:
+    def _token(self, settings: Settings) -> str:
         # get_ceda_token caches the minted token in-process until shortly before its own expiry, so
         # calling this once per station (as the values collection does) reuses one token rather than
         # re-minting per station (see download.py).
@@ -241,7 +244,7 @@ class MetOfficeObservationValues(TimeseriesValues):
         content = self._download(url, settings, token, missing_ok=False)
         if content is None:
             return None
-        stations = _parse_catalogue(content, url)
+        stations = _parse_file(parse_station_metadata, content, url, "station catalogue")
         if stations.is_empty():
             return None
         row = stations.filter(pl.col("station_id") == station_id)
@@ -275,18 +278,17 @@ class MetOfficeObservationValues(TimeseriesValues):
         if content is None:
             return None
         if config.get("climatological_day"):
-            with naming_unreadable_download():
-                rows = parse_window_rows(content, time_column=config["time_column"], columns=columns)
-            return rows if not rows.is_empty() else None
-        with naming_unreadable_download():
-            df = parse_values(
-                content,
+            parse = partial(parse_window_rows, time_column=config["time_column"], columns=columns)
+        else:
+            parse = partial(
+                parse_values,
                 time_column=config["time_column"],
                 columns=columns,
                 granularity=granularity,
                 scale=_SCALE,
                 period_count_column=config["period_count_column"],
             )
+        df = _parse_file(parse, content, url, "station-year file")
         return df if not df.is_empty() else None
 
     def _collect_station_parameter_or_dataset(
@@ -428,6 +430,10 @@ class MetOfficeObservationRequest(TimeseriesRequest):
     metadata = MetOfficeObservationMetadata
     _values = MetOfficeObservationValues
 
+    def __post_init__(self) -> None:  # noqa: D105
+        super().__post_init__()
+        require_ceda_credentials(cast("Settings", self.settings))
+
     @classmethod
     def is_configured(cls) -> bool:
         """Whether CEDA credentials are available (needed for any MIDAS Open request)."""
@@ -436,10 +442,6 @@ class MetOfficeObservationRequest(TimeseriesRequest):
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)
         token = get_ceda_token(settings)
-        if token is None:
-            # no credentials (warned about by `get_ceda_token`): MIDAS Open's download host only serves a login
-            # redirect without a token, so every station-catalogue fetch below would fail
-            return pl.LazyFrame()
         # the release version is the same for every dataset in a request, so resolve it once rather
         # than re-reading the (cached) archive listing per dataset
         version = latest_release_version(settings, token)
@@ -455,8 +457,7 @@ class MetOfficeObservationRequest(TimeseriesRequest):
             midas_dataset = dataset.name_original
             content = None
             headers = {**settings.fsspec_client_kwargs.get("headers", {})}
-            if token:
-                headers["Authorization"] = f"Bearer {token}"
+            headers["Authorization"] = f"Bearer {token}"
             file = download_file(
                 url=_station_metadata_url(midas_dataset, version),
                 cache_dir=settings.cache_dir,
@@ -473,7 +474,7 @@ class MetOfficeObservationRequest(TimeseriesRequest):
             if isinstance(file.content, Exception):
                 continue
             content = file.content.read()
-            stations = _parse_catalogue(content, file.url)
+            stations = _parse_file(parse_station_metadata, content, file.url, "station catalogue")
             if stations.is_empty():
                 continue
             frames.append(
