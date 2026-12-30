@@ -8,6 +8,7 @@ import datetime as dt
 import gzip
 import io
 import zipfile
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -16,6 +17,7 @@ import pytest
 from tests.provider.value_stubs import stations_result
 from wetterdienst import Period, Settings
 from wetterdienst.exceptions import DownloadError
+from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.dwd.derived import DwdDerivedRequest
 from wetterdienst.provider.dwd.derived import api as derived_api
 from wetterdienst.provider.dwd.derived import download as derived_download
@@ -39,8 +41,8 @@ def dropped(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Tell which copies of the cache are dropped, without a cache."""
     urls: list[str] = []
 
-    def drop(copy: str, _error: Exception) -> bool:
-        urls.append(copy)
+    def drop(copy: network._Copy, _error: Exception) -> bool:
+        urls.append(copy.url)
         return True
 
     monkeypatch.setattr(network, "_drop_copy", drop)
@@ -49,7 +51,8 @@ def dropped(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 def _served(url: str, body: bytes) -> File:
     """Give a download whose copy the cache holds, as `download_file` does."""
-    return File(url=url, content=network._ServedBody(body, copy=url, url=url), status=200)  # noqa: SLF001
+    copy = network._Copy(url, Path(), CacheExpiry.FIVE_MINUTES, None, cache_disable=False, use_certifi=False)  # noqa: SLF001
+    return File(url=url, content=network._ServedBody(body, copy=copy, url=url), status=200)  # noqa: SLF001
 
 
 def _zip(product: bytes) -> bytes:
