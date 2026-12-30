@@ -98,7 +98,8 @@ def test_every_member_named_for_a_time_is_a_date_time() -> None:
                 ):
                     without.append(f"{name}.{member}")
 
-    assert without == []
+    # the `timestamp` argument of a request, to ask with: a date or a `start/end` window, not one time (GH-4780)
+    assert without == ["NextRequest.timestamp"]
 
 
 # ----------------------------------------------------------------------------------------------------------------

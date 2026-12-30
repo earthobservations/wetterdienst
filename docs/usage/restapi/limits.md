@@ -175,7 +175,8 @@ for the whole one.
 }
 ```
 
-Ask again with the `stations=` it names, in place of your selection. Do not rely on getting an answer in part rather
+Ask again with the `stations=` it names, in place of your selection. Where that is all that is missing, the warning
+has it as [`next`](partial-answers.md#ask-for-the-rest) too. Do not rely on getting an answer in part rather
 than a 504: it depends on the timing.
 
 <details>
