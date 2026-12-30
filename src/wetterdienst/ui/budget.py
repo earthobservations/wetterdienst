@@ -61,7 +61,6 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.model.row_selection import MAX_TOOL_SERIES
 from wetterdienst.model.station_window import (
-    NAMED_BY_ID,
     NOT_RULED,
     can_have_data_in_window,
     rule_applies,
@@ -176,8 +175,8 @@ class _Selection:
         listed = self.stations.df.filter(pl.col("station_id").is_in(list(ids)))
         if self.pins:
             # `stations` names a station with every dataset the list has of it, where the selection may have held some
-            # a WMO, WIGOS or ICAO id may hold a station for some datasets alone
-            if self.stations._stations_filter == StationsFilter.BY_STATION_ID:  # noqa: SLF001
+            # `all` holds every dataset the list has of a station; a WMO, WIGOS or ICAO id may hold some alone
+            if self.stations._stations_filter in (StationsFilter.BY_STATION_ID, StationsFilter.ALL):  # noqa: SLF001
                 return True
             asked = {(p.dataset.resolution.name, p.dataset.name) for p in self.stations.parameters}
             held: dict[str, set[tuple[str, str]]] = {}
@@ -200,7 +199,8 @@ def _selection_of(result: _SeriesResult, request: _SeriesRequest) -> _Selection 
     stations = result.stations
     selection = stations._stations_filter  # noqa: SLF001
     varies = selection in NOT_RULED or (
-        selection not in NAMED_BY_ID
+        # the two searches by place that look among `_stations_to_search` and are not in `NOT_RULED`
+        selection in (StationsFilter.BY_DISTANCE, StationsFilter.BY_BBOX)
         and type(stations.request)._stations_to_search is not TimeseriesRequest._stations_to_search  # noqa: SLF001
     )
     timeouts = [warning for warning in recorded_warnings() if warning["code"] == TIMEOUT_PARTIAL]
@@ -353,14 +353,17 @@ def _noted(
     request: _ListRequest | _SeriesRequest,
     note: str,
     next_request: NextRequest | None = None,
+    *,
+    rows_cut: bool,
 ) -> ResponseMetadata:
     """Build the `metadata` block of a cut answer: its own counts, and the note beside the warnings the walk raised."""
     metadata = _block(result, request)
     warning = ResponseWarning(code=ANSWER_TRUNCATED, message=note)
     if next_request is not None:
         warning["next"] = next_request
-        return metadata.model_copy(update={"warnings": [*metadata.warnings, warning]})
-    return metadata.model_copy(update={"warnings": [*_without_next(metadata.warnings), warning]})
+    # a whole answer whose `with_metadata` block alone was left out is as complete as its `next` says
+    earlier = _without_next(metadata.warnings) if rows_cut and next_request is None else metadata.warnings
+    return metadata.model_copy(update={"warnings": [*earlier, warning]})
 
 
 def _has_shape(request: _ListRequest | _SeriesRequest) -> bool:
@@ -531,7 +534,7 @@ def _made(
         cut = replace(cut, search=search.with_returned(frame))
     if not isinstance(cut, StationsResult):
         cut = cut._with_stations_of_rows()  # noqa: SLF001
-    metadata = _noted(cut, request, note, next_request)
+    metadata = _noted(cut, request, note, next_request, rows_cut=frame.height < result.df.height)
     content = render(cut, metadata, request)
     return _Attempt(content, metadata, answer_size(content, request, metadata), note, next_request)
 

@@ -40,10 +40,10 @@ if TYPE_CHECKING:
 
 
 # The same request with these arguments replaced; where `stations` is here, every other selection of stations (`name`,
-# `rank`, a point, a box, `sql`, an id of another kind) is dropped, as a request takes one. The rows of the answer and
-# of this request are those of the uncut answer, none missing and none twice, while the source has not changed; a soft
-# flag of a check that reads a series (`stuck`, `step`, `relations`) may differ where the two meet. Its answer may carry
-# a `next` of its own. The docstring is short, as `tools/list` repeats it in the output schema of every tool.
+# `rank`, a point, a box, an id of another kind) is dropped, as a request takes one. The rows of the answer and of
+# this request are those of the uncut answer, none missing and none twice, while the source has not changed; a soft
+# flag of a check that reads a series (`stuck`, `step`, `relations`) may differ where the two meet. Its answer may
+# carry a `next` of its own. The docstring is short, as `tools/list` repeats it in the output schema of every tool.
 class NextRequest(TypedDict):
     """Arguments to replace in the request to get what was left out; `stations` replaces any station selection."""
 

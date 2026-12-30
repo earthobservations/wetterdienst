@@ -516,6 +516,54 @@ def test_an_id_that_holds_a_station_for_one_dataset_has_no_next(
     assert _nexts(answer) == []
 
 
+def test_all_stations_give_next_where_one_lacks_a_dataset(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`all` holds every dataset the list has of a station, so naming it by `stations` widens nothing."""
+    stub.listed[("00003", "hourly")] = {"dataset": "precipitation"}
+    _slow(stub, monkeypatch)
+
+    answer = _get(TestClient(restapi.app), _params(all="true", timestamp=WINDOW))
+
+    assert _nexts(answer) == [{"stations": ["00003", "00004"]}]
+
+
+def test_a_block_left_out_of_a_whole_answer_keeps_the_next_of_the_timeout(
+    stub: Stub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No row is cut, so the stations not read are all that is missing."""
+    monkeypatch.setattr(budget, "ANSWER_BUDGET", 13_000)
+    _slow(stub, monkeypatch)
+    params = _params(all="true", timestamp="2020-01-01/2020-01-05", with_metadata="true")
+
+    answer = _get(_tool(), params)
+
+    warnings = {w["code"]: w for w in answer["metadata"]["warnings"]}
+    assert "block" in warnings["answer-truncated"]["message"]
+    assert warnings["timeout-partial"]["next"] == {"stations": ["00003", "00004"]}
+
+
+@pytest.mark.parametrize(
+    ("selection", "pins"),
+    [
+        pytest.param({"latitude": 50.0, "longitude": 8.0, "distance": 30}, True, id="distance"),
+        pytest.param({"left": 7.0, "bottom": 49.0, "right": 9.0, "top": 51.0}, True, id="box"),
+        pytest.param({"all": "true"}, False, id="all"),
+    ],
+)
+def test_a_network_that_searches_by_window_names_the_stations_of_a_search_by_place(
+    stub: Stub, monkeypatch: pytest.MonkeyPatch, selection: dict[str, object], *, pins: bool
+) -> None:
+    """Met Norway's Frost leaves closed stations out of a distance or a box, so a shorter window may pick others."""
+    stub.hours = range(0, 24, 2)
+    monkeypatch.setattr(DwdObservationRequest, "_stations_to_search", lambda _self, df: df)
+    params = _params(**selection, timestamp=WINDOW)
+
+    answers = _followed(params)
+
+    assert ("stations" in _nexts(answers[0])[0]) is pins
+    assert ("may select other stations" in answers[0]["metadata"]["warnings"][0]["message"]) is pins
+    _assert_joined_is_uncut(params, answers)
+
+
 def test_a_timeout_with_more_stations_left_than_a_request_may_name_has_no_next(
     stub: Stub, monkeypatch: pytest.MonkeyPatch
 ) -> None:

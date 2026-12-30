@@ -32,7 +32,7 @@ Send the same request with the arguments of `next` replaced:
 
 - `timestamp` replaces the window.
 - `stations`, joined with commas, replaces your selection of stations: drop `name`, `rank`, `latitude`, `longitude`,
-  `distance`, a box, `region`, `all`, `sql` or an id of another kind.
+  `distance`, a box, `region`, `all` or an id of another kind.
 
 The rows of this answer and of that one are then the rows of the whole answer, none missing and none twice, as long as
 the source has not changed. A flag of a soft check that reads a series (`stuck`, `step`, `relations`) may differ where the two meet.
@@ -52,7 +52,7 @@ A warning has a `next` only where one request gives exactly the rest. There is n
 - for a cut answer, where `plausibility_step`, `plausibility_stuck` or `plausibility_relations` is `hard` (what they
   find depends on the readings around it), or the server drops stations with too few values (`WD_TS_MIN_COVERAGE`).
 
-An answer that is both cut and out of time has a `next` on both warnings or on neither.
+An answer whose rows are cut and that is out of time has a `next` on both warnings or on neither.
 
 The `message` then says what you can do. In compact text `next` is a header line after the warnings:
 `# next: timestamp=2026-07-04T00:00:00+00:00/2026-07-31; stations=00003,00004`.
