@@ -33,6 +33,12 @@ const manager = useSavedPlacesManager()
 
 const status = ref('')
 const manageOpen = ref(false)
+// what was said of an edit is over when the reader goes on to choose a place elsewhere: "Ask the weather" says so (GH-5330)
+defineExpose({
+  clearStatus: () => {
+    status.value = ''
+  },
+})
 const panelId = useId()
 const manageButton = ref<{ $el: HTMLElement } | null>(null)
 const root = ref<HTMLElement | null>(null)
@@ -97,6 +103,9 @@ function focusRow(id: string, action: string) {
 async function moveEntry(entry: SavedPlace, step: -1 | 1) {
   move(entry.id, step)
   const index = places.value.findIndex(one => one.id === entry.id)
+  // taken out by another tab, unheard until this press: there is nothing to say of its place
+  if (index < 0)
+    return
   status.value = t('savedPlaces.moved', { name: entry.name, position: index + 1, total: places.value.length })
   await nextTick()
   // at the end of the list the control that was pressed is disabled: the other one takes the focus
@@ -121,8 +130,11 @@ function makeDefault(entry: SavedPlace) {
   // the default already: nothing changes, so nothing is announced
   if (entry.id === defaultId.value)
     return
-  saidDefault = entry.id
   setDefault(entry.id)
+  // taken out by another tab, unheard until this press: it is no default, and nothing is said of it
+  if (defaultId.value !== entry.id)
+    return
+  saidDefault = entry.id
   status.value = t('savedPlaces.nowDefault', { name: entry.name })
 }
 

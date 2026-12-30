@@ -822,6 +822,18 @@ describe('the place dialog (GH-5325)', () => {
     expect(status()).toBe('')
   })
 
+  it('takes back what the panel said of an edit as the dialog is opened again (GH-5330)', async () => {
+    const { wrapper } = await mountAsk('/', [toelzWithStation, hamburgEntry])
+    await openDialog(wrapper)
+    document.body.querySelector<HTMLElement>('[data-testid="palette-manage-saved"]')!.click()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
+    await wrapper.findAll('[data-saved-action="down"]')[0]!.trigger('click')
+    const status = () => wrapper.find('[data-testid="saved-places-status"]').text()
+    expect(status()).toContain('Bad Tölz')
+    await openDialog(wrapper)
+    expect(status()).toBe('')
+  })
+
   it('opens the panel from "Manage", once the dialog is gone', async () => {
     const { wrapper } = await mountAsk('/', [toelzWithStation])
     await openDialog(wrapper)
