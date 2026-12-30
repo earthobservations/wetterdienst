@@ -215,6 +215,15 @@ def _as_text(document: _Document, schema: dict[str, Any], seen: frozenset[str] =
             return schema
         seen |= {schema["$ref"]}
     node = document.resolve(schema)
+    typed = _texts(document, node, seen)
+    # one that needs no type stays the reference it is, whose name pairs it with its namesake
+    if typed == node:
+        return schema
+    return {**typed, "title": _name(schema)} if "$ref" in schema else typed
+
+
+def _texts(document: _Document, node: dict[str, Any], seen: frozenset[str]) -> dict[str, Any]:
+    """Type what is untyped in a value of text, or in its alternatives or items."""
     for union in ("anyOf", "oneOf"):
         if alternatives := node.get(union):
             return {**node, union: [_as_text(document, alternative, seen) for alternative in alternatives]}
@@ -229,7 +238,7 @@ def _as_text(document: _Document, schema: dict[str, Any], seen: frozenset[str] =
         return typed
     # members of an enum say what they are without a type, as those of `Literal["a", 1]` do
     if _types_of(document, node) or node.keys() & {"enum", "const"}:
-        return schema
+        return node
     return {**node, "type": "string"}
 
 
@@ -238,8 +247,18 @@ def _as_form(document: _Document, media: str, schema: dict[str, Any]) -> dict[st
     if media not in ("application/x-www-form-urlencoded", "multipart/form-data"):
         return schema
     node = document.resolve(schema)
-    fields = {name: _as_text(document, field) for name, field in node.get("properties", {}).items()}
-    return {**node, "properties": fields} if fields else schema
+    typed = dict(node)
+    for union in ("anyOf", "oneOf"):
+        if alternatives := node.get(union):
+            typed[union] = [_as_form(document, media, alternative) for alternative in alternatives]
+    if fields := node.get("properties"):
+        typed["properties"] = {name: _as_text(document, field) for name, field in fields.items()}
+    # the fields a form takes beside those it names
+    if (others := node.get("additionalProperties")) is True or isinstance(others, dict):
+        typed["additionalProperties"] = _as_text(document, {} if others is True else others)
+    if typed == node:
+        return schema
+    return {**typed, "title": _name(schema)} if "$ref" in schema else typed
 
 
 def _request_body(
@@ -857,8 +876,16 @@ def _key_names(
     # whatever types the other side says its keys are of
     if not (_says_something(new, after) if asked else _says_something(old, before)):
         # (the format of a key is told all the same: a generated client types its keys by it)
-        return _format(f"{where} keys", old.resolve(held(old, before)), new.resolve(held(new, after)))
+        return _format(f"{where} keys", _formats(old, held(old, before)), _formats(new, held(new, after)))
     return _schema(old, new, f"{where} keys", held(old, before), held(new, after), asked=asked, seen=seen)
+
+
+def _formats(document: _Document, schema: dict[str, Any]) -> dict[str, str]:
+    """Give the formats of a schema, or of its alternatives, as the one `format` that `_format` compares."""
+    node = document.resolve(schema)
+    alternatives = node.get("anyOf") or node.get("oneOf") or []
+    found = {named for part in (node, *map(document.resolve, alternatives)) if (named := part.get("format"))}
+    return {"format": " or ".join(sorted(found))} if found else {}
 
 
 def _names_of(node: dict[str, Any]) -> Any:  # noqa: ANN401

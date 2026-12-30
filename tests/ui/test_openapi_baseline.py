@@ -2041,3 +2041,50 @@ def test_an_untyped_form_field_that_is_a_string_now_takes_what_it_took(media: st
         document["paths"]["/api/v1/things"]["get"]["requestBody"] = {"content": {media: {"schema": body}}}
 
     assert breaking_changes(*documents) == []
+
+
+def test_two_named_lists_of_a_parameter_keep_their_names() -> None:
+    """`L | K` with `L = list[int]` and `K = list[str]`: a finding says which list it is of."""
+    documents = [_document(), _document()]
+    for document, numbers in zip(documents, ("integer", "boolean"), strict=True):
+        document["components"]["schemas"] |= {
+            "L": {"type": "array", "items": {"type": numbers}},
+            "K": {"type": "array", "items": {"type": "string"}},
+        }
+        _parameter(document, "kind").clear()
+        _parameter(document, "kind").update(
+            {"anyOf": [{"$ref": "#/components/schemas/L"}, {"$ref": "#/components/schemas/K"}]}
+        )
+
+    assert breaking_changes(*documents) == [
+        "GET /api/v1/things: parameter kind (query)<L>[]: type changed from integer to boolean"
+    ]
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        pytest.param(lambda x: {"anyOf": [{"type": "object", "properties": {"x": x}}]}, id="union"),
+        pytest.param(lambda x: {"type": "object", "additionalProperties": x or True}, id="extra"),
+    ],
+)
+def test_the_other_fields_of_a_form_are_text_too(form: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
+    """Fields of a union of forms, and those beside the named ones."""
+    documents = [_document(), _document()]
+    for document, field in zip(documents, ({}, {"type": "string"}), strict=True):
+        content = {"application/x-www-form-urlencoded": {"schema": form(field)}}
+        document["paths"]["/api/v1/things"]["get"]["requestBody"] = {"content": content}
+
+    assert breaking_changes(*documents) == []
+
+
+def test_the_formats_of_keys_that_were_of_several_types_are_read() -> None:
+    """`dict[date | datetime, V]` under a named alias, against `dict[str, V]`."""
+    dated = {
+        **_NUMBERS,
+        "propertyNames": {
+            "anyOf": [{"type": "string", "format": "date"}, {"type": "string", "format": "date-time"}],
+        },
+    }
+
+    assert _both(dated, _NUMBERS)[1] == [" keys: format changed from date or date-time to none"]
