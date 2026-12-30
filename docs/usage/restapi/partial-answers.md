@@ -41,12 +41,18 @@ both.
 
 A warning has a `next` only where one request gives exactly the rest. There is none:
 
+- for a cut answer of a request without `timestamp`: give a window to be able to follow `next`;
 - for rows chosen with `filter`, `sort`, `first` or `max_rows` (for a timeout: chosen or ranked across stations);
 - for a forecast network, whose next run may land between the two requests;
-- for `interpolate`, `summarize` and `statistics` that were cut to a tool's budget, and for `stations`;
+- for `interpolate`, `summarize`, `statistics` cut to a tool's budget, and `stations`;
 - where a timestamp alone is over the budget, or more stations are left than one request may name;
 - for a `rank` or `name` request that ran out of time;
-- where the server drops stations with too few values (`WD_TS_MIN_COVERAGE`), for a cut answer.
+- where the next request could read a station otherwise: naming it by `stations` would read a dataset of it that your
+  selection left out, or the station list says it ended long before the new window starts;
+- for a cut answer, where `plausibility_step` or `plausibility_stuck` is `hard` (they judge a reading by those around
+  it), or the server drops stations with too few values (`WD_TS_MIN_COVERAGE`).
+
+An answer that is both cut and out of time has a `next` on both warnings or on neither.
 
 The `message` then says what you can do. In compact text `next` is a header line after the warnings:
 `# next: timestamp=2026-07-04T00:00:00+00:00/2026-07-31; stations=00003,00004`.

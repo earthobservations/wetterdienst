@@ -1012,8 +1012,21 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         max_rows = selection.max_rows if selection is not None else None
         if statistics is not None:
             max_rows = statistics.plan.max_rows
+        # `stations` names a station with every dataset the list has of it, where a search by place or name may hold
+        # some of them alone (`distance`: a list with a position for each dataset)
+        asked = {
+            (parameter.dataset.resolution.name, parameter.dataset.name)
+            for parameter in cast("Iterable[ParameterModel]", self._sr.request.parameters)
+        }
+        named = set(unread)
+        narrowed = self._sr._stations_filter not in NAMED_BY_ID and any(  # noqa: SLF001
+            not asked <= set(meta.select("resolution", "dataset").iter_rows())
+            for (station_id,), meta in left
+            if station_id in named
+        )
         continues = not (
-            chosen
+            narrowed
+            or chosen
             or ranked_groups
             or max_rows is not None
             or self._sr._rank  # noqa: SLF001

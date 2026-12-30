@@ -105,8 +105,8 @@ characters of long JSON, a window of 48 hours about 20,000. To get more than a t
   tool accepts, ending where your window did) and ways to ask for less: a narrower window or fewer parameters. For a
   `values` answer that is not compact text, also `format=csv` with `shape=wide`, which is five to six times smaller than
   long JSON.
-- Where the request selected its stations otherwise than by `stations` (a `rank`, a `name`, a point), the warning of a
-  `values` answer names the `stations` to ask with beside the window: a shorter window may select others.
+- Where the request selected its stations by `rank` or `name`, the warning of a `values` answer names the `stations`
+  to ask with beside the window: a shorter window may select others.
 - Where one request gives exactly the rest of a `values` answer, the warning has it as
   [`next`](../restapi/partial-answers.md#ask-for-the-rest) (a `# next:` line in compact text).
 - A `csv` answer has no block. There it is the `X-Wetterdienst-Truncated` header and a sentence of the tool, never a row.

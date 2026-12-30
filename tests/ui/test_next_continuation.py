@@ -56,6 +56,8 @@ class Stub:
         #: hours of a day each hourly reading is given at
         self.hours = range(0, 24, 6)
         self.paced: set[str] = set()
+        #: what the station list says other than the rule, by station id and resolution
+        self.listed: dict[tuple[str, str], dict[str, Any]] = {}
         stub = self
 
         class Values(DwdObservationValues):
@@ -103,7 +105,14 @@ class Stub:
                 for index, station_id in enumerate(ids)
             ]
         )
-        monkeypatch.setattr(DwdObservationRequest, "_all", lambda self: stations.lazy())  # noqa: ARG005
+
+        def catalogue(_request: DwdObservationRequest) -> pl.LazyFrame:
+            rows = [
+                {**row, **stub.listed.get((row["station_id"], row["resolution"]), {})} for row in stations.to_dicts()
+            ]
+            return pl.DataFrame(rows, schema=stations.schema).lazy()
+
+        monkeypatch.setattr(DwdObservationRequest, "_all", catalogue)
         monkeypatch.setattr(DwdObservationRequest, "_values", Values)
         monkeypatch.setattr(cancellation, "now", lambda: stub.seconds)
         monkeypatch.setenv("WD_CACHE_DIR", str(tmp_path / "cache"))
@@ -191,9 +200,7 @@ def _assert_joined_wide_is_uncut(params: dict[str, object], answers: list[dict[s
     "selection",
     [
         pytest.param({"stations": "00001,00002,00003", "timestamp": WINDOW}, id="stations-cut-from-the-front"),
-        pytest.param({"stations": "00001,00002,00003"}, id="stations-cut-from-the-end"),
         pytest.param({"latitude": 50.0, "longitude": 8.0, "rank": 2, "timestamp": WINDOW}, id="rank"),
-        pytest.param({"latitude": 50.0, "longitude": 8.0, "rank": 2}, id="rank-without-a-window"),
         pytest.param({"latitude": 50.0, "longitude": 8.0, "distance": 30, "timestamp": WINDOW}, id="distance"),
         pytest.param({"all": "true", "timestamp": WINDOW}, id="all"),
         pytest.param({"name": "Station 00002", "timestamp": WINDOW}, id="name"),
@@ -229,6 +236,84 @@ def test_a_rank_names_its_stations_as_a_shorter_window_would_pick_others() -> No
     # asked by the window alone the third station comes in
     later = _get(_tool(), {**params, "timestamp": "2020-02-01/2020-03-31"})
     assert "00003" in {row["station_id"] for row in later["values"]}
+
+
+@pytest.mark.usefixtures("stub")
+@pytest.mark.usefixtures("stub")
+@pytest.mark.parametrize(
+    ("selection", "named"),
+    [
+        pytest.param({"stations": "00001,00002,00003"}, False, id="stations"),
+        pytest.param({"latitude": 50.0, "longitude": 8.0, "rank": 2}, True, id="rank"),
+    ],
+)
+def test_a_cut_without_a_window_has_no_next(selection: dict[str, object], *, named: bool) -> None:
+    """The end nearest to now is kept and the whole record was read, which a window for the rest need not read."""
+    (warning,) = _get(_tool(), _params(**selection))["metadata"]["warnings"]
+
+    assert "next" not in warning
+    assert "For the earlier part, ask again with `timestamp=" in warning["message"]
+    assert ("and `stations=" in warning["message"]) is named
+
+
+def test_a_search_by_place_keeps_its_selection(stub: Stub) -> None:
+    """A distance picks the same stations for any window: `next` is the window, and the datasets it held stay.
+
+    The second station's hourly position lies outside the distance: naming it by `stations` would bring those rows in.
+    """
+    stub.hours = range(0, 24, 2)
+    stub.listed[("00002", "hourly")] = {"latitude": 51.5}
+    params = _params(latitude=50.0, longitude=8.0, distance=30, timestamp=WINDOW)
+
+    answers = _followed(params)
+
+    assert set(_nexts(answers[0])[0]) == {"timestamp"}
+    assert "stations=" not in answers[0]["metadata"]["warnings"][0]["message"]
+    _assert_joined_is_uncut(params, answers)
+
+
+@pytest.mark.parametrize(
+    ("selection", "listed"),
+    [
+        pytest.param(
+            {"name": "Station 00002"},
+            {("00002", "daily"): {"end_timestamp": START - dt.timedelta(days=5)}},
+            id="name-whose-list-end-leaves-a-dataset-out",
+        ),
+        pytest.param(
+            {"all": "true"},
+            {
+                (station_id, resolution): {"end_timestamp": START - dt.timedelta(days=366)}
+                for station_id in ("00001", "00004")
+                for resolution in ("daily", "hourly")
+            },
+            id="a-list-end-that-lags-the-data",
+        ),
+    ],
+)
+def test_stations_that_the_next_window_would_read_otherwise_have_no_next(
+    stub: Stub, selection: dict[str, object], listed: dict[tuple[str, str], dict[str, Any]]
+) -> None:
+    """The list's end rules stations out by the start of a window, and `stations` brings every dataset of a station."""
+    stub.hours = range(0, 24, 2)
+    stub.listed.update(listed)
+
+    answer = _get(_tool(), _params(**selection, timestamp=WINDOW))
+
+    assert "answer-truncated" in [w["code"] for w in answer["metadata"]["warnings"]]
+    assert _nexts(answer) == []
+
+
+@pytest.mark.parametrize("check", ["step", "stuck"])
+def test_a_hard_check_of_a_series_gives_no_next(stub: Stub, monkeypatch: pytest.MonkeyPatch, check: str) -> None:
+    """It judges a reading by those around it, which the window for the rest may not read."""
+    stub.hours = range(0, 24, 2)
+    monkeypatch.setenv(f"WD_TS_PLAUSIBILITY__{check.upper()}", "hard")
+
+    answer = _get(_tool(), _params(stations="00001,00004", timestamp=WINDOW))
+
+    assert "answer-truncated" in [w["code"] for w in answer["metadata"]["warnings"]]
+    assert _nexts(answer) == []
 
 
 @pytest.mark.usefixtures("stub")
@@ -302,7 +387,6 @@ def test_a_timestamp_cut_through_has_no_next(monkeypatch: pytest.MonkeyPatch) ->
     (warning,) = answer["metadata"]["warnings"]
     assert "one timestamp" in warning["message"]
     assert "next" not in warning
-    assert "`stations=" in warning["message"]
 
 
 @pytest.mark.usefixtures("stub")
@@ -310,7 +394,7 @@ def test_more_stations_than_a_request_may_name_have_no_next(monkeypatch: pytest.
     """`stations` of a `next` is a request the server takes; where the stations do not fit one, there is none."""
     monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "1")
 
-    # one station is read at a time under this limit, so two stations come of a distance, which names none
+    # a limit of one station, which a rank of one keeps to
     answer = _get(_tool(), _params(latitude=50.0, longitude=8.0, rank=1, timestamp=WINDOW))
     assert _nexts(answer)[0]["stations"] == ["00001"]
 
@@ -381,6 +465,33 @@ def test_a_timeout_that_no_stations_complete_has_no_next(
 
     (warning,) = [w for w in response.json()["metadata"]["warnings"] if w["code"] == "timeout-partial"]
     assert warning["stations"]
+    assert "next" not in warning
+
+
+def test_a_cut_without_a_next_takes_that_of_the_timeout(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stations not read complete only what was read, of which this cut left out what nothing asks for."""
+    stub.hours = range(24)
+    _slow(stub, monkeypatch)
+
+    answer = _get(_tool(), _params(all="true", timestamp=WINDOW, filter="value>=0"))
+
+    codes = [w["code"] for w in answer["metadata"]["warnings"]]
+    assert {"timeout-partial", "answer-truncated"} <= set(codes)
+    assert _nexts(answer) == []
+
+
+def test_a_timeout_of_a_search_whose_stations_hold_one_dataset_has_no_next(
+    stub: Stub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`stations` would read the hourly data of a station too, whose hourly position the distance left out."""
+    stub.listed[("00003", "hourly")] = {"latitude": 51.5}
+    _slow(stub, monkeypatch)
+    params = _params(latitude=50.0, longitude=8.0, distance=50, timestamp=WINDOW)
+
+    answer = _get(TestClient(restapi.app), params)
+
+    (warning,) = [w for w in answer["metadata"]["warnings"] if w["code"] == "timeout-partial"]
+    assert "00003" in warning["stations"]
     assert "next" not in warning
 
 

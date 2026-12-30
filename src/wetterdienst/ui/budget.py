@@ -51,14 +51,21 @@ import datetime as dt
 import json
 import logging
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import polars as pl
 
 from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
 from wetterdienst.model.partial_answer import MAX_NAMED, replaced_selection
+from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.model.row_selection import MAX_TOOL_SERIES
+from wetterdienst.model.station_window import (
+    NAMED_BY_ID,
+    NOT_RULED,
+    can_have_data_in_window,
+    rule_applies,
+)
 from wetterdienst.settings import Settings
 from wetterdienst.ui.mcp import structured_size
 from wetterdienst.ui.response_metadata import (
@@ -71,6 +78,7 @@ from wetterdienst.ui.response_metadata import (
     response_metadata,
     station_ids_headers,
 )
+from wetterdienst.util.datetime import parse_timestamp_window
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,
     TIMEOUT_PARTIAL,
@@ -148,15 +156,40 @@ class _Attempt:
 class _Selection:
     """How the rows a cut of `values` at a timestamp leaves out are asked for (GH-4780)."""
 
-    #: whether the next request names its stations with `stations`: the selection of the request is another one, which
-    #: may pick other stations over a shorter window, or the walk read only some of those asked for (`timeout-partial`)
+    #: whether the next request names its stations with `stations`: a shorter window may pick others (`varies`), or the
+    #: walk read only some of those asked for (`timeout-partial`)
     pins: bool
+    #: whether the selection of the request may pick other stations over a shorter window: a `rank` or a `name`, or a
+    #: search by place of a network that narrows it to the window (`_stations_to_search`)
+    varies: bool
     #: the selection `stations` takes the place of (`replaced_selection`), None where the request named `stations`
     replaces: str | None
     #: the most stations one request may name
     limit: int
-    #: whether the window and the stations give exactly the rows left out, which `next` promises
+    #: whether the window and the stations give exactly the rows left out, as far as the whole request tells
     exact: bool
+    #: the stations of the selection, a row for each station and dataset
+    stations: StationsResult
+
+    def reads(self, ids: Sequence[str], rest: str) -> bool:
+        """Say whether the next request, for `rest`, reads each of `ids` as this one did: the same datasets of them."""
+        listed = self.stations.df.filter(pl.col("station_id").is_in(list(ids)))
+        if self.pins:
+            # `stations` names a station with every dataset the list has of it, where the selection may have held some
+            if self.stations._stations_filter in NAMED_BY_ID:  # noqa: SLF001
+                return True
+            asked = {(p.dataset.resolution.name, p.dataset.name) for p in self.stations.parameters}
+            held: dict[str, set[tuple[str, str]]] = {}
+            for station_id, resolution, dataset in listed.select("station_id", "resolution", "dataset").iter_rows():
+                held.setdefault(station_id, set()).add((resolution, dataset))
+            return all(asked <= held.get(station_id, set()) for station_id in ids)
+        if not rule_applies(self.stations):
+            return True
+        # the rule of the stations a window reads, by the start of the window left: it may pass over a station whose
+        # list end lags its data
+        start, _ = parse_timestamp_window(rest)
+        passing = listed.filter(can_have_data_in_window(listed, start, cast("dt.datetime", self.stations.end)))
+        return set(ids) <= set(passing.get_column("station_id").to_list())
 
 
 def _selection_of(result: _SeriesResult, request: _SeriesRequest) -> _Selection | None:
@@ -164,22 +197,37 @@ def _selection_of(result: _SeriesResult, request: _SeriesRequest) -> _Selection 
     if not _has_shape(request):
         return None
     stations = result.stations
-    replaces = replaced_selection(stations._stations_filter)  # noqa: SLF001
-    partial = any(warning["code"] == TIMEOUT_PARTIAL for warning in recorded_warnings())
+    selection = stations._stations_filter  # noqa: SLF001
+    varies = selection in NOT_RULED or (
+        selection not in NAMED_BY_ID
+        and type(stations.request)._stations_to_search is not TimeseriesRequest._stations_to_search  # noqa: SLF001
+    )
+    timeouts = [warning for warning in recorded_warnings() if warning["code"] == TIMEOUT_PARTIAL]
+    pins = varies or bool(timeouts)
     limit = Settings().restapi_max_stations
+    plausibility = stations.options.plausibility
     exact = (
+        # without a window the whole record is read, which a window need not read: other releases of the source
+        # (`periods`), and no station that the list says began later
+        bool(request.timestamp)
         # a new run of a forecast may land between the two requests
-        stations.request.metadata.kind != "forecast"
+        and stations.request.metadata.kind != "forecast"
         # a station's share is measured against the window
         and stations.options.min_coverage is None
+        # these judge a reading by those around it, which a shorter window may not read
+        and "hard" not in (plausibility.step, plausibility.stuck)
         # a row without a timestamp is in no window
         and result.df.get_column("timestamp").null_count() == 0
+        # where stations are left unread too, the two `next` are only of use together
+        and all("next" in warning for warning in timeouts)
     )
     return _Selection(
-        pins=replaces is not None or partial,
-        replaces=replaces,
+        pins=pins,
+        varies=varies,
+        replaces=replaced_selection(selection) if pins else None,
         limit=min(limit or MAX_NAMED, MAX_NAMED),
         exact=exact,
+        stations=stations,
     )
 
 
@@ -285,6 +333,19 @@ def _block(result: StationsResult | _SeriesResult, request: _ListRequest | _Seri
     return response_metadata(result, request)
 
 
+def _without_next(warnings: Sequence[ResponseWarning]) -> list[ResponseWarning]:
+    """Give the warnings without the `next` of a `timeout-partial`, for an answer that is cut with none of its own.
+
+    The stations not read would complete only what the walk read, of which the cut left out what nothing asks for.
+    """
+    return [
+        ResponseWarning(**{k: v for k, v in warning.items() if k != "next"})  # ty: ignore[missing-typed-dict-key]
+        if warning["code"] == TIMEOUT_PARTIAL
+        else warning
+        for warning in warnings
+    ]
+
+
 def _noted(
     result: StationsResult | _SeriesResult,
     request: _ListRequest | _SeriesRequest,
@@ -296,7 +357,8 @@ def _noted(
     warning = ResponseWarning(code=ANSWER_TRUNCATED, message=note)
     if next_request is not None:
         warning["next"] = next_request
-    return metadata.model_copy(update={"warnings": [*metadata.warnings, warning]})
+        return metadata.model_copy(update={"warnings": [*metadata.warnings, warning]})
+    return metadata.model_copy(update={"warnings": [*_without_next(metadata.warnings), warning]})
 
 
 def _has_shape(request: _ListRequest | _SeriesRequest) -> bool:
@@ -359,23 +421,24 @@ def _ask_for(
 
     `left_stations` are the stations with rows in `rest`, named where `selection` pins them and one request may name so
     many. `next` is None where no request gives exactly the rows left out: no `rest`, a timestamp `cut_through`, too
-    many stations to name, or what `selection` says of it.
+    many stations to name, stations it would read otherwise, or what `selection` says of the whole request.
     """
     ask = f"`timestamp={rest}`"
     if rest is None or selection is None:
         return ask, ".", None
-    exact = selection.exact and not cut_through
-    if not selection.pins:
-        return ask, ".", {"timestamp": rest} if exact else None
-    if not left_stations or len(left_stations) > selection.limit:
-        return ask, ". A shorter window may select other stations than these.", None
-    ask += f" and `stations={','.join(left_stations)}`"
-    after = (
-        f" in place of {selection.replaces} (a shorter window may select other stations)."
-        if selection.replaces
-        else "."
-    )
-    return ask, after, {"timestamp": rest, "stations": list(left_stations)} if exact else None
+    named: list[str] = []
+    after = "."
+    if selection.pins:
+        if len(left_stations) > selection.limit or not left_stations:
+            return ask, ". A shorter window may select other stations than these." if selection.varies else ".", None
+        named = list(left_stations)
+        ask += f" and `stations={','.join(named)}`"
+        if selection.replaces:
+            why = " (a shorter window may select other stations)" if selection.varies else ""
+            after = f" in place of {selection.replaces}{why}."
+    if not selection.exact or cut_through or not selection.reads(left_stations, rest):
+        return ask, after, None
+    return ask, after, {"timestamp": rest, **({"stations": named} if named else {})}
 
 
 def _values_note(
@@ -542,7 +605,7 @@ def _fit_values(
 
     def stations_left(count: int) -> list[str]:
         """Give the stations with rows outside the first (`start`) or last `count` timestamps, in the answer's order."""
-        if selection is None or not selection.pins or count >= count_all:
+        if selection is None or count >= count_all:
             return []
         boundary = stamps[count - 1] if start else stamps[count_all - count]
         left = df.filter(pl.col("timestamp") > boundary if start else pl.col("timestamp") < boundary)
@@ -1320,7 +1383,7 @@ def fit_statistics(
             update={
                 "counts": Counts(stations=len({s.station_id for s in cut.series}), rows=shown),
                 "search": search,
-                "warnings": [*warnings, ResponseWarning(code=ANSWER_TRUNCATED, message=note)],
+                "warnings": [*_without_next(warnings), ResponseWarning(code=ANSWER_TRUNCATED, message=note)],
             }
         )
         body, block = render(cut, block)
