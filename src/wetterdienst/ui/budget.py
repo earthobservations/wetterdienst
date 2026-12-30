@@ -56,8 +56,10 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
+from wetterdienst.model.partial_answer import MAX_NAMED, replaced_selection
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.model.row_selection import MAX_TOOL_SERIES
+from wetterdienst.settings import Settings
 from wetterdienst.ui.mcp import structured_size
 from wetterdienst.ui.response_metadata import (
     MAX_LISTED_STATION_IDS,
@@ -69,7 +71,13 @@ from wetterdienst.ui.response_metadata import (
     response_metadata,
     station_ids_headers,
 )
-from wetterdienst.util.response_warnings import ANSWER_TRUNCATED, ResponseWarning, record_response_warning
+from wetterdienst.util.response_warnings import (
+    ANSWER_TRUNCATED,
+    TIMEOUT_PARTIAL,
+    ResponseWarning,
+    record_response_warning,
+    recorded_warnings,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -84,6 +92,7 @@ if TYPE_CHECKING:
     from wetterdienst.provider.dwd.storm_cells.api import DwdStormCellsResult
     from wetterdienst.ui.core import InterpolationRequest, StationsRequest, SummaryRequest, ValuesRequest
     from wetterdienst.ui.response_metadata import ResponseMetadata, StationIdsMetadata, StatisticsMetadata
+    from wetterdienst.util.response_warnings import NextRequest
 
     _SeriesResult = ValuesResult | InterpolatedValuesResult | SummarizedValuesResult
     _SeriesRequest = ValuesRequest | InterpolationRequest | SummaryRequest
@@ -132,6 +141,46 @@ class _Attempt:
     metadata: ResponseMetadata
     size: int
     note: str
+    next_request: NextRequest | None = None
+
+
+@dataclass(frozen=True)
+class _Selection:
+    """How the rows a cut of `values` at a timestamp leaves out are asked for (GH-4780)."""
+
+    #: whether the next request names its stations with `stations`: the selection of the request is another one, which
+    #: may pick other stations over a shorter window, or the walk read only some of those asked for (`timeout-partial`)
+    pins: bool
+    #: the selection `stations` takes the place of (`replaced_selection`), None where the request named `stations`
+    replaces: str | None
+    #: the most stations one request may name
+    limit: int
+    #: whether the window and the stations give exactly the rows left out, which `next` promises
+    exact: bool
+
+
+def _selection_of(result: _SeriesResult, request: _SeriesRequest) -> _Selection | None:
+    """Say how a cut of `result` is continued, or None for an estimate, whose stations depend on the window."""
+    if not _has_shape(request):
+        return None
+    stations = result.stations
+    replaces = replaced_selection(stations._stations_filter)  # noqa: SLF001
+    partial = any(warning["code"] == TIMEOUT_PARTIAL for warning in recorded_warnings())
+    limit = Settings().restapi_max_stations
+    exact = (
+        # a new run of a forecast may land between the two requests
+        stations.request.metadata.kind != "forecast"
+        # a station's share is measured against the window
+        and stations.options.min_coverage is None
+        # a row without a timestamp is in no window
+        and result.df.get_column("timestamp").null_count() == 0
+    )
+    return _Selection(
+        pins=replaces is not None or partial,
+        replaces=replaces,
+        limit=min(limit or MAX_NAMED, MAX_NAMED),
+        exact=exact,
+    )
 
 
 def _text(content: str | bytes) -> str:
@@ -237,11 +286,16 @@ def _block(result: StationsResult | _SeriesResult, request: _ListRequest | _Seri
 
 
 def _noted(
-    result: StationsResult | _SeriesResult, request: _ListRequest | _SeriesRequest, note: str
+    result: StationsResult | _SeriesResult,
+    request: _ListRequest | _SeriesRequest,
+    note: str,
+    next_request: NextRequest | None = None,
 ) -> ResponseMetadata:
     """Build the `metadata` block of a cut answer: its own counts, and the note beside the warnings the walk raised."""
     metadata = _block(result, request)
     warning = ResponseWarning(code=ANSWER_TRUNCATED, message=note)
+    if next_request is not None:
+        warning["next"] = next_request
     return metadata.model_copy(update={"warnings": [*metadata.warnings, warning]})
 
 
@@ -298,6 +352,32 @@ def _block_left_out(characters: int) -> str:
     )
 
 
+def _ask_for(
+    rest: str | None, selection: _Selection | None, left_stations: Sequence[str], *, cut_through: bool
+) -> tuple[str, str, NextRequest | None]:
+    """Word how the window `rest` is asked for, with what ends the sentence, and give the `next` of the warning.
+
+    `left_stations` are the stations with rows in `rest`, named where `selection` pins them and one request may name so
+    many. `next` is None where no request gives exactly the rows left out: no `rest`, a timestamp `cut_through`, too
+    many stations to name, or what `selection` says of it.
+    """
+    ask = f"`timestamp={rest}`"
+    if rest is None or selection is None:
+        return ask, ".", None
+    exact = selection.exact and not cut_through
+    if not selection.pins:
+        return ask, ".", {"timestamp": rest} if exact else None
+    if not left_stations or len(left_stations) > selection.limit:
+        return ask, ". A shorter window may select other stations than these.", None
+    ask += f" and `stations={','.join(left_stations)}`"
+    after = (
+        f" in place of {selection.replaces} (a shorter window may select other stations)."
+        if selection.replaces
+        else "."
+    )
+    return ask, after, {"timestamp": rest, "stations": list(left_stations)} if exact else None
+
+
 def _values_note(
     *,
     request: _SeriesRequest,
@@ -310,13 +390,19 @@ def _values_note(
     within: int | None = None,
     lead: str = "",
     honest: bool = False,
-) -> str:
+    selection: _Selection | None = None,
+    left_stations: Sequence[str] = (),
+) -> tuple[str, NextRequest | None]:
     """Write the note of a `values` answer cut to its first (`start`) or last `count` of `stamps` timestamps.
 
     `within` is the number of rows of the single timestamp that was cut through, where one timestamp alone is more
     than the budget. The next window is a `timestamp` the tool accepts: it begins at the first timestamp left out and
     ends where the caller's window did (or with the last timestamp of the answer, where they gave none). `lead` is
     what was said of the `with_metadata` block that was left out, `honest` that even so the answer is over the budget.
+
+    `left_stations` are the stations with rows among those left out. Where the request has to name them (`selection`),
+    the note says so with the window, and `next` carries both; `next` is None where no one request gives exactly the
+    rows left out: a timestamp cut through, more stations than a request may name, or what `selection` says.
     """
     total_stamps = len(stamps)
     kept_stamps = stamps[:count] if start else stamps[total_stamps - count :]
@@ -328,6 +414,7 @@ def _values_note(
             rest = f"{_iso(stamps[0])}/{_iso(stamps[left_out - 1])}"
     else:
         rest = None
+    ask, after, next_request = _ask_for(rest, selection, left_stations, cut_through=within is not None)
     head = f"{lead} {_head(honest=honest)}" if lead else _head(honest=honest)
     if within is not None:
         returned = "only the first row is" if kept == 1 else f"only the first {kept:,} rows are"
@@ -341,8 +428,8 @@ def _values_note(
         )
         if rest:
             what = "the rest" if start else "the earlier part"
-            text += f" The other {left_out:,} timestamps are left out; {what} is `timestamp={rest}`."
-        return text
+            text += f" The other {left_out:,} timestamps are left out; {what} is {ask}{after}"
+        return text, next_request
     kept_range = f"from {_iso(kept_stamps[0])} to {_iso(kept_stamps[-1])}"
     which = (
         "the start of the window is kept"
@@ -354,12 +441,9 @@ def _values_note(
         f"{which})."
     )
     if rest:
-        text += (
-            f" For the rest, ask again with `timestamp={rest}`."
-            if start
-            else f" For the earlier part, ask again with `timestamp={rest}`."
-        )
-    return f"{text} {_narrowing(request)}"
+        what = "the rest" if start else "the earlier part"
+        text += f" For {what}, ask again with {ask}{after}"
+    return f"{text} {_narrowing(request)}", next_request
 
 
 def _made(
@@ -368,6 +452,8 @@ def _made(
     frame: pl.DataFrame,
     note: str,
     render: Callable[[Any, ResponseMetadata, Any], str | bytes],
+    *,
+    next_request: NextRequest | None = None,
 ) -> _Attempt:
     """Make the answer for `frame` of `result`, with `note` in its warnings, and count what a client receives.
 
@@ -380,9 +466,9 @@ def _made(
         cut = replace(cut, search=search.with_returned(frame))
     if not isinstance(cut, StationsResult):
         cut = cut._with_stations_of_rows()  # noqa: SLF001
-    metadata = _noted(cut, request, note)
+    metadata = _noted(cut, request, note, next_request)
     content = render(cut, metadata, request)
-    return _Attempt(content, metadata, answer_size(content, request, metadata), note)
+    return _Attempt(content, metadata, answer_size(content, request, metadata), note, next_request)
 
 
 def _lists_ids(result: _SeriesResult, frame: pl.DataFrame) -> bool:
@@ -452,9 +538,18 @@ def _fit_values(
     start = True if window or not stamps else _start_is_nearer_now(stamps[0], stamps[-1])
     total = df.height
     count_all = len(stamps)
+    selection = _selection_of(result, request)
+
+    def stations_left(count: int) -> list[str]:
+        """Give the stations with rows outside the first (`start`) or last `count` timestamps, in the answer's order."""
+        if selection is None or not selection.pins or count >= count_all:
+            return []
+        boundary = stamps[count - 1] if start else stamps[count_all - count]
+        left = df.filter(pl.col("timestamp") > boundary if start else pl.col("timestamp") < boundary)
+        return left.get_column("station_id").unique(maintain_order=True).to_list()
 
     def attempt(frame: pl.DataFrame, count: int, within: int | None = None) -> _Attempt:
-        note = _values_note(
+        note, next_request = _values_note(
             request=request,
             kept=frame.height,
             total=total,
@@ -465,8 +560,10 @@ def _fit_values(
             within=within,
             lead=lead,
             honest=honest,
+            selection=selection,
+            left_stations=stations_left(count),
         )
-        return _made(result, request, frame, note, render)
+        return _made(result, request, frame, note, render, next_request=next_request)
 
     tried: dict[int, _Attempt] = {}
 
@@ -625,9 +722,12 @@ def _values_have_room(
             return True
         window = request.timestamp
         start = True if window or not stamps else _start_is_nearer_now(stamps[0], stamps[-1])
+        selection = _selection_of(result, request)
+        # the stations of the whole answer: as many as the next window's note can name
+        ids = df.get_column("station_id").unique(maintain_order=True).to_list()
 
         def note_for(of: list[dt.datetime], *, within: int | None = None) -> str:
-            return _values_note(
+            note, next_request = _values_note(
                 request=request,
                 kept=df.height,
                 total=df.height,
@@ -636,7 +736,11 @@ def _values_have_room(
                 start=start,
                 window=window,
                 within=within,
+                selection=selection,
+                left_stations=ids,
             )
+            # the `next` of the warning takes room as the note does
+            return note if next_request is None else note + json.dumps(next_request)
 
         if len(stamps) < 2:
             # the next window has a second timestamp: a stand-in, whose text is as long as any (an ISO timestamp)
@@ -708,7 +812,7 @@ def fit_values(
         chosen, asked = dropped
     if chosen.size > ANSWER_BUDGET:
         chosen = fit(result, asked, render, chosen.size, lead="", honest=True)
-    record_response_warning(ANSWER_TRUNCATED, chosen.note)
+    record_response_warning(ANSWER_TRUNCATED, chosen.note, next_request=chosen.next_request)
     log.info(
         f"Cut a {request.route} answer of {result.df.height} rows to {chosen.metadata.counts.rows} to stay within the "
         "budget."
