@@ -177,6 +177,7 @@ describe('all of docs/', () => {
       expect(titles('Overview')).toEqual([['Overview', '/docs/web-app']])
       expect(titles('Using the app')).toEqual([
         ['Ask the weather', '/docs/web-app/ask-the-weather'],
+        ['Compare', '/docs/web-app/compare'],
         ['Search and settings', '/docs/web-app/search-and-settings'],
         ['Reference pages', '/docs/web-app/reference-pages'],
         ['Embedding', '/docs/web-app/embedding'],
@@ -185,8 +186,9 @@ describe('all of docs/', () => {
       // the walk, which is the order of the previous and next links: the home, the Web app in the order of the sidebar, then the library
       expect(walkOrder(navigation).slice(0, 3).map(page => page.path)).toEqual(['/docs', '/docs/web-app', '/docs/web-app/forecast'])
       const walked = walkOrder(navigation).map(page => page.path)
-      expect(walked.slice(walked.indexOf('/docs/web-app/query') + 1, walked.indexOf('/docs/web-app/query') + 7)).toEqual([
+      expect(walked.slice(walked.indexOf('/docs/web-app/query') + 1, walked.indexOf('/docs/web-app/query') + 8)).toEqual([
         '/docs/web-app/ask-the-weather',
+        '/docs/web-app/compare',
         '/docs/web-app/search-and-settings',
         '/docs/web-app/reference-pages',
         '/docs/web-app/embedding',
