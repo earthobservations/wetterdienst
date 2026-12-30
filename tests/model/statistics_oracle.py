@@ -113,6 +113,27 @@ def longest_run(days: Sequence[dt.date], readings: Mapping[dt.date, float]) -> i
     return longest
 
 
+def longest_match(
+    days: Sequence[dt.date], readings: Mapping[dt.date, float], meets: Callable[[float], bool]
+) -> tuple[int, dt.date | None]:
+    """Count the days with a reading that meets the condition and follow one another, and give the first such day."""
+    longest = run = 0
+    first = start = month = None
+    for day in days:
+        here = day.year * 12 + day.month
+        if month is not None and here - month > 1:
+            run = 0
+        month = here
+        if day in readings and meets(readings[day]):
+            start = day if run == 0 else start
+            run += 1
+        else:
+            run = 0
+        if run > longest:
+            longest, first = run, start
+    return longest, first
+
+
 def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Work the groups of one series out: {"groups": rows in key order, "total", "not_listed", "usable..."}."""
     w0, w1 = case.window
@@ -172,6 +193,10 @@ def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, 
                 row[name] = low if name == "min" else high
                 at = next((d for d in counted if readings[d] == row[name]), None) if values else None
                 row[f"{name}_at"] = full_stamp(at) if at else None
+            elif name == "longest_run":
+                run, at = longest_match(days, readings, case.value)
+                row["longest_run"] = None if searched == 0 else run
+                row["longest_run_at"] = full_stamp(at) if at else None
             elif name == "earliest":
                 row["earliest"] = values[0] if values else None
                 row["earliest_at"] = full_stamp(counted[0]) if counted else None

@@ -291,14 +291,14 @@ Frozen:
 - the **statistics route** (`/api/v1/statistics`, the tool `statistics`, `wetterdienst statistics`,
   `values().statistics()`; [Statistics](restapi/statistics.md)): the names of its options and the grammar of their text
   (`aggregate`, `by`, `filter`, `year_start`, `max_missing`, `max_missing_run`, `having`, `sort`, `first`, `per`, `max_rows`), the set of
-  `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`: one may be added in a minor release,
+  `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`: one may be added in a minor release,
   none is removed or renamed), the meaning of null and of `searched`, `expected`, `missing_run`, `complete`, `rank` and `usable` (the
   thirteen rules of the completeness), the keys of the answer (`series`, `first_timestamp`, `last_timestamp`,
   `over_groups`, `groups`, each aggregate and its `<aggregate>_at`, `metadata.search.totals.groups*`), the codes of its
   warnings (`incomplete-groups`, `no-values-in-groups`, `completeness-unknown`, `ties-not-shown`, and `rows-capped`,
   `extreme-flagged` and `answer-truncated` as for `values`) and the status of each refusal (422 for a text, 400 for a request that does not fit
   its series). The texts of its messages, the limits (settings) and the 40,000 characters of a tool's answer are not
-  frozen. `longest_run`, `window`, percentiles, `by=decade`, `by=season` and `timezone` are kept for later options and
+  frozen. `window`, percentiles, `by=decade`, `by=season` and `timezone` are kept for later options and
   are added without a change of what is here. `tests/model/test_group_statistics.py` and
   `tests/model/test_group_statistics_rules.py` hold the rules.
 

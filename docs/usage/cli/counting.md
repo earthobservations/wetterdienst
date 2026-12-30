@@ -64,8 +64,8 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--aggregate`** · text · required
 
-  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` counts the values
-  that meet `--filter`.
+  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count`
+  counts the values that meet `--filter`, `longest_run` the most of them in a row (it needs a condition on `value`).
 
 - **`--by`** · text · optional
 
@@ -114,7 +114,7 @@ with `--rank` or `--distance`. Choose the time with
 <!-- /parameters -->
 <!-- /options -->
 
-`min`, `max`, `earliest` and `latest` come with their date (`min_at`, `latest_at`). Wind directions and weather codes
+`min`, `max`, `earliest`, `latest` and `longest_run` come with their date (`min_at`, `longest_run_at`). Wind directions and weather codes
 have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for daily or hourly temperatures. See
 [which aggregate for which parameter](../restapi/statistics.md#which-aggregate-for-which-parameter).
 

@@ -1657,9 +1657,10 @@ _AggregateField = Annotated[
     str,
     Field(
         description="What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, "
-        "`latest`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` "
-        "come with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, "
-        "daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
+        "`latest`, `longest_run`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` "
+        "and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets "
+        "`filter`, which it needs, with its first date. A direction or a code has no mean or extreme; `sum` is for "
+        "amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
     ),
 ]
 _StatisticsByField = Annotated[

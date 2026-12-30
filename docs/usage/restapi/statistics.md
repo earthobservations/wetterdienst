@@ -5,8 +5,8 @@ the coldest winter, the wettest months.
 
 `GET /api/v1/statistics`, and `/api/statistics` is [the same route](versioning.md).
 
-It has no runs (the longest dry spell), moving windows (the wettest three days), percentiles or medians. For single
-readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
+It finds [the longest run](#longest-runs) of days that meet a condition (a dry spell), but has no moving windows (the
+wettest three days), percentiles or medians. For single readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
 
 <!-- example -->
 
@@ -235,8 +235,9 @@ long and the units are those of `values`.
 
 - **`aggregate`** · text · required
 
-  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, separated by commas. `count` is the
-  values that meet `filter`; see [which parameter takes which](#which-aggregate-for-which-parameter).
+  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, separated by commas.
+  `count` is the values that meet `filter`, [`longest_run`](#longest-runs) the most of them in a row; see
+  [which parameter takes which](#which-aggregate-for-which-parameter).
   Example: `aggregate=mean,max`
 
 - **`by`** · text · optional
@@ -345,7 +346,7 @@ One object per series (a station and a parameter) in `series`, and `metadata`:
 | --- | --- |
 | `series[]` | the station and parameter, its unit, and what was searched: `first_timestamp`, `last_timestamp`, `searched`, `expected`, `gaps` |
 | `series[].over_groups` | per aggregate, the number of groups and of complete ones with a value, and the `min`, `max` and `mean` over those |
-| `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`), `searched`, `expected`, `missing_run` (only with `max_missing_run`), `complete` |
+| `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`, `longest_run`), `searched`, `expected`, `missing_run` (only with `max_missing_run`), `complete` |
 | `metadata` | [source, licence, your request, warnings](answers.md), and `search` with the options as read, the window and the totals |
 
 <details>
@@ -368,7 +369,7 @@ One object per series (a station and a parameter) in `series`, and `metadata`:
 the normal period, equal to DWD's own `count_days_frost`.) The members of `series` are the report of the series as
 [`metadata.search.series`](choose-the-rows.md#what-was-searched) of `values` has it (`first_timestamp`, `last_timestamp`, `searched`,
 `expected`, `gaps`), then the statistics over its groups, then its groups, which are in `series[].groups`: the `rank`
-(`per=none`), the columns of `by`, each aggregate (with `min_at`, `max_at`, `earliest_at`, `latest_at` for the four that
+(`per=none`), the columns of `by`, each aggregate (with `min_at`, `max_at`, `earliest_at`, `latest_at`, `longest_run_at` for those that
 have a date), `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`; with `year_start` a group's `year` is the year its season ends in. A
 `sum` of temperatures says `degree_celsius_day` or `degree_celsius_hour` in the series' `units` and `°Cd` or `°Ch` in its
 `unit_symbols`, by aggregate. `metadata.search` has the options as read (with their
@@ -481,16 +482,16 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    no fixed step, a series whose step is coarser than its resolution) completeness is not known: the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
    none.
-6. **What an incomplete group gets.** Its `mean` and `sum` are null. Its `count`, `min`, `max`, `earliest` and `latest`
-   are those of the values there are (a count is a lower bound, an extreme can have been missed; a group with no value
+6. **What an incomplete group gets.** Its `mean` and `sum` are null. Its `count`, `min`, `max`, `earliest`, `latest` and
+   `longest_run` are those of the values there are (a count and a run are lower bounds, an extreme can have been missed; a group with no value
    has none, rule 7), with `searched` and
    `expected` beside them, `complete` false, and always the warning `incomplete-groups`, whatever is asked. An
    incomplete group may compete in `sort` and `first` (`having=complete` keeps the complete ones, so it drops a group
    with no value).
 7. **No value, and no match.** A group with no present value has `searched` 0 and every aggregate null, `count` too:
    nothing was looked at, it is not 0 frost days. A group with values and none that meets the value conditions has a
-   `count` of 0 and a `sum` of 0 (a sum of nothing: the Hellmann number of a winter without frost is 0), and a null
-   `mean`, `min`, `max`, `earliest` and `latest`. So the tropical nights of 1961 to 1990 average 0.2333 a year over 30
+   `count` and a `longest_run` of 0 and a `sum` of 0 (a sum of nothing: the Hellmann number of a winter without frost is
+   0), and a null `longest_run_at`, `mean`, `min`, `max`, `earliest` and `latest`. So the tropical nights of 1961 to 1990 average 0.2333 a year over 30
    years, not 1.1667 over the 6 years that had one.
 8. **Which groups are rows.** Every group of the window is a group. Those with no present value that lie wholly before
    the series' first value or after its last are not rows (counted in `groups` and `groups_not_listed`, with the warning
@@ -567,13 +568,52 @@ and a `sum` are given. A total of precipitation needs every day: leave both opti
   gap). The same holds for a month that the window or the start of the record cuts by up to four days. Leave the running
   month out, or compare `searched` with `expected`.
 
+## Longest runs
+
+`aggregate=longest_run` is the most values in a row that meet the value conditions of `filter`, and `longest_run_at`
+the timestamp of the first of them. Climatologists know two such runs of daily precipitation as CDD (consecutive dry
+days, less than 1 mm: `filter=value<1`) and CWD (consecutive wet days, at least 1 mm: `filter=value>=1`); `value<0` of
+the daily minimum temperature is the longest frost spell. The longest dry spell of each year in Potsdam:
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/precipitation_amount" \
+  -d "stations=03987" \
+  -d "timestamp=1991/2020" \
+  -d "filter=value<1" \
+  -d "aggregate=longest_run" \
+  -d "by=year"
+```
+
+- A `filter` with a condition on `value` is required: it says what a run is made of.
+- A run is counted in steps of the data: days for daily values, hours for hourly ones, 10 minutes each for 10-minute
+  values. It takes every parameter, a direction or a weather code too (`filter=value=61`).
+- **A run is cut at the edge of its group**, so a dry spell from 20 December to 10 January counts 12 days in the one
+  year and 10 in the next. To keep winters whole, begin the year in summer (`year_start=7`); without `year` in `by`, the
+  whole record is one group and nothing is cut. Tools that let a spell run over New Year, as R's `climdex.pcic` does by
+  default, give other numbers there.
+- A missing value ends a run, as does one that does not meet the conditions. **The run can therefore be longer than
+  told** where values are missing, even in a group that is `complete` because `max_missing` allows the gap. Keep
+  `max_missing` at 0 where it matters.
+- A time condition of `filter` leaves steps out, which neither count nor end a run (with `filter=month=6|7|8,value<1`
+  a summer's run is of its days); a calendar month or more between two steps of a group does end it, as for
+  [`max_missing_run`](#how-complete-a-group-is).
+- Of two runs of the same length the first is told. Where no value meets the conditions the run is 0 and
+  `longest_run_at` null; a group with no value has neither.
+- Where `expected` is null (a forecast, a resolution with no fixed step, a series whose step is coarser than its
+  resolution) it is not known which values follow one another, so `longest_run` is null.
+- `having` and `sort` take `longest_run` (`sort=-longest_run&first=3`: the three years with the longest spells), and
+  `over_groups` has its minimum, maximum and mean over the complete groups.
+
 ## Which aggregate for which parameter
 
 The kind of the parameter decides. A request it does not allow is a 400 that names the aggregates it does.
 
 | Aggregate | Takes |
 | --- | --- |
-| `count`, `earliest`, `latest` | every parameter |
+| `count`, `earliest`, `latest`, `longest_run` | every parameter |
 | `min`, `max` | a parameter with a magnitude, not a direction or a code |
 | `mean` | as `min` and `max`, without estimates of an error |
 | `sum` | amounts, durations, energies, counts and some temperatures |
@@ -813,5 +853,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 
 ## Not yet
 
-`longest_run`, `window`, percentiles, `by=decade`, `by=season` and `timezone` are not
+`window`, percentiles, `by=decade`, `by=season` and `timezone` are not
 options yet and their names are reserved: no column, option or parameter is given another meaning.

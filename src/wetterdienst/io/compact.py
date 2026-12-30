@@ -1577,7 +1577,7 @@ _OVER_LIFTED = frozenset({"parameter", "aggregate"})
 _GROUPS_LIFTED = frozenset({"station_id", "year", "month", "day", "hour", "expected", "complete"})
 #: the aggregates of a request (`group_statistics.AGGREGATES`), which the columns of a group are named by: each is
 #: written with the unit of its values in the column line, `count` (a number of values) with none
-AGGREGATE_NAMES = frozenset({"count", "mean", "sum", "min", "max", "earliest", "latest"})
+AGGREGATE_NAMES = frozenset({"count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run"})
 
 
 def _stat_cell(value: object) -> str:
@@ -1665,7 +1665,7 @@ def _group_label(key: str, unit: str | None, units: Mapping[str, str]) -> str:
     A `count` has no unit; the unit of a `sum` of temperatures is the degree days of `unit_symbols`. The name is the
     text before the first bracket, which is where the unit begins.
     """
-    if key not in AGGREGATE_NAMES or key == "count":
+    if key not in AGGREGATE_NAMES or key in ("count", "longest_run"):
         return cell(key)
     unit = units.get(key, unit)
     return cell(f"{key}({unit})" if unit else key)

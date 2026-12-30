@@ -642,7 +642,7 @@ a `max` that is a reading the checks or the provider flag as doubtful, with its 
 answer: the series in the order of the stations, each series' groups in the order of `sort` or of the columns of `by`.
 The heading is the parameter as `parameters` takes it. The columns are those of a group of the JSON: `station_id` in
 front, `rank` (`per=none`) and the columns of `by` (`year`, `month`, `day`, `hour`), each aggregate in the order asked
-for (a `min`, `max`, `earliest` or `latest` followed by its date, `min_at`), then `searched`, `expected`, `missing_run`
+for (a `min`, `max`, `earliest`, `latest` or `longest_run` followed by its date, `min_at`), then `searched`, `expected`, `missing_run`
 (only with `max_missing_run`) and `complete` (`true` or `false`). **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in
 degree days (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
 of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi/statistics.md): a

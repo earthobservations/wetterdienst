@@ -88,9 +88,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 #: what a group can be asked for, in the order an answer writes it
-AGGREGATES: Final = ("count", "mean", "sum", "min", "max", "earliest", "latest")
+AGGREGATES: Final = ("count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run")
 #: the aggregates that name the date of the value they hold, `min_at` and so on
-DATED: Final = ("min", "max", "earliest", "latest")
+DATED: Final = ("min", "max", "earliest", "latest", "longest_run")
 #: the calendar columns a group is made of, from the coarsest to the finest
 CALENDAR: Final = ("year", "month", "day", "hour")
 #: how fine a calendar column is
@@ -108,7 +108,7 @@ MAX_CELLS: Final = 1_500_000
 COMPACT_GROUPS: Final = 50_000
 #: the words of the options that are kept for a later version, so that no column or aggregate takes their names
 RESERVED_BY: Final = ("decade", "season", "week", "quarter", "timezone")
-RESERVED_AGGREGATES: Final = ("longest_run", "window", "median", "percentile", "std", "var")
+RESERVED_AGGREGATES: Final = ("window", "median", "percentile", "std", "var")
 
 _AGGREGATE_EXAMPLE = "Example: aggregate=count or aggregate=mean,max"
 _BY_EXAMPLE = "Example: by=year (a group a year), by=year,month, by=month (every January together)"
@@ -224,7 +224,7 @@ def incomplete_groups_message(
             )
         clause += "; "
     beside = "beside it" if one else "beside them"
-    others = [f"`{name}`" for name in ("count", "min", "max", "earliest", "latest") if name in aggregate]
+    others = [f"`{name}`" for name in ("count", "min", "max", "earliest", "latest", "longest_run") if name in aggregate]
     parts = []
     if others and not all_empty:
         listed = others[0] if len(others) == 1 else ", ".join(others[:-1]) + " and " + others[-1]
@@ -274,6 +274,8 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
         if means
         else f"To rank only groups that have every value, use `having=complete` with {zero}."
     )
+    if "longest_run" in plan.aggregate:
+        leading += "a `longest_run` can be longer than told, since a missing value ends a run; "
     limits = f"`max_missing` is {plan.max_missing}"
     allowed = "no more than `max_missing` lack"
     if run is not None:
@@ -628,6 +630,13 @@ def parse_statistics(  # noqa: C901
             _filter_resolver(),
         )
 
+    if "longest_run" in aggregates and all(c.column in CALENDAR for c in conditions):
+        raise _refusal(
+            "filter",
+            "`longest_run` is the longest run of values that meet a condition, and `filter` has none on `value`",
+            hint="say what a run is made of: filter=value<1 (dry days of precipitation), filter=value<0 (frost days)",
+        )
+
     having_columns = (*aggregates, "searched", "expected", "complete")
     having_conditions: tuple[Condition, ...] = ()
     if having not in (None, ""):
@@ -882,8 +891,11 @@ class SeriesMeta:
 
 def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str | None, Unit | None]:
     """Judge an aggregate of a parameter: the reason it is refused (None where allowed) and the unit of the result."""
-    if aggregate in ("count", "earliest", "latest"):
-        return None, None if aggregate == "count" else meta.unit_of
+    if aggregate in ("count", "longest_run"):
+        # numbers of values and of steps: of every parameter, a direction and a code too
+        return None, None
+    if aggregate in ("earliest", "latest"):
+        return None, meta.unit_of
     # a direction has no mean, and a zenith angle has: the angles of a direction are named so
     direction = meta.unit_type == "angle" and "direction" in meta.name
     if direction or meta.unit_type == "significant_weather" or meta.aggregation == "code":
@@ -1121,59 +1133,104 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
     )
 
 
-def _longest_runs(cells: pl.DataFrame, looked: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
-    """Give the longest run of missing values of each group, in the column `missing_run`.
+def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+    """Put the cells of the groups into stretches, within which steps follow one another, and number each stretch's.
 
-    A run is steps without a value that follow one another among the cells of the group, in the order of time: a step a
-    time condition leaves out neither counts nor ends it, but where a calendar month or more lies between two cells
-    (two Januaries of `by=month`, February and December of `month=12|1|2` of a calendar year) the run ends there. A run
-    never reaches into another group, so one that goes over the end of a month counts in each month by its own days.
+    A stretch is the cells of one group in the order of time, so that no run reaches into another group. A step a
+    time condition leaves out does not end it; where a calendar month or more lies between two cells it ends (two
+    Januaries of `by=month`, February and December of `month=12|1|2` of a calendar year). `_at` is the place of a
+    cell's first step in its stretch: a cell of a step finer than an hour holds several.
     """
     import polars as pl  # noqa: PLC0415
 
-    minutes = _STEP.get(resolution)
-    every = "1h" if minutes else _INTERVAL[resolution]
     stamp = pl.col("timestamp")
     month = stamp.dt.year().cast(pl.Int32) * 12 + stamp.dt.month()
     # months between two neighbouring cells of a stretch: one, and twelve for the years of annual values
     apart = 12 if resolution == "annual" else 1
     starts = pl.any_horizontal([pl.col(k).ne_missing(pl.col(k).shift(1)) for k in keys]) | (month.diff() > apart)
-    cells = (
+    return (
         cells.sort([*keys, "timestamp"])
         .with_columns(starts.fill_null(value=True).cum_sum().alias("_stretch"))
         .with_columns((pl.col("_w").cum_sum().over("_stretch") - pl.col("_w")).alias("_at"))
     )
-    # the steps that have a value, each by its place in its stretch: a cell of a step finer than an hour holds several
+
+
+def _placed(stretches: pl.DataFrame, values: pl.DataFrame, resolution: str) -> pl.DataFrame:
+    """Give the steps that have one of `values`, each by its stretch and its place in it, in that order."""
+    import polars as pl  # noqa: PLC0415
+
+    minutes = _STEP.get(resolution)
+    every = "1h" if minutes else _INTERVAL[resolution]
+    stamp = pl.col("timestamp")
     step = (stamp.dt.minute() // minutes).cast(pl.Int64) if minutes else pl.lit(0, pl.Int64)
     first_step = pl.col("_from") if minutes else pl.lit(0, pl.Int64)
-    present = (
-        looked.select(stamp.dt.truncate(every).alias("_cell"), step.alias("_step"))
-        .unique()
+    return (
+        values.select(stamp.dt.truncate(every).alias("_cell"), step.alias("_step"), stamp)
+        .unique(subset=["_cell", "_step"], keep="first", maintain_order=True)
         .join(
-            cells.select(stamp.dt.truncate(every).alias("_cell"), "_stretch", "_at", "_w", first_step.alias("_first")),
+            stretches.select(
+                stamp.dt.truncate(every).alias("_cell"), "_stretch", "_at", "_w", first_step.alias("_first")
+            ),
             on="_cell",
         )
         .with_columns((pl.col("_step") - pl.col("_first")).alias("_step"))
         .filter(pl.col("_step").is_between(0, pl.col("_w") - 1))
-        .select("_stretch", (pl.col("_at") + pl.col("_step")).alias("_pos"))
+        .select("_stretch", (pl.col("_at") + pl.col("_step")).alias("_pos"), "timestamp")
         .sort("_stretch", "_pos")
     )
-    found = present.group_by("_stretch").agg(
-        pl.col("_pos").first().alias("_lead"),
-        pl.col("_pos").last().alias("_last"),
-        (pl.col("_pos").diff().max() - 1).alias("_inner"),
-    )
-    stretches = (
-        cells.group_by("_stretch")
-        .agg(*(pl.col(k).first() for k in keys), pl.col("_w").sum().alias("_length"))
-        .join(found, on="_stretch", how="left")
+
+
+def _missing_runs(stretches: pl.DataFrame, looked: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+    """Give the longest run of steps without a value of each group, in the column `missing_run`."""
+    import polars as pl  # noqa: PLC0415
+
+    found = (
+        _placed(stretches, looked, resolution)
+        .group_by("_stretch")
+        .agg(
+            pl.col("_pos").first().alias("_lead"),
+            pl.col("_pos").last().alias("_last"),
+            (pl.col("_pos").diff().max() - 1).alias("_inner"),
+        )
     )
     run = (
         pl.when(pl.col("_lead").is_null())
         .then(pl.col("_length"))
         .otherwise(pl.max_horizontal("_lead", "_inner", pl.col("_length") - 1 - pl.col("_last")))
     )
-    return stretches.group_by(keys).agg(run.max().cast(pl.Int64).alias("missing_run"))
+    return (
+        stretches.group_by("_stretch")
+        .agg(*(pl.col(k).first() for k in keys), pl.col("_w").sum().alias("_length"))
+        .join(found, on="_stretch", how="left")
+        .group_by(keys)
+        .agg(run.max().cast(pl.Int64).alias("missing_run"))
+    )
+
+
+def _longest_runs(stretches: pl.DataFrame, matched: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+    """Give the longest run of values that meet the conditions, of each group that has one, and where it begins.
+
+    `matched` are the values that meet them: a step with a value that does not, or with none, ends a run. Of two runs of
+    the same length the earlier is told. The columns are `longest_run` (in steps) and `longest_run_at`, the timestamp of
+    its first value.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    starts = (pl.col("_stretch") != pl.col("_stretch").shift(1)) | (pl.col("_pos").diff() != 1)
+    return (
+        _placed(stretches, matched, resolution)
+        .with_columns(starts.fill_null(value=True).cum_sum().alias("_run"))
+        .group_by("_run", maintain_order=True)
+        .agg(
+            pl.col("_stretch").first(),
+            pl.len().cast(pl.Int64).alias("longest_run"),
+            pl.col("timestamp").first().alias("longest_run_at"),
+        )
+        .join(stretches.select("_stretch", *keys).unique(subset="_stretch"), on="_stretch")
+        .sort(["longest_run", "longest_run_at"], descending=[True, False])
+        .group_by(keys, maintain_order=True)
+        .agg(pl.col("longest_run").first(), pl.col("longest_run_at").first())
+    )
 
 
 def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str]) -> pl.DataFrame:
@@ -1382,13 +1439,17 @@ def reduce_series(  # noqa: C901, PLR0915
         pl.when(pl.col("searched") > pl.col("expected")).then(None).otherwise(pl.col("expected")).alias("expected")
     )
 
-    # ---- the longest run of missing values, only where asked for --------------------------------------------------
+    # ---- the runs, only where asked for ----------------------------------------------------------------------------
     limit = plan.max_missing_run
+    runs = "longest_run" in plan.aggregate
+    stretches = None
+    if (limit is not None or runs) and expected is not None and cells is not None:
+        stretches = _stretches(cells, keys, series.resolution)
     if limit is not None:
-        if expected is None or cells is None:
+        if stretches is None:
             base = base.with_columns(pl.lit(None, pl.Int64).alias("missing_run"))
         else:
-            base = base.join(_longest_runs(cells, looked, keys, series.resolution), on=keys, how="left")
+            base = base.join(_missing_runs(stretches, looked, keys, series.resolution), on=keys, how="left")
             known_run = pl.when(pl.col("expected").is_not_null()).then(pl.col("missing_run"))
             base = base.with_columns(known_run.alias("missing_run"))
 
@@ -1397,6 +1458,8 @@ def reduce_series(  # noqa: C901, PLR0915
         base = base.join(
             matched.group_by(keys).agg(_aggregates(plan, flags="quality_flags" in matched.columns)), on=keys, how="left"
         )
+    if runs and stretches is not None and matched.height:
+        base = base.join(_longest_runs(stretches, matched, keys, series.resolution), on=keys, how="left")
     for column in ("_matched", *plan.aggregate, *(f"{a}_at" for a in plan.aggregate if a in DATED)):
         if column not in base.columns:
             dtype = pl.Datetime("us", "UTC") if column.endswith("_at") else pl.Float64
@@ -1419,6 +1482,12 @@ def reduce_series(  # noqa: C901, PLR0915
     for name in plan.aggregate:
         if name == "count":
             exprs.append(pl.when(no_value).then(None).otherwise(pl.col("_matched")).cast(pl.Int64).alias("count"))
+        elif name == "longest_run":
+            # 0 where no value meets the conditions; null where nothing was looked at, or where it is not known which
+            # values follow one another (`expected` is null)
+            unknown = no_value | pl.col("expected").is_null()
+            exprs.append(pl.when(unknown).then(None).otherwise(pl.col(name).fill_null(0)).cast(pl.Int64).alias(name))
+            exprs.append(pl.when(unknown).then(None).otherwise(pl.col(f"{name}_at")).alias(f"{name}_at"))
         elif name in ("mean", "sum"):
             none_matched = pl.when(pl.col("_matched") == 0).then(0.0 if name == "sum" else None).otherwise(pl.col(name))
             # rounded where it is made, so that two sums that differ in the last bit of a float tie
@@ -2101,9 +2170,10 @@ class StatisticsResult:
                     station_name=name,
                 )
             if s.unknown_completeness:
-                count_response_warning(
-                    COMPLETENESS_UNKNOWN, 1, COMPLETENESS_UNKNOWN_MESSAGE, station=s.station_id, station_name=name
-                )
+                unknown = COMPLETENESS_UNKNOWN_MESSAGE
+                if "longest_run" in plan.aggregate:
+                    unknown += " Which values follow one another is not known there: `longest_run` is null."
+                count_response_warning(COMPLETENESS_UNKNOWN, 1, unknown, station=s.station_id, station_name=name)
         self._warn_flagged_extremes()
         if self.tied:
             warn_response(
@@ -2342,7 +2412,7 @@ def _schema(plan: StatisticsPlan) -> dict[str, Any]:
     for name in _group_fields(plan):
         if name.endswith("_at"):
             schema[name] = pl.Datetime("us", "UTC")
-        elif name in ("rank", "count", "searched", "expected", "missing_run"):
+        elif name in ("rank", "count", "searched", "expected", "missing_run", "longest_run"):
             schema[name] = pl.Int64
         elif name == "complete":
             schema[name] = pl.Boolean
