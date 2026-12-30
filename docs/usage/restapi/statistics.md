@@ -291,8 +291,8 @@ long and the units are those of `values`.
 - **`max_missing_run`** · whole number, 0 to 10000 · optional
 
   The most values a group may lack in a row and still be `complete`. Needs `max_missing` above 0, the most in all; each
-  group then has `missing_run`. Left out, no limit of its own ([rule 13](#how-complete-a-group-is)). Example:
-  `max_missing=10&max_missing_run=4`
+  group then has `missing_run`. Left out, no limit of its own ([rule 13](#how-complete-a-group-is)).
+  Example: `max_missing_run=4`
 
 <!-- /parameters -->
 
