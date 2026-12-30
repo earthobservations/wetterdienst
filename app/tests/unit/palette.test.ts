@@ -1,7 +1,7 @@
 import type { PaletteGroup } from '../../app/utils/palette'
 import type { Hit } from '../../app/utils/search-index'
 import { describe, expect, it } from 'vitest'
-import { countsByGroup, filterGroups, fold, foldSpelled, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '../../app/utils/palette'
+import { countsByGroup, filterGroups, fold, foldSpelled, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, keepOrder, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '../../app/utils/palette'
 
 // What the search finds (GH-3518, AppCommandPalette.vue)
 
@@ -66,6 +66,19 @@ describe('the order of the groups', () => {
   it('leaves out a group with no items, and puts one that is not named last, keeping the order of those it does not know', () => {
     const ordered = orderGroups([group('other-b', 'x'), group('empty'), group('tools', 'x'), group('other-a', 'x'), group('place', 'x')])
     expect(ordered.map(entry => entry.id)).toEqual(['place', 'tools', 'other-b', 'other-a'])
+  })
+})
+
+describe('the rows held where they are under a mouse (GH-5306)', () => {
+  const rows = (groups: PaletteGroup[]) => groups.map(group => group.items.map(entry => entry.label))
+  const group = (id: string, ...labels: string[]): PaletteGroup => ({ id, label: id, items: labels.map(label => ({ ...item(label), id: label })) })
+
+  it('lists what has arrived since below what was there: a group\'s rows at its end, a new group after the others', () => {
+    expect(rows(keepOrder([group('places', 'town'), group('docs', 'new', 'a', 'b'), group('tools', 'c')], ['a', 'b', 'c']))).toEqual([['a', 'b', 'new'], ['c'], ['town']])
+  })
+
+  it('keeps what came first under the hold above what comes after it', () => {
+    expect(rows(keepOrder([group('places', 'town'), group('stations', 'station'), group('docs', 'a')], ['a', 'station']))).toEqual([['a'], ['station'], ['town']])
   })
 })
 

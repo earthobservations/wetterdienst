@@ -1417,6 +1417,121 @@ describe('the command palette finding places by name', () => {
     expect(input.attributes('aria-activedescendant')).toBe(selected[0]!.attributes('id'))
   })
 
+  it('keeps the mark on a row the reader has had the time to see, whatever arrives above it: Enter takes what was marked (GH-5306)', async () => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    const before = wrapper.find('[role="option"][aria-selected="true"]').attributes('id')
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    releasePlaces!()
+    await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
+    const selected = wrapper.findAll('[role="option"]').filter(option => option.attributes('aria-selected') === 'true')
+    expect(selected.map(option => option.attributes('id'))).toEqual([before])
+    expect(input.attributes('aria-activedescendant')).toBe(before)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(navigateTo).not.toHaveBeenCalledWith(expect.stringContaining('lat=47.7614'))
+  })
+
+  it('lists below the rows a mouse is over what arrives then, and in the order of the best once it has left (GH-5306)', async () => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    await wrapper.find('input[role="combobox"]').setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    const list = wrapper.find('[role="listbox"]')
+    const rows = () => wrapper.findAll('[role="option"]').map(option => option.attributes('id'))
+    await vi.waitFor(() => expect(wrapper.findAll('[role="option"][aria-disabled="true"]')).toHaveLength(0))
+    const before = rows()
+    await list.trigger('pointermove', { pointerType: 'mouse' })
+    releasePlaces!()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Bad Tölz'))
+    expect(rows().slice(0, before.length)).toEqual(before)
+    await list.trigger('pointerleave')
+    expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz')
+  })
+
+  it('keeps the mark on a seen row where a space is then typed at the end of the text (GH-5306)', async () => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    const before = wrapper.find('[role="option"][aria-selected="true"]').attributes('id')
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    await input.setValue('bad tölz ')
+    await new Promise(resolve => setTimeout(resolve, 400))
+    releasePlaces!()
+    await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
+    expect(wrapper.find('[role="option"][aria-selected="true"]').attributes('id')).toBe(before)
+  })
+
+  it('leaves the mark where "Show all" of the saved places was, which is on the first place it brought (GH-5306)', async () => {
+    // saved as the app saves them: the palette reads the list anew from the browser as it opens (GH-5330)
+    const saved = Array.from({ length: 9 }, (_, index) => useSavedPlaces().add({ kind: 'town', name: `Town ${index}`, region: null, latitude: 50 + index / 10, longitude: 10 }).entry!.id)
+    try {
+      const wrapper = await mountSuspended(AppCommandPalette, { attachTo: document.body, props: { mode: 'place' } })
+      const input = wrapper.find('input[role="combobox"]')
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Show all'))
+      await input.trigger('keydown', { key: 'ArrowUp' })
+      expect(wrapper.find('[role="option"][aria-selected="true"]').text()).toContain('Show all')
+      await input.trigger('keydown', { key: 'Enter' })
+      await vi.waitFor(() => expect(wrapper.text()).toContain('Town 8'))
+      expect(wrapper.find('[role="option"][aria-selected="true"]').text()).toContain('Town 5')
+    }
+    finally {
+      saved.forEach(id => useSavedPlaces().remove(id))
+    }
+  })
+
+  it('asks nothing again for a space at the end of the text, which would take the marked station of the lists from the reader (GH-5306)', async () => {
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    const marked = () => wrapper.find('[role="option"][aria-selected="true"]')
+    await input.setValue('berlin')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-SCHONEFELD'))
+    for (let step = 0; step < 30 && !marked().text().includes('BERLIN-SCHONEFELD'); step++)
+      await input.trigger('keydown', { key: 'ArrowDown' })
+    const before = marked().attributes('id')
+    const rows = wrapper.findAll('[role="option"]').map(option => option.attributes('id'))
+    await input.setValue('berlin ')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(marked().attributes('id')).toBe(before)
+    expect(wrapper.findAll('[role="option"]').map(option => option.attributes('id'))).toEqual(rows)
+  })
+
+  it.each([
+    ['keeps in sight a marked row that was in sight', 20, 1],
+    ['keeps in sight a marked row that ends a fraction of a pixel below the edge', 60.4, 1],
+    ['does not scroll back to a marked row the reader has scrolled away from', 500, 0],
+  ])('%s where rows arrive above it (GH-5306)', async (_name, rowTop, scrolls) => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    // no layout here: the list shows 0 to 100, and the rows stand where the case says
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.getAttribute('role') === 'listbox' ? { top: 0, bottom: 100 } : { top: rowTop, bottom: rowTop + 40 }) as DOMRect
+    })
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    try {
+      releasePlaces!()
+      await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
+      await flushPromises()
+      expect(scrolled).toHaveBeenCalledTimes(scrolls)
+    }
+    finally {
+      rect.mockRestore()
+      scrolled.mockRestore()
+    }
+  })
+
   it('does not show the answer for a text that a newer one has taken the place of, which arrives late', async () => {
     placesMode = 'slow-first'
     const wrapper = await mountPalette()
