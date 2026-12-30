@@ -780,7 +780,8 @@ function inSight(id: string): boolean {
     return false
   const { top, bottom } = row.getBoundingClientRect()
   const shows = list.getBoundingClientRect()
-  return top >= shows.top && bottom <= shows.bottom
+  // a pixel of grace: a row the arrows brought to the edge ends a fraction of one beyond it, as the list scrolls by whole pixels
+  return top >= shows.top - 1 && bottom <= shows.bottom + 1
 }
 // The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option) or has had the time to see it
 // (GH-5306): results that arrive right after the first (the places after a pause, the documentation's index when the search is first opened) may rank above it, and the

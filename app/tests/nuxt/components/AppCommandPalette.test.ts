@@ -1505,6 +1505,7 @@ describe('the command palette finding places by name', () => {
 
   it.each([
     ['keeps in sight a marked row that was in sight', 20, 1],
+    ['keeps in sight a marked row that ends a fraction of a pixel below the edge', 60.4, 1],
     ['does not scroll back to a marked row the reader has scrolled away from', 500, 0],
   ])('%s where rows arrive above it (GH-5306)', async (_name, rowTop, scrolls) => {
     placesMode = 'slow-first'
