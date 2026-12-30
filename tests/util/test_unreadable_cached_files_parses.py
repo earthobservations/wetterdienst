@@ -239,6 +239,7 @@ def test_metoffice_a_station_catalogue_that_is_none_is_dropped(
 ) -> None:
     """The release listing is read first, so the catalogue is the second body; a page is a failed download."""
     listing = json.dumps({"items": [{"name": "00README_catalogue_and_licence.txt"}]}).encode()
+    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
     with _Portal(tmp_path, lambda url: listing if url == "listing" else catalogue) as portal:
         monkeypatch.setattr(metoffice_api, "download_file", portal.download)
         monkeypatch.setattr(metoffice_api, "_station_metadata_url", lambda *_: "catalogue")
@@ -256,10 +257,11 @@ def test_metoffice_a_station_catalogue_that_is_none_is_dropped(
 
 
 def test_knmi_an_answer_that_is_no_coverage_is_dropped(tmp_path: Path) -> None:
-    """The station ends are read as unknown, and the answer is not kept for that."""
+    """The answer is a failed download, and is not kept."""
     with _Portal(tmp_path, lambda _: b"<html>Service unavailable</html>") as portal:
         file = portal.download("ends", portal.settings.cache_dir, CacheExpiry.METAINDEX)
-        assert knmi_stations._last_stamps(file, "ends") == {}  # noqa: SLF001
+        with pytest.raises(DownloadError):
+            knmi_stations._last_stamps(file, "ends")  # noqa: SLF001
         assert portal.held() == [False]
 
 

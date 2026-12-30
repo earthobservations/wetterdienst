@@ -6,6 +6,7 @@ import { languageMoveScript } from '../../shared/utils/language-move'
 import { DEFAULT_LOCALE, LANGUAGE_COOKIE, localeOf, LOCALES, localizedPath } from '../../shared/utils/locales'
 import { SEO_ROUTES } from '../../shared/utils/seo'
 import { mockBackend } from './accessibility/mock-backend'
+import { stubDocsPicture } from './docs-picture'
 import { gotoWaitsForHydration } from './hydration'
 
 // A URL for each language (GH-4669): English has none, so `/about` is English and every link ever given out shows it; the other ten languages are prefixed
@@ -371,6 +372,7 @@ test.describe('a remembered language', () => {
 
   test('leaves the documentation, the widget, the files and an address that is no page as they are, whatever the pick', async ({ page, context, baseURL, request }) => {
     await mockBackend(page, baseURL!)
+    await stubDocsPicture(page)
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
     for (const path of ['/docs', '/docs/usage/python-api', '/widget', '/nothing-here']) {
       const raw = await (await request.get(path, { headers: { Cookie: `${LANGUAGE_COOKIE}=de` }, maxRedirects: 0 })).text()

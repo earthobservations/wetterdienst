@@ -1,11 +1,13 @@
 import type { Page } from '@playwright/test'
+import type { ProvidersResponse } from '../../shared/types/api'
 import type { LocaleCode } from '../../shared/utils/locales'
+import type { Handlers } from './accessibility/mock-backend'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { REFERENCE_MENU } from '../../app/utils/sections'
 import { localeOf } from '../../shared/utils/locales'
-import { mockBackend } from './accessibility/mock-backend'
+import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // The shell of the app (GH-3518): the header with the eight tools and the reference, the search, the tab bar and the
@@ -23,9 +25,9 @@ async function chooseAllLists(page: Page) {
   await page.addInitScript(() => localStorage.setItem('wd_settings', JSON.stringify({ version: 2, searchStations: { forecast: true, measured: true, ghcn: true } })))
 }
 
-async function open(page: Page, baseURL: string, path: string, language = 'en') {
+async function open(page: Page, baseURL: string, path: string, language = 'en', handlers: Handlers = {}) {
   await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
-  await mockBackend(page, baseURL)
+  await mockBackend(page, baseURL, handlers)
   await page.goto(path)
   await expect(page.locator('html')).toHaveAttribute('lang', localeOf(language as LocaleCode).tag)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
@@ -330,7 +332,21 @@ test.describe('the search', () => {
   })
 
   test('offers the search of every network for a WMO number, and lists the stations that carry it after Enter', async ({ page, baseURL }) => {
-    await open(page, baseURL!, '/')
+    // a server that lists a station of AEMET holds its key (a network without is left out of `/api/station-ids`) and lists the station, and the
+    // Explorer keeps in its address only what the server holds. With the default mock, which has neither, the address the test waited for was gone as
+    // soon as it was written (GH-5306)
+    const defaults = defaultHandlers()
+    const nowhere = new URL('http://mock/api/providers')
+    const providers = structuredClone(defaults.providers!(nowhere, undefined as never)) as ProvidersResponse
+    for (const network of providers.providers.find(provider => provider.provider === 'aemet')!.networks)
+      network.configured = true
+    // from a page whose server does not read the list of providers: the home page's does, from the real backend, which `mockBackend` cannot answer
+    await open(page, baseURL!, '/about', 'en', {
+      providers: () => providers,
+      stations: (url, route) => url.searchParams.get('provider') === 'aemet'
+        ? { stations: [{ station_id: 'SN99999', name: 'HAMBURG (TEST)', latitude: 53.6, longitude: 10, state: 'Hamburg' }] }
+        : defaults.stations!(url, route),
+    })
     await page.keyboard.press('Control+k')
     const dialog = page.getByRole('dialog', { name: en.shell.search })
     await expect(dialog.getByRole('combobox', { name: en.shell.search })).toBeFocused()
@@ -348,7 +364,8 @@ test.describe('the search', () => {
     await expect(group.getByRole('option').nth(3)).toContainText('AEMET · observation · SN99999 · opens the Explorer')
     // a network the map shows leads to it, any other to the Explorer with the network and the station chosen
     await group.getByRole('option').nth(3).click()
-    await expect(page).toHaveURL(/\/explorer\?provider=aemet&network=observation&resolution=hourly&dataset=temperature_air&mode=station&stations=SN99999/)
+    // with the parameters, which the Explorer adds once it has read what the network has: the address it keeps
+    await expect(page).toHaveURL(/\/explorer\?provider=aemet&network=observation&resolution=hourly&dataset=temperature_air&parameters=[^&]+&mode=station&stations=SN99999/)
   })
 
   test('takes four letters for a word, and offers the search of every network for them only where nothing else answers', async ({ page, baseURL }) => {

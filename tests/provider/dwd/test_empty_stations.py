@@ -1,13 +1,10 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""What every DWD network answers when its catalogue leaves no station (GH-2627).
+"""What every DWD network answers when its catalogue leaves no station (GH-5360).
 
-A catalogue that is read and leaves nothing (every row filtered out, no file for any station, a list with a header
-only) is no error and no network without a request: it is the empty stations frame of `STATIONS_SCHEMA`, whatever the
-network's own reader built on the way. Each network is served a catalogue that leaves no station at the point where its
-own reader would otherwise have a row left, and the core hands out the one empty frame of the request's columns,
-dtypes included. The networks hand the core their rows and nothing else, and the shape of the empty answer is the
-core's, so this is the net under that.
+A catalogue that is read and leaves nothing (every row filtered out, no file for any station) is no network without
+stations: DWD has some in each. Each network is served a catalogue that leaves no station at the point where its own
+reader would otherwise have a row left, and each raises the one `DownloadError`, which names it.
 
 `dwd/dmo` is not here: no filter sits between its list and the frame, so the one way to leave no station is a list
 with no row, which `tests/provider/test_empty_station_catalogues.py` serves it, as it does `dwd/mosmix` a list of the
@@ -24,7 +21,7 @@ import pytest
 
 from tests.provider.station_catalogue_stubs import MOSMIX_CATALOGUE, _serve
 from wetterdienst import Settings
-from wetterdienst.model.schema import STATIONS_SCHEMA
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.provider.dwd import catalogue as dwd_catalogue
 from wetterdienst.provider.dwd.derived import DwdDerivedRequest
 from wetterdienst.provider.dwd.derived import metaindex as derived_metaindex
@@ -148,14 +145,11 @@ def _swsmos(monkeypatch: pytest.MonkeyPatch) -> TimeseriesRequest:
     [_observation, _derived, _mosmix, _poi, _phenology, _road, _swsmos],
     ids=lambda build: build.__name__.lstrip("_"),
 )
-def test_a_catalogue_that_leaves_no_station_is_the_empty_stations_frame(
+def test_a_catalogue_that_leaves_no_station_is_a_download_error(
     monkeypatch: pytest.MonkeyPatch,
     build: Callable[[pytest.MonkeyPatch], TimeseriesRequest],
 ) -> None:
-    """No station left is the empty frame of the request's columns, typed as `STATIONS_SCHEMA` types them."""
+    """No station left raises, naming the network."""
     request = build(monkeypatch)
-    df = request.all().df
-    assert df.is_empty()
-    assert list(df.columns) == list(request._base_columns)  # noqa: SLF001
-    for column, dtype in STATIONS_SCHEMA.items():
-        assert df.schema[column] == dtype, column
+    with pytest.raises(DownloadError, match=f"the station list of dwd/{build.__name__.lstrip('_')} holds no station"):
+        request.all()

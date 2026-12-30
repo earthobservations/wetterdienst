@@ -278,6 +278,8 @@ test.describe('on a phone', () => {
       await route.fulfill({ response })
     })
     await open(page, baseURL!, '/radar')
+    // the line of the frames' loading goes once they are in and moves the button up: a press held while it does is lost (GH-5306)
+    await expect(page.getByText(en.radar.framesReady)).toBeAttached()
     await page.getByTestId('use-my-location-button').click()
     await page.waitForTimeout(500)
     await page.getByTestId('tour-start').click()

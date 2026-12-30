@@ -416,7 +416,9 @@ test.describe('the Explorer\'s interpolation finds a place', () => {
     const query = Object.fromEntries(new URL(page.url()).searchParams)
     expect(query).toMatchObject({ mode: 'interpolation', lat: '47.761', lon: '11.5596', placeName: 'Bad Tölz', placeRegion: 'Bayern, Germany' })
     expect(Object.keys(query)).not.toContain('elevation')
-    // the coordinates typed over are no longer the place's
+    // the coordinates typed over are no longer the place's. The list of the places gives the focus back to its button as it closes, a moment after the
+    // choice: typed before that, the text goes nowhere (GH-5306)
+    await expect(field).toBeFocused()
     await page.getByLabel(en.interpolation.latitude).fill('48.1')
     await expect(page.getByTestId('interpolation-place')).toHaveCount(0)
     await expect.poll(() => [...new URL(page.url()).searchParams.keys()]).not.toContain('placeName')

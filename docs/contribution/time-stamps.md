@@ -133,5 +133,5 @@ A file named without a path is in the directory of the row's network, `src/wette
 
 A file named without a path is in the directory of the row's network, `src/wetterdienst/provider/smhi/<network>/`; `request.py` and `values.py` are in `src/wetterdienst/model/`.
 
-- Both periods (corrected-archive, latest-months) are always fetched and de-duplicated on timestamp (api.py). (Rows: every observation row.)
+- Both periods (corrected-archive, latest-months) of a series are always fetched and de-duplicated on timestamp; no series is asked for at a station that the parameter's station list does not have (api.py). (Rows: every observation row.)
 - Request bounds only via the framework's inclusive is\_between (model/values.py). (Rows: every observation row.)

@@ -703,6 +703,12 @@ export async function mockBackend(
         else
           await route.fulfill({ status: 200, json: body })
       }
+      catch (error) {
+        // a handler that asks the app itself (`route.fetch`) for a request nobody waits for any more, as the test ends: its answer is gone with the
+        // browser's context, which would fail a test that has passed (GH-5306)
+        if (!/Response has been disposed|has been closed/.test(String(error)))
+          throw error
+      }
       finally {
         inFlight--
         lastAnswer = Date.now()

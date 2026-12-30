@@ -908,7 +908,8 @@ class DwdDerivedRequest(TimeseriesRequest):
         reads neither.
         """
         names = {dataset.name for dataset in datasets if dataset in DWD_STATION_ID_DATASETS}
-        if not names:
+        # a list without a station has no id to give, and the core raises for it, naming its own files (GH-5360)
+        if not names or stations.limit(1).collect(background=False).is_empty():
             return stations
         # the same for the WIGOS id, which WMO's OSCAR/Surface has for the stations whose DWD id is the local part of
         # one (`with_oscar_wigos_id`, GH-4074)

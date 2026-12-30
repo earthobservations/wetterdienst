@@ -1,11 +1,10 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""A catalogue that lists no station is the empty stations frame, through the reader of each provider (GH-2627).
+"""A catalogue that lists no station is a failed download, through the reader of each provider (GH-5360).
 
 The stubs of `station_catalogue_stubs.py` serve a few rows of the real list; these serve the same list with no row that
 the request keeps, so that the readers of the providers named here, which shape what they build before the core does,
-are held to the one answer whatever they make of a frame without rows: no station, in the columns and dtypes of
-`STATIONS_SCHEMA` (a provider's own columns after them).
+are held to the one answer whatever they make of a frame without rows.
 """
 
 from __future__ import annotations
@@ -17,8 +16,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from tests.provider.station_catalogue_stubs import _serve, _stations
-from wetterdienst import Settings
-from wetterdienst.model.schema import STATIONS_SCHEMA
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.provider.dmi.observation import DmiObservationRequest
 from wetterdienst.provider.dmi.observation import api as dmi_api
 from wetterdienst.provider.dwd import catalogue as dwd_catalogue
@@ -33,8 +31,6 @@ from wetterdienst.provider.meteofrance.synop import MeteoFranceSynopRequest
 from wetterdienst.provider.meteofrance.synop import api as meteofrance_synop_api
 from wetterdienst.provider.meteoswiss.observation import MeteoswissObservationRequest
 from wetterdienst.provider.meteoswiss.observation import api as meteoswiss_api
-from wetterdienst.provider.metno.frost import MetnoFrostRequest
-from wetterdienst.provider.metno.frost import api as frost_api
 from wetterdienst.provider.rmi.observation import RmiObservationRequest
 from wetterdienst.provider.rmi.observation import api as rmi_api
 from wetterdienst.provider.smhi.observation import SmhiObservationRequest
@@ -132,15 +128,6 @@ def _rmi(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
     return _stations(RmiObservationRequest, ("10_minutes", "data"))
 
 
-def _metno_frost(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    _serve(monkeypatch, frost_api, {"sources/v0.jsonld": _json({"data": []})})
-    request = MetnoFrostRequest(
-        parameters=[("hourly", "data")],
-        settings=Settings(cache_disable=True, auth={"metno_frost": ("stub-client", "stub-secret")}),
-    )
-    return request.all().df
-
-
 # the header and the rule of the fixed-width list of DWD, and no row under them
 _FIXED_WIDTH_HEADER = (
     "ID    ICAO NAME                 LAT    LON     ELEV\n----- ---- -------------------- -----  ------- -----\n"
@@ -167,17 +154,12 @@ CASES: dict[str, Callable[[pytest.MonkeyPatch], pl.DataFrame]] = {
     "meteofrance/observation": _meteofrance_observation,
     "meteofrance/synop": _meteofrance_synop,
     "meteoswiss/observation": _meteoswiss,
-    "metno/frost": _metno_frost,
     "rmi/observation": _rmi,
 }
 
 
 @pytest.mark.parametrize("name", CASES)
-def test_a_catalogue_without_a_station_is_the_empty_stations_frame(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Give no station, in the columns and dtypes of `STATIONS_SCHEMA`, for a list the request keeps no row of."""
-    stations = CASES[name](monkeypatch)
-    assert stations.height == 0, name
-    assert {column: dtype for column, dtype in stations.schema.items() if column in STATIONS_SCHEMA} == dict(
-        STATIONS_SCHEMA
-    ), name
-    assert [column for column in stations.columns if column in STATIONS_SCHEMA] == list(STATIONS_SCHEMA), name
+def test_a_catalogue_without_a_station_is_a_download_error(name: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A list the request keeps no row of names the network, whatever the reader built on the way."""
+    with pytest.raises(DownloadError, match=f"the station list of {name.split(',', maxsplit=1)[0]} holds no station"):
+        CASES[name](monkeypatch)

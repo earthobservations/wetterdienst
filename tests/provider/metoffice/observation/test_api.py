@@ -498,12 +498,25 @@ def test_ceda_token_is_cached_until_expiry(monkeypatch: pytest.MonkeyPatch) -> N
     download._TOKEN_CACHE.clear()  # noqa: SLF001
 
 
-def test_ceda_token_missing_credentials_returns_none() -> None:
-    """With no CEDA credentials configured, token retrieval returns None rather than raising."""
+def test_ceda_token_without_credentials_raises_credential_missing() -> None:
+    """With no CEDA credentials there is no token, and no empty answer either (GH-5313)."""
+    from wetterdienst.exceptions import CredentialMissingError  # noqa: PLC0415
     from wetterdienst.provider.metoffice.observation.download import get_ceda_token  # noqa: PLC0415
     from wetterdienst.settings import Settings  # noqa: PLC0415
 
-    assert get_ceda_token(Settings(auth={"ceda": None})) is None
+    with pytest.raises(CredentialMissingError, match="WD_AUTH__CEDA"):
+        get_ceda_token(Settings(auth={"ceda": None}))
+
+
+def test_metoffice_request_without_credentials_raises_credential_missing() -> None:
+    """The request says so before anything is asked, as the other networks with a key do (GH-5313)."""
+    from wetterdienst.exceptions import CredentialMissingError  # noqa: PLC0415
+    from wetterdienst.settings import Settings  # noqa: PLC0415
+
+    with pytest.raises(CredentialMissingError, match="WD_AUTH__CEDA"):
+        MetOfficeObservationRequest(
+            parameters=[("daily", "rain", "precipitation_amount")], settings=Settings(auth={"ceda": None})
+        )
 
 
 @pytest.mark.parametrize(
@@ -702,6 +715,10 @@ def test_metoffice_station_list_and_values_raise_for_a_bad_listing(
         pytest.param(b"<html>\xe9</html>", "no UTF-8", id="other-encoding"),
         pytest.param(b"Conventions,G,BADC-CSV,1\ndata\n", "no BADC-CSV file", id="cut-after-data"),
         pytest.param(b"Conventions,G,BADC-CSV,1\ndata\nend data\n", "no BADC-CSV file", id="no-column-names"),
+        pytest.param(b"Conventions,G,BADC-CSV,1\ndata\nsrc_id,stat", "no BADC-CSV file", id="cut-in-the-header"),
+        pytest.param(
+            b"Conventions,G,BADC-CSV,1\ndata\nsrc_id,station_name\n00001,FOU", "no BADC-CSV file", id="cut-in-a-row"
+        ),
     ],
 )
 def test_metoffice_station_list_raises_for_a_catalogue_that_is_none(
@@ -829,15 +846,12 @@ def test_metoffice_station_list_bounds_a_station_by_the_years_of_its_first_and_l
     ],
     ids=["header-only"],
 )
-def test_metoffice_station_list_without_a_row_is_the_empty_frame(
+def test_metoffice_station_list_without_a_row_is_a_download_error(
     monkeypatch: pytest.MonkeyPatch, content: bytes
 ) -> None:
-    """A dataset whose catalogue lists no station is a network without stations, typed as the stations frame is."""
-    from wetterdienst.model.schema import STATIONS_SCHEMA  # noqa: PLC0415
-
-    df = _stations_of(monkeypatch, content)
-    assert df.is_empty()
-    assert df.schema == STATIONS_SCHEMA
+    """A catalogue with its header and no station is no list of the dataset's stations (GH-5360)."""
+    with pytest.raises(DownloadError, match="holds no station"):
+        _stations_of(monkeypatch, content)
 
 
 @pytest.mark.parametrize("status", [401, 403])
@@ -1301,3 +1315,36 @@ def test_a_night_only_column_waits_for_the_night_row_of_1_january() -> None:
     assert awaiting.rows() == [("min_grss_temp", _NEW_YEAR)]
     _, _, without = split_days_a_release_completes(days, left_out, rows, 2001)
     assert without.is_empty()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"<html>temporary error</html>", id="page"),
+        pytest.param(b"data\nob_date,prcp_amt", id="cut-in-the-header"),
+        pytest.param(b"data\nob_date,prcp_amt\n2020-01-01 00:00:00,1", id="cut-in-a-row"),
+    ],
+)
+def test_metoffice_station_year_file_that_is_none_is_a_download_error(
+    monkeypatch: pytest.MonkeyPatch, content: bytes
+) -> None:
+    """A page or a file cut short is no year without data (GH-5313)."""
+    from wetterdienst.provider.metoffice.observation import api  # noqa: PLC0415
+    from wetterdienst.settings import Settings  # noqa: PLC0415
+
+    values = api.MetOfficeObservationValues.__new__(api.MetOfficeObservationValues)
+    monkeypatch.setattr(api.MetOfficeObservationValues, "_download", lambda *_args, **_kwargs: content)
+    with pytest.raises(DownloadError, match="station-year file is no BADC-CSV"):
+        values._collect_year(  # noqa: SLF001
+            "uk-daily-rain-obs",
+            "202507",
+            "county",
+            "1",
+            "slug",
+            year=2020,
+            config={"time_column": "ob_date", "period_count_column": None},
+            columns=["prcp_amt"],
+            granularity="1d",
+            settings=Settings(),
+            token="t",  # noqa: S106
+        )

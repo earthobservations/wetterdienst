@@ -136,10 +136,11 @@ def test_a_sources_answer_that_is_no_listing_is_raised_and_not_kept(
     assert frost.hits["sources"] == 2
 
 
-def test_a_list_of_sources_with_no_row_is_no_station_and_is_not_kept(frost: Frost, tmp_path: Path) -> None:
-    """Test that `{"data": []}` is the empty catalogue, as before, and Frost is asked again where it was kept 12 h."""
+def test_a_list_of_sources_with_no_row_is_a_download_error_and_is_not_kept(frost: Frost, tmp_path: Path) -> None:
+    """Test that `{"data": []}` is raised (GH-5313), and Frost is asked again where it was kept 12 h."""
     frost.bodies["sources"] = b'{"data": []}'
-    assert _catalogue(tmp_path) == []
+    with pytest.raises(DownloadError, match="no source"):
+        _catalogue(tmp_path)
     assert frost.hits["series"] == 0
 
     frost.bodies["sources"] = GOOD_SOURCES

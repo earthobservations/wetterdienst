@@ -14,7 +14,7 @@ import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
 import { rankOfDocs } from '~/utils/docs-search'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, keepOrder, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
 import { defaultFirst, draftOfTown, originOf, samePlace, savedPlaceLine } from '~/utils/saved-places'
 import { wordCount } from '~/utils/search-index'
 import { COMPARE, EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
@@ -78,6 +78,8 @@ const { questionText } = useQuestions()
 const site = props.mode === 'place' ? null : useSiteSearch()
 
 const query = ref('')
+/** What is typed, as it is searched and matched: a space at its end asks nothing new, and takes no row from the reader (GH-5306) */
+const text = computed(() => query.value.trim())
 const activeIndex = ref(0)
 const listId = useId()
 
@@ -237,20 +239,19 @@ async function searchNames(text: string, ticket: number, attempt = 0, forecast?:
 }
 
 // a key that changes what is asked gives up what is in flight for the text before it: the answer is no longer wanted
-watch(query, () => {
+watch(text, () => {
   nameSearch?.abort()
   clearTimeout(nameRetry)
 })
 
-watchDebounced(query, async (value) => {
+watchDebounced(text, async (typed) => {
   if (closed)
     return
-  const text = value.trim()
   const ticket = ++stationTicket
-  if (text.length < MIN_STATION_QUERY.value) {
+  if (typed.length < MIN_STATION_QUERY.value) {
     stations.value = []
-    stationsFor.value = text
-    stationsSearchedFor.value = text
+    stationsFor.value = typed
+    stationsSearchedFor.value = typed
     stationAnswer.value = null
     stationsPending.value = false
     // a failure was of the text before: the text now is a hint, announced as one
@@ -260,10 +261,10 @@ watchDebounced(query, async (value) => {
   stationsPending.value = true
   stationsFailed.value = false
   if (!placeMode.value) {
-    await searchNames(text, ticket)
+    await searchNames(typed, ticket)
     // not where a key gave the request up: that text was not answered (the next asks again)
     if (ticket === stationTicket && !nameSearch?.signal.aborted)
-      stationsSearchedFor.value = text
+      stationsSearchedFor.value = typed
     return
   }
   // the search of the places has its own deadline, as that of the picker's stations has, but a longer one: the backend's first answer after a start, or after
@@ -277,7 +278,7 @@ watchDebounced(query, async (value) => {
     controller.abort()
   }, PLACE_SEARCH_TIMEOUT_MS)
   try {
-    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: text }, signal: controller.signal, retry: 0, ...API_ANSWER })
+    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: typed }, signal: controller.signal, retry: 0, ...API_ANSWER })
     // an answer that comes after the deadline is none: the failure has been decided (and a fetch that does not honour its signal returns it)
     if (timedOut)
       throw new Error('timeout')
@@ -285,14 +286,14 @@ watchDebounced(query, async (value) => {
       // a station that stopped reporting years ago has no recent weather to ask about
       const recent = Date.now() - 2 * 365 * 86_400_000
       stations.value = (answer.stations ?? []).filter(station => !station.end_timestamp || Date.parse(station.end_timestamp) > recent).slice(0, 8)
-      stationsFor.value = text
+      stationsFor.value = typed
     }
   }
   catch {
     // a station search that fails leaves the pages and actions to choose from
     if (ticket === stationTicket) {
       stations.value = []
-      stationsFor.value = text
+      stationsFor.value = typed
       stationsFailed.value = true
     }
   }
@@ -331,7 +332,7 @@ function choosePlace(place: Place) {
 const { places: savedPlaces, defaultId } = useSavedPlaces()
 /** Whether the reader has asked for all of the saved places of this text */
 const allSaved = ref(false)
-watch(query, () => {
+watch(text, () => {
   allSaved.value = false
 })
 
@@ -392,8 +393,6 @@ const savedStationIds = computed(() => new Set(savedShown.value.flatMap(entry =>
 
 // ---- the groups ----------------------------------------------------------------------------------------------------
 
-/** What is typed, for the words of the app */
-const text = computed(() => query.value.trim())
 /** How many words the text has, which the rank of an index's hit is measured by */
 const textWords = computed(() => wordCount(text.value))
 /** A position typed in, with the letters this language writes the hemispheres with */
@@ -698,7 +697,8 @@ const placesGroup = computed<PaletteGroup>(() => ({
         })),
 }))
 
-const shown = computed<PaletteGroup[]>(() => {
+/** The groups, the best first */
+const ranked = computed<PaletteGroup[]>(() => {
   // the towns (OpenStreetMap's places) lead the stations, which are the backend's matches, as they are
   if (placeMode.value)
     return [...savedGroup.value, ...osmPlacesGroup.value, placesGroup.value].filter(group => group.items.length)
@@ -734,7 +734,30 @@ const shown = computed<PaletteGroup[]>(() => {
   const below = Math.min(RANK.idOfferWord, ...answering.map(group => (group.rank ?? 0) - 0.01))
   return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
+/**
+ * The rows listed since a mouse moved over the list, in the order they came in: until it leaves, or another text is typed, what arrives is listed below them,
+ * so that a row does not move from under the pointer between looking and pressing (GH-5306). A group that gains rows still pushes those below it down, and
+ * so do the greyed rows of a text before as they are replaced: there is no hold while there are any.
+ */
+const heldOrder = shallowRef<string[] | null>(null)
+/** What is listed */
+const shown = computed(() => heldOrder.value ? keepOrder(ranked.value, heldOrder.value) : ranked.value)
 const flat = computed(() => shown.value.flatMap(group => group.items))
+// what arrives under the hold holds its place too, against what arrives after it
+watch(flat, (list) => {
+  const held = heldOrder.value
+  if (!held)
+    return
+  const came = list.filter(item => !held.includes(item.id)).map(item => item.id)
+  if (came.length)
+    heldOrder.value = [...held, ...came]
+})
+
+function holdRows(event: PointerEvent) {
+  // a finger has no place it rests at; the greyed rows of the text before are about to be replaced
+  if (event.pointerType === 'mouse' && !heldOrder.value && !flat.value.some(item => item.stale))
+    heldOrder.value = flat.value.map(item => item.id)
+}
 /** The groups as an answer to the text typed now: the greyed rows of the text before are no result of it, and are not counted (GH-4775) */
 const currentGroups = computed(() => shown.value.map(group => ({ ...group, items: group.items.filter(item => !item.stale) })).filter(group => group.items.length))
 const currentCount = computed(() => currentGroups.value.reduce((sum, group) => sum + group.items.length, 0))
@@ -744,13 +767,26 @@ const activeId = computed(() => active.value ? optionId(active.value) : undefine
 
 /** Whether the reader has moved the highlight for the text that is typed: an arrow key, a page key, the pointer over an option */
 let moved = false
-watch(query, () => {
+watch(text, () => {
   activeIndex.value = 0
   moved = false
+  heldOrder.value = null
 })
-// The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option): results that arrive after the
-// first (the places after a pause, the stations of a list that was being read, the documentation's index when the search is first opened) may rank above it, and the
-// best match is what Enter takes while the reader waits. Once the reader has chosen, the highlight stays on that option, by its id, whatever arrives in front of it.
+/** Whether the whole of a row is within what the list shows of its rows */
+function inSight(id: string): boolean {
+  const row = document.getElementById(id)
+  const list = row?.closest('[role="listbox"]')
+  if (!row || !list)
+    return false
+  const { top, bottom } = row.getBoundingClientRect()
+  const shows = list.getBoundingClientRect()
+  // a pixel of grace: a row the arrows brought to the edge ends a fraction of one beyond it, as the list scrolls by whole pixels
+  return top >= shows.top - 1 && bottom <= shows.bottom + 1
+}
+// The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option) or has had the time to see it
+// (GH-5306): results that arrive right after the first (the places after a pause, the documentation's index when the search is first opened) may rank above it, and the
+// best match is what Enter takes then. Once the reader has chosen or seen it, the highlight stays on that option, by its id, whatever arrives in front of it (but for
+// the offer for four letters, below).
 // A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters holds it only until something
 // new comes above, unless the reader has chosen it.
 let highlightedFor = ''
@@ -783,9 +819,35 @@ watch(flat, (list, old) => {
     }
   }
   const at = list.findIndex(item => item.id === previous.id)
-  if (at !== -1)
-    activeIndex.value = at
+  if (at === -1) {
+    // "Show all" of the saved places is gone once it is pressed: the mark stays where it was, on the first place it brought
+    if (previous.id === 'more-saved')
+      return
+    // any other row that is gone: the best match, and not whatever stands where it stood
+    activeIndex.value = 0
+    moved = false
+    return
+  }
+  if (at === activeIndex.value)
+    return
+  activeIndex.value = at
+  // the same row, further down or up: kept in sight where it was in sight (this runs before the new rows are drawn), and left where the reader has
+  // scrolled away from it
+  if (inSight(optionId(previous)))
+    void nextTick(() => activeId.value && document.getElementById(activeId.value)?.scrollIntoView({ block: 'nearest' }))
 })
+/** How long a row has to have been marked to be one the reader has seen */
+const SEEN_AFTER_MS = 1000
+let seenClock: ReturnType<typeof setTimeout> | undefined
+watch([text, () => active.value && !active.value.stale ? active.value.id : null], ([, id]) => {
+  clearTimeout(seenClock)
+  if (id) {
+    seenClock = setTimeout(() => {
+      moved = true
+    }, SEEN_AFTER_MS)
+  }
+})
+onBeforeUnmount(() => clearTimeout(seenClock))
 // the stations that the search of every network found are what the reader asked for: the first of them is the active option
 watch(idSearch, async (search) => {
   if (search?.status !== 'done' || !search.rows.length)
@@ -793,6 +855,8 @@ watch(idSearch, async (search) => {
   await nextTick()
   const first = flat.value.findIndex(item => item.id.startsWith('station-id-'))
   if (first !== -1) {
+    // asked for, and listed where the offer was: no rows are held in their places around them
+    heldOrder.value = null
     activeIndex.value = first
     // the stations the reader asked for are the highlight, and results that arrive later are not above it
     moved = true
@@ -969,6 +1033,8 @@ function click(item: PaletteItem) {
       :aria-activedescendant="activeId"
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
       @keydown="onKeydown"
+      @pointermove="holdRows"
+      @pointerleave="heldOrder = null"
     >
       <div v-for="group in shown" :key="group.id" role="group" :aria-labelledby="`${listId}-group-${group.id}`">
         <div :id="`${listId}-group-${group.id}`" role="presentation" class="px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wider text-muted">

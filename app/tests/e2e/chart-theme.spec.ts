@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { showAsChart } from './explorer-result'
 import { gotoWaitsForHydration } from './hydration'
 
 // The colours of the page in the charts of the app (GH-3528): the forecast's chart and the widget's, and the focus ring of the
@@ -79,7 +80,6 @@ async function behindChart(page: Page) {
 
 const EXPLORER = '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m,temperature_air_mean_2m&mode=station&stations=00011'
 
-const fetchButton = (page: Page) => page.getByRole('button', { name: 'Show', exact: true })
 /** The Explorer's chart (ECharts, SVG): its SVG is in the canvas once it is drawn */
 const explorerChart = (page: Page) => page.locator('.xc-canvas[data-drawn="true"] svg').first()
 /** The forecast's chart, which ECharts draws as SVG into an element that says the colour scheme it is drawn in */
@@ -88,9 +88,7 @@ const forecastChart = (page: Page) => page.locator('.mg-canvas').first()
 async function openExplorerChart(page: Page, baseURL: string) {
   await mockBackend(page, baseURL)
   await page.goto(EXPLORER)
-  await fetchButton(page).click()
-  await expect(page.getByRole('table').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Show as chart', exact: true }).click()
+  await showAsChart(page)
   await expect(explorerChart(page)).toBeVisible()
 }
 

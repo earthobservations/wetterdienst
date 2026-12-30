@@ -27,7 +27,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from wetterdienst.exceptions import DownloadError, NoInternetError
+from wetterdienst.exceptions import CredentialMissingError, DownloadError, NoInternetError
 from wetterdienst.util.network import CREDENTIAL_REJECTED_STATUSES, as_outage, post_file, raise_if_credential_rejected
 
 if TYPE_CHECKING:
@@ -83,24 +83,29 @@ def raise_if_ceda_rejected(file: File, settings: Settings) -> None:
     raise_if_credential_rejected(file, "CEDA", "CEDA", "username and password")
 
 
-def get_ceda_token(settings: Settings) -> str | None:
+def require_ceda_credentials(settings: Settings) -> tuple[SecretStr, SecretStr]:
+    """Give the configured CEDA username and password, a `CredentialMissingError` where there are none (GH-5313)."""
+    if not settings.auth.ceda:
+        msg = (
+            "The Met Office's MIDAS Open archive needs a CEDA account. Register one for free at "
+            "https://services.ceda.ac.uk and set WD_AUTH__CEDA=<username>:<password> (env var) "
+            "or Settings(auth={'ceda': '<username>:<password>'}) (Python)."
+        )
+        raise CredentialMissingError(msg)
+    return settings.auth.ceda
+
+
+def get_ceda_token(settings: Settings) -> str:
     """Return a valid CEDA bearer token for the configured (username, password) credentials.
 
     A cached token is reused while it is still valid; otherwise a fresh one is minted from the
-    credentials and cached. Returns None (with a warning) only if no credentials are configured. Raises
+    credentials and cached. Raises `CredentialMissingError` if no credentials are configured,
     `NoInternetError` if CEDA cannot be reached, `CredentialRejectedError` if it refuses the username
     and password (HTTP 401 or 403), and `DownloadError` if it did not answer (a timeout, a dropped
     connection, a 5xx, a TLS failure; GH-3022) or answered with something that is no token (GH-5312):
-    with credentials set, an empty Met Office result would not be told from a network without data.
+    an empty Met Office result would not be told from a network without data.
     """
-    credentials = settings.auth.ceda
-    if not credentials:
-        log.warning(
-            "No CEDA credentials configured. Register a free account at https://services.ceda.ac.uk "
-            "and set WD_AUTH__CEDA=<username>:<password> (env var) "
-            "or Settings(auth={'ceda': '<username>:<password>'}) (Python).",
-        )
-        return None
+    credentials = require_ceda_credentials(settings)
     cached = _TOKEN_CACHE.get(credentials)
     if cached is not None and cached[1] > time.time():
         return cached[0]

@@ -1011,6 +1011,34 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             not selection.per_station or (bool(selection.sort) and selection.max_rows is not None)
         )
         ranked_groups = statistics is not None and not statistics.plan.per_station
+        # whether the answer and one of the stations not read are, together, the whole answer (`next`): not where
+        # rows or groups are chosen across stations or capped, a number of stations is asked for, or a forecast may
+        # have a new run by then
+        max_rows = selection.max_rows if selection is not None else None
+        if statistics is not None:
+            max_rows = statistics.plan.max_rows
+        # `stations` names a station with every dataset the list has of it, where a search by place or name may hold
+        # some of them alone (`distance`: a list with a position for each dataset)
+        asked = {
+            (parameter.dataset.resolution.name, parameter.dataset.name)
+            for parameter in cast("Iterable[ParameterModel]", self._sr.request.parameters)
+        }
+        named = set(unread)
+        # `all` holds every listed dataset too; a WMO, WIGOS or ICAO id may hold some alone (`dwd/derived`)
+        holds_all = (StationsFilter.BY_STATION_ID, StationsFilter.ALL)
+        narrowed = self._sr._stations_filter not in holds_all and any(  # noqa: SLF001
+            not asked <= set(meta.select("resolution", "dataset").iter_rows())
+            for (station_id,), meta in left
+            if station_id in named
+        )
+        continues = not (
+            narrowed
+            or chosen
+            or ranked_groups
+            or max_rows is not None
+            or self._sr._rank  # noqa: SLF001
+            or self._sr.request.metadata.kind == "forecast"
+        )
         warn_timeout_partial(
             read=self._stations_read,
             unread=unread,
@@ -1021,6 +1049,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # only a point's `rank` asks for the N nearest stations with values; a `name` caps its matches by it
             rank=(self._sr._rank or None) if self._sr._stations_filter == StationsFilter.BY_RANK else None,  # noqa: SLF001
             collected=stations_collected,
+            continues=continues,
         )
 
     def _warn_no_station_read(self, groups: list[tuple[Any, pl.DataFrame]], told_left_out: set[str]) -> None:

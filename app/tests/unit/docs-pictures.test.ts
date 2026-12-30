@@ -18,26 +18,30 @@ function size(bytes: Buffer): [number, number] {
   return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1]
 }
 
-describe('the pictures of the Explorer\'s page', () => {
-  const page = readFileSync(at('../docs/web-app/explorer.md'), 'utf-8')
+const PAGES = ['explorer', 'forecast', 'climate-stripes', 'history', 'map', 'radar', 'heavy-rainfall', 'query', 'ask-the-weather']
+
+// the narrow layout's own pictures, which the page shows at their size in points, have no screen in their name
+const SMALL = /^(?!.*-(?:wide|narrow)-)/
+
+describe.each(PAGES)('the pictures of the %s page', (name) => {
+  const page = readFileSync(at(`../docs/web-app/${name}.md`), 'utf-8')
   const stated = [...page.matchAll(/(?:src|srcset)="(\/shots\/[^"]+)"[^>]*?width="(\d+)" height="(\d+)"/g)]
 
   it('are light and dark, wide and narrow', () => {
     const names = stated.map(match => match[1]!)
-    for (const name of ['result', 'map', 'take']) {
-      for (const variant of ['wide-light', 'wide-dark', 'narrow-light', 'narrow-dark'])
-        expect(names).toContain(`/shots/explorer/${name}-${variant}.webp`)
-    }
-    // the choice of the data is shown small, the same on every screen
-    expect(names).toContain('/shots/explorer/data-light.webp')
-    expect(names).toContain('/shots/explorer/data-dark.webp')
+    const top = name === 'map' || name === 'radar' ? 'map' : 'result'
+    for (const variant of ['wide-light', 'wide-dark', 'narrow-light', 'narrow-dark'])
+      expect(names).toContain(`/shots/${name}/${top}-${variant}.webp`)
+    for (const light of names.filter(src => src.endsWith('-light.webp')))
+      expect(names).toContain(light.replace('-light.webp', '-dark.webp'))
   })
 
   it.each(stated.map(match => [match[1]!, Number(match[2]), Number(match[3])]))('%s is there, at the size the page states, and small', (src, width, height) => {
     const bytes = readFileSync(at(`public${src}`))
-    // the narrow layout is taken at two pixels a point, and the data card is shown at its size in points
-    const scale = src.includes('/data-') ? 2 : 1
+    // the narrow layout is taken at two pixels a point
+    const scale = SMALL.test(src) ? 2 : 1
     expect(size(bytes)).toEqual([width * scale, height * scale])
-    expect(bytes.length).toBeLessThan(100 * 1024)
+    // a picture that is mostly OpenStreetMap's map takes more bytes
+    expect(bytes.length).toBeLessThan((src.includes('/map-') ? 128 : 100) * 1024)
   })
 })

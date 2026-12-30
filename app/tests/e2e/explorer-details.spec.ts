@@ -22,6 +22,8 @@ async function showDetails(page: Page, baseURL: string, stations: string, langua
   await mockBackend(page, baseURL)
   await page.goto(path(stations))
   const messages = language === 'de' ? de : en
+  // Show scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the result can be lost during the scroll (GH-5306)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: messages.common.fetch, exact: true }).click()
   await expect(page.getByRole('table').first()).toBeVisible()
   await page.getByRole('button', { name: messages.explorer.valuesDetails, exact: true }).click()

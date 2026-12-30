@@ -64,8 +64,8 @@ def _data_section(content: bytes, *, na_is_null: bool = True) -> pl.DataFrame:
     try:
         start = lines.index("data") + 1
     except ValueError:
-        # an outage page answered with a 200 reads as a file without data, so nothing else would see that it is kept
-        # (GH-4957); the answer stays as it was
+        # an outage page answered with a 200 reads as a file without data here, so nothing else would see that it is
+        # kept (GH-4957); the provider asks `has_table` first and raises (GH-5313)
         drop_unreadable_download(ValueError("no data section"))
         return pl.DataFrame()
     end = next((i for i in range(start, len(lines)) if lines[i].strip() == "end data"), len(lines))
@@ -78,12 +78,15 @@ def _data_section(content: bytes, *, na_is_null: bool = True) -> pl.DataFrame:
 
 
 def has_table(content: bytes) -> bool:
-    """Tell whether a body is a BADC-CSV file at all: a bare ``data`` line, and the column names after it."""
+    """Tell whether a body is a whole BADC-CSV file: a bare ``data`` line, the column names and ``end data``.
+
+    A page has no ``data`` line, and a file that was cut short, in its header line too, has no ``end data``.
+    """
     lines = content.decode("utf-8").splitlines()
     if "data" not in lines:
         return False
-    header = lines[lines.index("data") + 1 :][:1]
-    return bool(header) and header[0].strip() not in ("", "end data")
+    table = lines[lines.index("data") + 1 :]
+    return bool(table) and table[0].strip() not in ("", "end data") and any(x.strip() == "end data" for x in table)
 
 
 def parse_station_metadata(content: bytes) -> pl.DataFrame:

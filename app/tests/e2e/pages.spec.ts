@@ -1,5 +1,6 @@
 import type { ProvidersResponse } from '../../shared/types/api'
 import { expect, test } from '@playwright/test'
+import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
@@ -120,6 +121,11 @@ test.describe('Explorer Page', () => {
 })
 
 test.describe('Climate Stripes Page', () => {
+  // the page is what is held here, not DWD's list of stations, which its `networkidle` otherwise waits for (GH-5306)
+  test.beforeEach(async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+  })
+
   test('should navigate to stripes page', async ({ page }) => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
@@ -356,7 +362,9 @@ test.describe('Forecast (Meteogram) Page', () => {
     await expect(page.getByTestId('tool-placeholder')).toBeVisible()
   })
 
-  test('should load a forecast when a station is picked via the URL', async ({ page }) => {
+  test('should load a forecast when a station is picked via the URL', async ({ page, baseURL }) => {
+    // the station and its forecast would come from DWD (GH-5306)
+    await mockBackend(page, baseURL!, { stations: () => ({ stations: [{ station_id: '01001', name: 'Jan Mayen', latitude: 70.93, longitude: -8.67 }] }) })
     await page.goto('/meteogram?station=01001')
     await page.waitForLoadState('networkidle')
 
@@ -449,7 +457,9 @@ test.describe('Widget Page', () => {
     await expect(page.getByText(/No station specified/i)).toBeVisible()
   })
 
-  test('should render a minimal embeddable view for a given station', async ({ page }) => {
+  test('should render a minimal embeddable view for a given station', async ({ page, baseURL }) => {
+    // the station and its forecast would come from DWD (GH-5306)
+    await mockBackend(page, baseURL!, { stations: () => ({ stations: [{ station_id: '01001', name: 'JAN MAYEN', latitude: 70.93, longitude: -8.67 }] }) })
     await page.goto('/widget?station=01001')
     await page.waitForLoadState('networkidle')
 
