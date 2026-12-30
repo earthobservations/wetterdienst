@@ -369,6 +369,9 @@ from it, takes the data with the terms of its provider.
 | GeoNames | `src/wetterdienst/util/place_names.csv.gz`, and the accents in `src/wetterdienst/provider/dwd/station_names.csv` and `station_name_words.txt` | [GeoNames](https://www.geonames.org), CC BY 4.0 |
 | every provider | rows in the test stubs | that provider's, on [licences and credit lines](licenses.md) |
 
+`place_names.csv.gz`, shipped in the package, holds other names of places with 1,000 people or more, taken from
+GeoNames for the search by station name (`scripts/build_place_names.py`).
+
 <details>
 <summary>
 
