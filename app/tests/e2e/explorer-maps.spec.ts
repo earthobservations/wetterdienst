@@ -49,6 +49,8 @@ async function backend(page: Page, baseURL: string, corrected = false) {
 
 async function show(page: Page) {
   await page.goto(RESULT)
+  // Show scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the result can be lost during the scroll (GH-5306)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('[data-tour="show"]').click()
   await expect(page.getByTestId('estimate-map-toggle')).toBeVisible()
 }
@@ -148,6 +150,8 @@ for (const [width, locale] of [[320, 'de'], [320, 'pl'], [320, 'nl'], [390, 'de'
     await page.setViewportSize({ width, height: 800 })
     await backend(page, baseURL!, true)
     await page.goto(`/${locale}${RESULT}&elevation=800`)
+    // Show scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the result can be lost during the scroll (GH-5306)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.locator('[data-tour="show"]').click()
     await page.getByTestId('estimate-map-toggle').click()
     const table = page.getByTestId('estimate-map-table')

@@ -369,8 +369,8 @@ out by the reader, and the next request after the closing time returns it.
   with the stations), not with `window-not-closed`. `values` is unchanged and still returns it marked (decided
   2026-11-08, GH-3883). Ask again once the window has closed, or end the window before the current period.
 
-The token `completeness` is the one the Environment Agency's hydrology readings already have (`Incomplete`: based on
-incomplete data); Frost writes only `Incomplete`, never `Complete`. To keep the closed periods alone, filter
+Of the token `completeness` (`Incomplete`: based on
+incomplete data), Frost writes only `Incomplete`, never `Complete`. To keep the closed periods alone, filter
 `quality_flags` for the token; to keep the current month or year out, ask for a request window that ends before it.
 
 ## The code -1 of the precipitation sums

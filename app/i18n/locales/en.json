@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Temperature, precipitation, wind, humidity, pressure, sunshine, snow and more, from ten-minute readings to annual means, historical archives included.",
     "kindForecastsTitle": "Forecasts",
     "kindForecastsDesc": "Station forecasts from the DWD MOSMIX and DMO models, hours to days ahead.",
-    "kindHydrologyTitle": "Water levels",
-    "kindHydrologyDesc": "River levels and discharge from the German waterways administration, England's Environment Agency and France's Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "DWD radar composites and single-site sweeps, for precipitation as it moves.",
     "kindAlertsTitle": "Weather warnings",
@@ -315,7 +313,7 @@
       "radar": "DWD's precipitation radar over Germany as a loop of the last two hours with the forecast of the next two, and the thunderstorm cells on top.",
       "kostra": "DWD's design rainfall (KOSTRA) for any point in Germany: how much rain falls in 5 minutes to 7 days and how often, as a table and as curves, in mm or l/(s·ha).",
       "query": "SQL over the weather data of many providers: name the stations, parameters and dates in a query, and it runs in your browser on the rows the server sends.",
-      "compare": "Compare two stations or places of the German Weather Service side by side: temperature, precipitation, sunshine, frost and summer days over the years both have."
+      "compare": "Compare up to four stations or places of the German Weather Service side by side: temperature, precipitation, sunshine, frost and summer days over the years all have."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Creator and maintainer",
     "maintainerAge": "{age} years old",
     "maintainerText2": "He also runs the hosted instance at wetterdienst.eobs.org, which serves this app, the API and the MCP endpoint free of charge.",
-    "maintainerBio": "Benjamin invented Wetterdienst and develops it to this day. He finished his MSc in hydrology in Dresden in 2020 and has worked as a data engineer since — the hydrology stayed: the library covers river levels and discharge alongside the weather.",
+    "maintainerBio": "Benjamin invented Wetterdienst and develops it to this day. He finished his MSc in hydrology in Dresden in 2020 and has worked as a data engineer since.",
     "coAuthorRole": "Co-maintainer",
     "coAuthorBio": "Andreas has been with Wetterdienst since June 2020, looking after what keeps a library alive rather than what users see: continuous integration, packaging, the radar tests and the docs. Beyond this project he builds open-source data tooling, among it Kotori and PatZilla, and he is named as a co-author of Wetterdienst.",
     "contributorsText": "Many more people have contributed adapters, features and fixes over the years.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Show this point on the map",
     "moreIn": "{count} more in {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} of {total}",
     "stationsForecast": "Stations: DWD forecast",
     "stationsMeasured": "Stations: DWD measurements",
     "stationsGhcn": "Stations: NOAA GHCN daily",
@@ -469,7 +468,6 @@
     "reset": "Reset to defaults",
     "savedHint": "Changes are saved automatically.",
     "unitsWeather": "Weather",
-    "unitsOther": "Hydrology & other",
     "unitPrecipitationIntensity": "Precipitation intensity",
     "unitAngle": "Angle / direction",
     "unitFraction": "Fraction / coverage",
@@ -483,15 +481,10 @@
     "unitTime": "Time",
     "unitDuration": "Duration",
     "unitDegreeDay": "Degree days",
-    "unitConcentration": "Concentration",
-    "unitConductivity": "Conductivity",
-    "unitVolumePerTime": "Flow rate",
-    "unitVolume": "Volume",
     "unitDegreeHour": "Degree hours",
     "unitDimensionless": "Dimensionless / index",
     "unitMassPerVolume": "Mass per volume",
     "unitSignificantWeather": "Significant weather",
-    "unitTurbidity": "Turbidity",
     "unitWindScale": "Wind scale",
     "bar": {
       "title": "Arrange tools",
@@ -556,14 +549,6 @@
     "second": "Seconds (s)",
     "minute": "Minutes (min)",
     "hour": "Hours (h)",
-    "milligram_per_liter": "Milligrams per litre (mg/l)",
-    "gram_per_liter": "Grams per litre (g/l)",
-    "microsiemens_per_centimeter": "Microsiemens per centimetre (µS/cm)",
-    "microsiemens_per_meter": "Microsiemens per metre (µS/m)",
-    "siemens_per_centimeter": "Siemens per centimetre (S/cm)",
-    "siemens_per_meter": "Siemens per metre (S/m)",
-    "liter_per_second": "Litres per second (l/s)",
-    "cubic_meter_per_second": "Cubic metres per second (m³/s)",
     "degree_celsius_day": "Degree-day Celsius (°Cd)",
     "degree_kelvin_day": "Degree-day Kelvin (Kd)",
     "degree_fahrenheit_day": "Degree-day Fahrenheit (°Fd)"
@@ -664,7 +649,19 @@
     "howMeasured": "How is this measured?",
     "topicFilter": "Only “{topic}”",
     "clearTopic": "Show all parameters",
-    "docsLink": "Glossary in the documentation"
+    "docsLink": "Glossary in the documentation",
+    "networks": {
+      "toggle": "Which networks have it?",
+      "loading": "Looking up the networks …",
+      "failed": "The networks could not be loaded.",
+      "none": "No network has this parameter.",
+      "count": "{count} network | {count} networks",
+      "summary": "{count} network. Pick a resolution to open it in the Explorer. | {count} networks. Pick a resolution to open it in the Explorer.",
+      "worldwide": "Worldwide",
+      "open": "Open {parameter}, {resolution}, of {network} in the Explorer",
+      "showAll": "Show all {count}",
+      "noKey": "A network without buttons needs a key that this server does not have."
+    }
   },
   "measurement": {
     "title": "How weather is measured",
@@ -704,7 +701,6 @@
       "roadStations": "Road weather stations",
       "fromMeasurementToValue": "From measurement to value",
       "normals": "Climate normals",
-      "waterLevel": "Water level and discharge",
       "time": "Time",
       "observationForecastDerived": "Observation, forecast and derived data",
       "dataQuality": "Data quality"
@@ -990,6 +986,10 @@
     "openFull": "Open full forecast",
     "poweredBy": "Powered by Wetterdienst · DWD MOSMIX"
   },
+  "removedNetwork": {
+    "text": "{name} is no longer offered: Wetterdienst reads weather and climate data. For river data, use RivRetrieve.",
+    "link": "River data"
+  },
   "notFound": {
     "title": "Page not found",
     "text": "There is no page at this address. Check the address, or start from the home page.",
@@ -1179,7 +1179,9 @@
     "providerRestrictionUnavailable": "The configured provider “{provider}” is not available from this backend.",
     "networkRestrictionUnavailable": "The configured network “{network}” is not available for this provider.",
     "backendUnreachable": "The backend could not be reached, so the providers cannot be listed.",
-    "networkDataFailed": "The data of this network could not be loaded."
+    "networkDataFailed": "The data of this network could not be loaded.",
+    "datasetsWith": "{parameter} is in several datasets: {datasets}. Choose one.",
+    "datasetsWithMore": "{parameter} is in several datasets: {datasets} and {count} more. Choose one."
   },
   "stationSelection": {
     "loading": "Loading stations …",
@@ -1302,7 +1304,9 @@
     "nearest": "Nearest station to {place}: {station}, {distance} away.",
     "tooFar": "No station is within {reach} km of {place}. The nearest, {station}, is {distance} away, so it is not picked.",
     "noneNear": "No station was found near {place}.",
-    "noLookup": "Choose the data first; then a saved place can be used."
+    "noLookup": "Choose the data first; then a saved place can be used.",
+    "starred": "Saved place",
+    "showAll": "Show all saved places ({total})"
   },
   "interpolation": {
     "source": "Source",
@@ -1663,12 +1667,6 @@
     "positions-unavailable": {
       "text": "The source does not say where the stations of this data are, so none can be found near a place.",
       "explorer": "Set “{mode}” to “{modeStation}” and pick the stations yourself."
-    },
-    "position-unplaced": {
-      "text": "The source gives a wrong position for a station, so a search near a place cannot find it. Choosing it by name still gives its data."
-    },
-    "step-without-resolution": {
-      "text": "Some stations are not listed, because the interval at which they report is none of the resolutions offered here."
     },
     "parameter-without-rows": {
       "text": "No values were found for this period at the stations read. Try a longer or different period. For monthly and yearly values, the period must include the first day of the month or year.",
@@ -2075,7 +2073,7 @@
   },
   "compare": {
     "title": "Compare",
-    "subtitle": "Two stations or places side by side: a climate summary over the years both have.",
+    "subtitle": "Up to four stations or places side by side: a climate summary over the years all have.",
     "navLabel": "Compare",
     "sidesTitle": "Two stations or places",
     "sideHeading": "Side {letter}",
@@ -2121,7 +2119,12 @@
       "caption": "Climate summary of {a} and {b} over the years both have",
       "measure": "Measure",
       "monthsCaption": "{measure}, {unit}: the months of the year, mean over the years both have",
-      "month": "Month"
+      "month": "Month",
+      "captionMany": "Climate summary of {stations} over the years all have",
+      "monthsCaptionMany": "{measure}, {unit}: the months of the year, mean over the years all have",
+      "station": "Station",
+      "value": "Value",
+      "from": "Difference from {letter}"
     },
     "row": {
       "years": "Years: {years}",
@@ -2133,7 +2136,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: twelve months, {a} and {b}. The values are in the table below the chart.",
-      "none": "No charts: no measure has enough shared years for a figure."
+      "none": "No charts: no measure has enough shared years for a figure.",
+      "labelMany": "{measure}, {unit}: twelve months of {stations}. The values are in the table below the chart."
     },
     "honesty": {
       "title": "What is compared and what is left out",
@@ -2157,12 +2161,20 @@
       "rounding": "The difference is made from the numbers before they are rounded.",
       "overYears": "Years {from}–{to}. Years in which both have all twelve months: {shared} of {years}.",
       "differsText": "The stations differ in height and surroundings. Moves of a station and changes of instruments are not looked at: the values are as measured, not homogenised.",
-      "noFigure": "Too few shared years for a figure ({min} are needed): {measures}."
+      "noFigure": "Too few shared years for a figure ({min} are needed): {measures}.",
+      "overYearsMany": "Years {from}–{to}. Years in which all have all twelve months: {shared} of {years}.",
+      "overNoneMany": "Years {from}–{to}. No year in which all have all twelve months.",
+      "ruleMany": "A year counts only if every side has all twelve of its months. Each measure is counted on its own, and where it has fewer years its row says so. A figure needs at least {min} shared years.",
+      "apartPair": "{a} and {b} are {distance} apart.",
+      "lapseMany": "As a rule of thumb the air is about {rate} K cooler for every 100 m of height, which alone would be about: {list}. The rule is rough and wrong in inversions and valleys; no value is adjusted.",
+      "costPair": "Shared years of {a} and {b}: {count}.",
+      "costWith": "With {letter} ({station}): {count}.",
+      "heightMissingMany": "The height of {list} is not given, so it cannot be compared."
     },
     "method": {
       "title": "How the figures are made",
       "link": "How the figures are made, on the page of methods",
-      "sectionTitle": "Comparison of two stations or places"
+      "sectionTitle": "Comparison of stations or places"
     },
     "csv": {
       "measure": "Measure",
@@ -2190,11 +2202,29 @@
     },
     "noStationAtAll": "No station with monthly values was found near {place}.",
     "brief": {
-      "years": "Shared years {from}–{to}: {shared} of {years}."
+      "years": "Shared years {from}–{to}: {shared} of {years}.",
+      "heights": "Heights: {list}."
     },
     "details": "Details",
     "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a temperature record for {from}–{to}.",
-    "placeTooShort": "{place}: no station within {reach} km that still reports has a record long enough for {from}–{to}. The closest, {station}, {distance} away, is used; its record is too short for most of the figures."
+    "placeTooShort": "{place}: no station within {reach} km that still reports has a record long enough for {from}–{to}. The closest, {station}, {distance} away, is used; its record is too short for most of the figures.",
+    "sidesTitleMany": "Stations or places",
+    "addSide": "Add a station or place",
+    "removeSide": "Remove side {letter}",
+    "reference": "Differences from",
+    "referenceTag": "reference",
+    "emptyMany": "Choose a station or a place for at least two sides.",
+    "sameStationMany": "Two sides are the same station. Choose another station or place for one of them.",
+    "announceDoneMany": "Comparison loaded. Years all have: {shared} of {years}.",
+    "change": "Change",
+    "changeSide": "Change side {letter}",
+    "done": "Done",
+    "short": {
+      "without": "No figure: {min} shared years are needed, and these sides have {shared}. Without {station} there are {count}.",
+      "none": "No figure: {min} shared years are needed, and these sides have {shared}. Taking one of them away is not enough.",
+      "remove": "Compare without {letter} ({station})",
+      "removed": "{station} is no longer compared."
+    }
   },
   "getData": {
     "button": "Get this data",

@@ -61,12 +61,33 @@ interface Target {
   ready?: (page: Page, locale: Locale) => Promise<void>
 }
 
+/**
+ * Waits for the frames of the radar's loop: once they are all in, the line of their loading goes and what is under it moves up, and a press that is held
+ * while it does is lost (GH-5306)
+ */
+async function framesIn(page: Page, locale: Locale) {
+  await expect(page.getByText(message(locale, 'radar.framesReady'))).toBeAttached()
+}
+
+/**
+ * Presses Show in the Explorer and then `key`'s button, which the answer brings or moves. Show scrolls smoothly to its answer unless less motion is asked
+ * for, and a press on a button the scroll moves is lost (GH-5306): less motion is asked for until that press is made
+ */
+async function showThenPress(page: Page, locale: Locale, key: string) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: message(locale, 'common.fetch'), exact: true }).click()
+  await expect(page.getByRole('table').first()).toBeVisible()
+  await page.getByRole('button', { name: message(locale, key), exact: true }).click()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+}
+
 /** The radar, with the reader's position given by a press of "Use my location" and marked on its map (GH-4287) */
 async function showPosition(page: Page, locale: Locale, position: { latitude: number, longitude: number }) {
   await page.context().grantPermissions(['geolocation'])
   await page.context().setGeolocation(position)
   await expect(page.getByTestId('radar-newest')).toBeVisible()
   await expect(page.getByTestId('radar-cells-item').first()).toBeVisible()
+  await framesIn(page, locale)
   await page.getByRole('button', { name: message(locale, 'location.button') }).click()
   await expect(page.getByRole('img', { name: message(locale, 'radar.positionMarker') })).toHaveCount(1)
 }
@@ -265,9 +286,7 @@ const STATES: State[] = [
     state: 'values-chart',
     path: EXPLORER_WITH_STATION,
     reach: async (page, locale) => {
-      await page.getByRole('button', { name: message(locale, 'common.fetch'), exact: true }).click()
-      await expect(page.getByRole('table').first()).toBeVisible()
-      await page.getByRole('button', { name: message(locale, 'dataViewer.viewChart'), exact: true }).click()
+      await showThenPress(page, locale, 'dataViewer.viewChart')
       await expect(explorerChart(page)).toBeVisible()
     },
   },
@@ -277,9 +296,7 @@ const STATES: State[] = [
     state: 'value-details-two-stations',
     path: `${EXPLORER}&stations=00011,00044`,
     reach: async (page, locale) => {
-      await page.getByRole('button', { name: message(locale, 'common.fetch'), exact: true }).click()
-      await expect(page.getByRole('table').first()).toBeVisible()
-      await page.getByRole('button', { name: message(locale, 'explorer.valuesDetails'), exact: true }).click()
+      await showThenPress(page, locale, 'explorer.valuesDetails')
       await expect(page.getByTestId('value-details-row').first()).toBeVisible()
     },
   },
@@ -1160,6 +1177,7 @@ const STATES: State[] = [
       await page.context().grantPermissions(['geolocation'])
       await page.context().setGeolocation({ latitude: 40.4168, longitude: -3.7038 })
       await expect(page.getByTestId('radar-newest')).toBeVisible()
+      await framesIn(page, locale)
       await page.getByRole('button', { name: message(locale, 'location.button') }).click()
       await expect(page.getByTestId('use-my-location-status')).toHaveText(message(locale, 'radar.positionOutside'))
     },
@@ -1885,9 +1903,7 @@ test.describe('chart controls by keyboard', () => {
   async function openExplorerChart(page: Page, baseURL: string) {
     await mockBackend(page, baseURL)
     await open(page, EXPLORER_WITH_STATION, variant)
-    await page.getByRole('button', { name: message('en', 'common.fetch'), exact: true }).click()
-    await expect(page.getByRole('table').first()).toBeVisible()
-    await page.getByRole('button', { name: message('en', 'dataViewer.viewChart'), exact: true }).click()
+    await showThenPress(page, 'en', 'dataViewer.viewChart')
     await expect(explorerChart(page)).toBeVisible()
   }
 

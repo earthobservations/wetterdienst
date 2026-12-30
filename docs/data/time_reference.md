@@ -42,9 +42,9 @@ an aggregate, is its `aggregation`.
 Providers state their timestamps in UTC, except these, whose timestamps wetterdienst converts or takes as they are:
 
 - **Local time:** DMI (daily and coarser, Danish time), ECCC (standard time, sub-daily), NRCS (UTC-8, Alaska UTC-9),
-  WSV (with an offset in each value), Météo-France's overseas observations, HungaroMet's rain gauges, NOAA's daily values,
+  Météo-France's overseas observations, HungaroMet's rain gauges, NOAA's daily values,
   DWD alerts and some older DWD data.
-- **Not stated:** the Environment Agency, IPMA and some DWD, AEMET and IMGW data.
+- **Not stated:** IPMA and some DWD, AEMET and IMGW data.
 
 "Daily" is what a value dated D covers. ¹ marks what comparing the data shows, where the provider does not say.
 Follow the link for every resolution and parameter.
@@ -55,8 +55,6 @@ Follow the link for every resolution and parameter.
 | [CHMI](time_reference/chmi.md) | end¹ | precipitation from 06 UTC of D¹ |
 | [DMI](time_reference/dmi.md) | mostly start | local day; Greenland and Faroe Islands 06 to 06 UTC |
 | [DWD](time_reference/dwd.md) | end, instant or not stated | differs by parameter and year |
-| [Environment Agency](time_reference/ea.md) | instant | 09:00 of D to 09:00 of D+1¹ |
-| [Eaufrance](time_reference/eaufrance.md) | instant | none served |
 | [ECCC](time_reference/eccc.md) | instant; precipitation not stated | max/min: mostly 06:01 UTC of D to 06:00 of D+1; calendar day at once-a-day stations |
 | [FMI](time_reference/fmi.md) | instant; aggregates not stated | rain 06 to 06 UTC¹ |
 | [GeoSphere](time_reference/geosphere.md) | end (precipitation)¹ | precipitation 06:01 UTC to 06:00 next day |
@@ -73,8 +71,7 @@ Follow the link for every resolution and parameter.
 | [NRCS](time_reference/nrcs.md) | instant; totals end | 00 to 24 standard time |
 | [NWS](time_reference/nws.md) | instant; precipitation end | none served |
 | [RMI](time_reference/rmi.md) | end¹ | UTC day |
-| [SMHI](time_reference/smhi.md) | instant or not stated | differs by parameter |
-| [WSV](time_reference/wsv.md) | not stated | none served |
+| [SMHI](time_reference/smhi.md) | instant, end¹ or not stated | differs by parameter |
 
 <details>
 <summary>How to read the details</summary>
@@ -122,8 +119,6 @@ raw file.
 
 | Feed | Result |
 | --- | --- |
-| [WSV](time_reference/wsv.md#the-clock-change-of-2026-10-25) | no timestamp repeated or missing |
-| [Hub'Eau](time_reference/eaufrance.md#the-clock-change-of-2026-10-25) | no defect |
 | [DWD MOSMIX, DMO, alerts](time_reference/dwd.md#the-clock-change-of-2026-10-25) | no defect |
 | [DWD POI](time_reference/dwd.md#the-clock-change-of-2026-10-25) | not caught: the file no longer held the change |
 | [IPMA](time_reference/ipma.md#the-clock-change-of-2026-10-25) | not caught |
@@ -190,21 +185,9 @@ it yet, and the table cells that depend on it stay as they are.
 
 [RMI timestamps](time_reference/rmi.md)
 
-#### wsv
-
-[WSV timestamps](time_reference/wsv.md)
-
-#### ea
-
-[Environment Agency timestamps](time_reference/ea.md)
-
 #### nws
 
 [NWS timestamps](time_reference/nws.md)
-
-#### eaufrance
-
-[Eaufrance timestamps](time_reference/eaufrance.md)
 
 #### geosphere
 
@@ -243,8 +226,6 @@ AEMET <time_reference/aemet.md>
 CHMI <time_reference/chmi.md>
 DMI <time_reference/dmi.md>
 DWD <time_reference/dwd.md>
-Environment Agency <time_reference/ea.md>
-Eaufrance <time_reference/eaufrance.md>
 ECCC <time_reference/eccc.md>
 FMI <time_reference/fmi.md>
 GeoSphere <time_reference/geosphere.md>
@@ -262,5 +243,4 @@ NRCS <time_reference/nrcs.md>
 NWS <time_reference/nws.md>
 RMI <time_reference/rmi.md>
 SMHI <time_reference/smhi.md>
-WSV <time_reference/wsv.md>
 ```

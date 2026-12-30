@@ -27,7 +27,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from wetterdienst.exceptions import DownloadError, NoInternetError
+from wetterdienst.exceptions import CredentialMissingError, DownloadError, NoInternetError
 from wetterdienst.util.network import CREDENTIAL_REJECTED_STATUSES, as_outage, post_file, raise_if_credential_rejected
 
 if TYPE_CHECKING:
@@ -83,25 +83,29 @@ def raise_if_ceda_rejected(file: File, settings: Settings) -> None:
     raise_if_credential_rejected(file, "CEDA", "CEDA", "username and password")
 
 
-def get_ceda_token(settings: Settings) -> str | None:
+def require_ceda_credentials(settings: Settings) -> tuple[SecretStr, SecretStr]:
+    """Give the configured CEDA username and password, a `CredentialMissingError` where there are none (GH-5313)."""
+    if not settings.auth.ceda:
+        msg = (
+            "The Met Office's MIDAS Open archive needs a CEDA account. Register one for free at "
+            "https://services.ceda.ac.uk and set WD_AUTH__CEDA=<username>:<password> (env var) "
+            "or Settings(auth={'ceda': '<username>:<password>'}) (Python)."
+        )
+        raise CredentialMissingError(msg)
+    return settings.auth.ceda
+
+
+def get_ceda_token(settings: Settings) -> str:
     """Return a valid CEDA bearer token for the configured (username, password) credentials.
 
     A cached token is reused while it is still valid; otherwise a fresh one is minted from the
-    credentials and cached. Returns None (rather than raising) if no credentials are configured or
-    CEDA answers the exchange with something that is no token and says nothing of the credentials, so
-    callers can surface a clear "not authenticated" data gap instead of a hard crash. Raises
-    `NoInternetError` if CEDA cannot be reached, `DownloadError` if it did not answer (a timeout, a
-    dropped connection, a 5xx, a TLS failure; GH-3022), and `CredentialRejectedError` if it refuses the
-    username and password (HTTP 401 or 403).
+    credentials and cached. Raises `CredentialMissingError` if no credentials are configured,
+    `NoInternetError` if CEDA cannot be reached, `CredentialRejectedError` if it refuses the username
+    and password (HTTP 401 or 403), and `DownloadError` if it did not answer (a timeout, a dropped
+    connection, a 5xx, a TLS failure; GH-3022) or answered with something that is no token (GH-5312):
+    an empty Met Office result would not be told from a network without data.
     """
-    credentials = settings.auth.ceda
-    if not credentials:
-        log.warning(
-            "No CEDA credentials configured. Register a free account at https://services.ceda.ac.uk "
-            "and set WD_AUTH__CEDA=<username>:<password> (env var) "
-            "or Settings(auth={'ceda': '<username>:<password>'}) (Python).",
-        )
-        return None
+    credentials = require_ceda_credentials(settings)
     cached = _TOKEN_CACHE.get(credentials)
     if cached is not None and cached[1] > time.time():
         return cached[0]
@@ -132,23 +136,18 @@ def get_ceda_token(settings: Settings) -> str | None:
             failure = as_outage(file.content, _TOKEN_URL)
             if isinstance(failure, DownloadError):
                 raise failure
-            # said out loud whichever way it failed, and once every three days at that: CEDA that
-            # answered with a refusal other than of the credentials ends as an empty Met Office
-            # result the user would otherwise have no account of.
-            # The reason is named rather than the account blamed.
-            log.warning(f"Failed to obtain CEDA access token: {file.content}")
-            return None
+            raise DownloadError(_TOKEN_URL, f"CEDA refused the token request with {file.status}") from file.content
         if file.status != 200:
             # a redirect, which post_file does not follow: CEDA answering the token request with
             # anything but a token, most likely its login page
-            log.warning(f"Failed to obtain CEDA access token: CEDA answered {file.status}")
-            return None
+            raise DownloadError(_TOKEN_URL, f"CEDA answered the token request with {file.status}, not with a token")
         try:
             # a 200 with a non-JSON body (e.g. an HTML login/error page) or a JSON body missing the
-            # access_token field is an exchange failure, not data -- surface it as "not authenticated"
+            # access_token field is an exchange failure, not data
             token = json.loads(file.content.getvalue())["access_token"]
-        except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError) as e:
-            log.warning(f"Unexpected CEDA token response: {e}")
-            return None
+        except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError) as error:
+            raise DownloadError(_TOKEN_URL, "CEDA answered the token request with no token") from error
+        if not isinstance(token, str) or not token:
+            raise DownloadError(_TOKEN_URL, "CEDA answered the token request with no token")
         _TOKEN_CACHE[credentials] = (token, _token_valid_until(token))
         return token

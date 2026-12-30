@@ -251,7 +251,6 @@ const LOCAL_NAME_LANGUAGES: Record<string, string[]> = {
   meteofrance: ['fr'],
   meteoswiss: ['fr'],
   rmi: ['nl', 'fr'],
-  wsv: ['de'],
 }
 
 /**

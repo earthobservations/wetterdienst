@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 from abc import ABC, abstractmethod
 from collections import defaultdict
@@ -79,10 +80,10 @@ from wetterdienst.util.response_warnings import (
     records_warnings,
     warn_response,
 )
+from wetterdienst.util.row_claim import done_reading, start_reading
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
-    import datetime as dt
     from collections.abc import Callable, Collection, Generator, Iterable, Iterator, Mapping, Sequence
     from contextlib import AbstractContextManager
 
@@ -402,6 +403,11 @@ class StationsWalked(NamedTuple):
     total: int
 
 
+#: how far before the first date of its station list a station is still asked for: a list's date is no sure bound of
+#: the first reading (SNOTEL has elements from four years before it, ECCC from six), so `_read_window` leaves room
+_LIST_START_MARGIN_YEARS = 10
+
+
 @dataclass
 class TimeseriesValues(ABC, Generic[_UnitT]):
     """Core for sources of timeseries where data is related to a station.
@@ -417,6 +423,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: whether `query` may have the files of the next stations fetched while one is read (GH-3454); a caller that stops
     #: the walk where the data says, not at a number it knows (summary), sets it False
     _fetch_ahead_allowed: bool = field(default=True, init=False, repr=False, compare=False)
+    #: the addresses of this walk that were answered with a 404, for a reader that builds them without a listing and
+    #: does not ask one again (GH-5326): those fetched ahead, and those the reader adds itself
+    _missing_files: set[str] = field(default_factory=set, init=False, repr=False, compare=False)
     #: whether the walk is one of the rounds of `_one_walk`
     _walk_held: bool = field(default=False, init=False, repr=False, compare=False)
     #: whether the walk leaves out the stations the window cannot have data in (`model.station_window`, GH-4426); a
@@ -719,6 +728,40 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if bar is not None:
                 bar.update(1 if bar.has_total else self._stations_read - read)
 
+    def _read_window(
+        self,
+        station_id: str,
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+        *,
+        first_year: int,
+        by_station: bool = True,
+    ) -> tuple[dt.datetime, dt.datetime] | None:
+        """Cut a window to what there can be files for, for a reader that asks for one per stretch of time (GH-5309).
+
+        Nothing is asked for past now, taken as far ahead as any time zone is (UTC+14) and to the full hour, so that
+        repeats within the hour ask for the same files. Nothing is asked for before the station's first year as the
+        station list has it, less `_LIST_START_MARGIN_YEARS`, or before ``first_year`` where the list has none or
+        ``by_station`` is off (where the network's first year costs little enough). The window of the request is left
+        as it is: this is for what is downloaded.
+
+        Returns:
+            The first and last instant to read, or None where no file can hold a reading of the window.
+
+        """
+        if start is None or end is None:
+            return None
+        began = None
+        if by_station and "start_timestamp" in self._sr.df.columns:
+            starts = self._sr.df.filter(pl.col("station_id") == station_id).get_column("start_timestamp")
+            # a station has a row per dataset: where one of them has no date, the others' are not its date
+            began = None if starts.null_count() else starts.min()
+        year = cast("dt.datetime", began).year - _LIST_START_MARGIN_YEARS if began is not None else first_year
+        ahead = dt.datetime.now(dt.UTC) + dt.timedelta(hours=15)
+        first = max(start, dt.datetime(max(year, 1), 1, 1, tzinfo=dt.UTC))
+        last = min(end, ahead.replace(minute=0, second=0, microsecond=0))
+        return (first, last) if first <= last else None
+
     def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
         """Query data for all stations and parameters and return a DataFrame for each station.
 
@@ -753,6 +796,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         self._read_ids = None if ids is None else frozenset(ids)
         told_left_out = warn_left_out(self._sr, ids, self._begins_after_window) if ids is not None else set()
         groups = list(self._sr.df.group_by(["station_id"], maintain_order=True))
+        # nothing is remembered between walks: a file that was not there may be by now
+        self._missing_files = set()
         ahead = self._fetch_ahead(groups)
         # the bar of the caller where the walk is a part of its work (`_showing_progress`), else one of its own
         shared = self._progress
@@ -824,6 +869,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if len(group_parameters_by_dataset(cast("Iterable[ParameterModel]", self._sr.parameters))) > 1:
             sort_columns = ["resolution", "dataset", *sort_columns]
         for position, ((station_id,), df_station_meta) in enumerate(self._counted(groups, bar)):
+            # what the last station's files took to read is free, whatever became of it: before anything is handed on,
+            # which a client may take its time over
+            done_reading()
             if self._tells_stations_walked:
                 yield self._stations_walked(position, stations_collected, len(groups))
             if stations_collected == self._sr._rank:  # noqa: SLF001
@@ -904,6 +952,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 df, search = df.head(0), None
             else:
                 df, search = self._choose_rows(selection, searched, df)
+            # before the rows are handed on: what a client takes its time over holds no file any more
+            done_reading()
             yield ValuesResult(
                 stations=self._sr,
                 df=df,
@@ -912,8 +962,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 warnings=list(self._sr.warnings),
             )
         else:
+            done_reading()
             if self._tells_stations_walked:
                 yield self._stations_walked(len(groups), stations_collected, len(groups))
+        done_reading()
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)
         check_cancelled()
@@ -1230,6 +1282,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             stations=station,
             count=len(groups),
             files_of=self._files_ahead,
+            missing=self._missing_files,
         )
 
     def _requested_datasets(self, available_datasets: list[DatasetModel]) -> list[DatasetModel]:
@@ -1481,6 +1534,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             df = self._process_dataset(station_id, dataset, parameters)
             if not df.is_empty():
                 data.append(df)
+        if data:
+            # held again where the files of a later dataset gave it back and brought none (`util.row_claim`)
+            start_reading()
         return pl.concat(data) if data else pl.DataFrame(schema=LONG_SCHEMA)
 
     def _process_dataset(  # noqa: C901
@@ -1524,6 +1580,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 # DataFrame of width 0"), and it contributes no rows
                 data.append(self._shape(df, station_id, dataset, keep_source_text=judged))
             df = pl.concat(data) if data else pl.DataFrame(schema=LONG_SCHEMA)
+        if not df.is_empty():
+            # held again where a download since the last parse gave it back, of a file that is not there say: what was
+            # read of the station is concatenated and judged now (`util.row_claim`)
+            start_reading()
         if df.is_empty():
             # the empty frame of `LONG_SCHEMA`, as `shape_provider_frame` makes it of any provider frame without rows
             return df.drop(SOURCE_TEXT, strict=False)

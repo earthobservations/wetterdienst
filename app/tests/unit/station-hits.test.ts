@@ -2,7 +2,7 @@ import type { StationMatch } from '../../app/utils/station-search'
 import type { StationIdsStation } from '../../shared/types/api'
 import { describe, expect, it } from 'vitest'
 import { mapSearchLink, mapStationLink, searchFromQuery, stateFromQuery } from '../../app/utils/map-tool'
-import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdRows, stationIdLink, stationLine } from '../../app/utils/station-hits'
+import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, savedPlaceLink, sortedIdRows, stationIdLink, stationLine } from '../../app/utils/station-hits'
 
 // What the search of the header does with a station (GH-3790): what a station found by name leads to, and the ids it asks every network for.
 
@@ -119,5 +119,18 @@ describe('where a station of the id search leads', () => {
     const rows = [row({ station_id: 'a', match: 'equivalent' }), row({ station_id: 'b', match: 'direct' }), row({ station_id: 'c', match: 'equivalent' }), row({ station_id: 'd', match: 'direct' })]
     expect(sortedIdRows(rows).map(entry => entry.station_id)).toEqual(['b', 'd', 'a', 'c'])
     expect(rows.map(entry => entry.station_id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+})
+
+describe('where a saved place leads (GH-5325)', () => {
+  const place = { kind: 'station' as const, name: 'x', region: null, latitude: 47.761, longitude: 11.5596 }
+  const at = (provider: string, network: string) => savedPlaceLink({ ...place, station: { provider, network, id: '00011' } })
+
+  it('is the map with the station picked for a network it shows, the map at its point for a town and for any other station', () => {
+    expect(savedPlaceLink({ ...place, kind: 'town' })).toBe('/map?lat=47.7610&lon=11.5596')
+    expect(at('dwd', 'observation')).toBe('/map?layer=measured&station=00011')
+    expect(at('dwd', 'mosmix')).toBe('/map?station=00011')
+    expect(at('noaa', 'ghcn')).toBe('/map?layer=ghcn&station=00011')
+    expect(at('eccc', 'observation')).toBe('/map?lat=47.7610&lon=11.5596')
   })
 })

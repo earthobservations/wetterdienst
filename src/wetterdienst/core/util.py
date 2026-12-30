@@ -399,7 +399,7 @@ def hold_stations_in_reach(
     bounds are no statement of its data (`_station_list_bounds_hold = False`, ECCC) is not cut.
 
     Where the request has a check of the number (`_check_reach`: the REST API and MCP set one, to hold a request to the
-    limit of the server, `ui.limits`), it is handed the number of these stations before the first is read. The library
+    limit of the server, `ui.limits`), it is handed these stations before the first is read. The library
     sets none.
     """
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
@@ -414,9 +414,10 @@ def hold_stations_in_reach(
             cast("dt.datetime | None", request.end),
             cast("Options", request.options).station_end_tolerance_days,
         )
+    in_reach = replace(stations_ranked, df=df)
     if request._check_reach is not None:  # noqa: SLF001
-        request._check_reach(df.get_column("station_id").n_unique())  # noqa: SLF001
-    return replace(stations_ranked, df=df)
+        request._check_reach(in_reach)  # noqa: SLF001
+    return in_reach
 
 
 def zero_elevation_is_unknown(request: TimeseriesRequest) -> bool:
@@ -541,7 +542,7 @@ def unanswerable_at_elevation(
 
     A quantity that falls with height needs a station whose own elevation is known to be brought to
     another one. Where not one station inside its radius reports an elevation -- which is every station
-    FMI, IPMA and the Environment Agency publish -- the parameter is unanswerable before anything
+    FMI and IPMA publish -- the parameter is unanswerable before anything
     is downloaded, and the walk down the ranking has nothing to look for.
 
     Which is a claim about elevations, so it is made only where there were elevations to miss. A point

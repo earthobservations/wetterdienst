@@ -60,6 +60,8 @@ from wetterdienst.provider.eumetnet.opera.sites import OperaRadarSites
 from wetterdienst.settings import Settings
 from wetterdienst.util.archive import open_tar, read_unpacked
 from wetterdienst.util.datetime import (
+    EARLIEST_BOUND,
+    LATEST_BOUND,
     _parse_datetime_from_formats,
     raster_minutes,
     refuse_span_with_offset,
@@ -131,9 +133,11 @@ class RadarResult:
 
 
 def _as_utc(timestamp: dt.datetime) -> dt.datetime:
-    """Give the instant a bound names in UTC, a naive one being taken as UTC already."""
+    """Give the instant a bound names in UTC, a naive one being taken as UTC already, kept to the bounds (GH-5298)."""
     utc = ZoneInfo("UTC")
-    return timestamp.replace(tzinfo=utc) if timestamp.tzinfo is None else timestamp.astimezone(utc)
+    aware = timestamp.replace(tzinfo=utc) if timestamp.tzinfo is None else timestamp
+    # before the step to UTC, which overflows at either end of the calendar for an offset
+    return min(max(aware, EARLIEST_BOUND), LATEST_BOUND).astimezone(utc)
 
 
 class DwdRadarValues:  # noqa: PLW1641

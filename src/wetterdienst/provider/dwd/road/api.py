@@ -37,8 +37,11 @@ from wetterdienst.provider.dwd.metadata import _METADATA, EXTENT_GERMANY
 from wetterdienst.util.eccodes import bufr_file, require_bufr
 from wetterdienst.util.network import (
     File,
+    _UnreadableBodyError,
+    _without_url_secrets,
     download_file,
     download_files,
+    drop_unreadable_download,
     list_remote_directory_fsspec,
     list_remote_files_fsspec,
 )
@@ -65,6 +68,19 @@ DATE_REGEX = r"-(\d{10})-"
 _REPORTS_URL = "https://opendata.dwd.de/weather/weather_reports/road_weather_stations/"
 #: a file of no more than this holds no report, see https://github.com/earthobservations/wetterdienst/issues/1526
 _EMPTY_REPORT_BYTES = 142
+#: the errors of ecCodes that are about the bytes of a file (cut short, no message in them), by their names, so that it
+#: is not imported for them; its others are about the installation or its tables, and stay what they are
+_BROKEN_FILE_ERRORS = frozenset(
+    {
+        "EndOfFileError",
+        "MessageEndNotFoundError",
+        "MessageInvalidError",
+        "MessageMalformedError",
+        "PrematureEndOfFileError",
+        "UnsupportedEditionError",
+        "WrongLengthError",
+    }
+)
 #: a group directory, two capitals: the root also holds `quality-assured/`, one file of a day for each station, which
 #: has no group and no position and is not read
 _GROUP_DIRECTORY = re.compile(r"[A-Z]{2}")
@@ -941,10 +957,6 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
                 f"downloaded and their readings are missing (first: {failed[0].filename}, "
                 f"{type(failed[0].content).__name__})",
             )
-        # files may be empty, see https://github.com/earthobservations/wetterdienst/issues/1526
-        # -> those files had only 142 bytes
-        # -> skip empty files with equal or less size
-        files = [file for file in files if file.nbytes > _EMPTY_REPORT_BYTES]
         return self._parse_dwd_road_weather_data(files, parameters)
 
     def _parse_dwd_road_weather_data(
@@ -952,17 +964,55 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
         files: list[File],
         parameters: list[ParameterModel],
     ) -> pl.DataFrame:
-        """Parse the road weather station data from a given file and returns a DataFrame."""
-        # the date DWD wrote a file travels with its readings (`_note_files_with_rows`, GH-2567)
-        data = [
-            self.__parse_dwd_road_weather_data(file, parameters).with_columns(
-                pl.lit(file.last_modified, dtype=pl.Datetime("us", "UTC")).alias(UPDATED)
-            )
-            for file in files
-        ]
+        """Parse the road weather station data from the files that arrived and returns a DataFrame.
+
+        A file that is no BUFR file (an error page, a body with nothing in it) would be decoded to no readings, and one
+        that is cut short fails in ecCodes: either is dropped from the cache and said to be missing, and where no other
+        file of the group could be read it is the source that failed (GH-5315).
+        """
+        data = []
+        broken: list[File] = []
+        failure: Exception | None = None
+        for file in files:
+            if isinstance(file.content, Exception):
+                continue
+            # files may be empty, see https://github.com/earthobservations/wetterdienst/issues/1526
+            # -> those files had only 142 bytes
+            # -> skip empty files with equal or less size, but for a page, which is none
+            content = file.content.getvalue()
+            is_page = content.lstrip().startswith(b"<")
+            if 0 < file.nbytes <= _EMPTY_REPORT_BYTES and not is_page:
+                continue
+            if is_page or b"BUFR" not in content:
+                broken.append(file)
+                continue
+            try:
+                df = self.__parse_dwd_road_weather_data(file, parameters)
+            except Exception as error:
+                if type(error).__name__ not in _BROKEN_FILE_ERRORS:
+                    raise
+                failure = failure or error
+                broken.append(file)
+                continue
+            # the date DWD wrote a file travels with its readings (`_note_files_with_rows`, GH-2567)
+            data.append(df.with_columns(pl.lit(file.last_modified, dtype=pl.Datetime("us", "UTC")).alias(UPDATED)))
+        if broken:
+            self._drop_broken_files(broken, failure, listed=len(files), others=len(data))
         if not data:
             return pl.DataFrame(schema=_PARSED_SCHEMA)
         return pl.concat(data)
+
+    @staticmethod
+    def _drop_broken_files(broken: list[File], failure: Exception | None, *, listed: int, others: int) -> None:
+        """Drop the copies of files that are no readable BUFR file, and raise where no other file could be read."""
+        error = _UnreadableBodyError(_without_url_secrets(broken[0].url), "what arrived is no readable BUFR file")
+        for file in broken:
+            drop_unreadable_download(error, file=file)
+        if not others:
+            raise error from failure
+        note_skipped_download(SkipCause.UNPARSEABLE if failure else SkipCause.MAINTENANCE)
+        reason = f" ({type(failure).__name__})" if failure else ""
+        log.warning(f"{len(broken)} of {listed} road weather files are left out{reason}: {error}")
 
     @staticmethod
     def __parse_dwd_road_weather_data(

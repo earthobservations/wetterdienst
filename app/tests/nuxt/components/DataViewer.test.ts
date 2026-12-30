@@ -2333,9 +2333,8 @@ describe('dataViewer unit targets and names are the app settings\' (GH-3878)', (
     const { settings: app } = useSettings()
     app.value.units.temperature = 'degree_fahrenheit'
     app.value.units.length_long = 'mile'
-    app.value.units.conductivity = 'siemens_per_meter'
     expect(await unitTargetsAsked(endpoint, selection))
-      .toEqual({ ...SETTINGS_DEFAULTS.units, temperature: 'degree_fahrenheit', length_long: 'mile', conductivity: 'siemens_per_meter' })
+      .toEqual({ ...SETTINGS_DEFAULTS.units, temperature: 'degree_fahrenheit', length_long: 'mile' })
   })
 
   it('asks for a type\'s default where the settings hold a unit that is not on its list', async () => {

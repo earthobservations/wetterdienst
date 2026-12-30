@@ -255,10 +255,6 @@ def test_a_given_ceiling_is_not_moved_by_the_setting(server: str, tmp_path: Path
             "https://opendata.dwd.de/climate_environment/CDC/grids_germany/daily/radolan/historical/bin/2020/SF202002.tar.gz",
             2 * 1024**3,
         ),
-        (
-            "https://environment.data.gov.uk/hydrology/id/measures/abc-flow-i-900-m3s-qualified/readings.json",
-            1024**3,
-        ),
         # the host is the host whatever its case and a trailing dot
         (
             "https://WWW.NCEI.NOAA.GOV./oa/global-historical-climatology-network/hourly/access/by-station/x.psv",

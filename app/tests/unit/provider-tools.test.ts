@@ -46,10 +46,11 @@ describe('providerTools', () => {
     ])
   })
 
-  it('tells the observation networks apart, by what they hold, where none is the main one', () => {
+  it('tells the observation networks apart, by what they hold or their code, where none is the main one', () => {
+    // IMGW as a backend before 0.212.0 lists it
     const imgw = provider('imgw', [['hydrology', 'observation'], ['meteorology', 'observation']])
     expect(providerTools(imgw).map(tool => [tool.network, tool.label, tool.to])).toEqual([
-      ['hydrology', 'home.kindHydrologyTitle', '/explorer?provider=imgw&network=hydrology'],
+      ['hydrology', undefined, '/explorer?provider=imgw&network=hydrology'],
       ['meteorology', 'settings.unitsWeather', '/explorer?provider=imgw&network=meteorology'],
     ])
   })

@@ -267,7 +267,7 @@ export function meteogramValuesSettings(settings: { units: Record<string, string
 /**
  * What of the unit settings the meteogram's answer depends on: whether the values are converted and the unit of each
  * quantity it draws (or the `quantities` of it that a view shows: the map's day rows draw a few). A change of any other
- * unit on the settings page (a conductivity, a long length) changes nothing it shows, so it is no reason to fetch the forecast
+ * unit on the settings page (a long length) changes nothing it shows, so it is no reason to fetch the forecast
  * again, nor is any unit where nothing is converted. The default is every quantity the app reads, the short length (the snow's
  * depth) among them: the forecast page, which asks for the snow, uses it; a view that does not draw the snow passes the quantities
  * it draws (`FORECAST_QUANTITIES` is the forecast's own, without the snow's).

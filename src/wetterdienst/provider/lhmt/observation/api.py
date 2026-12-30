@@ -61,6 +61,11 @@ def _day_expiry(day: dt.date) -> CacheExpiry:
     return CacheExpiry.FIVE_MINUTES if _now() < _day_settled_at(day) else CacheExpiry.INFINITE
 
 
+#: the archive reaches back to roughly 2016, with a margin. The station list has no start dates, and a day before the
+#: record is a 404, which is asked for again at every request
+_FIRST_YEAR = 2014
+
+
 def _days(start: dt.datetime, end: dt.datetime) -> Iterator[dt.date]:
     """Yield each UTC calendar date in ``[start, end]`` inclusive.
 
@@ -82,12 +87,13 @@ class LhmtObservationValues(TimeseriesValues):
         parameter_or_dataset: ParameterModel | DatasetModel,  # noqa: ARG002
     ) -> pl.DataFrame:
         # the per-day endpoint requires a date range to address the days to fetch
-        if not self._sr.start or not self._sr.end:
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None:
             return pl.DataFrame()
 
         settings = cast("Settings", self._sr.request.settings)
         frames = []
-        for day in _days(self._sr.start, self._sr.end):
+        for day in _days(*window):
             content = self._download_day(station_id, day, settings)
             if content is None:
                 continue
@@ -113,6 +119,8 @@ class LhmtObservationValues(TimeseriesValues):
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
             refetch_before=refetch_before,
+            # the address is built without a listing
+            retry_missing=False,
         )
         # a day before the station's record is a 404 and simply contributes no rows; any other
         # failure -- a timeout, a 5xx after the retries -- is an outage, which swallowed would read as

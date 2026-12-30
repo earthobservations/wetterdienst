@@ -117,7 +117,7 @@ How far a station may be depends on the quantity:
 | precipitation, new snow and visibility, and their weather codes and day counts | 20 km (hourly), 15 km (minutes), 30 km (6-hourly, subdaily), 40 km (daily and coarser) |
 
 It takes more quantities than [interpolation](interpolate.md): also codes such as `precipitation_form`, counts of days,
-phenology dates and the highest UV index of the day. Wind directions and a river's readings are not summarized. What
+phenology dates and the highest UV index of the day. Wind directions and water temperatures are not summarized. What
 else is left out, how elevation is handled and why an answer can be empty are under
 [Interpolation](../interpolation.md).
 

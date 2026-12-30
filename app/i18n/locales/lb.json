@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Temperatur, Nidderschlag, Wand, Fiichtegkeet, Drock, Sonneschäin, Schnéi a méi – vun Zéng-Minutte-Wäerter bis zu Joresmëttelwäerter, mat historeschen Archiven.",
     "kindForecastsTitle": "Prognosen",
     "kindForecastsDesc": "Statiounsprognosen aus den DWD-Modeller MOSMIX an DMO, Stonne bis Deeg am Viraus.",
-    "kindHydrologyTitle": "Waasserstänn",
-    "kindHydrologyDesc": "Waasserstänn an Offlëss vun der däitscher Waasserstroossverwaltung, vun der englescher Environment Agency a vum franséischen Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarkompositen an eenzel Statiounsscans vum DWD, fir den Nidderschlag am Verlaf.",
     "kindAlertsTitle": "Wiederwarnungen",
@@ -315,7 +313,7 @@
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
       "kostra": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutte bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
       "query": "SQL iwwer d'Wiederdate vu villen Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Reien, déi de Server schéckt.",
-      "compare": "Vergläich zwou Statioune oder Uerter vum däitsche Wiederdéngscht niewenteneen: Temperatur, Nidderschlag, Sonnestonnen, Frost- a Summerdeeg iwwer d'Joren, déi allebéid hunn."
+      "compare": "Verglach bis zu véier Statiounen oder Uerter vum däitsche Wiederdéngscht niewenteneen: Temperatur, Nidderschlag, Sonneschäin, Frascht- a Summerdeeg iwwer d'Joren, déi all hunn."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Erfinder a Maintainer",
     "maintainerAge": "{age} Joer al",
     "maintainerText2": "Hie bedreift och déi gehost Instanz op wetterdienst.eobs.org, déi dës App, d'API an den MCP-Endpunkt gratis ubitt.",
-    "maintainerBio": "De Benjamin huet Wetterdienst erfonnt an entwéckelt et bis haut weider. 2020 huet hien zu Dresden säi Master an Hydrologie ofgeschloss a schafft zanterhier als Data Engineer – d'Hydrologie ass him bliwwen: d'Bibliothéik deckt nieft dem Wieder och Waasserstänn an Offlëss of.",
+    "maintainerBio": "De Benjamin huet Wetterdienst erfonnt an entwéckelt et bis haut weider. 2020 huet hien zu Dresden säi Master an Hydrologie ofgeschloss a schafft zanterhier als Data Engineer.",
     "coAuthorRole": "Co-Maintainer",
     "coAuthorBio": "Den Andreas ass zanter Juni 2020 bei Wetterdienst dobäi a këmmert sech ëm dat, wat eng Bibliothéik um Liewen hält, an net ëm dat, wat ee gesäit: Continuous Integration, Paketéierung, d'Radar-Tester an d'Dokumentatioun. Doriwwer eraus baut hien Open-Source-Tools fir Donnéeën, dorënner Kotori a PatZilla, an hie steet als Co-Auteur vu Wetterdienst.",
     "contributorsText": "Vill weider Leit hunn iwwer d'Joren Adapteren, Funktiounen a Korrekture bäigedroen.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Dëse Punkt op der Kaart weisen",
     "moreIn": "{count} méi an {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} vun {total}",
     "stationsForecast": "Statiounen: DWD-Prognos",
     "stationsMeasured": "Statiounen: DWD-Miessungen",
     "stationsGhcn": "Statiounen: NOAA GHCN deeglech",
@@ -469,7 +468,6 @@
     "reset": "Op Standard zerécksetzen",
     "savedHint": "Ännerunge ginn automatesch gespäichert.",
     "unitsWeather": "Wieder",
-    "unitsOther": "Hydrologie an aner",
     "unitPrecipitationIntensity": "Néierschlagsintensitéit",
     "unitAngle": "Wénkel / Richtung",
     "unitFraction": "Undeel / Ofdeckung",
@@ -483,15 +481,10 @@
     "unitTime": "Zäit",
     "unitDuration": "Dauer",
     "unitDegreeDay": "Graddeeg",
-    "unitConcentration": "Konzentratioun",
-    "unitConductivity": "Leetfäegkeet",
-    "unitVolumePerTime": "Duerchfloss",
-    "unitVolume": "Volumen",
     "unitDegreeHour": "Gradstonnen",
     "unitDimensionless": "Dimensiounslos / Index",
     "unitMassPerVolume": "Mass pro Volumen",
     "unitSignificantWeather": "Signifikant Wieder",
-    "unitTurbidity": "Tribheet",
     "unitWindScale": "Wandskala",
     "bar": {
       "title": "Instrumenter uerdnen",
@@ -556,14 +549,6 @@
     "second": "Sekonnen (s)",
     "minute": "Minutten (min)",
     "hour": "Stonnen (h)",
-    "milligram_per_liter": "Milligramm pro Liter (mg/l)",
-    "gram_per_liter": "Gramm pro Liter (g/l)",
-    "microsiemens_per_centimeter": "Mikrosiemens pro Zentimeter (µS/cm)",
-    "microsiemens_per_meter": "Mikrosiemens pro Meter (µS/m)",
-    "siemens_per_centimeter": "Siemens pro Zentimeter (S/cm)",
-    "siemens_per_meter": "Siemens pro Meter (S/m)",
-    "liter_per_second": "Liter pro Sekonn (l/s)",
-    "cubic_meter_per_second": "Kubikmeter pro Sekonn (m³/s)",
     "degree_celsius_day": "Graddag Celsius (°Cd)",
     "degree_kelvin_day": "Graddag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graddag Fahrenheit (°Fd)"
@@ -664,7 +649,19 @@
     "howMeasured": "Wéi gëtt dat gemooss?",
     "topicFilter": "Nëmmen „{topic}“",
     "clearTopic": "All Parameter weisen",
-    "docsLink": "Glossar an der Dokumentatioun"
+    "docsLink": "Glossar an der Dokumentatioun",
+    "networks": {
+      "toggle": "Wéi eng Netzwierker hunn en?",
+      "loading": "D'Netzwierker ginn gesicht …",
+      "failed": "D'Netzwierker konnten net geluede ginn.",
+      "none": "Keen Netzwierk huet dëse Parameter.",
+      "count": "{count} Netzwierk | {count} Netzwierker",
+      "summary": "{count} Netzwierk. Wiel eng Opléisung, fir et am Explorer opzemaachen. | {count} Netzwierker. Wiel eng Opléisung, fir eent am Explorer opzemaachen.",
+      "worldwide": "Weltwäit",
+      "open": "{parameter}, {resolution}, vun {network} am Explorer opmaachen",
+      "showAll": "All {count} weisen",
+      "noKey": "En Netzwierk ouni Knäpp brauch Zougangsdaten, déi dëse Server net huet."
+    }
   },
   "measurement": {
     "title": "Wéi d'Wieder gemooss gëtt",
@@ -704,7 +701,6 @@
       "roadStations": "Stroossewiederstatiounen",
       "fromMeasurementToValue": "Vun der Miessung zum Wäert",
       "normals": "Klimanormalwäerter",
-      "waterLevel": "Waasserstand an Ofloss",
       "time": "Zäit",
       "observationForecastDerived": "Observatioun, Prognos an ofgeleet Daten",
       "dataQuality": "Qualitéit vun den Daten"
@@ -990,6 +986,10 @@
     "openFull": "Voll Prognos opmaachen",
     "poweredBy": "Ënnerstëtzt vu Wetterdienst · DWD MOSMIX"
   },
+  "removedNetwork": {
+    "text": "{name} gëtt et net méi: Wetterdienst liest Wieder- a Klimadaten. Fir Flossdaten benotz RivRetrieve.",
+    "link": "Flossdaten"
+  },
   "notFound": {
     "title": "Säit net fonnt",
     "text": "Op dëser Adress gëtt et keng Säit. Kontrolléier d'Adress oder fänk op der Startsäit un.",
@@ -1179,7 +1179,9 @@
     "providerRestrictionUnavailable": "Den agestallten Ubidder „{provider}“ ass fir dëse Backend net disponibel.",
     "networkRestrictionUnavailable": "Dat agestallt Netzwierk „{network}“ ass fir dësen Ubidder net disponibel.",
     "backendUnreachable": "De Backend war net erreechbar, dofir kënnen d'Ubidder net ugewise ginn.",
-    "networkDataFailed": "D'Date vun dësem Netzwierk konnten net geluede ginn."
+    "networkDataFailed": "D'Date vun dësem Netzwierk konnten net geluede ginn.",
+    "datasetsWith": "{parameter} ass a méi Datesätz: {datasets}. Wiel een aus.",
+    "datasetsWithMore": "{parameter} ass a méi Datesätz: {datasets} an {count} weider. Wiel een aus."
   },
   "stationSelection": {
     "loading": "Statioune gi gelueden …",
@@ -1302,7 +1304,9 @@
     "nearest": "Nootst Statioun bei {place}: {station}, {distance} ewech.",
     "tooFar": "Bannent {reach} km vun {place} läit keng Statioun. Déi nootst, {station}, ass {distance} ewech a gëtt dofir net gewielt.",
     "noneNear": "Bei {place} gouf keng Statioun fonnt.",
-    "noLookup": "Wiel fir d'éischt d'Daten aus; da kann eng gespäichert Plaz benotzt ginn."
+    "noLookup": "Wiel fir d'éischt d'Daten aus; da kann eng gespäichert Plaz benotzt ginn.",
+    "starred": "Gespäichert Plaz",
+    "showAll": "All gespäichert Plaze weisen ({total})"
   },
   "interpolation": {
     "source": "Quell",
@@ -1663,12 +1667,6 @@
     "positions-unavailable": {
       "text": "D'Quell seet net, wou d'Statioune vun dësen Daten leien, dofir kann keng an der Géigend vun enger Plaz fonnt ginn.",
       "explorer": "Stell „{mode}“ op „{modeStation}“ a wiel d'Statioune selwer aus."
-    },
-    "position-unplaced": {
-      "text": "D'Quell gëtt fir eng Statioun eng falsch Positioun un, dofir fënnt eng Sich an der Géigend vun enger Plaz se net. Iwwer hiren Numm kriss du hir Daten awer."
-    },
-    "step-without-resolution": {
-      "text": "E puer Statioune stinn net an der Lëscht, well den Intervall, an deem si mellen, zu kenger vun den hei ugebuedenen Opléisunge passt."
     },
     "parameter-without-rows": {
       "text": "Fir dës Period goufe bei de geliesene Statioune keng Wäerter fonnt. Probéier eng méi laang oder aner Period. Bei Mount- a Joreswäerter muss d'Period den éischten Dag vum Mount oder Joer enthalen.",
@@ -2075,7 +2073,7 @@
   },
   "compare": {
     "title": "Verglach",
-    "subtitle": "Zwou Statiounen oder Uerter niewenteneen: en Iwwerbléck iwwer d'Klima vun de Joren, déi allebéid hunn.",
+    "subtitle": "Bis zu véier Statiounen oder Uerter niewenteneen: en Iwwerbléck iwwer d'Klima vun de Joren, déi all hunn.",
     "navLabel": "Verglach",
     "sidesTitle": "Zwou Statiounen oder Uerter",
     "sideHeading": "Säit {letter}",
@@ -2128,7 +2126,12 @@
       "caption": "Klimaiwwerbléck vun {a} an {b} iwwer d'Joren, déi allebéid hunn",
       "measure": "Gréisst",
       "monthsCaption": "{measure}, {unit}: d'Méint vum Joer, Duerchschnëtt iwwer d'Joren, déi allebéid hunn",
-      "month": "Mount"
+      "month": "Mount",
+      "captionMany": "Klimaiwwerbléck vun {stations} iwwer d'Joren, déi all hunn",
+      "monthsCaptionMany": "{measure}, {unit}: d'Méint vum Joer, Duerchschnëtt iwwer d'Joren, déi all hunn",
+      "station": "Statioun",
+      "value": "Wäert",
+      "from": "Ënnerscheed zu {letter}"
     },
     "row": {
       "years": "Joren: {years}",
@@ -2140,7 +2143,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: zwielef Méint, {a} an {b}. D'Wäerter stinn an der Tabell ënnert dem Diagramm.",
-      "none": "Keng Diagrammer: Keng Gréisst huet genuch gemeinsam Joren fir eng Zuel."
+      "none": "Keng Diagrammer: Keng Gréisst huet genuch gemeinsam Joren fir eng Zuel.",
+      "labelMany": "{measure}, {unit}: zwielef Méint vu {stations}. D'Wäerter stinn an der Tabell ënnert dem Diagramm."
     },
     "honesty": {
       "title": "Wat verglach gëtt a wat feelt",
@@ -2164,12 +2168,20 @@
       "outage": "Den DWD huet net all Datei oder Statioun geliwwert, dofir kënne gewësse Joren dorunner feelen. Dat ass en Ausfall an keng Lück an der Reih: Probéier et méi spéit nach eng Kéier.",
       "differsText": "D'Statioune ënnerscheede sech an der Héicht an an der Ëmgéigend. Plazwiessele vun enger Statioun a Wiessele vun den Apparater ginn net ukuckt: D'Wäerter si gemoss, net homogeniséiert.",
       "rounding": "D'Differenz gëtt aus den Zuelen virum Ronnen gemaach.",
-      "overYears": "Joren {from}–{to}. Joren, an deenen allebéid all zwielef Méint hunn: {shared} vun {years}."
+      "overYears": "Joren {from}–{to}. Joren, an deenen allebéid all zwielef Méint hunn: {shared} vun {years}.",
+      "overYearsMany": "Joren {from}–{to}. Joren, an deenen all déi zwielef Méint komplett hunn: {shared} vun {years}.",
+      "overNoneMany": "Joren {from}–{to}. Kee Joer, an deem all déi zwielef Méint komplett hunn.",
+      "ruleMany": "E Joer zielt nëmmen, wann all Säit all seng zwielef Méint huet. All Gréisst gëtt fir sech gezielt, a wann si manner Joren huet, seet hir Rei dat. Eng Zuel brauch mindestens {min} gemeinsam Joren.",
+      "apartPair": "{a} a {b} si {distance} auserneen.",
+      "lapseMany": "Als Daumeregel ass d'Loft pro 100 m Héicht ongeféier {rate} K méi kill, wat eleng ongeféier esou vill ausmaache géif: {list}. D'Regel ass grof a stëmmt net bei Inversiounen an an Dällercher; kee Wäert gëtt ugepasst.",
+      "costPair": "Gemeinsam Joren vun {a} an {b}: {count}.",
+      "costWith": "Mat {letter} ({station}): {count}.",
+      "heightMissingMany": "D'Héicht vun {list} ass net uginn a kann net verglach ginn."
     },
     "method": {
       "title": "Wéi d'Zuele gemaach ginn",
       "link": "Wéi d'Zuele gemaach ginn, op der Säit vun de Methoden",
-      "sectionTitle": "Verglach vun zwou Statiounen oder Uerter"
+      "sectionTitle": "Verglach vu Statiounen oder Uerter"
     },
     "csv": {
       "measure": "Gréisst",
@@ -2190,11 +2202,29 @@
     "useStationOf": "{station} fir {place} notzen",
     "stationsPending": "D'Statioune ginn gelueden …",
     "brief": {
-      "years": "Gemeinsam Joren {from}–{to}: {shared} vun {years}."
+      "years": "Gemeinsam Joren {from}–{to}: {shared} vun {years}.",
+      "heights": "Héichten: {list}."
     },
     "details": "Detailer",
     "placeCloser": "{place}: Statioun {station}, {distance} ewech. Déi méi no Statioun {closer}, {closerDistance} ewech, huet eng ze kuerz Temperaturreih fir {from}–{to}.",
-    "placeTooShort": "{place}: Keng Statioun bannent {reach} km, déi nach Wäerter liwwert, huet eng Reih, déi laang genuch ass fir {from}–{to}. Déi nootst, {station}, {distance} ewech, gëtt benotzt; hir Reih ass ze kuerz fir déi meescht Zuelen."
+    "placeTooShort": "{place}: Keng Statioun bannent {reach} km, déi nach Wäerter liwwert, huet eng Reih, déi laang genuch ass fir {from}–{to}. Déi nootst, {station}, {distance} ewech, gëtt benotzt; hir Reih ass ze kuerz fir déi meescht Zuelen.",
+    "sidesTitleMany": "Statiounen oder Uerter",
+    "addSide": "Statioun oder Uert derbäisetzen",
+    "removeSide": "Säit {letter} ewechhuelen",
+    "reference": "Ënnerscheeder zu",
+    "referenceTag": "Referenz",
+    "emptyMany": "Wiel fir mindestens zwou Säiten eng Statioun oder en Uert.",
+    "sameStationMany": "Zwou Säite si déi selwecht Statioun. Wiel fir eng dovun eng aner Statioun oder en aneren Uert.",
+    "announceDoneMany": "Verglach geluede. Joren, déi all hunn: {shared} vun {years}.",
+    "change": "Änneren",
+    "changeSide": "Säit {letter} änneren",
+    "done": "Fäerdeg",
+    "short": {
+      "without": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Ouni {station} sinn et der {count}.",
+      "none": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Eng dovun ewechzehuelen geet net duer.",
+      "remove": "Ouni {letter} ({station}) vergläichen",
+      "removed": "{station} gëtt net méi verglach."
+    }
   },
   "getData": {
     "button": "Dës Donnéeën kréien",

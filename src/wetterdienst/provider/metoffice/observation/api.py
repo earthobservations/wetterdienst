@@ -38,29 +38,42 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.metadata import DatasetModel, ParameterModel
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
-from wetterdienst.provider.metoffice.observation.download import get_ceda_token, raise_if_ceda_rejected
+from wetterdienst.provider.metoffice.observation.download import (
+    get_ceda_token,
+    raise_if_ceda_rejected,
+    require_ceda_credentials,
+)
 from wetterdienst.provider.metoffice.observation.fileindex import download_url, latest_release_version
 from wetterdienst.provider.metoffice.observation.metadata import MetOfficeObservationMetadata
 from wetterdienst.provider.metoffice.observation.parser import (
     climatological_days,
+    has_table,
     parse_station_metadata,
     parse_values,
     parse_window_rows,
     split_days_a_release_completes,
 )
 from wetterdienst.settings import Settings
-from wetterdienst.util.network import _without_url_secrets, download_file, naming_unreadable_download
+from wetterdienst.util.network import (
+    _without_url_secrets,
+    download_file,
+    drop_unreadable_download,
+    naming_unreadable_download,
+)
 from wetterdienst.util.response_warnings import note_left_out, note_open_window
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import datetime
 
 log = logging.getLogger(__name__)
@@ -149,10 +162,29 @@ def _station_metadata_url(midas_dataset: str, version: str) -> str:
     )
 
 
+#: the year before which no series begins, for a station the list gives no start: MIDAS Open begins in 1853
+_FIRST_YEAR = 1850
+
+
+def _parse_file(parse: Callable[[bytes], pl.DataFrame], content: bytes, url: str, what: str) -> pl.DataFrame:
+    """Parse a BADC-CSV file, a ``DownloadError`` for a body that is none (GH-5312, GH-5313).
+
+    An error page answered with a 200, or a file cut short, read as a dataset without stations or a year without data.
+    """
+    try:
+        with naming_unreadable_download():
+            if has_table(content):
+                return parse(content)
+    except UnicodeDecodeError as error:
+        raise DownloadError(_without_url_secrets(url), f"the {what} is no UTF-8 text") from error
+    drop_unreadable_download(ValueError("no table"))
+    raise DownloadError(_without_url_secrets(url), f"the {what} is no BADC-CSV file")
+
+
 class MetOfficeObservationValues(TimeseriesValues):
     """Values class for Met Office (MIDAS Open) observation data."""
 
-    def _token(self, settings: Settings) -> str | None:
+    def _token(self, settings: Settings) -> str:
         # get_ceda_token caches the minted token in-process until shortly before its own expiry, so
         # calling this once per station (as the values collection does) reuses one token rather than
         # re-minting per station (see download.py).
@@ -177,6 +209,8 @@ class MetOfficeObservationValues(TimeseriesValues):
             client_kwargs={**settings.fsspec_client_kwargs, "headers": headers},
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
+            # a station-year is asked for without a listing; a required file is asked again
+            retry_missing=not missing_ok,
         )
         # a station-year the archive lacks is routine (its coverage is patchy, and a QC'd file may be
         # absent where the raw one is not) and is a 404; any other failure -- a timeout, a 5xx, a
@@ -206,11 +240,11 @@ class MetOfficeObservationValues(TimeseriesValues):
         ``_all()`` -- ``_base_columns`` only keeps the framework's fixed station columns, so
         provider-specific fields like the MIDAS path components don't survive into ``self._sr.df``.
         """
-        content = self._download(_station_metadata_url(midas_dataset, version), settings, token, missing_ok=False)
+        url = _station_metadata_url(midas_dataset, version)
+        content = self._download(url, settings, token, missing_ok=False)
         if content is None:
             return None
-        with naming_unreadable_download():
-            stations = parse_station_metadata(content)
+        stations = _parse_file(parse_station_metadata, content, url, "station catalogue")
         if stations.is_empty():
             return None
         row = stations.filter(pl.col("station_id") == station_id)
@@ -244,18 +278,17 @@ class MetOfficeObservationValues(TimeseriesValues):
         if content is None:
             return None
         if config.get("climatological_day"):
-            with naming_unreadable_download():
-                rows = parse_window_rows(content, time_column=config["time_column"], columns=columns)
-            return rows if not rows.is_empty() else None
-        with naming_unreadable_download():
-            df = parse_values(
-                content,
+            parse = partial(parse_window_rows, time_column=config["time_column"], columns=columns)
+        else:
+            parse = partial(
+                parse_values,
                 time_column=config["time_column"],
                 columns=columns,
                 granularity=granularity,
                 scale=_SCALE,
                 period_count_column=config["period_count_column"],
             )
+        df = _parse_file(parse, content, url, "station-year file")
         return df if not df.is_empty() else None
 
     def _collect_station_parameter_or_dataset(
@@ -272,8 +305,6 @@ class MetOfficeObservationValues(TimeseriesValues):
         settings = cast("Settings", self._sr.request.settings)
         token = self._token(settings)
         version = latest_release_version(settings, token)
-        if version is None:
-            return pl.DataFrame()
         located = self._station_slug_and_county(station_id, midas_dataset, version, settings, token)
         if located is None:
             return pl.DataFrame()
@@ -304,9 +335,13 @@ class MetOfficeObservationValues(TimeseriesValues):
                 and start.year - 1 >= earliest
             ):
                 first_year = start.year - 1
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        if window is None:
+            return pl.DataFrame()
         frames = [
             df
-            for year in range(first_year, end.year + 1)
+            # the first day of a climatological year needs the file of the year before (`first_year`)
+            for year in range(max(first_year, window[0].year - climatological), window[1].year + 1)
             if (
                 df := self._collect_year(
                     midas_dataset,
@@ -395,6 +430,10 @@ class MetOfficeObservationRequest(TimeseriesRequest):
     metadata = MetOfficeObservationMetadata
     _values = MetOfficeObservationValues
 
+    def __post_init__(self) -> None:  # noqa: D105
+        super().__post_init__()
+        require_ceda_credentials(cast("Settings", self.settings))
+
     @classmethod
     def is_configured(cls) -> bool:
         """Whether CEDA credentials are available (needed for any MIDAS Open request)."""
@@ -403,15 +442,9 @@ class MetOfficeObservationRequest(TimeseriesRequest):
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)
         token = get_ceda_token(settings)
-        if token is None:
-            # MIDAS Open's download host only serves a login redirect without a token, so every
-            # station-catalogue fetch below would fail; surface an empty result once instead
-            return pl.LazyFrame()
         # the release version is the same for every dataset in a request, so resolve it once rather
         # than re-reading the (cached) archive listing per dataset
         version = latest_release_version(settings, token)
-        if version is None:
-            return pl.LazyFrame()
 
         # DatasetModel isn't hashable, so dedupe on (resolution, name) like CHMI does
         datasets = {
@@ -424,8 +457,7 @@ class MetOfficeObservationRequest(TimeseriesRequest):
             midas_dataset = dataset.name_original
             content = None
             headers = {**settings.fsspec_client_kwargs.get("headers", {})}
-            if token:
-                headers["Authorization"] = f"Bearer {token}"
+            headers["Authorization"] = f"Bearer {token}"
             file = download_file(
                 url=_station_metadata_url(midas_dataset, version),
                 cache_dir=settings.cache_dir,
@@ -442,8 +474,7 @@ class MetOfficeObservationRequest(TimeseriesRequest):
             if isinstance(file.content, Exception):
                 continue
             content = file.content.read()
-            with naming_unreadable_download():
-                stations = parse_station_metadata(content)
+            stations = _parse_file(parse_station_metadata, content, file.url, "station catalogue")
             if stations.is_empty():
                 continue
             frames.append(

@@ -10,6 +10,7 @@ import base64
 import contextlib
 import datetime as dt
 import errno
+import gzip
 import hashlib
 import ipaddress
 import json
@@ -21,15 +22,19 @@ import re
 import shutil
 import sqlite3
 import ssl
+import tarfile
 import tempfile
 import threading
 import time
 import uuid
+import zipfile
+import zlib
 from collections.abc import AsyncGenerator, Callable, Generator, Iterator, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
+from functools import partial
 from http import HTTPStatus
 from io import BytesIO
 from pathlib import Path
@@ -48,9 +53,11 @@ from aiohttp import (
     ClientResponseError,
     ClientSSLError,
     ClientTimeout,
+    SocketTimeoutError,
     TCPConnector,
     TraceConfig,
     TraceRequestEndParams,
+    TraceRequestExceptionParams,
     TraceRequestRedirectParams,
     TraceRequestStartParams,
 )
@@ -63,6 +70,7 @@ from fsspec.implementations import cache_metadata as _fsspec_cache_metadata
 from fsspec.implementations.cache_metadata import CacheMetadata
 from fsspec.implementations.cached import WholeFileCacheFileSystem
 from fsspec.implementations.http import HTTPFileSystem as _HTTPFileSystem
+from fsspec.implementations.http import HTTPStreamFile
 from fsspec.utils import atomic_write, isfilelike
 
 from wetterdienst.exceptions import (
@@ -77,7 +85,7 @@ from wetterdienst.exceptions import (
     StationListingIncompleteError,
 )
 from wetterdienst.metadata.cache import CacheExpiry
-from wetterdienst.util import cache_eviction
+from wetterdienst.util import cache_eviction, single_flight
 from wetterdienst.util import host_breaker as host_breaker_module
 from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import check as check_cancelled
@@ -94,6 +102,7 @@ from wetterdienst.util.listing_cache import (
 )
 from wetterdienst.util.provider_hosts import clean_host, hosts_of_provider, provider_of
 from wetterdienst.util.response_warnings import SkipCause
+from wetterdienst.util.row_claim import done_reading
 
 if TYPE_CHECKING:
     from types import SimpleNamespace
@@ -698,8 +707,11 @@ async def _within_time(seconds: float) -> AsyncGenerator[None]:
         raise DownloadRefusedError(msg) from None
 
 
-async def _read_capped(response: ClientResponse, max_bytes: int) -> bytes:
-    """Read the body of a response, refusing it past ``max_bytes``: at once if it says so, as it arrives if not."""
+async def _read_capped(response: ClientResponse, max_bytes: int, in_use: Path | None = None) -> bytes:
+    """Read the body of a response, refusing it past ``max_bytes``: at once if it says so, as it arrives if not.
+
+    The copy that is being replaced (`in_use`) is kept noted as used while the body arrives.
+    """
     if response.content_length is not None and response.content_length > max_bytes:
         raise _too_large(max_bytes)
     chunks = []
@@ -709,6 +721,9 @@ async def _read_capped(response: ClientResponse, max_bytes: int) -> bytes:
         if received > max_bytes:
             raise _too_large(max_bytes)
         chunks.append(chunk)
+        _note_body()
+        if in_use is not None:
+            _note_use(in_use)
     return b"".join(chunks)
 
 
@@ -722,6 +737,9 @@ class _CappedResponse(ClientResponse):
     (`response_class`), so that no reader of this module has to remember to count. A body that is past it is a
     `DownloadRefusedError`, which is raised as a failed listing or download is.
     """
+
+    #: the host of this response as the breaker knows it, for a body that is read after the request (GH-4902)
+    answering: tuple[str, int | None, str | None] | None = None
 
     async def read(self) -> bytes:
         """Read the body, refusing it past the ceiling: at once where it says it is larger, as it arrives if not."""
@@ -746,6 +764,7 @@ class _CappedWriter:
         self._written += len(data)
         if self._written > self._max_bytes:
             raise _too_large(self._max_bytes)
+        _note_body()
         return self._target.write(data)
 
     def __getattr__(self, name: str) -> object:
@@ -756,13 +775,15 @@ class _CappedWriter:
 class _SizeGuard(Callback):
     """A progress callback that refuses a body that says in its headers that it is larger than ``max_bytes``.
 
-    It counts the body on a live bar as well, where the download is given one.
+    It counts the body on a live bar as well, where the download is given one, and keeps the copy that is being
+    replaced (`in_use`) noted as used while the body arrives.
     """
 
-    def __init__(self, max_bytes: int, progress: ProgressBar | None = None) -> None:
+    def __init__(self, max_bytes: int, progress: ProgressBar | None = None, in_use: Path | None = None) -> None:
         super().__init__()
         self._max_bytes = max_bytes
         self._progress = progress
+        self._in_use = in_use
 
     def set_size(self, size: int | None) -> None:
         if size is not None and size > self._max_bytes:
@@ -775,6 +796,8 @@ class _SizeGuard(Callback):
         super().relative_update(inc)
         if self._progress is not None:
             self._progress.update(inc)
+        if self._in_use is not None:
+            _note_use(self._in_use)
 
 
 #: What a body starts with when polars decompresses it on its own, whatever the file is called: gzip, zstd and
@@ -901,6 +924,7 @@ def _redirect_guard() -> TraceConfig:
 
     It also hands the `Last-Modified` of the response that ends a request to the caller that passed a dict as
     `trace_request_ctx`, which is how a download learns the date of the file it fetched with no request of its own.
+    It also tells the host breaker of each response header, and of a request that got none.
     """
     trace = TraceConfig()
 
@@ -908,6 +932,8 @@ def _redirect_guard() -> TraceConfig:
         context.first_url = str(params.url)
 
     async def check_redirect(_session: object, context: SimpleNamespace, params: TraceRequestRedirectParams) -> None:
+        # a redirect is an answer too, and is noted here so that a refused one is noted as well
+        _note_answer()
         _check_redirect(params.response, params.headers, context.first_url)
 
     async def note_last_modified(_session: object, context: SimpleNamespace, params: TraceRequestEndParams) -> None:
@@ -920,9 +946,18 @@ def _redirect_guard() -> TraceConfig:
     async def note_connecting(_session: object, _context: SimpleNamespace, _params: object) -> None:
         _connecting_since.set(time.monotonic())
 
+    async def note_answered(_session: object, _context: SimpleNamespace, _params: object) -> None:
+        _note_answer()
+
+    async def note_unanswered(_session: object, _context: SimpleNamespace, params: TraceRequestExceptionParams) -> None:
+        _note_no_answer(params.exception)
+
     trace.on_connection_create_start.append(note_connecting)
     trace.on_request_start.append(remember_first_url)
+    # a redirect is an answer too, told before it is checked
     trace.on_request_redirect.append(check_redirect)
+    trace.on_request_end.append(note_answered)
+    trace.on_request_exception.append(note_unanswered)
     trace.on_request_end.append(note_last_modified)
     trace.on_request_end.append(_note_refusal)
     return trace
@@ -1459,7 +1494,53 @@ class _HostRefusingError(ClientConnectorError):
 
 
 class _HostSilentError(TimeoutError):
-    """Not tried: the host did not accept a connection a moment ago (`util.host_breaker`)."""
+    """Not tried: the host did not accept or answer a moment ago (`util.host_breaker`)."""
+
+
+@dataclass
+class _Request:
+    """A request that is on its connection and not yet answered, for `host_breaker`."""
+
+    key: tuple[str, int | None, str | None]
+    url: str
+    began: float
+    #: how long it waits for the next bytes, the first ones included
+    limit: float | None
+    probe: int | None
+
+
+#: the request of this task that `_BreakerConnector` connected last, until its response header or its failure
+_unanswered: ContextVar[_Request | None] = ContextVar("wd_unanswered", default=None)
+
+
+#: the host whose response the request of this task got, while its body is read
+_answering: ContextVar[tuple[str, int | None, str | None] | None] = ContextVar("wd_answering", default=None)
+
+
+def _note_answer() -> None:
+    """Tell the breaker of the response header that the request of this task got."""
+    if (request := _unanswered.get()) is not None:
+        _unanswered.set(None)
+        _answering.set(request.key)
+        host_breaker.answered(request.key)
+
+
+def _note_body() -> None:
+    """Tell the breaker of bytes of a body: a host that is sending us a file answers, whatever else waits on it."""
+    if (key := _answering.get()) is not None:
+        host_breaker.answered(key)
+
+
+def _note_no_answer(error: BaseException) -> None:
+    """Tell the breaker of a request that ended without a response header."""
+    if (request := _unanswered.get()) is None:
+        return
+    _unanswered.set(None)
+    limit = request.limit
+    if isinstance(error, SocketTimeoutError) and limit and limit >= host_breaker_module.SILENT_SECONDS:
+        host_breaker.silent(request.key, request.url, began=request.began, probe=request.probe)
+    elif request.probe is not None:
+        host_breaker.released(request.key, request.probe)
 
 
 #: on an error whose chain is cut (raised `from None`), the reason the breaker refused it with
@@ -1504,6 +1585,8 @@ _NO_CONNECTION_ERRNOS = frozenset(
 class _BreakerConnector(TCPConnector):
     """A `TCPConnector` that does not connect to a host that failed to lately (`util.host_breaker`).
 
+    It notes the request it connected, for the trace to tell whether it was answered (`_redirect_guard`).
+
     It does nothing while the breaker is off. Here, and not around a download, because this is where a connection is
     made: a copy from the cache never comes here, a listing, a post and a redirect to another host do.
     """
@@ -1513,6 +1596,30 @@ class _BreakerConnector(TCPConnector):
             return await super().connect(req, traces, timeout)
         proxy = req.proxy
         key = (req.url.host or "", req.url.port, f"{proxy.host}:{proxy.port}" if proxy else None)
+        if (repeated := _unanswered.get()) is not None:
+            # aiohttp sends a request again itself where its connection was dropped: the try it holds is this one's
+            _unanswered.set(None)
+            if repeated.probe is not None:
+                host_breaker.released(repeated.key, repeated.probe)
+        may_send, request_probe = host_breaker.admit_request(key)
+        if not may_send:
+            raise self._not_tried(req, "silent")
+        try:
+            connection = await self._connect(key, req, traces, timeout)
+        except BaseException:
+            if request_probe is not None:
+                host_breaker.released(key, request_probe)
+            raise
+        _unanswered.set(_Request(key, str(req.url), host_breaker.started(), timeout.sock_read, request_probe))
+        return connection
+
+    async def _connect(
+        self,
+        key: tuple[str, int | None, str | None],
+        req: ClientRequest,
+        traces: list[Trace],
+        timeout: ClientTimeout,  # noqa: ASYNC109
+    ) -> Connection:
         kind, probe = await self._admit(key)
         if kind is not None:
             raise self._not_tried(req, kind)
@@ -1558,10 +1665,24 @@ class _BreakerConnector(TCPConnector):
     @staticmethod
     def _not_tried(req: ClientRequest, kind: Kind) -> Exception:
         reason = "not asked again for a few seconds"
-        if kind == "timeout":
-            return _HostSilentError(f"{req.url.host} did not accept a connection a moment ago and is {reason}")
+        if kind != "refused":
+            what = "did not accept a connection" if kind == "timeout" else "did not answer"
+            return _HostSilentError(f"{req.url.host} {what} a moment ago and is {reason}")
         refused = ConnectionRefusedError(errno.ECONNREFUSED, f"refused a moment ago, {reason}")
         return _HostRefusingError(req.connection_key, refused)
+
+
+class _NotedStreamFile(HTTPStreamFile):
+    """A body read as it is asked for, whose pieces are answers of its host to the breaker (GH-4902)."""
+
+    async def _read(self, num: int = -1) -> bytes:
+        out = await super()._read(num)
+        # each read is a task of its own, so the host is kept on the response and not found in the context
+        if out and (key := getattr(self.r, "answering", None)) is not None:
+            host_breaker.answered(key)
+        return out
+
+    read = sync_wrapper(_read)
 
 
 class HTTPFileSystem(_HTTPFileSystem):
@@ -1663,6 +1784,14 @@ class HTTPFileSystem(_HTTPFileSystem):
         if response.status == HTTPStatus.NOT_FOUND:
             raise RemoteFileNotFoundError(url)
         _raise_for_status(response)
+        if isinstance(response, _CappedResponse):
+            response.answering = _answering.get()
+
+    def _open(self, path: str, *args, **kwargs) -> object:  # noqa: ANN002, ANN003
+        file = super()._open(path, *args, **kwargs)
+        if type(file) is HTTPStreamFile:
+            file.__class__ = _NotedStreamFile
+        return file
 
     async def _cat_file(self, url: str, start: int | None = None, end: int | None = None, **kwargs) -> bytes:  # noqa: ANN003
         """Read a whole file, up to ``max_bytes`` of it (`MAX_DOWNLOAD_BYTES` unless given) and `MAX_DOWNLOAD_SECONDS`.
@@ -1673,6 +1802,7 @@ class HTTPFileSystem(_HTTPFileSystem):
         max_bytes = kwargs.pop("max_bytes", None)
         # where a cache that cannot be written reads a file whole: there is nothing to count it on as it arrives
         kwargs.pop("progress", None)
+        in_use = kwargs.pop("in_use", None)
         if start is not None or end is not None:
             return await super()._cat_file(url, start=start, end=end, **kwargs)
         max_bytes = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
@@ -1681,7 +1811,7 @@ class HTTPFileSystem(_HTTPFileSystem):
         session = await self.set_session()
         async with _within_time(MAX_DOWNLOAD_SECONDS), session.get(self.encode_url(url), **kw) as response:
             self._raise_not_found_for_status(response, url)
-            payload = await _read_capped(response, max_bytes)
+            payload = await _read_capped(response, max_bytes, in_use)
         _remember_last_modified(self.last_modified_of, url, _last_modified_of(seen))
         return payload
 
@@ -1697,8 +1827,9 @@ class HTTPFileSystem(_HTTPFileSystem):
         max_bytes = kwargs.pop("max_bytes", None)
         max_bytes = MAX_DOWNLOAD_BYTES if max_bytes is None else max_bytes
         progress = kwargs.pop("progress", None)
+        in_use = kwargs.pop("in_use", None)
         if callback is DEFAULT_CALLBACK:
-            callback = _SizeGuard(max_bytes, progress)
+            callback = _SizeGuard(max_bytes, progress, in_use)
         opened: IO[bytes] | None = None
         if isfilelike(lpath):
             target = lpath
@@ -2858,7 +2989,7 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             super().clear_cache()
             self._metadata.cached_files = [{}]
 
-    def _open(self, path: str, mode: str = "rb", **kwargs) -> object:  # noqa: ANN003, C901, PLR0915
+    def _open(self, path: str, mode: str = "rb", **kwargs) -> object:  # noqa: ANN003, C901
         """Open the cached copy of a file, fetching it first when the cache does not hold one.
 
         fsspec's own `_open` asks the remote filesystem whether the file `exists` before fetching
@@ -2905,15 +3036,18 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         fetch_url = kwargs.pop("fetch_url", None)
         path = self._strip_protocol(path)
         cached = super()._check_file(path) if checked else self._check_file(path, refetch_before)
+        held = cached
         if cached:
-            # a copy that is to be replaced is still the one a caller falls back to where the new one does not arrive
-            # (`refetch_before`, `refetch_undated`): it is in use for about `YOUNG_SECONDS` from now, which a pass does
-            # not take, and a fetch that takes longer than that is a copy a pass may take
             _note_use(Path(cached[1]))
         if cached and refetch_before is not None and cached[0]["time"] < refetch_before:
             cached = False
         if cached and refetch_undated and not _has_sidecar_record(Path(cached[1])):
             cached = False
+        if held and not cached:
+            # a copy that is to be replaced is still the one a caller falls back to where the new one does not arrive:
+            # it is noted as used while the new body arrives, so that a pass of the cache limit leaves it however long
+            # that takes (GH-4973). Between two pieces of a body no more than the client's timeout goes by
+            fetch_kwargs["in_use"] = Path(held[1])
         # where the date of what is read is left for `download_file` (`_take_last_modified`): on the filesystem this
         # one wraps, because an attribute of this one is not found where `__getattribute__` answers for the wrapped
         registry = _last_modified_registry(self)
@@ -2924,87 +3058,11 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             _note_use(Path(blob))
         else:
             _fetched.from_server = True
-            # inline rather than a helper method: this class's `__getattribute__` hands any method
-            # name fsspec does not list to the wrapped filesystem, which has no such method.
-            # `_mkcache` again, as fsspec does before its fetch: a sweep elsewhere may have removed
-            # the directory since `_check_file` made it
-            self._mkcache()
             blob = str(Path(self.storage[-1]) / self._mapper(path))
-            # a file of its own beside the blob, renamed onto it once the body is whole: a fetch of
-            # the same url in another thread or process never sees this one's half-written file,
-            # and a body that fails part-way leaves nothing behind (GH-2493)
-            temp = f"{blob}.{uuid.uuid4().hex}.tmp"
-            # the copy is as old as its body is, which the server began to send when this was asked for: a body that
-            # takes a while to arrive holds what the file was at the start of it, not at the end (fsspec stamps the
-            # entry when the fetch is over)
-            started = time.time()
-            try:
-                origin = path if fetch_url is None else fetch_url
-                directory = Path(self.storage[-1])
-                if time.monotonic() < _cache_dirs_unwritable_until.get(directory, 0.0):
-                    return _read_without_cache(self, path, origin, registry, fetch_kwargs)
-                try:
-                    self.fs.get_file(origin, temp, **fetch_kwargs)
-                except OSError as error:
-                    # the server answered and the volume could not take the body: the answer is the file all the same
-                    # (GH-4855). What is the server's own (a 404, a reset) is not a failure of the volume
-                    if not _cache_write_failed(error):
-                        raise
-                    _note_cache_unwritable(directory, error)
-                    return _read_without_cache(self, path, origin, registry, fetch_kwargs)
-                # the date this fetch brought, and the file as written, which is what names the blob it becomes
-                last_modified = None if registry is None else registry.get(origin)
-                if registry is not None and origin != path:
-                    # noted by the address it came from, where `download_file` takes it by the name of the copy
-                    registry.pop(origin, None)
-                    _remember_last_modified(registry, path, last_modified)
-                written = Path(temp).stat()
-                # the rename onto the blob and the row that names it are one step for the lock file of the directory
-                # (GH-3485): a sweep of another process that reads the old row between the two would delete the new
-                # file, and the row saved next would then name nothing. The lock is for these two and not for the
-                # download, which is over. The date kept beside the blob is written in the same hold. Where the lock
-                # is not got in time the rename is done all the same, as before the lock, and the sweep's check of
-                # the file's time is what protects it; the date is written too
-                with _locked_across_processes(
-                    Path(self.storage[-1]),
-                    otherwise="the rename goes ahead without it, the row is not saved, the date is written without it",
-                ):
-                    try:
-                        os.replace(temp, blob)  # noqa: PTH105
-                    except PermissionError:
-                        # Windows refuses to replace a blob another handle holds open. That blob is a
-                        # whole copy, put there by the same kind of rename, so it is left alone and
-                        # this read is served from the file just fetched, in memory because that file
-                        # cannot be removed while open. No entry is recorded: it would call the blob,
-                        # which still holds the older copy, fresh, so the next read fetches again
-                        log.debug(f"Could not replace {blob}, serving {path} from the fetched copy", exc_info=True)
-                        # `open` has turned a text mode into a binary one by now and wraps the handle itself
-                        return BytesIO(Path(temp).read_bytes())
-                    # the record and its save as one step for the lock: a thread that reads the metadata file again
-                    # replaces what the filesystem holds, and keeps the entries it held only after that, so one that
-                    # came between the record and the line that sets its time would find the entry missing (a
-                    # filesystem used by more than one thread: the reader of a forecast moves threads)
-                    self._make_local_details(path)
-                    self._metadata.cached_files[-1][path]["time"] = started
-                    try:
-                        self.save_cache()
-                    except OSError as error:
-                        # the blob is in place and is read; only its row could not be written, which costs a fetch
-                        # again for whoever needs it next (the metadata file is the one that did not fit)
-                        if not _cache_write_failed(error, permission=False):
-                            raise
-                        _note_cache_unwritable(directory, error)
-                    # after the entry: a copy is dated once the cache holds it. Written whether or not this fetch had
-                    # a date, so that a copy fetched anew over an older one does not keep the older one's. In the same
-                    # hold, so that the check of the blob and the replace of its sidecar are one step against the other
-                    # processes too (GH-3634), and the row and the date are published together
-                    _write_sidecar(Path(blob), last_modified, written)
-                cache_eviction.note_written(directory.parent, cache_eviction.disk_bytes_of(Path(blob)))
-            finally:
-                # best effort: an unlink that fails must not replace the bytes in hand or the error
-                # the download met, which is what the caller's status and retry go by
-                with contextlib.suppress(OSError):
-                    Path(temp).unlink(missing_ok=True)
+            miss = _Miss(self, path, blob, fetch_url, registry, fetch_kwargs)
+            body = _fetch_once(miss, (refetch_before, refetch_undated))
+            if body is not None:
+                return body
         try:
             return _open_blob(Path(blob), mode)
         except FileNotFoundError:
@@ -3015,6 +3073,164 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
                 raise
             log.debug(f"{blob} was removed after it was found, fetching {path} again")
             return self._open(path, mode, **asked_with, evicted=True)
+
+
+def _asked_as(filesystem: Any) -> str | None:  # noqa: ANN401
+    """Name everything a request of a filesystem is made with, None where it cannot be told: then nobody shares.
+
+    Every header and client argument, not only what names a credential: two that differ in any never share a download.
+    """
+    try:
+        told: dict[str, object] = {
+            name: {key: _stable_repr(value) for key, value in (getattr(filesystem, name) or {}).items()}
+            for name in ("client_kwargs", "kwargs")
+        }
+        told["certifi"] = filesystem._use_certifi  # noqa: SLF001
+        return hashlib.sha256(json.dumps(told, sort_keys=True).encode()).hexdigest()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@dataclass(frozen=True)
+class _Miss:
+    """A file the cache does not hold, with where and how it is fetched."""
+
+    filesystem: _LockedWholeFileCacheFileSystem
+    path: str
+    blob: str
+    fetch_url: str | None
+    registry: dict[str, dt.datetime | None] | None
+    fetch_kwargs: dict[str, Any] = field(repr=False)
+
+
+def _fetch_once(miss: _Miss, refetch: tuple[float | None, bool]) -> BytesIO | None:
+    """Fetch a file into the cache, or wait for the fetch of it that another thread is at (GH-4902).
+
+    Gives None where the copy is at `blob`, and the body where the cache could not take it. The blob names the cache
+    directory, and so the credential and how long it is held; a reader that opens the filesystem itself, as the one of a
+    forecast does, shares with `download_file`.
+    """
+    filesystem, path, blob, registry = miss.filesystem, miss.path, miss.blob, miss.registry
+    asked = _asked_as(filesystem.fs)
+    key = (
+        None
+        if asked is None or host_breaker.shut(miss.fetch_url or path)
+        else ("blob", asked, blob, path, miss.fetch_url, miss.fetch_kwargs.get("max_bytes"), refetch)
+    )
+
+    def fetch() -> tuple[bytes | None, dt.datetime | None]:
+        body = _fetch_blob(miss)
+        if body is None:
+            return None, None
+        return body.getvalue(), None if registry is None else registry.get(path)
+
+    (payload, last_modified), shared = single_flight.downloads.run(key, fetch, wait=MAX_DOWNLOAD_SECONDS + 60)
+    if not shared:
+        return None if payload is None else BytesIO(payload)
+    if payload is not None:
+        _note_bypass(path)
+        if registry is not None:
+            _remember_last_modified(registry, path, last_modified)
+        return BytesIO(payload)
+    # the copy just fetched is at the blob, however old the time it was begun makes it by now: not asked whether it has
+    # expired, which a download longer than the TTL would have. One that is gone since is fetched again by `_open`
+    # this thread's view of the metadata file was not read since, and says whether the cache holds a copy of what is
+    # read now (`_held_in_view`)
+    _refresh_metadata(filesystem)
+    if registry is not None:
+        _remember_last_modified(registry, path, _read_sidecar(Path(blob)))
+    return None
+
+
+def _fetch_blob(miss: _Miss) -> BytesIO | None:
+    """Fetch a file from the server into the cache, for `_LockedWholeFileCacheFileSystem._open`.
+
+    Gives None where the copy is at `blob`, and the body where the cache could not take it. A function and not a method:
+    the class's `__getattribute__` hands any method name fsspec does not list to the wrapped filesystem, which has no
+    such method.
+
+    `_mkcache` again, as fsspec does before its fetch: a sweep elsewhere may have removed the directory since
+    `_check_file` made it.
+    """
+    filesystem, path, blob, registry = miss.filesystem, miss.path, miss.blob, miss.registry
+    fetch_url, fetch_kwargs = miss.fetch_url, miss.fetch_kwargs
+    filesystem._mkcache()  # noqa: SLF001
+    # a file of its own beside the blob, renamed onto it once the body is whole: a fetch of
+    # the same url in another thread or process never sees this one's half-written file,
+    # and a body that fails part-way leaves nothing behind (GH-2493)
+    temp = f"{blob}.{uuid.uuid4().hex}.tmp"
+    # the copy is as old as its body is, which the server began to send when this was asked for: a body that
+    # takes a while to arrive holds what the file was at the start of it, not at the end (fsspec stamps the
+    # entry when the fetch is over)
+    started = time.time()
+    try:
+        origin = path if fetch_url is None else fetch_url
+        directory = Path(filesystem.storage[-1])
+        if time.monotonic() < _cache_dirs_unwritable_until.get(directory, 0.0):
+            return _read_without_cache(filesystem, path, origin, registry, fetch_kwargs)
+        try:
+            filesystem.fs.get_file(origin, temp, **fetch_kwargs)
+        except OSError as error:
+            # the server answered and the volume could not take the body: the answer is the file all the same
+            # (GH-4855). What is the server's own (a 404, a reset) is not a failure of the volume
+            if not _cache_write_failed(error):
+                raise
+            _note_cache_unwritable(directory, error)
+            return _read_without_cache(filesystem, path, origin, registry, fetch_kwargs)
+        # the date this fetch brought, and the file as written, which is what names the blob it becomes
+        last_modified = None if registry is None else registry.get(origin)
+        if registry is not None and origin != path:
+            # noted by the address it came from, where `download_file` takes it by the name of the copy
+            registry.pop(origin, None)
+            _remember_last_modified(registry, path, last_modified)
+        written = Path(temp).stat()
+        # the rename onto the blob and the row that names it are one step for the lock file of the directory
+        # (GH-3485): a sweep of another process that reads the old row between the two would delete the new
+        # file, and the row saved next would then name nothing. The lock is for these two and not for the
+        # download, which is over. The date kept beside the blob is written in the same hold. Where the lock
+        # is not got in time the rename is done all the same, as before the lock, and the sweep's check of
+        # the file's time is what protects it; the date is written too
+        with _locked_across_processes(
+            Path(filesystem.storage[-1]),
+            otherwise="the rename goes ahead without it, the row is not saved, the date is written without it",
+        ):
+            try:
+                os.replace(temp, blob)  # noqa: PTH105
+            except PermissionError:
+                # Windows refuses to replace a blob another handle holds open. That blob is a
+                # whole copy, put there by the same kind of rename, so it is left alone and
+                # this read is served from the file just fetched, in memory because that file
+                # cannot be removed while open. No entry is recorded: it would call the blob,
+                # which still holds the older copy, fresh, so the next read fetches again
+                log.debug(f"Could not replace {blob}, serving {path} from the fetched copy", exc_info=True)
+                # `open` has turned a text mode into a binary one by now and wraps the handle itself
+                return BytesIO(Path(temp).read_bytes())
+            # the record and its save as one step for the lock: a thread that reads the metadata file again
+            # replaces what the filesystem holds, and keeps the entries it held only after that, so one that
+            # came between the record and the line that sets its time would find the entry missing (a
+            # filesystem used by more than one thread: the reader of a forecast moves threads)
+            filesystem._make_local_details(path)  # noqa: SLF001
+            filesystem._metadata.cached_files[-1][path]["time"] = started  # noqa: SLF001
+            try:
+                filesystem.save_cache()
+            except OSError as error:
+                # the blob is in place and is read; only its row could not be written, which costs a fetch
+                # again for whoever needs it next (the metadata file is the one that did not fit)
+                if not _cache_write_failed(error, permission=False):
+                    raise
+                _note_cache_unwritable(directory, error)
+            # after the entry: a copy is dated once the cache holds it. Written whether or not this fetch had
+            # a date, so that a copy fetched anew over an older one does not keep the older one's. In the same
+            # hold, so that the check of the blob and the replace of its sidecar are one step against the other
+            # processes too (GH-3634), and the row and the date are published together
+            _write_sidecar(Path(blob), last_modified, written)
+        cache_eviction.note_written(directory.parent, cache_eviction.disk_bytes_of(Path(blob)))
+    finally:
+        # best effort: an unlink that fails must not replace the bytes in hand or the error
+        # the download met, which is what the caller's status and retry go by
+        with contextlib.suppress(OSError):
+            Path(temp).unlink(missing_ok=True)
+    return None
 
 
 #: Whether the read this thread has just made fetched the file, which `download_file` cannot tell from what it asked
@@ -3065,14 +3281,19 @@ def _read_without_cache(
     payload = filesystem.fs.cat_file(origin, **fetch_kwargs)
     # a copy this was asked to fetch again (`refetch_before`, `refetch_undated`) stays in the view of the filesystem,
     # and `download_file` would date the body by it (`cached_at`): it is told that this one is not held
+    _note_bypass(path)
+    if registry is not None and origin != path:
+        _remember_last_modified(registry, path, registry.pop(origin, None))
+    return BytesIO(payload)
+
+
+def _note_bypass(path: str) -> None:
+    """Note that this thread's read of a file was not from the cache (`_took_bypass`)."""
     urls: set[str] = getattr(_bypassed, "urls", set())
     if len(urls) >= _BYPASS_NOTES:
         urls.clear()
     urls.add(path)
     _bypassed.urls = urls
-    if registry is not None and origin != path:
-        _remember_last_modified(registry, path, registry.pop(origin, None))
-    return BytesIO(payload)
 
 
 def _cache_write_failed(error: OSError, *, permission: bool = True) -> bool:
@@ -3581,6 +3802,14 @@ def _worth_retrying_download(error: Exception) -> bool:
     return isinstance(error, FileNotFoundError) or _worth_retrying(error)
 
 
+def _worth_retrying_but_the_missing(error: Exception) -> bool:
+    """Give `_worth_retrying_download`'s answer, but for the 404 of the server (`download_file`'s ``retry_missing``).
+
+    Only that one: a `FileNotFoundError` of this machine, a cache file that went while it was written, is asked again.
+    """
+    return not isinstance(error, RemoteFileNotFoundError) and _worth_retrying_download(error)
+
+
 def _worth_retrying_listing(error: Exception) -> bool:
     """Whether a failed listing is worth another attempt: the same answer as for a post.
 
@@ -3658,6 +3887,8 @@ def _list_with_retries(list_once: Callable[[], _T], url: str) -> _T:
     """
     # a listing is not begun for a request whose answer is gone (`util.cancellation`), see `download_file`
     check_cancelled()
+    # as `download_file` does: a listing of a slow server keeps nobody else from reading
+    done_reading()
     offline: ClientConnectorError | None = None
     failed: Exception | None = None
     try:
@@ -4078,6 +4309,7 @@ def download_file(
     refetch_before: float | None = None,
     refetch_undated: bool = False,
     fetch_url: str | None = None,
+    retry_missing: bool = True,
 ) -> File:
     """Download a specified file from the server.
 
@@ -4116,6 +4348,9 @@ def download_file(
             gone within the hour, a pre-signed link: kept under a name of its own, the copy is found again by a
             request that has no link yet (`read_cached_copy`). The address is not logged and is in no error, which
             name `url`. Where nothing is cached (`cache_disable`, `NO_CACHE`) the file is fetched from it all the same.
+        retry_missing: Whether a 404 is asked again like a failure. Right for an address taken from a listing, which
+            may race a publication; False for one the caller builds without a listing, where a file that is not there
+            is an answer (GH-5326). A failure worth retrying, a 5xx or a timeout, is retried either way.
 
     Returns:
         A BytesIO object containing the downloaded file.
@@ -4124,6 +4359,9 @@ def download_file(
     # the answer of the request this is for may be gone (`util.cancellation`): a file is not begun for it. Asked here,
     # before anything is opened, locked or written, and never inside the download, so a file that is begun is finished
     check_cancelled()
+    # no request waits for the rows of this one while a file arrives, which may take long: what a reader keeps of the
+    # files before is not counted meanwhile (`util.row_claim`)
+    done_reading()
     filesystem = NetworkFilesystemManager.get(
         cache_dir=cache_dir,
         cache_expiry=ttl,
@@ -4150,7 +4388,8 @@ def download_file(
         # Two attempts and no time budget: stamina's default of 45 seconds would deny the second
         # attempt to a download that streamed for longer than that before failing, and a numeric
         # timeout no longer ends an attempt after that many seconds (GH-2258)
-        for attempt in stamina.retry_context(on=_worth_retrying_download, attempts=attempts, timeout=None):
+        retried = _worth_retrying_download if retry_missing else _worth_retrying_but_the_missing
+        for attempt in stamina.retry_context(on=retried, attempts=attempts, timeout=None):
             with attempt:
                 # a retry is not begun, after its pause, for a request whose answer has gone in the meantime. The
                 # pause itself is the retry library's and is not cut: a second or so
@@ -4198,27 +4437,30 @@ def download_file(
                     read_url = (
                         url if fetch_url is None or isinstance(filesystem, WholeFileCacheFileSystem) else fetch_url
                     )
-                    _took_bypass(filesystem, url)
-                    _fetched.from_server = False
-                    payload = filesystem.cat_file(read_url, **fetch_kwargs)
-                    _refuse_unannounced_compression_held(filesystem, named, payload)
+                    read = partial(_read_once, filesystem, url, read_url, fetch_kwargs, named, held=served_from_cache)
+                    answer, _ = single_flight.downloads.run(
+                        # a copy that is held is read at once: it neither waits for a download under way nor hands
+                        # another what may be dropped by then. A read of it that fetches after all shares in `_open`
+                        None
+                        if served_from_cache or host_breaker.shut(fetch_url or url)
+                        else _flight_key(filesystem, url, read_url, fetch_kwargs),
+                        read,
+                        wait=MAX_DOWNLOAD_SECONDS + 60,
+                    )
                 except Exception as e:  # noqa: BLE001 -- re-raised, never swallowed
                     # scrubbed here as well as on the way out, because stamina's retry hook logs
                     # ``repr(caused_by)`` on the first failure -- and that repr renders the request
                     # info, header and all, before any of the handlers below are reached
                     raise _without_credentials(e, sent_credentials=sent_credentials) from None
-                # a copy that was there when asked about can be gone, or expired, by the time it is opened (a pass of
-                # the cache limit), and the read then fetched it (GH-4971)
-                served_from_cache = served_from_cache and not getattr(_fetched, "from_server", False)
-                log.info(f"Read file {shown} from cache" if served_from_cache else f"Downloaded file {shown}")
-                copy = False if _took_bypass(filesystem, url) else _held_in_view(filesystem, url)
+                log.info(f"Read file {shown} from cache" if answer.from_cache else f"Downloaded file {shown}")
                 return File(
                     url=url,
-                    content=_ServedBody(payload, named if copy else None),
+                    # its own, so that one reader's `seek` does not move another's; the bytes are not copied
+                    content=_ServedBody(answer.payload, named if answer.cached_at is not None else None, url),
                     status=200,
-                    from_cache=served_from_cache,
-                    last_modified=_take_last_modified(filesystem, read_url),
-                    cached_at=float(copy[0]["time"]) if copy else None,
+                    from_cache=answer.from_cache,
+                    last_modified=answer.last_modified,
+                    cached_at=answer.cached_at,
                 )
     except Exception as e:
         failed = _failed_file(url, e, sent_credentials=sent_credentials)
@@ -4227,6 +4469,55 @@ def download_file(
         return failed
     msg = "unreachable"
     raise AssertionError(msg)
+
+
+@dataclass(frozen=True)
+class _Answer:
+    """What a read of a file gave, for every `download_file` that waited for it."""
+
+    payload: bytes = field(repr=False)
+    from_cache: bool
+    last_modified: dt.datetime | None
+    #: None where the cache holds no copy of the body
+    cached_at: float | None
+
+
+def _flight_key(
+    filesystem: object, url: str, read_url: str, fetch_kwargs: Mapping[str, object]
+) -> tuple[object, ...] | None:
+    """Give what two downloads must have in common to be one, None for a filesystem that does not say."""
+    cached = isinstance(filesystem, WholeFileCacheFileSystem)
+    asked = _asked_as(filesystem.fs if cached else filesystem)
+    if asked is None:
+        return None
+    where = filesystem.storage[-1] if cached else None
+    return "read", asked, where, url, read_url, tuple(sorted(fetch_kwargs.items()))
+
+
+def _read_once(
+    filesystem: HTTPFileSystem | WholeFileCacheFileSystem,
+    url: str,
+    read_url: str,
+    fetch_kwargs: Mapping[str, object],
+    named: _Copy,
+    *,
+    held: bool,
+) -> _Answer:
+    """Read a file for `download_file`, from the cache where `held` says it is there."""
+    _took_bypass(filesystem, url)
+    _fetched.from_server = False
+    payload = filesystem.cat_file(read_url, **fetch_kwargs)
+    _refuse_unannounced_compression_held(filesystem, named, payload)
+    # a copy that was there when asked about can be gone, or expired, by the time it is opened (a pass of the cache
+    # limit), and the read then fetched it (GH-4971)
+    from_cache = held and not getattr(_fetched, "from_server", False)
+    copy = False if _took_bypass(filesystem, url) else _held_in_view(filesystem, url)
+    return _Answer(
+        payload=payload,
+        from_cache=from_cache,
+        last_modified=_take_last_modified(filesystem, read_url),
+        cached_at=float(copy[0]["time"]) if copy else None,
+    )
 
 
 def _ceiling_kwargs(url: str, cache_dir: Path, max_bytes: int | None) -> dict[str, float | str]:
@@ -4466,6 +4757,9 @@ class _Read:
     """How often the bytes taken were those of another body than the one before: more than one where the read took more
     than one file."""
 
+    url: str | None = None
+    """The address of the body whose bytes were taken last, or of the file a reader named as unreadable."""
+
 
 #: The read that is going on in this context; none where no read asked to be told
 _READ: ContextVar[_Read | None] = ContextVar("wetterdienst_read_of_downloads", default=None)
@@ -4479,6 +4773,7 @@ def _took(body: _ServedBody) -> None:
             read.bodies += 1
             read.last_body = body
         read.last = body.copy
+        read.url = body.url
 
 
 def _plain_body(payload: bytes, position: int) -> BytesIO:
@@ -4497,8 +4792,9 @@ class _ServedBody(BytesIO):
     zip, gzip, json and lxml do; the size (`File.nbytes`) and a seek are no reading and do not tell.
     """
 
-    def __init__(self, payload: bytes, copy: _Copy | None = None) -> None:
+    def __init__(self, payload: bytes, copy: _Copy | None = None, url: str | None = None) -> None:
         super().__init__(payload)
+        self.url = url
         self.copy = copy
         """The copy of the file the cache holds, None where it holds none."""
 
@@ -4567,6 +4863,70 @@ class _UnreadableBodyError(DownloadError):
     A `DownloadError` to a caller, and, unlike one of a failed transfer, a failure of the file: the read that is going
     on drops the copy it came from.
     """
+
+
+# What a reader raises for a body that is not what its name says is raised on as one of these (GH-5315): a
+# `DownloadError`, so that it is the source that failed (a 502), and still the class it was.
+
+
+class _CutStreamError(ValueError):
+    """A bz2 stream that ends before its end, as `bz2.decompress` says it: a `ValueError` (`util.archive.bunzip2`)."""
+
+
+class _UnreadableCutStreamError(_UnreadableBodyError, ValueError):
+    pass
+
+
+class _UnreadableZipError(_UnreadableBodyError, zipfile.BadZipFile):
+    pass
+
+
+class _UnreadableTarError(_UnreadableBodyError, tarfile.ReadError):
+    pass
+
+
+class _UnreadableDeflateError(_UnreadableBodyError, zlib.error):
+    pass
+
+
+class _CutBodyError(_UnreadableBodyError, EOFError):
+    pass
+
+
+class _UnreadableStreamError(_UnreadableBodyError, OSError):
+    def __init__(self, url: str, reason: str) -> None:
+        super().__init__(url, reason)
+        # `OSError` takes two arguments for a number and its text, which an error of the system alone has
+        self.errno = self.strerror = None
+
+
+class _UnreadableGzipError(_UnreadableStreamError, gzip.BadGzipFile):
+    pass
+
+
+_UNREADABLE_ERRORS: tuple[tuple[type[Exception], type[_UnreadableBodyError]], ...] = (
+    (zipfile.BadZipFile, _UnreadableZipError),
+    (tarfile.ReadError, _UnreadableTarError),
+    (zlib.error, _UnreadableDeflateError),
+    (EOFError, _CutBodyError),
+    (gzip.BadGzipFile, _UnreadableGzipError),
+    (_CutStreamError, _UnreadableCutStreamError),
+)
+
+
+def _unreadable_body_error(error: Exception, url: str | None) -> _UnreadableBodyError | None:
+    """Give the `DownloadError` for a failure to unpack a body, None for any other failure."""
+    if isinstance(error, DownloadError):
+        return None
+    cls = next((made for raised, made in _UNREADABLE_ERRORS if isinstance(error, raised)), None)
+    # `bz2` says so with a plain `OSError`; by its words, as a shared library that does not load raises one too
+    if cls is None and type(error) is OSError and str(error) == "Invalid data stream":
+        cls = _UnreadableStreamError
+    if cls is None:
+        return None
+    # the type alone: a message can hold what the file said
+    reason = f"what arrived could not be read ({type(error).__name__})"
+    return cls(_without_url_secrets(url) if url else "a file of the provider", reason)
 
 
 #: The failures of a read that are not its file's: the request was wrong, the provider did not answer, the connection
@@ -4675,8 +5035,9 @@ def dropping_unreadable_downloads() -> Generator[None]:
     fetch it from the provider again. Within that time the copy stays and fails at no cost, afterwards it is fetched
     once more. A read that goes on inside one that is going on is part of it.
 
-    Never raises anything of its own: the failure that ends the read is the one that goes on, and a copy that cannot be
-    dropped (a volume that is read-only) stays, as it would have.
+    The failure that ends the read is the one that goes on, but that of a body that does not unpack goes on as a
+    `DownloadError` that is also the class it was (`_unreadable_body_error`), cached or not (GH-5315). A copy that
+    cannot be dropped (a volume that is read-only) stays, as it would have.
     """
     if _READ.get() is not None:
         yield
@@ -4688,6 +5049,8 @@ def dropping_unreadable_downloads() -> Generator[None]:
     except Exception as error:
         if read.last is not None and _is_failure_of_the_files(error) and not _may_be_lazy(read, error):
             _drop_copy(read.last, error)
+        if unreadable := _unreadable_body_error(error, read.url):
+            raise unreadable from error
         raise
     finally:
         _READ.reset(token)
@@ -4738,6 +5101,7 @@ def drop_unreadable_cached_file(
     if read is not None:
         # the failure is named: a read that goes on to fail with it drops no other copy
         read.last = None
+        read.url = url
     return _drop_copy(_Copy(url, cache_dir, ttl, client_kwargs, cache_disable, use_certifi), error)
 
 
@@ -4788,6 +5152,9 @@ def naming_unreadable_download(file: File | None = None) -> Generator[None]:
     A `file` that is given is the one dropped, inside a read (`dropping_unreadable_downloads`) or not: for a step that
     no read can span, as in a generator. It goes around no `yield`, which would take the consumer's failures for the
     file's. Without a `file`, outside a read nothing happens.
+
+    Outside a read, with a `file` given, a body that does not unpack goes on as a `DownloadError`
+    (`_unreadable_body_error`).
     """
     try:
         yield
@@ -4800,6 +5167,11 @@ def naming_unreadable_download(file: File | None = None) -> Generator[None]:
         if read is not None:
             # the failure is named: the read that goes on to fail with it drops no other copy
             read.last = None
+            if file is not None:
+                read.url = file.url
+        elif file is not None and (unreadable := _unreadable_body_error(error, file.url)):
+            # no read goes on that would raise it so (`dwd/radar`)
+            raise unreadable from error
         raise
 
 
@@ -5188,8 +5560,11 @@ def download_files(
     cache_disable: bool = False,
     use_certifi: bool = False,
     refetch_before: Mapping[str, float] | None = None,
+    retry_missing: bool = True,
 ) -> list[File]:
     """Download multiple files from the server concurrently.
+
+    `retry_missing` is `download_file`'s, for every url.
 
     `refetch_before` names, by url, the time before which the copy held of a file is fetched again (`download_file`).
 
@@ -5202,6 +5577,8 @@ def download_files(
     # what is wanted, not what will happen: which of these the cache answers is not known until each
     # one has been asked, and the line below says it once they all have
     log.info(f"Fetching {len(urls)} {noun}.")
+    # here, as the pool's threads run in no copy of this context
+    done_reading()
     limited: list[File] = []
     # the pool's threads run in no copy of this context: the cancellation is taken here, and a file that has not begun
     # when the answer of the request is gone is not begun
@@ -5223,6 +5600,7 @@ def download_files(
                 cache_disable=cache_disable,
                 use_certifi=use_certifi,
                 refetch_before=(refetch_before or {}).get(url),
+                retry_missing=retry_missing,
             )
         if file.is_rate_limited:
             limited.append(file)

@@ -1,6 +1,6 @@
 // The geometry of the small month charts of the comparison (GH-4826): the scale of a chart and the points of its marks, as numbers, so that the drawing is a
-// template over them and a test reads them. A chart is twelve months of two sides, A and B: bars side by side for a total (rain, sunshine, days), a line
-// with a marker for each month for a mean (a temperature). A missing month is a gap, never a zero.
+// template over them and a test reads them. A chart is twelve months of two to four sides: for a total (rain, sunshine, days) bars side by
+// side where there are two and marks on stems where there are more, a line with a marker for each month for a mean (a temperature). A missing month is a gap, never a zero.
 
 export interface ChartScale {
   min: number

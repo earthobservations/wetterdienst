@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Temperatura, opady, wiatr, wilgotność, ciśnienie, usłonecznienie, śnieg i więcej – od wartości dziesięciominutowych po średnie roczne, wraz z archiwami historycznymi.",
     "kindForecastsTitle": "Prognozy",
     "kindForecastsDesc": "Prognozy stacyjne z modeli DWD MOSMIX i DMO, na godziny i dni do przodu.",
-    "kindHydrologyTitle": "Stany wód",
-    "kindHydrologyDesc": "Stany i przepływy rzek z niemieckiego zarządu dróg wodnych, angielskiej Environment Agency i francuskiego Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Kompozyty radarowe i skany pojedynczych stacji DWD, dla opadu w ruchu.",
     "kindAlertsTitle": "Ostrzeżenia",
@@ -315,7 +313,7 @@
       "radar": "Radar opadów DWD nad Niemcami jako pętla z ostatnich dwóch godzin z prognozą na kolejne dwie i komórkami burzowymi na wierzchu.",
       "kostra": "Opad miarodajny (KOSTRA) DWD dla dowolnego punktu w Niemczech: ile deszczu spada w ciągu od 5 minut do 7 dni i jak często, w tabeli i na krzywych, w mm lub l/(s·ha).",
       "query": "SQL na danych pogodowych wielu dostawców: nazwij w zapytaniu stacje, parametry i daty, a zapytanie wykona się w twojej przeglądarce na wierszach, które wyśle serwer.",
-      "compare": "Porównaj obok siebie dwie stacje lub miejsca niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają obie."
+      "compare": "Porównaj obok siebie do czterech stacji lub miejsc niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają wszystkie."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Twórca i opiekun",
     "maintainerAge": "wiek: {age}",
     "maintainerText2": "Prowadzi też hostowaną instancję pod adresem wetterdienst.eobs.org, która bezpłatnie udostępnia tę aplikację, API oraz punkt końcowy MCP.",
-    "maintainerBio": "Benjamin wymyślił Wetterdienst i rozwija go do dziś. W 2020 roku ukończył w Dreźnie studia magisterskie z hydrologii i od tego czasu pracuje jako data engineer – hydrologia została: biblioteka obok pogody obejmuje stany i przepływy rzek.",
+    "maintainerBio": "Benjamin wymyślił Wetterdienst i rozwija go do dziś. W 2020 roku ukończył w Dreźnie studia magisterskie z hydrologii i od tego czasu pracuje jako data engineer.",
     "coAuthorRole": "Współopiekun",
     "coAuthorBio": "Andreas jest przy Wetterdienst od czerwca 2020 i zajmuje się tym, co utrzymuje bibliotekę przy życiu, a nie tym, co widać: ciągłą integracją, pakowaniem, testami radaru i dokumentacją. Poza tym projektem tworzy otwarte narzędzia do danych, wśród nich Kotori i PatZilla, i jest wymieniony jako współautor Wetterdienst.",
     "contributorsText": "Przez lata wiele innych osób wniosło adaptery, funkcje i poprawki.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Pokaż ten punkt na mapie",
     "moreIn": "Jeszcze {count} w: {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} z {total}",
     "stationsForecast": "Stacje: prognoza DWD",
     "stationsMeasured": "Stacje: pomiary DWD",
     "stationsGhcn": "Stacje: NOAA GHCN dobowe",
@@ -469,7 +468,6 @@
     "reset": "Przywróć wartości domyślne",
     "savedHint": "Zmiany są zapisywane automatycznie.",
     "unitsWeather": "Pogoda",
-    "unitsOther": "Hydrologia i inne",
     "unitPrecipitationIntensity": "Natężenie opadów",
     "unitAngle": "Kąt / kierunek",
     "unitFraction": "Ułamek / pokrycie",
@@ -483,15 +481,10 @@
     "unitTime": "Czas",
     "unitDuration": "Czas trwania",
     "unitDegreeDay": "Stopniodni",
-    "unitConcentration": "Stężenie",
-    "unitConductivity": "Przewodność",
-    "unitVolumePerTime": "Przepływ",
-    "unitVolume": "Objętość",
     "unitDegreeHour": "Stopniogodziny",
     "unitDimensionless": "Bezwymiarowe / indeks",
     "unitMassPerVolume": "Masa na objętość",
     "unitSignificantWeather": "Znaczące zjawisko pogodowe",
-    "unitTurbidity": "Mętność",
     "unitWindScale": "Skala wiatru",
     "bar": {
       "title": "Uporządkuj narzędzia",
@@ -556,14 +549,6 @@
     "second": "Sekundy (s)",
     "minute": "Minuty (min)",
     "hour": "Godziny (h)",
-    "milligram_per_liter": "Miligramy na litr (mg/l)",
-    "gram_per_liter": "Gramy na litr (g/l)",
-    "microsiemens_per_centimeter": "Mikrosimensy na centymetr (µS/cm)",
-    "microsiemens_per_meter": "Mikrosimensy na metr (µS/m)",
-    "siemens_per_centimeter": "Simensy na centymetr (S/cm)",
-    "siemens_per_meter": "Simensy na metr (S/m)",
-    "liter_per_second": "Litry na sekundę (l/s)",
-    "cubic_meter_per_second": "Metry sześcienne na sekundę (m³/s)",
     "degree_celsius_day": "Stopniodzień Celsjusza (°Cd)",
     "degree_kelvin_day": "Stopniodzień Kelwina (Kd)",
     "degree_fahrenheit_day": "Stopniodzień Fahrenheita (°Fd)"
@@ -664,7 +649,19 @@
     "howMeasured": "Jak to się mierzy?",
     "topicFilter": "Tylko „{topic}”",
     "clearTopic": "Pokaż wszystkie parametry",
-    "docsLink": "Słownik w dokumentacji"
+    "docsLink": "Słownik w dokumentacji",
+    "networks": {
+      "toggle": "Które sieci go mają?",
+      "loading": "Wyszukiwanie sieci …",
+      "failed": "Nie udało się wczytać sieci.",
+      "none": "Żadna sieć nie ma tego parametru.",
+      "count": "{count} sieć | {count} sieci | {count} sieci",
+      "summary": "{count} sieć. Wybierz rozdzielczość, aby otworzyć ją w Eksploratorze. | {count} sieci. Wybierz rozdzielczość, aby otworzyć sieć w Eksploratorze. | {count} sieci. Wybierz rozdzielczość, aby otworzyć sieć w Eksploratorze.",
+      "worldwide": "Cały świat",
+      "open": "Otwórz w Eksploratorze: {parameter}, {resolution}, {network}",
+      "showAll": "Pokaż wszystkie ({count})",
+      "noKey": "Sieć bez przycisków wymaga danych logowania, których ten serwer nie ma."
+    }
   },
   "measurement": {
     "title": "Jak mierzy się pogodę",
@@ -704,7 +701,6 @@
       "roadStations": "Drogowe stacje meteorologiczne",
       "fromMeasurementToValue": "Od pomiaru do wartości",
       "normals": "Normy klimatyczne",
-      "waterLevel": "Stan wody i przepływ",
       "time": "Czas",
       "observationForecastDerived": "Obserwacja, prognoza i dane pochodne",
       "dataQuality": "Jakość danych"
@@ -990,6 +986,10 @@
     "openFull": "Otwórz pełną prognozę",
     "poweredBy": "Obsługiwane przez Wetterdienst · DWD MOSMIX"
   },
+  "removedNetwork": {
+    "text": "{name} nie jest już dostępne: Wetterdienst odczytuje dane pogodowe i klimatyczne. Dane o rzekach udostępnia RivRetrieve.",
+    "link": "Dane o rzekach"
+  },
   "notFound": {
     "title": "Nie znaleziono strony",
     "text": "Pod tym adresem nie ma żadnej strony. Sprawdź adres albo zacznij od strony głównej.",
@@ -1179,7 +1179,9 @@
     "providerRestrictionUnavailable": "Skonfigurowany dostawca „{provider}” nie jest dostępny dla tego backendu.",
     "networkRestrictionUnavailable": "Skonfigurowana sieć „{network}” nie jest dostępna dla tego dostawcy.",
     "backendUnreachable": "Nie udało się połączyć z backendem, więc nie można wyświetlić dostawców.",
-    "networkDataFailed": "Nie udało się wczytać danych tej sieci."
+    "networkDataFailed": "Nie udało się wczytać danych tej sieci.",
+    "datasetsWith": "{parameter} występuje w kilku zbiorach danych: {datasets}. Wybierz jeden.",
+    "datasetsWithMore": "{parameter} występuje w kilku zbiorach danych: {datasets} i jeszcze {count}. Wybierz jeden."
   },
   "stationSelection": {
     "loading": "Ładowanie stacji …",
@@ -1302,7 +1304,9 @@
     "nearest": "Najbliższa stacja od miejsca {place}: {station}, w odległości {distance}.",
     "tooFar": "W promieniu {reach} km od miejsca {place} nie ma żadnej stacji. Najbliższa, {station}, jest oddalona o {distance}, więc nie zostaje wybrana.",
     "noneNear": "W pobliżu miejsca {place} nie znaleziono stacji.",
-    "noLookup": "Najpierw wybierz dane, wtedy można użyć zapisanego miejsca."
+    "noLookup": "Najpierw wybierz dane, wtedy można użyć zapisanego miejsca.",
+    "starred": "Zapisane miejsce",
+    "showAll": "Pokaż wszystkie zapisane miejsca ({total})"
   },
   "interpolation": {
     "source": "Źródło",
@@ -1663,12 +1667,6 @@
     "positions-unavailable": {
       "text": "Źródło nie podaje, gdzie leżą stacje z tymi danymi, więc nie da się znaleźć żadnej w pobliżu miejsca.",
       "explorer": "Ustaw „{mode}” na „{modeStation}” i samodzielnie wybierz stacje."
-    },
-    "position-unplaced": {
-      "text": "Źródło podaje błędne położenie jednej ze stacji, więc wyszukiwanie w pobliżu miejsca jej nie znajdzie. Po wybraniu jej po nazwie dane są nadal dostępne."
-    },
-    "step-without-resolution": {
-      "text": "Niektórych stacji nie ma na liście, ponieważ odstęp, w jakim raportują, nie odpowiada żadnej z oferowanych tu rozdzielczości."
     },
     "parameter-without-rows": {
       "text": "Dla tego okresu nie znaleziono wartości na odczytanych stacjach. Spróbuj dłuższego lub innego okresu. W przypadku wartości miesięcznych i rocznych okres musi obejmować pierwszy dzień miesiąca lub roku.",
@@ -2075,7 +2073,7 @@
   },
   "compare": {
     "title": "Porównanie",
-    "subtitle": "Dwie stacje lub miejsca obok siebie: podsumowanie klimatu z lat, które mają obie.",
+    "subtitle": "Do czterech stacji lub miejsc obok siebie: podsumowanie klimatu z lat, które mają wszystkie.",
     "navLabel": "Porównanie",
     "sidesTitle": "Dwie stacje lub miejsca",
     "sideHeading": "Strona {letter}",
@@ -2128,7 +2126,12 @@
       "caption": "Podsumowanie klimatu stacji {a} i {b} z lat, które mają obie",
       "measure": "Wielkość",
       "monthsCaption": "{measure}, {unit}: miesiące roku, średnia z lat, które mają obie",
-      "month": "Miesiąc"
+      "month": "Miesiąc",
+      "captionMany": "Podsumowanie klimatu stacji {stations} z lat, które mają wszystkie",
+      "monthsCaptionMany": "{measure}, {unit}: miesiące roku, średnia z lat, które mają wszystkie",
+      "station": "Stacja",
+      "value": "Wartość",
+      "from": "Różnica względem {letter}"
     },
     "row": {
       "years": "Lata: {years}",
@@ -2140,7 +2143,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: dwanaście miesięcy, {a} i {b}. Wartości są w tabeli pod wykresem.",
-      "none": "Brak wykresów: żadna wielkość nie ma dość wspólnych lat na liczbę."
+      "none": "Brak wykresów: żadna wielkość nie ma dość wspólnych lat na liczbę.",
+      "labelMany": "{measure}, {unit}: dwanaście miesięcy stacji {stations}. Wartości są w tabeli pod wykresem."
     },
     "honesty": {
       "title": "Co porównujemy i czego brakuje",
@@ -2164,12 +2168,20 @@
       "outage": "DWD nie dostarczył każdego pliku lub każdej stacji, więc niektórych lat może z tego powodu brakować. To awaria, a nie luka w serii: spróbuj później.",
       "differsText": "Stacje różnią się wysokością i otoczeniem. Przeniesienia stacji i zmiany przyrządów nie są badane: wartości są zmierzone, nie ujednorodnione.",
       "rounding": "Różnica powstaje z liczb przed zaokrągleniem.",
-      "overYears": "Lata {from}–{to}. Lata, w których obie mają wszystkie dwanaście miesięcy: {shared} z {years}."
+      "overYears": "Lata {from}–{to}. Lata, w których obie mają wszystkie dwanaście miesięcy: {shared} z {years}.",
+      "overYearsMany": "Lata {from}–{to}. Lata, w których każda strona ma komplet dwunastu miesięcy: {shared} z {years}.",
+      "overNoneMany": "Lata {from}–{to}. Żadnego roku, w którym każda strona ma komplet dwunastu miesięcy.",
+      "ruleMany": "Rok liczy się tylko wtedy, gdy każda strona ma wszystkie jego dwanaście miesięcy. Każda wielkość jest liczona osobno, a jeśli ma mniej lat, mówi o tym jej wiersz. Liczba wymaga co najmniej {min} wspólnych lat.",
+      "apartPair": "{a} i {b} dzieli {distance}.",
+      "lapseMany": "Jako przybliżona reguła powietrze jest chłodniejsze o około {rate} K na każde 100 m wysokości, co samo dałoby około: {list}. Reguła jest przybliżona i zawodzi przy inwersjach i w dolinach; żadna wartość nie jest korygowana.",
+      "costPair": "Wspólne lata {a} i {b}: {count}.",
+      "costWith": "Z {letter} ({station}): {count}.",
+      "heightMissingMany": "Wysokość stron {list} nie jest podana, więc nie można jej porównać."
     },
     "method": {
       "title": "Jak powstają liczby",
       "link": "Jak powstają liczby, na stronie metod",
-      "sectionTitle": "Porównanie dwóch stacji lub miejsc"
+      "sectionTitle": "Porównanie stacji lub miejsc"
     },
     "csv": {
       "measure": "Wielkość",
@@ -2190,11 +2202,29 @@
     "useStationOf": "Użyj stacji {station} dla miejsca {place}",
     "stationsPending": "Wczytywanie stacji …",
     "brief": {
-      "years": "Wspólne lata {from}–{to}: {shared} z {years}."
+      "years": "Wspólne lata {from}–{to}: {shared} z {years}.",
+      "heights": "Wysokości: {list}."
     },
     "details": "Szczegóły",
     "placeCloser": "{place}: stacja {station}, {distance} stąd. Bliższa stacja {closer}, {closerDistance} stąd, ma zbyt krótką serię temperatury dla {from}–{to}.",
-    "placeTooShort": "{place}: żadna działająca stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na większość liczb."
+    "placeTooShort": "{place}: żadna działająca stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na większość liczb.",
+    "sidesTitleMany": "Stacje lub miejsca",
+    "addSide": "Dodaj stację lub miejsce",
+    "removeSide": "Usuń stronę {letter}",
+    "reference": "Różnice względem",
+    "referenceTag": "odniesienie",
+    "emptyMany": "Wybierz stację lub miejsce dla co najmniej dwóch stron.",
+    "sameStationMany": "Dwie strony to ta sama stacja. Wybierz dla jednej z nich inną stację lub miejsce.",
+    "announceDoneMany": "Porównanie wczytane. Lata, które mają wszystkie: {shared} z {years}.",
+    "change": "Zmień",
+    "changeSide": "Zmień stronę {letter}",
+    "done": "Gotowe",
+    "short": {
+      "without": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Bez {station} jest ich {count}.",
+      "none": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
+      "remove": "Porównaj bez {letter} ({station})",
+      "removed": "{station} nie jest już porównywana."
+    }
   },
   "getData": {
     "button": "Pobierz te dane",

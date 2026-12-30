@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
 import { copiedText, stubClipboard } from './clipboard'
+import { stubDocsPicture } from './docs-picture'
 import { gotoWaitsForHydration } from './hydration'
 
 // The look of the documentation (GH-5029), where only the drawn page can tell: the colours of code against what they lie on,
@@ -11,6 +12,7 @@ gotoWaitsForHydration(test)
 
 test.beforeEach(async ({ page, baseURL }) => {
   await mockBackend(page, baseURL!)
+  await stubDocsPicture(page)
 })
 
 /** The lowest contrast of a token of the page's code blocks against the block it lies in, with the token */
@@ -183,7 +185,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: false })
 
   test('never scrolls the page sideways', async ({ page }) => {
-    for (const path of ['/docs', '/docs/usage/quickstart', '/docs/usage/restapi', '/docs/data/provider/dwd/observation', '/docs/data/parameters', '/docs/changelog', '/docs/web-app', '/docs/web-app/explorer', '/docs/web-app/embedding', '/docs/data/provider/wsv', '/docs/usage/warnings', '/docs/usage/python-api']) {
+    for (const path of ['/docs', '/docs/usage/quickstart', '/docs/usage/restapi', '/docs/data/provider/dwd/observation', '/docs/data/parameters', '/docs/changelog', '/docs/web-app', '/docs/web-app/explorer', '/docs/web-app/embedding', '/docs/data/provider/imgw', '/docs/data/overview', '/docs/usage/warnings', '/docs/usage/python-api']) {
       await page.goto(path)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0)
     }

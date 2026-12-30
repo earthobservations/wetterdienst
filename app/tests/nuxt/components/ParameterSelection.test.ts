@@ -1,10 +1,11 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtData } from '#app'
 import { ParameterSelection } from '#components'
-import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
+import { coverageAnswer, dailyClimateSummaryCoverage } from '../fixtures/coverage'
 import { networksAnswer } from '../fixtures/providers'
 
 // The component starts its /api/providers request without awaiting it in setup -- awaiting would
@@ -121,6 +122,44 @@ describe('parameterSelection Component', () => {
 
     const emitted = wrapper.emitted('update:modelValue')
     expect(emitted).toBeDefined()
+  })
+
+  // GH-5282
+  it.each([['wsv', 'pegel', 'wsv/pegel'], ['imgw', 'hydrology', 'imgw/hydrology'], ['ea', undefined, 'ea']])('says that a link names a removed network (%s/%s)', async (provider, network, named) => {
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} }, imgw: { meteorology: {} } }))
+
+    const wrapper = await mountReady({ modelValue: { provider, network } })
+
+    const notice = wrapper.find('[data-testid="removed-network"]')
+    expect(notice.text()).toContain(`${named} is no longer offered`)
+    expect(notice.find('a').attributes('href')).toBe('/docs/data/overview#river-data')
+  })
+
+  // as the Explorer mounts it
+  it('does not move the link of a removed network to the network that is left, and the notice does not come back', async () => {
+    registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage())
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} }, imgw: { meteorology: {} } }))
+
+    const wrapper = await mountReady({ modelValue: { provider: 'imgw', network: 'hydrology' }, autoSelectSingle: true })
+    await flushPromises()
+
+    expect((wrapper.vm as any).network).toBeUndefined()
+    expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(true)
+    ;(wrapper.vm as any).network = 'meteorology'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(false)
+    ;(wrapper.vm as any).provider = 'dwd'
+    await flushPromises()
+    expect(wrapper.find('[data-testid="removed-network"]').exists()).toBe(false)
+  })
+
+  it('says nothing of a removed network where an older backend still lists it, or for a name that never was', async () => {
+    registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage())
+    registerEndpoint('/api/providers', () => networksAnswer({ wsv: { pegel: {} } }))
+    const listed = await mountReady({ modelValue: { provider: 'wsv', network: 'pegel' } })
+    expect(listed.find('[data-testid="removed-network"]').exists()).toBe(false)
+    const unknown = await mountReady({ modelValue: { provider: 'nowhere' } })
+    expect(unknown.find('[data-testid="removed-network"]').exists()).toBe(false)
   })
 
   it('clears dependent fields when parent field changes', async () => {
@@ -335,6 +374,71 @@ describe('parameterSelection Component', () => {
     expect((await kindOf('mosmix')).kind).toBe('forecast')
     clearNuxtData()
     expect((await kindOf('observation')).kind).toBe('observation')
+  })
+})
+
+// A link of the glossary names a parameter and no dataset (GH-4875)
+describe('parameterSelection with a parameter and no dataset', () => {
+  let leadTimes: Record<string, string[]> = {}
+  const parameter = (name: string) => ({ name, name_original: name, unit_type: 'temperature', unit: 'degree_celsius', description: '', ...(leadTimes[name] && { lead_times: leadTimes[name] }) })
+  const coverage = (datasets: Record<string, string[]>) => coverageAnswer({
+    daily: { description: null, datasets: Object.fromEntries(Object.entries(datasets).map(([name, parameters]) => [name, { description: null, parameters: parameters.map(parameter) }])) },
+  } as ProviderNetworkCoverageResponse)
+  const link = { provider: 'dwd', network: 'observation', resolution: 'daily', parameters: ['snow_depth'] }
+  let datasets: Record<string, string[]> = {}
+  let emitted: () => { wanted: string[], parameters: string[], longRunOnly: boolean }
+  async function mountLink(runs: Record<string, string[]> = {}) {
+    leadTimes = runs
+    clearNuxtData()
+    registerEndpoint('/api/coverage', () => coverage(datasets))
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } }))
+    const wrapper = await mountReady({ modelValue: { ...link }, autoSelectSingle: true })
+    emitted = () => wrapper.emitted('update:modelValue')!.at(-1)![0] as { wanted: string[], parameters: string[], longRunOnly: boolean }
+    return wrapper.vm as any
+  }
+
+  it('takes the one dataset that has it', async () => {
+    datasets = { kl: ['temperature_air_max_2m', 'snow_depth'], solar: ['sunshine_duration'] }
+    const vm = await mountLink()
+    expect(vm.dataset).toBe('kl')
+    expect(vm.parameters).toEqual(['snow_depth'])
+  })
+
+  it('asks the reader where several have it, and keeps the parameter for the one chosen', async () => {
+    datasets = { kl: ['temperature_air_max_2m', 'snow_depth'], solar: ['sunshine_duration'], water_equivalent: ['snow_depth'] }
+    const vm = await mountLink()
+    await vm.$nextTick()
+    expect([vm.resolution, vm.dataset]).toEqual(['daily', undefined])
+    expect(vm.datasetHint).toContain('several datasets')
+    // the parent is told, so that the address keeps the parameter for a reload
+    expect(emitted().wanted).toEqual(['snow_depth'])
+    vm.dataset = 'water_equivalent'
+    await vi.waitFor(() => expect(vm.parameters).toEqual(['snow_depth']))
+    expect(vm.datasetHint).toBe('')
+    expect(emitted().wanted).toEqual([])
+    // applied once: a later choice of a dataset selects all of it, as ever
+    vm.dataset = 'kl'
+    await vi.waitFor(() => expect(vm.parameters).toEqual(['snow_depth', 'temperature_air_max_2m']))
+  })
+
+  it('counts the datasets beyond the first three', async () => {
+    datasets = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map(name => [name, ['snow_depth']]))
+    const vm = await mountLink()
+    expect(vm.datasetHint).toContain('and 3 more')
+  })
+
+  it('says of a parameter that the long run alone carries that it needs that run', async () => {
+    datasets = { kl: ['snow_depth'] }
+    const runs: Record<string, string[]> = { snow_depth: ['long'] }
+    const vm = await mountLink(runs)
+    expect(emitted().longRunOnly).toBe(true)
+    expect(vm.parameters).toEqual(['snow_depth'])
+  })
+
+  it('keeps it for the only dataset of a resolution too', async () => {
+    datasets = { kl: ['temperature_air_max_2m', 'snow_depth'] }
+    const vm = await mountLink()
+    expect(vm.parameters).toEqual(['snow_depth'])
   })
 })
 

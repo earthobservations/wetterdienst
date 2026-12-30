@@ -79,7 +79,13 @@ export type CoverageDataset = Reads<With<CoverageDatasetSchema, 'parameters', Co
 export type CoverageResolution = Reads<With<CoverageResolutionSchema, 'datasets', Record<string, CoverageDataset>>, 'description' | 'datasets'>
 
 /** One canonical parameter as `GET /api/glossary` returns it */
-export type GlossaryEntry = Reads<Schemas['GlossaryEntry'], 'name' | 'unit_type' | 'unit' | 'unit_symbol' | 'description'>
+export type GlossaryEntry = Reads<Schemas['GlossaryEntry'], 'name' | 'unit_type' | 'unit' | 'unit_symbol' | 'description'> & {
+  /** Only on the entry `?parameter=` names, and not from a backend that knows none */
+  networks?: GlossaryNetwork[]
+}
+
+/** A network that has a parameter, on the entry `GET /api/glossary?parameter=` names in full */
+export type GlossaryNetwork = Schemas['GlossaryNetwork']
 
 /** What `GET /api/glossary` answers as far as the app reads it: the `parameters` (its `metadata` block is not read) */
 export interface GlossaryResponse {

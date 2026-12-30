@@ -271,9 +271,9 @@ def test_the_answer_probes_no_credential_and_downloads_nothing(
 
 def test_the_command_line_gives_the_answer_of_rest(client: TestClient) -> None:
     """The same request gives the same answer on both surfaces, but for the time it was made at."""
-    rest = client.get("/api/providers", params={"provider": "wsv"}).json()
+    rest = client.get("/api/providers", params={"provider": "smhi"}).json()
 
-    result = CliRunner().invoke(cli, ["providers", "--provider=wsv"])
+    result = CliRunner().invoke(cli, ["providers", "--provider=smhi"])
 
     assert result.exit_code == 0, result.output
     assert _untimed(json.loads(result.stdout)) == _untimed(rest)
@@ -515,7 +515,7 @@ def test_the_python_function_takes_no_datasets() -> None:
 
 def test_the_command_line_and_the_mcp_tool_take_no_datasets() -> None:
     """`--datasets` and the argument `datasets` of `providers` are gone, and the surfaces refuse them."""
-    refused = CliRunner().invoke(cli, ["providers", "--provider=wsv", "--datasets"])
+    refused = CliRunner().invoke(cli, ["providers", "--provider=smhi", "--datasets"])
     assert refused.exit_code == 2
     assert is_no_such_option(refused.output, "--datasets")
 

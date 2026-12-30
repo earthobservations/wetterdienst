@@ -81,7 +81,7 @@ grammar: `-` where none is stated, bounds as `>=lo` and `<=hi` joined by a comma
 set of admissible codes as `∈ {0, 1, 2}`.
 
 Read `>=0` as "by definition non-negative", not as "every value of this provider is". A reading can lie outside the
-definition where the instrument or the water does it: the discharge of a tidal river runs backwards, and a snow gauge
+definition where the instrument or the water does it: a snow gauge
 reads a few centimetres below its zero (MeteoSwiss' gauge at station PLF reads -1 to -5 cm in 11 % of its hours).
 
 What the library does enforce is another thing and is not this column. A source writes a missing value as a number
@@ -564,31 +564,6 @@ mean keep their name (the hourly `p`, `sh`, `ddx` and `ffx`, the 10-minute `p`, 
 
 Values and units are unchanged. A request for an old name in these datasets is refused with the new one named, and the
 old names stay valid in the datasets whose source states no mean.
-
-</details>
-
-#### WSV: the air temperature, and three series that no station has
-
-PEGELONLINE's `LT` is `LUFTTEMPERATUR` (`LUFTTEMPERATUR ROHDATEN` at most stations), in °C, and the service states no
-height for it, so the 2 m of the name was an assumption (0.166.0, GH-3242).
-
-<details>
-<summary>Old and new names, and why</summary>
-
-Three declared parameters are gone because `stations.json?timeseries=<shortname>` answers 0 stations for each of their
-shortnames (786 stations on the list of 2026-10-21; 61 of them have an `LT` series), so no request could return a value.
-
-| network | resolution/dataset | field | old name | new name | what the number is |
-| --- | --- | --- | --- | --- | --- |
-| wsv/pegel | every resolution/data | `LT` | `temperature_air_2m` | `temperature_air` | `LUFTTEMPERATUR`, in °C, with no height stated (the 0.139.0 name `temperature_air_mean_2m` is answered with the new one too) |
-| wsv/pegel | every resolution/data | `CL` | `chloride_concentration` | not served | on no station's list |
-| wsv/pegel | every resolution/data | `NIEDERSCHLAG` | `precipitation_amount` | not served | on no station's list |
-| wsv/pegel | every resolution/data | `NIEDERSCHLAGSINTENSITÄT` | `precipitation_intensity` | not served | on no station's list |
-
-`chloride_concentration` was declared by no other dataset and is gone from the glossary, and with it the misspelling
-`chlorid_concentration` that was renamed to it (an unknown parameter now). `precipitation_amount` and
-`precipitation_intensity` stay names of the datasets of the other providers that declare them. Values and units of the
-air temperature are unchanged, and the request for the old name is refused with the new one named.
 
 </details>
 

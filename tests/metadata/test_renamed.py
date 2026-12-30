@@ -184,8 +184,6 @@ LEFT_THE_TABLE = {
     "radiation_sky_short_wave_diffuse_intensity",
     "evapotranspiration_potential_grass_fao_last_24h",
     "evapotranspiration_potential_grass_haude_last_24h",
-    "groundwater_level_max",
-    "groundwater_level_min",
     "soil_moisture_winter_wheat_loamy_silt_00cm_60cm",
     "soil_moisture_winter_wheat_sand_00cm_60cm",
 }
@@ -781,7 +779,8 @@ def test_the_chmi_daily_maximum_wind_is_a_gust_again_and_the_speed_name_is_refus
 
     The day's value is the highest of the day's 10-minute `Fmax` readings on 14 of 14 days at Praha-Ruzyně and
     Brno-Tuřany (12 to 18 August 2025) and 1.4 to 2.2 times the highest 10-minute mean `Fprum`, so the name of a
-    maximum speed said what the number is not. No other CHMI row has either name, the name of 0.139.0 is a name of the
+    maximum speed said what the number is not. The only other CHMI row of either name is the 10-minute `Fmax`
+    (GH-4979), the name of 0.139.0 is a name of the
     dataset (no rename leads from it), and the one of 0.166.0 is refused with it.
     """
     chmi = [
@@ -791,7 +790,7 @@ def test_the_chmi_daily_maximum_wind_is_a_gust_again_and_the_speed_name_is_refus
         for parameter in dataset.parameters
         if parameter.name in {"wind_gust_max", "wind_speed_max"}
     ]
-    assert chmi == [("daily", "Fmax", "wind_gust_max")]
+    assert chmi == [("10_minutes", "Fmax", "wind_gust_max"), ("daily", "Fmax", "wind_gust_max")]
     renames = RENAMED_PARAMETERS_IN_DATASET["ChmiObservationMetadata"][("daily", "data")]
     assert renames["wind_speed_max"] == "wind_gust_max"
     assert "wind_gust_max" not in renames

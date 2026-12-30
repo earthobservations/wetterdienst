@@ -80,9 +80,9 @@ def test_the_closest_resolution_comes_first_and_the_spelling_hint_is_kept() -> N
     text = _refusal("dwd", "observation", "dayly/climate_summary")
     assert "'dayly'. Did you mean 'daily'? Write 'daily/<dataset>' or 'daily/<dataset>/<name>'; " in text
     assert "Available resolutions: daily, " in text
-    text = _refusal("smhi", "observation", "10_minutes/data")
+    text = _refusal("smhi", "observation", "5_minutes/data")
     # a word that is a resolution is told the nearest in time first, not the nearest in spelling (GH-4319)
-    assert "Did you mean '1_minute'? Write 'hourly/data' or 'hourly/data/<name>'; '1_minute/data' or " in text
+    assert "Did you mean '15_minutes'? Write '1_minute/data' or '1_minute/data/<name>'; '15_minutes/data' or " in text
 
 
 def test_a_renamed_resolution_is_told_as_what_it_is_now_and_no_other() -> None:
@@ -154,7 +154,7 @@ def test_the_datasets_of_a_resolution_with_very_many_are_cut_and_counted() -> No
 
 def test_a_resolution_of_one_dataset_written_alone_keeps_the_text_of_the_one_dataset_refusal() -> None:
     """GH-4575 is not changed by this: `Write 'daily/data/<name>'` and the parameters."""
-    text = _refusal("ea", "hydrology", "daily")
+    text = _refusal("smhi", "observation", "daily")
     assert ". Write 'daily/data/<name>'. Available parameters (source code in brackets): " in text
     assert "is a resolution of this network" not in text
 
@@ -316,21 +316,24 @@ def test_the_plan_of_the_strings_does_not_outlive_the_fit() -> None:
 
 
 def test_the_resolutions_of_a_time_word_are_told_nearest_in_time_first() -> None:
-    """`hourly` at IMGW's hydrology: `daily` is the nearer, though `monthly` is spelt the nearer (GH-4319)."""
-    text = _refusal("imgw", "hydrology", "hourly/data")
-    assert "Write 'daily/hydrology' or 'daily/hydrology/<name>'; 'monthly/hydrology' or " in text
+    """`hourly` at IMGW: `daily` is the nearer, though `monthly` is spelt the nearer (GH-4319)."""
+    text = _refusal("imgw", "meteorology", "hourly/data")
+    assert (
+        "Write 'daily/climate', 'daily/precipitation', 'daily/synop' or 'daily/climate/<name>'; 'monthly/climate'"
+        in text
+    )
     # the list of names after it is as it was
     assert text.endswith("Available resolutions (source code in brackets): monthly (miesieczne), daily (dobowe)")
     text = _refusal("dwd", "observation", "10_minutes/x")
     assert "Write" not in text
-    text = _refusal("smhi", "observation", "15_minutes/data")
-    assert "Write 'hourly/data' or 'hourly/data/<name>'; '1_minute/data' or " in text
+    text = _refusal("metno", "frost", "15_minutes/data")
+    assert "Write '10_minutes/data' or '10_minutes/data/<name>'; 'hourly/data' or " in text
 
 
 def test_a_word_that_is_no_resolution_is_told_in_the_order_of_its_spelling() -> None:
     """`dayly` is `daily` by spelling: the hint and the strings follow it, not the time."""
-    text = _refusal("imgw", "hydrology", "dayly/data")
-    assert "Did you mean 'daily'? Write 'daily/hydrology'" in text
+    text = _refusal("imgw", "meteorology", "dayly/data")
+    assert "Did you mean 'daily'? Write 'daily/climate'" in text
 
 
 def test_the_request_raises_the_text_of_the_library() -> None:

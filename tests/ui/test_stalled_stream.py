@@ -151,8 +151,8 @@ def test_what_the_files_of_a_stalled_stream_hold_is_given_back_with_it(
     reserved: list[int] = []
     reserve = RowTicket.reserve
 
-    def record(ticket: RowTicket, rows: int, limits: Limits) -> None:
-        reserve(ticket, rows, limits)
+    def record(ticket: RowTicket, rows: int, limits: Limits, *, read: int = 0) -> None:
+        reserve(ticket, rows, limits, read=read)
         reserved.append(ticket.held)
 
     monkeypatch.setattr(RowTicket, "reserve", record)

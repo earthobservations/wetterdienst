@@ -48,7 +48,8 @@ def _settings() -> Settings:
 def _values(values_class: type, **sr: object) -> Any:  # noqa: ANN401
     """Build a values object that holds only what the site under test reads off its `sr`."""
     values = object.__new__(values_class)
-    values._sr = SimpleNamespace(request=SimpleNamespace(settings=_settings()), **sr)
+    values._sr = SimpleNamespace(request=SimpleNamespace(settings=_settings()), df=pl.DataFrame(), **sr)
+    values._missing_files = set()
     return values
 
 

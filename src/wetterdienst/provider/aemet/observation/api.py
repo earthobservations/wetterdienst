@@ -39,6 +39,7 @@ from wetterdienst.util.network import (
     credential_rejected,
     download_file,
     drop_cached_file,
+    drop_unreadable_download,
     fetchable_link,
     not_tried,
     rate_limited,
@@ -473,6 +474,10 @@ def _probe_aemet_credentials(settings: Settings) -> bool | None:
     return True
 
 
+#: the year nothing is asked for before, the station list giving no start: earlier than the Spanish records
+_FIRST_YEAR = 1850
+
+
 class AemetObservationValues(TimeseriesValues):
     """Values class for AEMET OpenData observation data."""
 
@@ -579,10 +584,10 @@ class AemetObservationValues(TimeseriesValues):
     def _collect_daily(self, station_id: str) -> pl.DataFrame:
         settings = cast("Settings", self._sr.request.settings)
         api_key = settings.auth.aemet
-        start_date = self._sr.start
-        end_date = self._sr.end
-        if not start_date or not end_date or not api_key:
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None or not api_key:
             return pl.DataFrame()
+        start_date, end_date = window
 
         records = []
         for chunk_start, chunk_end in self._date_chunks(start_date, end_date):
@@ -655,10 +660,10 @@ class AemetObservationValues(TimeseriesValues):
         """
         settings = cast("Settings", self._sr.request.settings)
         api_key = settings.auth.aemet
-        start_date = self._sr.start
-        end_date = self._sr.end
-        if not start_date or not end_date or not api_key:
+        window = self._read_window(station_id, self._sr.start, self._sr.end, first_year=_FIRST_YEAR)
+        if window is None or not api_key:
             return pl.DataFrame()
+        start_date, end_date = window
 
         records = []
         for start_year, end_year in self._year_chunks(start_date.year, end_date.year):
@@ -755,10 +760,33 @@ class AemetObservationRequest(TimeseriesRequest):
         # (GH-3022) or refuses the key (GH-3018)
         _raise_if_unanswered(payload)
         if isinstance(payload, Exception):
-            log.warning(f"Failed to fetch AEMET stations: {_without_url_secrets_in(str(payload))}")
+            reason = _without_url_secrets_in(str(payload)) or type(payload).__name__
+            if isinstance(payload, FileNotFoundError):
+                # its message is the url alone
+                reason = "404, not found"
+            # an `estado` of 404 is AEMET answering that it has no data; anything else is a list that failed (an HTTP
+            # 404 included: of the fixed address, or of the "datos" link it named), which as an empty one would not
+            # be told from a network without stations (GH-5312)
+            if not (isinstance(payload, _AemetEnvelopeError) and payload.status == HTTPStatus.NOT_FOUND):
+                raise DownloadError(_without_url_secrets(self._endpoint), reason) from payload
+            log.warning(f"Failed to fetch AEMET stations: {reason}")
             return pl.LazyFrame()
 
         inventory = pl.DataFrame(json.loads(payload.decode("latin-1")))
+        if inventory.is_empty():
+            # AEMET has hundreds of stations: `[]` is no inventory, and is not kept for one (GH-5313). The envelope
+            # goes with it, which would name the same "datos" link for as long as it is held
+            drop_unreadable_download(ValueError("an inventory without a station"))
+            drop_cached_file(
+                self._endpoint,
+                settings.cache_dir,
+                CacheExpiry.METAINDEX,
+                _client_kwargs(settings),
+                cache_disable=settings.cache_disable,
+                use_certifi=settings.use_certifi,
+                cooldown=True,
+            )
+            raise DownloadError(_without_url_secrets(self._endpoint), "the inventory lists no station")
         df = inventory.select(
             pl.col("indicativo").alias("station_id"),
             # the inventory pads some names with blanks (`PORTOCOLOM  `), which a comparison of the name misses

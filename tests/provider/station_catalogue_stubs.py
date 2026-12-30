@@ -9,13 +9,11 @@ the provider's own reader (`_all()` and the frame handling of `all()`), so a rea
 shows here without the network. What a stub serves in place of the reader's lower layer is said in its comment: the
 sheet of `dwd/road` for the Excel read, with the listing and the download of its group directories (the reports are
 files of `tests/provider/dwd/road/files`), the directory listings of `dwd/dmo`, `dwd/poi`, `dwd/observation` and
-`dwd/derived`, the paged and the parallel downloads of `eaufrance/hubeau` and `smhi/observation`, the list of
-the stations of `knmi/observation`, which needs a key. A comment also says which fields a stub made up (the
-observations a Hubeau station's resolution is measured from, the file names of `dwd/observation` but two) and which
-it left out. A network whose data files are listed serves the listing or feed beside the catalogue as well
-(`dwd/observation`, `dwd/derived`, `dwd/poi`, `dwd/dmo`, `chmi/observation`, `meteoswiss/observation`,
-`ipma/observation`, `noaa/ghcn`), and `test_station_coverage.py` holds the two to one another (`station_data_index.py`,
-GH-3248).
+`dwd/derived`, the parallel downloads of `smhi/observation`, the list of the stations of `knmi/observation`, which needs
+a key. A comment also says which fields a stub made up (the file names of `dwd/observation` but two) and which it left
+out. A network whose data files are listed serves the listing or feed beside the catalogue as well (`dwd/observation`,
+`dwd/derived`, `dwd/poi`, `dwd/dmo`, `chmi/observation`, `meteoswiss/observation`, `ipma/observation`, `noaa/ghcn`), and
+`test_station_coverage.py` holds the two to one another (`station_data_index.py`, GH-3248).
 
 To hold another provider to the rules, add a stub to `STUBS`: serve the rows through `_serve`, call the request, and
 give the rows a fault the source really has if there is one, so that the rule is seen to find it. A rule finds a value
@@ -70,10 +68,6 @@ from wetterdienst.provider.dwd.road import api as road_api
 from wetterdienst.provider.dwd.swsmos import DwdSwsmosRequest
 from wetterdienst.provider.dwd.swsmos import api as swsmos_api
 from wetterdienst.provider.dwd.uvi import DwdUviRequest
-from wetterdienst.provider.ea.hydrology import EAHydrologyRequest
-from wetterdienst.provider.ea.hydrology import api as ea_api
-from wetterdienst.provider.eaufrance.hubeau import HubeauRequest
-from wetterdienst.provider.eaufrance.hubeau import api as hubeau_api
 from wetterdienst.provider.eccc.observation import EcccObservationRequest
 from wetterdienst.provider.eccc.observation import api as eccc_api
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
@@ -81,8 +75,6 @@ from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
 from wetterdienst.provider.geosphere.observation import api as geosphere_api
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest
-from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest
-from wetterdienst.provider.imgw.hydrology import api as imgw_hydrology_api
 from wetterdienst.provider.imgw.meteorology import ImgwMeteorologyRequest
 from wetterdienst.provider.imgw.meteorology import api as imgw_meteorology_api
 from wetterdienst.provider.ipma.observation import IpmaObservationRequest
@@ -110,8 +102,6 @@ from wetterdienst.provider.rmi.observation import RmiObservationRequest
 from wetterdienst.provider.rmi.observation import api as rmi_api
 from wetterdienst.provider.smhi.observation import SmhiObservationRequest
 from wetterdienst.provider.smhi.observation import api as smhi_api
-from wetterdienst.provider.wsv.pegel import WsvPegelRequest
-from wetterdienst.provider.wsv.pegel import api as wsv_api
 from wetterdienst.util.network import File
 
 if TYPE_CHECKING:
@@ -296,26 +286,6 @@ def _imgw_meteorology_synop(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         {"kody_stacji": catalogue.encode("utf8"), "wykaz_stacji": stations.encode("cp1250")},
     )
     return _stations(ImgwMeteorologyRequest, ("daily", "synop"))
-
-
-# IMGW-PIB data (CC BY-NC-ND 4.0), which the MIT licence of this repository does not cover; see
-# docs/data/provider/data-use.md. Its credit, § 5 ust. 3 and 4 of its terms:
-#   „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej –  # noqa: RUF003
-#   Państwowy Instytut Badawczy"
-#   „Dane Instytutu Meteorologii i Gospodarki Wodnej –  # noqa: RUF003
-#   Państwowego Instytutu Badawczego zostały przetworzone"
-def _imgw_hydrology(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    catalogue = (
-        "LP.;Kod 9-znakowy;Nazwa stacji;Rzeka;Rok założenia;Szerokość geograficzna;Długość geograficzna;"
-        "Rzędna zera wodowskazu;Kilometr biegu rzeki\r\n"
-        "1;149180010;Krzyżanowice;Odra (1);1927;49 59 37;18 17 14;184.806;713.04\r\n"
-        "55;149190360;LUDŹMIERZ ;Lepietnica (2141156);1922;49 28 07;19 58 32;596.044;0.27\r\n"
-        "58;149190390;LUDŹMIERZ;Wielki Rogoźnik (214116);1924;49 27 34;19 59 12;592.828;0.4\r\n"
-        "791;154160150;Darłowo;Morze Bałtyckie (0);1819;54 26 25;16 22 40;-4.904;\r\n"
-        "792;154160160;Zielnowo;Wieprza (46);2024;54 26 31;16 28 32;;10.23\r\n"
-    )
-    _serve(monkeypatch, imgw_hydrology_api, {"kody_stacji": catalogue.encode("utf8")})
-    return _stations(ImgwHydrologyRequest, ("daily", "hydrology"))
 
 
 def _chmi_catalogue(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -659,6 +629,7 @@ def _metoffice(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "12812,STONETHWAITE ,stonethwaite,cumbria,Met Office,54.5,-3.15,150,1960,2009\n"
         "end data\n"
     )
+    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
     monkeypatch.setattr(metoffice_api, "get_ceda_token", lambda _settings: "token")
     monkeypatch.setattr(metoffice_api, "latest_release_version", lambda _settings, _token: "202607")
     _serve(monkeypatch, metoffice_api, {"station-metadata": catalogue.encode("utf8")})
@@ -734,259 +705,6 @@ CHMI_NAME = Accepted(
     "the list names the station `Nová Lhota  ?` in its last period (1976 to 1980), the source's own value",
     where=lambda row: row["station_id"] == "0-203-0-41302035001",
 )
-
-# the stations of the Environment Agency's hydrology listing (`?_limit=20000`, 9537 stations on 2026-10-15) that are
-# not of the common shape, trimmed to the fields the reader reads and `colocatedStation` (GH-2933). "Beach's Mill"
-# has two spellings of its name, so `label` is an array there, and "Udford" has closed twice, so `dateClosed` is;
-# of the 9537 stations 1 has each, and 821 have a `colocatedStation` array, which the reader does not read. "Banks
-# Road" has no position and no `easting` or `northing`, "Burton Coggles" has a measure with no `period`, and "Beer
-# Football Ground" is a borehole
-EA_HYDROLOGY_LISTING = [
-    {
-        "label": ["Beach's Mill", "Beach'S Mill"],
-        "notation": "fcdd7420-c000-4db7-99fa-3835a65372fe",
-        "nrfaStationID": "37006",
-        "RLOIid": "6149",
-        "easting": 569009,
-        "northing": 207165,
-        "lat": 51.737703,
-        "long": 0.446302,
-        "dateOpened": "1962-04-01",
-        "measures": [
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/fcdd7420-c000-4db7-99fa-3835a65372fe-flow-i-900-m3s-qualified",
-                "parameter": "flow",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/fcdd7420-c000-4db7-99fa-3835a65372fe-flow-min-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/minimum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/fcdd7420-c000-4db7-99fa-3835a65372fe-flow-m-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/mean"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/fcdd7420-c000-4db7-99fa-3835a65372fe-level-i-900-m-qualified",
-                "parameter": "level",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/fcdd7420-c000-4db7-99fa-3835a65372fe-flow-max-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/maximum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/fcdd7420-c000-4db7-99fa-3835a65372fe-level-min-86400-m-qualified",
-                "parameter": "level",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/minimum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/fcdd7420-c000-4db7-99fa-3835a65372fe-level-max-86400-m-qualified",
-                "parameter": "level",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/maximum"},
-            },
-        ],
-    },
-    {
-        "label": "Udford",
-        "notation": "ab5db73f-059e-4d10-9b92-5a640db3c1ab",
-        "nrfaStationID": "76003",
-        "RLOIid": "5141",
-        "easting": 357570,
-        "northing": 530450,
-        "lat": 54.667313,
-        "long": -2.659359,
-        "dateOpened": "1976-01-06",
-        "dateClosed": ["2015-01-31", "2024-03-14"],
-        "colocatedStation": [
-            {"@id": "http://environment.data.gov.uk/hydrology/id/stations/ab5db73f-059e-4d10-9b92-5a640db3c1ab_762007"}
-        ],
-        "measures": [
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/ab5db73f-059e-4d10-9b92-5a640db3c1ab-level-i-900-m-qualified",
-                "parameter": "level",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/ab5db73f-059e-4d10-9b92-5a640db3c1ab-flow-i-900-m3s-qualified",
-                "parameter": "flow",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/ab5db73f-059e-4d10-9b92-5a640db3c1ab-level-max-86400-m-qualified",
-                "parameter": "level",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/maximum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/ab5db73f-059e-4d10-9b92-5a640db3c1ab-flow-m-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/mean"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/ab5db73f-059e-4d10-9b92-5a640db3c1ab-level-min-86400-m-qualified",
-                "parameter": "level",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/minimum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/ab5db73f-059e-4d10-9b92-5a640db3c1ab-flow-max-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/maximum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/ab5db73f-059e-4d10-9b92-5a640db3c1ab-flow-min-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/minimum"},
-            },
-        ],
-    },
-    # a station that is two stations of River Levels on the Internet: `RLOIid` is an array of two there (52 of the 1808
-    # stations that have one), in no order the reader may rely on (GH-4070)
-    {
-        "label": "Iwood",
-        "notation": "959f3e4f-bb6e-4f4a-8082-0157eea99482",
-        "nrfaStationID": "52017",
-        "RLOIid": ["3416", "3060"],
-        "easting": 345173,
-        "northing": 163064,
-        "lat": 51.363977,
-        "long": -2.78889,
-        "dateOpened": "1973-03-12",
-        "measures": [
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/959f3e4f-bb6e-4f4a-8082-0157eea99482-level-i-900-m-qualified",
-                "parameter": "level",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/959f3e4f-bb6e-4f4a-8082-0157eea99482-flow-i-900-m3s-qualified",
-                "parameter": "flow",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-        ],
-    },
-    {
-        "label": "Beer Football Ground",
-        "notation": "3e7d8886-824c-4c3b-80d3-038758ba3179",
-        "easting": 311900,
-        "northing": 98773,
-        "lat": 50.781813,
-        "long": -3.25102,
-        "dateOpened": "2016-04-19",
-        "measures": [
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/3e7d8886-824c-4c3b-80d3-038758ba3179-gw-logged-i-subdaily-mAOD-qualified",
-                "parameter": "level",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            }
-        ],
-    },
-    {
-        "label": "Banks Road",
-        "notation": "32f5b1ea-29f7-4d6c-b473-a9e5da0e59d1_U30028",
-        "dateOpened": "1999-08-22",
-        "measures": [
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/32f5b1ea-29f7-4d6c-b473-a9e5da0e59d1_U30028-flow-min-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/minimum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/32f5b1ea-29f7-4d6c-b473-a9e5da0e59d1_U30028-flow-max-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/maximum"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/32f5b1ea-29f7-4d6c-b473-a9e5da0e59d1_U30028-flow-m-86400-m3s-qualified",
-                "parameter": "flow",
-                "period": 86400,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/mean"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/32f5b1ea-29f7-4d6c-b473-a9e5da0e59d1_U30028-flow-i-900-m3s-qualified",
-                "parameter": "flow",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-        ],
-    },
-    {
-        "label": "Burton Coggles",
-        "notation": "c7e13884-4a02-4df3-b184-09aea28cf8e8_3_020",
-        "easting": 498965,
-        "northing": 325135,
-        "lat": 52.814674,
-        "long": -0.533054,
-        "dateOpened": "1974-07-30",
-        "colocatedStation": [
-            {"@id": "http://environment.data.gov.uk/hydrology/id/stations/c7e13884-4a02-4df3-b184-09aea28cf8e8"}
-        ],
-        "measures": [
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/c7e13884-4a02-4df3-b184-09aea28cf8e8_3_020-gw-logged-i-subdaily-mAOD-qualified",
-                "parameter": "level",
-                "period": 900,
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/c7e13884-4a02-4df3-b184-09aea28cf8e8_3_020-gw-dipped-i-mAOD-qualified",
-                "parameter": "level",
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            },
-        ],
-    },
-    {
-        "label": "Siddington",
-        "notation": "0a037c75-cb02-4c6f-a717-a8a1132b132e_SU09_56",
-        "easting": 404065,
-        "northing": 199885,
-        "lat": 51.697692,
-        "long": -1.942576,
-        "dateClosed": "1982-11-11",
-        "colocatedStation": [
-            {"@id": "http://environment.data.gov.uk/hydrology/id/stations/0a037c75-cb02-4c6f-a717-a8a1132b132e"}
-        ],
-        "measures": [
-            {
-                "@id": "http://environment.data.gov.uk/hydrology/id/measures/0a037c75-cb02-4c6f-a717-a8a1132b132e_SU09_56-gw-dipped-i-mAOD-qualified",
-                "parameter": "level",
-                "valueStatistic": {"@id": "http://environment.data.gov.uk/reference/def/core/instantaneous"},
-            }
-        ],
-    },
-]
-EA_NO_POSITION = Accepted(
-    "coordinates_missing",
-    "the listing gives the station Banks Road no position, the only one of 9537; a station without one is picked by "
-    "no search, and its readings are still reached by its id (GH-2933)",
-    where=lambda row: row["station_id"] == "32f5b1ea-29f7-4d6c-b473-a9e5da0e59d1_U30028",
-)
-
-
-def _ea_hydrology(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    _serve(monkeypatch, ea_api, {"stations.json": json.dumps({"items": EA_HYDROLOGY_LISTING}).encode("utf8")})
-    return _stations(EAHydrologyRequest, ("15_minutes", "data"))
 
 
 def _dwd_poi(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
@@ -1729,202 +1447,6 @@ def _smhi(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
     return _stations(SmhiObservationRequest, ("hourly", "data"))
 
 
-def hubeau_request(monkeypatch: pytest.MonkeyPatch) -> HubeauRequest:
-    """Serve the stub referential to the Hub'Eau reader, and give the request for the 5 minute stations."""
-
-    # the referential of stations and the one of sites (2026-10-15), of which these are the stations of the Seine at
-    # Paris (two stations of one site, with one position), the Garonne at La Reole, one without an altitude and a
-    # system of altitude, and Goyaves in Guadeloupe (overseas); the observations, which a station's resolution is
-    # measured from, are made up: one every five minutes for each. The rows of 2026-10-26 are three of the 54
-    # stations the referential lists with latitude and longitude swapped (Anor, Planioles, Le Tech: longitude 50.0,
-    # 44.6 and 42.4, latitude 4.1, 2.0 and 2.6, which are points in Africa and the Indian Ocean), one in Mayotte, whose
-    # position is right with a longitude of 45 degrees and a latitude of -12.8, and the Blavet, listed in Algeria
-    # (latitude 35.1, longitude 0.84), all as the referential wrote them: the reader puts the first three right and
-    # gives the last no position
-    def station(
-        site: str,
-        station_id: str,
-        name: str,
-        position: tuple[float, float],
-        zero: float | None,
-        system: int | None,
-        opened: str,
-        department: str,
-    ) -> dict[str, Any]:
-        return {
-            "code_site": site,
-            "code_station": station_id,
-            "libelle_station": name,
-            "longitude_station": position[0],
-            "latitude_station": position[1],
-            "altitude_ref_alti_station": zero,
-            "code_systeme_alti_site": system,
-            "date_ouverture_station": f"{opened}T00:00:00Z",
-            "date_fermeture_station": None,
-            "libelle_departement": department,
-        }
-
-    stations = [
-        station(
-            *("F7000001", "F700000102", "La Seine à Paris - Austerlitz - station limni - secours CT"),
-            *((2.365510635, 48.84468962), 25.92, 3, "1990-01-01", "PARIS"),
-        ),
-        station(
-            *("F7000001", "F700000103", "La Seine à Paris - Austerlitz [>2006] - Station débitmétrique"),
-            *((2.365510635, 48.84468962), 25.92, 3, "2006-01-26", "PARIS"),
-        ),
-        station(
-            *("O9190010", "O919001001", "La Garonne à la Réole"),
-            *((-0.034612117, 44.579311754), 6.251, 1, "1990-01-01", "GIRONDE"),
-        ),
-        station(
-            *("O9195617", "O919561701", "[La Bassanne] à Savignac"),
-            *((-0.105816239, 44.520636408), None, None, "1998-05-14", "GIRONDE"),
-        ),
-        station(
-            *("10110001", "1011000101", "La Grande Rivière à Goyaves à Petit-Bourg [Barbotteau]"),
-            *((-61.658989597, 16.189402471), 0.0139, 0, "2012-11-11", "GUADELOUPE"),
-        ),
-        station(
-            *("H0000002", "H000000201", "Le ruisseau d'Anor [Ruisseau des anorelles] à Anor"),
-            *((49.989435, 4.099322), None, None, "2025-09-16", "NORD"),
-        ),
-        station(
-            *("O8310002", "O831000201", "Le ruisseau de Planioles à Planioles"),
-            *((44.633866, 2.028415), 0.22918, 2, "2021-07-01", "LOT"),
-        ),
-        station(
-            *(
-                "Y0214011",
-                "Y021401101",
-                "Le Tech [Source Sainte Cécile - Ravin Sainte Cécile - Affluent du Tech] au Tech - Tech Sainte cécile",
-            ),
-            *((42.4174, 2.557169), 621.559, 3, "2008-10-20", "PYRENEES-ORIENTALES"),
-        ),
-        station(
-            *("30130001", "3013000101", "Le Mro wa Gouloué à Mamoudzou [Passamainty]"),
-            *((45.205680635, -12.800646373), None, None, "2010-02-04", "MAYOTTE"),
-        ),
-        station(
-            *("J5432110", "J543211003", "Le Blavet à Neulliac - Blavet Auquinian"),
-            *((0.840483401, 35.108562837), None, None, "2026-07-09", "MORBIHAN"),
-        ),
-    ]
-    sites = [
-        {"code_site": "F7000001", "altitude_site": 26.0},
-        {"code_site": "O9190010", "altitude_site": 15.0},
-        {"code_site": "O9195617", "altitude_site": 34.0},
-        {"code_site": "10110001", "altitude_site": 133.81},
-    ]
-    observations = [
-        {"code_station": row["code_station"], "date_obs": f"2026-10-15T01:{minute:02d}:00Z"}
-        for row in stations
-        for minute in range(0, 30, 5)
-    ]
-    bodies = {
-        "referentiel/stations": json.dumps({"data": stations}).encode("utf8"),
-        "referentiel/sites": json.dumps({"data": sites}).encode("utf8"),
-        "observations_tr": json.dumps({"data": observations}).encode("utf8"),
-    }
-    _serve(monkeypatch, hubeau_api, bodies)
-    return HubeauRequest(parameters=[("5_minutes", "data")], settings=Settings(cache_disable=True))
-
-
-def _hubeau(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    return hubeau_request(monkeypatch).all().df
-
-
-HUBEAU_BLAVET = Accepted(
-    "coordinates_missing",
-    "the referential lists the Blavet at Neulliac (Morbihan) at latitude 35.1 and longitude 0.84, in Algeria; it is "
-    "no swapped pair (swapped it is in Kenya, in no area of France either), so the reader gives it no position and "
-    "the answer says so in a warning (GH-3468)",
-    where=lambda row: row["station_id"] == "J543211003",
-)
-# known from the live referential of 2026-10-28 only, so it is held by the live test and not by the stub: 25 stations
-# (L040061201, L041000101, ...) are in service with an opening of 2026-11-01 and no closing. Only an opening within
-# `HUBEAU_OPENING_SOON` of the time of the check is excused, so that a date of 2062 typed for 2026 still fails
-HUBEAU_OPENING_SOON = dt.timedelta(days=60)
-HUBEAU_NOT_OPENED = Accepted(
-    "date_in_the_future",
-    "the referential lists stations that are in service with an opening on a date to come (25 stations of the "
-    "L series on 2026-10-28, opening on 2026-11-01), which the library passes on as the source gives it",
-    where=lambda row: (
-        row["end_timestamp"] is None
-        and row["start_timestamp"] is not None
-        and row["start_timestamp"] <= dt.datetime.now(dt.UTC) + HUBEAU_OPENING_SOON
-    ),
-)
-HUBEAU_EXPECTED = {
-    # `site_id`, the `code_site` of the referential (GH-4070): a station's code is its site's and two digits, and
-    # the Seine at Austerlitz has two stations on one site
-    "F700000102": {"site_id": "F7000001"},
-    "F700000103": {"site_id": "F7000001"},
-    "1011000101": {"site_id": "10110001"},
-    # the positions after the reader swapped them: Anor in Nord, Planioles in Lot, Le Tech in the Pyrenees-Orientales
-    "H000000201": {"latitude": 49.989435, "longitude": 4.099322},
-    "O831000201": {"latitude": 44.633866, "longitude": 2.028415},
-    "Y021401101": {"latitude": 42.4174, "longitude": 2.557169},
-    # the station it left alone: Mayotte, which is in its area as the source writes it (swapped it would be in the
-    # Atlantic off the Gironde)
-    "3013000101": {"latitude": -12.800646373, "longitude": 45.205680635},
-    # and the one it gave no position, the Blavet, which is in no area either way
-    "J543211003": {"latitude": None, "longitude": None},
-}
-
-
-WSV_NO_POSITION = Accepted(
-    "coordinates_missing",
-    "PEGELONLINE publishes no position for these gauges, among them those of the Austrian Danube",
-)
-WSV_TIEL = Accepted(
-    "coordinates_outside_country",
-    "PEGELONLINE lists TIEL, a gauge on the Waal in the Netherlands",
-    where=lambda row: row["station_id"] == "123456781",
-)
-
-
-def _wsv(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    # `stations.json?includeTimeseries=true&includeCharacteristicValues=true` (2026-10-15), trimmed to what the reader
-    # reads: CELLE as it is published, two of the 57 gauges without a position (DORDRECHT, and KORNEUBURG on the
-    # Austrian Danube), and TIEL, a gauge in the Netherlands. A gauge is listed under the resolution of the
-    # `equidistance` of its water level: 15 minutes for CELLE and KORNEUBURG, 10 for the others
-    def gauge(number: str, name: str, km: float, water: str, position: dict[str, float], extra: dict[str, Any]) -> dict:
-        return {
-            "number": number,
-            "shortname": name,
-            "km": km,
-            **position,
-            "water": {"shortname": water},
-            "timeseries": [{"shortname": "W", **extra}],
-        }
-
-    values = [("M_I", 300.0), ("HHW", 528.0), ("M_II", 340.0), ("NNW", 50.0), ("MNW", 117.0), ("MW", 192.0)]
-    values += [("HSW", 310.0), ("MHW", 412.0), ("M_III", 400.0)]
-    celle = {
-        "equidistance": 15,
-        "gaugeZero": {"value": 31.82, "unit": "m. ü. NN"},
-        "characteristicValues": [{"shortname": key, "value": value, "unit": "cm"} for key, value in values],
-    }
-    korneuburg = {
-        "equidistance": 15,
-        "gaugeZero": {"value": 159.87, "unit": "m ü. A."},
-        "characteristicValues": [
-            {"shortname": "RNW", "value": 191.0, "unit": "cm"},
-            {"shortname": "HSW", "value": 549.0, "unit": "cm"},
-        ],
-    }
-    bare = {"equidistance": 10, "gaugeZero": None, "characteristicValues": []}
-    catalogue = [
-        gauge("48300105", "CELLE", 1.74, "ALLER", {"latitude": 52.622706, "longitude": 10.062164}, celle),
-        gauge("42013", "KORNEUBURG", 1941.5, "DONAU", {}, korneuburg),
-        gauge("123456785", "DORDRECHT", 975.0, "ALTE_MAAS", {}, bare),
-        gauge("123456781", "TIEL", 913.5, "WAAL", {"latitude": 51.900532, "longitude": 5.455684}, bare),
-    ]
-    _serve(monkeypatch, wsv_api, {"stations.json": json.dumps(catalogue).encode("utf8")})
-    return _stations(WsvPegelRequest, ("10_minutes", "data"), ("15_minutes", "data"))
-
-
 def _nws(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
     # `METARTable.txt` of MADIS (2026-10-15; the rows of `PU`, `MY`, `WK` and Peru from 2026-12-14, those of `MH`,
     # `KA`, `FM` and `PW` from 2026-12-17), tab-separated with the columns padded: the world's METAR stations, of which
@@ -2144,8 +1666,6 @@ STUBS = [
         },
     ),
     Stub("smhi/observation hourly/data", _smhi),
-    Stub("eaufrance/hubeau 5_minutes/data", _hubeau, (HUBEAU_BLAVET,), expected=HUBEAU_EXPECTED),
-    Stub("wsv/pegel 10_minutes+15_minutes/data", _wsv, (WSV_NO_POSITION, WSV_TIEL)),
     Stub(
         "nws/observation hourly/data",
         _nws,
@@ -2327,20 +1847,6 @@ STUBS = [
             "11": {"name": "Schleswig-Holstein und Hamburg: Inseln und Marschen"},
         },
     ),
-    Stub(
-        "ea/hydrology 15_minutes/data",
-        _ea_hydrology,
-        (EA_NO_POSITION,),
-        # the national ids (GH-4070): one text each, the all-digit then the lowest where the listing gives two, null
-        # where it gives none
-        expected={
-            "fcdd7420-c000-4db7-99fa-3835a65372fe": {"nrfa_id": "37006", "rloi_id": "6149"},
-            "ab5db73f-059e-4d10-9b92-5a640db3c1ab": {"nrfa_id": "76003", "rloi_id": "5141"},
-            "959f3e4f-bb6e-4f4a-8082-0157eea99482": {"nrfa_id": "52017", "rloi_id": "3060"},
-            "3e7d8886-824c-4c3b-80d3-038758ba3179": {"nrfa_id": None, "rloi_id": None},
-        },
-    ),
-    Stub("imgw/hydrology daily/hydrology", _imgw_hydrology),
     Stub(
         "imgw/meteorology daily/climate",
         _imgw_meteorology,

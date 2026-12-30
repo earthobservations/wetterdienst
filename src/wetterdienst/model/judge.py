@@ -121,7 +121,7 @@ STATION_ELEVATIONS = (-500.0, 9000.0)
 #   (the largest read; it failed the remote test on every leg of run 44328178708, GH-4237); the new snow has none read,
 #   and is written on the same grid of 0.01 m. 10 cm is the maintainer's choice (GH-4237): the largest round-off read
 #   with a margin, and the same as the -10 cm that the range allows the snow depth of a station. A depth that is not
-#   floored is judged by the range, whose low end for a floored parameter is 0 whatever the table says (see `judge`),
+#   floored is judged by the range, whose low end for a floored parameter is 0 whatever the table says (see `_bounds`),
 #   so a value below -10 cm passes as it was written and is flagged. It is for a forecast only (`dwd/mosmix`; no
 #   observation network has a snow floor), and the four sums of new snow (`snow_depth_new_last_3h` to `_24h`) share
 #   the one constant
@@ -580,7 +580,7 @@ def _room(bound: float) -> float:
     return 0.0 if math.isinf(bound) else 1e-9 * max(1.0, abs(bound))
 
 
-def judge(  # noqa: C901, PLR0915
+def judge(
     df: pl.DataFrame,
     plan: Plan,
     modes: Plausibility,
@@ -602,11 +602,33 @@ def judge(  # noqa: C901, PLR0915
     """
     if plan.forecast:
         modes = modes.for_forecast()
+    roundoff = _roundoff(plan)
+    bounds = _bounds(plan, rules)
+    outside = _beyond(pl.col("value"), bounds) & ~roundoff if bounds else None
+    # the order is that of the dependencies: the checks of a reading by itself, then those of its series, which read
+    # `outside`, then `relations` and `step`, which take no reading an earlier check found bad
+    by_row = _row_checks(plan, modes, outside, roundoff, rules=rules, elevation=elevation, limits=limits)
+    by_series = _series_checks(df, plan, modes, outside, rules)
+    _add_neighbour_checks(df, plan, by_row, by_series, position=position, elevation=elevation)
+    frame = _mark_hits(df, by_row, by_series)
+    return df if frame is None else _write_verdicts(df, frame, modes)
+
+
+def _roundoff(plan: Plan) -> pl.Expr:
+    """Tell the amounts a model writes a little below 0 that are round-off, which the check ``floor`` maps to 0."""
+    if not plan.floors:
+        return pl.lit(value=False)
     parameter = pl.col("parameter")
     value = pl.col("value")
-    exprs: dict[str, list[pl.Expr]] = defaultdict(list)
-    series: dict[str, list[pl.Series]] = defaultdict(list)
+    return (
+        parameter.is_in(list(plan.floors))
+        & (value < 0.0)
+        & (value >= -parameter.replace_strict(plan.floors, default=0.0, return_dtype=pl.Float64))
+    )
 
+
+def _bounds(plan: Plan, rules: Sequence[Rule]) -> dict[str, tuple[float, float]]:
+    """Give the range of each parameter for the station in hand: the table's, narrowed by the floors and the rules."""
     bounds = dict(plan.ranges)
     # an amount a model writes a little below 0 is round-off down to its tolerance, which `floor` maps to 0 and the
     # range stands aside for (GH-3681); one further below is no round-off and is the range's, whose low end for such an
@@ -614,13 +636,6 @@ def judge(  # noqa: C901, PLR0915
     # -10 cm there)
     for name in plan.floors:
         bounds[name] = (0.0, bounds[name][1] if name in bounds else _INF)
-    roundoff = pl.lit(value=False)
-    if plan.floors:
-        roundoff = (
-            parameter.is_in(list(plan.floors))
-            & (value < 0.0)
-            & (value >= -parameter.replace_strict(plan.floors, default=0.0, return_dtype=pl.Float64))
-        )
     for rule in rules:
         if isinstance(rule, Bound):
             names = [
@@ -631,94 +646,133 @@ def judge(  # noqa: C901, PLR0915
             for name in names:
                 low, high = bounds.get(name, (-_INF, _INF))
                 bounds[name] = (max(low, rule.low), min(high, rule.high))
-    outside = None
-    if bounds:
-        low = parameter.replace_strict({n: b[0] for n, b in bounds.items()}, default=-_INF, return_dtype=pl.Float64)
-        high = parameter.replace_strict({n: b[1] for n, b in bounds.items()}, default=_INF, return_dtype=pl.Float64)
-        outside = ((value < low) | (value > high)) & ~roundoff
-        exprs["range"].append(outside)
+    return bounds
+
+
+def _beyond(value: pl.Expr, bounds: Mapping[str, tuple[float, float]]) -> pl.Expr:
+    """Tell the values outside the bounds of their parameter; a parameter without bounds has none."""
+    parameter = pl.col("parameter")
+    low = parameter.replace_strict({n: b[0] for n, b in bounds.items()}, default=-_INF, return_dtype=pl.Float64)
+    high = parameter.replace_strict({n: b[1] for n, b in bounds.items()}, default=_INF, return_dtype=pl.Float64)
+    return (value < low) | (value > high)
+
+
+def _row_checks(
+    plan: Plan,
+    modes: Plausibility,
+    outside: pl.Expr | None,
+    roundoff: pl.Expr,
+    *,
+    rules: Sequence[Rule],
+    elevation: float | None,
+    limits: Mapping[str, tuple[float, float]] | None,
+) -> dict[str, list[pl.Expr]]:
+    """Give the checks that a reading decides by itself, as expressions over the frame, by the name of the check."""
+    parameter = pl.col("parameter")
+    value = pl.col("value")
+    checks: dict[str, list[pl.Expr]] = defaultdict(list)
+    if outside is not None:
+        checks["range"].append(outside)
     if limits:
-        # the bounds the caller set: a check of its own, so that a value outside these and the ranges is told by both
-        low = parameter.replace_strict({n: b[0] for n, b in limits.items()}, default=-_INF, return_dtype=pl.Float64)
-        high = parameter.replace_strict({n: b[1] for n, b in limits.items()}, default=_INF, return_dtype=pl.Float64)
-        # a value the hard floor maps to the floor is judged as the floor (0.0), the value the answer holds: the
+        # the bounds the caller set: a check of its own, so that a value outside these and the ranges is told by both.
+        # A value the hard floor maps to the floor is judged as the floor (0.0), the value the answer holds: the
         # bound of a rain at 0 does not take the model's -0.02 mm, which `floor` has made 0, away again
         floored = value
         if modes.mode("floor") == "hard":
             floored = pl.when(roundoff).then(pl.lit(0.0)).otherwise(value)
-        exprs["limits"].append((floored < low) | (floored > high))
+        checks["limits"].append(_beyond(floored, limits))
+    if plan.pressure and elevation is not None and not (elevation == 0.0 and plan.network in ELEVATION_ZERO_IS_UNKNOWN):
+        allowed = station_pressure_bounds(elevation)
+        if allowed is not None:
+            no_pressure = parameter.is_in(plan.pressure) & ((value < allowed[0]) | (value > allowed[1]))
+            checks["elevation"].append(no_pressure)
+    if plan.floors:
+        checks["floor"].append(roundoff)
+    for rule in rules:
+        if isinstance(rule, StuckPeriod) and rule.parameter in plan.by_name:
+            stamp = pl.col("timestamp")
+            first = dt.datetime.combine(rule.first, dt.time(), tzinfo=dt.UTC)
+            end = dt.datetime.combine(rule.last + dt.timedelta(days=1), dt.time(), tzinfo=dt.UTC)
+            checks["stuck"].append(parameter.eq(plan.by_name[rule.parameter]) & (stamp >= first) & (stamp < end))
+    return checks
+
+
+def _series_checks(
+    df: pl.DataFrame, plan: Plan, modes: Plausibility, outside: pl.Expr | None, rules: Sequence[Rule]
+) -> dict[str, list[pl.Series]]:
+    """Give the checks that are made on the frame at once, as a mark for each row, by the name of the check."""
+    checks: dict[str, list[pl.Series]] = defaultdict(list)
     if plan.source:
         # the verdict of the source itself, read in the flag it returned the value with (`model/source_flags.py`)
         erroneous, suspect = source_hits(df, plan.source, plan.by_name)
         if modes.mode("source") == "hard":
             # only the code the source words as erroneous is rejected; the milder level of a source that has two stays
             # flagged, as `source` flags it in the soft mode
-            series["source"].append(erroneous)
-            series[SOURCE_SUSPECT].append(suspect & ~erroneous)
+            checks["source"].append(erroneous)
+            checks[SOURCE_SUSPECT].append(suspect & ~erroneous)
         else:
-            series["source"].append(erroneous | suspect)
-    if plan.pressure and elevation is not None and not (elevation == 0.0 and plan.network in ELEVATION_ZERO_IS_UNKNOWN):
-        allowed = station_pressure_bounds(elevation)
-        if allowed is not None:
-            no_pressure = parameter.is_in(plan.pressure) & ((value < allowed[0]) | (value > allowed[1]))
-            exprs["elevation"].append(no_pressure)
-    if plan.floors:
-        exprs["floor"].append(roundoff)
+            checks["source"].append(erroneous | suspect)
     if plan.persistence:
-        series["stuck"].append(_persistent_runs(df, plan))
-    for rule in rules:
-        if isinstance(rule, StuckPeriod) and rule.parameter in plan.by_name:
-            stamp = pl.col("timestamp")
-            first = dt.datetime.combine(rule.first, dt.time(), tzinfo=dt.UTC)
-            end = dt.datetime.combine(rule.last + dt.timedelta(days=1), dt.time(), tzinfo=dt.UTC)
-            exprs["stuck"].append(parameter.eq(plan.by_name[rule.parameter]) & (stamp >= first) & (stamp < end))
+        checks["stuck"].append(_persistent_runs(df, plan))
     if plan.runs[0] or plan.runs_from_zero:
-        series["stuck"].append(_stuck_runs(df, plan))
+        checks["stuck"].append(_stuck_runs(df, plan))
     for rule in rules:
         if isinstance(rule, Beside) and rule.target in plan.by_name and rule.partner in plan.by_name:
-            series["consistency"].append(_beside(df, plan, rule, outside))
+            checks["consistency"].append(_beside(df, plan, rule, outside))
+    return checks
+
+
+def _add_neighbour_checks(
+    df: pl.DataFrame,
+    plan: Plan,
+    by_row: Mapping[str, list[pl.Expr]],
+    by_series: dict[str, list[pl.Series]],
+    *,
+    position: tuple[float, float] | None,
+    elevation: float | None,
+) -> None:
+    """Add ``relations`` and ``step``, which hold a reading to others, to the checks made on the frame."""
+    elsewhere = [expr for items in by_row.values() for expr in items]
     if plan.relations or plan.daylight:
         # after the checks that say a reading is bad, which are no partner of a relation, and before `step`, which
         # leaves a reading a relation flagged out of its neighbours
-        series["relations"].append(
-            _related(
-                df,
-                plan,
-                position=position,
-                elevation=elevation,
-                elsewhere=[expr for items in exprs.values() for expr in items],
-                found=[s for items in series.values() for s in items],
-            )
-        )
+        found = [s for items in by_series.values() for s in items]
+        by_series["relations"] = [
+            _related(df, plan, position=position, elevation=elevation, elsewhere=elsewhere, found=found)
+        ]
     if plan.steps:
         # last: a reading any other check found bad, soft or hard, is no neighbour of a jump (`_jumps`)
-        series["step"].append(
-            _jumps(
-                df,
-                plan,
-                [expr for items in exprs.values() for expr in items],
-                [s for items in series.values() for s in items],
-            )
-        )
+        found = [s for items in by_series.values() for s in items]
+        by_series["step"] = [_jumps(df, plan, elsewhere, found)]
 
-    columns = {check: pl.any_horizontal(*items) for check, items in exprs.items() if items}
+
+def _mark_hits(
+    df: pl.DataFrame, by_row: Mapping[str, list[pl.Expr]], by_series: Mapping[str, list[pl.Series]]
+) -> pl.DataFrame | None:
+    """Give the frame with a column ``__hit_<check>`` for each check that was made, None where none was."""
+    if not by_row and not by_series:
+        return None
+    columns = {check: pl.any_horizontal(*items) for check, items in by_row.items()}
     frame = df.with_columns(*(expr.alias(_HIT + check) for check, expr in columns.items()))
-    for check, items in series.items():
+    for check, items in by_series.items():
         hits = _any_of(items).alias(_HIT + check)
         frame = (
             frame.with_columns(pl.col(_HIT + check).fill_null(value=False) | hits)
             if check in columns
             else frame.with_columns(hits)
         )
-    if not columns and not series:
-        return df
+    return frame
+
+
+def _write_verdicts(df: pl.DataFrame, frame: pl.DataFrame, modes: Plausibility) -> pl.DataFrame:
+    """Write what the checks marked in ``frame`` into the value, the flags and the source of ``df``."""
     names = [_HIT + check for check in sorted((*CHECKS, SOURCE_SUSPECT)) if _HIT + check in frame.columns]
     counts = frame.select(pl.col(name).fill_null(value=False).any() for name in names).row(0)
     fired = [name for name, any_hit in zip(names, counts, strict=True) if any_hit]
     if not fired:
         return df
     # a value that carries the text of a code is judged by nobody: the code decided first
-    eligible = value.is_not_null() & ~pl.col("quality_flags").str.contains(RAW_TOKEN).fill_null(value=False)
+    eligible = pl.col("value").is_not_null() & ~pl.col("quality_flags").str.contains(RAW_TOKEN).fill_null(value=False)
     frame = frame.with_columns(eligible.alias(_ELIGIBLE)).with_columns(
         (pl.col(name).fill_null(value=False) & pl.col(_ELIGIBLE)).alias(name) for name in fired
     )
@@ -914,7 +968,8 @@ def runs_read_alike(
         to = plan.parameters[name].to_canonical
         readings = (
             series.select("timestamp", (value if to is None else to(value)).alias("_v"))
-            .filter(pl.col("_v").is_not_null() & pl.col("_v").is_not_nan())
+            # as the core reads them: what is no finite number is no reading, and does not end a run
+            .filter(pl.col("_v").is_not_null() & pl.col("_v").is_finite())
             .sort("timestamp", maintain_order=True)
             .with_columns(_v=pl.col("_v").round(DECIMALS), _year=pl.col("timestamp").dt.year())
             .with_columns(_change=pl.col("_v").ne(pl.col("_v").shift()).fill_null(value=True))

@@ -50,8 +50,7 @@ The AEMET, SMHI, LHMT and Météo-France translations are ours, as are the Geosp
 (the German ``description`` of each parameter in ``/v1/station/historical/<resource>/metadata``, with
 the window it states: "Maximum der Zehnminutenwerte von 18:10 UTC Vortag - 18:00 UTC aktueller Tag"),
 the IMGW rows (the Polish ``*_format.txt`` field lists beside the data in each directory of
-``dane_meteorologiczne``, and ``CODZ_publiczne_format.txt`` and ``MIES_publiczne_format.txt`` of
-``dane_hydrologiczne``, both under https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/),
+``dane_meteorologiczne`` under https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/),
 IPMA (the field list of the observations section of https://api.ipma.pt/, "temperatura do ar registada a 1.5
 metros de altura, média da hora"), the DWD derived rows (the English sheet of each directory of
 ``derived_germany``, the German one for the daily soil data, which has no English sheet) and the DWD SWSMOS rows
@@ -59,8 +58,7 @@ metros de altura, média da hora"), the DWD derived rows (the English sheet of e
 what it does give: NWS ``temperature`` and ``dewpoint`` (api.weather.gov documents neither; the
 OpenAPI document describes no observation property but ``qualityControl``), the DWD road fields (the
 BUFR element they decode from, and the time significance and period the station group writes around
-it: DWD publishes no sheet for these files) and WSV (the Pegelonline ``longname`` and unit of the series, which
-the documentation does not explain further). Where a
+it: DWD publishes no sheet for these files). Where a
 source describes a field in a sentence of its own the entry restates it with a link, and where it
 does not but the data does, the entry says what the data shows and the evidence is in a comment
 beside it (NWS ``relativehumidity``, which the API computes, and the ASOS wind and gust; IPMA ``radiacao``
@@ -68,12 +66,12 @@ is the one the data only suggests). The rest of
 this table is meant to be the source's own wording, so that a sentence here can be checked against
 what the provider says, but the older entries were written for the docs tables and not every one was
 checked against the source; the sub-daily temperature rows listed in GH-2660 were, and so were the
-Geosphere, IPMA, NWS, DWD road and WSV ``LT`` rows named above (GH-3136, the first provider group), and
+Geosphere, IPMA, NWS and DWD road rows named above (GH-3136, the first provider group), and
 then the rest of the Geosphere rows, the IMGW rows and the Météo-France observation and synop rows (GH-3136,
 the second group: the ones translated, or derived from the canonical name, against the source's text), and
-the four IPMA rows that read the canonical sentence and the WSV parameters (GH-3136, the third group), and
+the four IPMA rows that read the canonical sentence (GH-3136, the third group), and
 the DWD POI, MOSMIX, DMO, derived and SWSMOS rows (GH-3136, the fourth group), and the SMHI,
-CHMI, LHMT, Environment Agency and Hub'Eau rows (GH-3136, the fifth group), and the IPMA, NWS and Geosphere
+CHMI and LHMT rows (GH-3136, the fifth group), and the IPMA, NWS and Geosphere
 rows again against their live sources (GH-3136, the sixth group: the NWS temperature, dew point, wind and
 visibility rows now say the statistic and height the ASOS User's Guide gives), and the NOAA GHCN rows (GH-3136,
 the eighth group: the daily rows say what the readme of the files says in the unit the reader returns, where they
@@ -88,11 +86,9 @@ the reader returns for a code of the data clarifications or of the element's own
 series of the two precipitation sums that is returned and the calm of the wind direction, and removed the 10-minute
 ``max(wind_from_direction_of_gust PT10M)``).
 CHMI describes its elements only by
-name, unit, height and schedule (``metadata/meta2.csv``) and the Environment Agency by a table of parameter, period,
-statistic and unit on its reference page, so what those entries say about a window or a weighting is what the data
-show, with the evidence in a comment beside them; SMHI's windows are the ones its own CSV columns give; Hub'Eau
-states a unit, an update interval, the instant a value occurred and (for the height) the gauge zero it is relative
-to, and the entries say so. The ECCC rows (GH-3136, the seventh group) restate the entries of the glossary at
+name, unit, height and schedule (``metadata/meta2.csv``), so what those entries say about a window or a weighting
+is what the data show, with the evidence in a comment beside them; SMHI's windows are the ones its own CSV columns
+give. The ECCC rows (GH-3136, the seventh group) restate the entries of the glossary at
 climate.weather.gc.ca/glossary_e.html, which are titled as the bulk CSV columns are, and the climatological day of
 Note 16 of climate.weather.gc.ca/doc/Technical_Documentation.pdf; the OGC API collections publish field names and
 types only. Where the glossary has none (the maximum relative humidity: a heading and no text) the canonical sentence
@@ -139,92 +135,6 @@ _DWD_URBAN_SOIL_STAMP = (
     " 2015-08 to 2026-11), so wetterdienst leaves the position null."
 )
 
-# Pegelonline serves the same parameters at whatever interval each station records at, so these are
-# declared once and expanded over the resolutions below rather than written out five times. The
-# resolution names must stay in step with `_EQUIDISTANCE_TO_RESOLUTION` in the provider module; a
-# name that drifts out of step leaves its parameters with the canonical sentence in place of the
-# source's, which `test_wsv_every_parameter_is_described` catches.
-_WSV_PEGEL_RESOLUTIONS = ("1_minute", "5_minutes", "10_minutes", "15_minutes", "hourly")
-_HUBEAU_RESOLUTIONS = ("5_minutes", "6_minutes", "10_minutes", "15_minutes", "hourly")
-
-# Pegelonline names each timeseries in German (``longname``), e.g. HL is LUFTFEUCHTE and SIGH
-# SIGNIFIKANTEWELLENHÖHE, and says of its measurements: "tagesaktuelle Rohdaten" that "die Wasserstraßen- und
-# Schifffahrtsverwaltung des Bundes (WSV) stellt diese ungeprüften Rohdaten bereit"
-# (https://www.pegelonline.wsv.de/webservice/ueberblick), one value at every ``equidistance`` minutes of the series
-# ("Abstand der Messwerte in Minuten", the REST documentation, which is what the resolution of a request names). It
-# explains neither a shortname nor says whether a value is an instant or an aggregate of its interval, so the
-# descriptions state the raw data, the interval and the unit the series is published in and no statistic: they were
-# "average ... during time scale" and then "a reading" before GH-3136, which the source states of none. The longnames
-# and units are those of the stations list of 2026-10-21 (786 stations): a series is named ``X ROHDATEN`` or
-# ``X_ROHDATEN`` in most series (not for every shortname: 11 of the 20 on the list have none), and some are named
-# ``X``, which the source does not label raw but whose values are the ``measurements.json`` the sentence above
-# covers (no station has both for one shortname). The shortnames CL, NIEDERSCHLAG and NIEDERSCHLAGSINTENSITÄT are on
-# no station of that list (``stations.json?timeseries=<shortname>`` answers 0 stations for each, as for ``N`` and
-# ``NI``), so the three parameters that declared them are gone (GH-3242).
-_WSV_PEGEL_RAW = "unchecked raw data (the source's ungeprüfte Rohdaten), one value per recording interval of the series"
-_WSV_PEGEL_PARAMETERS = {
-    "DFH": f"Clearance height (DURCHFAHRTSHÖHE), in cm: {_WSV_PEGEL_RAW}.",
-    "GRU": f"Groundwater level (GRUNDWASSER ROHDATEN), in m above NHN (the series' unit m+NHN): {_WSV_PEGEL_RAW}.",
-    "HL": f"Relative humidity of the air (LUFTFEUCHTE), in %: {_WSV_PEGEL_RAW}.",
-    "LF": (
-        "Electric conductivity (ELEKTRISCHE_LEITFÄHIGKEIT_ROHDATEN), published in µS/cm or mS/cm and returned in "
-        f"µS/cm: {_WSV_PEGEL_RAW}."
-    ),
-    "LT": (
-        "Air temperature (LUFTTEMPERATUR ROHDATEN, or LUFTTEMPERATUR at some stations), in °C; the source states no "
-        f"height: {_WSV_PEGEL_RAW}."
-    ),
-    "MAXH": f"Maximum wave height (MAXIMALEWELLENHÖHE), in cm (the reader also accepts m): {_WSV_PEGEL_RAW}.",
-    "O2": (
-        f"Oxygen level (SAUERSTOFFGEHALT, or SAUERSTOFFGEHALT ROHDATEN at some stations), in mg/l: {_WSV_PEGEL_RAW}."
-    ),
-    "PH": f"pH (PH-WERT), a number without unit (the series' unit is --): {_WSV_PEGEL_RAW}.",
-    "Q": (f"Discharge (ABFLUSS_ROHDATEN, or ABFLUSS at some stations), in m³/s: {_WSV_PEGEL_RAW}."),
-    "R": (
-        "Direction the water current flows towards (RICHTUNGSTROM), in degrees from 0 to 359 clockwise from magnetic "
-        "north (not true north), the meaning of the series' unit MGN as WSV confirmed; it is where the water goes, not "
-        f"where it comes from: {_WSV_PEGEL_RAW}."
-    ),
-    "SIGH": (f"Significant wave height (SIGNIFIKANTEWELLENHÖHE), in cm (the reader also accepts m): {_WSV_PEGEL_RAW}."),
-    "SW": (
-        "Visibility (SICHTWEITE), in m; the source states nothing more of it, such as how it is determined. The one "
-        "station that publishes it (stations list of 2026-10-23), Herrendurchstich, records wind beside it, so it is "
-        "taken as the visibility in the air. 34,497 of its 44,624 values of 31 days (77 %) lie within 100 m of the "
-        "highest, 19,963 m, which may be a limit of the instrument that the source does not state, so a value near "
-        f"it is not necessarily a distance at which an object ended to be made out: {_WSV_PEGEL_RAW}."
-    ),
-    "TP": (
-        "Wave period (WELLENPERIODE), published in 1/100 s and returned in s (the reader also accepts s): "
-        f"{_WSV_PEGEL_RAW}."
-    ),
-    "TR": (
-        "Turbidity (TRÜBUNG, or TRÜBUNG_ROHDATEN at one station), published in FNU, TE/F or NTU, the formazin "
-        f"scale, and returned unscaled as NTU: {_WSV_PEGEL_RAW}."
-    ),
-    "V": (
-        "Volume (VOLUMEN), in m³; the source does not say of what. The one station that publishes it (stations list of "
-        "2026-10-23) is DIEMELTALSPERRE, a reservoir, where it never falls as the water level W of the station rises "
-        "(2,914 paired values of 31 days), so it is taken as the volume of water held in the reservoir: "
-        f"{_WSV_PEGEL_RAW}."
-    ),
-    "VA": (
-        f"Flow speed (FLIESSGESCHWINDIGKEIT_ROHDATEN), published in m/s or cm/s and returned in m/s: {_WSV_PEGEL_RAW}."
-    ),
-    "W": (
-        "Water level (WASSERSTAND ROHDATEN, or WASSERSTAND at two gauges), published in cm or, at some gauges, in m+NN "
-        "or m+PNP, and read in cm, the unit the model declares (the default unit of a water level is m). The m+PNP "
-        "series and the cm series that carry a gauge zero (gaugeZero, the Pegelnullpunkt) are relative to it, and "
-        "each gauge zero is that gauge's own. The m+NN series are relative to "
-        "NN. 28 cm series (stations list of 2026-10-21) publish no gauge zero and the source states no reference for "
-        f"them, so values of different stations do not in general share a reference: {_WSV_PEGEL_RAW}."
-    ),
-    "WG": f"Wind speed (WINDGESCHWINDIGKEIT), in m/s; the source states no height: {_WSV_PEGEL_RAW}.",
-    "WR": f"Wind direction (WINDRICHTUNG), in degrees; the source states no height: {_WSV_PEGEL_RAW}.",
-    "WT": (
-        f"Water temperature (WASSERTEMPERATUR ROHDATEN, or WASSERTEMPERATUR at some stations), in °C: {_WSV_PEGEL_RAW}."
-    ),
-}
-
 
 # The daily temperature file of MIDAS Open holds the extremes of 12 and 24 hour windows (`ob_hour_count`): the 24
 # hours ending 09:00 (09-09Z), or its two halves, 21-09Z ending 09:00 and 09-21Z ending 21:00. A day is the 24 hours
@@ -249,9 +159,6 @@ _MO_GRASS_STAMP = (
 _ECCC_DAY = (
     "the climatological day (at a station that observes all day, since July 1961, 0601 UTC to 0600 UTC of the next day)"
 )
-
-# the window of a daily value of the Environment Agency hydrology API (see the comment at its entries)
-_EA_DAY = "the 24 hours from 09:00 of the day it is dated to 09:00 of the next (the source gives no zone; read as UTC)"
 
 
 # The evidence of the DWD claims that the sources do not state (GH-3136, 2026-10-21, key-less):
@@ -510,40 +417,6 @@ _HUNGAROMET = {
 }
 
 SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
-    # The swagger of the hydrometry API (https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs, read 2026-10-22):
-    # `date_obs` is the "Date d'observation hydro : date, exprimée en TU, d'occurence de la donnée" and `resultat_obs`
-    # the "valeur de la mesure hydrométrique", so a value is dated by the instant it occurred and no mean or interval
-    # is stated; the station referential's `altitude_ref_alti_station` is the "altitude du zéro de l'échelle dans le
-    # système altimétrique spécifié (en mètres)", of which the swagger says "Cette information permet de convertir
-    # des hauteurs relatives en hauteurs absolues sur une échelle", so the height H is relative to the zero of the
-    # gauge. 1,478 of the 4,195 stations in service give no such altitude and 215 more name no known system, so the
-    # conversion is not possible everywhere (read 2026-10-22). The page of the API
-    # (https://hubeau.eaufrance.fr/page/api-hydrometrie, read 2026-10-21 through data.gouv.fr's copy of it) gives the
-    # units, "exprimées en mm pour les hauteurs d'eau et en l/s pour les débits", and the update interval, "toutes les
-    # 5 à 60 minutes".
-    "HubeauMetadata": {
-        (resolution, "data", name_original): description
-        for resolution in _HUBEAU_RESOLUTIONS
-        for name_original, description in (
-            (
-                "H",
-                (
-                    "Water height (hauteur d'eau, grandeur H), published in mm and updated by the producer every 5 to "
-                    "60 minutes. Each value is dated by the instant it occurred; the source states no mean or "
-                    "interval. It is relative to the zero of the station's gauge, so stations share no reference "
-                    "level. The station's `gauge_zero` is the altitude of that zero in metres, in the system "
-                    "`gauge_zero_datum` names, where the source gives one."
-                ),
-            ),
-            (
-                "Q",
-                (
-                    "Flow (débit, grandeur Q), published in l/s and updated by the producer every 5 to 60 minutes. "
-                    "Each value is dated by the instant it occurred; the source states no mean or interval."
-                ),
-            ),
-        )
-    },
     # CHMI describes its elements only by name, unit, height and schedule: ``metadata/meta2.csv`` (NAME, UN_DESCRIPTION,
     # HEIGHT, SCHEDULE, in Czech: "Teplota" "°C" 2 "AVG,06:00,13:00,20:00") and, for the monthly and annual files, the
     # TIMEFUNCTION and MDFUNCTION of each row; Klimatologicka_data_popis.pdf says only that the monthly and annual
@@ -582,6 +455,28 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             'one value every ten minutes. The source states no statistic; its "Rychlost prům" (prům = průměr) is '
             "the separate element Fprum."
         ),
+        ("10_minutes", "data", "Fprum"): (
+            'Mean wind speed of the 10 minutes up to the stamp ("Rychlost prům": prům = průměr, mean), at 10 m by '
+            "convention. The source does not say how it is averaged, nor how it differs from the element F. Some "
+            "stations write it in whole m/s (Cheb, 2025)."
+        ),
+        ("10_minutes", "data", "Fmax"): (
+            'Strongest gust of the 10 minutes up to the stamp ("Max rychlost", the maximum speed), at 10 m by '
+            "convention. The source does not say over how many seconds a gust is averaged."
+        ),
+        ("10_minutes", "data", "D"): (
+            'Direction the wind is blowing from ("Směr větru"), in degrees clockwise from north (360), one value every '
+            'ten minutes. The source states no statistic; its "Směr větru prům" (prům = průměr) is the separate '
+            "element Dprum."
+        ),
+        ("10_minutes", "data", "Dprum"): (
+            'Mean direction of the wind of the 10 minutes up to the stamp ("Směr větru prům"), in degrees clockwise '
+            "from north, which it writes as 360 or 0. The source does not say how it is averaged."
+        ),
+        ("10_minutes", "data", "Dmax"): (
+            'Direction of the strongest gust of the 10 minutes up to the stamp ("Směr Fmax"), in degrees clockwise '
+            "from north (360)."
+        ),
         ("10_minutes", "data", "H"): (
             "Relative humidity at 2 m, one value every ten minutes. The source states no statistic."
         ),
@@ -616,6 +511,10 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             "(14 of 14 days at Praha-Ruzyně and Brno-Tuřany, 12 to 18 August 2025), which are above the highest "
             "reading of the finer series of the mean wind (`Fprum`) by a factor of 1.4 to 2.2, so it is a gust and "
             "no mean."
+        ),
+        ("daily", "data", "Dmax"): (
+            'Direction of the strongest gust of the day it is dated ("Směr Fmax"), in degrees clockwise from north '
+            "(360). A day whose gust (Fmax) is 0 is written with the direction 0: a calm, which has none and is null."
         ),
         ("daily", "data", "H"): (
             "Relative humidity at 2 m, the daily mean: the plain average of the observations at 06:00, 13:00 and "
@@ -2872,36 +2771,6 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             "DMI turns the codes of its source into numbers: -1 (less than 0.5 cm) is 0.5 and -2 is 0."
         ),
     },
-    # the "Revised service" table of https://environment.data.gov.uk/hydrology/doc/reference (read 2026-10-21): "Flow
-    # 15min instantaneous m3/s", "Flow daily mean, min, max m3/s", "Level 15min instantaneous m", "Level daily min,
-    # max m", "GroundwaterLevel sub-daily instantaneous Groundwater Logged mAOD" ("for logged groundwater data the
-    # sub-daily values may be a mix of 15min and hourly intervals"), and of the unit "m (for meters with an unspecified
-    # datum)", against "mAOD" and "mASD". Every river level measure of the measures listing has the unit m (2,638 each
-    # of level-i-900, level-max-86400 and level-min-86400). The daily window is not in the documentation: a daily
-    # reading is stamped 09:00 and the mean of a day equals the mean of the 15 minute flows from that 09:00 to the
-    # next in 27 of 27, 30 of 30 and 27 of 27 days (Felsted in Feb and Jul 2025, Ulting Sarasota in Feb 2025; no
-    # other start hour does), and a maximum or minimum is stamped at the instant of the extreme inside it
-    "EAHydrologyMetadata": {
-        ("15_minutes", "data", "flow-i-900"): "instant flow at timestamp",
-        ("15_minutes", "data", "level-i-900"): (
-            "instant river water level at timestamp, in the source's unit m, relative to an unspecified datum (the "
-            "unit is not mAOD or mASD)"
-        ),
-        ("15_minutes", "data", "gw-logged-i-subdaily"): (
-            "logged groundwater level at timestamp, in metres above ordnance datum, every 15 minutes to every hour"
-        ),
-        ("daily", "data", "flow-m-86400"): f"daily mean flow, over {_EA_DAY}",
-        ("daily", "data", "flow-max-86400"): f"daily maximum flow, within {_EA_DAY}",
-        ("daily", "data", "flow-min-86400"): f"daily minimum flow, within {_EA_DAY}",
-        ("daily", "data", "level-max-86400"): (
-            f"daily maximum river water level, within {_EA_DAY}, in the source's unit m, relative to an unspecified "
-            "datum"
-        ),
-        ("daily", "data", "level-min-86400"): (
-            f"daily minimum river water level, within {_EA_DAY}, in the source's unit m, relative to an unspecified "
-            "datum"
-        ),
-    },
     "EcccObservationMetadata": {
         # ECCC's glossary (climate.weather.gc.ca/glossary_e.html) has an entry for most of the fields, titled as the
         # bulk CSV column is ("Mean Temperature (C)", "Snow on the Ground (cm)", "Total Snow (cm)"); the technical
@@ -3285,80 +3154,6 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
         ("monthly", "data", "tlmax"): "Air temperature at 2 m height, monthly maximum of the 24-hour maxima",
         ("monthly", "data", "tlmin"): "Air temperature at 2 m height, monthly minimum of the 24-hour minima",
         ("monthly", "data", "vv_mittel"): "Wind speed, monthly mean of the 24-hour means.",
-    },
-    "ImgwHydrologyMetadata": {
-        # CODZ_publiczne_format.txt: "COSTAN - Stan wody [cm]", "COPRZP - Przepływ [m^3/s]", "COPTMP - Temperatura
-        # wody [st. C]" and the sentinels "Stan wody 9999 albo NULL oznacza brak danych w bazie", "Przepływ 99999.999
-        # albo NULL oznacza, że przepływ w tym dniu nie był opracowywany", "Temperatura 99.9 albo NULL oznacza brak
-        # danych"; MIES_publiczne_format.txt: "MCWSKEX - Wskaźnik ekstremum (1 - minimum, 2 - średnia, 3 -
-        # maksimum)" over the same three fields, read 2026-10-21
-        ("daily", "hydrology", "przepływ"): (
-            "Discharge (Przepływ), in m³/s, one value per day. The source's 99999.999 or NULL, a discharge that was "
-            "not worked out for the day, is null."
-        ),
-        ("daily", "hydrology", "stan wody"): (
-            "Water level (Stan wody), in cm, one value per day. The source's 9999 or NULL (no data) is null. "
-            "The stage is measured from the zero of the station's gauge, so stations share no reference level; the "
-            "station's `gauge_zero` is the altitude of today's zero in m a.s.l., as the station list gives it. IMGW "
-            "has moved the zero of some gauges (Warszawa-Nadwilanówka, 152210040, by about 2 m at the start of the "
-            "hydrological year 1991), and an older stage is measured from the zero of its time, which the source "
-            "does not publish."
-        ),
-        ("daily", "hydrology", "temperatura wody"): (
-            "Water temperature (Temperatura wody), in °C, one value per day. The source's 99.9 or NULL (no data, for "
-            "instance at a station that measures no temperature) is null."
-        ),
-        ("monthly", "hydrology", "maksymalna przepływ"): (
-            "Monthly maximum of the discharge (Przepływ), in m³/s (the extremum indicator of the file is 3). The "
-            "source's 99999.999 or NULL, no data or gaps in the month's observations, is null."
-        ),
-        ("monthly", "hydrology", "maksymalna stan wody"): (
-            "Monthly maximum of the water level (Stan wody), in cm (the extremum indicator of the file is 3). The "
-            "source's 9999 or NULL, no data or gaps in the month's observations, is null. "
-            "The stage is measured from the zero of the station's gauge, so stations share no reference level; the "
-            "station's `gauge_zero` is the altitude of today's zero in m a.s.l., as the station list gives it. IMGW "
-            "has moved the zero of some gauges (Warszawa-Nadwilanówka, 152210040, by about 2 m at the start of the "
-            "hydrological year 1991), and an older stage is measured from the zero of its time, which the source "
-            "does not publish."
-        ),
-        ("monthly", "hydrology", "maksymalna temperatura wody"): (
-            "Monthly maximum of the water temperature (Temperatura wody), in °C (the extremum indicator of the file is "
-            "3). The source's 99.9 or NULL, no data or gaps in the month's observations, is null."
-        ),
-        ("monthly", "hydrology", "minimalna przepływ"): (
-            "Monthly minimum of the discharge (Przepływ), in m³/s (the extremum indicator of the file is 1). The "
-            "source's 99999.999 or NULL, no data or gaps in the month's observations, is null."
-        ),
-        ("monthly", "hydrology", "minimalna stan wody"): (
-            "Monthly minimum of the water level (Stan wody), in cm (the extremum indicator of the file is 1). The "
-            "source's 9999 or NULL, no data or gaps in the month's observations, is null. "
-            "The stage is measured from the zero of the station's gauge, so stations share no reference level; the "
-            "station's `gauge_zero` is the altitude of today's zero in m a.s.l., as the station list gives it. IMGW "
-            "has moved the zero of some gauges (Warszawa-Nadwilanówka, 152210040, by about 2 m at the start of the "
-            "hydrological year 1991), and an older stage is measured from the zero of its time, which the source "
-            "does not publish."
-        ),
-        ("monthly", "hydrology", "minimalna temperatura wody"): (
-            "Monthly minimum of the water temperature (Temperatura wody), in °C (the extremum indicator of the file is "
-            "1). The source's 99.9 or NULL, no data or gaps in the month's observations, is null."
-        ),
-        ("monthly", "hydrology", "średnia przepływ"): (
-            "Monthly mean of the discharge (Przepływ), in m³/s (the extremum indicator of the file is 2). The source's "
-            "99999.999 or NULL, no data or gaps in the month's observations, is null."
-        ),
-        ("monthly", "hydrology", "średnia stan wody"): (
-            "Monthly mean of the water level (Stan wody), in cm (the extremum indicator of the file is 2). The "
-            "source's 9999 or NULL, no data or gaps in the month's observations, is null. "
-            "The stage is measured from the zero of the station's gauge, so stations share no reference level; the "
-            "station's `gauge_zero` is the altitude of today's zero in m a.s.l., as the station list gives it. IMGW "
-            "has moved the zero of some gauges (Warszawa-Nadwilanówka, 152210040, by about 2 m at the start of the "
-            "hydrological year 1991), and an older stage is measured from the zero of its time, which the source "
-            "does not publish."
-        ),
-        ("monthly", "hydrology", "średnia temperatura wody"): (
-            "Monthly mean of the water temperature (Temperatura wody), in °C (the extremum indicator of the file is "
-            "2). The source's 99.9 or NULL, no data or gaps in the month's observations, is null."
-        ),
     },
     "ImgwMeteorologyMetadata": {
         # the wording is that of the Polish field lists (k_d, k_d_t, o_d, s_d, s_d_t, k_m_d, k_m_t, o_m, s_m_d and
@@ -3911,11 +3706,6 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             "wind speed, the 2-minute average of the ASOS, at about 10 m (the federal siting standard, with some "
             "variance permitted)"
         ),
-    },
-    "WsvPegelMetadata": {
-        (resolution, "data", name_original): description
-        for resolution in _WSV_PEGEL_RESOLUTIONS
-        for name_original, description in _WSV_PEGEL_PARAMETERS.items()
     },
     "AemetObservationMetadata": {
         ("annual", "data", "p_max"): "Greatest daily precipitation of the year, and its date.",
@@ -4718,6 +4508,55 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
     # (every minute) of the 1 minute parameters; that is left out on purpose, as the cadence is the station's (seen on
     # 2026-12-18, GH-4861: Abisko 1,547 values a day, Stockholm-Bromma 25, Umåker one every 5 minutes)
     "SmhiObservationMetadata": {
+        ("15_minutes", "data", "14"): "Precipitation amount. Sum over 15 minutes, four times per hour.",
+        ("hourly", "solar", "10"): (
+            "Sunshine duration, the time the direct radiation exceeds 120 W/m². Sum over the hour ending at the "
+            "timestamp."
+        ),
+        ("hourly", "solar", "11"): (
+            "Global irradiance on a horizontal surface. Mean over the hour ending at the timestamp."
+        ),
+        ("hourly", "solar", "24"): (
+            "Long-wave irradiance from the atmosphere onto a horizontal surface. Mean over one hour, once per hour."
+        ),
+        ("hourly", "temperature_extreme", "26"): (
+            "Air temperature at 2 m. Minimum over the 12 hours ending at the timestamp, given at 06 and 18 UTC only."
+        ),
+        ("hourly", "temperature_extreme", "27"): (
+            "Air temperature at 2 m. Maximum over the 12 hours ending at the timestamp, given at 06 and 18 UTC only."
+        ),
+        ("hourly", "cloudiness", "29"): (
+            "Cloud amount of the lowest layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "28"): (
+            "Height of the base of the lowest cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null. A height can stand beside a sky that cannot be seen."
+        ),
+        ("hourly", "cloudiness", "31"): (
+            "Cloud amount of the second layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "30"): (
+            "Height of the base of the second cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null."
+        ),
+        ("hourly", "cloudiness", "33"): (
+            "Cloud amount of the third layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "32"): (
+            "Height of the base of the third cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null."
+        ),
+        ("hourly", "cloudiness", "35"): (
+            "Cloud amount of the fourth layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "34"): (
+            "Height of the base of the fourth cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null."
+        ),
         ("1_minute", "data", "43"): "Relative humidity at 2 m. Instantaneous value.",
         ("1_minute", "data", "44"): "Air pressure reduced to sea level. Instantaneous value.",
         ("1_minute", "data", "45"): "Air temperature at 2 m. Instantaneous value.",
@@ -5097,16 +4936,6 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
     "DwdPoiMetadata": {
         ("hourly", "data"): "Hourly weather reports of the last day, for the stations DWD forecasts for.",
     },
-    "EAHydrologyMetadata": {
-        ("15_minutes", "data"): (
-            "Station observations of flow, river water level and groundwater level for England, instantaneous "
-            "values mainly every 15 minutes (the logged groundwater level every 15 minutes to every hour)."
-        ),
-        ("daily", "data"): (
-            "Daily station observations of flow (mean, minimum, maximum) and river water level (minimum, "
-            "maximum) for England."
-        ),
-    },
     "EcccObservationMetadata": {
         ("daily", "data"): "Historical daily station observations for Canada.",
         ("hourly", "data"): (
@@ -5123,17 +4952,6 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
         ("daily", "data"): "Historical daily station observations for Austria, with quality information.",
         ("hourly", "data"): "Historical hourly station observations for Austria, with quality information.",
         ("monthly", "data"): "Historical monthly station observations for Austria, with quality information.",
-    },
-    "HubeauMetadata": {
-        (resolution, "data"): (
-            "Real-time observations of flow and stage (water height) of the French hydrometric network, stored by "
-            "the producer every 5 to 60 minutes; the source keeps a history of one month."
-        )
-        for resolution in _HUBEAU_RESOLUTIONS
-    },
-    "ImgwHydrologyMetadata": {
-        ("daily", "hydrology"): "historical daily hydrology data.",
-        ("monthly", "hydrology"): "historical monthly hydrology data.",
     },
     "ImgwMeteorologyMetadata": {
         ("daily", "climate"): "Daily data of the climatological stations (klimat).",
@@ -5174,13 +4992,6 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
             ("temperature_air", "Air temperature of the snow telemetry stations."),
             ("temperature_soil", "Soil temperature of the snow telemetry stations at the depths of their sensors."),
         )
-    },
-    "WsvPegelMetadata": {
-        (resolution, "data"): (
-            "Recent data (last 31 days) of German waterways including water level and discharge for "
-            "most stations but may also include chemical, meteorologic and other types of values."
-        )
-        for resolution in _WSV_PEGEL_RESOLUTIONS
     },
 }
 

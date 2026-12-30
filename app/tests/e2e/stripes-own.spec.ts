@@ -39,6 +39,10 @@ async function saveFrom(page: Page, menuLabel: string, item: string) {
 }
 
 test.describe('DWD\'s stripes, made by the app of the annual values of the generic API', () => {
+  // the values come from DWD through the backend, which is what is held here; when DWD is slow that takes longer than a test has by default, and than the
+  // 60 s the tests below wait for the chart (GH-5306)
+  test.setTimeout(240_000)
+
   test('are shown, saved as an image and as a table, with no request to a stripes route of the backend', async ({ page }) => {
     const hits = await refuseStripesRoutes(page)
     const asked: string[] = []
@@ -142,7 +146,7 @@ test.describe('the stripes of NOAA\'s GHCN daily, calculated from the days by th
     const csv = readFileSync((await table.path())!, 'utf8')
     expect(csv).toContain('NOAA National Centers for Environmental Information')
     expect(csv).toContain('Creative Commons Zero')
-    // New York's record starts in 1869, and its running year has no value yet
+    // New York's record starts in 1869
     expect(csv.split('\n').filter(line => /^\d{4},/.test(line)).length).toBeGreaterThan(100)
 
     expect(hits).toEqual([])
@@ -157,11 +161,11 @@ test.describe('the stripes of NOAA\'s GHCN daily, calculated from the days by th
     expect(body.values.length).toBeGreaterThan(100)
     // a few kilobytes where the days are megabytes
     expect((await first.body()).length).toBeLessThan(60_000)
-    // the year that is running is no year with a value until it is complete. Where NCEI does not give the file (down, or a 404 for the station) the backend reads the AWS mirror,
+    // the year that is running has no value until the last days of December (`checkRunningYear`). Where NCEI does not give the file (down, or a 404 for the station) the backend reads the AWS mirror,
     // whose file may end in an earlier year; the app's answer says so in its `metadata.warnings` (GH-4390), and the running year is
     // then not asked for (GH-4387). Where NCEI answered it still is.
     const mirror = readFromMirror(body)
-    const { checked, problem } = checkRunningYear(body.values, new Date().getUTCFullYear(), mirror)
+    const { checked, problem } = checkRunningYear(body.values, new Date(), mirror)
     expect(problem).toBeNull()
     if (!checked)
       testInfo.annotations.push({ type: 'running-year-not-checked', description: 'NCEI did not give the file (source-fallback): the file is the AWS mirror\'s, which may end before the running year (GH-4387)' })

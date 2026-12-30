@@ -667,7 +667,7 @@ def _read_dwd_road(monkeypatch: pytest.MonkeyPatch) -> object:
         pytest.skip("eccodes and pdbufr required")
     reading = _flat({"#1#shortStationName": "A006", "#1#airTemperature": 285.0})
     monkeypatch.setattr("pdbufr.read_bufr", lambda *_args, **_kwargs: reading)
-    _stub_downloads(monkeypatch, [BytesIO(b"x" * 500), BytesIO(b"x" * 500)])
+    _stub_downloads(monkeypatch, [BytesIO(b"BUFR" + b"x" * 496), BytesIO(b"BUFR" + b"x" * 496)])
     original = road_api.download_files
 
     def download_files(**kwargs: object) -> list[File]:
@@ -743,24 +743,6 @@ def _read_chmi(monkeypatch: pytest.MonkeyPatch) -> object:
         options=Options(drop_nulls=True),
     )
     return stations_result(request, "daily", "data", CHEB).values().all()
-
-
-def _read_imgw_hydrology(monkeypatch: pytest.MonkeyPatch) -> object:
-    """Read the monthly archive of a station."""
-    from tests.provider.imgw.hydrology.test_values_frames import STATION, _serve  # noqa: PLC0415
-    from tests.provider.value_stubs import _day  # noqa: PLC0415
-    from wetterdienst.provider.imgw import fileindex as imgw_fileindex  # noqa: PLC0415
-    from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest  # noqa: PLC0415
-
-    _serve(monkeypatch, "mies_2023.zip", "mies_2023_03.csv", "149180020,CHALUPKI,Odra,2023,03,2,141,12.5,9.9\n")
-    _dated(monkeypatch, imgw_fileindex, "download_files")
-    request = ImgwHydrologyRequest(
-        parameters=[("monthly", "hydrology")],
-        start=_day(2023, 1, 1),
-        end=_day(2023, 1, 31),
-        settings=Settings(cache_disable=True),
-    )
-    return stations_result(request, "monthly", "hydrology", STATION).values().all()
 
 
 def _read_imgw_meteorology(monkeypatch: pytest.MonkeyPatch) -> object:
@@ -897,7 +879,6 @@ READERS = {
     ("dwd", "swsmos"): _read_dwd_swsmos,
     ("dwd", "uvi"): _read_dwd_uvi,
     ("hungaromet", "observation"): _read_hungaromet,
-    ("imgw", "hydrology"): _read_imgw_hydrology,
     ("imgw", "meteorology"): _read_imgw_meteorology,
     ("ipma", "observation"): _read_ipma,
     ("meteofrance", "synop"): _read_meteofrance_synop,

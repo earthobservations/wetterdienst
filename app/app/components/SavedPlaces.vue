@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { SavedPlace } from '~/utils/saved-places'
-import { SAVED_PLACE_NAME_MAX, SAVED_PLACES_MAX } from '~/utils/saved-places'
+import { SAVED_PLACE_NAME_MAX, SAVED_PLACES_MAX, savedPlaceLine } from '~/utils/saved-places'
 
 // The reader's saved places (GH-4618) as a dropdown over the choice of a place or station, in the station picker of the tools
-// that have one and in "Ask the weather": the list of towns and stations the reader kept (`useSavedPlaces`, at most ten, in the
+// that have one: the list of towns and stations the reader kept (`useSavedPlaces`, at most ten, in the
 // browser only) to choose from, and a panel to rename, reorder, make the default and remove entries (a removal with Undo). It
 // only chooses and manages (GH-4793): a place is kept with the Save control beside the name of what is shown (`SavePlace`), and
 // the dropdown is not there while the list is empty. What choosing an entry does is the page's (`choose`): a station of the
 // page's own network is picked as it is, any other entry has its position used for the page's own nearest station.
 //
+// In "Ask the weather" only the panel is here (`panelOnly`): its place dialog lists the entries (AppCommandPalette.vue) and has the "Manage" that asks for it.
+//
 // The panel is a disclosure that follows its button in the tab order (not a popover or a dialog), as the stored
 // position's control is. Everything it says is in a polite status that is in the tree from the start. A full list that a
 // Save control found asks it to open (`useSavedPlacesManager`).
+const props = defineProps<{
+  /** The panel alone, without the dropdown and its buttons: "Ask the weather" chooses in its place dialog, which also asks for the panel (GH-5325) */
+  panelOnly?: boolean
+}>()
 const emit = defineEmits<{
   /** An entry was chosen in the dropdown */
   choose: [entry: SavedPlace]
+  /** The panel was closed by its button or Escape */
+  closed: []
 }>()
 
 const { t } = useI18n()
@@ -25,17 +33,19 @@ const manager = useSavedPlacesManager()
 
 const status = ref('')
 const manageOpen = ref(false)
+// what was said of an edit is over when the reader goes on to choose a place elsewhere: "Ask the weather" says so (GH-5330)
+defineExpose({
+  clearStatus: () => {
+    status.value = ''
+  },
+})
 const panelId = useId()
 const manageButton = ref<{ $el: HTMLElement } | null>(null)
 const root = ref<HTMLElement | null>(null)
 const panel = ref<HTMLElement | null>(null)
 
-/** What an entry is, in a line: a town or a station (with its network), and where it lies */
 function describe(entry: SavedPlace): string {
-  const kind = entry.kind === 'station' && entry.station
-    ? t('savedPlaces.kindStation', { network: `${entry.station.provider}/${entry.station.network}` })
-    : t('savedPlaces.kindTown')
-  return [kind, entry.region, entry.id === defaultId.value ? t('savedPlaces.defaultTag') : null].filter(Boolean).join(' · ')
+  return savedPlaceLine(entry, entry.id === defaultId.value, t)
 }
 
 const menuItems = computed<DropdownMenuItem[][]>(() => [
@@ -93,6 +103,9 @@ function focusRow(id: string, action: string) {
 async function moveEntry(entry: SavedPlace, step: -1 | 1) {
   move(entry.id, step)
   const index = places.value.findIndex(one => one.id === entry.id)
+  // taken out by another tab, unheard until this press: there is nothing to say of its place
+  if (index < 0)
+    return
   status.value = t('savedPlaces.moved', { name: entry.name, position: index + 1, total: places.value.length })
   await nextTick()
   // at the end of the list the control that was pressed is disabled: the other one takes the focus
@@ -104,11 +117,24 @@ async function moveEntry(entry: SavedPlace, step: -1 | 1) {
     focusRow(entry.id, step === -1 ? 'down' : 'up')
 }
 
+/** The entry the status has named the default: what it says is taken back when another becomes it elsewhere (the place dialog, another tab) */
+let saidDefault: string | null = null
+watch(defaultId, (id) => {
+  if (saidDefault && id !== saidDefault) {
+    saidDefault = null
+    status.value = ''
+  }
+})
+
 function makeDefault(entry: SavedPlace) {
   // the default already: nothing changes, so nothing is announced
   if (entry.id === defaultId.value)
     return
   setDefault(entry.id)
+  // taken out by another tab, unheard until this press: it is no default, and nothing is said of it
+  if (defaultId.value !== entry.id)
+    return
+  saidDefault = entry.id
   status.value = t('savedPlaces.nowDefault', { name: entry.name })
 }
 
@@ -173,6 +199,10 @@ function closePanel() {
   manageOpen.value = false
   renaming.value = null
   manageButton.value?.$el.focus()
+  // with no dropdown, whose next choice clears it, what was said of an edit would stay on the page
+  if (props.panelOnly)
+    status.value = ''
+  emit('closed')
 }
 
 // the panel closes where the last entry is removed, and where the list has none to manage
@@ -183,9 +213,12 @@ watch(() => places.value.length, (count) => {
 
 // a Save control that found the list full asks for the panel (GH-4793): it opens, and the focus goes to it
 async function openRequested() {
-  if (!manager.requested.value || !places.value.length)
+  if (!manager.requested.value)
     return
+  // a list that has been emptied meanwhile (another tab) has no panel, and the request is over: it must not open on a later page
   manager.requested.value = false
+  if (!places.value.length)
+    return
   manageOpen.value = true
   await nextTick()
   panel.value?.focus()
@@ -203,7 +236,7 @@ watch(manager.requested, openRequested)
 <template>
   <!-- not there while the list is empty (GH-4793): the Save control is where a place is kept, and a dropdown of none is no use -->
   <div v-if="places.length" ref="root" class="flex flex-col gap-2" data-testid="saved-places" data-print="hide">
-    <div class="flex flex-wrap items-center gap-2">
+    <div v-if="!panelOnly" class="flex flex-wrap items-center gap-2">
       <UDropdownMenu :items="menuItems" :modal="false" :content="{ align: 'start' }" :ui="{ content: 'min-w-64 max-w-[calc(100vw-2rem)]' }">
         <UButton
           type="button"
@@ -238,6 +271,7 @@ watch(manager.requested, openRequested)
       ref="panel"
       tabindex="-1"
       class="flex flex-col gap-2 rounded-lg border border-default p-3"
+      :class="panelOnly ? 'mt-3' : ''"
       :aria-label="t('savedPlaces.manageTitle')"
       data-testid="saved-places-panel"
       @keydown.esc.stop="closePanel"

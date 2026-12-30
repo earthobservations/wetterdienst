@@ -25,6 +25,7 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.fetch_ahead import FilesAhead
 from wetterdienst.model.metadata import DatasetModel, ParameterModel, group_parameters_by_dataset
+from wetterdienst.model.quality_flags import SPEED_BESIDE, calm, join_quality_flags, null_sentinels
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.chmi.observation.metadata import LAST_YEAR, ChmiObservationMetadata
@@ -35,16 +36,19 @@ from wetterdienst.provider.chmi.observation.parser import (
     parse_chmi_values_subdaily,
 )
 from wetterdienst.util.network import (
+    RemoteFileNotFoundError,
     _without_url_secrets,
     download_file,
     list_remote_files_fsspec,
     naming_unreadable_download,
 )
 from wetterdienst.util.response_warnings import warn_response
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -83,6 +87,11 @@ _RESOLUTION_CONFIG: dict[Resolution, dict] = {
             "H": ("humidity", None),
             "P": ("air_pressure", None),
             "F": ("wind", None),
+            "Fprum": ("wind", None),
+            "Fmax": ("wind", None),
+            "D": ("wind", None),
+            "Dprum": ("wind", None),
+            "Dmax": ("wind", None),
         },
     },
     Resolution.HOURLY: {
@@ -109,6 +118,7 @@ _RESOLUTION_CONFIG: dict[Resolution, dict] = {
             "P": ("air_pressure", "AVG"),
             "F": ("wind", "AVG"),
             "Fmax": ("wind", "00:00"),
+            "Dmax": ("wind", "00:00"),
             "SCE": ("snow", "06:00"),
             "SSV": ("sunshine", "00:00"),
         },
@@ -128,6 +138,23 @@ _RESOLUTION_CONFIG: dict[Resolution, dict] = {
         "elements": _AGGREGATE_ELEMENTS,
     },
 }
+
+
+# the daily files write a gust direction of 0 beside a gust of 0, so the gust's speed is read with its direction
+_SPEED_OF_DAILY_DIRECTION = {"Dmax": "Fmax"}
+
+
+def _without_calm_directions(directions: pl.DataFrame, speeds: list[pl.DataFrame]) -> pl.DataFrame:
+    """Null the direction 0 of a day whose gust is 0, a calm, which keeps ``raw:0.0``, the file's own text (GH-3222)."""
+    if not speeds:
+        return directions
+    beside = pl.concat(speeds).select("timestamp", pl.col("value").alias(SPEED_BESIDE))
+    value, raw = null_sentinels(pl.col("value"), calm(pl.col(SPEED_BESIDE)))
+    return (
+        directions.join(beside, on="timestamp", how="left", maintain_order="left")
+        .with_columns(value.alias("value"), join_quality_flags(pl.col("quality_flags"), raw=raw))
+        .drop(SPEED_BESIDE)
+    )
 
 
 def _months(start: dt.datetime, end: dt.datetime) -> Iterator[tuple[int, int]]:
@@ -203,7 +230,9 @@ class ChmiObservationValues(TimeseriesValues):
         # give readings to be noted (GH-2567)
         self._written: dict[str, dt.datetime | None] = {}
 
-    def _download(self, url: str, settings: Settings, station_id: str) -> bytes | None:
+    def _download(self, url: str, settings: Settings, station_id: str, *, listed: bool = True) -> bytes | None:
+        if url in self._missing_files:
+            return None
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
@@ -211,6 +240,8 @@ class ChmiObservationValues(TimeseriesValues):
             client_kwargs=settings.fsspec_client_kwargs,
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
+            # a month file's address is built without a listing; `_all` read the listing of the others
+            retry_missing=listed,
         )
         # a station that does not measure an element (or has no data for a month) has no file, which
         # is a 404 and routine; any other failure -- a timeout, a 5xx after the retries -- is an
@@ -219,6 +250,8 @@ class ChmiObservationValues(TimeseriesValues):
             file.raise_if_exception()
         if isinstance(file.content, Exception):
             log.debug(f"No CHMI file {_without_url_secrets(url)} for station {station_id}: {file.content}")
+            if isinstance(file.content, RemoteFileNotFoundError):
+                self._missing_files.add(url)
             return None
         self._written[url] = file.last_modified
         return file.content.read()
@@ -242,8 +275,9 @@ class ChmiObservationValues(TimeseriesValues):
         if layout == "subdaily":
             frames = []
             for url in urls:
-                content = self._download(url, settings, station_id)
+                content = self._download(url, settings, station_id, listed=False)
                 if content is not None:
+                    start_reading()
                     with naming_unreadable_download():
                         df = parse_chmi_values_subdaily(content, element=element)
                     if not df.is_empty():
@@ -253,6 +287,7 @@ class ChmiObservationValues(TimeseriesValues):
         content = self._download(url, settings, station_id)
         if content is None:
             return []
+        start_reading()
         with naming_unreadable_download():
             if layout == "daily":
                 df = parse_chmi_values_daily(content, element=element, timefunc=element_config[1])
@@ -277,7 +312,10 @@ class ChmiObservationValues(TimeseriesValues):
             return [f"{_BASE_URL}/data/{config['path']}/{category}/{config['prefix']}-{station_id}-{element}.csv"]
         urls = []
         # the month files are named by UTC calendar month, which is the zone of the request's bounds
-        for year, month in _months(cast("dt.datetime", self._sr.start), cast("dt.datetime", self._sr.end)):
+        # the station list dates the whole archive, which began long before the month files did
+        start = max(cast("dt.datetime", self._sr.start), _SUBDAILY_START.replace(tzinfo=dt.UTC))
+        window = self._read_window(station_id, start, self._sr.end, first_year=SUBDAILY_FIRST_YEAR)
+        for year, month in _months(*window) if window else ():
             # the source publishes none of the years after the last one of an element that it stopped publishing
             if last_year is not None and year > last_year:
                 break
@@ -329,6 +367,7 @@ class ChmiObservationValues(TimeseriesValues):
     def _files_ahead(self, station_id: str, datasets: Sequence[DatasetModel]) -> FilesAhead:
         """Name the files of the station's elements, which `_download` downloads (GH-3454)."""
         urls: list[str] = []
+        once: set[str] = set()
         for dataset in datasets:
             config = _RESOLUTION_CONFIG[dataset.resolution.value]
             # the sub-daily files are partitioned by month, so a date range is required to address them
@@ -338,8 +377,14 @@ class ChmiObservationValues(TimeseriesValues):
                 last_year = None
                 if ended := LAST_YEAR.get(dataset.resolution.name, {}).get(parameter.name_original):
                     last_year = ended[0]
-                urls += self._element_urls(station_id, parameter.name_original, element_config, config, last_year)
-        return FilesAhead(urls=urls, ttl=CacheExpiry.TWELVE_HOURS)
+                of_element = self._element_urls(station_id, parameter.name_original, element_config, config, last_year)
+                urls += of_element
+                if config["layout"] == "subdaily":
+                    once.update(of_element)
+                if config["layout"] == "daily" and (speed := _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)):
+                    urls += self._element_urls(station_id, speed, config["elements"][speed], config)
+        # the gust is named for itself and for its direction
+        return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS, once=once)
 
     def _collect_station_parameter_or_dataset(
         self,
@@ -362,20 +407,32 @@ class ChmiObservationValues(TimeseriesValues):
             return pl.DataFrame()
 
         frames: list[pl.DataFrame] = []
+        # the frames of the elements read so far, so that the gust is not read again for the calm of its direction
+        by_element: dict[str, list[pl.DataFrame]] = {}
         for parameter, element_config in self._elements_read(dataset, parameters, config):
             last_year = None
             if ended := LAST_YEAR.get(dataset.resolution.name, {}).get(parameter.name_original):
                 last_year, hint = ended
                 self._warn_if_ended(parameter, last_year, hint)
-            frames.extend(
-                self._collect_element(
-                    station_id, parameter.name_original, element_config, config, settings=settings, last_year=last_year
-                )
+            read = self._collect_element(
+                station_id, parameter.name_original, element_config, config, settings=settings, last_year=last_year
             )
+            speed = _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)
+            if read and speed and config["layout"] == "daily":
+                speeds = by_element.get(speed)
+                if speeds is None:
+                    speeds = self._collect_element(
+                        station_id, speed, config["elements"][speed], config, settings=settings
+                    )
+                read = [_without_calm_directions(df, speeds) for df in read]
+            by_element[parameter.name_original] = read
+            frames.extend(read)
         if not frames:
             return pl.DataFrame()
 
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         return self._note_files_with_rows(pl.concat(frames), dataset)
 
 
@@ -394,6 +451,23 @@ class ChmiObservationRequest(TimeseriesRequest):
         *TimeseriesRequest._base_columns,  # noqa: SLF001
         "gh_id",
     )
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the daily files hold: one per parameter, each the whole record, kept together (GH-4997).
+
+        Measured, peak over idle, a station since 1921: about 60 MB for one parameter and 280 MB for the dataset. The
+        files of the other resolutions hold a month or little.
+        """
+        rows = 0.0
+        for read in reads:
+            if read.parameters[0].dataset.resolution.value == Resolution.DAILY:
+                rows += read.years(now, at_most=100) * 365 * 0.7 * len(read.parameters)
+        return round(rows)
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

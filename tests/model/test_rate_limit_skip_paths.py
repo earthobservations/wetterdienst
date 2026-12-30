@@ -376,7 +376,7 @@ def test_a_503_of_a_meteofrance_climate_resource_is_still_asked_once_more(road: 
     assert road.asked("/climate/file.csv.gz") > 1
 
 
-# --- the readers that degrade to a narrower answer for a failed read: DMO's coverage, Hubeau's elevations ------------
+# --- the readers that degrade to a narrower answer for a failed read: DMO's coverage ------------
 
 
 def _dmo(settings: Settings) -> DwdDmoRequest:
@@ -426,27 +426,6 @@ def test_a_429_on_the_listing_of_the_dmo_runs_raises(dmo: _Dwd) -> None:
         _dmo(dmo.settings)._read_station_metadata_from_placemarks("icon")  # noqa: SLF001
 
     assert dmo.asked(directory) == 1
-
-
-def test_a_429_on_the_hubeau_referential_raises_and_a_server_error_only_leaves_the_elevations_out(
-    monkeypatch: pytest.MonkeyPatch, road: _Dwd
-) -> None:
-    """The referential only adds the elevations, and is let go when it cannot be read: a limit is not that."""
-    from wetterdienst.provider.eaufrance.hubeau import api as hubeau_api  # noqa: PLC0415
-
-    monkeypatch.setattr(hubeau_api, "_SITES_ENDPOINT", f"{road.server.base}/sites")
-    request = object.__new__(hubeau_api.HubeauRequest)
-    request.settings = road.settings
-
-    road.server.statuses["/sites"] = 404
-    assert request._site_elevations().is_empty()
-
-    road.limit("/sites")
-    road.server.requests.clear()
-    with pytest.raises(ProviderRateLimitError) as raised:
-        request._site_elevations()
-    assert raised.value.retry_after == WAIT
-    assert road.asked("/sites") == 1
 
 
 def _dmo_directory_url() -> str:

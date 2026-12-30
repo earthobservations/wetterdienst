@@ -1,7 +1,7 @@
 {
   // The tests of the app (GH-4360), which none of Nuxt's four projects holds: the app's own project (strict, no
   // unchecked index access, the auto-imports and aliases the code under test is written with), over the unit and
-  // e2e tests, their helpers and setup, and the Playwright config. Vitest, Playwright and Node bring their types
+  // e2e tests, the documentation's pictures, their helpers and setup, and the Playwright configs. Vitest, Playwright and Node bring their types
   // by import; the code under test reaches the rest through the Nuxt files below. `tests/nuxt` is not here: the
   // app project holds it, and vue-tsc checks it.
   "extends": "../.nuxt/tsconfig.app.json",
@@ -18,6 +18,8 @@
     "../tests/nuxt-urls/**/*",
     "../tests/helpers/**/*",
     "../tests/setup/**/*",
-    "../playwright.config.ts"
+    "../tests/pictures/**/*",
+    "../playwright.config.ts",
+    "../playwright.pictures.config.ts"
   ]
 }
