@@ -1,26 +1,14 @@
-# 10 minutes
+# 10-minute data
 
-## metadata
+```{provider-resolution} metno/frost/10_minutes
+```
 
-| property      | value   |
-|---------------|---------|
-| name          | 10_minutes |
-| original name | PT10M   |
-
-## datasets
+## Datasets
 
 ### data
 
-#### parameters
-
-| name                            | original name                          | description                                         | unit |
-|---------------------------------|----------------------------------------|-----------------------------------------------------|------|
-| {term}`temperature_air_max_2m` | max(air_temperature PT10M) | Highest recorded air temperature per ten minutes | degree_celsius |
-| {term}`temperature_air_min_2m` | min(air_temperature PT10M) | Lowest recorded air temperature per ten minutes | degree_celsius |
-| {term}`humidity_relative_max` | max(relative_humidity PT10M) | Maximum relative humidity per 10 min | percent |
-| {term}`humidity_relative_min` | min(relative_humidity PT10M) | Minimum relative humidity per 10 min | percent |
-| {term}`wind_gust_max` | max(wind_speed_of_gust PT10M) | Maximum wind gust for the last ten minutes. At a station with several heights (the platforms have 10 m and one or two more at 44 to 142 m, two stations on land 2 m and 10 m) the 10 m sensor, and the nearest height where it has no value. | meter_per_second |
-| {term}`precipitation_amount` | sum(precipitation_amount PT10M) | Amount of precipitation per 10 minutes | millimeter |
+```{provider-dataset} metno/frost/10_minutes/data
+```
 
 ## Notes
 

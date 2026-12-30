@@ -2094,6 +2094,78 @@ html[data-dialog-viewport] .app-vv-dialog {
   margin-block-start: 0;
 }
 
+/* the parameters of a dataset (`{provider-dataset}`, GH-5029): the names are code, written without a code span so that they can break after
+   an underscore; on a phone, name and meaning are in view before the table scrolls */
+.docs-prose .docs-parameter-table td:nth-child(1) a {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+/* a dataset's heading on such a page is larger than a heading of the third level elsewhere */
+.docs-prose:has(.docs-parameter-table) h3 {
+  margin-block-start: 3rem;
+  font-size: 1.5rem;
+}
+/* the key facts of a network (`{provider-facts}`): a box of two columns. Its head row names the columns for a screen reader only */
+.docs-prose .docs-facts table {
+  border: 1px solid var(--ui-border);
+}
+.docs-prose .docs-facts thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.docs-prose .docs-facts td {
+  padding-inline: 0.75rem;
+  vertical-align: top;
+}
+.docs-prose .docs-facts td:first-child {
+  width: 8rem;
+  font-weight: 600;
+}
+@media (max-width: 40rem) {
+  .docs-prose .docs-parameter-table :is(th, td):nth-child(1) {
+    min-width: 9.5rem;
+    max-width: 9.5rem;
+    padding-inline-end: 0.5rem;
+  }
+  .docs-prose .docs-parameter-table td:nth-child(1) a {
+    white-space: normal;
+  }
+  .docs-prose .docs-facts td:first-child {
+    width: 6.5rem;
+  }
+  /* the datasets of a data page: two columns leave the sentence a few letters, so the name stands over it */
+  .docs-prose .docs-dataset-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .docs-prose .docs-dataset-table :is(table, tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+  .docs-prose .docs-dataset-table tr {
+    border-bottom: 1px solid var(--ui-border);
+    padding-block: 0.625rem;
+  }
+  .docs-prose .docs-dataset-table td {
+    border: 0;
+    padding: 0.125rem 0;
+  }
+  .docs-prose .docs-dataset-table td :is(a, code) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .docs-prose .docs-parameter-table :is(th, td):nth-child(2) {
+    min-width: 12rem;
+  }
+}
+
 /* the variants of an example (`DocsTabs.vue`, GH-5029): one block, a row of tabs over what the chosen one holds. Which one is shown is
    said by the choice on <html>, the first where there is none or the block has not the chosen one. Without scripts, and on paper, all
    of them are shown, each under its label */

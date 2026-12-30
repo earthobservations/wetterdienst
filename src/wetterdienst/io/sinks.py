@@ -576,12 +576,9 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
     log.info("Writing to DuckDB finished")
 
 
-def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001, C901, PLR0915
-    """Write the frame to InfluxDB, of the version the protocol names."""
-    protocol = connspec.protocol
-    database = connspec.database
-    tablename = connspec.table
-    """
+def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001
+    """Write the frame to InfluxDB, of the version the protocol names.
+
     ==========================
     InfluxDB 1.x database sink
     ==========================
@@ -656,6 +653,53 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
 
         influx query 'from(bucket:"dwd") |> range(start:-2d) |> limit(n: 10)'
     """  # noqa:E501
+    _refuse_influxdb_mode(if_exists)
+    version = _influxdb_version(connspec.protocol)
+    _refuse_frame_without_points(result.df)
+
+    # read once: each access of `table` parses the query of the target, too much to do for every point
+    tablename = connspec.table
+    log.info(f"Writing to InfluxDB version {version}. database={connspec.database}, table={tablename}")
+
+    # Set up the connection: the class of a point (InfluxDB 1 takes a dict instead) and how the points are written,
+    # each where its client is made
+    connect = {1: _connect_influxdb1, 2: _connect_influxdb2, 3: _connect_influxdb3}[version]
+    point_class, write = connect(connspec)
+
+    points = []
+    for record in result.df.iter_rows(named=True):
+        time = record.pop("timestamp").isoformat()
+        tags = {
+            "station_id": record.pop("station_id"),
+            "resolution": record.pop("resolution"),
+            "dataset": record.pop("dataset"),
+        }
+        parameter = record.pop("parameter", None)
+        # the flags of a long row go beside its value and never alone; a wide row names each flags column
+        # after its parameter, and those are fields like the values
+        quality_flags = record.pop("quality_flags", None)
+        fields = _influxdb_fields(record)
+        if not fields:
+            continue
+        # long format: the parameter is a tag, and the flags go beside the value
+        if parameter:
+            tags["parameter"] = parameter
+            if quality_flags:
+                fields["quality_flags"] = quality_flags
+        if point_class is None:
+            point = {"measurement": tablename, "time": time, "tags": tags, "fields": fields}
+        else:
+            point = _influxdb_point(point_class, tablename, time, tags, fields)
+        points.append(point)
+
+    # Write to InfluxDB.
+    write(points)
+
+    log.info("Writing to InfluxDB finished")
+
+
+def _refuse_influxdb_mode(if_exists: IfExists) -> None:
+    """Refuse the `if_exists` that asks whether the measurement exists, which this sink never does."""
     # every write here is points, and a point carrying the timestamp and tags another
     # already has replaces that one, so what this sink does is exactly `append`. Refusing
     # that spelling made the batch export impossible: `TimeseriesValues.to_target` writes
@@ -674,20 +718,25 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
         )
         raise ExportRefusedError(msg)
 
-    if protocol in ["influxdb", "influxdbs", "influxdb1", "influxdb1s"]:
-        version = 1
-    elif protocol in ["influxdb2", "influxdb2s"]:
-        version = 2
-    elif protocol in ["influxdb3", "influxdb3s"]:
-        version = 3
-    else:
-        msg = f"Unknown protocol variant '{protocol}' for InfluxDB"
-        raise ExportRefusedError(msg)
 
+def _influxdb_version(protocol: str) -> int:
+    """Give the InfluxDB version the protocol of a target names."""
+    if protocol in ["influxdb", "influxdbs", "influxdb1", "influxdb1s"]:
+        return 1
+    if protocol in ["influxdb2", "influxdb2s"]:
+        return 2
+    if protocol in ["influxdb3", "influxdb3s"]:
+        return 3
+    msg = f"Unknown protocol variant '{protocol}' for InfluxDB"
+    raise ExportRefusedError(msg)
+
+
+def _refuse_frame_without_points(df: pl.DataFrame) -> None:
+    """Refuse a frame that has not what a point is made of."""
     # a point is a reading at a time of a station, resolution and dataset: a frame without these, such as the stations
     # (`start_timestamp` and `end_timestamp`, no `timestamp`), has nothing to write, and failed with a bare `KeyError`
     # on the first row after the client had connected
-    missing = [name for name in ("timestamp", "station_id", "resolution", "dataset") if name not in result.df.columns]
+    missing = [name for name in ("timestamp", "station_id", "resolution", "dataset") if name not in df.columns]
     if missing:
         msg = (
             f"InfluxDB stores readings at a time, and this frame has no {', '.join(f'`{name}`' for name in missing)} "
@@ -695,142 +744,120 @@ def _write_influxdb(result: ExportMixin, target: str, connspec: ConnectionString
         )
         raise ExportRefusedError(msg)
 
-    log.info(f"Writing to InfluxDB version {version}. database={database}, table={tablename}")
 
+def _influxdb_address(connspec: ConnectionString) -> tuple[str, str | None]:
+    """Give the scheme and the host of a target as the clients take them."""
     # the InfluxDB 2 and 3 clients take the server as one URL: https for the `s` variants,
     # the target's port, and an IPv6 host in the brackets `ConnectionString` reads it out of.
     # The InfluxDB 1 client formats its host into its base URL as given, so it gets them too;
     # it reads the host nowhere else but for UDP, which this sink does not use
-    scheme = "https" if protocol.endswith("s") else "http"
+    scheme = "https" if connspec.protocol.endswith("s") else "http"
     netloc = f"[{connspec.host}]" if ":" in (connspec.host or "") else connspec.host
+    return scheme, netloc
 
-    # Set up the connection: the class of a point (InfluxDB 1 takes a dict instead) and how the points are written,
-    # each where its client is made
-    point_class: Any = None
-    if version == 1:
-        influxdb = import_optional("influxdb", "Writing to InfluxDB 1", extra="influxdb")
 
-        client_v1 = influxdb.InfluxDBClient(
-            host=netloc,
-            port=connspec.port or 8086,
-            username=connspec.username,
-            password=connspec.password,
-            database=database,
-            ssl=protocol.endswith("s"),
-            # the client's own default is not to check the server's certificate, which left the
-            # `s` of the scheme promising a TLS that anyone on the path could stand in for. True
-            # is what `requests` reads `REQUESTS_CA_BUNDLE` for, so a certificate of one's own
-            # is trusted by naming its CA there, not by switching the check off (GH-3342)
-            verify_ssl=True,
-        )
-        client_v1.create_database(database)
+def _connect_influxdb1(connspec: ConnectionString) -> tuple[Any, Callable[[list[Any]], None]]:
+    """Make the client of InfluxDB 1 and its database, and give how points are written; a point of it is a dict."""
+    _, netloc = _influxdb_address(connspec)
+    influxdb = import_optional("influxdb", "Writing to InfluxDB 1", extra="influxdb")
 
-        def write(points: list[Any]) -> None:
-            client_v1.write_points(
-                points=points,
-                batch_size=50000,
-            )
+    client_v1 = influxdb.InfluxDBClient(
+        host=netloc,
+        port=connspec.port or 8086,
+        username=connspec.username,
+        password=connspec.password,
+        database=connspec.database,
+        ssl=connspec.protocol.endswith("s"),
+        # the client's own default is not to check the server's certificate, which left the
+        # `s` of the scheme promising a TLS that anyone on the path could stand in for. True
+        # is what `requests` reads `REQUESTS_CA_BUNDLE` for, so a certificate of one's own
+        # is trusted by naming its CA there, not by switching the check off (GH-3342)
+        verify_ssl=True,
+    )
+    client_v1.create_database(connspec.database)
 
-    elif version == 2:
-        influxdb_client = import_optional("influxdb_client", "Writing to InfluxDB 2", extra="influxdb")
-        write_api_module = import_optional(
-            "influxdb_client.client.write_api", "Writing to InfluxDB 2", extra="influxdb"
-        )
-        point_class = influxdb_client.Point
-
-        url = f"{scheme}://{netloc}:{connspec.port or 8086}"
-        client_v2 = influxdb_client.InfluxDBClient(url=url, org=connspec.username or "", token=connspec.password or "")
-        write_api = client_v2.write_api(write_options=write_api_module.SYNCHRONOUS)
-
-        def write(points: list[Any]) -> None:
-            write_api.write(bucket=database, record=points)
-            write_api.close()
-
-    elif version == 3:
-        influxdb_client_3 = import_optional("influxdb_client_3", "Writing to InfluxDB 3", extra="influxdb")
-        write_api_module = import_optional(
-            "influxdb_client_3.write_client.client.write_api", "Writing to InfluxDB 3", extra="influxdb"
-        )
-        point_class = influxdb_client_3.Point
-
-        write_options = influxdb_client_3.WriteOptions(write_type=write_api_module.WriteType.synchronous)
-        wco = influxdb_client_3.write_client_options(WriteOptions=write_options)
-        # with no port, 443 for https, as the client defaults to whatever the scheme, and
-        # for http the 8181 an InfluxDB 3 Core listens on. No host is left to the client,
-        # which refuses it by name
-        port = connspec.port or (443 if scheme == "https" else 8181)
-        client_v3 = influxdb_client_3.InfluxDBClient3(
-            host=connspec.host and f"{scheme}://{netloc}:{port}",
-            org=connspec.username,
-            token=connspec.password,
-            write_client_options=wco,
-            database=database,
+    def write(points: list[Any]) -> None:
+        client_v1.write_points(
+            points=points,
+            batch_size=50000,
         )
 
-        def write(points: list[Any]) -> None:
-            client_v3.write(record=points)
+    return None, write
 
-    points = []
-    for record in result.df.iter_rows(named=True):
-        # for record in items.iter_rows(named=True):
-        time = record.pop("timestamp").isoformat()
-        tags = {
-            "station_id": record.pop("station_id"),
-            "resolution": record.pop("resolution"),
-            "dataset": record.pop("dataset"),
-        }
-        parameter = record.pop("parameter", None)
-        # the flags of a long row go beside its value and never alone; a wide row names each flags column
-        # after its parameter, and those are fields like the values
-        quality_flags = record.pop("quality_flags", None)
-        # fields is a dict of either a single value (long format) or multiple values (wide format).
-        fields = {k: v for k, v in record.items() if v is not None}
-        # the same for a wide row, for the flags `raw:` gives a value mapped from a sentinel: they are not
-        # written without the value (GH-2759). Any other flag of a missing value is written as before
-        fields = {
-            k: v
-            for k, v in fields.items()
-            if not (
-                k.endswith("_quality_flags")
-                and "raw:" in str(v)
-                and record.get(k.removesuffix("_quality_flags")) is None
-            )
-        }
-        if not fields:
-            continue
-        if point_class is None:
-            if parameter:
-                tags["parameter"] = parameter
-                if quality_flags:
-                    fields["quality_flags"] = quality_flags
-            point = {
-                "measurement": tablename,
-                "time": time,
-                "tags": tags,
-                "fields": fields,
-            }
-        else:
-            point = (
-                point_class(tablename)
-                .time(time)
-                .tag("station_id", tags["station_id"])
-                .tag("resolution", tags["resolution"])
-                .tag("dataset", tags["dataset"])
-            )
-            # long format
-            if parameter:
-                point = point.tag("parameter", parameter)
-                if quality_flags:
-                    point = point.field("quality_flags", quality_flags)
-            for field, value in fields.items():
-                point = point.field(field, value)
 
-        points.append(point)
+def _connect_influxdb2(connspec: ConnectionString) -> tuple[Any, Callable[[list[Any]], None]]:
+    """Make the client of InfluxDB 2, and give the class of its points and how they are written."""
+    scheme, netloc = _influxdb_address(connspec)
+    influxdb_client = import_optional("influxdb_client", "Writing to InfluxDB 2", extra="influxdb")
+    write_api_module = import_optional("influxdb_client.client.write_api", "Writing to InfluxDB 2", extra="influxdb")
 
-    # Write to InfluxDB.
-    write(points)
+    url = f"{scheme}://{netloc}:{connspec.port or 8086}"
+    client_v2 = influxdb_client.InfluxDBClient(url=url, org=connspec.username or "", token=connspec.password or "")
+    write_api = client_v2.write_api(write_options=write_api_module.SYNCHRONOUS)
 
-    log.info("Writing to InfluxDB finished")
+    def write(points: list[Any]) -> None:
+        write_api.write(bucket=connspec.database, record=points)
+        write_api.close()
+
+    return influxdb_client.Point, write
+
+
+def _connect_influxdb3(connspec: ConnectionString) -> tuple[Any, Callable[[list[Any]], None]]:
+    """Make the client of InfluxDB 3, and give the class of its points and how they are written."""
+    scheme, netloc = _influxdb_address(connspec)
+    influxdb_client_3 = import_optional("influxdb_client_3", "Writing to InfluxDB 3", extra="influxdb")
+    write_api_module = import_optional(
+        "influxdb_client_3.write_client.client.write_api", "Writing to InfluxDB 3", extra="influxdb"
+    )
+
+    write_options = influxdb_client_3.WriteOptions(write_type=write_api_module.WriteType.synchronous)
+    wco = influxdb_client_3.write_client_options(WriteOptions=write_options)
+    # with no port, 443 for https, as the client defaults to whatever the scheme, and
+    # for http the 8181 an InfluxDB 3 Core listens on. No host is left to the client,
+    # which refuses it by name
+    port = connspec.port or (443 if scheme == "https" else 8181)
+    client_v3 = influxdb_client_3.InfluxDBClient3(
+        host=connspec.host and f"{scheme}://{netloc}:{port}",
+        org=connspec.username,
+        token=connspec.password,
+        write_client_options=wco,
+        database=connspec.database,
+    )
+
+    def write(points: list[Any]) -> None:
+        client_v3.write(record=points)
+
+    return influxdb_client_3.Point, write
+
+
+def _influxdb_fields(record: dict[str, Any]) -> dict[str, Any]:
+    """Give the fields of a point of what is left of a row: a single value (long format) or several (wide)."""
+    fields = {k: v for k, v in record.items() if v is not None}
+    # in a wide row the flags `raw:` gives a value mapped from a sentinel are not written without the value
+    # (GH-2759). Any other flag of a missing value is written as before
+    return {
+        k: v
+        for k, v in fields.items()
+        if not (
+            k.endswith("_quality_flags") and "raw:" in str(v) and record.get(k.removesuffix("_quality_flags")) is None
+        )
+    }
+
+
+def _influxdb_point(
+    point_class: Any,  # noqa: ANN401
+    tablename: str | None,
+    time: str,
+    tags: dict[str, str],
+    fields: dict[str, Any],
+) -> Any:  # noqa: ANN401
+    """Make a point of InfluxDB 2 or 3 of what a dict of InfluxDB 1 holds."""
+    point = point_class(tablename).time(time)
+    for tag, value in tags.items():
+        point = point.tag(tag, value)
+    for field, value in fields.items():
+        point = point.field(field, value)
+    return point
 
 
 def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:

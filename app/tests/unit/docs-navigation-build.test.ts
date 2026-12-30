@@ -68,7 +68,7 @@ describe('buildNavigation', () => {
     expect(dwd.children).toEqual([{
       title: 'Observation',
       path: '/docs/data/provider/dwd/observation',
-      children: [{ title: 'daily', path: '/docs/data/provider/dwd/observation/daily' }],
+      children: [{ title: 'Daily', path: '/docs/data/provider/dwd/observation/daily' }],
     }])
   })
 

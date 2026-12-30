@@ -249,7 +249,7 @@ test.describe('the menu of the documentation on a phone', () => {
   test('closes as the focus leaves it, and is in view of the current page each time it opens', async ({ page }) => {
     await page.goto('/docs/data/provider/dwd/observation/daily')
     const menu = page.getByTestId('docs-header-menu')
-    const current = menu.getByRole('link', { name: 'daily', exact: true })
+    const current = menu.getByRole('link', { name: 'Daily', exact: true })
     await menu.locator('summary').click()
     await expect(current).toBeInViewport()
 

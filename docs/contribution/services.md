@@ -348,8 +348,12 @@ the numbers over in the unit of its source, and:
 
 The tests hold every provider to the same rules, and fail until a new one has what they look for:
 
-- **A provider page** under `docs/data/provider/<provider>/`, with its resolutions, datasets and the parameter tables,
-  and an entry in the [overview](../data/overview.md). `tests/test_docs.py` compares them with the metadata and the
+- **A provider page** under `docs/data/provider/<provider>/`, with its resolutions and datasets, and an entry in the
+  [overview](../data/overview.md). The key facts, the matrix of datasets and the parameter tables are not written by
+  hand: a page asks for them with the directives `{provider-facts}`, `{provider-matrix}`, `{provider-resolution}` and
+  `{provider-dataset}` (`docs/_gen/provider_pages.py`; copy an existing page), and a network that needs a key also needs
+  its setting in `AUTH_FIELDS` there. The generated tables are stored in `tests/metadata/generated_tables.snapshot.json`:
+  after an intended change run `uv run poe metadata:snapshot`. `tests/test_docs.py` compares them with the metadata and the
   registry, and the README states how many services there are.
 - **Its licence and credit line**: `license` and `attribution` in the metadata (Step 1). A provider that states no
   terms declares `"license": None` and is named with the reason in `LICENSE_NOT_STATED` of

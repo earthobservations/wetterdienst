@@ -1,27 +1,11 @@
-# 6_minutes
+# 6-minute data
 
-## metadata
+```{provider-resolution} meteofrance/observation/6_minutes
+```
 
-| property      | value |
-|---------------|-------|
-| name          | 6_minutes |
-| original name | 6 minutes |
-
-## datasets
+## Datasets
 
 ### data
 
-#### metadata
-
-| property      | value |
-|---------------|-------|
-| name          | data |
-| original name | MIN |
-| grouped       | True |
-| periods       | historical, recent |
-
-#### parameters
-
-| name                         | original name | description                                       | unit       |
-|------------------------------|---------------|---------------------------------------------------|------------|
-| {term}`precipitation_amount` | RR | Precipitation amount over 6 minutes. | millimeter |
+```{provider-dataset} meteofrance/observation/6_minutes/data
+```

@@ -946,16 +946,18 @@ def test_parse_dwd_data_turns_the_subdaily_wind_rose_point_into_degrees() -> Non
     ]
 
 
-def _documented_codes(page: str, column: str) -> set[int]:
-    """Read the `∈ [...]` constraint of the row of `column` on a dwd/observation docs page."""
+def _documented_codes(page: str, dataset: DatasetModel, column: str) -> set[int]:
+    """Read the codes of `column` from the table below its dataset on a dwd/observation docs page.
+
+    A code that the table says is returned as null is left out.
+    """
     docs = Path(__file__).parents[4] / "docs" / "data" / "provider" / "dwd" / "observation" / page
-    row = next(
-        (line for line in docs.read_text().splitlines() if line.startswith("| {term}`") and f"| {column} |" in line),
-        None,
-    )
-    assert row is not None, f"no row for {column} in {page}"
-    constraint = row.rstrip(" |").rsplit("|", 1)[1]
-    return {int(code) for code in re.findall(r"\d+", constraint)}
+    (name,) = (parameter.name for parameter in dataset if parameter.name_original == column)
+    section = docs.read_text(encoding="utf8").split(f"\n### {dataset.name}\n")[1].split("\n### ")[0]
+    table = re.search(rf"^Codes \({name}\):\n(?:(?!\||Codes )[^\n]*\n)*((?:\|[^\n]*\n)+)", section, re.MULTILINE)
+    assert table is not None, f"no codes of {name} in {page}"
+    rows = (row.split("|")[1:3] for row in table[1].splitlines())
+    return {int(code) for code, meaning in rows if code.strip().isdigit() and "returned as null" not in meaning}
 
 
 def test_parse_dwd_hourly_precipitation_form_keeps_every_code_the_files_hold() -> None:
@@ -981,7 +983,9 @@ def test_parse_dwd_hourly_precipitation_form_keeps_every_code_the_files_hold() -
     codes = df.get_column("wrtr").to_list()
     assert codes == ["0", "1", "2", "3", "4", "6", "7", "8", None, None]
     assert df.get_column("wrtr__raw").to_list() == [None] * 8 + ["9", "-999"]
-    assert {int(code) for code in codes if code is not None} == _documented_codes("hourly.md", "wrtr")
+    assert {int(code) for code in codes if code is not None} == _documented_codes(
+        "hourly.md", DwdObservationMetadata.hourly.precipitation, "wrtr"
+    )
     # only the precipitation form: a 9 in the height or the indicator beside it is a value
     assert df.get_column("r1").to_list() == ["0.0"] * 10
     assert df.get_column("rs_ind").to_list() == ["1"] * 10
@@ -1042,7 +1046,7 @@ def test_parse_dwd_precipitation_indicator_keeps_the_heating_codes(
     # a 1-minute row is read as the 60 minutes between its begin and its end
     codes = list(dict.fromkeys(df.get_column(column).to_list()))
     assert codes == ["0", "1", "2", "3", None]
-    assert {int(code) for code in codes if code is not None} == _documented_codes(page, column)
+    assert {int(code) for code in codes if code is not None} == _documented_codes(page, dataset, column)
 
 
 @pytest.mark.parametrize(
@@ -1086,7 +1090,7 @@ def test_parse_dwd_daily_precipitation_form_keeps_every_code_the_files_hold(
     df = parse_climate_observations_data(files=[file], dataset=dataset, period=Period.HISTORICAL).collect()
     codes = df.get_column(column).to_list()
     assert codes == ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", None]
-    assert {int(code) for code in codes if code is not None} == _documented_codes("daily.md", column)
+    assert {int(code) for code in codes if code is not None} == _documented_codes("daily.md", dataset, column)
 
 
 def _parse(dataset: DatasetModel, payload: str, period: Period = Period.RECENT) -> pl.DataFrame:
