@@ -274,3 +274,18 @@ def test_the_statistics_of_a_result_takes_the_limit_as_that_of_the_reader(monkey
     request = DwdObservationRequest(parameters=[DAILY]).all()
     held = request.values().all().statistics("count", by="month", max_missing=10, max_missing_run=2)
     assert _rows(held) == _rows(read)
+
+
+@pytest.mark.parametrize("option", ["having", "sort"])
+def test_the_column_is_only_shown(option: str) -> None:
+    """`having` and `sort` do not take `missing_run`, and the refusal says what to do instead."""
+    options = {"having": "missing_run>1"} if option == "having" else {"sort": "-missing_run"}
+    with pytest.raises(RowSelectionError, match="limit it with `max_missing_run`"):
+        group_statistics.parse_statistics("count", max_missing=3, max_missing_run=1, **options)
+
+
+def test_a_group_too_large_for_any_limit_is_told_the_way_out() -> None:
+    """With more than 10,000 values lacking no limit helps, with a limit on the run as without one."""
+    message = group_statistics.incomplete_groups_message(1, 1, 10_000, ("mean",), over_limit=True, run=5)
+    assert "keep none whatever the limits are" in message
+    assert "a narrower `by` or a shorter window" in message

@@ -197,12 +197,17 @@ def incomplete_groups_message(
             f"{owner} {names} {'have' if len(asked) > 1 else 'has'} no value (null in JSON, an empty cell in the "
             "compact text)"
         )
+        beyond = (
+            f"; groups that lack more than {MAX_MISSING:,} values keep none whatever the limits are, so ask for "
+            "fewer values with a narrower `by` or a shorter window"
+        )
         if run is not None:
             # no number to pass: a group may be incomplete for either limit, and the two were chosen together
             clause += (
                 f" where {'it lacks' if one else 'they lack'} more than `max_missing` ({maximum}) values in all or "
                 f"more than `max_missing_run` ({run}) in a row (`missing_run` says how long the longest run is)"
             )
+            clause += beyond if over_limit else ""
         elif gap is not None:
             # "it" for one group and one aggregate, "them" for more
             them = "it" if one and len(asked) == 1 else "them"
@@ -800,6 +805,12 @@ def _filter_hints() -> dict[str, str]:
     }
 
 
+_MISSING_RUN_HINT: Final = (
+    "`missing_run` is only shown: limit it with `max_missing_run`, and keep the groups within both limits with "
+    "having=complete"
+)
+
+
 def _having_hints(aggregates: Sequence[str]) -> dict[str, str]:
     """Say what a `having` column that is not one means: an aggregate not asked for, a time column."""
     hints = {
@@ -814,6 +825,7 @@ def _having_hints(aggregates: Sequence[str]) -> dict[str, str]:
         }
     )
     hints["value"] = "`value` is a condition on the values looked at: put it in `filter`"
+    hints["missing_run"] = _MISSING_RUN_HINT
     hints["rank"] = "`rank` is the place of a group under `per=none`, and is no column to choose by"
     return hints
 
@@ -826,6 +838,7 @@ def _sort_hints(aggregates: Sequence[str]) -> dict[str, str]:
         if name not in aggregates
     }
     hints["value"] = "a group has no `value`: sort by an aggregate, such as -mean or -max"
+    hints["missing_run"] = _MISSING_RUN_HINT
     return hints
 
 

@@ -516,7 +516,7 @@ The aggregates follow these thirteen rules, each held by a test that works the c
     data, 144 for 10-minute data, and no daylight saving. A forecast has no `expected` (rule 5).
 13. **`max_missing_run`.** The longest run is the most cells without a present value that follow one another in the
     group. It needs `max_missing` above 0 (with 0 a group may lack nothing) and is a second limit: a group over either
-    is incomplete. Each group then has `missing_run`, its longest run (null where `expected` is null).
+    is incomplete. Each group then has `missing_run`, its longest run (null where `expected` is null), which `having` and `sort` do not take.
     - A run never reaches into another group: one from 29 January to 3 February counts 3 days in January and 3 in
       February with `by=year,month`, and 6 with `by=year`.
     - Cells before the first and after the last value that the group expects count: a window or a `year` that starts
