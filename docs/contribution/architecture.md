@@ -1,11 +1,17 @@
 # Architecture
 
 How the library is put together: what a request turns into, what a provider has to hand over, how bytes reach the
-provider, and how the command line, the REST API and the MCP server sit on top. It is an explanation for someone who is
-about to change the core or add a provider; the words it uses are in [Concepts](../usage/concepts.md), the steps of
-adding a provider are in [Services](services.md), and the classes themselves are in the [API reference](../library/core.md).
+provider, and how the command line, the REST API and the MCP server sit on top.
+
+It is an explanation for someone who is about to change the core or add a provider; the words it uses are in
+[Concepts](../usage/concepts.md), the steps of adding a provider are in [Services](services.md), and the classes
+themselves are in the [API reference](../library/core.md).
 
 ## The layers
+
+Everything below `ui/` is the Python library and is usable without any of the surfaces. The surfaces add nothing to what
+a request can ask for: the command line and the REST API build the same request and call the same functions of
+`ui/core.py`, and the MCP tools are the REST API's endpoints called in-process (see [The three surfaces](#the-three-surfaces)).
 
 ```text
  surfaces    CLI               REST API  <--- in-process --- MCP server        app/ (Nuxt) --HTTP--> REST API
@@ -29,11 +35,19 @@ adding a provider are in [Services](services.md), and the classes themselves are
              io/export.py      formats and targets               core/interpolate.py   core/summarize.py
 ```
 
-Everything below `ui/` is the Python library and is usable without any of the surfaces. The surfaces add nothing to what
-a request can ask for: the command line and the REST API build the same request and call the same functions of
-`ui/core.py`, and the MCP tools are the REST API's endpoints called in-process (see [The three surfaces](#the-three-surfaces)).
-
 ## Request, stations, values
+
+A request says what is wanted, its stations result says from which stations, and a values reader then reads their
+data station by station. Creating a request downloads nothing.
+
+| Step | Call | Gives |
+| --- | --- | --- |
+| Request | the provider's subclass of `TimeseriesRequest` | the validated request |
+| Stations | `all()` or a `filter_by_*()` | a `StationsResult` |
+| Values | `StationsResult.values()`, then `query()` or `all()` | a `ValuesResult` per station from `query()`, one for all from `all()` |
+
+<details>
+<summary>The request: what it validates and what a provider sets on it</summary>
 
 A request is a `TimeseriesRequest` (`wetterdienst.model.request`), a dataclass every provider extends. It holds
 `parameters`, `start`, `end`, `periods`, the `settings` and the `options`. Its `__new__` refuses an argument that was renamed, naming
@@ -42,13 +56,18 @@ and `Options`, converts the timestamps, parses the parameters against the provid
 `InvalidParameterError` for an unknown one unless `on_unknown="warn"`) and resolves the periods to the set the datasets
 are published under. Nothing is downloaded yet.
 
-The provider supplies three class attributes: `metadata` (the metadata model, see [Metadata](#metadata)), `_values`
-(the values class, a class and not an instance) and, optionally, `_history`. A provider can also set `_base_columns`
-(the stations columns it keeps beyond `STATIONS_SCHEMA`; IMGW adds its `short_code`) and `_selects_by_period = True`
-(DWD observation, derived and phenology, whose values class reads `self.periods` to decide which source to fetch), and
-override the methods that describe its releases: `_get_periods` (derive the periods from the requested interval),
-`_recent_span_of` and `_now_span_of` (how far back those releases reach, which the row limit of the REST API reads in
-`ui/limits.py`) and `_parse_station_id` (how the ids of the catalogue are cast to strings).
+The provider supplies three class attributes: `metadata` (the metadata model, see [Metadata](#metadata)), `_values` (the
+values class, a class and not an instance) and, optionally, `_history`. A provider can also set `_base_columns` (the
+stations columns it keeps beyond `STATIONS_SCHEMA`; IMGW adds its `short_code`) and `_selects_by_period = True` (DWD
+observation, derived and phenology and HungaroMet observation, whose values class reads `self.periods` to decide which
+source to fetch), and override the methods that describe its releases: `_get_periods` (derive the periods from the
+requested interval), `_recent_span_of` and `_now_span_of` (how far back those releases reach, which the row limit of the
+REST API reads in `ui/limits.py`) and `_parse_station_id` (how the ids of the catalogue are cast to strings).
+
+</details>
+
+<details>
+<summary>The stations: the result and its filters</summary>
 
 **Stations.** `all()` calls the provider's `_all()`, collects the lazy frame, and lets the core shape it
 (`add_resolution_and_dataset`, `shape_stations_frame`): the result is a `StationsResult`, a frozen dataclass holding
@@ -57,23 +76,40 @@ that say how `df` was selected. Every filter (`filter_by_station_id`, `filter_by
 `filter_by_distance`, `filter_by_bbox`, `filter_by_sql`) starts from `all().df` and returns a new `StationsResult`; the
 `StationsFilter` enum names which one it was. A provider never implements a filter.
 
-**Values.** `StationsResult.values()` builds a fresh reader with `request._values._from_stations(self)`.
-`TimeseriesValues.query()` walks the selected stations one at a time and yields a `ValuesResult` per station;
-`all()` concatenates them. For one station the core does the following, and the provider takes part in the second step only:
+</details>
 
-1. Skip the station if its published start is after the end of the window (`_begins_after_window`).
+<details>
+<summary>The values: what the core does for one station</summary>
+
+**Values.** `StationsResult.values()` builds a fresh reader with `request._values._from_stations(self)`.
+`TimeseriesValues.query()` walks the selected stations one at a time and yields a `ValuesResult` per station that has
+data for the window; `all()` concatenates them. For one station the core does the following, and the provider takes part
+in the second step only:
+
+1. Skip the station if the window rules it out (`_skips_station`): where the window cuts the selection, by the one rule
+   of `model/station_window.py`, and, whatever the selection, if its published start is after the end of the window
+   (`_begins_after_window`).
 2. For each requested dataset the station has, call the provider's `_collect_station_parameter_or_dataset`: once per
    parameter, or once per dataset when the dataset is declared `grouped`.
-3. Shape what came back to the long form (`shape_provider_frame`), cut a `grouped` frame to the requested parameters,
-   convert units (unless `convert_units` is off), make one row of the rows that share a reading (the first that has a
-   value, with its flags), and drop null values (unless the options keep them).
+3. Shape what came back to the long form (`shape_provider_frame`), make one row of the rows that share a reading (the
+   first that has a value, with its flags), run the plausibility checks in canonical units (`model/judge.py`), cut a
+   `grouped` frame to the requested parameters, convert units (unless `convert_units` is off) and drop null values
+   (unless the options keep them).
 4. Cut to the window, skip the station if it is empty or covered too sparsely (`min_coverage`), humanize the parameter
    names, widen if the shape is `wide`, and sort.
 
 A station that returns nothing in the window does not count towards a `filter_by_rank` selection, so the ranked walk
 goes on to the next one (`StationsResult._rank`).
 
-**Fetch-ahead.** A provider whose files are one set per station can name them beforehand by implementing
+</details>
+
+**Fetch-ahead.** A provider whose files are one set per station can name them beforehand, so that the files of the
+next stations are downloaded into the cache while one station is parsed.
+
+<details>
+<summary>Fetch-ahead: how it works and what limits it</summary>
+
+A provider whose files are one set per station can name them beforehand by implementing
 `TimeseriesValues._files_ahead(station_id, datasets)`, which returns a `FilesAhead` (the URLs and the cache expiry the
 provider downloads them with, `ttl`, and `ttls` for the URLs it downloads with another, as a file that is final by name
 is kept longer than one that is still written to). `query()` then has the files of the next `Settings.fetch_ahead`
@@ -95,6 +131,11 @@ cached (`cache_disable`), for one station, for a provider that does not implemen
 `dwd/derived`, `chmi`, `hungaromet/observation`, `imgw/meteorology` and `smhi/observation` implement it; `dwd/phenology`, `dwd/road` and `meteofrance` read files of
 the whole network or of a department, which the first station downloads and the others find in the cache.
 
+</details>
+
+<details>
+<summary>The other results: history, interpolation, summary and what they share</summary>
+
 The other results are made the same way. `history()` builds a `TimeseriesHistory` (`model/history.py`) from the
 request's `_history` and raises `NotImplementedError` when the provider has none; its hook is `_collect_station_history`.
 `InterpolatedValuesResult` and `SummarizedValuesResult` share their base with `ValuesResult` and come out of
@@ -104,23 +145,35 @@ and has `to_format` for JSON on its own. What the results have in common is the 
 (`to_dict`, `to_json`, `to_format`) of `model/result.py`, which the alerts result satisfies
 too; `tests/test_formattable_result.py` holds all six to it.
 
+</details>
+
 ## The registry
 
-`Wetterdienst` (`wetterdienst.api`) is a registry and is never instantiated: `Wetterdienst(provider, network)` raises
-a `TypeError` that names the replacement. `Wetterdienst.registry` maps provider and network to the dotted path of the
-request class, and nothing is imported until it is asked for, so listing the registry does not import the providers.
+`Wetterdienst` turns a provider and a network into a request class. A new provider is in the registry or it does not
+exist for the REST API, the command line and the MCP tools, which all resolve through it.
 
 | Call | Does |
 | --- | --- |
 | `Wetterdienst.resolve(provider, network)` | the request class of a timeseries network; `ApiNotFoundError` if it is not in the registry, or is a standalone network |
 | `Wetterdienst.resolve_standalone(provider, network)` | the request class of `dwd/radar`, `dwd/alerts` or `dwd/storm_cells`, which have no stations, no values and no metadata model (`Wetterdienst.standalone`) |
-| `Wetterdienst.discover()` | what every network is (`name_short`, country, URL, `kind`, whether it needs credentials and has them, whether any dataset requires a date), without downloading anything; a network that cannot be imported is left out with a logged warning |
+| `Wetterdienst.discover()` | what every network is (see below), without downloading anything |
 | `Wetterdienst.get_provider_names()`, `get_network_names(provider)` | the names |
 | `Wetterdienst.is_configured(api)`, `is_valid(api)` | whether the credentials of a provider are present, and whether the provider accepts them (this one asks the provider) |
 
-A new provider is in the registry or it does not exist for the REST API, the command line and the MCP tools, which all
-resolve through it. `tests/test_public_surface.py` holds every network of the registry to the committed snapshot of the
+<details>
+<summary>What <code>discover()</code> reports, lazy imports and the snapshot of the registry</summary>
+
+`Wetterdienst` (`wetterdienst.api`) is a registry and is never instantiated: `Wetterdienst(provider, network)` raises
+a `TypeError` that names the replacement. `Wetterdienst.registry` maps provider and network to the dotted path of the
+request class, and nothing is imported until it is asked for, so listing the registry does not import the providers.
+
+`Wetterdienst.discover()` gives `name_short`, country, URL, `kind`, `scope`, whether a network needs credentials and has
+them, and whether any dataset requires a date. A network that cannot be imported is left out with a logged warning.
+
+`tests/test_public_surface.py` holds every network of the registry to the committed snapshot of the
 Python surface.
+
+</details>
 
 ## Metadata
 
@@ -130,22 +183,32 @@ hold `DatasetModel`s, which hold `ParameterModel`s. All of them forbid fields th
 declaration fails when the module is imported.
 
 - **The provider** is described by the fields above `resolutions` (`name_short`, `country`, `license`, `attribution`,
-  `url`, `kind`, `timezone`, `auth`, ...). The `metadata` block of every REST answer reports its `name_local`,
-  `name_english`, `country`, `copyright`, `url`, `license` and `attribution`; `Wetterdienst.discover()` reads
-  `name_short`, `country`, `kind`, `url` and `auth` from them, and `date_required` from the datasets. `kind` is
-  `observation`, `forecast` or `derived`.
+  `url`, `kind`, `timezone`, `auth`, ...). `kind` is `observation`, `forecast` or `derived`.
 - **Periods and `date_required`** can be declared on the resolution and are copied to every dataset that does not
   declare its own.
-- **A parameter** declares the canonical `name`, the source's `name_original` and the `unit` the source publishes (`coverage`
-  reports it as `unit_source` where it differs from `unit`, the target of its unit type, which is what the values come back in). It
-  does not declare a unit type: that is read from the canonical parameter table (`wetterdienst.metadata.parameter_table`)
-  through the canonical name, so one quantity cannot have two unit types.
-- **Descriptions** may be declared (every level has a `description` field) and one a provider declares wins.
-  Otherwise `build_metadata_model` attaches them from `wetterdienst.metadata.source_descriptions` and, for a parameter
-  none of them describes, from the canonical table.
+- **A parameter** declares the canonical `name`, the source's `name_original` and the `unit` the source publishes. It
+  does not declare a unit type.
+- **Descriptions** may be declared (every level has a `description` field) and one a provider declares wins. Otherwise
+  `build_metadata_model` attaches them from `wetterdienst.metadata.source_descriptions` and, for a parameter none of
+  them describes, from the canonical table.
 - **Access**: the models are indexable and attribute-accessible by name, which is why
-  `DwdObservationMetadata.daily.climate_summary.temperature_air_mean_2m` and
-  `("daily", "climate_summary", "temperature_air_mean_2m")` request the same thing.
+  `DwdObservationMetadata.daily.climate_summary.temperature_air_mean_2m` and `("daily", "climate_summary",
+  "temperature_air_mean_2m")` request the same thing.
+
+<details>
+<summary>Who reads the provider fields, and where a unit type comes from</summary>
+
+The `metadata` block of every REST answer reports its `name_local`,
+`name_english`, `country`, `copyright`, `url`, `license` and `attribution`; `Wetterdienst.discover()` reads
+`name_short`, `country`, `kind`, `url` and `auth` from them, and `date_required` from the datasets.
+
+`coverage` reports the unit the source publishes as `unit_source` where it differs from `unit`, the target of its unit
+type, which is what the values come back in.
+
+A parameter's unit type is read from the canonical parameter table (`wetterdienst.metadata.parameter_table`)
+through the canonical name, so one quantity cannot have two unit types.
+
+</details>
 
 The shared vocabulary lives in `wetterdienst/metadata/`: `Resolution`, `Period`, `CacheExpiry`, `UnitType`, the
 canonical parameter table, the aliases and the renames. How a declaration looks is the first step of
@@ -158,20 +221,31 @@ A provider is a request class and a values class (and a history class where the 
 `fileindex.py` for listings, `download.py`). The smallest complete examples are the key-less JSON providers such as
 `provider/lhmt/observation/`; DWD observation (`provider/dwd/observation/`) is the largest.
 
+The point of the contract is how little is asked: a provider hands over what the source says, and the
+core does the rest.
+
 | Hook | On | The core calls it | It must hand over |
 | --- | --- | --- | --- |
 | `metadata` (class attribute) | request | at construction | the `MetadataModel` of the network |
 | `_values` (class attribute) | request | by `StationsResult.values()` | the values class |
-| `_all()` | request | by `all()`, which every filter starts from | a `pl.LazyFrame` of the stations with `station_id` and, optionally, the other columns of `STATIONS_SCHEMA`; one row per station if the provider has one catalogue (the core copies it per requested dataset), one row per station and dataset (with `resolution` and `dataset`) if the stations differ per dataset |
+| `_all()` | request | by `all()`, which every filter starts from | a `pl.LazyFrame` of the stations (rows and columns below) |
 | `_base_columns`, `_selects_by_period`, `_get_periods`, `_recent_span_of`, `_now_span_of`, `_parse_station_id` | request | by the core, as described above | optional: only a provider with extra station columns or its own release schedule overrides them |
 | `_collect_station_parameter_or_dataset(station_id, parameter_or_dataset)` | values | per station and per parameter (per dataset if `grouped`) | a long frame with `parameter`, `timestamp` and `value`, and `quality_flags` if the source has them |
 | `_collect_station_history(...)` | history | by `history().query()` | `History` objects; optional |
 | `is_configured()`, `is_valid()` | request | by `Wetterdienst.is_configured`, `is_valid` | only for a network that needs credentials |
 
-The columns, types and rules of the two frames are the docstrings of `_all` (`TimeseriesRequest._all`) and
-`_collect_station_parameter_or_dataset` (`TimeseriesValues`), and the tables of [Services](services.md#step-2-request-class)
-restate them. The point of the contract is how little is asked: a provider hands over what the source says, and the
-core does the rest.
+Two of the rules are the provider's to keep:
+
+- A connection that cannot be made is never an empty frame (see [The network layer](#the-network-layer)).
+- The `value` is in the unit the metadata declares; the sentinel of the source for "no reading" is mapped to null in
+  the provider, and what the source wrote is kept as a `raw:` token of `quality_flags` (`wetterdienst.model.quality_flags`).
+
+<details>
+<summary>The rows of <code>_all()</code>, and what the core does with a provider's frames</summary>
+
+`_all()` hands over a `pl.LazyFrame` of the stations with `station_id` and, optionally, the other columns of
+`STATIONS_SCHEMA`; one row per station if the provider has one catalogue (the core copies it per requested dataset), one
+row per station and dataset (with `resolution` and `dataset`) if the stations differ per dataset.
 
 - The core writes `resolution`, `dataset` and `station_id`, casts every column to its type (a naive timestamp is read as
   UTC, a zoned one converted), fills a missing optional column with null, drops any column it does not know, removes
@@ -179,9 +253,12 @@ core does the rest.
   without data.
 - What cannot be made to fit is a `ProviderContractError` raised by the core: a frame without `parameter`, `timestamp`
   or `value`, a timestamp that is a text.
-- A connection that cannot be made is never an empty frame (see [The network layer](#the-network-layer)).
-- The `value` is in the unit the metadata declares; the sentinel of the source for "no reading" is mapped to null in
-  the provider, and what the source wrote is kept as a `raw:` token of `quality_flags` (`wetterdienst.model.quality_flags`).
+
+The columns, types and rules of the two frames are the docstrings of `_all` (`TimeseriesRequest._all`) and
+`_collect_station_parameter_or_dataset` (`TimeseriesValues`), and the tables of [Services](services.md#step-2-request-class)
+restate them.
+
+</details>
 
 `dwd/radar`, `dwd/alerts` and `dwd/storm_cells` are the exceptions: standalone networks with their own request classes
 (`DwdRadarValues`, `DwdWeatherAlertRequest`, `DwdStormCellsRequest`) and results, resolved with `resolve_standalone`.
@@ -190,7 +267,8 @@ core does the rest.
 
 All HTTP goes through `wetterdienst.util.network`, which wraps fsspec's `HTTPFileSystem`. A provider does not use a
 client of its own; it passes the four things it reads from the `Settings` of the request (`cache_dir`,
-`fsspec_client_kwargs`, `cache_disable`, `use_certifi`) and a cache expiry:
+`fsspec_client_kwargs`, `cache_disable`, `use_certifi`) and a cache expiry. Its failures are told apart by what they
+mean to a caller, and every provider must keep them apart. The functions:
 
 | Function | Returns |
 | --- | --- |
@@ -199,7 +277,10 @@ client of its own; it passes the four things it reads from the `Settings` of the
 | `list_remote_files_fsspec(url, settings, cache_expiry)`, `list_remote_directory_fsspec(...)` | the files or the entries of a directory; they raise on a failure to read it |
 | `post_file(url, ...)` | a `File` for a POST, never cached (the token endpoints) |
 
-**Caching.** `CacheExpiry` (`wetterdienst.metadata.cache`) is the time to live a caller asks for: `NO_CACHE`,
+<details>
+<summary>Caching: a time to live per caller, and a cache that is a directory of files</summary>
+
+`CacheExpiry` (`wetterdienst.metadata.cache`) is the time to live a caller asks for: `NO_CACHE`,
 `FIVE_SECONDS` to `ONE_WEEK`, `INFINITE`, and the aliases `FILEINDEX` (five minutes, for listings) and `METAINDEX`
 (twelve hours, for station catalogues). `NetworkFilesystemManager` keeps one filesystem per thread and per combination of
 cache directory, expiry and client arguments. With a cache it is fsspec's `WholeFileCacheFileSystem` over the HTTP
@@ -212,7 +293,12 @@ process to a temporary directory. `File.from_cache` says which one
 answered. The cache is a directory of files, not a service: `Settings.cache_dir` says where it is, and
 `wetterdienst cache` prints that path.
 
-**Expired copies.** An expired copy is not downloaded again where the server says it has not changed (GH-5365). The
+</details>
+
+<details>
+<summary>Expired copies: not downloaded again where the server says they have not changed (GH-5365)</summary>
+
+An expired copy is not downloaded again where the server says it has not changed (GH-5365). The
 `ETag` and `Last-Modified` of a body are kept in the record beside its blob (`_write_sidecar`), written in the same hold
 of the lock as the blob is put there and bound to it by size, time and inode. An expired copy is then asked about with
 `If-None-Match` and `If-Modified-Since`: a `304` starts its term anew (`_renew`), a `200` replaces it, and anything else
@@ -223,14 +309,24 @@ unreadable; the sweep keeps an expired copy only while it has them, for one more
 `If-None-Match` and not `If-Modified-Since`, and a `304` counts only from the address, without its query, that gave the
 copy. Directory listings are read in full as before.
 
-**Retry.** `stamina` retries what may be a blip and nothing else. A download is tried twice, a listing three times; both
+</details>
+
+<details>
+<summary>Retry: what may be a blip, and nothing else</summary>
+
+`stamina` retries what may be a blip and nothing else. A download is tried twice, a listing three times; both
 retry a refused or dropped connection, a body that stopped arriving, a timeout and a 5xx, and a download also retries a
 404 once, because a file index can be read minutes before the files it names. A TLS handshake the peer answers wrongly
 (`WRONG_VERSION_NUMBER`, `INVALID_SESSION_ID`) is retried as well; a certificate that does not verify never is, whatever
-else it says. A 4xx (a 429 included), a handshake the two cannot agree on and a size or time cap (`Settings.max_download_bytes`,
+else it says. Any other 4xx (a 429 included), a handshake the two cannot agree on and a size or time cap (`Settings.max_download_bytes`,
 `MAX_DOWNLOAD_SECONDS`) are not retried.
 
-**Size.** `download_file` counts the bytes of a body as they arrive, after a `Content-Encoding` is undone, and holds
+</details>
+
+<details>
+<summary>Size: the ceiling on a download</summary>
+
+`download_file` counts the bytes of a body as they arrive, after a `Content-Encoding` is undone, and holds
 them to `util.limits.download_ceiling`: the `Settings.max_download_bytes` of the cache directory (256 MiB), or the
 ceiling of a file that is larger and no mistake (`util/limits.py`, each with the measurement it stands on), or the
 `max_bytes` a caller gives. The settings reach it through the cache directory they name, since every caller passes
@@ -238,13 +334,23 @@ that and none passes the settings. A value of the environment never replaces one
 gave for the same directory (`Settings._arguments`). A response of the filesystem's session is read under the default whoever reads
 it (`_CappedResponse`), a listing's page included.
 
-**Cache size.** `Settings.cache_max_bytes` is registered for the cache directory like the ceiling above and acted on in
+</details>
+
+<details>
+<summary>Cache size: which files a pass takes</summary>
+
+`Settings.cache_max_bytes` is registered for the cache directory like the ceiling above and acted on in
 `util/cache_eviction.py`, which `NetworkFilesystemManager.get` asks whether a pass is due. A pass takes the files used
 least recently, never one used within about 5 minutes; a read touches the date kept beside a blob (`_note_use`), never the blob,
 whose modification time that date is bound to. A reader that finds its copy gone fetches it again once
 (`_LockedWholeFileCacheFileSystem._open`). The module's docstring holds the rule and its limits.
 
-**Unreadable files.** A body that arrived and cannot be read is dropped from the cache, so that it is not served for its
+</details>
+
+<details>
+<summary>Unreadable files: which copy is dropped from the cache (GH-4957)</summary>
+
+A body that arrived and cannot be read is dropped from the cache, so that it is not served for its
 TTL (GH-4957). The body `download_file` returns is a `_ServedBody`, a `BytesIO` that tells the read in progress which copy
 a reader took the bytes of (`read`, `getvalue`, `getbuffer`, iterating; not the size, not a seek).
 `dropping_unreadable_downloads()` is that read, around `TimeseriesRequest.all`, each parameter or dataset a provider
@@ -294,7 +400,9 @@ What `dwd/radar` hands to the caller's decoder is not read here: a copy of it is
 HTML page. Any other broken radar file stays until the source has another, asked about every five minutes, or until its
 download is a day old (the RADOLAN archives, held for twelve hours, are unpacked here).
 
-**Failures.** The errors are told apart by what they mean to a caller, and every provider must keep them apart:
+</details>
+
+**Failures.** What a caller gets, case by case:
 
 | What happened | What the caller gets | REST status |
 | --- | --- | --- |
@@ -307,7 +415,12 @@ download is a day old (the RADOLAN archives, held for twelve hours, are unpacked
 
 A provider that lets a failed file go (`note_skipped_download`) or answers from the files that arrived must raise a 429
 first (`File.is_rate_limited`, then `File.raise_if_exception()`): a limit is not a file to skip, and the next file meets
-it too. A reader that degrades to a narrower answer for a failed read (`except DownloadError`, `except Exception`)
+it too.
+
+<details>
+<summary>Failures: rate limits, outages, refusals and what stays out of the logs</summary>
+
+A reader that degrades to a narrower answer for a failed read (`except DownloadError`, `except Exception`)
 re-raises `ProviderRateLimitError` as it does `NoInternetError`. A download that is retried by a provider's own loop
 leaves a 429 out of it (AEMET's retry of its per-minute limit is the exception, decided in GH-4048), `download_files`
 asks no file that was not begun once one is a 429, and the fetch-ahead of a walk keeps a 429 it meets and raises it at the next station of the
@@ -324,6 +437,9 @@ A refused download (a 4xx but a 404) keeps what the provider answered on `File.r
 and never asked for again: the status, the body (64 KiB and 15 s at most; `Refusal.excerpt` is the first 500 characters, the part that may be shown) and the wait. A
 provider that says why in the body (Frost's 403 for too many observations, KNMI's 403 `Quota exceeded`) reads it
 there; the body is no part of a message, a log line or the cache, and the key is nowhere on the `File`.
+
+</details>
+
 [Troubleshooting](../usage/troubleshooting.md) is the same table from the user's side.
 
 ## Settings and options
@@ -335,9 +451,12 @@ Two pydantic-settings classes, kept apart on purpose ([the user's view](../usage
 | Belongs to | the host: one per process | one request |
 | Environment | `WD_*`, nested with `__` (`WD_AUTH__KNMI_EDR`) | `WD_TS_*` |
 | Holds | `cache_dir`, `cache_disable`, `fsspec_client_kwargs`, `use_certifi`, `fetch_ahead`, the credentials (`auth`), and the limits, timeout and allowed hosts of the REST API (`restapi_*`) | `shape`, `humanize`, `convert_units`, `unit_targets`, `min_coverage`, `min_coverage_by`, `drop_nulls`, `station_end_tolerance_days`, and the interpolation distances and station search (`estimate_*`, `geo_*`) |
-| Read by | the providers (through `request.settings`), the network layer, `ui/` | the values, the interpolation and the summary; never a provider |
+| Read by | the providers (through `request.settings`), the network layer, `ui/` | the values, the interpolation and the summary; of the providers only `metno/frost` (`station_end_tolerance_days`) and `dwd/mosmix` (`min_coverage`) |
 | Passed as | `settings=` on the request (a `Settings` or a dict) | `options=` on the request (an `Options`, a dict, or none to take the environment) |
 | Mutable | by assignment, which is validated | no: frozen, `replace()` makes a changed copy |
+
+<details>
+<summary>How they are read, and which of the two a new switch goes in</summary>
 
 Both read `.env` as they read the environment, and only for names they know. The request resolves them once, in
 `__post_init__`, and the results read them back through `StationsResult.settings` and `.options`. A provider that
@@ -346,23 +465,53 @@ asks for it in `Settings`, not in `Options`, because only `Settings` is a provid
 releases are gone: `Settings` refuses them with an error that names the option to pass instead
 (`refuse_removed_ts_settings` in `settings.py`).
 
+</details>
+
 ## The three surfaces
+
+The command line, the REST API and the MCP server share `ui/core.py`; the app calls the REST API. The surfaces are meant
+to be one vocabulary ([one vocabulary](../usage/restapi/requests.md#one-vocabulary)): a rename on one is a rename on
+all, and the parity tests below fail when they drift.
+
+| Surface | Where | What it is |
+| --- | --- | --- |
+| Command line | `ui/cli.py` | a `click` group |
+| REST API | `ui/restapi.py` | a FastAPI app, under `/api/v1` and the alias `/api` |
+| MCP server | `ui/mcp.py` | tools generated from the REST API, at `/mcp/v1` and the alias `/mcp` |
+| App | `app/` | a Nuxt application that calls the REST API |
+
+`failure_status()` of `ui/core.py` turns an exception into the HTTP status a REST call answers:
+
+```text
+RequestError, OverflowError   400      NotFoundError            404      ConfigurationError, NotImplementedError  501
+NoStationPositionsError       422      NoInternetError, ProviderRateLimitError                                     503
+other UpstreamError           502 (504 if the cause was a timeout)       anything else                            500
+```
+
+<details>
+<summary>What <code>ui/core.py</code> holds</summary>
 
 **`ui/core.py`** holds what the surfaces share: the pydantic request models and their rules (which of the selectors
 may be combined, which options a request takes), `get_stations`, `get_values`, `get_interpolate`, `get_summarize`, the
 resolution of provider and network through the registry, and `failure_status()`, the table that turns an exception
 into the HTTP status a REST call answers (the command line reads it to tell a refusal, a usage error, from an outage).
-`_caller_refusal_status` adds to it the DuckDB errors of a caller's own `--sql` or `--sql-values` clause of the
-command line (the REST API and the MCP tools take none), which are a 400:
 
-```text
-RequestError, OverflowError   400      NotFoundError            404      ConfigurationError, NotImplementedError  501
-NoInternetError               503      other UpstreamError      502 (504 if the cause was a timeout)              anything else 500
-```
+`_caller_refusal_status` adds to it the DuckDB errors of a caller's own `--sql` or `--sql-values` clause of the
+command line (the REST API and the MCP tools take none), which are a 400.
+
+</details>
+
+<details>
+<summary>The command line</summary>
 
 **The command line** (`ui/cli.py`) is a `click` group. `stations`, `values`, `interpolate` and `summarize` are thin: they
 build the request from the options, call `get_stations`, `get_values`, `get_interpolate` or `get_summarize` of
 `ui/core.py` and print the result in the requested format.
+
+</details>
+
+<details>
+<summary>The REST API and the rest of <code>ui/</code></summary>
 
 **The REST API** (`ui/restapi.py`) is a FastAPI app whose data routes are served under `/api/v1` and, as an alias of
 the current version, under `/api` (the same router is included twice), beside the routes of the server itself (`/`,
@@ -374,12 +523,24 @@ stable answers), `readiness.py` (what `/ready` checks), `problems.py` (every fai
 document), `response_metadata.py` (the `metadata` block of every answer, with the licence and attribution of the
 provider), `providers.py` (the providers listing). See [REST API](../usage/restapi.md).
 
-**The MCP server** (`ui/mcp.py`) has no request logic of its own: the tools are the REST API's. `build_mcp_server(rest_app)` hands the REST app's OpenAPI
-document to FastMCP's `OpenAPIProvider`, with an ASGI client that calls the REST app in-process; each data endpoint is a
-tool (named by `_TOOL_NAMES`, the non-data endpoints excluded). What it adds is the `INSTRUCTIONS` that tell an assistant the workflow and a
-middleware that refuses an argument a tool does not take (`_refuse_unknown_arguments`). So validation, limits, problems and the metadata block are the REST API's, and a
-change to an endpoint is a change to a tool. `_mount_mcp` in `restapi.py` mounts it at `/mcp/v1` and, as an alias of
-the current version, `/mcp`; it needs the `mcp` extra and the REST API runs without it. See [MCP server](../usage/mcp.md).
+</details>
+
+<details>
+<summary>The MCP server</summary>
+
+**The MCP server** (`ui/mcp.py`) has no request logic of its own: the tools are the REST API's.
+`build_mcp_server(rest_app)` hands the REST app's OpenAPI document to FastMCP's `OpenAPIProvider`, with an ASGI client
+that calls the REST app in-process; each data endpoint is a tool (named by `_TOOL_NAMES`, the non-data endpoints and the
+radar map images excluded). What it adds is for assistants: the `INSTRUCTIONS` that tell an assistant the workflow,
+shorter descriptions and input schemas, and middleware, which among other things refuses an argument a tool does not
+take (`_refuse_unknown_arguments`). So validation, limits, problems and the metadata block are the REST API's, and a
+change to an endpoint is a change to a tool. `_mount_mcp` in `restapi.py` mounts it at `/mcp/v1` and, as an alias of the
+current version, `/mcp`; it needs the `mcp` extra and the REST API runs without it. See [MCP server](../usage/mcp.md).
+
+</details>
+
+<details>
+<summary>The app: server rendering and the backend URL</summary>
 
 **The app** (`app/`) is a Nuxt application that calls the REST API (its text pages are rendered on the server, its tools in the browser); it shares no code with the library,
 only the contract of the OpenAPI document. It runs with `ssr: true` (GH-4668): the content, provider and documentation
@@ -391,8 +552,7 @@ component must not read `window`, `localStorage` or a media query at setup; `app
 fails where the first render differs from the server's. `NUXT_API_BASE` (private runtime config `apiBase`; the old
 `NUXT_PUBLIC_API_BASE` still works, deprecated) sets the backend URL. See [Web app](../web-app/index.md).
 
-The surfaces are meant to be one vocabulary ([one vocabulary](../usage/restapi/requests.md#one-vocabulary)): a rename on one is a
-rename on all, and the parity tests below fail when they drift.
+</details>
 
 ### What a tool says about itself
 
@@ -407,12 +567,28 @@ document and the command line keep the full text.
   what `coverage`, `auth` and `providers` return, what an empty or a cut answer means.
 - `issues` is not cut, because DWD lists at most about 48 runs (8 for MOSMIX-L and DMO icon), a tenth of the
   [40,000 characters](../usage/mcp/answers.md#the-size-of-an-answer) a tool answer may have.
-  1,000 runs would be 19,662 characters as text and 36,255 as JSON. A test holds that size, which guards the size of a
-  run and of the header, not the length of DWD's listing.
+
+<details>
+<summary>The size of an <code>issues</code> answer</summary>
+
+1,000 runs would be 19,662 characters as text and 36,255 as JSON. A test holds that size, which guards the size of a
+run and of the header, not the length of DWD's listing.
+
+</details>
 
 ## Interpolation, summary and export
 
-**Interpolation and summary** (`wetterdienst/core/`) are computed from a request, not by a provider.
+Interpolation and summary (`wetterdienst/core/`) are computed from a request, not by a provider. Export writes a
+stations or values result to a format or a target.
+
+| Call | Code | Gives for the point | Needs |
+| --- | --- | --- | --- |
+| `TimeseriesRequest.interpolate()` | `core/interpolate.py` | a blend of the stations | the `interpolation` extra |
+| `TimeseriesRequest.summarize()` | `core/summarize.py` | the nearest station that has a reading | no extra |
+
+<details>
+<summary>Which stations are read, and how far away they may be</summary>
+
 `TimeseriesRequest.interpolate()` and `summarize()` import `core/interpolate.py` and `core/summarize.py` on demand
 (`interpolate()` through `import_optional`, because it needs the `interpolation` extra: utm;
 `summarize()` needs no extra), rank the stations around the point with
@@ -425,6 +601,11 @@ phenology date: it takes the nearest station's value). The ranking is cut to the
 (`hold_stations_in_reach`) on every surface; the REST API and MCP also set a check (`TimeseriesRequest._check_reach`) that
 refuses a point with too many of them in reach before the first download.
 
+</details>
+
+<details>
+<summary>Why the radius of precipitation follows the resolution</summary>
+
 Why the radius of precipitation follows the resolution (`Options.estimate_radius_factors`): a quantity
 that differs much in space does so less the longer it is accumulated. Gauge studies put the correlation length of
 precipitation at roughly 8 km over ten minutes, 27 km over three hours and 33 to 94 km over a day, the upper end for
@@ -434,17 +615,28 @@ reaches no farther than temperature. It stops short at the fine end because an i
 the point, which 8 km seldom hold even in the DWD network. The factors multiply whatever
 `estimate_radius_patchy` is set to, with nothing clipping the product.
 
+</details>
+
 **Export** (`wetterdienst/io/export.py`) is `ExportMixin`, shared by the stations and values results. It renders to a
 dictionary, JSON, an OGC feature collection and GeoJSON, CSV, a plot and an image, and writes to a target named by a
 connection string with `to_target`: a `file://` path (CSV, Excel, JSON, JSON lines, Feather, Parquet, Zarr or NetCDF,
-by its extension), `duckdb://`, `influxdb*://`, `crate://` or any SQLAlchemy URL. The writers are in `io/sinks.py`,
-the file ones by extension and the database ones by scheme (`FILE_WRITERS`, `SINKS`). `filtered_by_sql` filters a result
+by its extension), `duckdb://`, `influxdb*://`, `crate://` or any SQLAlchemy URL.
+
+The writers are in `io/sinks.py`,
+the file ones by extension and the database ones by scheme (`FILE_WRITERS`, `SINKS`).
+
+<details>
+<summary>Export: SQL filter, missing dependencies, file metadata and extras</summary>
+
+`filtered_by_sql` filters a result
 with DuckDB (`io/sql_filter.py`). Each writer imports its dependency when it is used (`import_optional`) and raises
 `MissingDependencyError`, naming the extra, if it is not installed. A Parquet, NetCDF or Zarr file carries the
 `metadata` block of the REST API, which `io/file_metadata.py` takes from `ui/response_metadata.py`, and `with_metadata`
 writes it beside any other file. The optional dependency groups are listed under
 `[project.optional-dependencies]` in `pyproject.toml`; among them are `export`, `sql`, `duckdb`, `excel`, `plotting`
 (image export), `influxdb`, `cratedb`, `postgresql`, `mysql`, `interpolation`, `restapi`, `mcp`, `bufr` and `radar`. See [Export](../usage/export.md) and [Interpolation & Summary](../usage/interpolation.md).
+
+</details>
 
 ## Where tests and snapshots hold what
 
@@ -456,7 +648,8 @@ pull request. Regenerate with the task named, after an intended change only, and
 | The REST contract | `tests/ui/openapi.snapshot.json` (`test_openapi_snapshot.py`) | `uv run poe openapi:snapshot` |
 | The `--help` of every command | `tests/ui/cli/help.snapshot.txt` | `uv run poe cli:snapshot` |
 | The public surface of the Python API | `tests/public_surface.snapshot.json` | `uv run poe surface:snapshot` |
-| Those three together | | `uv run poe contracts:snapshot` |
+| The parameter tables generated into provider pages (names, units, order) | `tests/metadata/generated_tables.snapshot.json` | `uv run poe metadata:snapshot` |
+| Those four together | | `uv run poe contracts:snapshot` |
 | What the last release offered (OpenAPI, CLI, Python surface, MCP tools, parameters) | `tests/ui/openapi.baseline.json`, `tests/baselines/*.baseline.json` | `uv run poe contracts:baseline`, in a release commit only |
 | The parameters of 0.139.0 that are gone | `tests/metadata/gone_since_0_139_0.json` | `uv run poe renames:baseline` |
 | The frames the core hands out for every offline provider test | `tests/provider/frames.snapshot.json` | `uv run poe frames:snapshot` |

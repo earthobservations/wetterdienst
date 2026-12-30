@@ -13,30 +13,47 @@ How the pages are organised, what is checked by a test, and the conventions that
 | Run and fix | running it yourself and what to do when it fails: Docker, scheduling, troubleshooting, known issues (problems of one machine) | an operator |
 | Project | compatibility and migrating, the changelog, how to work on the code, add a provider and write these pages (`contribution/`), the licence | a contributor, or a user upgrading |
 
-The groups are the root `index.md`'s toctrees, whose captions the app shows as the headings of the side menu; a
-page is in exactly one toctree. The app's header for the documentation has four parts, each with a side menu of its
-own: **Data** and **Web app** are the toctrees of those sections, **API reference** is the group captioned
-`Reference`, and **Guides** is every other group (`app/app/utils/docs-navigation.ts`). The menu shows at most two
-levels: the pages below a page appear while the reader is on it or below it, and on a page of a provider the menu
-is that provider's. The files stay where they are (most of the pages of the first four groups are in
-`usage/`), so a group says what a page is for, not where its file is.
+A group says what a page is for, not where its file is. A fact is told once and linked from the other places.
+
+<details>
+<summary>
+
+### Groups, the side menu, and pages that move
+
+</summary>
+
+The groups are the root `index.md`'s toctrees, whose captions the app shows as the headings of the side menu; a page is
+in exactly one toctree. The app's header for the documentation has four parts, each with a side menu of its own:
+**Data** and **Web app** are the toctrees of those sections, **API reference** is the group captioned `Reference`, and
+**Guides** is every other group (`app/app/utils/docs-navigation.ts`).
+
+The menu shows at most two levels: the pages below a page appear while the reader is on it or below it, and on a page of
+a provider the menu is that provider's. The files stay where they are (most of the pages of the first four groups are in
+`usage/`).
 
 A page is a tutorial, a how-to, a reference or an explanation, and says which by what it opens with; do not mix them
-within a page where a link will do. A fact is told once and linked from the other places: the REST API's pages of
-topics own the problem types and the limits, the settings page the settings and options, the CLI pages the options of each
-command. A page that moves leaves a heading
-behind, so that the links to its sections still land somewhere: `usage/restapi.md` keeps the headings it had, each as a
-fourth-level heading (which the search and "On this page" leave out) with a link to where its text went
-(`tests/test_docs_topic_pages.py`), and the README and PyPI link to the pages by name.
+within a page where a link will do. The REST API's pages of topics own the problem types and the limits, the settings
+page the settings and options, the CLI pages the options of each command.
+
+A page that moves leaves a heading behind, so that the links to its sections still land somewhere: `usage/restapi.md`
+keeps the headings it had, each as a fourth-level heading (which the search and "On this page" leave out) with a link to
+where its text went (`tests/test_docs_topic_pages.py`), and the README and PyPI link to the pages by name.
+
+</details>
 
 ## The page of a REST endpoint
 
 An endpoint has a page under `usage/restapi/` (`values.md` is the pattern, GH-5030), named in the hidden toctree at
-the end of `usage/restapi.md`. In this order: one sentence, the method and address, one real call with its answer (a
-fixed past window, run against the hosted server) between `<!-- example -->` and `<!-- /example -->`, which a wide
-screen shows beside the text, with the [same request in each way](#one-request-in-several-ways) in it; then the
-parameters in groups, the answer, the errors, more calls. Short sentences; what few readers need is folded away in
-`<details>`.
+the end of `usage/restapi.md`. In this order:
+
+1. one sentence;
+2. the method and address;
+3. one real call with its answer (a fixed past window, run against the hosted server) between `<!-- example -->` and
+   `<!-- /example -->`, which a wide screen shows beside the text, with the
+   [same request in each way](#one-request-in-several-ways) in it;
+4. then the parameters in groups, the answer, the errors, more calls.
+
+Short sentences; what few readers need is folded away in `<details>`.
 
 The parameters stand between `<!-- parameters -->` and `<!-- /parameters -->`, one list entry each:
 
@@ -135,19 +152,35 @@ Show the simplest call first and add one idea per sample. The same example data 
 observation, the daily `climate_summary`, `temperature_air_mean_2m`, station `01048` (Dresden-Klotzsche), and the
 default address of the API, `localhost:7890`.
 
-- A `{code-cell}` is a Python block whose output the app shows, as recorded when `tests/test_docs_samples.py` runs
-  it (see [below](#cells-that-fail)); use it where the output is the point. Recording needs the network. A cell that
-  calls something an extra brings (`filtered_by_sql`, `interpolate`, wradlib) needs that extra where it is run:
-  `.github/workflows/install.sh testing`, which the test jobs run, installs them, and a test fails until it lists the
-  extra a cell calls.
-- Every Python block of a page is run by `tests/test_docs_samples.py` (marker `remote`), in order and in one
-  namespace, as the notebook pages are, so a block may use what an earlier one defined. A statement that is meant to
-  fail says so in the comment before it, `# raises InvalidParameterError`; a block that cannot run (an InfluxDB that is
-  not there) is named in `NOT_RUN` of that test, with the reason.
-- Every `wetterdienst ...` command is parsed by the command line itself, and every `http` or `curl` request is checked
-  against the OpenAPI document, offline. A renamed option fails the test, so the pages cannot keep it.
-- A table printed in a comment is compared with what the statement prints; write only cells the result has.
-- A JSON sample the REST page shows has the members the code has (`{...}` leaves an object out).
+| Kind | What the tests do with it |
+| --- | --- |
+| a `{code-cell}` | a Python block whose output the app shows; use it where the output is the point |
+| a Python block | run by `tests/test_docs_samples.py` (marker `remote`), in order, in one namespace |
+| a `wetterdienst ...` command | parsed by the command line itself, offline |
+| an `http` or `curl` request | checked against the OpenAPI document, offline |
+| a table printed in a comment | compared with what the statement prints; write only cells the result has |
+| a JSON sample on the REST page | has the members the code has (`{...}` leaves an object out) |
+
+A renamed option fails the test, so the pages cannot keep it.
+
+<details>
+<summary>
+
+### Cells, extras and statements that are meant to fail
+
+</summary>
+
+- A `{code-cell}` is a Python block whose output the app shows, as recorded when `tests/test_docs_samples.py` runs it
+  (see [below](#cells-that-fail)). Recording needs the network.
+- A cell that calls something an extra brings (`filtered_by_sql`, `interpolate`, wradlib) needs that extra where it is
+  run: `.github/workflows/install.sh testing`, which the test jobs run, installs them, and a test fails until it lists
+  the extra a cell calls.
+- Every Python block of a page is run in order and in one namespace, as the notebook pages are, so a block may use what
+  an earlier one defined.
+- A statement that is meant to fail says so in the comment before it, `# raises InvalidParameterError`; a block that
+  cannot run (an InfluxDB that is not there) is named in `NOT_RUN` of that test, with the reason.
+
+</details>
 
 ## What is tested, so that it need not be re-read
 
@@ -176,28 +209,44 @@ page, so a broken link to a page or an anchor, or an unreadable directive, is a 
 
 ## Cells that fail
 
-The app does not execute a cell: it shows the output that was recorded for it, where the cell's code is still the code
-that printed it, and none where nothing was recorded. The release of the app records them: the job `docs_outputs` of
-`docker-publish-app.yml` runs, on the tagged commit,
+The app does not execute a cell: it shows the output recorded for it, where the cell's code is still the code that
+printed it, and none where nothing was recorded. The release of the app records them:
 
 ```bash
 WD_DOCS_RECORD=<file> uv run pytest -m remote tests/test_docs_samples.py -k record_the_outputs
 ```
 
-and hands the file to the image's build. Nothing of it is committed. A cell has 90 seconds; the file is written after
-every cell; only the pages that have a cell are run; the job's step has 15 minutes and keeps what was recorded by then.
-A provider that is down, or does not answer, costs its own cells their output and does not stop the release: the summary
-of the job lists the cells without one (`python -m tests.docs_outputs_report <file>`), with a warning where less than 80
-% have one. The paths of the machine are taken out of the text, an output that still names one is not shown, and the
-build cuts an output at 60 lines or 8000 characters. A frame is recorded as a table of ASCII characters that keeps each
-row on one line, as the web font of the pages has no box-drawing characters and a browser would draw them from a font of
-another width. A recorded cell that raises fails the test, an outage of a provider included; the file keeps it with its
-error and no output. A statement that is meant to fail says so in the comment before it (`# raises
-InvalidParameterError`) and is not a failure.
+A provider that is down costs its own cells their output and does not stop the release.
+
+<details>
+<summary>
+
+### Limits, what a recording holds and the nightly run
+
+</summary>
+
+The job `docs_outputs` of `docker-publish-app.yml` runs the command on the tagged commit and hands the file to the
+image's build. Nothing of it is committed.
+
+A cell has 90 seconds; the file is written after every cell; only the pages that have a cell are run; the job's step has
+15 minutes and keeps what was recorded by then. A provider that does not answer costs its own cells their output: the
+summary of the job lists the cells without one (`python -m tests.docs_outputs_report <file>`), with a warning where less
+than 80 % have one.
+
+The paths of the machine are taken out of the text, an output that still names one is not shown, and the build cuts an
+output at 60 lines or 8000 characters. A frame is recorded as a table of ASCII characters that keeps each row on one
+line, as the web font of the pages has no box-drawing characters and a browser would draw them from a font of another
+width.
+
+A recorded cell that raises fails the test, an outage of a provider included; the file keeps it with its error and no
+output. A statement that is meant to fail says so in the comment before it (`# raises InvalidParameterError`) and is not
+a failure.
 
 Every Python block of every page is also run, in order and in one namespace, by `test_python_samples_run` of the same
 file, which the nightly remote run of `tests.yml` starts (its matrix is `continue-on-error`, so a red run is read, not
 blocking).
+
+</details>
 
 ## Building
 
@@ -216,14 +265,33 @@ uv run poe "docs:generate"   # the API reference, the parameter glossary and the
 cd app && pnpm install && pnpm dev    # the pages are at http://localhost:4000/docs/usage/restapi
 ```
 
-An edit of a page needs a restart of `pnpm dev`. Where `.docs-generated/` is not there (a local `pnpm dev` that did not run the generator), the pages that need it say so; the app image (`prod` target) never lacks it: its `docs` stage (`docker/app.Dockerfile`, Python in a build stage only, the `docs` group without extras) runs the generator and fails the image build where a page is missing. The `dev` target of `compose.yml` has no docs stage and no `docs/` (its pages are the one that says the documentation is not part of the build), so read the pages with `pnpm dev` from a checkout. Every
-link, anchor, `{term}`, `{ref}` and generated page of every page is checked by
-`pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts` (with `WD_DOCS_STRICT=1`, as `docs.yml` runs it, a page that
-asks for a generated page that is not there fails it too). A link to another page is a relative path of the file, as above;
-the generator writes `docs:library/core.md#anchor` for the objects of the API reference, which is the same from the root of
-`docs/`. The outputs of the `{code-cell}` blocks are what `WD_DOCS_RECORD=.docs-generated/outputs.json uv run pytest -m remote
-tests/test_docs_samples.py -k record_the_outputs` writes, which the release of the app does ([Cells that fail](#cells-that-fail)); run
-it by hand to see the outputs in `pnpm dev`. A build without the file, a pull request's image included, shows the code alone.
+An edit of a page needs a restart of `pnpm dev`. Links, anchors and generated pages are checked by
+`pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts`.
+
+<details>
+<summary>
+
+### Where generated pages are missing, the strict check and outputs
+
+</summary>
+
+Where `.docs-generated/` is not there (a local `pnpm dev` that did not run the generator), the pages that need it say so;
+the app image (`prod` target) never lacks it: its `docs` stage (`docker/app.Dockerfile`, Python in a build stage only,
+the `docs` group without extras) runs the generator and fails the image build where a page is missing. The `dev` target
+of `compose.yml` has no docs stage and no `docs/` (its pages are the one that says the documentation is not part of the
+build), so read the pages with `pnpm dev` from a checkout.
+
+Every link, anchor, `{term}`, `{ref}` and generated page of every page is checked by the test above, with
+`WD_DOCS_STRICT=1` as `docs.yml` runs it: then a page that asks for a generated page that is not there fails it too. A
+link to another page is a relative path of the file, as above; the generator writes `docs:library/core.md#anchor` for the
+objects of the API reference, which is the same from the root of `docs/`.
+
+The outputs of the `{code-cell}` blocks are what
+`WD_DOCS_RECORD=.docs-generated/outputs.json uv run pytest -m remote tests/test_docs_samples.py -k record_the_outputs`
+writes, which the release of the app does ([Cells that fail](#cells-that-fail)); run it by hand to see the outputs in
+`pnpm dev`. A build without the file, a pull request's image included, shows the code alone.
+
+</details>
 
 ## Changelog
 
