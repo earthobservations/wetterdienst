@@ -1260,9 +1260,10 @@ class NoaaGhcnRequest(TimeseriesRequest):
         """Expect none where a list with stations was narrowed to elements that no station has (GH-5360).
 
         Many of the soil temperatures are measured nowhere. An empty file of stations or inventory narrows nothing, and
-        so still raises.
+        so still raises, and so does a request that asks for the hourly list too, which is never narrowed.
         """
-        return not self._narrowed_a_list and super()._expects_stations()
+        hourly = any(resolution == Resolution.HOURLY.value for resolution, _ in self._requested_datasets)
+        return super()._expects_stations() and (hourly or not self._narrowed_a_list)
 
     def _stations_for_id_search(self) -> pl.DataFrame:
         """Build the stations of the id search without the inventory, which holds no id (GH-4075).
