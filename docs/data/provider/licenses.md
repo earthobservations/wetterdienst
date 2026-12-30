@@ -5,14 +5,17 @@ before you publish anything built on the data. It is the maintainers' reading of
 advice, and it does not settle what a licence requires of you: that is for the licence and the provider's own terms,
 which the licence column links.
 
-The table is built from the same declarations that every answer of the library reports as `metadata.provider`
-(`license` and `attribution`, see [response metadata](../../usage/restapi/answers.md)) when these docs are
-built, so it cannot differ from what you get back. A row has the networks that declare these terms; a provider whose
-networks disagreed would have a row for each set. Each provider's page, linked in the first column, has a License
-section that links its terms. Many say what the terms ask of you, in different detail (a credit line the terms
-prescribe, a limit on use, a key); where one does not, the terms themselves are the source. What the project does with
-the data (how it asks the providers, what it caches, what the hosted instance passes on, what the providers that need a key
-say about sharing it, and what the repository's own test files hold) is on [what wetterdienst does with the data](data-use.md).
+A row has the networks that declare these terms. The table is built, when these docs are, from the same declarations
+that every answer of the library reports as `metadata.provider` (`license` and `attribution`, see
+[response metadata](../../usage/restapi/answers.md)), so it cannot differ from what you get back.
+
+Each provider's page, linked in the first column, has a License section that links its terms. Many say what the terms
+ask of you, in different detail (a credit line the terms prescribe, a limit on use, a key); where one does not, the
+terms themselves are the source.
+
+What the project does with the data (how it asks the providers, what it caches, what the hosted instance passes on, what
+the providers that need a key say about sharing it, and what the repository's own test files hold) is on
+[what wetterdienst does with the data](data-use.md). A provider whose networks disagreed would have a row for each set.
 
 ```{provider-licenses}
 ```
@@ -44,6 +47,7 @@ own words, next to the credit line.
 
 **Where the note goes.**
 
+- The web app, under the provider's credit line, in the language of the page.
 - The `metadata` block of every JSON, GeoJSON and NDJSON answer of the REST API, the MCP server and the command line,
   and the `X-Wetterdienst-Processing` header of every REST answer, CSV and images included.
 - Python: the `metadata` of `to_dict`, `to_json` and `to_ogc_feature_collection` with `with_metadata=True`.
@@ -55,7 +59,6 @@ own words, next to the credit line.
 - A CSV, spreadsheet, JSON, JSON Lines, GeoJSON or Feather file written without `with_metadata=True`: it holds the
   records and nothing else. Give the credit line and say the data was processed where you publish it.
 - The command line's CSV output: it has no place for it.
-- The web app does not show it yet (tracked in [#3799](https://github.com/earthobservations/wetterdienst/issues/3799)).
 - The answers of `providers` and `coverage`, which describe the library and its networks and hold no provider's data.
   The list of run times of `issues` and the warnings of `alerts` do carry it.
 

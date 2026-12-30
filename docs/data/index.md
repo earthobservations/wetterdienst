@@ -1,11 +1,17 @@
 # Data
 
-What is served, by whom and under which terms: the [overview](overview.md) of the providers, the
-[parameters](parameters.md) (what each quantity is and its unit), the [quality flags](quality-flags.md) that come
-with a reading, the [special values](special_values.md) (a calm, a trace, an obscured sky, a missing value) and the
-one rule each is read to, the [plausibility checks](plausibility.md) that keep or null a number no sensor can have
-produced, how a [timestamp is to be read](time_reference.md) for each provider, and a page for every
-provider, with its networks, resolutions, datasets and the parameter tables.
+What is served, by whom and under which terms. A reading is a number in a
+[common unit](../usage/units.md), at a [timestamp](time_reference.md) that means what the provider says, possibly with a
+[quality flag](quality-flags.md).
+
+| You want to know | Page |
+| --- | --- |
+| who is served, and what | [providers at a glance](overview.md), and a [page for every provider](provider/index.md) |
+| what each quantity is and its unit | [parameters](parameters.md) |
+| why a reading is flagged or null | [quality flags](quality-flags.md) |
+| what a calm, a trace, an obscured sky or a missing value is read to | [special values](special_values.md) |
+| which numbers are kept and which nulled as impossible | [plausibility checks](plausibility.md) |
+| what a timestamp means, for each provider | [time zones and reference times](time_reference.md) |
 
 The licence of the data and the credit line to give are part of every answer of the REST API
 (`metadata.provider`), together with a note that says wetterdienst processed the data. They are listed for every
