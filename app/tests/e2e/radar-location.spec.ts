@@ -65,6 +65,9 @@ test.describe('the position on the radar, allowed', () => {
     const before = await zoomOf(page)
     expect(before).toBeLessThan(9)
 
+    // once the frames of the loop are all in, its line of progress goes and the button moves up with what is under it: a press that is held while it does is
+    // lost (GH-5306)
+    await expect(page.getByText(en.radar.framesReady)).toBeAttached()
     await press(page).click()
 
     // the marker has a name, and the result is said in a status

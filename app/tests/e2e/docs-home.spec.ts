@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { stubDocsPicture } from './docs-picture'
 import { gotoWaitsForHydration } from './hydration'
 
 // The documentation in the app (GH-3419): `/docs` is its home, Swagger UI is at `/docs/rest-api/reference`, the app's links lead into
@@ -7,6 +8,7 @@ import { gotoWaitsForHydration } from './hydration'
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
 gotoWaitsForHydration(test)
+test.beforeEach(({ page }) => stubDocsPicture(page))
 
 test.use({ viewport: { width: 1280, height: 900 } })
 

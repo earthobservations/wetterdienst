@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { stubDocsPicture } from './docs-picture'
 import { gotoWaitsForHydration } from './hydration'
 
 // The variants of an example as tabs, the example beside the text of an endpoint and the home of the documentation (GH-5029).
 
 gotoWaitsForHydration(test)
+test.beforeEach(({ page }) => stubDocsPicture(page))
 
 test.use({ viewport: { width: 1280, height: 900 } })
 

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
 import { copiedText, stubClipboard } from './clipboard'
+import { stubDocsPicture } from './docs-picture'
 import { gotoWaitsForHydration } from './hydration'
 
 // The look of the documentation (GH-5029), where only the drawn page can tell: the colours of code against what they lie on,
@@ -11,6 +12,7 @@ gotoWaitsForHydration(test)
 
 test.beforeEach(async ({ page, baseURL }) => {
   await mockBackend(page, baseURL!)
+  await stubDocsPicture(page)
 })
 
 /** The lowest contrast of a token of the page's code blocks against the block it lies in, with the token */

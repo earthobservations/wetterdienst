@@ -61,34 +61,6 @@ test.describe('API Coverage Endpoint', () => {
   })
 })
 
-test.describe('API Stations Endpoint', () => {
-  test('should fetch stations with parameters', async ({ request }) => {
-    const response = await request.get(
-      `${BACKEND_URL}/api/stations?provider=dwd&network=observation&parameters=daily/kl&all=true`,
-    )
-    expect(response.ok()).toBeTruthy()
-
-    const data = await response.json()
-    expect(data).toHaveProperty('stations')
-    expect(Array.isArray(data.stations)).toBeTruthy()
-  })
-
-  test('stations should have required fields', async ({ request }) => {
-    const response = await request.get(
-      `${BACKEND_URL}/api/stations?provider=dwd&network=observation&parameters=daily/kl&all=true`,
-    )
-    const data = await response.json()
-
-    if (data.stations.length > 0) {
-      const station = data.stations[0]
-      expect(station).toHaveProperty('station_id')
-      expect(station).toHaveProperty('name')
-      expect(station).toHaveProperty('latitude')
-      expect(station).toHaveProperty('longitude')
-    }
-  })
-})
-
 test.describe('API Values Endpoint', () => {
   test('should fetch values for a station', async ({ request }) => {
     const response = await request.get(

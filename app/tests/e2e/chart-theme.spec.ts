@@ -87,6 +87,9 @@ const forecastChart = (page: Page) => page.locator('.mg-canvas').first()
 
 async function openExplorerChart(page: Page, baseURL: string) {
   await mockBackend(page, baseURL)
+  // the Explorer scrolls to the answer of Show, smoothly unless less motion is asked for: a press on the chart's button during the scroll is lost, as the
+  // button moves from under it (GH-5306)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(EXPLORER)
   await fetchButton(page).click()
   await expect(page.getByRole('table').first()).toBeVisible()

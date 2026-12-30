@@ -1,5 +1,6 @@
 import type { ProvidersResponse } from '../../shared/types/api'
 import { expect, test } from '@playwright/test'
+import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
@@ -120,6 +121,11 @@ test.describe('Explorer Page', () => {
 })
 
 test.describe('Climate Stripes Page', () => {
+  // the page is what is held here, not DWD's list of stations, which its `networkidle` otherwise waits for (GH-5306)
+  test.beforeEach(async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+  })
+
   test('should navigate to stripes page', async ({ page }) => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
