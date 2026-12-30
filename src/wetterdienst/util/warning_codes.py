@@ -431,12 +431,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "gaps-allowed",
         "statistics",
-        "Groups of `statistics` lack values and are in the answer, or ranked, because `max_missing` allows it. "
-        "Their `complete` is true, which says only that at most `max_missing` values lack. The message gives how "
+        "Groups of `statistics` lack values and are in the answer, or ranked, because `max_missing` (and `max_missing_run`, where given) allows it. "
+        "Their `complete` is true, which says only that at most `max_missing` values lack (and at most `max_missing_run` in a row). The message gives how "
         "many groups, the most one lacks and what all lack.",
         "With `mean` or `sum`, keep `max_missing` at 0 to rank only groups that have every value. For `count`, "
         "`min`, `max`, `earliest` and `latest`, which do not depend on `max_missing`, use `having=complete` with "
-        "`max_missing` 0.",
+        "`max_missing` 0. Leave `max_missing_run` out then: it is refused with `max_missing` 0.",
         "`statistics`, with a `max_missing` above 0.",
         see=(("How complete a group is", "usage/restapi/statistics.md#how-complete-a-group-is"),),
     ),
