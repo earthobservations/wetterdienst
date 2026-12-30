@@ -1,6 +1,87 @@
 # Road
 
-## Overview
+Reports of the road weather stations along German motorways and other roads, every 15 minutes: the road surface, the air, wind and precipitation.
+
+```{provider-facts} dwd/road
+```
+
+## A first request
+
+The three road weather stations nearest to Dresden:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.road import DwdRoadRequest
+
+request = DwdRoadRequest(
+    parameters=[
+        "15_minutes/data",
+    ],
+)
+stations = request.filter_by_rank(latlon=(51.05, 13.74), rank=3)
+print(stations.df.head(3))
+```
+
+**Command line**
+
+```bash
+wetterdienst stations \
+  --provider=dwd \
+  --network=road \
+  --parameters=15_minutes/data \
+  --latitude=51.05 \
+  --longitude=13.74 \
+  --rank=3
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/stations" \
+  -d "provider=dwd" \
+  -d "network=road" \
+  -d "parameters=15_minutes/data" \
+  -d "latitude=51.05" \
+  -d "longitude=13.74" \
+  -d "rank=3"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `stations`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "road",
+  "parameters": "15_minutes/data",
+  "latitude": 51.05,
+  "longitude": 13.74,
+  "rank": 3
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Extra:** reading the reports needs the `bufr` extra.
+- **Time window:** values need a `timestamp`, or `start` and `end`.
+- **Station list:** it can hold only the stations that reported in the last 3 hours ([why](#overview)).
+- **Quality:** the first token of `quality_flags` is the station's own verdict ([more](#the-sources-own-verdict-source)).
+
+## Datasets
+
+```{provider-matrix} dwd/road
+```
+
+<details>
+<summary>The reports, the station list and the station's own quality verdict</summary>
+
+#### Overview
 
 Road weather stations ("Straßenwetter") report conditions relevant to traffic and road safety. Most stand along
 German motorways and other roads, and are run by road operators, not by the DWD. The DWD publishes their reports,
@@ -29,7 +110,7 @@ and a station that missed every report of the last 3 hours is not listed until i
 in two groups is listed with the first by name. `road_sector` (the kilometre) and `road_surroundings_type` are null for
 every station, as the 2026-12-04 workbook has neither, nor does it say which stations are out of operation.
 
-## The source's own verdict (`source`)
+#### The source's own verdict (`source`)
 
 The first token of `quality_flags` is the station's own verdict on the sensor of the reading (`1` suspect, `0` checked
 and not suspect, null unknown; see {ref}`quality_flags <dwd-road-quality-flags>`), read from the BUFR flag table
@@ -49,6 +130,8 @@ With `plausibility={"source": "hard"}` the value is null and the token is `rejec
 `soft`, which keeps the value and writes `1,suspect:source`, so interpolation and summaries leave it
 out. The check `consistency` already leaves an air temperature that carries `1` out of its comparison with the road
 surface. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
+
+</details>
 
 ```{toctree}
 :hidden:

@@ -114,7 +114,7 @@ def _words_of_a_catalogue(name: str, node: ast.Call) -> dict:
 #: the calls of a block that make no request object, with what reads their words
 _NO_REQUEST_CALLS = {
     **dict.fromkeys(("available_issues", "discover", "get_glossary", "resolve"), _words_of_a_catalogue),
-    **dict.fromkeys(("interpolate", "summarize", "statistics", "all"), _words_of_a_reading),
+    **dict.fromkeys(("interpolate", "summarize", "statistics", "all", "filter_by_rank"), _words_of_a_reading),
 }
 
 

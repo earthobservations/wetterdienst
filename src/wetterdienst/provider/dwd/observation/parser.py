@@ -593,7 +593,7 @@ def parse_climate_observations_data(
         return pl.concat(_drop_mez_copies_of_utc_rows(files, data, dataset, period))
 
 
-def _parse_climate_observations_data(  # noqa: C901, PLR0915
+def _parse_climate_observations_data(
     file: File,
     dataset: DatasetModel,
     period: Period,
@@ -601,8 +601,35 @@ def _parse_climate_observations_data(  # noqa: C901, PLR0915
     cut: WindowCut | None = None,
 ) -> pl.LazyFrame:
     """Parse the climate observations data from the DWD."""
-    if isinstance(file.content, Exception):
+    df = _scan_product_file(file, cut)
+    if df is None:
         return pl.LazyFrame()
+    # the names the file has, lowercased, which the rules below ask for
+    columns = set(df.collect_schema().names())
+    df = _clear_missing_values(df, dataset, columns)
+    df = _convert_written_values(df, dataset, columns)
+    # Assign meaningful column names (baseline).
+    df = df.rename(mapping=lambda col: COLUMNS_MAPPING.get(col, col))
+    if dataset == DwdObservationMetadata.minute_1.precipitation and period == Period.HISTORICAL:
+        # this is a special case, we return as the dates are already parsed and everything is done
+        return _mez_to_utc(_transform_minute_1_precipitation_historical(df), file, dataset, period)
+    df = _fit_to_dataset(df, file, dataset, period, window)
+    df = _parse_stamps(df, file, dataset, period)
+    if dataset == DwdObservationMetadata.hourly.sun:
+        df = _flag_true_solar_time(df, file)
+    if dataset in MEZ_DATASETS and isinstance(file, ProductFile):
+        df = _flag_mez_stamps(df, file, dataset, columns)
+    return _mez_to_utc(df, file, dataset, period)
+
+
+def _scan_product_file(file: File, cut: WindowCut | None) -> pl.LazyFrame | None:
+    """Give the rows of a product file as text, with its column names lowercased, None where there are none to read.
+
+    A file that was not downloaded has none, and one whose scan polars refuses at once is noted and logged. Rows
+    that `cut` says are outside what is asked for are left out.
+    """
+    if isinstance(file.content, Exception):
+        return None
     if isinstance(file.content, BytesIO) and not isinstance(file.content, _Utf8):
         file.content = _Utf8(file.content.read().decode("latin1").encode("utf8"))
 
@@ -618,18 +645,24 @@ def _parse_climate_observations_data(  # noqa: C901, PLR0915
     except pl.exceptions.SchemaError:
         note_skipped_download(SkipCause.UNPARSEABLE)
         log.warning(f"The file representing {file.filename} could not be parsed and is skipped.")
-        return pl.LazyFrame()
+        return None
     except ValueError:
         note_skipped_download(SkipCause.UNPARSEABLE)
         log.warning(f"The file representing {file.filename} is None and is skipped.")
-        return pl.LazyFrame()
+        return None
     df = _cut(df, cut)
     df = df.with_columns(cs.string().str.strip_chars())
     # Column names contain spaces, so strip them away.
     df = df.rename(mapping=lambda col: col.strip().lower())
     # End of record (EOR) has no value, so drop it right away.
-    df = df.drop(*DROPPABLE_PARAMETERS, strict=False)
-    columns = set(df.collect_schema().names())
+    return df.drop(*DROPPABLE_PARAMETERS, strict=False)
+
+
+def _clear_missing_values(df: pl.LazyFrame, dataset: DatasetModel, columns: set[str]) -> pl.LazyFrame:
+    """Null what the files write for a value that is missing, and keep its text beside the column.
+
+    The letters of the measurement methods are turned into digits on the way, after -999 is out of them.
+    """
     # every sentinel DWD writes is mapped to null here, with the text it was written as in `<column>__raw`, which
     # `DwdObservationValues._tidy_up_df` carries into `quality_flags` (GH-2759). The index and quality columns are
     # cleaned as before and keep no text.
@@ -660,7 +693,14 @@ def _parse_climate_observations_data(  # noqa: C901, PLR0915
         if dataset == code_dataset and parameter in columns:
             # a 0 that is no bearing, whatever the speed (GH-3222)
             df = clear_sentinels(df, [parameter], _NO_WIND_DIRECTION)
-    # after the sentinels: a rose point is only turned into degrees where it is a value (GH-2808)
+    return df
+
+
+def _convert_written_values(df: pl.LazyFrame, dataset: DatasetModel, columns: set[str]) -> pl.LazyFrame:
+    """Turn the values a file writes in a form of its own into the number of the parameter.
+
+    Made after the sentinels are out: a rose point is only turned into degrees where it is a value (GH-2808).
+    """
     for rose_dataset, parameter in WIND_ROSE_PARAMETERS:
         if dataset == rose_dataset and parameter in columns:
             df = df.with_columns(
@@ -672,12 +712,18 @@ def _parse_climate_observations_data(  # noqa: C901, PLR0915
             .map_batches(_encode_true_local_time_offset, return_dtype=pl.String)
             .alias(TRUE_LOCAL_TIME),
         )
-    # Assign meaningful column names (baseline).
-    df = df.rename(mapping=lambda col: COLUMNS_MAPPING.get(col, col))
+    return df
+
+
+def _fit_to_dataset(
+    df: pl.LazyFrame,
+    file: File,
+    dataset: DatasetModel,
+    period: Period,
+    window: tuple[dt.datetime | None, dt.datetime | None] | None,
+) -> pl.LazyFrame:
+    """Give the frame the columns and rows its dataset has, where one kind of file differs from the others."""
     if dataset == DwdObservationMetadata.minute_1.precipitation:
-        if period == Period.HISTORICAL:
-            # this is a special case, we return as the dates are already parsed and everything is done
-            return _mez_to_utc(_transform_minute_1_precipitation_historical(df), file, dataset, period)
         missing_parameters = (
             DwdObservationMetadata.minute_1.precipitation.precipitation_amount_droplet.name_original,
             DwdObservationMetadata.minute_1.precipitation.precipitation_amount_rocker.name_original,
@@ -710,66 +756,53 @@ def _parse_climate_observations_data(  # noqa: C901, PLR0915
         df = df.rename({"qn_8": alias})
     if dataset.resolution.value in (Resolution.MONTHLY, Resolution.ANNUAL):
         df = df.drop("end_date")
-    # prepare date column
+    return df
+
+
+def _parse_stamps(df: pl.LazyFrame, file: File, dataset: DatasetModel, period: Period) -> pl.LazyFrame:
+    """Read the stamps as they are written, `YYYYMMDD` with or without hour and minute, and drop a row too many."""
     df = df.with_columns(pl.col("timestamp").cast(pl.String).str.pad_end(12, "0"))
     df = df.with_columns(
         pl.col("timestamp").str.to_datetime("%Y%m%d%H%M", time_zone="UTC"),
     )
-    df = _drop_rows_after_last_day(df, file, dataset, period)
-    if dataset == DwdObservationMetadata.hourly.sun:
-        spans = file.woz_spans if isinstance(file, ProductFile) else ()
-        df = df.with_columns(
-            pl.any_horizontal(
-                pl.col("timestamp").dt.date().is_between(first, last, closed="both") for first, last in spans
-            )
-            .fill_null(value=False)
-            .alias(WOZ_COLUMN)
-            if spans
-            else pl.lit(value=False).alias(WOZ_COLUMN)
-        )
-    if dataset in MEZ_DATASETS and isinstance(file, ProductFile):
-        # a column for each parameter the file has, False where it has no span, so that the frames of two files of one
-        # period have the same columns
-        parameters = [
-            parameter.name_original for parameter in dataset.parameters if not parameter.name_original.startswith("qn")
-        ]
-        df = df.with_columns(
-            (
-                pl.any_horizontal(
-                    pl.col("timestamp").is_between(first, last, closed="both")
-                    for first, last in file.mez_md_spans[column]
-                )
-                if file.mez_md_spans.get(column)
-                else pl.lit(value=False)
-            ).alias(mez_md_column(column))
-            for column in parameters
-            if column in columns
-        )
-        df = df.with_columns(
-            (
-                pl.any_horizontal(
-                    pl.col("timestamp").is_between(first, last, closed="both")
-                    for first, last in file.mez_batch_spans[column]
-                )
-                if file.mez_batch_spans.get(column)
-                else pl.lit(value=False)
-            ).alias(mez_batch_column(column))
-            for column in parameters
-            if column in columns
-        )
-        df = df.with_columns(
-            (
-                pl.any_horizontal(
-                    pl.col("timestamp").is_between(first, last, closed="both")
-                    for first, last in file.local_mean_time_spans[column]
-                )
-                if file.local_mean_time_spans.get(column)
-                else pl.lit(value=False)
-            ).alias(local_mean_time_column(column))
-            for column in parameters
-            if column in columns
-        )
-    return _mez_to_utc(df, file, dataset, period)
+    return _drop_rows_after_last_day(df, file, dataset, period)
+
+
+def _flag_true_solar_time(df: pl.LazyFrame, file: File) -> pl.LazyFrame:
+    """Say in `WOZ_COLUMN` which rows are stamped in the true solar time of the station (GH-2816)."""
+    spans = file.woz_spans if isinstance(file, ProductFile) else ()
+    return df.with_columns(
+        pl.any_horizontal(pl.col("timestamp").dt.date().is_between(first, last, closed="both") for first, last in spans)
+        .fill_null(value=False)
+        .alias(WOZ_COLUMN)
+        if spans
+        else pl.lit(value=False).alias(WOZ_COLUMN)
+    )
+
+
+def _flag_mez_stamps(df: pl.LazyFrame, file: ProductFile, dataset: DatasetModel, columns: set[str]) -> pl.LazyFrame:
+    """Say for each parameter of the file which of its stamps are not UTC, in the columns `_tidy_up_df` reads."""
+    # a column for each parameter the file has, False where it has no span, so that the frames of two files of one
+    # period have the same columns
+    parameters = [
+        parameter.name_original
+        for parameter in dataset.parameters
+        if not parameter.name_original.startswith("qn") and parameter.name_original in columns
+    ]
+    for spans, column_name in (
+        (file.mez_md_spans, mez_md_column),
+        (file.mez_batch_spans, mez_batch_column),
+        (file.local_mean_time_spans, local_mean_time_column),
+    ):
+        df = df.with_columns(_stamped_in(spans.get(column, ())).alias(column_name(column)) for column in parameters)
+    return df
+
+
+def _stamped_in(spans: tuple[tuple[dt.datetime, dt.datetime], ...]) -> pl.Expr:
+    """Tell whether a stamp lies in one of the spans, both ends included."""
+    if not spans:
+        return pl.lit(value=False)
+    return pl.any_horizontal(pl.col("timestamp").is_between(first, last, closed="both") for first, last in spans)
 
 
 def _drop_rows_after_last_day(df: pl.LazyFrame, file: File, dataset: DatasetModel, period: Period) -> pl.LazyFrame:
