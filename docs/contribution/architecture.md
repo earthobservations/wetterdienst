@@ -198,9 +198,9 @@ declaration fails when the module is imported.
 <details>
 <summary>Who reads the provider fields, and where a unit type comes from</summary>
 
-The `metadata` block of every REST answer reports its `name_local`,
+Of the fields above `resolutions`, the `metadata` block of every REST answer reports the provider's `name_local`,
 `name_english`, `country`, `copyright`, `url`, `license` and `attribution`; `Wetterdienst.discover()` reads
-`name_short`, `country`, `kind`, `url`, `auth` and the `scope` of `extent` from them, and `date_required` from the datasets.
+`name_short`, `country`, `kind`, `url`, `auth` and the `scope` of `extent`, and `date_required` from the datasets.
 
 `coverage` reports the unit the source publishes as `unit_source` where it differs from `unit`, the target of its unit
 type, which is what the values come back in.

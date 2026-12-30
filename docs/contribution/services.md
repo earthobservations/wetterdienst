@@ -163,7 +163,7 @@ two different units.
 <details>
 <summary>A quantity the table does not have yet, or a similar but different one</summary>
 
-This means the canonical `name` you pick has to already exist in that table. If your service reports
+The canonical `name` you pick has to already exist in the [canonical parameter table](../data/parameters.md). If your service reports
 a quantity that is not in it yet, add it there first. If it reports something that looks like an
 existing name but is a *different* physical quantity, give it its own name rather than reusing the
 existing one -- see the `radiation_global` and `radiation_global_intensity_mean` pair, which are

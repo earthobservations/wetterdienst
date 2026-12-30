@@ -169,8 +169,8 @@ built for `linux/amd64` and `linux/arm64` only.
 
 </summary>
 
-`docker/Dockerfile` installs the sources with `uv sync` against `uv.lock`. It suits Docker, Podman, Kubernetes and
-friends. The settings this page builds with:
+`docker/Dockerfile` installs the sources with `uv sync` against `uv.lock`. The image suits Docker, Podman, Kubernetes
+and friends. To force BuildKit and plain progress output, set these before the build:
 
 ```bash
 export DOCKER_BUILDKIT=1
