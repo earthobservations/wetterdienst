@@ -48,7 +48,7 @@ test.describe('the wide header', () => {
       names.push(...await nav.getByTestId('nav-more-panel').locator('a span.font-semibold').allInnerTexts())
       await page.keyboard.press('Escape')
     }
-    expect(names.map(name => name.trim())).toEqual(keys.map(key => en.nav[key]))
+    expect(names.map(name => name.trim())).toEqual(keys.map(key => key === 'compare' ? en.compare.navLabel : en.nav[key]))
     await expect(nav.getByRole('link', { name: en.nav.stripes, exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
     // the tab bar of the narrow layout is not there at this width

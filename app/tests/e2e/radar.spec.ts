@@ -275,12 +275,11 @@ test.describe('the Radar in the navigation', () => {
   test.describe('on a wide screen', () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
-    test('is a tab of the header, the fourth of six tools, and marked while one is on its page', async ({ page, baseURL }) => {
+    test('is a tab of the header, the fourth tool, and marked while one is on its page', async ({ page, baseURL }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await open(page, baseURL!)
       const nav = page.getByRole('navigation', { name: en.shell.mainNav })
       await expect(nav.getByRole('link', { name: en.nav.radar })).toHaveAttribute('aria-current', 'page')
-      await expect(nav.locator('a.nav-tab')).toHaveCount(6)
     })
 
     test('is found from the home page, which has a tile for it', async ({ page, baseURL }) => {

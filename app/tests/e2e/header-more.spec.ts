@@ -167,14 +167,14 @@ test.describe('the More menu', () => {
   })
 
   test('is measured again where the reader changes the order of the tools: the tools at the end of the list are the ones in it', async ({ page, baseURL }) => {
-    await page.addInitScript(() => localStorage.setItem('wd_settings', JSON.stringify({ version: 2, tabBar: ['kostra', 'map', 'history', 'radar', 'stripes', 'explorer', 'forecast'] })))
+    await page.addInitScript(() => localStorage.setItem('wd_settings', JSON.stringify({ version: 2, tabBar: ['kostra', 'map', 'history', 'compare', 'radar', 'stripes', 'explorer', 'forecast'] })))
     await open(page, baseURL!, 'it')
     const header = await readHeader(page)
     expect(header.tabs[0]).toBe('/kostra')
     expect(header.hasMore).toBe(true)
     await page.getByTestId('nav-more-button').click()
     const inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
-    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
+    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/history', '/compare', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
   })
 
   test('does not jump on load: the row is not seen until it is measured, and what is seen is never a row that changes', async ({ page, baseURL }) => {
@@ -247,10 +247,11 @@ test.describe('the More menu and the focus', () => {
     const button = page.getByTestId('nav-more-button')
     await expect(button).toBeVisible()
     await button.focus()
-    await page.setViewportSize({ width: 1024, height: 800 })
+    // the widest layout without the tools' tiles: there every tab fits
+    await page.setViewportSize({ width: 1279, height: 800 })
     await expect(button).toHaveCount(0)
     const href = await page.evaluate(() => document.activeElement?.getAttribute('href') ?? null)
-    expect(href, 'the focus is on a tab of the row, not on the page').toBe('/kostra')
+    expect(href, 'the focus is on a tab of the row, not on the page').toBe('/map')
   })
 })
 

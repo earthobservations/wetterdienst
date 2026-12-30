@@ -490,7 +490,7 @@ meant to be understood, not to be the last word, and **a review by a native spea
   (`Oorten sünd jüst nich verfögbor.`), `Stationen warrt söcht …`, `Oorten warrt söcht …` (`ask.placeSearching`, which was `Öörd warrt söcht …` and now
   agrees with `shell.placesGroup`) and `Stationen leten sik jüst nich söken.`; `lb` `Statioune gi gesicht …` and `wat s de wiels`; `pl` and `cs` the
   group `Stacje DWD` / `Stanice DWD` and the line `Stacja {id}` / `Stanice {id}` that has no "DWD" or "ID" in it.
-- **Machine-made**: the intro of each of the eight tools (`i18n/about/<tool>.<locale>.md`, 88 files, GH-4672: what the tool shows, an
+- **Machine-made**: the intro of each tool but Compare (`i18n/about/<tool>.<locale>.md`, 88 files, GH-4672: what the tool shows, an
   example and two to four questions, loaded by `utils/tool-intros.ts`) was written in English by Claude from the About texts of the app
   and the documentation, and translated by a language model (Claude) into **all ten locales besides `en`**, `de` included, and no person
   has read them. `tests/unit/tool-intros.test.ts` holds each to the English one for its links, its code and its number of questions, not

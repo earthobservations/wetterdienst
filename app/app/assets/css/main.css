@@ -141,7 +141,7 @@
   /* The eighth tile, the query's (GH-4554): a rose, hue 331, in the widest gap left (the map's violet at 263 to the heat's red at 8, so about
      the middle of it), 37 degrees from the red and 68 from the violet. As the sun's, the wind's and the lime's it is a light fill with the navy glyph, by day and at night. */
   --color-tile-rose: #ec6fa8;
-  /* The ninth tile, the comparison's (GH-5366): an orchid, hue 292, between the map's violet (262) and the query's rose (331), lighter than the violet. As the sun's, the wind's,
+  /* The ninth tile, the comparison's (GH-5366): an orchid, hue 289, between the map's violet (262) and the query's rose (331), lighter than the violet. As the sun's, the wind's,
      the lime's and the rose's it is a light fill with the navy glyph, by day and at night. */
   --color-tile-orchid: #cc6fe0;
 

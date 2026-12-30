@@ -3,8 +3,8 @@ import { TOOLS } from '../../app/utils/sections'
 import { BAR_SIZE, barKeys, DEFAULT_TOOL_ORDER, describeMove, HEADER_SIZE, isDefaultOrder, menuKeys, moveTool, normalizeToolOrder, slotAt } from '../../app/utils/tab-bar'
 
 // The choice of the tools in the phone's tab bar (GH-3846): a list of all the tools of which the first four are the
-// bar. Whatever is stored or moved, the list is valid: all the tools once each, four above the line (GH-3788: the Map is the sixth tool,
-// so two are below it by default).
+// bar. Whatever is stored or moved, the list is valid: all the tools once each, four above the line (GH-3788: the Map is the seventh tool,
+// so it is below the line by default).
 
 const DEFAULT = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query']
 
