@@ -177,6 +177,7 @@ describe('all of docs/', () => {
       expect(titles('Overview')).toEqual([['Overview', '/docs/web-app']])
       expect(titles('Using the app')).toEqual([
         ['Ask the weather', '/docs/web-app/ask-the-weather'],
+        ['Compare', '/docs/web-app/compare'],
         ['Search and settings', '/docs/web-app/search-and-settings'],
         ['Reference pages', '/docs/web-app/reference-pages'],
         ['Embedding', '/docs/web-app/embedding'],
