@@ -19,6 +19,9 @@ import { expectAtLeastPx } from './target-size'
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
 gotoWaitsForHydration(test)
 
+// A question opened scrolls smoothly to its answer unless less motion is asked for, and a press on what is in the answer can be lost during the scroll (GH-5306)
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 const de = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/de.json', import.meta.url)), 'utf-8'))
 
