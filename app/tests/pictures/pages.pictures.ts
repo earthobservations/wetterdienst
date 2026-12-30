@@ -44,8 +44,9 @@ eachScreen(({ theme, screen, viewport }) => {
   test.beforeEach(async ({ page }) => page.setViewportSize({ width: viewport.width, height }))
 
   test('the Overview', async ({ page, baseURL }) => {
-    await opened(page, baseURL!, '/')
+    const backend = await opened(page, baseURL!, '/')
     await shot(page, 'index', `result-${screen}-${theme}`, whole)
+    expect(backend.unanswered).toEqual([])
   })
 
   test('Search and settings', async ({ page, baseURL }) => {
@@ -63,6 +64,7 @@ eachScreen(({ theme, screen, viewport }) => {
     await expect(search.getByText('via Photon')).toBeVisible()
     await rendered(page, backend)
     await shot(page, 'search-and-settings', `result-${screen}-${theme}`, whole)
+    expect(backend.unanswered).toEqual([])
   })
 
   test('the Reference pages', async ({ page, baseURL }) => {
@@ -74,17 +76,33 @@ eachScreen(({ theme, screen, viewport }) => {
       await rendered(page, backend)
       await shot(page, 'reference-pages', `glossary-${theme}`, { x: 0, y: 0, width: viewport.width, height: 600 })
     }
+    expect(backend.unanswered).toEqual([])
   })
 
   test('Embedding', async ({ page, baseURL }) => {
     test.setTimeout(120_000)
-    await opened(page, baseURL!, `/widget?station=10147&theme=${theme}`)
-    await expect(page.locator(screen === 'wide' ? 'svg' : 'main, body').first()).toBeVisible()
-    await shot(page, 'embedding', `result-${screen}-${theme}`, whole)
+    const backend = await opened(page, baseURL!, `/widget?station=10147&theme=${theme}`)
+    const content = page.locator('main > div').first()
+    await expect(content).toContainText('Yr')
+    // as high as what the frame holds, so that nothing is cut off, the credit for the symbols least of all: what stands
+    // above and below the main region, and the whole of its content
+    const needed = () => page.locator('main').evaluate(main => Math.ceil([...main.parentElement!.children].reduce(
+      (sum, child) => sum + (child === main ? main.firstElementChild! : child).getBoundingClientRect().height,
+      0,
+    )))
+    for (let i = 0; i < 3; i++) {
+      await page.setViewportSize({ width: viewport.width, height: await needed() })
+      await rendered(page, backend)
+    }
+    expect(page.viewportSize()!.height).toBe(await needed())
+    await expect(page.getByTestId('meteogram-credit').or(page.getByTestId('day-symbols-credit')).first()).toBeInViewport({ ratio: 1 })
+    await shot(page, 'embedding', `result-${screen}-${theme}`, { x: 0, y: 0, width: viewport.width, height: page.viewportSize()!.height })
+    expect(backend.unanswered).toEqual([])
   })
 
   test('Run your own', async ({ page, baseURL }) => {
-    await opened(page, baseURL!, '/api')
+    const backend = await opened(page, baseURL!, '/api')
     await shot(page, 'run-your-own', `result-${screen}-${theme}`, whole)
+    expect(backend.unanswered).toEqual([])
   })
 })

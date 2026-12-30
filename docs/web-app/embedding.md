@@ -6,12 +6,12 @@ Three things of the app can be put on another page: the forecast of a station, a
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-light.webp" width="780" height="1408">
-<img src="/shots/embedding/result-wide-light.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="720" loading="lazy" :zoom="false">
+<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-light.webp" width="780" height="968">
+<img src="/shots/embedding/result-wide-light.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="903" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-dark.webp" width="780" height="1408">
-<img src="/shots/embedding/result-wide-dark.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="720" loading="lazy" :zoom="false">
+<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-dark.webp" width="780" height="968">
+<img src="/shots/embedding/result-wide-dark.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="903" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The frame with the forecast of Hamburg-Fuhlsbüttel. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
@@ -126,8 +126,18 @@ makes to the SVG of the page's chart for the same forecast, in the light and the
 symbols of Yr are inline SVG (each is defined once and placed where it is used), so the image loads nothing, and a heading
 with the station, the provider's credit line, the model run and the credit that Yr's licence asks for are in the image.
 
+To show it in Markdown (the README of a repository, a wiki) or in HTML, and
+in the dark theme for a reader whose setting is dark (GitHub's READMEs follow `prefers-color-scheme` in a `<picture>`):
+
 ```markdown
 ![Weather forecast for Hamburg-Fuhlsbüttel](https://wetterdienst.eobs.org/meteogram.svg?station=10147)
+```
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://wetterdienst.eobs.org/meteogram.svg?station=10147&amp;theme=dark">
+  <img src="https://wetterdienst.eobs.org/meteogram.svg?station=10147" alt="Weather forecast for Hamburg-Fuhlsbüttel" width="800"/>
+</picture>
 ```
 
 <details>
@@ -149,15 +159,7 @@ with the station, the provider's credit line, the model run and the credit that 
 The height is that of the panels, as on the page: 674 px for the five panels with the symbols (744 px with the thunderstorm
 band), and a heading above and two lines of credit below. The chart starts at the run's first hour and has no line for
 the moment it is, so the image is the same until the next run, and shows the hours that have passed since the run was issued, as the page's chart does.
-The default image is about 70 kB of SVG, and the whole run (240 hours) at 1,400 px about 200 kB. To show it in Markdown (the README of a repository, a wiki) or in HTML, and
-in the dark theme for a reader whose setting is dark (GitHub's READMEs follow `prefers-color-scheme` in a `<picture>`):
-
-```html
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://wetterdienst.eobs.org/meteogram.svg?station=10147&amp;theme=dark">
-  <img src="https://wetterdienst.eobs.org/meteogram.svg?station=10147" alt="Weather forecast for Hamburg-Fuhlsbüttel" width="800"/>
-</picture>
-```
+The default image is about 70 kB of SVG, and the whole run (240 hours) at 1,400 px about 200 kB.
 
 MOSMIX-L has a run every 6 hours (03, 09, 15 and 21 UTC), and `data_updated_at` in the metadata of the backend's answer is the run's issue.
 The server keeps what it read of a station until the **next run is due**, six hours after the issue, and no longer, and keeps the images it drew of it for
@@ -196,8 +198,14 @@ Without an `end_year` the stripes end with the last complete year (the year befo
 as the years end and never shows a running year; an `end_year` that is asked for is taken as it is.
 The image names the station, the years, what the colours are relative to and the provider's credit in its title and description.
 
+To show it in Markdown (the README of a repository, a wiki) or in HTML:
+
 ```markdown
 ![Warming stripes for Hohenpeißenberg, 1781 to the last complete year](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)
+```
+
+```html
+<img src="https://wetterdienst.eobs.org/stripes.svg?station=02290&amp;start_year=1781" alt="Warming stripes for Hohenpeißenberg" width="640" height="80"/>
 ```
 
 <details>
@@ -206,12 +214,6 @@ The image names the station, the years, what the colours are relative to and the
 ### Parameters, freshness and failures of the stripes
 
 </summary>
-
-To show it in Markdown (the README of a repository, a wiki) or in HTML:
-
-```html
-<img src="https://wetterdienst.eobs.org/stripes.svg?station=02290&amp;start_year=1781" alt="Warming stripes for Hohenpeißenberg" width="640" height="80"/>
-```
 
 It is answered with `Cache-Control: public, max-age=86400` and an `ETag` (a request that holds it is a `304`), since GitHub's image
 proxy fetches the address again now and then, and with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`
@@ -241,8 +243,14 @@ warn cell id), or both, and `language` (`en`, the default, `de`, `es`, `fr` or `
 description; the words of the badge are English). `label` replaces the left part, which is "DWD" and the name (or the point) otherwise,
 up to 32 characters.
 
+To show it in Markdown (the README of a repository, a wiki) or in HTML:
+
 ```markdown
 ![DWD weather warnings for Hamburg](https://wetterdienst.eobs.org/warnings.svg?lat=53.55&lon=9.99&label=Hamburg)
+```
+
+```html
+<img src="https://wetterdienst.eobs.org/warnings.svg?lat=53.55&amp;lon=9.99&amp;label=Hamburg" alt="DWD weather warnings for Hamburg" height="20"/>
 ```
 
 <details>
@@ -296,12 +304,6 @@ builds it from again, byte for byte; `--check` fetches and fails if DWD serves s
 sandbank that the outline does not cut out reads as in the water, and so do island towns inside the outlines (Baltrum, Vitte on Hiddensee, the island of Scharhörn),
 which errs towards more warnings, and the outlines end at the shore line, so a point within a kilometre of it is in or out as DWD's
 outline says (Norddeich's centre, `53.6247, 7.1608`, is land; the same place rounded to `53.63, 7.16` is in the Ostfriesische Küste: give four decimals).
-
-To show it in Markdown (the README of a repository, a wiki) or in HTML:
-
-```html
-<img src="https://wetterdienst.eobs.org/warnings.svg?lat=53.55&amp;lon=9.99&amp;label=Hamburg" alt="DWD weather warnings for Hamburg" height="20"/>
-```
 
 Warnings change within minutes, and DWD renews its snapshot every five: the server keeps what it read of a place for five minutes and no
 longer, so that many views of one badge ask the backend once (at most 500 places, the one used longest ago going first; what is kept is the

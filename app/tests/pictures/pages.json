@@ -1233,35 +1233,32 @@
      {
       "station_id": "GM000010147",
       "name": "HAMBURG FUHLSBUETTEL",
-      "region": null,
       "latitude": 53.635,
       "longitude": 9.99,
-      "elevation": 10,
       "wmo_id": "10147",
-      "start_timestamp": "1891-01-01T00:00:00.000000+00:00",
-      "end_timestamp": "2026-12-28T00:00:00.000000+00:00"
-     },
-     {
-      "station_id": "GME00111445",
-      "name": "HAMBURG BERGEDORF",
-      "region": null,
-      "latitude": 53.48,
-      "longitude": 10.2,
-      "elevation": 10,
-      "wmo_id": null,
-      "start_timestamp": "1951-01-01T00:00:00.000000+00:00",
-      "end_timestamp": "1996-12-31T00:00:00.000000+00:00"
+      "first_year": 1891,
+      "last_year": 2026,
+      "reporting": true
      },
      {
       "station_id": "GME00121150",
       "name": "HAMBURG NEUWIEDENTHAL",
-      "region": null,
       "latitude": 53.4775,
       "longitude": 9.8957,
-      "elevation": 10,
       "wmo_id": null,
-      "start_timestamp": "2004-07-01T00:00:00.000000+00:00",
-      "end_timestamp": "2026-12-28T00:00:00.000000+00:00"
+      "first_year": 2004,
+      "last_year": 2026,
+      "reporting": true
+     },
+     {
+      "station_id": "GME00111445",
+      "name": "HAMBURG BERGEDORF",
+      "latitude": 53.48,
+      "longitude": 10.2,
+      "wmo_id": null,
+      "first_year": 1951,
+      "last_year": 1996,
+      "reporting": false
      }
     ]
    }

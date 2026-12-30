@@ -22,7 +22,7 @@ Three steps take you from a number to what stands behind it.
 
 ### 1. See who publishes the data
 
-[Providers](/providers) lists each provider with its country, licence and credit line.
+[Providers](/providers) lists each provider with its country and licence; a provider's own page has the credit line to cite.
 
 ### 2. Look up a parameter
 
