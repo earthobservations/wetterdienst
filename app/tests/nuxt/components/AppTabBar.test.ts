@@ -195,7 +195,7 @@ describe('the tab bar of the narrow layout', () => {
       expect(menuButton(onHistory).attributes('aria-current')).toBe('true')
     })
 
-    it.each(['/providers', '/glossary', '/api', '/about', '/support', '/settings', '/compare'])('marks the Menu on %s, which is in the sheet and, with the default bar, has no tab', async (route) => {
+    it.each(['/providers', '/glossary', '/api', '/about', '/support', '/settings', '/compare'])('marks the Menu on %s, which is in the sheet and has no tab in the chosen bar', async (route) => {
       choose(['stripes', 'history', 'radar', 'forecast', 'explorer'])
       const wrapper = await mountBar(route)
       expect(menuButton(wrapper).attributes('aria-current')).toBe('true')
