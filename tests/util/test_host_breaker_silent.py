@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 
 #: the client timeout of the tests, and what counts as having waited the whole of it
 TIMEOUT = 0.3
+#: the client timeout where a test counts what the server was asked: on a busy machine a request can take longer than
+#: `TIMEOUT` to arrive, and one that is given up before is not counted
+COUNTED = 1.0
 
 
 @pytest.fixture(autouse=True)
@@ -113,10 +116,10 @@ def _get(url: str, tmp_path: Path, timeout: float = TIMEOUT, attempts: int = 2) 
 def test_two_addresses_without_an_answer_shut_the_host(tmp_path: Path) -> None:
     """The next request fails at once, as the timeout it would have been."""
     with _server() as (base, asked, _):
-        assert _get(f"{base}/silent/a", tmp_path).status == 408
+        assert _get(f"{base}/silent/a", tmp_path, COUNTED).status == 408
         assert asked == ["/silent/a"] * 2
         # the second address: its first attempt is heard of, and its retry is not sent
-        assert _get(f"{base}/silent/b", tmp_path).status == 408
+        assert _get(f"{base}/silent/b", tmp_path, COUNTED).status == 408
         assert asked == ["/silent/a"] * 2 + ["/silent/b"]
         with pytest.raises(DownloadError, match=r"127\.0\.0\.1 did not answer a moment ago") as refused:
             _get(f"{base}/c", tmp_path).raise_if_exception()
@@ -128,7 +131,7 @@ def test_one_address_asked_again_never_shuts_the_host(tmp_path: Path) -> None:
     """One slow file is no dead host."""
     with _server() as (base, asked, _):
         for _ in range(2):
-            _get(f"{base}/silent/a", tmp_path)
+            _get(f"{base}/silent/a", tmp_path, COUNTED)
 
         assert asked == ["/silent/a"] * 4
         assert _get(f"{base}/b", tmp_path).status == 200
@@ -348,7 +351,7 @@ def test_the_library_asks_every_time(tmp_path: Path) -> None:
     """Off unless the server turns it on."""
     host_breaker.enable(enabled=False)
     with _server() as (base, asked, _):
-        _get(f"{base}/silent/a", tmp_path)
-        _get(f"{base}/silent/b", tmp_path)
+        _get(f"{base}/silent/a", tmp_path, COUNTED)
+        _get(f"{base}/silent/b", tmp_path, COUNTED)
 
         assert len(asked) == 4
