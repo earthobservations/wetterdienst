@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { DEVELOPMENT_NOTICE, needsMoreThanNotice } from '../../modules/third-party-licenses/licenses'
+import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // The third-party notices of the browser bundle (GH-3469), served at `/third-party-licenses.txt` and linked from the
@@ -55,7 +56,9 @@ test.describe('the footer', () => {
     await expect(link).toHaveText('Third-party licences')
   })
 
-  test('is not on the widget, which has no footer', async ({ page }) => {
+  test('is not on the widget, which has no footer', async ({ page, baseURL }) => {
+    // the widget's station and values would come from DWD (GH-5306)
+    await mockBackend(page, baseURL!)
     await page.goto('/widget?station=10381')
     await page.waitForLoadState('networkidle')
 

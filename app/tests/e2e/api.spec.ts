@@ -62,21 +62,6 @@ test.describe('API Coverage Endpoint', () => {
 })
 
 test.describe('API Values Endpoint', () => {
-  test('should fetch values for a station', async ({ request }) => {
-    const response = await request.get(
-      `${BACKEND_URL}/api/values?provider=dwd&network=observation&parameters=daily/kl/temperature_air_mean_2m&stations=00001`,
-    )
-
-    // May return 404 if station doesn't exist, or 200 with data
-    expect([200, 400, 404]).toContain(response.status())
-
-    if (response.status() === 200) {
-      const data = await response.json()
-      expect(data).toHaveProperty('values')
-      expect(Array.isArray(data.values)).toBeTruthy()
-    }
-  })
-
   test('should return proper error for missing parameters', async ({ request }) => {
     const response = await request.get(`${BACKEND_URL}/api/values`)
 

@@ -107,7 +107,12 @@ test.describe('History Provider/Network Restriction', () => {
     await page.getByPlaceholder('Search…').fill('00011')
     await page.getByRole('option', { name: /00011/ }).click()
 
+    // the mock answers the same history whatever is asked: what the clicks chose is read from the request
+    const asked = page.waitForRequest(request => new URL(request.url()).pathname === '/api/history')
     await page.getByRole('button', { name: 'Show', exact: true }).click()
+    const query = decodeURIComponent((await asked).url())
+    for (const chosen of ['dwd', 'observation', 'daily', 'climate_summary', '00011'])
+      expect(query).toContain(chosen)
 
     await expect(page.getByText(/Station ID: 00011/i)).toBeVisible()
 

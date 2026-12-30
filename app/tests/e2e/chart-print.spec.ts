@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { showAsChart } from './explorer-result'
 import { gotoWaitsForHydration } from './hydration'
 import { pdfTextRuns } from './pdf-text'
 
@@ -49,9 +50,7 @@ const CHARTS: Chart[] = [
     // the tick labels, 12 px (5.2 pt from a 1100 px window without the cap)
     floor: 6.2,
     reach: async (page) => {
-      await page.getByRole('button', { name: 'Show', exact: true }).click()
-      await expect(page.getByRole('table').first()).toBeVisible()
-      await page.getByRole('button', { name: 'Show as chart', exact: true }).click()
+      await showAsChart(page)
       await expect(explorerChart(page)).toBeVisible()
     },
   },

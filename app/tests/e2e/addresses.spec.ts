@@ -32,7 +32,7 @@ const EXPLORER = '/explorer?provider=dwd&network=observation&resolution=daily&da
 const HISTORY = '/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations='
 
 test.describe('the link of the tool that is open (GH-4853)', () => {
-  // the last of each is what the tool adds to the address it was opened with, once it has its data
+  // the last of each is what the tool adds to the address it was opened with, once it has its data: empty where it adds nothing
   const VIEWS = [
     ['/stripes', '/stripes?station=00011', 'station', '00011', 'show_title='],
     ['/meteogram', '/meteogram?station=10147', 'station', '10147', ''],
