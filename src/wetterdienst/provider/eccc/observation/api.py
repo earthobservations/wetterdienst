@@ -28,6 +28,8 @@ from wetterdienst.provider.eccc.observation.metadata import EcccObservationMetad
 from wetterdienst.util.network import download_file
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.settings import Settings
 
@@ -342,6 +344,28 @@ class EcccObservationValues(TimeseriesValues):
         else:
             last = self._edge_year(station_id, dataset, date_field=date_field, descending=True)
         return range(first, last + 1) if last is not None else range(0)
+
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,  # noqa: ARG002
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        listed = self._sr.df.filter(pl.col("station_id") == station_id)
+        if start and end:
+            began = listed.get_column("start_timestamp").min()
+            # without asking for the first row (`_years`): from the list's year, with the room of `_read_window`
+            window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+            if window is None:
+                return 0
+            first = window[0].year if began is not None else max(start.year, _FIRST_YEAR)
+            return window[1].year - first + 1
+        began, closed = listed.get_column("start_timestamp").min(), listed.get_column("end_timestamp").max()
+        if began is None:
+            return 0
+        return cast("dt.datetime", closed or dt.datetime.now(dt.UTC)).year - cast("dt.datetime", began).year + 1
 
     def _collect_station_parameter_or_dataset(
         self,

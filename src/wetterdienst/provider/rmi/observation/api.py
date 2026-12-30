@@ -222,6 +222,18 @@ class RmiObservationValues(TimeseriesValues):
         """Give the periods in which the sunshine sensor of a station did not work (`_NO_SUNSHINE`)."""
         return tuple(StuckPeriod("sunshine_duration", first, last) for first, last in _NO_SUNSHINE.get(station_id, ()))
 
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: dt.datetime | None,
+        end: dt.datetime | None,
+    ) -> int:
+        if start is None or end is None:
+            return 0
+        return sum(1 for _ in self._query_windows(station_id, dataset.resolution.name_original, start, end))
+
     def _collect_station_parameter_or_dataset(
         self,
         station_id: str,

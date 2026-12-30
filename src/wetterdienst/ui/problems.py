@@ -120,8 +120,9 @@ PROBLEMS: dict[ProblemKind, ProblemSpec] = {
     ProblemKind.LIMIT_EXCEEDED: ProblemSpec(
         400,
         "The request would return more than the server allows. `limit` names the limit (`stations`, `rows`, "
-        "`stream_rows`, `groups`, `series` or `image_points`), `maximum` its value and `requested` what the request "
-        "comes to; `detail` says how to narrow it.",
+        "`stream_rows`, `files`, `groups`, `series` or `image_points`), `maximum` its value and `requested` what "
+        "the request comes to; `detail` says how to narrow it. A refusal of `files` also has `fits_days`, the days "
+        "of the longest window that would fit, where one does.",
     ),
     ProblemKind.IMAGE_TOO_LARGE: ProblemSpec(400, "A chart would be longer than 8192 px on a side."),
     ProblemKind.CHARTS_DISABLED: ProblemSpec(

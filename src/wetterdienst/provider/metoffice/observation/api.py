@@ -73,7 +73,7 @@ from wetterdienst.util.network import (
 from wetterdienst.util.response_warnings import note_left_out, note_open_window
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
     from datetime import datetime
 
 log = logging.getLogger(__name__)
@@ -164,6 +164,17 @@ def _station_metadata_url(midas_dataset: str, version: str) -> str:
 
 #: the year before which no series begins, for a station the list gives no start: MIDAS Open begins in 1853
 _FIRST_YEAR = 1850
+
+
+def _first_year(start: datetime, catalogued: datetime | None, *, climatological: bool) -> int:
+    """Give the year of the first file a window starting at `start` reads, `catalogued` being the station's start."""
+    # the first day of the first year needs the 09-21Z row ending 21:00 on the last day of the year before,
+    # which is in that year's file; read it only where the day is in the window and the station has the file
+    earliest = catalogued.year if catalogued is not None else 0
+    new_year = start.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    if climatological and start <= new_year and start.year - 1 >= earliest:
+        return start.year - 1
+    return start.year
 
 
 def _parse_file(parse: Callable[[bytes], pl.DataFrame], content: bytes, url: str, what: str) -> pl.DataFrame:
@@ -291,6 +302,29 @@ class MetOfficeObservationValues(TimeseriesValues):
         df = _parse_file(parse, content, url, "station-year file")
         return df if not df.is_empty() else None
 
+    def _files_of(
+        self,
+        station_id: str,
+        dataset: DatasetModel,
+        parameters: Sequence[ParameterModel],  # noqa: ARG002
+        start: datetime | None,
+        end: datetime | None,
+    ) -> int:
+        station_row = self._sr.df.filter(
+            (pl.col("station_id") == station_id)
+            & (pl.col("resolution") == dataset.resolution.name)
+            & (pl.col("dataset") == dataset.name)
+        )
+        start = start or station_row.item(0, "start_timestamp")
+        end = end or station_row.item(0, "end_timestamp")
+        window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
+        if window is None:
+            return 0
+        climatological = bool(_DATASET_CONFIG[dataset.name_original].get("climatological_day"))
+        catalogued = station_row.item(0, "start_timestamp")
+        first_year = _first_year(start, catalogued, climatological=climatological)
+        return window[1].year - max(first_year, window[0].year - climatological) + 1
+
     def _collect_station_parameter_or_dataset(
         self,
         station_id: str,
@@ -324,17 +358,7 @@ class MetOfficeObservationValues(TimeseriesValues):
         columns = [p.name_original for p in dataset.parameters]
         granularity = "1d" if dataset.resolution.name == "daily" else "1h"
         climatological = bool(config.get("climatological_day"))
-        first_year = start.year
-        if climatological:
-            # the first day of the first year needs the 09-21Z row ending 21:00 on the last day of the year before,
-            # which is in that year's file; read it only where the day is in the window and the station has the file
-            catalogued = station_row.item(0, "start_timestamp")
-            earliest = catalogued.year if catalogued is not None else 0
-            if (
-                start <= start.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
-                and start.year - 1 >= earliest
-            ):
-                first_year = start.year - 1
+        first_year = _first_year(start, station_row.item(0, "start_timestamp"), climatological=climatological)
         window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
         if window is None:
             return pl.DataFrame()

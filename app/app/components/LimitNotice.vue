@@ -13,6 +13,8 @@ const props = defineProps<{
   point?: boolean
   stationCount: number
   parameterCount: number
+  /** whether fewer parameters are fewer files, for a refusal of `files` */
+  filesByParameter?: boolean
   /** the newest window that fits, where there is one */
   window: FittingWindow | null
   /** the page knows the span of the selection and not even its shortest window fits; false where it cannot tell */
@@ -36,18 +38,43 @@ const { t, locale } = useI18n()
 const number = (value: number) => formatNumber(value, locale.value, 0)
 
 const isStations = computed(() => props.refusal.limit === 'stations')
+const isFiles = computed(() => props.refusal.limit === 'files')
 
 const stationsText = computed(() => t('dataViewer.limitStationsCount', { count: props.stationCount }))
 const parametersText = computed(() => t('dataViewer.limitParametersCount', { count: props.parameterCount }))
 
-const title = computed(() => isStations.value ? t('dataViewer.limitStationsTitle') : t('dataViewer.limitRowsTitle'))
+const title = computed(() => {
+  if (isFiles.value)
+    return t('dataViewer.limitFilesTitle')
+  return isStations.value ? t('dataViewer.limitStationsTitle') : t('dataViewer.limitRowsTitle')
+})
 
-const body = computed(() => isStations.value
-  ? t('dataViewer.limitStationsBody', { requested: number(props.refusal.requested), maximum: number(props.refusal.maximum) })
-  : t('dataViewer.limitRowsBody', { requested: number(props.refusal.requested), maximum: number(props.refusal.maximum) }))
+const body = computed(() => {
+  const numbers = { requested: number(props.refusal.requested), maximum: number(props.refusal.maximum) }
+  if (isFiles.value) {
+    const text = t('dataViewer.limitFilesBody', numbers)
+    return props.refusal.fitsDays ? `${text} ${t('dataViewer.limitFilesFits', { days: number(props.refusal.fitsDays) })}` : text
+  }
+  return isStations.value ? t('dataViewer.limitStationsBody', numbers) : t('dataViewer.limitRowsBody', numbers)
+})
 
 // what can be done, with the counts of the selection where the page has them
 const narrow = computed(() => {
+  if (isFiles.value) {
+    // no `fits_days`: the files hold the whole record, and no shorter date range would help (GH-5316)
+    const anyWindow = !!props.refusal.fitsDays
+    // most providers hold all parameters in one file: fewer of them would be refused the same
+    if (!props.filesByParameter) {
+      if (props.point)
+        return anyWindow ? t('dataViewer.limitNarrowFilesPoint') : ''
+      return t(anyWindow ? 'dataViewer.limitNarrowFiles' : 'dataViewer.limitNarrowStations', { stations: stationsText.value })
+    }
+    if (!anyWindow) {
+      return props.point
+        ? t('dataViewer.limitNarrowPointNoWindow', { parameters: parametersText.value })
+        : t('dataViewer.limitNarrowNoWindow', { stations: stationsText.value, parameters: parametersText.value })
+    }
+  }
   if (isStations.value)
     return t('dataViewer.limitNarrowStations', { stations: stationsText.value })
   if (props.point)
@@ -67,9 +94,9 @@ const applyLabel = computed(() => {
 
 // the rows are the cause: no window to offer says so, as the buttons are not there to say it. Said only
 // where the page could count the span: without one (no station publishes its record) it cannot tell
-const showNoWindow = computed(() => !isStations.value && !props.window && props.noWindow === true)
+const showNoWindow = computed(() => !isStations.value && !isFiles.value && !props.window && props.noWindow === true)
 
-const showNoReadings = computed(() => !isStations.value && !props.window && props.noReadings === true)
+const showNoReadings = computed(() => !isStations.value && !isFiles.value && !props.window && props.noReadings === true)
 
 const headingId = useId()
 </script>
@@ -90,7 +117,7 @@ const headingId = useId()
       <p class="text-sm text-gray-700 dark:text-gray-300">
         {{ body }}
       </p>
-      <p class="text-sm text-gray-700 dark:text-gray-300">
+      <p v-if="narrow" class="text-sm text-gray-700 dark:text-gray-300">
         {{ narrow }}
       </p>
       <p v-if="showNoReadings" class="text-sm text-gray-700 dark:text-gray-300" data-testid="limit-no-readings">
