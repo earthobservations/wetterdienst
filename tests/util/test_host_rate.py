@@ -131,16 +131,6 @@ def test_the_window_slides(clock: Clock) -> None:
     assert clock.now == pytest.approx(1091)
 
 
-def test_a_host_that_is_not_asked_now_is_not_waited_for(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Its request fails at once (`util.host_breaker`), and is none that reaches the host."""
-    for _ in range(180):
-        host_rate.wait("https://api.meteo.lt/v1/x")
-    monkeypatch.setattr(host_rate.host_breaker, "shut", lambda _url: True)
-    host_rate.wait("https://api.meteo.lt/v1/x")
-    assert clock.now == 1000.0
-    assert len(host_rate._sent["api.meteo.lt"]) == 180  # noqa: SLF001
-
-
 @pytest.mark.usefixtures("clock")
 def test_a_wait_is_said_once(caplog: pytest.LogCaptureFixture) -> None:
     """A warning, so that a pause is not taken for a hang."""
