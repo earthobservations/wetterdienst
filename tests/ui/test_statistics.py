@@ -116,6 +116,7 @@ _REQUESTS = [
         id="the rule for a month",
     ),
     pytest.param({"aggregate": "earliest,latest", "by": "month", "having": "searched>0", "max_rows": 20}, id="capped"),
+    pytest.param({"aggregate": "longest_run,count", "by": "year", "filter": "value<8"}, id="spells"),
 ]
 
 
