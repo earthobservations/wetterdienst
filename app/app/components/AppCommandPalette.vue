@@ -17,7 +17,7 @@ import { rankOfDocs } from '~/utils/docs-search'
 import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
 import { defaultFirst, draftOfTown, originOf, samePlace, savedPlaceLine } from '~/utils/saved-places'
 import { wordCount } from '~/utils/search-index'
-import { COMPARE, EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
+import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, savedPlaceLink, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
 // The command palette of the search (GH-3518), inside the dialog of AppSearch.vue. One field that goes to every page
@@ -500,7 +500,7 @@ const questionItems = computed<PaletteItem[]>(() => {
 const pageGroups = computed<PaletteGroup[]>(() => {
   const searching = query.value.trim().length > 0
   return [
-    { id: 'tools', label: t('shell.tools'), items: [...TOOLS, COMPARE].map(section => page(section)) },
+    { id: 'tools', label: t('shell.tools'), items: TOOLS.map(section => page(section)) },
     { id: 'questions', label: t('ask.title'), items: questionItems.value },
     { id: 'reference', label: t('shell.reference'), items: REFERENCE.map(section => page(section)) },
     {

@@ -19,7 +19,7 @@ address; the browser's language does not choose one (the widget falls back to it
 
 ## The tools
 
-The eight tools are tabs in the header. Each has a page here, which starts with what the tool shows, an example you can open and the answers to a few questions, and goes on with the details.
+The nine tools are tabs in the header. Each but Compare has a page here, which starts with what the tool shows, an example you can open and the answers to a few questions, and goes on with the details.
 
 | Tool | What it does |
 | --- | --- |
@@ -28,6 +28,7 @@ The eight tools are tabs in the header. Each has a page here, which starts with 
 | [Climate stripes](climate-stripes.md) | Your region's warming shown as colourful stripes. |
 | [Radar](radar.md) | DWD's rain radar over Germany: the last two hours and the forecast for the next two. |
 | [History](history.md) | Retrieve station history like name, operator, devices and parameters. |
+| Compare | Up to four stations or places side by side: a climate summary over the years all have. |
 | [Map](map.md) | Pick a station or any point on the map for its forecast, climate stripes and measurements. |
 | [Heavy rainfall](heavy-rainfall.md) | DWD's design rainfall (KOSTRA) for a point in Germany: how much rain falls in a given time, and how often. |
 | [Query](query.md) | SQL over the data of every provider. The query runs in your browser; the server sends only the rows it names. |
@@ -57,11 +58,11 @@ The address of a picture of the view, for a README, a wiki or a page, is not the
 
 ## What is in it
 
-The eight tools, Forecast, Explorer, Climate stripes, Radar, History, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
+The nine tools, Forecast, Explorer, Climate stripes, Radar, History, Compare, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
 
 ### On a narrow screen
 
-On a narrow screen (below 64 rem, 1024 px at the default text size) four of the tools are a tab bar at the foot of the screen (under the header in a window lower than 30 rem, such as a phone on its side) and its **Menu** opens the rest: a bar holds four tools and the Menu. Until you choose, the four are Forecast, Explorer, Climate stripes and Radar, and History, the Map, Heavy rainfall and Query are in the Menu's sheet.
+On a narrow screen (below 64 rem, 1024 px at the default text size) four of the tools are a tab bar at the foot of the screen (under the header in a window lower than 30 rem, such as a phone on its side) and its **Menu** opens the rest: a bar holds four tools and the Menu. Until you choose, the four are Forecast, Explorer, Climate stripes and Radar, and History, Compare, the Map, Heavy rainfall and Query are in the Menu's sheet.
 
 The Menu's tab is marked, as the page you are on, on every page that is in its sheet and has no tab: a tool that is not in your bar, Providers, Glossary, Measurement, Methods and API, About, Support, the Settings and the Documentation. The home page and the legal notices mark nothing, and a tool that is in the bar marks its own tab.
 
@@ -73,7 +74,7 @@ The Menu lists the tools in that order, the four of the bar first, each with a s
 
 Drag a tool by its handle, or press the arrow buttons on its row (they do the same, by keyboard, screen reader or single tap, and say what moved); a tool moved into the bar pushes the one at the line out of it, so the bar always has four. The choice stays in the browser.
 
-The header of a wide screen shows the tools as tabs in the same order (the ones that do not fit are under **More**), and there the list is one list of eight, with no bar and no Menu.
+The header of a wide screen shows the tools as tabs in the same order (the ones that do not fit are under **More**), and there the list is one list of nine, with no bar and no Menu.
 
 ### Search
 

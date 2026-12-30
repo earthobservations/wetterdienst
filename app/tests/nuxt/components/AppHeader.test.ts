@@ -25,32 +25,32 @@ afterEach(() => {
 type Header = Awaited<ReturnType<typeof mountHeader>>
 const tabs = (wrapper: Header) => wrapper.findAll('nav ul a.nav-tab').map(link => link.attributes('href'))
 
-const DEFAULT = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
+const DEFAULT = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/compare', '/map', '/kostra', '/query']
 
 describe('the tool tabs of the header', () => {
   it('are in the order of the tools until the reader chooses', async () => {
     expect(tabs(await mountHeader())).toEqual(DEFAULT)
   })
 
-  it('follow the order the reader chose, all eight of them, not only the first four', async () => {
-    useTabBar().setOrder(['map', 'history', 'radar', 'forecast', 'stripes', 'explorer', 'kostra', 'query'])
+  it('follow the order the reader chose, all nine of them, not only the first four', async () => {
+    useTabBar().setOrder(['map', 'history', 'compare', 'radar', 'forecast', 'stripes', 'explorer', 'kostra', 'query'])
     const wrapper = await mountHeader()
-    expect(tabs(wrapper)).toEqual(['/map', '/history', '/radar', '/meteogram', '/stripes', '/explorer', '/kostra', '/query'])
-    expect(wrapper.findAll('nav ul a.nav-tab .nav-label').map(label => label.text())).toEqual(['Map', 'History', 'Radar', 'Forecast', 'Climate stripes', 'Explorer', 'Heavy rainfall', 'Query'])
+    expect(tabs(wrapper)).toEqual(['/map', '/history', '/compare', '/radar', '/meteogram', '/stripes', '/explorer', '/kostra', '/query'])
+    expect(wrapper.findAll('nav ul a.nav-tab .nav-label').map(label => label.text())).toEqual(['Map', 'History', 'Compare', 'Radar', 'Forecast', 'Climate stripes', 'Explorer', 'Heavy rainfall', 'Query'])
   })
 
   it('follow a change of the order while they are shown, and the reset', async () => {
     const { setOrder, resetOrder } = useTabBar()
     const wrapper = await mountHeader()
-    setOrder(['stripes', 'history', 'explorer', 'forecast', 'radar', 'map', 'kostra'])
-    await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['/stripes', '/history', '/explorer', '/meteogram', '/radar', '/map', '/kostra', '/query']))
+    setOrder(['stripes', 'history', 'compare', 'explorer', 'forecast', 'radar', 'map', 'kostra'])
+    await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['/stripes', '/history', '/compare', '/explorer', '/meteogram', '/radar', '/map', '/kostra', '/query']))
     resetOrder()
     await vi.waitFor(() => expect(tabs(wrapper)).toEqual(DEFAULT))
   })
 
   it('are the default for a stored list that is wrong, no error', async () => {
     useSettings().settings.value.tabBar = ['satellite', 'history'] as string[]
-    expect(tabs(await mountHeader())).toEqual(['/history', '/meteogram', '/explorer', '/stripes', '/radar', '/map', '/kostra', '/query'])
+    expect(tabs(await mountHeader())).toEqual(['/history', '/meteogram', '/explorer', '/stripes', '/radar', '/compare', '/map', '/kostra', '/query'])
   })
 
   it('mark the tool of the page one is on, wherever it stands', async () => {
@@ -106,7 +106,7 @@ describe('the tabs that do not fit', () => {
       const measure = this.dataset?.measure
       const width = this.matches?.('nav.app-nav')
         ? room
-        : measure === 'tab' ? 100 : measure === 'list' ? 800 : measure === 'row' ? 950 : measure === 'more' ? 60 : 0
+        : measure === 'tab' ? 100 : measure === 'list' ? 900 : measure === 'row' ? 1050 : measure === 'more' ? 60 : 0
       return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
     }
   }
@@ -140,7 +140,7 @@ describe('the tabs that do not fit', () => {
 
   it('are measured when the window crosses 64 rem: the copy comes with the width, and the tabs that do not fit are in the menu then', async () => {
     stubWidths()
-    room = 800
+    room = 900
     queries.wide = false
     const wrapper = await mountHeader()
     expect(wrapper.find('.nav-measure').exists()).toBe(false)
@@ -148,7 +148,7 @@ describe('the tabs that do not fit', () => {
     changes.forEach(call => call({ matches: queries.wide }))
     await vi.waitFor(() => expect(wrapper.find('.nav-measure').exists()).toBe(true))
     await vi.waitFor(() => expect(more(wrapper).exists()).toBe(true))
-    expect(tabs(wrapper)).toEqual(DEFAULT.slice(0, 5))
+    expect(tabs(wrapper)).toEqual(DEFAULT.slice(0, 6))
     // and goes with it
     queries.wide = false
     changes.forEach(call => call({ matches: queries.wide }))
@@ -158,7 +158,7 @@ describe('the tabs that do not fit', () => {
 
   it('are all in the row, with no More button, where the room holds them', async () => {
     stubWidths()
-    room = 950
+    room = 1050
     const wrapper = await mountHeader()
     expect(tabs(wrapper)).toEqual(DEFAULT)
     expect(more(wrapper).exists()).toBe(false)
@@ -166,28 +166,28 @@ describe('the tabs that do not fit', () => {
 
   it('go from the end into the More menu, which is after the last tab that stays, and each is a link in it', async () => {
     stubWidths()
-    // eight tabs miss by a pixel: seven are left with the button, which is 60 px for the tab that goes
-    room = 949
+    // nine tabs miss by a pixel: eight are left with the button, which is 60 px for the tab that goes
+    room = 1049
     const wrapper = await mountHeader()
-    expect(tabs(wrapper)).toEqual(DEFAULT.slice(0, 7))
+    expect(tabs(wrapper)).toEqual(DEFAULT.slice(0, 8))
     expect(more(wrapper).exists()).toBe(true)
-    room = 800
+    room = 900
     const narrower = await mountHeader()
-    expect(tabs(narrower)).toEqual(DEFAULT.slice(0, 5))
+    expect(tabs(narrower)).toEqual(DEFAULT.slice(0, 6))
     expect(await inMore(narrower)).toEqual(['map', 'kostra', 'query'])
     expect(narrower.findAll('[data-testid="nav-more-panel"] a').map(link => link.attributes('href'))).toEqual(['/map', '/kostra', '/query'])
   })
 
-  it('keep every tool one click away, whatever the room: the tabs and the menu are the eight, in the order the reader chose', async () => {
+  it('keep every tool one click away, whatever the room: the tabs and the menu are the nine, in the order the reader chose', async () => {
     stubWidths()
-    useTabBar().setOrder(['kostra', 'history', 'map', 'forecast', 'explorer', 'stripes', 'radar'])
-    for (const width of [950, 800, 600, 400, 200, 0]) {
+    useTabBar().setOrder(['kostra', 'history', 'compare', 'map', 'forecast', 'explorer', 'stripes', 'radar'])
+    for (const width of [1050, 900, 600, 400, 200, 0]) {
       room = width
       const wrapper = await mountHeader()
       const kept = tabs(wrapper)
       const menu = more(wrapper).exists() ? await inMore(wrapper) : []
-      expect(kept.length + menu.length, `${width} px`).toBe(8)
-      expect([...kept, ...menu.map(key => `/${key === 'forecast' ? 'meteogram' : key}`)], `${width} px`).toEqual(['/kostra', '/history', '/map', '/meteogram', '/explorer', '/stripes', '/radar', '/query'])
+      expect(kept.length + menu.length, `${width} px`).toBe(9)
+      expect([...kept, ...menu.map(key => `/${key === 'forecast' ? 'meteogram' : key}`)], `${width} px`).toEqual(['/kostra', '/history', '/compare', '/map', '/meteogram', '/explorer', '/stripes', '/radar', '/query'])
       wrapper.unmount()
       mounted.pop()
     }
@@ -195,7 +195,7 @@ describe('the tabs that do not fit', () => {
 
   it('mark the More button as the tab of the page is marked where the page is a tool that is in it, and only then', async () => {
     stubWidths()
-    room = 800
+    room = 900
     const inside = await mountHeader('/kostra')
     expect(more(inside).attributes('data-current')).toBeDefined()
     // a screen reader hears it too, as it does of the phone bar's Menu (GH-4511)
@@ -210,7 +210,7 @@ describe('the tabs that do not fit', () => {
 
   it('marks the tool of the page in the menu too, with the same marking as the tabs\' links', async () => {
     stubWidths()
-    room = 800
+    room = 900
     const wrapper = await mountHeader('/kostra')
     await more(wrapper).trigger('click')
     expect(wrapper.find('[data-testid="nav-more-panel"] a[href="/kostra"]').attributes('aria-current')).toBe('page')
@@ -243,7 +243,7 @@ describe('the tabs that do not fit', () => {
 
     it('goes to the tab that takes the place of the More button, where every tab fits after a resize', async () => {
       stubWidths()
-      room = 800
+      room = 900
       const wrapper = await mountHeader()
       ;(more(wrapper).element as HTMLElement).focus()
       expect(document.activeElement).toBe(more(wrapper).element)
@@ -256,13 +256,13 @@ describe('the tabs that do not fit', () => {
 
     it('goes to the tab of the item it was on, where that tool now fits', async () => {
       stubWidths()
-      room = 800
+      room = 900
       const wrapper = await mountHeader()
       await more(wrapper).trigger('click')
       ;(wrapper.find('[data-testid="nav-more-panel"] a[href="/kostra"]').element as HTMLElement).focus()
-      // six tabs and the button: the map is a tab now, the heavy rainfall is still in the menu
-      resize(820)
-      await vi.waitFor(() => expect(wrapper.findAll('nav ul a.nav-tab')).toHaveLength(6))
+      // seven tabs and the button: the map is a tab now, the heavy rainfall is still in the menu
+      resize(920)
+      await vi.waitFor(() => expect(wrapper.findAll('nav ul a.nav-tab')).toHaveLength(7))
       // the item the focus was on is still in the menu: nothing is moved
       expect(more(wrapper).exists()).toBe(true)
       resize(10_000)
@@ -272,11 +272,11 @@ describe('the tabs that do not fit', () => {
 
     it('leaves the focus on the More button where some tabs are still in the menu', async () => {
       stubWidths()
-      room = 800
+      room = 900
       const wrapper = await mountHeader()
       ;(more(wrapper).element as HTMLElement).focus()
-      resize(820)
-      await vi.waitFor(() => expect(wrapper.findAll('nav ul a.nav-tab')).toHaveLength(6))
+      resize(920)
+      await vi.waitFor(() => expect(wrapper.findAll('nav ul a.nav-tab')).toHaveLength(7))
       expect(more(wrapper).exists()).toBe(true)
       expect(document.activeElement).toBe(more(wrapper).element)
     })

@@ -22,7 +22,7 @@ const LOCALES = ['cs', 'da', 'de-hh', 'de', 'en', 'es', 'fr', 'it', 'lb', 'nl', 
 const messages = Object.fromEntries(LOCALES.map(code => [code, JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))]))
 const en = messages.en
 
-const DEFAULT_ORDER = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query']
+const DEFAULT_ORDER = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query']
 const WITH_MAP = ['history', 'forecast', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query']
 const NAMES: Record<string, string> = { forecast: en.nav.meteogram, explorer: en.nav.explorer, stripes: en.nav.stripes, radar: en.nav.radar, history: en.nav.history, map: en.nav.map, kostra: en.nav.kostra, query: en.nav.query }
 
@@ -287,7 +287,7 @@ for (const size of SIZES) {
           await page.keyboard.press('Enter')
         await expect(status(page)).toHaveText(`${en.nav.history} is now only in the Menu. ${en.nav.radar} is now in the bar, at place 4 of 4.`)
         await expect(move(page, 'history', 'down')).toBeFocused()
-        expect(await stored(page)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'])
+        expect(await stored(page)).toEqual(['forecast', 'explorer', 'stripes', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
         expect(await barTexts(page)).toEqual([...names(DEFAULT_ORDER.slice(0, 4)), en.header.menu])
       })
 
@@ -526,7 +526,7 @@ test.describe('a storage that is wrong, blocked or full of nonsense', () => {
       await open(page, baseURL!, '/settings', { settings })
       expect(await barTexts(page)).toEqual([...names(bar4), en.header.menu])
       expect(await previewTexts(page)).toEqual(names(bar4))
-      await expect(chooser(page).locator('li[data-row]')).toHaveCount(8)
+      await expect(chooser(page).locator('li[data-row]')).toHaveCount(9)
       // and the first move starts from it
       await move(page, bar4[1]!, 'up').click()
       expect(await barTexts(page)).toHaveLength(5)
@@ -590,7 +590,7 @@ test.describe('the wide header', () => {
     return names.map(name => name.trim())
   }
 
-  test('shows all eight tools whatever the bar holds, in the order of the choice, and the chooser is still on the settings page', async ({ page, baseURL }) => {
+  test('shows all nine tools whatever the bar holds, in the order of the choice, and the chooser is still on the settings page', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/settings', { settings: settingsWith(WITH_MAP) })
     await expect.poll(() => headerTools(page)).toEqual(WITH_MAP.map(key => NAMES[key]!))
     await expect(bar(page)).toBeHidden()
@@ -599,7 +599,7 @@ test.describe('the wide header', () => {
 
   test('has a chooser of one ordered list, with no preview of a bar, no Menu, no groups and no line (GH-3936)', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/settings')
-    await expect(chooser(page).locator('li[data-row]')).toHaveCount(8)
+    await expect(chooser(page).locator('li[data-row]')).toHaveCount(9)
     expect(await chooser(page).locator('li[data-row]').evaluateAll(rows => rows.map(row => (row as HTMLElement).dataset.tool))).toEqual(DEFAULT_ORDER)
     await expect(chooser(page).getByTestId('bar-preview')).toHaveCount(0)
     await expect(chooser(page).getByTestId('bar-preview-menu')).toHaveCount(0)
@@ -617,7 +617,7 @@ test.describe('the wide header', () => {
     for (let step = 0; step < 4; step++)
       await move(page, 'history', 'up').click()
     const expected = ['history', 'forecast', 'explorer', 'stripes', 'radar', 'map', 'kostra', 'query']
-    await expect(status(page)).toHaveText(`${en.nav.history} moved to place 1 of 8 in the header.`)
+    await expect(status(page)).toHaveText(`${en.nav.history} moved to place 1 of 9 in the header.`)
     await expect.poll(() => headerTools(page)).toEqual(expected.map(key => NAMES[key]!))
     expect(await stored(page)).toEqual(expected)
     await page.reload()
@@ -626,7 +626,7 @@ test.describe('the wide header', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await expect.poll(() => headerTools(page)).toEqual(expected.map(key => NAMES[key]!))
-    expect(await page.locator('.home-tasks li a').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query'])
+    expect(await page.locator('.home-tasks li a').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/compare', '/map', '/kostra', '/query'])
   })
 })
 
@@ -702,10 +702,10 @@ test.describe('the Menu\'s sheet follows the chosen order (GH-3934)', () => {
     await move(page, 'stripes', 'up').click()
     await move(page, 'stripes', 'up').click()
     await pressMenuTab(page)
-    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'history', 'map', 'kostra', 'query'])
+    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
     await page.reload()
     await pressMenuTab(page)
-    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'history', 'map', 'kostra', 'query'])
+    await expect.poll(() => sheetOrder(page)).toEqual(['stripes', 'forecast', 'explorer', 'radar', 'history', 'compare', 'map', 'kostra', 'query'])
   })
 })
 
