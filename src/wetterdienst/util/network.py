@@ -86,7 +86,7 @@ from wetterdienst.exceptions import (
     StationListingIncompleteError,
 )
 from wetterdienst.metadata.cache import CacheExpiry
-from wetterdienst.util import cache_eviction, single_flight
+from wetterdienst.util import cache_eviction, host_rate, single_flight
 from wetterdienst.util import host_breaker as host_breaker_module
 from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import check as check_cancelled
@@ -3392,12 +3392,19 @@ def _fetch_once(miss: _Miss, refetch: tuple[float | None, bool]) -> BytesIO | No
     return None
 
 
-def _get_or_renew(miss: _Miss, origin: str, temp: str, started: float) -> tuple[_Got | None, float] | None:
+def _get_or_renew(miss: _Miss, origin: str, temp: str) -> tuple[_Got | None, float] | None:
     """Download a file to `temp`, asking first whether the copy that is held has changed (GH-5365).
 
     None where it has not, and its term has started anew. Else what was met and when the body was asked for.
     """
     filesystem = miss.filesystem
+    # a host that states a limit may make this one wait (`util.host_rate`): before the copy is looked at, and the time
+    # of the body is taken after it
+    host_rate.wait(origin)
+    # the copy is as old as its body is, which the server began to send when this was asked for: a body that takes a
+    # while to arrive holds what the file was at the start of it, not at the end (fsspec stamps the entry when the fetch
+    # is over)
+    started = time.time()
     held = _held_to_ask_about(filesystem, miss.path, miss.refetch_before)
     if held is None:
         return filesystem.fs.get_file(origin, temp, **miss.fetch_kwargs), started
@@ -3413,6 +3420,7 @@ def _get_or_renew(miss: _Miss, origin: str, temp: str, started: float) -> tuple[
             _remember_last_modified(miss.registry, miss.path, _read_sidecar(held.blob))
         return None
     # the copy the server spoke of is not there any more, or the answer is another address's: the whole file, once
+    host_rate.wait(origin)
     started = time.time()
     return filesystem.fs.get_file(origin, temp, **miss.fetch_kwargs), started
 
@@ -3436,17 +3444,13 @@ def _fetch_blob(miss: _Miss) -> BytesIO | None:
     # the same url in another thread or process never sees this one's half-written file,
     # and a body that fails part-way leaves nothing behind (GH-2493)
     temp = f"{blob}.{uuid.uuid4().hex}.tmp"
-    # the copy is as old as its body is, which the server began to send when this was asked for: a body that
-    # takes a while to arrive holds what the file was at the start of it, not at the end (fsspec stamps the
-    # entry when the fetch is over)
-    started = time.time()
     try:
         origin = path if fetch_url is None else fetch_url
         directory = Path(filesystem.storage[-1])
         if time.monotonic() < _cache_dirs_unwritable_until.get(directory, 0.0):
             return _read_without_cache(filesystem, path, origin, registry, fetch_kwargs)
         try:
-            answered = _get_or_renew(miss, origin, temp, started)
+            answered = _get_or_renew(miss, origin, temp)
             if answered is None:
                 return None
             got, started = answered
@@ -3558,6 +3562,7 @@ def _read_without_cache(
     memory. A file that fails near its end costs the bytes twice, and a second request that the server refuses (a 429)
     is raised as it is, for a read the first had answered.
     """
+    host_rate.wait(origin)
     payload = filesystem.fs.cat_file(origin, **fetch_kwargs)
     # a copy this was asked to fetch again (`refetch_before`, `refetch_undated`) stays in the view of the filesystem,
     # and `download_file` would date the body by it (`cached_at`): it is told that this one is not held
@@ -4787,6 +4792,9 @@ def _read_once(
     _took_bypass(filesystem, url)
     _fetched.from_server = False
     _fetched.unchanged = False
+    # a cache waits where it fetches (`_fetch_blob`), so that a copy it holds costs nothing
+    if not isinstance(filesystem, WholeFileCacheFileSystem):
+        host_rate.wait(read_url)
     payload = filesystem.cat_file(read_url, **fetch_kwargs)
     _refuse_unannounced_compression_held(filesystem, named, payload)
     # a copy that was there when asked about can be gone, or expired, by the time it is opened (a pass of the cache

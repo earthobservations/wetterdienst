@@ -78,7 +78,28 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 
 - **No key** is needed.
 - **Share alike:** CC BY-SA 4.0.
-- **Limits:** 180 requests a minute and 20,000 a day from one address.
+- **Limits:** 180 requests a minute and 20,000 a day from one address. Wetterdienst keeps the first one
+  ([below](#requests-a-minute)).
+
+## Requests a minute
+
+A request is one file, a station's day, so a year of one station is 365 of them. A process sends at most 180 in any
+minute (61 seconds, to leave room for the way there) and waits, with a warning in the log, for the next. What the cache
+holds is no request and costs no wait.
+
+| Files the cache does not hold | Waiting, on top of the downloads |
+| --- | --- |
+| up to 180 | none |
+| 365 | about 2 minutes |
+| 1,000 | about 5 minutes |
+
+The [REST API](../../../usage/restapi/running.md) and the MCP server answer a request that takes longer than their
+timeout (60 seconds unless set) with a 504, and stop asking. The days it had read that are over are cached for good, so
+the same request again gets further; a shorter `timestamp` window gets there at once.
+
+Each process counts for itself: several processes behind one address together can ask more than the limit, and so can
+other programs at that address. The 20,000 requests a day are not counted. A 429 that comes anyway is a
+`ProviderRateLimitError` (REST: 503 `upstream-quota-exhausted`), as before.
 
 ## Networks
 

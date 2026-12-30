@@ -77,7 +77,10 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 ## What to watch for
 
 - **No key** is needed.
-- **Limits:** FMI limits the requests of a user ([terms](#license)).
+- **Limits:** FMI limits the requests of a user ([terms](#license)). A process of wetterdienst sends at most 600 in 5
+  minutes and waits for the next, which can take up to 5 minutes; a request of the REST API or MCP server that waits
+  past its timeout is a 504. A request is at most 7 days of hourly or finer data of one station, so 600 are over 11
+  years.
 
 ## Networks
 

@@ -38,9 +38,12 @@ What the requests of the library do, whichever provider they go to:
 - **It keeps what it downloaded** for a lifetime of its own (below), which it does not take from the provider's cache
   headers (`Cache-Control`, `Expires`). It uses `ETag` and `Last-Modified` to ask whether an expired file has changed.
   It reads a provider's wait from the headers of a 429 (`Retry-After`, `RateLimit-Reset`, `X-RateLimit-Reset`) to tell
-  you, but does not count your requests against a limit, or queue them to stay under
-  it. A request for many stations over a long window is many requests, and nothing in the library asks whether the
-  provider allows that many.
+  you.
+- **It waits to stay under three limits.** For `api.meteo.lt` (180 requests a minute), FMI (600 in 5 minutes) and
+  GeoSphere Austria (5 a second), a process holds back a request that would be one too many in the window, and logs a
+  warning. Every attempt counts, a copy from the cache does not. It counts no other limit, of these providers (none per
+  hour or day) or of others. A request for many stations over a long window is many requests, and nothing in the library
+  asks whether the provider allows that many.
 
 The providers whose terms give a number or a rule about use are in this table; each row links the License section of
 the provider, which quotes the terms.
@@ -137,7 +140,8 @@ without an account. What that means for the data:
   downloaded once per lifetime however many ask.
   The server sends no `Cache-Control` for values and stations; see [Caching](../../usage/restapi/caching.md).
 - **It limits what costs something.** The web app counts requests per client (300 in 300 seconds by default, see
-  [Rate limit](../../web-app/run-your-own.md#rate-limit)); there is no limit that follows a provider's own limit.
+  [Rate limit](../../web-app/run-your-own.md#rate-limit)); of a provider's own limits it keeps the three above, one count
+  for each server process.
 - **It holds the keys of the four providers that need one**, and keeps serving them. Read from its public
   `/api/coverage` on 2026-11-06 (that list is `/api/providers` now), `aemet`, `knmi`, `metoffice` and `metno` report `configured: true` there. Whether that
   is within their terms was put to KNMI and CEDA in November 2026: KNMI answered on 2026-11-09 that the instance's use
