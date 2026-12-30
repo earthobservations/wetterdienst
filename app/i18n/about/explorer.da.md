@@ -1,4 +1,4 @@
-Udforskeren finder vejrstationer på et kort og læser deres observationer uden at skrive kode. Vælg en udbyder og et netværk, så en opløsning, et datasæt og parametre, og vælg derefter stationer på kortet. En dataviser viser resultatet som en tabel og et diagram og henter det som CSV, JSON eller GeoJSON. Under den giver værdidetaljerne antal, minimum, maksimum, gennemsnit og sum for hver parameter for hver station, du valgte.
+Udforskeren finder vejrstationer på et kort og læser deres observationer uden at skrive kode. Vælg en udbyder og et netværk, så en opløsning, et datasæt og parametre, og vælg derefter stationer på kortet. En dataviser viser resultatet som en tabel og et diagram og henter det som CSV, JSON eller GeoJSON. Over den giver værdidetaljerne antal, minimum, maksimum, gennemsnit og sum for hver parameter for hver station, du valgte.
 
 Den har tre tilstande. **Station** læser målingerne fra de stationer, du vælger. **Interpolation** estimerer værdierne for et punkt ud fra stationerne omkring det. **Opsummering** tager ved hvert tidspunkt den nærmeste station, der har en værdi.
 

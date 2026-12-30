@@ -19,7 +19,7 @@ from typing import IO, TYPE_CHECKING, Protocol, Self
 from fsspec.implementations.tar import TarFileSystem
 from fsspec.implementations.zip import ZipFileSystem
 
-from wetterdienst.util.network import _megabytes, _UnreadableBodyError, _without_url_secrets
+from wetterdienst.util.network import _CutStreamError, _megabytes, _UnreadableBodyError, _without_url_secrets
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -161,7 +161,7 @@ def bunzip2(content: bytes, *, url: str, limit: int | None = None) -> bytes:
                 break
             if decompressor.needs_input:
                 msg = "Compressed data ended before the end-of-stream marker was reached"
-                raise ValueError(msg)
+                raise _CutStreamError(msg)
             piece = decompressor.decompress(b"", max_length=_CHUNK)
         data = decompressor.unused_data
     return b"".join(chunks)

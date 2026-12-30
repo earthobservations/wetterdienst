@@ -26,8 +26,11 @@ from fastapi.testclient import TestClient
 from tests.ui.test_mcp_budget import _client_sees, _values_of
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from tests.ui.test_restapi import _values_result_of_shape
+from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest
+from wetterdienst.settings import Settings
 from wetterdienst.ui import forecast_start, restapi
 from wetterdienst.ui.budget import ANSWER_BUDGET
+from wetterdienst.ui.core import StationsRequest, _get_stations_request
 from wetterdienst.ui.mcp import _mark_tool_requests
 from wetterdienst.util.datetime import parse_date_window
 
@@ -98,8 +101,6 @@ def _forecast(
     start: dt.datetime, hours: int, *, resolution: str = "hourly", step: dt.timedelta | None = None
 ) -> ValuesResult:
     """Give the values of one MOSMIX station and two parameters, `hours` timestamps from `start`, as the core does."""
-    from wetterdienst.provider.dwd.mosmix import DwdMosmixRequest  # noqa: PLC0415
-
     base = _values_result_of_shape("long")
     request = DwdMosmixRequest(
         parameters=[("hourly", "small", "temperature_air_2m"), ("hourly", "small", "wind_speed")]
@@ -654,3 +655,22 @@ def test_the_instructions_stay_under_their_limit() -> None:
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
+
+
+@pytest.mark.parametrize(
+    "timestamp",
+    ["2026-09-01", "2026-09-01/2026-09-03", "2026-02-28/2026-02-28", "2026-12-31/2027-01-01"],
+)
+def test_the_request_and_the_start_of_a_forecast_read_a_timestamp_alike(timestamp: str) -> None:
+    """The window of the request is the one a forecast's start takes "now" to be in or outside of (GH-4983)."""
+    request = _get_stations_request(
+        DwdMosmixRequest,
+        StationsRequest(provider="dwd", network="mosmix", parameters="hourly/large", all=True),
+        timestamp,
+        Settings(),
+    )
+    instant = dt.timedelta(microseconds=1)
+    assert [
+        forecast_start._is_day_window_around(timestamp, now)  # noqa: SLF001
+        for now in (request.start - instant, request.start, request.end, request.end + instant)
+    ] == [False, True, True, False]

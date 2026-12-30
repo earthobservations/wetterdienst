@@ -10,6 +10,7 @@ import base64
 import contextlib
 import datetime as dt
 import errno
+import gzip
 import hashlib
 import ipaddress
 import json
@@ -21,10 +22,13 @@ import re
 import shutil
 import sqlite3
 import ssl
+import tarfile
 import tempfile
 import threading
 import time
 import uuid
+import zipfile
+import zlib
 from collections.abc import AsyncGenerator, Callable, Generator, Iterator, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
@@ -4325,7 +4329,7 @@ def download_file(
                 return File(
                     url=url,
                     # its own, so that one reader's `seek` does not move another's; the bytes are not copied
-                    content=_ServedBody(answer.payload, named if answer.cached_at is not None else None),
+                    content=_ServedBody(answer.payload, named if answer.cached_at is not None else None, url),
                     status=200,
                     from_cache=answer.from_cache,
                     last_modified=answer.last_modified,
@@ -4626,6 +4630,9 @@ class _Read:
     """How often the bytes taken were those of another body than the one before: more than one where the read took more
     than one file."""
 
+    url: str | None = None
+    """The address of the body whose bytes were taken last, or of the file a reader named as unreadable."""
+
 
 #: The read that is going on in this context; none where no read asked to be told
 _READ: ContextVar[_Read | None] = ContextVar("wetterdienst_read_of_downloads", default=None)
@@ -4639,6 +4646,7 @@ def _took(body: _ServedBody) -> None:
             read.bodies += 1
             read.last_body = body
         read.last = body.copy
+        read.url = body.url
 
 
 def _plain_body(payload: bytes, position: int) -> BytesIO:
@@ -4657,8 +4665,9 @@ class _ServedBody(BytesIO):
     zip, gzip, json and lxml do; the size (`File.nbytes`) and a seek are no reading and do not tell.
     """
 
-    def __init__(self, payload: bytes, copy: _Copy | None = None) -> None:
+    def __init__(self, payload: bytes, copy: _Copy | None = None, url: str | None = None) -> None:
         super().__init__(payload)
+        self.url = url
         self.copy = copy
         """The copy of the file the cache holds, None where it holds none."""
 
@@ -4727,6 +4736,70 @@ class _UnreadableBodyError(DownloadError):
     A `DownloadError` to a caller, and, unlike one of a failed transfer, a failure of the file: the read that is going
     on drops the copy it came from.
     """
+
+
+# What a reader raises for a body that is not what its name says is raised on as one of these (GH-5315): a
+# `DownloadError`, so that it is the source that failed (a 502), and still the class it was.
+
+
+class _CutStreamError(ValueError):
+    """A bz2 stream that ends before its end, as `bz2.decompress` says it: a `ValueError` (`util.archive.bunzip2`)."""
+
+
+class _UnreadableCutStreamError(_UnreadableBodyError, ValueError):
+    pass
+
+
+class _UnreadableZipError(_UnreadableBodyError, zipfile.BadZipFile):
+    pass
+
+
+class _UnreadableTarError(_UnreadableBodyError, tarfile.ReadError):
+    pass
+
+
+class _UnreadableDeflateError(_UnreadableBodyError, zlib.error):
+    pass
+
+
+class _CutBodyError(_UnreadableBodyError, EOFError):
+    pass
+
+
+class _UnreadableStreamError(_UnreadableBodyError, OSError):
+    def __init__(self, url: str, reason: str) -> None:
+        super().__init__(url, reason)
+        # `OSError` takes two arguments for a number and its text, which an error of the system alone has
+        self.errno = self.strerror = None
+
+
+class _UnreadableGzipError(_UnreadableStreamError, gzip.BadGzipFile):
+    pass
+
+
+_UNREADABLE_ERRORS: tuple[tuple[type[Exception], type[_UnreadableBodyError]], ...] = (
+    (zipfile.BadZipFile, _UnreadableZipError),
+    (tarfile.ReadError, _UnreadableTarError),
+    (zlib.error, _UnreadableDeflateError),
+    (EOFError, _CutBodyError),
+    (gzip.BadGzipFile, _UnreadableGzipError),
+    (_CutStreamError, _UnreadableCutStreamError),
+)
+
+
+def _unreadable_body_error(error: Exception, url: str | None) -> _UnreadableBodyError | None:
+    """Give the `DownloadError` for a failure to unpack a body, None for any other failure."""
+    if isinstance(error, DownloadError):
+        return None
+    cls = next((made for raised, made in _UNREADABLE_ERRORS if isinstance(error, raised)), None)
+    # `bz2` says so with a plain `OSError`; by its words, as a shared library that does not load raises one too
+    if cls is None and type(error) is OSError and str(error) == "Invalid data stream":
+        cls = _UnreadableStreamError
+    if cls is None:
+        return None
+    # the type alone: a message can hold what the file said
+    reason = f"what arrived could not be read ({type(error).__name__})"
+    return cls(_without_url_secrets(url) if url else "a file of the provider", reason)
 
 
 #: The failures of a read that are not its file's: the request was wrong, the provider did not answer, the connection
@@ -4835,8 +4908,9 @@ def dropping_unreadable_downloads() -> Generator[None]:
     fetch it from the provider again. Within that time the copy stays and fails at no cost, afterwards it is fetched
     once more. A read that goes on inside one that is going on is part of it.
 
-    Never raises anything of its own: the failure that ends the read is the one that goes on, and a copy that cannot be
-    dropped (a volume that is read-only) stays, as it would have.
+    The failure that ends the read is the one that goes on, but that of a body that does not unpack goes on as a
+    `DownloadError` that is also the class it was (`_unreadable_body_error`), cached or not (GH-5315). A copy that
+    cannot be dropped (a volume that is read-only) stays, as it would have.
     """
     if _READ.get() is not None:
         yield
@@ -4848,6 +4922,8 @@ def dropping_unreadable_downloads() -> Generator[None]:
     except Exception as error:
         if read.last is not None and _is_failure_of_the_files(error) and not _may_be_lazy(read, error):
             _drop_copy(read.last, error)
+        if unreadable := _unreadable_body_error(error, read.url):
+            raise unreadable from error
         raise
     finally:
         _READ.reset(token)
@@ -4898,6 +4974,7 @@ def drop_unreadable_cached_file(
     if read is not None:
         # the failure is named: a read that goes on to fail with it drops no other copy
         read.last = None
+        read.url = url
     return _drop_copy(_Copy(url, cache_dir, ttl, client_kwargs, cache_disable, use_certifi), error)
 
 
@@ -4948,6 +5025,9 @@ def naming_unreadable_download(file: File | None = None) -> Generator[None]:
     A `file` that is given is the one dropped, inside a read (`dropping_unreadable_downloads`) or not: for a step that
     no read can span, as in a generator. It goes around no `yield`, which would take the consumer's failures for the
     file's. Without a `file`, outside a read nothing happens.
+
+    Outside a read, with a `file` given, a body that does not unpack goes on as a `DownloadError`
+    (`_unreadable_body_error`).
     """
     try:
         yield
@@ -4960,6 +5040,11 @@ def naming_unreadable_download(file: File | None = None) -> Generator[None]:
         if read is not None:
             # the failure is named: the read that goes on to fail with it drops no other copy
             read.last = None
+            if file is not None:
+                read.url = file.url
+        elif file is not None and (unreadable := _unreadable_body_error(error, file.url)):
+            # no read goes on that would raise it so (`dwd/radar`)
+            raise unreadable from error
         raise
 
 

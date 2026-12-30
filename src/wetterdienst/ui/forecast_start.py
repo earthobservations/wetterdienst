@@ -46,7 +46,7 @@ import polars as pl
 
 from wetterdienst.exceptions import InvalidTimeIntervalError
 from wetterdienst.metadata.resolution import Resolution
-from wetterdienst.util.datetime import date_only, parse_date_window
+from wetterdienst.util.datetime import date_only, parse_timestamp_window
 from wetterdienst.util.response_warnings import FORECAST_FROM_NOW, record_response_warning
 
 if TYPE_CHECKING:
@@ -86,8 +86,7 @@ def _is_day_window_around(timestamp: str, now: dt.datetime) -> bool:
     if len(halves) > 2 or any(date_only(half) is None for half in halves):
         return False
     try:
-        start, _ = parse_date_window(halves[0])
-        _, end = parse_date_window(halves[-1])
+        start, end = parse_timestamp_window(timestamp)
     except (InvalidTimeIntervalError, ValueError, OverflowError):
         return False
     return start <= now <= end

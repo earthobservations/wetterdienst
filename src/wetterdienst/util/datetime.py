@@ -442,6 +442,25 @@ def parse_date_window(date_string: str) -> tuple[dt.datetime, dt.datetime]:
     return start, end_exclusive - dt.timedelta(microseconds=1)
 
 
+def parse_timestamp_window(timestamp: str) -> tuple[dt.datetime, dt.datetime]:
+    """Read a `timestamp` of a request into the window it names, closed on both sides.
+
+    The one date or the range `timestamp_parts` allows: the window opens with the span the first part names and closes
+    with that of the last (`parse_date_window`). It raises `InvalidTimeIntervalError` as they do.
+
+    Args:
+        timestamp: the text of the request, e.g. `2020`, `2020-05-01T12:00:00Z` or `2020/2021`
+
+    Returns:
+        The first and last instant the text covers
+
+    """
+    parts = timestamp_parts(timestamp)
+    start, _ = parse_date_window(parts[0])
+    _, end = parse_date_window(parts[-1])
+    return start, end
+
+
 def _parse_datetime_from_formats(string: str, formats: list[str]) -> dt.datetime:
     """Parse datetime from a string given a number of possible formats."""
     for fmt in formats:
