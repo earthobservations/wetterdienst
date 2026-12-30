@@ -525,8 +525,9 @@ The aggregates follow these thirteen rules, each held by a test that works the c
     - A cell that a time condition of `filter` leaves out neither counts nor ends a run: with `filter=hour=12`, three
       noons without a value are a run of 3. A value condition leaves nothing out: a value that does not match is
       present.
-    - Where a calendar month or more lies between two cells of a group, the run ends: the Januaries of `by=month`, or
-      February and December of `filter=month=12|1|2` with a calendar `year`.
+    - Where a whole calendar month lies between two cells of a group, the run ends: the Januaries of `by=month`, or
+      February and December of `filter=month=12|1|2` with a calendar `year`. Cells of neighbouring months follow one
+      another, however many days apart: with `filter=day=15`, 15 January and 15 February do.
     - Sub-daily runs are counted in steps of the data: 5 in a row of hourly values are 5 hours, of 10-minute values
       50 minutes.
 
@@ -599,8 +600,9 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
   told** where values are missing, even in a group that is `complete` because `max_missing` allows the gap. Keep
   `max_missing` at 0 where it matters.
 - A time condition of `filter` leaves steps out, which neither count nor end a run (with `filter=month=6|7|8,value<1`
-  a summer's run is of its days); a calendar month or more between two steps of a group does end it, as for
-  [`max_missing_run`](#how-complete-a-group-is).
+  a summer's run is of its days); a whole calendar month between two steps of a group does end it, as for
+  [`max_missing_run`](#how-complete-a-group-is). Steps of neighbouring months follow one another: with `by=day` or
+  `filter=day=15`, a run counts that day month after month.
 - Of two runs of the same length the first is told. Where no value meets the conditions the run is 0 and
   `longest_run_at` null; a group with no value has neither.
 - Where `expected` is null (a forecast, a resolution with no fixed step, a series whose step is coarser than its

@@ -100,7 +100,7 @@ def period(case: Case, first: dt.date | None, last: dt.date | None) -> tuple[dt.
 
 
 def longest_run(days: Sequence[dt.date], readings: Mapping[dt.date, float]) -> int:
-    """Count the days without a value that follow one another; a calendar month between two days ends a run."""
+    """Count the days without a value that follow one another; a whole calendar month between two days ends a run."""
     longest = run = 0
     month = None
     for day in days:

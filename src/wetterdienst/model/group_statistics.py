@@ -1140,7 +1140,7 @@ def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.Data
     """Put the cells of the groups into stretches, within which steps follow one another, and number each stretch's.
 
     A stretch is the cells of one group in the order of time, so that no run reaches into another group. A step a
-    time condition leaves out does not end it; where a calendar month or more lies between two cells it ends (two
+    time condition leaves out does not end it; where a whole calendar month lies between two cells it ends (two
     Januaries of `by=month`, February and December of `month=12|1|2` of a calendar year). `_at` is the place of a
     cell's first step in its stretch: a cell of a step finer than an hour holds several.
     """
