@@ -1,6 +1,85 @@
 # Meteorology
 
-## Overview
+Daily and monthly measurements of the weather stations in Poland.
+
+```{provider-facts} imgw/meteorology
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 at the synop station Warszawa (`352200375`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.imgw.meteorology import ImgwMeteorologyRequest
+
+request = ImgwMeteorologyRequest(
+    parameters=[
+        "daily/synop/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("352200375").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=imgw \
+  --network=meteorology \
+  --parameters=daily/synop/temperature_air_mean_2m \
+  --stations=352200375 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=imgw" \
+  -d "network=meteorology" \
+  -d "parameters=daily/synop/temperature_air_mean_2m" \
+  -d "stations=352200375" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "imgw",
+  "network": "meteorology",
+  "parameters": "daily/synop/temperature_air_mean_2m",
+  "stations": "352200375",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Station ids** are IMGW's nine-digit codes; `short_code` is its other code.
+- **Datasets** `synop`, `climate` and `precipitation` hold different stations.
+- **Status columns** of the files mark missing values, phenomena that did not occur and totals over several days ([more](#status-columns)).
+
+## Datasets
+
+```{provider-matrix} imgw/meteorology
+```
+
+<details>
+<summary>Files, station codes and status columns</summary>
+
+#### Overview
 
 IMGW publishes meteorological observations for the Polish weather-station network at daily and
 monthly resolution, as open data from the
@@ -38,7 +117,7 @@ are not listed and their history cannot be requested: Zgorzelec (351150405), Gda
 positions and no elevation. Three of them are listed under newer ids (other station records, which are not
 merged by name).
 
-## Status columns
+#### Status columns
 
 Every measurement in these files is followed by a status column, documented per file in the
 `*_format.txt` beside the data. It is read, and carried verbatim into `quality_flags`:
@@ -82,6 +161,8 @@ IMGW stopped publishing two files in 2024: `k_d_t` of `daily/climate` with May 2
 (and, in synop, the vapour and air pressures and the day and night precipitation), and no other file
 does, so these have rows up to April and June 2024 respectively and none after; the temperatures,
 precipitation and snow depth, all in `k_d` and `s_d`, continue.
+
+</details>
 
 ```{toctree}
 :hidden:

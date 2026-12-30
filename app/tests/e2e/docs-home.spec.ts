@@ -124,9 +124,9 @@ test.describe('the side menu and the header of the documentation', () => {
     const nav = page.locator(SIDEBAR)
 
     await expect(nav.getByRole('heading', { level: 2 })).toHaveText(['Data', 'DWD', 'Other providers'])
-    const current = nav.getByRole('link', { name: 'daily', exact: true })
+    const current = nav.getByRole('link', { name: 'Daily', exact: true })
     await expect(current).toHaveAttribute('aria-current', 'page')
-    await expect(nav.getByRole('link', { name: 'hourly', exact: true })).toHaveCount(1)
+    await expect(nav.getByRole('link', { name: 'Hourly', exact: true })).toHaveCount(1)
     await expect(nav.getByRole('link', { name: 'AEMET', exact: true })).toHaveAttribute('href', '/docs/data/provider/aemet')
     await expect(nav.getByRole('link', { name: 'All providers', exact: true })).toHaveAttribute('href', '/docs/data/provider')
     await expect(current).toBeInViewport()

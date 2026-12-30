@@ -23,7 +23,7 @@ import { LLMS_SITE } from '../../shared/utils/docs-llms'
 import { cutAtWord, DOCS_PAGES_FILE } from '../../shared/utils/docs-pages'
 import { convertMyst } from './convert'
 import { datesFromFile, fileDates, latestDay } from './dates.mjs'
-import { aliasesOf, headingsIn, headingsOf, parseBody } from './ids'
+import { aliasesOf, headingsIn, headingsOf, parseBody, sphinxId } from './ids'
 import { fenceOf, headingOf } from './lines'
 import { buildNavigation } from './navigation'
 import { outputLookup, readOutputs } from './outputs'
@@ -37,10 +37,46 @@ export const NAVIGATION_FILE = 'docs-navigation.json'
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst'
 
 /**
+ * The `metadata` and `parameters` headings of a data page whose tables are generated now (`{provider-dataset}`, GH-5029): the page's own
+ * `metadata` leads to its datasets, and the ones of each dataset, numbered in page order, to the dataset
+ */
+export function metadataAnchors(source: string): Record<string, string> {
+  const datasets = [...source.matchAll(/^```\{provider-dataset\} (\S+)$/gm)].map(match => match[1]!.split('/').pop()!)
+  if (!datasets.length)
+    return {}
+  return Object.fromEntries([
+    ['metadata', 'datasets'],
+    ...datasets.map((name, index) => [`metadata-${index + 1}`, name]),
+    ...datasets.map((name, index) => [index ? `parameters-${index}` : 'parameters', name]),
+  ])
+}
+
+/**
+ * The page of a resolution is titled in words (`Daily data`, GH-5029): the ids its title had as the resolution's name lead to the title
+ */
+export async function titleAnchors(file: string, title: string): Promise<string[]> {
+  const name = /^data\/provider\/[^/]+\/[^/]+\/([0-9a-z_]+)\.md$/.exec(file)?.[1]
+  if (!name || !title.endsWith(' data'))
+    return []
+  const ids = await Promise.all([name, name.replace('_', ' ')].map(async old => (await headingsOf(`# ${old}`))[0]!.id))
+  // Sphinx's id of the name, which drops the number it begins with (`10_minutes` was `#minutes`)
+  return [...new Set([...ids, sphinxId(name)])].filter(Boolean)
+}
+
+/**
  * The headings a page no longer has (GH-5029, GH-5215), to the id of the heading that says it now: an old link to one is followed there (the page's
  * `aliases`, as for the ids of Sphinx)
  */
 export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  // one heading for three datasets, now one for each (GH-5029)
+  // and the numbered anchors of the two datasets after it, which count the dataset sections
+  'data/provider/dwd/derived/monthly.md': {
+    'cooling_degreehours': 'cooling_degreehours_13',
+    'metadata-3': 'climate_correction_factor',
+    'parameters-2': 'climate_correction_factor',
+    'metadata-4': 'soil',
+    'parameters-3': 'soil',
+  },
   'index.md': {
     'two-ways-in': 'pick-how-you-want-to-work',
     'install-and-make-a-first-request': 'pick-how-you-want-to-work',
@@ -203,7 +239,11 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   })
 
   const generated = (name: string, argument: string): string | undefined => {
-    const file = name === 'autodoc2-object' ? join(paths.generated, 'api', `${argument}.md`) : join(paths.generated, `${name}.md`)
+    const file = name === 'autodoc2-object'
+      ? join(paths.generated, 'api', `${argument}.md`)
+      : name.startsWith('provider-') && name !== 'provider-licenses'
+        ? join(paths.generated, 'provider', `${name}--${argument.replaceAll('/', '--')}.md`)
+        : join(paths.generated, `${name}.md`)
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   }
   const include = (path: string): string | undefined => {
@@ -240,7 +280,8 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const page = first.get(file)!
     const parsed = await parseBody(page.body)
     const own = headingsIn(parsed)
-    readSections.set(file, sectionsIn(parsed))
+    // (the start pages of the providers fold their sections away, GH-5029: their headings are results all the same)
+    readSections.set(file, sectionsIn(parsed, /^data\/provider\/.+\/index\.md$/.test(file)))
     headings.set(file, own)
     // the title is a heading of the page too (the header gives it an id), numbered as the first heading of its text
     const titleId = (await headingsOf(`# ${page.title || file}`))[0]?.id ?? ''
@@ -297,11 +338,15 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const title = mdc.title || entry.file.replace(/\.md$/, '').split('/').pop()!
     // (the title is a section for Sphinx as well: `usage/migrating.html#migrating-from-0-139-0`)
     const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)
-    for (const [old, id] of Object.entries(REMOVED_ANCHORS[entry.file] ?? {})) {
+    for (const [old, id] of Object.entries({ ...metadataAnchors(sources.get(entry.file)!), ...REMOVED_ANCHORS[entry.file] })) {
       if (anchors.get(entry.file)!.includes(id))
         aliases[old] = id
       else
         problems.push(`${entry.file}: the removed anchor #${old} leads to #${id}, which is no heading of the page`)
+    }
+    for (const old of await titleAnchors(entry.file, title)) {
+      if (!anchors.get(entry.file)!.includes(old))
+        aliases[old] = titleIds.get(entry.file)!
     }
     const seoTitle = entry.route === '/docs' ? 'Documentation' : (qualified.get(entry.route) ?? title)
     const lastmod = dates && !read.generated ? latestDay([join(paths.source, entry.file), ...read.files].map(file => dates.of(file))) : undefined

@@ -1,6 +1,84 @@
 # KOSTRA heavy rainfall
 
-## Overview
+How much rain falls in a heavy rain of a given duration that comes once in so many years, for every cell of a grid over Germany.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Germany (national network) |
+| Data | Statistics of heavy rain |
+| API key | not needed |
+| Licence | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Credit line | Source: Deutscher Wetterdienst |
+| In a request | `DwdKostraRequest`, `wetterdienst kostra`, `/api/v1/kostra`, MCP `kostra` |
+
+<!-- /facts -->
+
+## A first request
+
+The 60 minute rain that comes once in 100 years in Berlin:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.kostra import DwdKostraRequest
+
+result = DwdKostraRequest(latitude=52.52, longitude=13.40, duration=60, return_period=100).query()
+print(result.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst kostra \
+  --latitude=52.52 \
+  --longitude=13.4 \
+  --duration=60 \
+  --return-period=100
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/kostra" \
+  -d "latitude=52.52" \
+  -d "longitude=13.4" \
+  -d "duration=60" \
+  -d "return_period=100"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `kostra`:
+
+```json
+{
+  "latitude": 52.52,
+  "longitude": 13.4,
+  "duration": 60,
+  "return_period": 100
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Grid cells:** the values are DWD's statistics of the cell that holds the point, not measurements there.
+- **Version:** `2020` is current and the default; take `2010R` only where a plan or standard names it.
+- **Outside the grid** (the sea, most of the neighbouring countries) a request is an error.
+
+## Datasets
+
+KOSTRA comes in two versions of different age and grid; only 2020 has an uncertainty for each value.
+
+<details>
+<summary>The two versions</summary>
+
+#### Overview
 
 KOSTRA-DWD is the heavy-rainfall statistics of the DWD: for every cell of a grid over Germany, how much rain falls
 in a rain of a given **duration** (5 minutes to 7 days) that comes once in a given **return period** (1 to 100 years).
@@ -40,7 +118,12 @@ The licence and the credit line are the same for both: CC BY 4.0, "Source: Deuts
 two versions are different statistics of different data, so the same point has **different values** in them, and a
 point is in a cell of each grid with a different index: neither is a correction of the other.
 
-## What a row holds
+</details>
+
+<details>
+<summary>What a row holds, how much is read and the grids</summary>
+
+#### What a row holds
 
 The answer is the table of the cell, **one row for each duration and return period** (198 rows for 2020 and 162 for
 2010R, or those of the `duration` and `return_period` asked for), and the cell it is of:
@@ -117,7 +200,7 @@ version, the cell with its corners, the warnings) and one table with a row for e
 the column name, in a fifth to three quarters of the characters of the JSON; the MCP tool answers it where a call gives no
 `format`, and `DwdKostraResult.to_compact()` writes it in Python.
 
-## How much is read
+#### How much is read
 
 A lookup with a **`duration` reads that one table** (0.7 MB of 2020, 58 to 106 KB of 2010R); one without reads all of the
 version's (22 of 2020, 15 MB; 18 of 2010R, 1.4 MB), which are fetched at once. The files never change, so the cache
@@ -131,7 +214,7 @@ keeps them for a week. Measured on a laptop, from DWD's server, for 2020:
 Ask for the duration you need. The first lookup of a duration also serves every other cell: the cache holds the table,
 not the cell.
 
-## The grids
+#### The grids
 
 Each version has a grid of its own, which is declared once (`grid.py`: the projection, the number and the size of the
 cells, where the grid begins, how `INDEX_RC` is written) and found by the same code, and a version of its own
@@ -139,7 +222,7 @@ cells, where the grid begins, how `INDEX_RC` is written) and found by the same c
 publishes, its missing-value codes and its credit line): the version DWD publishes next is one more declaration, and
 a new grid on a projection written here is one more.
 
-### KOSTRA-DWD-2020
+##### KOSTRA-DWD-2020
 
 DWD describes the grid in its [Anwendungshilfe zu KOSTRA-DWD-2020](https://www.dwd.de/DE/leistungen/kostra_dwd_rasterwerte/kostra_dwd_rasterwerte.html)
 (section 4, "Geografischer Bezug") and in `KOSTRA-DWD-2020_geog_Bezug.xlsx` beside the tables:
@@ -163,7 +246,7 @@ its position in that grid. It was checked against DWD when it was written:
   that goes with it) at 5 minutes: 11.2 mm for 5 years and 20.5 mm for 100 years (373.3 and 683.3 l/(s ha), +-10 % and
   +-12 %), is what is read.
 
-### KOSTRA-DWD-2010R
+##### KOSTRA-DWD-2010R
 
 DWD's [description of the data set](https://opendata.dwd.de/climate_environment/CDC/grids_germany/return_periods/precipitation/KOSTRA/KOSTRA_DWD_2010R/asc/)
 (`DESCRIPTION_gridsgermany_return_periods_precipitation_KOSTRA_KOSTRA_DWD_2010R_asc_en.pdf`) names the projection,
@@ -182,7 +265,16 @@ It was checked against DWD when it was written:
 - the worksheet of DWD (sheet `Bestimmung des Rasterfeldes`) works out row 68, column 24, `68024`, for 50 N, 8.7 E,
   which is what is found.
 
-## Licence
+</details>
+
+## Licence and limits
+
+The data is under CC BY 4.0, and the values are statistics of a grid cell.
+
+<details>
+<summary>Licence, and what is not here</summary>
+
+#### Licence
 
 The data is the DWD's, and the licence is **CC BY 4.0** with the credit line "Source: Deutscher Wetterdienst", as for
 every dataset of the DWD: the `metadata` block of an answer carries both (`provider.license`, `provider.attribution`;
@@ -195,10 +287,12 @@ point**, selected for the cell, and no value is changed. The note does not use t
 `interpolate` and `summarize` (selected or calculated from the provider's readings), because the values are not
 readings and nothing is calculated from them. DWD offers tables for a site, for a fee, by e-mail to hydromet@dwd.de.
 
-## What is not here
+#### What is not here
 
 - The GIS files (`gis/`), the `_KOG` files of 2010R, the parameters of the extreme-value distribution
   (`Parameter_KOSTRA-DWD-2020`) and the list of rain gauges the statistics are made from (`station_list_KOSTRA-DWD-2020.csv`).
 - The uncertainty of 2010R, which DWD does not publish per cell, and an intensity of 2010R that is DWD's own: it is derived.
 - Both versions at once: one request is one version.
 - A lookup of a place by name, a range of points, or the statistics of a catchment.
+
+</details>

@@ -1,6 +1,108 @@
 # DWD
 
-## Overview
+The German Weather Service (DWD) publishes measurements, forecasts and warnings as open data, which wetterdienst reads as the networks below.
+
+<!-- facts -->
+
+| key fact | value |
+| --- | --- |
+| Country | Germany |
+| API key | not needed |
+| Licence | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Credit line | Source: Deutscher Wetterdienst |
+| In a request | `provider="dwd"` and a `network`; radar, alerts, storm cells and KOSTRA have requests of their own |
+
+<!-- /facts -->
+
+## A first request
+
+The highest temperature of each day of July 2024 at Dresden-Klotzsche:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=[
+        "daily/climate_summary/temperature_air_max_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-31",
+)
+values = request.filter_by_station_id("01048").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=observation \
+  --parameters=daily/climate_summary/temperature_air_max_2m \
+  --stations=01048 \
+  --timestamp=2024-07-01/2024-07-31
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_max_2m" \
+  -d "stations=01048" \
+  -d "timestamp=2024-07-01/2024-07-31"
+```
+
+**MCP**
+
+The [MCP](../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "observation",
+  "parameters": "daily/climate_summary/temperature_air_max_2m",
+  "stations": "01048",
+  "timestamp": "2024-07-01/2024-07-31"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **The network** decides the kind of data: pick it in the table below. Its page shows how to ask it.
+- **Stations** differ from network to network, and so do their ids.
+- **Date of an answer:** what `data_updated_at` means differs too ([update date](#update-date)).
+
+## Networks
+
+| network | what it holds |
+| --- | --- |
+| [observation](observation/index.md) | measurements of Germany's weather stations, from minutes to years |
+| [mosmix](mosmix/index.md) | statistical forecasts for stations worldwide |
+| [dmo](dmo/index.md) | forecasts straight from the ICON models |
+| [road](road/index.md) | reports of road weather stations |
+| [swsmos](swsmos/index.md) | road weather forecasts |
+| [poi](poi/index.md) | the weather reports of the last day |
+| [pollen](pollen/index.md) | pollen forecast by region |
+| [uvi](uvi/index.md) | UV index forecast |
+| [phenology](phenology/index.md) | stages of plant development |
+| [derived](derived/index.md) | degree days, radiation, sunshine and soil |
+| [radar](radar/index.md) | weather radar |
+| [alerts](alerts/index.md) | weather warnings |
+| [storm cells](storm_cells/index.md) | thunderstorm cells |
+| [KOSTRA](kostra/index.md) | heavy rain statistics |
+
+<details>
+<summary>What each network holds, in more detail</summary>
+
+#### Overview
 
 The data as offered by the DWD through ``wetterdienst`` includes:
 
@@ -47,7 +149,12 @@ The data as offered by the DWD through ``wetterdienst`` includes:
     - annual resolution: the day (`Jultag`) a plant reached a phase (flowering, leaf unfolding, harvest)
     - 110 plant datasets across two reporter groups, reaching back to 1925
 
-## Update date
+</details>
+
+<details>
+<summary>The update date of an answer</summary>
+
+#### Update date
 
 The `data_updated_at` of the [`metadata`](../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is what DWD
 states of when the data was last updated, by network:
@@ -67,6 +174,8 @@ For a quick overview of the work of the DWD check the current
 [dwd report](https://www.dwd.de/SharedDocs/downloads/DE/allgemein/zahlen_und_fakten.pdf?__blob=publicationFile&v=14)
 (only in german language).
 
+</details>
+
 ## License
 
 The German Weather Service publishes its open data under
@@ -77,6 +186,9 @@ the [Official Copyright](https://www.dwd.de/EN/service/legal_notice/legal_notice
 [rules for acknowledging the DWD as source](https://www.dwd.de/EN/service/legal_notice/templates_dwd_as_source.html)
 before using the data. Every answer of the REST API names the licence and the credit line in its
 [response metadata](../../../usage/restapi/answers.md).
+
+<details>
+<summary>What DWD's rules for naming the source say</summary>
 
 The rules for acknowledging the DWD (read 2026-11-06) say the source details are due for data "used without
 alteration" and also "if extracts of the data/services are used or if the data format is changed"; "In the event of more
@@ -91,6 +203,8 @@ reading of "not changed"; that is not DWD's. The
 cannot be guaranteed" for opendata.dwd.de. DWD states no limit on requests on the pages read; the library fetches the
 files of the next four stations while it parses one (`fetch_ahead`), and the page on
 [what it does with the data](../data-use.md#how-it-asks-the-provider) says what else it does.
+
+</details>
 
 ```{toctree}
 :hidden:

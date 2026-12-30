@@ -1,35 +1,22 @@
-# 1_minute
+# 1-minute data
 
-## metadata
+```{provider-resolution} dwd/observation/1_minute
+```
 
-| property      | value                                                                                          |
-|---------------|------------------------------------------------------------------------------------------------|
-| name          | 1_minute                                                                                       |
-| original name | 1_minute                                                                                       |
-| url           | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/) |
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/)
 
-## datasets
+## Datasets
 
 ### precipitation
 
-#### metadata
+```{provider-dataset} dwd/observation/1_minute/precipitation
+precipitation_index: A code, see below.
+```
 
-| property      | value                                                                                                                                                                                                                     |
-|---------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| name          | precipitation                                                                                                                                                                                                             |
-| original name | precipitation                                                                                                                                                                                                             |
-| description   | 1-minute station observations of precipitation for Germany ([details](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/precipitation/DESCRIPTION_obsgermany-climate-1min-rr_en.pdf)) |
-| access        | [here](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/precipitation/)                                                                                                              |
+At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/precipitation/) · [description](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/precipitation/DESCRIPTION_obsgermany-climate-1min-rr_en.pdf)
 
-#### parameters
-
-| name                                 | original name | description                                              | unit | constraints |
-|--------------------------------------|---------------|----------------------------------------------------------|------|-------------|
-| {term}`quality` | qn | Quality flag published by the source for the values in the same dataset. | -             | - |
-| {term}`precipitation_amount` | rs_01 | Sum of the precipitation height. | mm | >=0 |
-| {term}`precipitation_amount_droplet` | rth_01 | Value of the precipitation gauge with droplet counter (German sheet: "Niederschlagmesser mit Tröpfchenzähler"; the English sheet says "tipping bucket rain gauge"). | mm | >=0 |
-| {term}`precipitation_amount_rocker` | rwh_01 | Value of the electronic precipitation gauge with tilting scales (German sheet: "elektronischer Niederschlagmesser mit Kippwaage"). | mm | >=0 |
-| {term}`precipitation_index` | rs_ind_01 | Indicator of precipitation; if QN = 1 then: 0 = no precipitation, permanent sensor installed; 1 = precipitation, permanent sensor installed; 2 = no precipitation, heating in operation, permanent sensor installed; 3 = precipitation, heating in operation, permanent sensor installed; if QN > 1 then: 0 = no precipitation; 1 = precipitation. | - | ∈ {0, 1, 2, 3} |
+<details>
+<summary>Codes of precipitation</summary>
 
 Codes (precipitation_index):
 
@@ -39,3 +26,5 @@ Codes (precipitation_index):
 | 1    | precipitation, permanent sensor installed                          | precipitation      |
 | 2    | no precipitation, heating in operation, permanent sensor installed | not defined        |
 | 3    | precipitation, heating in operation, permanent sensor installed    | not defined        |
+
+</details>

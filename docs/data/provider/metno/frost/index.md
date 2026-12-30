@@ -1,15 +1,114 @@
 # Frost
 
-## Overview
+Measurements of Norway's weather stations, from the Frost API of the Norwegian Meteorological Institute (MET Norway).
 
-The Frost API provides access to historical and recent observations from the Norwegian
-Meteorological Institute's station network. An API client ID is required; register for
-free at [frost.met.no](https://frost.met.no/auth/requestCredentials.html).
+```{provider-facts} metno/frost
+Or pass `Settings(auth={"metno_frost": "<client_id>"})`. Register for a free client ID at [frost.met.no](https://frost.met.no/auth/requestCredentials.html).
+```
 
-Set the client ID via the `WD_AUTH__METNO_FROST=<client_id>` environment variable or the
-`Settings(auth={"metno_frost": "<client_id>"})` argument.
+## A first request
+
+The daily mean temperature of July 2024 at Oslo-Blindern (station `SN18700`). Python and the command line need your client ID; over REST and MCP the server needs it:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.metno.frost import MetnoFrostRequest
+
+request = MetnoFrostRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-31",
+)
+values = request.filter_by_station_id("SN18700").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=metno \
+  --network=frost \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=SN18700 \
+  --timestamp=2024-07-01/2024-07-31
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=metno" \
+  -d "network=frost" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=SN18700" \
+  -d "timestamp=2024-07-01/2024-07-31"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "metno",
+  "network": "frost",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "SN18700",
+  "timestamp": "2024-07-01/2024-07-31"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **A window is required** for values: give `start` and `end`. One request to Frost holds at most 100,000 observations, counted over all parameters of the dataset.
+- **The day** is the calendar day for the mean, 18 UTC to 18 UTC for maximum and minimum, 06 UTC to 06 UTC for precipitation: see [daily](daily.md#which-day-a-value-covers).
+- **Open periods:** a day is left out until it has closed; a month or year is returned and marked `completeness:Incomplete`.
+- **The code `-1`** of the precipitation sums is returned as `0.0` or `null` ([which](#the-code-1-of-the-precipitation-sums)).
+- **The first station list** takes about 35 s with an empty cache.
+
+<details>
+<summary>The time window: limits, and what an empty or refused window answers</summary>
+
+#### Time window
+
+Every request for values needs a start and an end.
+
+Every resolution needs a window, because Frost is asked for one reference time range. The REST
+API, the CLI and MCP refuse a request for values without a start and end date (REST API: 400,
+`timestamp` is required), and so does the Python API: `stations.values()` raises `DateRequiredError`
+(a `ValueError`) naming the dataset. Pass `start` and `end` to the request. Stations can be listed
+without a window.
+
+Frost computes at most 100,000 observations per request. A window that would hold more (6-hourly precipitation of
+`SN99710` from 1920 to 2026, say) is refused with a 403, the status it also gives a client ID it rejects. The reader asks
+the refusal once more to read why, and raises an `InvalidTimeIntervalError` (a `ValueError`, a 400 in the REST API) that
+names the estimate and says to narrow the window, where it used to say that the client ID was invalid. A 403 that does not
+say so stays a `CredentialRejectedError`.
+
+Frost answers a window with no data with a 404 ("No data was found for the query parameters") or a 412 ("No available
+time series for the query parameters"). Both are no data: the request of the dataset is asked once and the answer is
+empty (the maintainer's decision of 2026-11-23, GH-4321). That request asks every element of the dataset, so a 404
+means that none has data. A 404 was once followed by a request for each parameter and by the listing of the time
+series. For 208 (station, element, resolution) pairs at 4 stations (2026-11-06, GH-3137), asking an element alone had
+data in 196 and answered 404 in 12, and the time-series form found data in none of those 12, so nothing is lost by not
+asking.
+
+</details>
 
 ## Stations
+
+The list is Frost's catalogue of sources, closed stations, foreign ones and moving platforms (ships, rigs) included. A station's dates are those of its data, where Frost lists a series for it. 58 stations with data are in no list of Frost's and cannot be requested.
+
+<details>
+<summary>What the list holds, how its dates are read, and the stations that cannot be reached</summary>
 
 The station list is Frost's catalogue of `SensorSystem` sources, the closed ones included: 4,179 entries on
 2026-11-07, of which 2,043 have an end (Frost's own list, asked without a `validtime`, holds the 2,234 that are valid now).
@@ -29,7 +128,9 @@ Spain). Frost serves observations for them, but mostly with short, recent series
 Three closed stations lie outside Norway's box: Torgilsbu and Myggbukta on the coast of Greenland and Nordkappbassenget in
 the Barents Sea (east of 32 E). They stay in the list with the position Frost gives.
 
-### Start and end
+#### Start and end
+
+A station's dates are those of its data, where Frost lists a series for it.
 
 The `start_timestamp` and `end_timestamp` of a station are those of its data, not Frost's `validFrom` and `validTo` of the
 source, which are not: data begins before the source's `validFrom` at one station in ten (SN99700's daily precipitation
@@ -62,35 +163,34 @@ searched, closed stations included, with their dates (the values of Frost need a
 search by station id, name and SQL looks among the whole list (the name applies the window itself). To list the stations in
 service only, keep the rows whose `end_timestamp` is null, or give the listing a `timestamp`.
 
-### Stations that cannot be reached
+#### Stations that cannot be reached
+
+58 stations with data are in no list of Frost's and cannot be requested.
 
 58 stations that have a declared series (on 2026-11-07) are in no list of Frost's `/sources`, whatever `validtime` is
 asked: no catalogue request can name them, so they are not in the station list and `values` for one of them answers
 `unknown-station`.
 
-## Time window
+</details>
 
-Every resolution needs a window, because Frost is asked for one reference time range. The REST
-API, the CLI and MCP refuse a request for values without a start and end date (REST API: 400,
-`timestamp` is required), and so does the Python API: `stations.values()` raises `DateRequiredError`
-(a `ValueError`) naming the dataset. Pass `start` and `end` to the request. Stations can be listed
-without a window.
+## Which series is returned
 
-Frost computes at most 100,000 observations per request. A window that would hold more (6-hourly precipitation of
-`SN99710` from 1920 to 2026, say) is refused with a 403, the status it also gives a client ID it rejects. The reader asks
-the refusal once more to read why, and raises an `InvalidTimeIntervalError` (a `ValueError`, a 400 in the REST API) that
-names the estimate and says to narrow the window, where it used to say that the client ID was invalid. A 403 that does not
-say so stays a `CredentialRejectedError`.
+Frost keeps several series of some daily and monthly elements, which differ in the hours they cover. One is returned:
 
-Frost answers a window with no data with a 404 ("No data was found for the query parameters") or a 412 ("No available
-time series for the query parameters"). Both are no data: the request of the dataset is asked once and the answer is
-empty (the maintainer's decision of 2026-11-23, GH-4321). That request asks every element of the dataset, so a 404
-means that none has data. A 404 was once followed by a request for each parameter and by the listing of the time
-series. For 208 (station, element, resolution) pairs at 4 stations (2026-11-06, GH-3137), asking an element alone had
-data in 196 and answered 404 in 12, and the time-series form found data in none of those 12, so nothing is lost by not
-asking.
+| quantity | returned | left out |
+|---|---|---|
+| precipitation sum, daily and monthly | 06 UTC to 06 UTC | 18 UTC to 18 UTC |
+| maximum and minimum temperature, daily | the 24 hours ending 18 UTC | the calendar day |
+| mean temperature, daily and monthly | the calendar day or month | 06 UTC to 06 UTC (and 18 UTC) |
 
-## The two series of the daily and monthly precipitation sum
+A date that only a left-out series has is not returned, and the answer says so with an `other-window-left-out` warning.
+
+<details>
+<summary>How each series is chosen</summary>
+
+#### The two series of the daily and monthly precipitation sum
+
+Frost has a 06-06 UTC and an 18-18 UTC series; the 06-06 one is returned.
 
 Frost keeps several series of an element at a station that differ in `timeOffset` only: "Sometimes multiple timeseries are
 available at the same station, with the only difference being the timeOffset value"
@@ -140,7 +240,93 @@ names, because the source has those values. So an answer with fewer rows than th
 as no data; see [the warning codes](../../../../usage/warnings.md#other-window-left-out). `timeoffsets=default` would
 return the 18-18 sum at those dates, under the name of the 06-06 one.
 
-### What changes
+#### The two series of the daily maximum and minimum temperature
+
+Only the series of the 24 hours ending 18 UTC is returned.
+
+`max(air_temperature P1D)` and `min(air_temperature P1D)` have the same two series by `timeOffset` as the precipitation
+sums, and Frost's table of preferred offsets names the one to take
+([data clarifications](https://frost.met.no/dataclarifications.html), "Standard time offsets"). A series is named here
+by the 24 hours it ends: the 24 hours ending 18 UTC of the date are "18-18 UTC" (`PT18H`, as for the precipitation sum
+above), and the series Frost files as the calendar day is `PT0H`:
+
+| element | offset | window | Frost's table of preferred offsets |
+|---|---|---|---|
+| `max(air_temperature P1D)` | `PT18H` | the 24 hours ending 18 UTC of the date: the hourly readings stamped `D-1` 19:00 to `D` 18:00 | preferred: "Standard sampling period for temperature extremes is 19-18 UTC" |
+| `max(air_temperature P1D)` | `PT0H` | the series Frost files as the calendar day: the hourly readings stamped `D` 00:00 to 23:00 | |
+| `min(air_temperature P1D)` | `PT18H`, `PT0H` | the same | preferred: the same words |
+
+Frost's "19-18 UTC" names the hourly stamps 19:00 to 18:00 and so the 24 hours ending 18 UTC (19:00 to 18:00 of stamps is
+not 23 hours; `PT0H` is named by its stamps only, 00:00 to 23:00, as the hours it ends are another reading of them). The concepts page says what `timeOffset` means ("If timeOffset != PT0H, the observation represents the last
+24 hr, at the time after midnight equal to timeOffset"). The windows were read off the data on 2026-11-07: the maximum of
+the hourly `max(air_temperature PT1H)` stamped `D-1` 19:00 to `D` 18:00 equals the `PT18H` value on 16 of 16 days at
+SN18700 and at SN50540 (2026-10-20 to 11-04), and the stamps `D` 00:00 to 23:00 equal the `PT0H` value on the same 16;
+the same holds for the minimum and `min(air_temperature PT1H)`. The two windows are 5 hours apart in the hourly stamps.
+
+Frost answers both series for a date when no `timeoffsets` is asked for, `PT0H` before `PT18H` (the offsets sort as
+text), and the core keeps the first row of a reading. So a station that has both returned the calendar day where its
+`PT0H` series has a date, and the 18-18 window on every date that only `PT18H` has: before the `PT0H` series began (at
+362 of the 550 stations of the station list that have both a maximum, and at 358 of the 545 a minimum, `PT18H` is the
+older series; 1,834,176 station-days of the maximum and 2,098,007 of the minimum have `PT18H` only) and wherever `PT0H`
+has a gap. The window of one parameter changed along the series of a station, and from station to station: 133 and 138
+stations of the station list have `PT18H` only.
+
+The maintainer decided on 2026-11-07 that the extremes are strict, like the precipitation sums: only `PT18H` is
+returned. The reader keeps the rows of `PT18H` of these two elements and leaves out the others, chosen on the
+`timeOffset` of each row, not by `timeoffsets`. So the answer does not depend on the window asked for, and a station
+without a `PT18H` series returns no extremes (Frost's listing has 9 such stations for the maximum, with `PT0H` only, and
+9 for the minimum, with `PT6H` only; none of them is in the station list, whose 683 stations of each element all have
+`PT18H`: 550 with both series and 133 with `PT18H` only for the maximum, 545 and 138 for the minimum). A date that only
+another series has is not returned, and the answer says so with an `other-window-left-out` warning (the same code as for
+the precipitation, with the dates at each station, and never `parameter-without-rows`). SN60850 has no `PT18H` value on
+2022-09-27: a request of that day returns nothing and says so, as does one of 2022-09-20 to 09-30, which returns the
+dates that have it.
+
+#### The two series of the daily and monthly mean temperature
+
+Only the calendar day or month is returned.
+
+`mean(air_temperature P1D)` and `mean(air_temperature P1M)` have two series by `timeOffset` at most stations: `PT0H`, the
+calendar day (the hourly readings stamped 00:00 to 23:00) or the calendar month, and `PT6H`, the mean from 06 UTC to 06 UTC. Frost's table of standard offsets
+does not list them, and says "For cases not listed above, PT0H is always the preferred offset when multiple offsets are
+returned". Frost answers both, `PT0H` first, and the core kept the first row of a date: the calendar day or month wherever `PT0H` has a
+date, and the 06 UTC-offset mean on a date it lacks. One parameter was in two windows, along a station's series
+([#3855](https://github.com/earthobservations/wetterdienst/issues/3855)).
+
+**Decided on 2026-11-07, as for the precipitation sums and the temperature extremes: the mean is the calendar day (or month) alone.** Only
+the rows of `PT0H` are returned. A date that only `PT6H` (or `PT18H`) has is not returned in any window, and the answer says
+so with an `other-window-left-out` warning, never as "the source has no values". A station that has no `PT0H` series returns no
+mean (none of the station list is without it). There is no option for the old series.
+
+Counted from the readings Frost had on 2026-11-07, for the stations of the station list as it was then (Frost's `/sources`
+catalogue of the stations valid now; a station of Frost's listing that was not in it answered `unknown-station`; the closed
+stations are listed since GH-3847):
+
+| element | stations with both series | days or months that only `PT6H` has |
+|---|---|---|
+| `mean(air_temperature P1D)` | 609 of the 1,138 with a daily mean (Frost's listing: 1,063 of 1,695; 7 stations have `PT6H` only and 1 has `PT18H` only, none of them in the station list) | **at least 3,694 days at 11 stations** (SN25830 2,966, SN27270 603, SN92750 84, SN20301 6, SN26900 12, SN26060 10, SN73550 4, SN27316 3, SN27214 2, SN27318 2, SN67280 2): read for the stations whose `PT6H` validity goes beyond the `PT0H` one, which reproduces the figure of the issue, and 11 of the days are 2026-11-07 itself. A lower bound: the days that `PT6H` has inside the validity of `PT0H` were not read for the other 598 stations |
+| `mean(air_temperature P1M)` | 605 of the 650 with a monthly mean | **901 months at 179 stations**: 97 outside the validity of `PT0H` at 14 stations (SN25830 72, SN99754 10, SN55000 4) and 804 gaps inside it at 172 (SN56420 84, SN55000 50, SN92350 32, SN27450 26, SN31680 21); 10 of them are November 2026. This is every station, all years |
+
+The issue gave 192 months at 14 stations; the 14 stations are right and the months with a reading outside the validity of
+`PT0H` are 97. The monthly count shows what the daily lower bound leaves out: 804 of the 901 months are gaps inside the
+validity, so the days that only `PT6H` has are many more than 3,694. Reading the daily series of all 609 stations (about 1,300
+requests of 40-year windows at 1.1 s, which Frost answers at about eight a minute) was not done.
+
+Where both exist the values differ. Months: 101,633 of 131,739 (77 %), by 1 degC or more in 1,697; median 0.2 degC where they
+differ, largest 13.3. Days at the 11 stations: 56,657 of 58,152 (97 %), 32,200 by 1 degC or more; median 1.1 degC, largest 13.6.
+SN25830 on 2020-01-01: -2.2 (`PT0H`) and -3.8 (`PT6H`); on 1993-11-16 only `PT6H` has a value, -9.8, which was returned and is not now.
+
+Every other element has one offset except the ones above (the monthly and annual temperature extremes `PT18H`; the daily snow
+depth, its monthly mean and the annual precipitation sum `PT6H`; the rest `PT0H`).
+
+</details>
+
+<details>
+<summary>History: what changed for precipitation and temperature extremes (2026-11-07)</summary>
+
+#### What changes
+
+Some values of the daily and monthly precipitation sum changed with the choice of its series.
 
 Counted from the readings Frost had on 2026-11-07, for the stations that wetterdienst served then. Its list was Frost's
 catalogue of `SensorSystem` sources valid now (`/sources`, 2,234 stations), which left out the closed ones that Frost's
@@ -199,47 +385,9 @@ The two largest blocks that a caller meets: SN85380 returns 06-06 sums up to 201
 2020-03, with the warning, where it returned the 18-18 sums; SN12648 has nothing from 2017-07 to 2018-05-02 and its 06-06
 sums from 2018-05-03 on.
 
-## The two series of the daily maximum and minimum temperature
+#### What changes
 
-`max(air_temperature P1D)` and `min(air_temperature P1D)` have the same two series by `timeOffset` as the precipitation
-sums, and Frost's table of preferred offsets names the one to take
-([data clarifications](https://frost.met.no/dataclarifications.html), "Standard time offsets"). A series is named here
-by the 24 hours it ends: the 24 hours ending 18 UTC of the date are "18-18 UTC" (`PT18H`, as for the precipitation sum
-above), and the series Frost files as the calendar day is `PT0H`:
-
-| element | offset | window | Frost's table of preferred offsets |
-|---|---|---|---|
-| `max(air_temperature P1D)` | `PT18H` | the 24 hours ending 18 UTC of the date: the hourly readings stamped `D-1` 19:00 to `D` 18:00 | preferred: "Standard sampling period for temperature extremes is 19-18 UTC" |
-| `max(air_temperature P1D)` | `PT0H` | the series Frost files as the calendar day: the hourly readings stamped `D` 00:00 to 23:00 | |
-| `min(air_temperature P1D)` | `PT18H`, `PT0H` | the same | preferred: the same words |
-
-Frost's "19-18 UTC" names the hourly stamps 19:00 to 18:00 and so the 24 hours ending 18 UTC (19:00 to 18:00 of stamps is
-not 23 hours; `PT0H` is named by its stamps only, 00:00 to 23:00, as the hours it ends are another reading of them). The concepts page says what `timeOffset` means ("If timeOffset != PT0H, the observation represents the last
-24 hr, at the time after midnight equal to timeOffset"). The windows were read off the data on 2026-11-07: the maximum of
-the hourly `max(air_temperature PT1H)` stamped `D-1` 19:00 to `D` 18:00 equals the `PT18H` value on 16 of 16 days at
-SN18700 and at SN50540 (2026-10-20 to 11-04), and the stamps `D` 00:00 to 23:00 equal the `PT0H` value on the same 16;
-the same holds for the minimum and `min(air_temperature PT1H)`. The two windows are 5 hours apart in the hourly stamps.
-
-Frost answers both series for a date when no `timeoffsets` is asked for, `PT0H` before `PT18H` (the offsets sort as
-text), and the core keeps the first row of a reading. So a station that has both returned the calendar day where its
-`PT0H` series has a date, and the 18-18 window on every date that only `PT18H` has: before the `PT0H` series began (at
-362 of the 550 stations of the station list that have both a maximum, and at 358 of the 545 a minimum, `PT18H` is the
-older series; 1,834,176 station-days of the maximum and 2,098,007 of the minimum have `PT18H` only) and wherever `PT0H`
-has a gap. The window of one parameter changed along the series of a station, and from station to station: 133 and 138
-stations of the station list have `PT18H` only.
-
-The maintainer decided on 2026-11-07 that the extremes are strict, like the precipitation sums: only `PT18H` is
-returned. The reader keeps the rows of `PT18H` of these two elements and leaves out the others, chosen on the
-`timeOffset` of each row, not by `timeoffsets`. So the answer does not depend on the window asked for, and a station
-without a `PT18H` series returns no extremes (Frost's listing has 9 such stations for the maximum, with `PT0H` only, and
-9 for the minimum, with `PT6H` only; none of them is in the station list, whose 683 stations of each element all have
-`PT18H`: 550 with both series and 133 with `PT18H` only for the maximum, 545 and 138 for the minimum). A date that only
-another series has is not returned, and the answer says so with an `other-window-left-out` warning (the same code as for
-the precipitation, with the dates at each station, and never `parameter-without-rows`). SN60850 has no `PT18H` value on
-2022-09-27: a request of that day returns nothing and says so, as does one of 2022-09-20 to 09-30, which returns the
-dates that have it.
-
-### What changes
+Some values of the daily maximum and minimum temperature changed with the choice of their series.
 
 Counted from the readings Frost had on 2026-11-07, for the stations of the station list as it was then (Frost's `/sources`
 catalogue of the stations valid now, see above: a station of the time-series listing that was not in it answered
@@ -274,42 +422,18 @@ Together at least 65 dates of the maximum and 68 of the minimum are no longer re
 2,651,296 station-days that both series are valid for. No station of the list loses its series: all 683 have `PT18H`.
 The answer's warning counts both kinds for the window asked.
 
-## The two series of the daily and monthly mean temperature
+</details>
 
-`mean(air_temperature P1D)` and `mean(air_temperature P1M)` have two series by `timeOffset` at most stations: `PT0H`, the
-calendar day (the hourly readings stamped 00:00 to 23:00) or the calendar month, and `PT6H`, the mean from 06 UTC to 06 UTC. Frost's table of standard offsets
-does not list them, and says "For cases not listed above, PT0H is always the preferred offset when multiple offsets are
-returned". Frost answers both, `PT0H` first, and the core kept the first row of a date: the calendar day or month wherever `PT0H` has a
-date, and the 06 UTC-offset mean on a date it lacks. One parameter was in two windows, along a station's series
-([#3855](https://github.com/earthobservations/wetterdienst/issues/3855)).
+## Unfinished days, months and years
 
-**Decided on 2026-11-07, as for the precipitation sums and the temperature extremes: the mean is the calendar day (or month) alone.** Only
-the rows of `PT0H` are returned. A date that only `PT6H` (or `PT18H`) has is not returned in any window, and the answer says
-so with an `other-window-left-out` warning, never as "the source has no values". A station that has no `PT0H` series returns no
-mean (none of the station list is without it). There is no option for the old series.
+A daily value is left out until its hours have closed. A month or year that is still open is returned and marked `completeness:Incomplete`.
 
-Counted from the readings Frost had on 2026-11-07, for the stations of the station list as it was then (Frost's `/sources`
-catalogue of the stations valid now; a station of Frost's listing that was not in it answered `unknown-station`; the closed
-stations are listed since GH-3847):
+<details>
+<summary>When a window closes, for each resolution</summary>
 
-| element | stations with both series | days or months that only `PT6H` has |
-|---|---|---|
-| `mean(air_temperature P1D)` | 609 of the 1,138 with a daily mean (Frost's listing: 1,063 of 1,695; 7 stations have `PT6H` only and 1 has `PT18H` only, none of them in the station list) | **at least 3,694 days at 11 stations** (SN25830 2,966, SN27270 603, SN92750 84, SN20301 6, SN26900 12, SN26060 10, SN73550 4, SN27316 3, SN27214 2, SN27318 2, SN67280 2): read for the stations whose `PT6H` validity goes beyond the `PT0H` one, which reproduces the figure of the issue, and 11 of the days are 2026-11-07 itself. A lower bound: the days that `PT6H` has inside the validity of `PT0H` were not read for the other 598 stations |
-| `mean(air_temperature P1M)` | 605 of the 650 with a monthly mean | **901 months at 179 stations**: 97 outside the validity of `PT0H` at 14 stations (SN25830 72, SN99754 10, SN55000 4) and 804 gaps inside it at 172 (SN56420 84, SN55000 50, SN92350 32, SN27450 26, SN31680 21); 10 of them are November 2026. This is every station, all years |
+#### Windows that have not closed
 
-The issue gave 192 months at 14 stations; the 14 stations are right and the months with a reading outside the validity of
-`PT0H` are 97. The monthly count shows what the daily lower bound leaves out: 804 of the 901 months are gaps inside the
-validity, so the days that only `PT6H` has are many more than 3,694. Reading the daily series of all 609 stations (about 1,300
-requests of 40-year windows at 1.1 s, which Frost answers at about eight a minute) was not done.
-
-Where both exist the values differ. Months: 101,633 of 131,739 (77 %), by 1 degC or more in 1,697; median 0.2 degC where they
-differ, largest 13.3. Days at the 11 stations: 56,657 of 58,152 (97 %), 32,200 by 1 degC or more; median 1.1 degC, largest 13.6.
-SN25830 on 2020-01-01: -2.2 (`PT0H`) and -3.8 (`PT6H`); on 1993-11-16 only `PT6H` has a value, -9.8, which was returned and is not now.
-
-Every other element has one offset except the ones above (the monthly and annual temperature extremes `PT18H`; the daily snow
-depth, its monthly mean and the annual precipitation sum `PT6H`; the rest `PT0H`).
-
-## Windows that have not closed
+A daily value of an unfinished day is left out; an unfinished month or year is marked.
 
 Frost serves the value of a period that is still going on, and marks nothing: an open value has the same `qualityCode`
 as a closed one (`performanceCategory` and `exposureCategory` describe the sensor and the site), and a monthly row is
@@ -373,7 +497,18 @@ Of the token `completeness` (`Incomplete`: based on
 incomplete data), Frost writes only `Incomplete`, never `Complete`. To keep the closed periods alone, filter
 `quality_flags` for the token; to keep the current month or year out, ask for a request window that ends before it.
 
-## The code -1 of the precipitation sums
+</details>
+
+## Codes and missing values
+
+Frost writes codes among its values. `-1` in a precipitation sum means no precipitation: it is returned as `0.0`, or as `null` where the data do not bear that out (6-hourly and hourly before 1982, one daily station) or Frost states nothing (10-minute, monthly and annual sums). The other codes are decoded too. A value from a code carries it as a `raw:` token in `quality_flags`, but for a snow depth of `0` (less than 0.5 cm).
+
+<details>
+<summary>The code -1 of the precipitation sums</summary>
+
+#### The code -1 of the precipitation sums
+
+Frost documents `-1` as no precipitation. It is returned as `0.0`, or as null where the data do not bear that out (before 1982 for 6-hourly and hourly, and one daily station).
 
 Frost writes the value `-1` into its precipitation sums. The element descriptions do not say what it is, but the
 [data clarifications](https://frost.met.no/dataclarifications.html), in "Explanations for some coded negative value
@@ -404,7 +539,9 @@ Only the daily sum of the 06-06 series is decided this way for the days. The mon
 10-minute and the annual sum, and every other element keep the `null` of the range check, as before: a `-1` of a
 temperature is a temperature.
 
-### The daily minus one and the weekly reader
+#### The daily minus one and the weekly reader
+
+One station's `-1` before 1994 marks a day nobody read the gauge.
 
 The daily sum (`sum(precipitation_amount P1D)`, the 06-06 UTC series that is returned) has `-1` on 13,869 of its 8,940,078
 rows (0.16 %), measured on 2026-11-07 over every station of the station list that has a daily series and all years
@@ -455,7 +592,104 @@ is ([below](#checks-do-not-see-the-code)). Bjørnøya's daily precipitation
 of 1895 to 1956 had about half of its days dropped, and has them as `0.0` now. A series stored from the old reader holds
 `null` (`rejected:range,raw:-1`) for every `-1`: read it anew, and filter on `raw:-1` to find the former nulls.
 
-### Why `null` before 1982
+#### Checks do not see the code
+
+A value decoded from a code is not judged by the plausibility checks.
+
+The code is kept as a `raw:` token, as snow depth's is, and a reading with a `raw:` token is not judged by the checks:
+
+- `value_limits={"precipitation_amount": (0.5, None)}` keeps the `0.0` of a `-1`, where a measured `0` becomes `null` with
+  `rejected:limits`.
+- A `-1` of quality 7 comes back as `7,raw:-1` at `0.0`, where a measured reading of quality 7 is `7,suspect:source` (or
+  `null` with `7,rejected:source,raw:0.5` under `plausibility={"source": "hard"}`; the decoded `0.0` stays under both).
+  `leave_out_suspect`, which interpolation, summaries and `min_coverage` apply, nulls the measured one and keeps
+  the decoded `0.0`.
+
+Read the `raw:-1` token to tell the two zeros apart.
+
+</details>
+
+<details>
+<summary>The other codes, and Frost's quality code</summary>
+
+#### The other coded values
+
+Frost's other documented codes are decoded too.
+
+Frost's [data clarifications](https://frost.met.no/dataclarifications.html) list every value of this kind in "Explanations
+for some coded negative value elements": "Some elements can use negative observation values that are coded to mean a
+certain thing - and are not an actual value for a measurement. Product time series also exist where these special values
+are converted to a measurement value." The precipitation rows are above; these are the others, for the elements
+wetterdienst reads. Read from Frost on 2026-11-06 (GH-3137), the numbers are readings, not stations unless said.
+
+| element | value | Frost: converted, meaning | returned | read |
+|---|---|---|---|---|
+| `wind_from_direction` (`wind_direction_mean_last_10min`) | `-3` | not converted: "No unique wind direction is given when winds are weak" | `null`, `raw:-3`. The range check took it for a bearing below 0: it was `null`, `rejected:range,raw:-3` with `plausibility={"range": "hard"}`, and with `soft` the value `-3.0`, `suspect:range` | 72 of 9,255 hourly readings at 12 of the 249 foreign WMO stations with wind readings (22 October to 5 November 2026), all beside a speed of 0.5 to 2.6 m/s; none in 108,161 readings at 328 stations in 10 to 24 January 2026; on 2026-11-05 Frost started the series of these stations again, so none of these readings is left (read on 2026-11-08: 250 of 18,404 readings from 5 to 7 November at 25 of the 316 foreign stations with a series, which all start on 5 November, none in 204,039 at 282 Norwegian stations in January 2023) |
+| `cloud_area_fraction` (`cloud_cover_total`) | `-3` | not converted: "Cloud cover is not estimated because of fog or analogous phenomena" | `null`, `raw:-3` | none in 572,955 hourly readings at the 5 Norwegian stations with an open series of the element (2008 to 2025) or in 8,743 at the foreign ones |
+| `cloud_area_fraction` | `9` | the description of the element: "Code -3 or 9 = cloud cover can not be estimated because the sky is obstructed from view" | `null`, `raw:9` | 19,669 of the 572,955 and 35 of the 8,743 |
+| `surface_snow_thickness` (`snow_depth`) | `0` | not converted: "Snowdepth less than 0.5 cm" | `0.0`, no token | 32,879 of 75,143 daily readings at 25 of 40 stations asked, which returned readings (2000 to 2025) |
+| `surface_snow_thickness` | `-1` | not converted: "Zero snowdepth or partial snow cover" (the description of the element: "Code=-1 means no snow") | `0.0`, `raw:-1` | 6,397 of the 75,143 daily readings, 3,005 of 33,991 hourly readings at 105 stations (10 to 24 January 2026); against the daily snow cover below |
+| `surface_snow_thickness` | `-3` | not converted: "Not possible to measure snowdepth" | `null`, `raw:-3` (it was `-3.0` cm: the range of the parameter allows it) | none in about 150,000 readings (daily and hourly, Norwegian and foreign stations) |
+
+The snow depth `-1` is read as a depth of zero, as before. Beside the daily `snow_coverage_type` of the same station and
+day (`0` or `-1` no snow, `1` mostly snow-free ground, `2` equal parts, `3` mostly covered, `4` completely covered; 16
+stations, 2015-10 to 2016-06), a `-1` has a cover of `1` to `4` on 11.2 % of its 954 days from November to April (107
+days) and on 1.6 % of its 888 days from May to October, and a `0` on 8.7 % of its 196 days from November to April
+(overall 6.6 % of 1,842 days for the `-1`, 8.4 % of 474 for the `0`; by the definition above a `0` is no snow in 91.6 %).
+A depth of 5 cm or more is mostly or completely covered on 97.4 % of 1,161 days. This is one winter at 16 stations.
+Frost's words for the `-1` are "zero snowdepth or partial snow cover"; the sample shows the cover classes beside it and
+does not say what the code stands for on those days. A caller who needs the cover of the station area reads
+`snow_coverage_type`, which wetterdienst does not serve. Negative depths that the table does not list are returned as
+they are: a `-2` at SN91500 on 2017-07-24 (daily, quality `2`), the only one in the 75,143 daily readings, and 12 hourly
+values of -0.29 to -0.01 at SN18700 on 2016-08-04 and 05 (quality `0`).
+
+The `0` of the wind direction is not in Frost's table, but the element's own text says "360 degrees is north", and 360
+exists (276 foreign and 463 Norwegian readings, about twice the neighbouring degrees). At the foreign stations the `0`
+stands beside a speed of 0 in 359 of 372 readings. At the 20 Norwegian stations with most zeros in 10 to 24 January 2026
+(chosen for them, so the first figure is not a share of all) it does so in 1,014 of 1,068, and 1,014 of the 1,030
+readings of a speed of 0 have a direction of 0. So Frost writes a calm as 0, and a `0` beside a speed of 0 of the same
+time and height is a calm: `null` with `raw:0`, as for the providers listed for the calm in [Special
+values](../../../special_values.md#wind). A `0` beside a speed above 0 stays `0.0` (54 of the 1,068 zeros of the
+Norwegian sample are not beside a speed of 0, and may be north), and so does a `0` at a time and height where the speed
+is null (the request is for the whole dataset, so the speed is read whenever Frost has it). A station may measure the
+wind at several heights: the speed and the bearing of a time are of one height, and a calm or a `-3` there is the answer
+for the hour, which no other height fills (see [Sensors at several heights](#sensors-at-several-heights); [the hourly
+page](hourly.md) has the details). The `0` was returned as `0.0` before (GH-3833).
+
+The rows of Frost's table for elements that are not read here (`low_type_cloud_area_fraction`, `cloud_area_fraction1`
+and `cloud_base_height` `-3`; `max` and `min(surface_snow_thickness P1M)` `-1`; `snow_coverage_type` `-1`, its monthly
+`min` and `max` `-1`; `state_of_ground` `-1`; `sum(precipitation_amount PT12H)` `-1`; `max(sum(precipitation_amount P1D)
+P1M)`, `sum(precipitation_amount P30D)` and `sum_until_day_of_year(precipitation_amount P1D)` `-1` as 0.0 mm) are not
+reachable, since no parameter names them. The monthly and annual means (`mean(surface_snow_thickness P1M)`,
+`mean(cloud_area_fraction P1M)` and `P1Y`) leave the codes out of the mean: no mean was below 0 in 1,162 monthly snow
+depths and 11 monthly cloud covers read.
+
+#### The source's own verdict (`source`)
+
+Frost's quality code `7` marks a value as erroneous; the check `source` reads it.
+
+Every value carries Frost's `qualityCode` as the plain flag of `quality_flags`. The check `source` reads the one code that
+Frost's [data clarifications](https://frost.met.no/dataclarifications.html#quality-code) word as a verdict: `7`,
+"Erroneous, value is not corrected". The page says "Frost tries to give the user a single value to represent the general
+quality of the observation. This value is set in the field qualityCode", and lists `0` "OK, value is controlled and found
+O.K.", `1` "OK, value is controlled and corrected, or value is missing and interpolated", `2` "Slightly uncertain, value
+is not controlled", `4` "Slightly uncertain, value is not corrected", `5` "Very uncertain, value is not corrected" and
+`6` "Very uncertain, model data. Value is controlled and corrected, or value is missing and is interpolated - automatic".
+Those are a degree of confidence, a treatment or a model, no verdict, and are not read. Frost needs a client id, so this
+mapping rests on the documentation and was not probed live.
+
+With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the
+default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
+out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
+
+</details>
+
+<details>
+<summary>History and evidence for the reading of -1</summary>
+
+#### Why `null` before 1982
+
+Before 1982 a 6-hourly or hourly `-1` does not reliably mean dry.
 
 Frost states no date limit for the 6-hourly `-1`. The data do. The share of `-1` among the 6-hourly readings is 0.2 %
 in 1981 (10 of 4,030) and 53 % in 1982 (4,600 of 8,655), and what it is differs on the two sides. `dry` is the 12-hourly
@@ -477,7 +711,7 @@ hour of the holding sums alone it is 54.9 % from 1982 and 60.5 % before).
   (the dry share of its holding sums over its baseline, with 30 or more `-1`) is 1.9 points before 1982 and 31.1 from
   1982, and a null, a gap where there was a dry period, is the safe side of a `0.0` where there was none.
 
-### Evidence
+#### Evidence
 
 Read from Frost on 2026-11-06 and 07. 6-hourly: every one of the 243 series Frost lists; the others: every station that
 has the element, in the windows named.
@@ -493,7 +727,9 @@ has the element, in the windows named.
 | monthly | 1,102,816 at 2,388 stations | 305 at 112 stations, all of 1884 to 1954 | not read |
 | annual | 70,022 at 2,255 stations | 0 | not read |
 
-### What does not fit
+#### What does not fit
+
+In some station-years the evidence is weak; the value is returned all the same.
 
 The evidence is the mainstream, and these are the places where it is not. They are returned as `0.0` all the same (the
 6-hourly ones, from 1982 on), and named here:
@@ -512,20 +748,14 @@ The evidence is the mainstream, and these are the places where it is not. They a
   2004, SN99754 in 2010 and 2011 and SN99990 in 2020. They are returned as `0.0` all the same.
 - **Quality 7** ("Erroneous, value is not corrected"): 2 of the 138,271 6-hourly `-1` carry it, none of the hourly ones.
 
-### Checks do not see the code
-
-The code is kept as a `raw:` token, as snow depth's is, and a reading with a `raw:` token is not judged by the checks:
-
-- `value_limits={"precipitation_amount": (0.5, None)}` keeps the `0.0` of a `-1`, where a measured `0` becomes `null` with
-  `rejected:limits`.
-- A `-1` of quality 7 comes back as `7,raw:-1` at `0.0`, where a measured reading of quality 7 is `7,suspect:source` (or
-  `null` with `7,rejected:source,raw:0.5` under `plausibility={"source": "hard"}`; the decoded `0.0` stays under both).
-  `leave_out_suspect`, which interpolation, summaries and `min_coverage` apply, nulls the measured one and keeps
-  the decoded `0.0`.
-
-Read the `raw:-1` token to tell the two zeros apart.
+</details>
 
 ## Sensors at several heights
+
+Where a station measures at several heights, the standard height is served, else the nearest other. Wind speed and direction are taken from one height together, which may not be the standard one.
+
+<details>
+<summary>Heights per element, and the rule for wind speed and direction</summary>
 
 A station can measure an element at more than one height: 71 stations have had a wind speed at two or more, 32 a
 direction, and a few the temperature (7 stations hourly, 4 of them at 2 m and 10 m), the humidity (2) and the 10 minute
@@ -607,76 +837,22 @@ alone (SN12550) is as it was, and so is the wind at the 10 m of a station that h
 `daily` and `monthly` wind are unchanged at SN44300 in the sample (the 10 m series was first already), and the
 temperature of SN99990 daily has one height. The mean and the maximum of the daily wind are not a pair.
 
-## The other coded values
+</details>
 
-Frost's [data clarifications](https://frost.met.no/dataclarifications.html) list every value of this kind in "Explanations
-for some coded negative value elements": "Some elements can use negative observation values that are coded to mean a
-certain thing - and are not an actual value for a measurement. Product time series also exist where these special values
-are converted to a measurement value." The precipitation rows are above; these are the others, for the elements
-wetterdienst reads. Read from Frost on 2026-11-06 (GH-3137), the numbers are readings, not stations unless said.
+<details>
+<summary>Where the other sections went</summary>
 
-| element | value | Frost: converted, meaning | returned | read |
-|---|---|---|---|---|
-| `wind_from_direction` (`wind_direction_mean_last_10min`) | `-3` | not converted: "No unique wind direction is given when winds are weak" | `null`, `raw:-3`. The range check took it for a bearing below 0: it was `null`, `rejected:range,raw:-3` with `plausibility={"range": "hard"}`, and with `soft` the value `-3.0`, `suspect:range` | 72 of 9,255 hourly readings at 12 of the 249 foreign WMO stations with wind readings (22 October to 5 November 2026), all beside a speed of 0.5 to 2.6 m/s; none in 108,161 readings at 328 stations in 10 to 24 January 2026; on 2026-11-05 Frost started the series of these stations again, so none of these readings is left (read on 2026-11-08: 250 of 18,404 readings from 5 to 7 November at 25 of the 316 foreign stations with a series, which all start on 5 November, none in 204,039 at 282 Norwegian stations in January 2023) |
-| `cloud_area_fraction` (`cloud_cover_total`) | `-3` | not converted: "Cloud cover is not estimated because of fog or analogous phenomena" | `null`, `raw:-3` | none in 572,955 hourly readings at the 5 Norwegian stations with an open series of the element (2008 to 2025) or in 8,743 at the foreign ones |
-| `cloud_area_fraction` | `9` | the description of the element: "Code -3 or 9 = cloud cover can not be estimated because the sky is obstructed from view" | `null`, `raw:9` | 19,669 of the 572,955 and 35 of the 8,743 |
-| `surface_snow_thickness` (`snow_depth`) | `0` | not converted: "Snowdepth less than 0.5 cm" | `0.0`, no token | 32,879 of 75,143 daily readings at 25 of 40 stations asked, which returned readings (2000 to 2025) |
-| `surface_snow_thickness` | `-1` | not converted: "Zero snowdepth or partial snow cover" (the description of the element: "Code=-1 means no snow") | `0.0`, `raw:-1` | 6,397 of the 75,143 daily readings, 3,005 of 33,991 hourly readings at 105 stations (10 to 24 January 2026); against the daily snow cover below |
-| `surface_snow_thickness` | `-3` | not converted: "Not possible to measure snowdepth" | `null`, `raw:-3` (it was `-3.0` cm: the range of the parameter allows it) | none in about 150,000 readings (daily and hourly, Norwegian and foreign stations) |
+#### Overview
 
-The snow depth `-1` is read as a depth of zero, as before. Beside the daily `snow_coverage_type` of the same station and
-day (`0` or `-1` no snow, `1` mostly snow-free ground, `2` equal parts, `3` mostly covered, `4` completely covered; 16
-stations, 2015-10 to 2016-06), a `-1` has a cover of `1` to `4` on 11.2 % of its 954 days from November to April (107
-days) and on 1.6 % of its 888 days from May to October, and a `0` on 8.7 % of its 196 days from November to April
-(overall 6.6 % of 1,842 days for the `-1`, 8.4 % of 474 for the `0`; by the definition above a `0` is no snow in 91.6 %).
-A depth of 5 cm or more is mostly or completely covered on 97.4 % of 1,161 days. This is one winter at 16 stations.
-Frost's words for the `-1` are "zero snowdepth or partial snow cover"; the sample shows the cover classes beside it and
-does not say what the code stands for on those days. A caller who needs the cover of the station area reads
-`snow_coverage_type`, which wetterdienst does not serve. Negative depths that the table does not list are returned as
-they are: a `-2` at SN91500 on 2017-07-24 (daily, quality `2`), the only one in the 75,143 daily readings, and 12 hourly
-values of -0.29 to -0.01 at SN18700 on 2016-08-04 and 05 (quality `0`).
+[The key facts at the top](#frost)
 
-The `0` of the wind direction is not in Frost's table, but the element's own text says "360 degrees is north", and 360
-exists (276 foreign and 463 Norwegian readings, about twice the neighbouring degrees). At the foreign stations the `0`
-stands beside a speed of 0 in 359 of 372 readings. At the 20 Norwegian stations with most zeros in 10 to 24 January 2026
-(chosen for them, so the first figure is not a share of all) it does so in 1,014 of 1,068, and 1,014 of the 1,030
-readings of a speed of 0 have a direction of 0. So Frost writes a calm as 0, and a `0` beside a speed of 0 of the same
-time and height is a calm: `null` with `raw:0`, as for the providers listed for the calm in [Special
-values](../../../special_values.md#wind). A `0` beside a speed above 0 stays `0.0` (54 of the 1,068 zeros of the
-Norwegian sample are not beside a speed of 0, and may be north), and so does a `0` at a time and height where the speed
-is null (the request is for the whole dataset, so the speed is read whenever Frost has it). A station may measure the
-wind at several heights: the speed and the bearing of a time are of one height, and a calm or a `-3` there is the answer
-for the hour, which no other height fills (see [Sensors at several heights](#sensors-at-several-heights); [the hourly
-page](hourly.md) has the details). The `0` was returned as `0.0` before (GH-3833).
-
-The rows of Frost's table for elements that are not read here (`low_type_cloud_area_fraction`, `cloud_area_fraction1`
-and `cloud_base_height` `-3`; `max` and `min(surface_snow_thickness P1M)` `-1`; `snow_coverage_type` `-1`, its monthly
-`min` and `max` `-1`; `state_of_ground` `-1`; `sum(precipitation_amount PT12H)` `-1`; `max(sum(precipitation_amount P1D)
-P1M)`, `sum(precipitation_amount P30D)` and `sum_until_day_of_year(precipitation_amount P1D)` `-1` as 0.0 mm) are not
-reachable, since no parameter names them. The monthly and annual means (`mean(surface_snow_thickness P1M)`,
-`mean(cloud_area_fraction P1M)` and `P1Y`) leave the codes out of the mean: no mean was below 0 in 1,162 monthly snow
-depths and 11 monthly cloud covers read.
-
-## The source's own verdict (`source`)
-
-Every value carries Frost's `qualityCode` as the plain flag of `quality_flags`. The check `source` reads the one code that
-Frost's [data clarifications](https://frost.met.no/dataclarifications.html#quality-code) word as a verdict: `7`,
-"Erroneous, value is not corrected". The page says "Frost tries to give the user a single value to represent the general
-quality of the observation. This value is set in the field qualityCode", and lists `0` "OK, value is controlled and found
-O.K.", `1` "OK, value is controlled and corrected, or value is missing and interpolated", `2` "Slightly uncertain, value
-is not controlled", `4` "Slightly uncertain, value is not corrected", `5` "Very uncertain, value is not corrected" and
-`6` "Very uncertain, model data. Value is controlled and corrected, or value is missing and is interpolated - automatic".
-Those are a degree of confidence, a treatment or a model, no verdict, and are not read. Frost needs a client id, so this
-mapping rests on the documentation and was not probed live.
-
-With `plausibility={"source": "hard"}` the value is null and the token is `rejected:source,raw:<text>`; the
-default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
-out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
-
-## License
+#### License
 
 Data is © Norwegian Meteorological Institute (MET Norway). See
-[license terms](https://www.met.no/en/free-meteorological-data/Licensing-and-crediting).
+[license terms](https://www.met.no/en/free-meteorological-data/Licensing-and-crediting). The licence and the credit line
+are in [the key facts at the top](#frost).
+
+</details>
 
 ```{toctree}
 :hidden:

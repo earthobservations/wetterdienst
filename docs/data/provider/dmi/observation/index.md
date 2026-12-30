@@ -1,6 +1,85 @@
 # Observation
 
-## Overview
+Hourly, daily, monthly and annual values of the stations in Denmark, Greenland and the Faroe Islands.
+
+```{provider-facts} dmi/observation
+```
+
+## A first request
+
+The daily mean temperature of the first week of July 2024 in Copenhagen (station `06186`):
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dmi.observation import DmiObservationRequest
+
+request = DmiObservationRequest(
+    parameters=[
+        "daily/data/temperature_air_mean_2m",
+    ],
+    start="2024-07-01",
+    end="2024-07-07",
+)
+values = request.filter_by_station_id("06186").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dmi \
+  --network=observation \
+  --parameters=daily/data/temperature_air_mean_2m \
+  --stations=06186 \
+  --timestamp=2024-07-01/2024-07-07
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dmi" \
+  -d "network=observation" \
+  -d "parameters=daily/data/temperature_air_mean_2m" \
+  -d "stations=06186" \
+  -d "timestamp=2024-07-01/2024-07-07"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dmi",
+  "network": "observation",
+  "parameters": "daily/data/temperature_air_mean_2m",
+  "stations": "06186",
+  "timestamp": "2024-07-01/2024-07-07"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Days, months and years** are local civil periods, labelled by their date at UTC midnight.
+- **The running month and year** are partial values marked `completeness:Incomplete`; the running day is left out ([more](#the-day-month-and-year-still-running-completeness)).
+- **Quality:** `quality_flags` says whether DMI considers a value valid and from how many readings it is made.
+
+## Datasets
+
+```{provider-matrix} dmi/observation
+```
+
+<details>
+<summary>Times, station identifiers, quality verdict and counts</summary>
+
+#### Overview
 
 DMI's open climate data service provides quality-controlled, aggregated station values for
 stations in Denmark, Greenland and the Faroe Islands, at hourly, daily, monthly and annual
@@ -244,7 +323,7 @@ token `n:<count>` of `quality_flags` and judges a value of too few of them as th
 five daily records between 2026-01-08 and 2026-01-15 hold 0.0 hPa from 1 or 2 values (with `validity:false`), the one of 2026-03-03
 16.8 from 2 values and the one of 2026-04-20 0.0 from 7, so a value that cannot be real can stand on one reading (`manual,validity:true,n:2,suspect:source` for the 16.8).
 
-## Parameters DMI lists that are not served
+#### Parameters DMI lists that are not served
 
 DMI's station list names four parameters that the library does not serve (maintainer decisions of 2026-11-08 and
 2026-11-12, GH-3762). DMI customer service says (2026-11-12) that all four are climate normals of 1961 to 1990 for
@@ -259,7 +338,7 @@ Greenland only, and that `no_days_fog` is no longer calculated because visibilit
   so the library cannot say what a value is and does not serve it. DMI holds it only as 13 records of
   `30years` (1961-1990) for one station, none at `hour`, `day`, `month` or `year` (same day).
 
-## The source's own verdict (`source`)
+#### The source's own verdict (`source`)
 
 The check `source` reads `validity`, the token `validity:false` of `quality_flags`. DMI's [climate data API
 documentation](https://www.dmi.dk/friedata/dokumentation/apis/climate-data-api-1) words the property of a `stationValue` as
@@ -276,7 +355,7 @@ With `plausibility={"source": "hard"}` the value is null and the token is `rejec
 default is `soft`, which keeps the value and writes `suspect:source`, so interpolation and summaries leave it
 out. See [the check `source`](../../../plausibility/judging.md#the-sources-own-verdict-source).
 
-## The count behind a value (`n`)
+#### The count behind a value (`n`)
 
 Every record of the `stationValue` answer carries `noValuesInCalculation`, the number of values the daily, monthly or
 yearly value was computed from (hourly values for a day, daily values for a month or a year, as DMI's calculation
@@ -308,7 +387,7 @@ hourly values carry the token and are not judged by it. A monthly or yearly valu
 not judged either: its count is the readings so far, fewer than the period needs by construction, and the token
 `completeness:Incomplete` says so (below). A day that has not ended is not returned at all.
 
-## The day, month and year still running (`completeness`)
+#### The day, month and year still running (`completeness`)
 
 DMI serves the daily, the monthly and the annual value of the day, month or year that is still running as the value of
 that period, from the readings it has so far, and nothing in the record says so: it has `validity:true` and a
@@ -339,6 +418,8 @@ and the maintainer decided it for DMI on 2026-11-15 (GH-4087):
   `to` of the 72 hourly records of 06180 was 16:00).
 - A value of a period that has not ended is not judged by its count (`n`, above): the count of a running period is the
   readings so far. A day, month or year that has ended is.
+
+</details>
 
 ## License
 

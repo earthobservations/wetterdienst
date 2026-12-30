@@ -255,7 +255,7 @@ describe('all of docs/', () => {
       }
       if (glossary)
         expect(pages.find(page => page.file === 'data/parameters.md')!.aliases).toHaveProperty('term-temperature_air_mean_2m')
-      expect(pages.find(page => page.file === 'data/provider/dwd/observation/10_minutes.md')!.aliases).toMatchObject({ minutes: '_10_minutes' })
+      expect(pages.find(page => page.file === 'data/provider/dwd/observation/10_minutes.md')!.aliases).toMatchObject({ minutes: '_10-minute-data', _10_minutes: '_10-minute-data' })
       expect(pages.find(page => page.file === 'usage/migrating.md')!.aliases).toMatchObject({ 'migrating-from-0-139-0': 'migrating-from-01390' })
       expect(existsSync(paths.source)).toBe(true)
     }

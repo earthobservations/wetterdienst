@@ -1,6 +1,80 @@
 # UVI
 
-## Overview
+DWD's forecast of the highest UV index of the day for 38 places in Germany, for today, tomorrow and the day after.
+
+```{provider-facts} dwd/uvi
+```
+
+## A first request
+
+The UV index for Berlin:
+
+<!-- tabs -->
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.uvi import DwdUviRequest
+
+request = DwdUviRequest(
+    parameters=[
+        "daily/data/uv_index_max",
+    ],
+)
+values = request.filter_by_station_id("berlin").values().all()
+print(values.df)
+```
+
+**Command line**
+
+```bash
+wetterdienst values \
+  --provider=dwd \
+  --network=uvi \
+  --parameters=daily/data/uv_index_max \
+  --stations=berlin
+```
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=uvi" \
+  -d "parameters=daily/data/uv_index_max" \
+  -d "stations=berlin"
+```
+
+**MCP**
+
+The [MCP](../../../../usage/mcp.md) tool `values`:
+
+```json
+{
+  "provider": "dwd",
+  "network": "uvi",
+  "parameters": "daily/data/uv_index_max",
+  "stations": "berlin"
+}
+```
+
+<!-- /tabs -->
+
+## What to watch for
+
+- **Station ids** are the names of the places, such as `frankfurt-main` or `muenchen`.
+- **Positions** are the library's pick for each city, not DWD's reference of the forecast.
+- **Only the newest forecast** exists: no earlier days and no `issue`.
+
+## Datasets
+
+```{provider-matrix} dwd/uvi
+```
+
+<details>
+<summary>The forecast, the places and the date</summary>
+
+#### Overview
 
 UVI is the DWD's **forecast of the UV index** (the "UV-Gefahrenindex") for 38 places in Germany, made by its
 medical meteorology. For each place it gives the highest UV index expected for today, tomorrow and the day after
@@ -28,11 +102,13 @@ not the one described is a `DownloadError`.
 The timestamp of a value is the date of its day at 00:00 UTC (the day is the German date of the file's
 `forecast_day`; DWD states no hours of the day), and the value is the highest of that day.
 
-## Update date
+#### Update date
 
 There is no model run: the `data_updated_at` of the
 [`metadata`](../../../../usage/restapi/answers.md#when-the-data-was-updated) of an answer is when DWD last wrote the file (its
 `Last-Modified`), the date DWD states in `last_update` having no time zone.
+
+</details>
 
 ```{toctree}
 :hidden:

@@ -3,6 +3,7 @@
 """Tests for the documentation."""
 
 import re
+import sys
 import tomllib
 from collections.abc import Iterable, Iterator
 from fnmatch import fnmatchcase
@@ -12,8 +13,12 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from wetterdienst import Wetterdienst
 from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.renamed_options import OLD_OPTIONS
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "docs" / "_gen"))
+import provider_pages
 
 if TYPE_CHECKING:
     from wetterdienst.model.metadata import ResolutionModel
@@ -77,7 +82,7 @@ def test_data_coverage() -> None:
         assert Path(COVERAGE / provider.name).is_dir()
         provider_readme = Path(COVERAGE / provider.name / "index.md")
         assert provider_readme.exists()
-        provider_readme_content = provider_readme.read_text(encoding="utf8")
+        provider_readme_content = provider_pages.expand(provider_readme.read_text(encoding="utf8"))
         for network in provider.glob("*"):
             if (
                 not network.is_dir()
@@ -89,7 +94,7 @@ def test_data_coverage() -> None:
             assert Path(COVERAGE / provider.name / network.name).is_dir()
             network_readme = Path(COVERAGE / provider.name / network.name / "index.md")
             assert network_readme.exists()
-            network_readme_content = network_readme.read_text(encoding="utf8")
+            network_readme_content = provider_pages.expand(network_readme.read_text(encoding="utf8"))
             # check docs consistency
             for resolution in Path(COVERAGE, provider.name, network.name).glob("*"):
                 if resolution.name == "index.md":
@@ -164,7 +169,7 @@ def _prose_lines(path: Path) -> Iterator[str]:
     inside a four-backtick block is content rather than the end of it.
     """
     fences: list[tuple[str, int, bool]] = []
-    for line in path.read_text(encoding="utf8").splitlines():
+    for line in provider_pages.expand(path.read_text(encoding="utf8")).splitlines():
         marker = re.match(r"\s*(`{3,}|~{3,}|:{3,})\s*(\S*)", line)
         # a backtick fence's info string may hold no backtick, so a line that merely *starts* with a
         # long inline code span is prose, and falls through to be yielded as such. Reading it as a fence
@@ -324,7 +329,7 @@ def _malformed_parameter_tables(path: Path) -> list[str]:
     or shifted -- and a table whose header has no ``description`` column at all. Dropping any of them
     silently made the presence test report the opposite of what happened: a row plainly on the page
     came out as "declares X, which it does not document", or a whole table as "parses to no parameter
-    row at all". Forgetting a trailing ``constraints`` cell, leaving an unescaped ``|`` in a
+    row at all". Forgetting a trailing cell, leaving an unescaped ``|`` in a
     description, or omitting the column are all likelier slips than omitting a row, so the report has
     to name the real one. Every table in the tree has a ``description`` column and every row matches
     its header today.
@@ -553,7 +558,12 @@ def test_docs_parameter_descriptions_match_the_model() -> None:
     mismatches = []
     for provider, network, resolution, path in _documented_resolutions():
         documented = _documented_descriptions(path)
+        # a generated table writes a shared part of the descriptions under it and adds to a description
+        # (`test_generated_descriptions_keep_what_the_model_says` holds those)
+        generated = _generated_dataset_names(path)
         for dataset in resolution:
+            if dataset.name in generated:
+                continue
             for parameter in dataset.parameters:
                 # `quality` is compared like anything else: the presence test below requires the 25
                 # rows that exist to be keyed right, so leaving their text alone would have been the
@@ -617,6 +627,8 @@ def test_docs_parameter_units_name_the_quantity_the_model_declares() -> None:
     wrong = []
     for provider, network, resolution, path in _documented_resolutions():
         documented = _documented_units(path)
+        # a generated table leaves the cell of a quantity without a unit empty
+        generated = _generated_dataset_names(path)
         for dataset in resolution:
             for parameter in dataset.parameters:
                 key = (dataset.name, parameter.name, parameter.name_original)
@@ -624,52 +636,12 @@ def test_docs_parameter_units_name_the_quantity_the_model_declares() -> None:
                 for shown in documented.get(key, []):
                     if shown in (unit.name, unit.symbol) or (shown, parameter.unit) in _UNIT_SPELLINGS:
                         continue
+                    if dataset.name in generated and not shown and unit.symbol == "-":
+                        continue
                     wrong.append(
                         f"{provider}/{network}/{resolution.name}/{dataset.name} {parameter.name}: "
                         f"docs {shown!r}, model {unit.name!r} ({unit.symbol!r})",
                     )
-    assert not wrong, "\n".join(_capped(wrong, 20, "the report"))
-
-
-# The one grammar of the `constraints` column: `-` for unconstrained, bounds as `>=lo` and `<=hi` joined by a
-# comma, and a set of admissible codes as `∈ {a, b, c}`. The model declares no range for a parameter, so the
-# cells are prose, and what a test can hold them to is that one bound is not written two ways (`0-100` beside
-# `>=0,<=100`), that an empty cell is no stand-in for `-`, and that a set is not escaped markup (GH-2006).
-_CONSTRAINT = re.compile(r"^(?:-|>=-?\d+(?:\.\d+)?(?:,<=-?\d+(?:\.\d+)?)?|<=-?\d+(?:\.\d+)?|∈ \{-?\d+(?:, -?\d+)*\})$")
-
-
-def test_docs_constraints_are_spelled_one_way() -> None:
-    """Test that every `constraints` cell is `-`, bounds like `>=0,<=100`, or a set like `∈ {0, 1}`."""
-    wrong = []
-    for provider, network, resolution, path in _documented_resolutions():
-        for (dataset, name, _original), shown in _documented_column(path, "constraints").items():
-            wrong.extend(
-                f"{provider}/{network}/{resolution.name}/{dataset} {name}: {cell!r}"
-                for cell in shown
-                if not _CONSTRAINT.match(cell)
-            )
-    assert not wrong, "\n".join(_capped(sorted(set(wrong)), 20, "the report"))
-
-
-def test_docs_change_parameters_are_not_constrained_to_be_positive() -> None:
-    """Test that a documented `*_delta_*` parameter is not constrained to `>=0`.
-
-    A change is negative when the quantity falls: the 3-hour pressure change of GHCNh reads -6.8 to 7.4 hPa at
-    Anchorage in 2023 (GH-2874), yet its row said `>=0`, which holds for an air pressure.
-    """
-    wrong = []
-    for provider, network, resolution, path in _documented_resolutions():
-        constraints = _documented_column(path, "constraints")
-        for dataset in resolution:
-            for parameter in dataset.parameters:
-                if "_delta_" not in parameter.name:
-                    continue
-                key = (dataset.name, parameter.name, parameter.name_original)
-                wrong.extend(
-                    f"{provider}/{network}/{resolution.name}/{dataset.name} {parameter.name}: docs {shown!r}"
-                    for shown in constraints.get(key, [])
-                    if ">=0" in shown
-                )
     assert not wrong, "\n".join(_capped(wrong, 20, "the report"))
 
 
@@ -774,12 +746,6 @@ def test_docs_parameter_units_keep_one_spelling_per_page() -> None:
     This is deliberately about one page's internal consistency and not about which spelling the tree
     prefers. `test_docs_parameter_units_name_the_quantity_the_model_declares` is what holds a cell to
     the model at all, and it accepts either spelling, which is what leaves the choice open.
-
-    The `-` this settles on for a dimensionless unit is the model's own symbol, and it is the same
-    glyph the `constraints` column uses for "unconstrained", so a row can read `| - | - |`. That is
-    the cost of the choice: the two columns are headed separately and each `-` is read in its own
-    column's terms, where the alternative -- long form everywhere -- would contradict the 66 pages
-    that write symbols and the symbol the model declares.
     """
     from wetterdienst.model.unit import UnitConverter  # noqa: PLC0415
 
@@ -896,6 +862,36 @@ def _metadata_tables(path: Path) -> Iterator[dict[str, str]]:
             prop[cells[0]] = cells[1]
     if prop is not None:
         yield {"name": datasets[0] if datasets else _NO_SECTION, **prop}
+    yield from _generated_datasets(path)
+
+
+def _generated_dataset_names(path: Path) -> set[str]:
+    """Give the datasets of a page whose table of parameters is generated."""
+    directives = provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8"))
+    return {argument.rsplit("/", 1)[1] for name, argument, _ in directives if name == "provider-dataset"}
+
+
+def _generated_datasets(path: Path) -> Iterator[dict[str, str]]:
+    """Give the same rows for the datasets of a generated page, read from the text its directives write."""
+    for name, argument, body in provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8")):
+        if name == "provider-dataset":
+            yield {"name": argument.rsplit("/", 1)[1], **_generated_description(name, argument, body)}
+
+
+def _generated_description(name: str, argument: str, body: str) -> dict[str, str]:
+    """Give the description a provider directive writes: the paragraph under its first, where that is no table.
+
+    A dataset that is alone at its resolution is described in the lead of the page instead, after its name.
+    """
+    if name == "provider-dataset":
+        lead = provider_pages.render("provider-resolution", argument.rsplit("/", 1)[0]).split("\n\n")[0]
+        if lead.startswith("One dataset, "):
+            text = lead.partition("`. ")[2].strip()
+            return {"description": text} if text else {}
+    paragraphs = provider_pages.render(name, argument, body).split("\n\n")
+    if len(paragraphs) > 1 and not paragraphs[1].startswith(("|", "<!--", "The source calls")):
+        return {"description": paragraphs[1].strip()}
+    return {}
 
 
 def _documented_resolution_description(path: Path) -> str | None:
@@ -935,6 +931,9 @@ def _documented_resolution_description(path: Path) -> str | None:
             continue
         if in_table and len(cells) >= 2 and not all(set(cell) <= {"-", ":"} for cell in cells):
             prop[cells[0]] = cells[1]
+    for name, argument, body in provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8")):
+        if name == "provider-resolution":
+            prop.update(_generated_description(name, argument, body))
     return prop.get("description")
 
 
@@ -1414,7 +1413,7 @@ def test_every_daily_page_says_which_day_a_value_covers() -> None:
         assert f"](../../../time_reference/{provider}.md)" in section.group(1), f"{path}: no link to the time reference"
         # a parameter or dataset the section names is one of the page's own, not one of another resolution
         named = set(re.findall(r"`([a-z][a-z0-9_]+)`", section.group(1)))
-        page = path.read_text(encoding="utf8")
+        page = provider_pages.expand(path.read_text(encoding="utf8"))
         own = set(re.findall(r"^\| *\{term\}`([a-z0-9_]+)`|^### ([a-z0-9_]+)$", page, flags=re.MULTILINE))
         unknown = named - {name for pair in own for name in pair}
         assert not unknown, f"{path}: the section names {sorted(unknown)}, which the page does not have"
@@ -1844,7 +1843,8 @@ def test_docs_name_only_environment_variables_that_exist() -> None:
     for path in _prose_files():
         # the migration page names the old variables beside the new ones
         former = {f"WD_TS_{option}".upper() for option in OLD_OPTIONS} if path.name == "migrating.md" else set()
-        for token in set(re.findall(r"(?<![A-Za-z0-9_])WD_[A-Z0-9_]+", path.read_text(encoding="utf8"))):
+        text = provider_pages.expand(path.read_text(encoding="utf8"))
+        for token in set(re.findall(r"(?<![A-Za-z0-9_])WD_[A-Z0-9_]+", text)):
             name = token if token.startswith("WD_AUTH__") else token.split("__")[0]
             if name in former:
                 continue
@@ -2181,4 +2181,71 @@ def test_links_to_the_published_documentation_name_a_page_and_a_heading_that_exi
             }
             if anchor not in headings:
                 wrong.append(f"{where}: {match[0]} names no heading of {page.relative_to(ROOT)}")
+    assert not wrong, "\n".join(wrong)
+
+
+def test_generated_provider_parts_are_under_their_own_headings() -> None:
+    """Test that a `{provider-dataset}` stands under the heading of its dataset, on the page of its resolution."""
+    wrong = []
+    for path in sorted(COVERAGE.glob("**/*.md")):
+        page = path.relative_to(COVERAGE).with_suffix("").as_posix()
+        heading = None
+        text = path.read_text(encoding="utf8")
+        for match in re.finditer(r"^### (\S+)$|^```\{(provider-[a-z]+)\} (\S+)$", text, flags=re.MULTILINE):
+            if match[1]:
+                heading = match[1]
+                continue
+            if match[2] == "provider-licenses":
+                continue
+            own = {
+                "provider-facts": page.removesuffix("/index"),
+                "provider-matrix": page.removesuffix("/index"),
+                "provider-resolution": page,
+                "provider-dataset": f"{page}/{heading}",
+            }[match[2]]
+            if match[3] != own:
+                wrong.append(f"{page}: {{{match[2]}}} {match[3]}, where it stands for {own}")
+    assert not wrong, "\n".join(wrong)
+
+
+def test_provider_facts_name_the_setting_of_every_network_that_needs_a_key() -> None:
+    """Test that the generated key facts name a setting that exists for every network with a key, and no other."""
+    from wetterdienst import Wetterdienst  # noqa: PLC0415
+    from wetterdienst.settings import Auth  # noqa: PLC0415
+
+    needs_key = {
+        f"{provider}/{network}"
+        for provider, networks in Wetterdienst.registry.items()
+        for network in networks
+        if not Wetterdienst.is_standalone(provider, network) and Wetterdienst.resolve(provider, network).metadata.auth
+    }
+    assert set(provider_pages.AUTH_FIELDS) == needs_key
+    assert set(provider_pages.AUTH_FIELDS.values()) <= set(Auth.model_fields)
+
+
+def test_generated_descriptions_keep_what_the_model_says() -> None:
+    """Test that a cell of a generated table, with the note it is marked with, says what the model says."""
+    wrong = []
+    for path in sorted(COVERAGE.glob("**/*.md")):
+        for name, argument, body in provider_pages.DIRECTIVE.findall(path.read_text(encoding="utf8")):
+            if name != "provider-dataset":
+                continue
+            text = provider_pages.render(name, argument, body)
+            notes = {line[0]: line[2:] for line in text.splitlines() if line and line[0] in provider_pages.NOTE_MARKS}
+            cells = dict(re.findall(r"^\| \{term\}`([a-z0-9_]+)` \| (.*?) \|", text, flags=re.MULTILINE))
+            added = dict(line.split(": ", 1) for line in body.splitlines() if line.strip())
+            provider, network, resolution, dataset = argument.split("/")
+            metadata = Wetterdienst.resolve(provider, network).metadata
+            model = next(d for r in metadata if r.name == resolution for d in r if d.name == dataset)
+            for parameter in model.parameters:
+                cell = cells[parameter.name].removesuffix(added.get(parameter.name, "")).strip()
+                said = " ".join((parameter.description or "").split()).replace("|", "\\|")
+                if cell and cell[-1] in notes:
+                    note = notes[cell[-1]]
+                    cell = f"{cell[:-1].removesuffix('.')}: {note[0].lower()}{note[1:]}"
+                    ok = cell.casefold() == said.casefold()
+                else:
+                    ok = cell.rstrip(".") == said.rstrip(".")
+                if not ok:
+                    wrong.append(f"{argument} {parameter.name}: {cell!r} for {said!r}")
     assert not wrong, "\n".join(wrong)
