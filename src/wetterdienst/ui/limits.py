@@ -29,10 +29,11 @@ one off. They hold for the REST API and the MCP tools, which are its routes; the
 A forecast has no record: a request for it without a `timestamp` is counted as the steps of one run, from now to the
 horizon its network states (`TimeseriesRequest._forecast_horizon_of`, GH-4939).
 
-The rows budget (`ui.row_budget`) counts what a request holds while it is built, which for a provider that reads whole
-files (`TimeseriesRequest._reads_whole_files`) is more than the rows returned: the files of the periods read, parsed
-whatever the window (GH-4946). `estimate_largest_station_rows_read` is that, in rows of the budget; the rows limit does
-not count it.
+The rows budget (`ui.row_budget`) counts what a request holds while it is built, which for some providers is more than
+the rows returned: where one reads whole files (`TimeseriesRequest._reads_whole_files`), the files of the periods read,
+parsed whatever the window (GH-4946), and else what the provider says reading a station holds
+(`TimeseriesRequest._peak_rows_of`, GH-4997). `estimate_largest_station_rows_read` is that, in rows of the budget; the
+rows limit does not count it.
 
 The time span of a request is bounded through the rows: a window of a year of 1-minute readings is half a million
 rows for one parameter, a century of daily ones is 36,500.
@@ -42,6 +43,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -56,7 +58,7 @@ if TYPE_CHECKING:
     import polars as pl
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
-    from wetterdienst.model.request import TimeseriesRequest
+    from wetterdienst.model.request import DatasetRead, TimeseriesRequest
     from wetterdienst.model.result import StationsResult
     from wetterdienst.settings import Settings
 
@@ -497,6 +499,8 @@ def _start_of_releases(stations: StationsResult, now: dt.datetime) -> dt.datetim
     return min(starts, default=None)
 
 
+#: the rows of the budget below which what a provider says it holds (`_peak_rows_of`) is not reserved: about 100 MB
+UNCOUNTED_PEAK_ROWS = 100_000
 #: what a cell of a wide row weighs next to a row of the long shape, measured once (GH-4899): a wide row of 14
 #: parameters, with every quality flag, built as dicts and their JSON, took about 5.4 KB, a long row about 1 KB
 WIDE_CELL_WEIGHT = 0.4
@@ -532,10 +536,34 @@ def estimate_largest_station_rows_read(stations: StationsResult) -> int:
     A provider that reads a station's files whole (`TimeseriesRequest._reads_whole_files`) holds the record its files
     cover while it parses them, which is more than the rows of a window: a week of one parameter of a station of 33,000
     daily readings is counted by the whole file, not by 7 rows. The unit is the budget's: a row of the long shape,
-    about 1 KB, and a cell of a file `READ_CELL_WEIGHT` of it. 0 where no dataset of the request is read whole, so that
+    about 1 KB, and a cell of a file `READ_CELL_WEIGHT` of it. Another provider says what a read holds
+    (`_peak_rows_of`), which counts from `UNCOUNTED_PEAK_ROWS` up. 0 where neither says anything, so that
     `max(returned, read)` is the rows returned. The rows limit does not count this: it is what an answer returns.
     """
     return max(_estimate_by_station(stations)[1].values(), default=0)
+
+
+def estimate_point_rows_read(stations: StationsResult, *, interpolated: bool) -> int:
+    """Estimate, in rows of the budget, what `interpolate` or `summarize` holds of the station files it reads (GH-4998).
+
+    The stations of `stations` are those in reach of the point, nearest first. The walk reads them one at a time and
+    keeps little of each, so it is the largest of the first few that is held, not their sum: a summary ends at the
+    first stations with data, an interpolation at those that surround the point. The walk goes on until every
+    parameter has its stations, so the first few are those of each dataset: a dense network does not push a sparser
+    one out of sight. Measured for DWD with 6 files read: 1.2 times the estimate of one hourly station, under it for
+    daily data.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    nearest = (
+        stations.df.unique(["station_id", "resolution", "dataset"], keep="first", maintain_order=True)
+        .filter(pl.int_range(pl.len()).over("resolution", "dataset") < (9 if interpolated else 3))
+        .get_column("station_id")
+    )
+    ids = nearest.unique(maintain_order=True)
+    near = replace(stations, df=stations.df.filter(stations.df.get_column("station_id").is_in(ids.implode())))
+    largest = estimate_largest_station_rows_read(near)
+    return math.ceil(largest * 1.25) if interpolated and ids.len() > 1 else largest
 
 
 def _rows_by_station(stations: StationsResult, *, held: bool = False) -> dict[str, int]:
@@ -546,10 +574,12 @@ def _rows_by_station(stations: StationsResult, *, held: bool = False) -> dict[st
 def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tuple[dict[str, int], dict[str, int]]:
     """Estimate for each station the rows the answer returns and the rows its files hold while they are read.
 
-    The second is only for the datasets a provider reads whole (`_reads_whole_files`), in the rows of the budget, and
-    nothing for the others (their rows are the first). A dataset of `future` periods alone, which has no record, is
-    counted from the horizon of its forecast where the request names no window (`_forecast_horizon_of`, GH-4939).
+    The second is what reading the station holds, in the rows of the budget
+    (`estimate_largest_station_rows_read`), and nothing where the provider does not say (its rows are the first). A
+    dataset of `future` periods alone, which has no record, is counted from the horizon of its forecast where the
+    request names no window (`_forecast_horizon_of`, GH-4939).
     """
+    from wetterdienst.model.request import DatasetRead  # noqa: PLC0415
     from wetterdienst.model.station_order import counted_end  # noqa: PLC0415
 
     df = stations.df
@@ -572,6 +602,8 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
     has_bounds = {"start_timestamp", "end_timestamp"} <= set(df.columns)
     rows: dict[str, int] = {}
     read: dict[str, int] = {}
+    # the datasets read at each station, for a provider that says what that holds (`_peak_rows_of`, GH-4997)
+    reads: dict[str, list[DatasetRead]] = {}
     now = dt.datetime.now(dt.UTC)
     if has_bounds:
         df = df.with_columns(counted_end(now, request._local_date_ends).alias("counted_end"))  # noqa: SLF001
@@ -602,12 +634,29 @@ def _estimate_by_station(stations: StationsResult, *, held: bool = False) -> tup
         read_rows = 0 if station_id in unread else _rows_read_of(request, parameters, record, window, now=now)
         if read_rows:
             read[station_id] = read.get(station_id, 0) + read_rows
+        if station_id not in unread and not request._reads_whole_files:  # noqa: SLF001
+            reads.setdefault(station_id, []).append(DatasetRead(station_id, parameters, record_start, record_end))
         if not starts or (returning is not None and station_id not in returning):
             continue
         readings = count_readings(dataset.resolution.value, max(starts), end)
         per_reading = len(parameters) if tidy else (max(1, round(len(parameters) * WIDE_CELL_WEIGHT)) if held else 1)
         rows[station_id] = rows.get(station_id, 0) + (readings or 0) * per_reading
+    _add_peaks(read, request, reads, (window_start, window_end), now)
     return rows, read
+
+
+def _add_peaks(
+    read: dict[str, int],
+    request: TimeseriesRequest,
+    reads: dict[str, list[DatasetRead]],
+    window: tuple[dt.datetime | None, dt.datetime | None],
+    now: dt.datetime,
+) -> None:
+    """Add what the provider says reading each station holds to `read`; under about 100 MB is not counted."""
+    for station_id, of_station in reads.items():
+        peak = request._peak_rows_of(of_station, window, now)  # noqa: SLF001
+        if peak >= UNCOUNTED_PEAK_ROWS:
+            read[station_id] = peak
 
 
 def _span_returned(

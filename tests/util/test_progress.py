@@ -731,7 +731,10 @@ def _in_a_terminal(*options: str, columns: int = 0) -> str:
     ) as process:
         os.close(slave)
         written = b""
-        while select.select([master], [], [], 120)[0]:
+        # not `select`, which refuses a descriptor of 1024 or more, whatever the number of them that is open
+        poller = select.poll()
+        poller.register(master, select.POLLIN)
+        while poller.poll(120_000):
             try:
                 chunk = os.read(master, 4096)
             except OSError:  # the other end is closed

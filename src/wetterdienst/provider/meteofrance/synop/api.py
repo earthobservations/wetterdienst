@@ -31,9 +31,14 @@ from wetterdienst.provider.meteofrance.synop.metadata import MeteoFranceSynopMet
 from wetterdienst.util.archive import gunzip
 from wetterdienst.util.network import cached_copy_is_held, download_file
 from wetterdienst.util.response_warnings import note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
+    import datetime as dt
+    from collections.abc import Sequence
+
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -343,6 +348,7 @@ class MeteoFranceSynopValues(TimeseriesValues):
                 note_skipped_download(file.skip_cause)
                 log.warning(f"Failed to download {file.url}: {file.content}")
                 continue
+            start_reading()
             df = pl.read_csv(gunzip(file), separator=";", schema=_SYNOP_CSV_SCHEMA, columns=read_columns)
             df = df.filter(pl.col("geo_id_wmo").eq(station_id))
             if not df.is_empty():
@@ -351,6 +357,8 @@ class MeteoFranceSynopValues(TimeseriesValues):
                 dfs.append(df.with_columns(pl.lit(file.last_modified, dtype=pl.Datetime("us", "UTC")).alias(UPDATED)))
         if not dfs:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(dfs, how="diagonal")
         df = df.unpivot(
             on=parameter_columns,
@@ -389,6 +397,24 @@ class MeteoFranceSynopRequest(TimeseriesRequest):
 
     metadata = MeteoFranceSynopMetadata
     _values = MeteoFranceSynopValues
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what a year's file holds: every station, read whole, one year after the other (GH-4997).
+
+        Measured, peak over idle, the file of 2025 (71 MB unpacked): about 470 MB; that of 2026 is larger, and those
+        before 2025 less than half as large.
+        """
+        start, end = window
+        # no year's file is read for a window before the archive or still to come
+        if not reads or (start is not None and start.year > now.year) or (end is not None and end.year < 1996):
+            return 0
+        newest = end.year if end else now.year
+        return 500_000 if newest >= 2025 else 250_000
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

@@ -23,11 +23,13 @@ from wetterdienst.model.station_ids import wmo_id_of_wigos_expr
 from wetterdienst.model.values import UPDATED, TimeseriesValues, grouped_read, merge_duplicate_readings
 from wetterdienst.provider.meteoswiss.observation.metadata import MeteoswissObservationMetadata
 from wetterdienst.util.network import download_file, drop_unreadable_download, fetchable_link
+from wetterdienst.util.row_claim import claim_rows, start_reading
 
 if TYPE_CHECKING:
-    from collections.abc import Collection
+    from collections.abc import Collection, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -252,6 +254,7 @@ class MeteoswissObservationValues(TimeseriesValues):
             csv_file.raise_if_exception()
             if isinstance(csv_file.content, Exception):
                 continue
+            start_reading()
             file_df = pl.read_csv(
                 csv_file.content,
                 separator=";",
@@ -274,6 +277,8 @@ class MeteoswissObservationValues(TimeseriesValues):
             )
         if not dfs:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(dfs, how="diagonal")
         parameter_columns = [col for col in df.columns if col not in ("station_abbr", "reference_timestamp", UPDATED)]
         if read is not None:
@@ -314,6 +319,10 @@ class MeteoswissObservationValues(TimeseriesValues):
             )
             if not names:
                 break
+            if wider.start is None and df.height >= 100_000:
+                # every row is read again, for a sensor that never changes say: measured, one parameter of a decade
+                # peaked at 600 MB against 375 MB for another, which the request has not reserved (GH-4997)
+                claim_rows(df.height)
             # `names` are in lower case, as the rows name them; the columns are as the files write them
             again = readings(wider, [column for column in parameters if column.lower() in names])
             rows = pl.concat([rows.filter(~pl.col("parameter").is_in(names)), again])
@@ -330,6 +339,42 @@ class MeteoswissObservationRequest(TimeseriesRequest):
     _values = MeteoswissObservationValues
 
     _station_endpoint = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_stations.csv"
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what reading the 10 minute files of a station holds (GH-4997).
+
+        The `historical` files hold a decade each and those that overlap the window are downloaded, `recent` and `now`
+        with them. Measured, peak over idle: a decade for one parameter of one day 310 to 375 MB, for the dataset about
+        550 MB, and for one parameter of 1,500 days about 490 MB, of 3,000 days about 690 MB: the rows of the window
+        come on top. The files of the coarser resolutions stay under about 100 MB, unless every row of hourly files is
+        read again, which the reader claims then.
+        """
+        start, end = window
+        rows = 0.0
+        for read in reads:
+            if read.parameters[0].dataset.resolution.name != "10_minutes":
+                continue
+            this_year = dt.datetime(now.year, 1, 1, tzinfo=dt.UTC)
+            # a window may reach any year, which a date cannot hold ten years past
+            first = dt.datetime(max(start.year // 10 * 10, 1), 1, 1, tzinfo=dt.UTC) if start else None
+            last = (
+                min(dt.datetime(min(end.year // 10 * 10 + 10, now.year + 1), 1, 1, tzinfo=dt.UTC), now) if end else now
+            )
+            if read.start is not None:
+                first = max(first, read.start) if first else read.start
+            readings = max((last - (first or last)).days, 0) * 144
+            if last < this_year:
+                readings += (now - this_year).days * 144
+            rows += readings * min(0.65 + 0.02 * (len(read.parameters) - 1), 1.1)
+            rows += (
+                read.window_years(window, now, at_most=readings / (365.25 * 144)) * 365.25 * 144 * len(read.parameters)
+            )
+        return round(rows)
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)
