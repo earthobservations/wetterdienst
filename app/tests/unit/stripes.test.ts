@@ -259,7 +259,7 @@ describe('the line that says the days were read from the mirror on AWS (GH-4390)
 
   it('says only that the most recent days may be missing where the record reaches the last complete year', () => {
     expect(stripesMirrorNote({ last_year: 2025 }, t, 2026)).toBe('stripes.mirrorNote')
-    // the running year has no value until it is complete, so a record that has one is not behind either
+    // the running year has a value from the last days of December, so a record that has one is not behind either
     expect(stripesMirrorNote({ last_year: 2026 }, t, 2026)).toBe('stripes.mirrorNote')
   })
 
