@@ -675,6 +675,7 @@ class Settings(BaseSettings):
             restapi_max_rows_in_flight: int = ...,
             restapi_max_stream_rows: int = ...,
             restapi_max_groups: int = ...,
+            restapi_max_files: int = ...,
             restapi_timeout: float = ...,
             restapi_stall_timeout: float = ...,
             restapi_max_concurrent: int = ...,

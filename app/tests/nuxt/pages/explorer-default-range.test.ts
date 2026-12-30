@@ -85,8 +85,10 @@ async function open(options: { route?: string, list?: ReturnType<typeof stations
   const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: options.route ?? '/explorer' })
   mounted.push(wrapper)
   const vm = wrapper.findComponent(ExplorerPage).vm as any
+  // `settled`, not only initialized: the only provider, network, resolution and dataset are then chosen one answer after
+  // another (`auto-select-single`), and a choice made after the test's own would take its stations away
   await vi.waitFor(
-    () => expect((wrapper.findComponent(ParameterSelection).vm as any).isInitializing).toBe(false),
+    () => expect((wrapper.findComponent(ParameterSelection).vm as any).settled).toBe(true),
     { timeout: 5000 },
   )
   return { wrapper, vm, list }
@@ -123,7 +125,6 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     await wrapper.vm.$nextTick()
     Object.assign(vm.parameterSelectionState.selection, { resolution: 'hourly', dataset: 'data' })
     await wrapper.vm.$nextTick()
-    await new Promise(resolve => setTimeout(resolve, 50))
     vm.parameterSelectionState.selection.parameters = ['temperature_air_mean_2m']
     vm.stationSelectionState.selection.stations = list
     await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY), { timeout: 10000 })
@@ -142,7 +143,6 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     await wrapper.vm.$nextTick()
     Object.assign(vm.parameterSelectionState.selection, { resolution: 'hourly', dataset: 'data' })
     await wrapper.vm.$nextTick()
-    await new Promise(resolve => setTimeout(resolve, 50))
     vm.parameterSelectionState.selection.parameters = ['temperature_air_mean_2m']
     vm.stationSelectionState.selection.stations = list
     await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY))
