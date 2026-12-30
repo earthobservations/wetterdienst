@@ -29,6 +29,7 @@ from wetterdienst.provider.aemet.observation.api import (
     AemetKeyRejectedError,
     AemetObservationRequest,
     AemetObservationValues,
+    _AemetBodyError,
     _AemetEnvelopeError,
     _download_with_rate_limit_retry,
 )
@@ -920,6 +921,38 @@ def test_aemet_observation_stations_keep_the_empty_result_for_an_answer(
     ]
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(_AemetBodyError("AEMET answered with something other than its JSON envelope"), id="page"),
+        pytest.param(_AemetEnvelopeError(400, "bad request"), id="estado-400"),
+    ],
+)
+def test_aemet_observation_stations_raise_for_a_list_that_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    """A station list that is none, or a request AEMET turns down, is no network without stations (GH-5312)."""
+    with pytest.raises(DownloadError) as raised:
+        _stations(monkeypatch, failure).all()
+    assert raised.value.__cause__ is failure
+
+
+@pytest.mark.parametrize("of_the_link", [False, True], ids=["address", "datos-link"])
+def test_aemet_observation_stations_raise_for_an_http_404(
+    monkeypatch: pytest.MonkeyPatch, *, of_the_link: bool
+) -> None:
+    """An HTTP 404, of the address or of the link AEMET named, is no network without stations (GH-5312)."""
+    gone = File(url=_DATOS, content=FileNotFoundError(_DATOS), status=404)
+    if of_the_link:
+        _serve_envelope_and_datos(monkeypatch, _envelope(200, datos=_DATOS), gone)
+    else:
+        _serve_envelope_and_datos(monkeypatch, gone)
+    with pytest.raises(DownloadError):
+        AemetObservationRequest(
+            parameters=[("daily", "data")], settings=Settings(auth={"aemet": "key"}, cache_disable=True)
+        ).all()
+
+
 def _serve_envelope_and_datos(monkeypatch: pytest.MonkeyPatch, envelope: File, datos: File | None = None) -> list[str]:
     """Answer the envelope request with `envelope` and the request of its "datos" link with `datos`.
 
@@ -1104,12 +1137,20 @@ def test_aemet_fetch_datos_returns_no_internet_as_it_was(monkeypatch: pytest.Mon
     assert _fetch() is offline
 
 
-def test_aemet_observation_values_keep_the_empty_result_for_no_data(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A 404 and an `estado` of 404 are AEMET answering that it has no data: the empty frame, as before."""
-    _serve_envelope_and_datos(monkeypatch, File(url=_ENDPOINT, content=FileNotFoundError(_ENDPOINT), status=404))
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(FileNotFoundError(_DATOS), id="404"),
+        pytest.param(_AemetEnvelopeError(404, "none"), id="estado-404"),
+    ],
+)
+def test_aemet_observation_values_keep_the_empty_result_for_no_data(
+    monkeypatch: pytest.MonkeyPatch, answer: Exception
+) -> None:
+    """A 404 and an `estado` of 404 for the values are an answer without data: the empty frame, as before."""
+    attempted = _fake_fetch_datos(monkeypatch, answer)
     assert _values("daily", years=1).is_empty()
-    _serve_envelope_and_datos(monkeypatch, _envelope(404))
-    assert _values("hourly", years=1).is_empty()
+    assert attempted
 
 
 @pytest.mark.parametrize(

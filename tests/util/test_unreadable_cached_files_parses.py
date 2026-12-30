@@ -21,6 +21,7 @@ import polars as pl
 import pytest
 
 from tests.nginx_stub import serving
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.eumetnet.opera import sites as opera_sites
@@ -217,22 +218,26 @@ def test_metoffice_a_year_whose_time_is_none_is_the_one_dropped(
 
 
 def test_metoffice_a_release_listing_that_is_none_is_dropped(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """The listing is read as no release, and is not kept for that."""
+    """The listing is dropped and asked for once more; the second bad body is held for the cooldown."""
     with _Portal(tmp_path, lambda _: b"<html>Service unavailable</html>") as portal:
         monkeypatch.setattr(metoffice_fileindex, "download_file", portal.download)
-        assert metoffice_fileindex.latest_release_version(portal.settings, "token") is None
-        assert portal.held() == [False]
+        with pytest.raises(DownloadError, match="no JSON"):
+            metoffice_fileindex.latest_release_version(portal.settings, "token")
+        assert portal.held() == [True]
 
 
 @pytest.mark.parametrize(
     ("catalogue", "raises"),
-    [(b"data\nfoo,bar\n1,2\nend data\n", True), (b"<html>Service unavailable</html>", False)],
+    [
+        (b"data\nfoo,bar\n1,2\nend data\n", pl.exceptions.PolarsError),
+        (b"<html>Service unavailable</html>", DownloadError),
+    ],
     ids=["columns", "page"],
 )
 def test_metoffice_a_station_catalogue_that_is_none_is_dropped(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, catalogue: bytes, *, raises: bool
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, catalogue: bytes, raises: type[Exception]
 ) -> None:
-    """The release listing is read first, so the catalogue is the second body; a page gives no station and no error."""
+    """The release listing is read first, so the catalogue is the second body; a page is a failed download."""
     listing = json.dumps({"items": [{"name": "00README_catalogue_and_licence.txt"}]}).encode()
     with _Portal(tmp_path, lambda url: listing if url == "listing" else catalogue) as portal:
         monkeypatch.setattr(metoffice_api, "download_file", portal.download)
@@ -245,11 +250,8 @@ def test_metoffice_a_station_catalogue_that_is_none_is_dropped(
 
         monkeypatch.setattr(metoffice_api, "latest_release_version", version)
         request = metoffice_api.MetOfficeObservationRequest(parameters=[("daily", "rain")], settings=portal.settings)
-        if raises:
-            with pytest.raises(pl.exceptions.PolarsError):
-                request.all()
-        else:
-            assert request.all().df.is_empty()
+        with pytest.raises(raises):
+            request.all()
         assert portal.held() == [True, False]
 
 
