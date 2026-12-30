@@ -91,7 +91,7 @@ Swedish Meteorological and Hydrological Institute (Sveriges meteorologiska och h
 #### Overview
 
 SMHI publishes observations from the Swedish weather station network through its open data
-API, covering 1-minute, hourly, daily and monthly resolution. No authentication is required.
+API, covering 1-minute, 15-minute, hourly, daily and monthly resolution. No authentication is required.
 
 </details>
 

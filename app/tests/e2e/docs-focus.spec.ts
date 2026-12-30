@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { stubDocsPicture } from './docs-picture'
 import { gotoWaitsForHydration } from './hydration'
 
 // The keyboard in the documentation (GH-4653, WCAG 2.4.3): the sidebar is the layout's, so a page chosen in it by keyboard does not make the sidebar
@@ -8,6 +9,7 @@ import { gotoWaitsForHydration } from './hydration'
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
 gotoWaitsForHydration(test)
+test.beforeEach(({ page }) => stubDocsPicture(page))
 
 test.use({ viewport: { width: 1280, height: 900 } })
 

@@ -1559,7 +1559,8 @@ class MetnoFrostRequest(TimeseriesRequest):
             # `{"data": []}` is a list without a source, a column of nulls that cannot be unnested. Frost has 4,179, so
             # it is not kept for twelve hours as the network without a station it would read as
             _drop_listing(file, settings, CacheExpiry.METAINDEX, client_kwargs)
-            return pl.LazyFrame()
+            msg = "the answer lists no source"
+            raise DownloadError(file.url.split("?", maxsplit=1)[0], msg)
         df = df.unnest("data")
         # geometry.coordinates: [longitude, latitude, elevation?]. 52 of the 4179 sources (2026-11-07) have
         # no geometry and no position in any other field: ships, rigs and gliders (SN76999 SCARABEO 8,

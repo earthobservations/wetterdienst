@@ -39,6 +39,7 @@ from wetterdienst.util.network import (
     credential_rejected,
     download_file,
     drop_cached_file,
+    drop_unreadable_download,
     fetchable_link,
     not_tried,
     rate_limited,
@@ -759,10 +760,33 @@ class AemetObservationRequest(TimeseriesRequest):
         # (GH-3022) or refuses the key (GH-3018)
         _raise_if_unanswered(payload)
         if isinstance(payload, Exception):
-            log.warning(f"Failed to fetch AEMET stations: {_without_url_secrets_in(str(payload))}")
+            reason = _without_url_secrets_in(str(payload)) or type(payload).__name__
+            if isinstance(payload, FileNotFoundError):
+                # its message is the url alone
+                reason = "404, not found"
+            # an `estado` of 404 is AEMET answering that it has no data; anything else is a list that failed (an HTTP
+            # 404 included: of the fixed address, or of the "datos" link it named), which as an empty one would not
+            # be told from a network without stations (GH-5312)
+            if not (isinstance(payload, _AemetEnvelopeError) and payload.status == HTTPStatus.NOT_FOUND):
+                raise DownloadError(_without_url_secrets(self._endpoint), reason) from payload
+            log.warning(f"Failed to fetch AEMET stations: {reason}")
             return pl.LazyFrame()
 
         inventory = pl.DataFrame(json.loads(payload.decode("latin-1")))
+        if inventory.is_empty():
+            # AEMET has hundreds of stations: `[]` is no inventory, and is not kept for one (GH-5313). The envelope
+            # goes with it, which would name the same "datos" link for as long as it is held
+            drop_unreadable_download(ValueError("an inventory without a station"))
+            drop_cached_file(
+                self._endpoint,
+                settings.cache_dir,
+                CacheExpiry.METAINDEX,
+                _client_kwargs(settings),
+                cache_disable=settings.cache_disable,
+                use_certifi=settings.use_certifi,
+                cooldown=True,
+            )
+            raise DownloadError(_without_url_secrets(self._endpoint), "the inventory lists no station")
         df = inventory.select(
             pl.col("indicativo").alias("station_id"),
             # the inventory pads some names with blanks (`PORTOCOLOM  `), which a comparison of the name misses

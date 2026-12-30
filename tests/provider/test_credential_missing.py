@@ -10,6 +10,7 @@ from wetterdienst.exceptions import CredentialMissingError
 from wetterdienst.provider.aemet.observation.api import AemetObservationRequest
 from wetterdienst.provider.knmi.observation.api import KnmiObservationRequest
 from wetterdienst.provider.metno.frost.api import MetnoFrostRequest
+from wetterdienst.provider.metoffice.observation.api import MetOfficeObservationRequest
 from wetterdienst.settings import Settings
 
 UTC = dt.UTC
@@ -21,6 +22,7 @@ UTC = dt.UTC
         (KnmiObservationRequest, [("daily", "data", "temperature_air_mean_2m")], "knmi_edr", "WD_AUTH__KNMI_EDR"),
         (AemetObservationRequest, [("daily", "data", "temperature_air_mean_2m")], "aemet", "WD_AUTH__AEMET"),
         (MetnoFrostRequest, [("hourly", "data", "temperature_air_2m")], "metno_frost", "WD_AUTH__METNO_FROST"),
+        (MetOfficeObservationRequest, [("daily", "rain", "precipitation_amount")], "ceda", "WD_AUTH__CEDA"),
     ],
 )
 def test_a_request_without_its_credential_raises_credential_missing_error(

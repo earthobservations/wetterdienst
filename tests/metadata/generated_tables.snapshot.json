@@ -2774,6 +2774,9 @@
     "sunshine_duration | minute | sun_duration",
     "radiation_global_intensity_mean | watt_per_square_meter | short_wave_from_sky_avg"
   ],
+  "smhi/observation/15_minutes/data": [
+    "precipitation_amount | millimeter | 14"
+  ],
   "smhi/observation/1_minute/data": [
     "temperature_air_2m | degree_celsius | 45",
     "pressure_air_sea_level | hectopascal | 44",
@@ -2802,6 +2805,25 @@
     "pressure_air_sea_level | hectopascal | 9",
     "cloud_cover_total | percent | 16",
     "visibility | meter | 12"
+  ],
+  "smhi/observation/hourly/solar": [
+    "sunshine_duration | second | 10",
+    "radiation_global_intensity_mean | watt_per_square_meter | 11",
+    "radiation_sky_long_wave_intensity_mean | watt_per_square_meter | 24"
+  ],
+  "smhi/observation/hourly/cloudiness": [
+    "cloud_cover_layer1 | one_eighth | 29",
+    "cloud_height_layer1 | meter | 28",
+    "cloud_cover_layer2 | one_eighth | 31",
+    "cloud_height_layer2 | meter | 30",
+    "cloud_cover_layer3 | one_eighth | 33",
+    "cloud_height_layer3 | meter | 32",
+    "cloud_cover_layer4 | one_eighth | 35",
+    "cloud_height_layer4 | meter | 34"
+  ],
+  "smhi/observation/hourly/temperature_extreme": [
+    "temperature_air_min_2m_last_12h | degree_celsius | 26",
+    "temperature_air_max_2m_last_12h | degree_celsius | 27"
   ],
   "smhi/observation/monthly/data": [
     "temperature_air_mean_2m | degree_celsius | 22",

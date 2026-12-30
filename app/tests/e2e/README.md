@@ -138,7 +138,7 @@ tests/e2e/
 ### API Tests (`api.spec.ts`)
 - Tests backend API endpoints directly
 - Verifies data structure and response codes
-- Tests: providers, coverage, stations, values, stripes endpoints
+- Tests: providers and coverage, and the errors of requests with no parameters
 
 ### Page Tests (`pages.spec.ts`)
 - Tests page rendering and navigation

@@ -53,9 +53,11 @@ from aiohttp import (
     ClientResponseError,
     ClientSSLError,
     ClientTimeout,
+    SocketTimeoutError,
     TCPConnector,
     TraceConfig,
     TraceRequestEndParams,
+    TraceRequestExceptionParams,
     TraceRequestRedirectParams,
     TraceRequestStartParams,
 )
@@ -68,6 +70,7 @@ from fsspec.implementations import cache_metadata as _fsspec_cache_metadata
 from fsspec.implementations.cache_metadata import CacheMetadata
 from fsspec.implementations.cached import WholeFileCacheFileSystem
 from fsspec.implementations.http import HTTPFileSystem as _HTTPFileSystem
+from fsspec.implementations.http import HTTPStreamFile
 from fsspec.utils import atomic_write, isfilelike
 
 from wetterdienst.exceptions import (
@@ -718,6 +721,7 @@ async def _read_capped(response: ClientResponse, max_bytes: int, in_use: Path | 
         if received > max_bytes:
             raise _too_large(max_bytes)
         chunks.append(chunk)
+        _note_body()
         if in_use is not None:
             _note_use(in_use)
     return b"".join(chunks)
@@ -733,6 +737,9 @@ class _CappedResponse(ClientResponse):
     (`response_class`), so that no reader of this module has to remember to count. A body that is past it is a
     `DownloadRefusedError`, which is raised as a failed listing or download is.
     """
+
+    #: the host of this response as the breaker knows it, for a body that is read after the request (GH-4902)
+    answering: tuple[str, int | None, str | None] | None = None
 
     async def read(self) -> bytes:
         """Read the body, refusing it past the ceiling: at once where it says it is larger, as it arrives if not."""
@@ -757,6 +764,7 @@ class _CappedWriter:
         self._written += len(data)
         if self._written > self._max_bytes:
             raise _too_large(self._max_bytes)
+        _note_body()
         return self._target.write(data)
 
     def __getattr__(self, name: str) -> object:
@@ -916,6 +924,7 @@ def _redirect_guard() -> TraceConfig:
 
     It also hands the `Last-Modified` of the response that ends a request to the caller that passed a dict as
     `trace_request_ctx`, which is how a download learns the date of the file it fetched with no request of its own.
+    It also tells the host breaker of each response header, and of a request that got none.
     """
     trace = TraceConfig()
 
@@ -923,6 +932,8 @@ def _redirect_guard() -> TraceConfig:
         context.first_url = str(params.url)
 
     async def check_redirect(_session: object, context: SimpleNamespace, params: TraceRequestRedirectParams) -> None:
+        # a redirect is an answer too, and is noted here so that a refused one is noted as well
+        _note_answer()
         _check_redirect(params.response, params.headers, context.first_url)
 
     async def note_last_modified(_session: object, context: SimpleNamespace, params: TraceRequestEndParams) -> None:
@@ -935,9 +946,18 @@ def _redirect_guard() -> TraceConfig:
     async def note_connecting(_session: object, _context: SimpleNamespace, _params: object) -> None:
         _connecting_since.set(time.monotonic())
 
+    async def note_answered(_session: object, _context: SimpleNamespace, _params: object) -> None:
+        _note_answer()
+
+    async def note_unanswered(_session: object, _context: SimpleNamespace, params: TraceRequestExceptionParams) -> None:
+        _note_no_answer(params.exception)
+
     trace.on_connection_create_start.append(note_connecting)
     trace.on_request_start.append(remember_first_url)
+    # a redirect is an answer too, told before it is checked
     trace.on_request_redirect.append(check_redirect)
+    trace.on_request_end.append(note_answered)
+    trace.on_request_exception.append(note_unanswered)
     trace.on_request_end.append(note_last_modified)
     trace.on_request_end.append(_note_refusal)
     return trace
@@ -1474,7 +1494,53 @@ class _HostRefusingError(ClientConnectorError):
 
 
 class _HostSilentError(TimeoutError):
-    """Not tried: the host did not accept a connection a moment ago (`util.host_breaker`)."""
+    """Not tried: the host did not accept or answer a moment ago (`util.host_breaker`)."""
+
+
+@dataclass
+class _Request:
+    """A request that is on its connection and not yet answered, for `host_breaker`."""
+
+    key: tuple[str, int | None, str | None]
+    url: str
+    began: float
+    #: how long it waits for the next bytes, the first ones included
+    limit: float | None
+    probe: int | None
+
+
+#: the request of this task that `_BreakerConnector` connected last, until its response header or its failure
+_unanswered: ContextVar[_Request | None] = ContextVar("wd_unanswered", default=None)
+
+
+#: the host whose response the request of this task got, while its body is read
+_answering: ContextVar[tuple[str, int | None, str | None] | None] = ContextVar("wd_answering", default=None)
+
+
+def _note_answer() -> None:
+    """Tell the breaker of the response header that the request of this task got."""
+    if (request := _unanswered.get()) is not None:
+        _unanswered.set(None)
+        _answering.set(request.key)
+        host_breaker.answered(request.key)
+
+
+def _note_body() -> None:
+    """Tell the breaker of bytes of a body: a host that is sending us a file answers, whatever else waits on it."""
+    if (key := _answering.get()) is not None:
+        host_breaker.answered(key)
+
+
+def _note_no_answer(error: BaseException) -> None:
+    """Tell the breaker of a request that ended without a response header."""
+    if (request := _unanswered.get()) is None:
+        return
+    _unanswered.set(None)
+    limit = request.limit
+    if isinstance(error, SocketTimeoutError) and limit and limit >= host_breaker_module.SILENT_SECONDS:
+        host_breaker.silent(request.key, request.url, began=request.began, probe=request.probe)
+    elif request.probe is not None:
+        host_breaker.released(request.key, request.probe)
 
 
 #: on an error whose chain is cut (raised `from None`), the reason the breaker refused it with
@@ -1519,6 +1585,8 @@ _NO_CONNECTION_ERRNOS = frozenset(
 class _BreakerConnector(TCPConnector):
     """A `TCPConnector` that does not connect to a host that failed to lately (`util.host_breaker`).
 
+    It notes the request it connected, for the trace to tell whether it was answered (`_redirect_guard`).
+
     It does nothing while the breaker is off. Here, and not around a download, because this is where a connection is
     made: a copy from the cache never comes here, a listing, a post and a redirect to another host do.
     """
@@ -1528,6 +1596,30 @@ class _BreakerConnector(TCPConnector):
             return await super().connect(req, traces, timeout)
         proxy = req.proxy
         key = (req.url.host or "", req.url.port, f"{proxy.host}:{proxy.port}" if proxy else None)
+        if (repeated := _unanswered.get()) is not None:
+            # aiohttp sends a request again itself where its connection was dropped: the try it holds is this one's
+            _unanswered.set(None)
+            if repeated.probe is not None:
+                host_breaker.released(repeated.key, repeated.probe)
+        may_send, request_probe = host_breaker.admit_request(key)
+        if not may_send:
+            raise self._not_tried(req, "silent")
+        try:
+            connection = await self._connect(key, req, traces, timeout)
+        except BaseException:
+            if request_probe is not None:
+                host_breaker.released(key, request_probe)
+            raise
+        _unanswered.set(_Request(key, str(req.url), host_breaker.started(), timeout.sock_read, request_probe))
+        return connection
+
+    async def _connect(
+        self,
+        key: tuple[str, int | None, str | None],
+        req: ClientRequest,
+        traces: list[Trace],
+        timeout: ClientTimeout,  # noqa: ASYNC109
+    ) -> Connection:
         kind, probe = await self._admit(key)
         if kind is not None:
             raise self._not_tried(req, kind)
@@ -1573,10 +1665,24 @@ class _BreakerConnector(TCPConnector):
     @staticmethod
     def _not_tried(req: ClientRequest, kind: Kind) -> Exception:
         reason = "not asked again for a few seconds"
-        if kind == "timeout":
-            return _HostSilentError(f"{req.url.host} did not accept a connection a moment ago and is {reason}")
+        if kind != "refused":
+            what = "did not accept a connection" if kind == "timeout" else "did not answer"
+            return _HostSilentError(f"{req.url.host} {what} a moment ago and is {reason}")
         refused = ConnectionRefusedError(errno.ECONNREFUSED, f"refused a moment ago, {reason}")
         return _HostRefusingError(req.connection_key, refused)
+
+
+class _NotedStreamFile(HTTPStreamFile):
+    """A body read as it is asked for, whose pieces are answers of its host to the breaker (GH-4902)."""
+
+    async def _read(self, num: int = -1) -> bytes:
+        out = await super()._read(num)
+        # each read is a task of its own, so the host is kept on the response and not found in the context
+        if out and (key := getattr(self.r, "answering", None)) is not None:
+            host_breaker.answered(key)
+        return out
+
+    read = sync_wrapper(_read)
 
 
 class HTTPFileSystem(_HTTPFileSystem):
@@ -1678,6 +1784,14 @@ class HTTPFileSystem(_HTTPFileSystem):
         if response.status == HTTPStatus.NOT_FOUND:
             raise RemoteFileNotFoundError(url)
         _raise_for_status(response)
+        if isinstance(response, _CappedResponse):
+            response.answering = _answering.get()
+
+    def _open(self, path: str, *args, **kwargs) -> object:  # noqa: ANN002, ANN003
+        file = super()._open(path, *args, **kwargs)
+        if type(file) is HTTPStreamFile:
+            file.__class__ = _NotedStreamFile
+        return file
 
     async def _cat_file(self, url: str, start: int | None = None, end: int | None = None, **kwargs) -> bytes:  # noqa: ANN003
         """Read a whole file, up to ``max_bytes`` of it (`MAX_DOWNLOAD_BYTES` unless given) and `MAX_DOWNLOAD_SECONDS`.
@@ -3688,6 +3802,14 @@ def _worth_retrying_download(error: Exception) -> bool:
     return isinstance(error, FileNotFoundError) or _worth_retrying(error)
 
 
+def _worth_retrying_but_the_missing(error: Exception) -> bool:
+    """Give `_worth_retrying_download`'s answer, but for the 404 of the server (`download_file`'s ``retry_missing``).
+
+    Only that one: a `FileNotFoundError` of this machine, a cache file that went while it was written, is asked again.
+    """
+    return not isinstance(error, RemoteFileNotFoundError) and _worth_retrying_download(error)
+
+
 def _worth_retrying_listing(error: Exception) -> bool:
     """Whether a failed listing is worth another attempt: the same answer as for a post.
 
@@ -4187,6 +4309,7 @@ def download_file(
     refetch_before: float | None = None,
     refetch_undated: bool = False,
     fetch_url: str | None = None,
+    retry_missing: bool = True,
 ) -> File:
     """Download a specified file from the server.
 
@@ -4225,6 +4348,9 @@ def download_file(
             gone within the hour, a pre-signed link: kept under a name of its own, the copy is found again by a
             request that has no link yet (`read_cached_copy`). The address is not logged and is in no error, which
             name `url`. Where nothing is cached (`cache_disable`, `NO_CACHE`) the file is fetched from it all the same.
+        retry_missing: Whether a 404 is asked again like a failure. Right for an address taken from a listing, which
+            may race a publication; False for one the caller builds without a listing, where a file that is not there
+            is an answer (GH-5326). A failure worth retrying, a 5xx or a timeout, is retried either way.
 
     Returns:
         A BytesIO object containing the downloaded file.
@@ -4262,7 +4388,8 @@ def download_file(
         # Two attempts and no time budget: stamina's default of 45 seconds would deny the second
         # attempt to a download that streamed for longer than that before failing, and a numeric
         # timeout no longer ends an attempt after that many seconds (GH-2258)
-        for attempt in stamina.retry_context(on=_worth_retrying_download, attempts=attempts, timeout=None):
+        retried = _worth_retrying_download if retry_missing else _worth_retrying_but_the_missing
+        for attempt in stamina.retry_context(on=retried, attempts=attempts, timeout=None):
             with attempt:
                 # a retry is not begun, after its pause, for a request whose answer has gone in the meantime. The
                 # pause itself is the retry library's and is not cut: a second or so
@@ -5433,8 +5560,11 @@ def download_files(
     cache_disable: bool = False,
     use_certifi: bool = False,
     refetch_before: Mapping[str, float] | None = None,
+    retry_missing: bool = True,
 ) -> list[File]:
     """Download multiple files from the server concurrently.
+
+    `retry_missing` is `download_file`'s, for every url.
 
     `refetch_before` names, by url, the time before which the copy held of a file is fetched again (`download_file`).
 
@@ -5470,6 +5600,7 @@ def download_files(
                 cache_disable=cache_disable,
                 use_certifi=use_certifi,
                 refetch_before=(refetch_before or {}).get(url),
+                retry_missing=retry_missing,
             )
         if file.is_rate_limited:
             limited.append(file)

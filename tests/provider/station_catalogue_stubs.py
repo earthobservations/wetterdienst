@@ -629,6 +629,7 @@ def _metoffice(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "12812,STONETHWAITE ,stonethwaite,cumbria,Met Office,54.5,-3.15,150,1960,2009\n"
         "end data\n"
     )
+    monkeypatch.setenv("WD_AUTH__CEDA", "ceda-user:ceda-pass")
     monkeypatch.setattr(metoffice_api, "get_ceda_token", lambda _settings: "token")
     monkeypatch.setattr(metoffice_api, "latest_release_version", lambda _settings, _token: "202607")
     _serve(monkeypatch, metoffice_api, {"station-metadata": catalogue.encode("utf8")})

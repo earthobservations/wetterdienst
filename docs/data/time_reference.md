@@ -71,7 +71,7 @@ Follow the link for every resolution and parameter.
 | [NRCS](time_reference/nrcs.md) | instant; totals end | 00 to 24 standard time |
 | [NWS](time_reference/nws.md) | instant; precipitation end | none served |
 | [RMI](time_reference/rmi.md) | end¹ | UTC day |
-| [SMHI](time_reference/smhi.md) | instant or not stated | differs by parameter |
+| [SMHI](time_reference/smhi.md) | instant, end¹ or not stated | differs by parameter |
 
 <details>
 <summary>How to read the details</summary>

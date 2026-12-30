@@ -1,6 +1,6 @@
 # Observation
 
-Measurements of the weather stations in Sweden, 1-minute, hourly, daily and monthly.
+Measurements of the weather stations in Sweden, 1-minute, 15-minute, hourly, daily and monthly.
 
 ```{provider-facts} smhi/observation
 ```
@@ -69,6 +69,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 - **History:** the checked archive and the latest months are merged for you.
 - **1-minute** values cover only the latest day.
+- **Sunshine and radiation** are the hourly dataset `solar`, measured at the radiation stations.
 - **Quality:** `G` is a checked value, `Y` may be unchecked, suspect or aggregated ([more](#quality-flag)).
 
 ## Datasets
@@ -81,7 +82,7 @@ The [MCP](../../../../usage/mcp.md) tool `values`:
 
 #### Overview
 
-SMHI's Open Data platform provides access to 1-minute, hourly, daily and monthly
+SMHI's Open Data platform provides access to 1-minute, 15-minute, hourly, daily and monthly
 observation values from SMHI's meteorological station network across Sweden. No API
 key or registration is required — the API is fully public.
 
@@ -96,7 +97,13 @@ observation feed.
 
 Not every station measures every parameter — a station/parameter combination that
 SMHI doesn't have simply contributes no rows, the same as a station reporting no data
-for a requested date range.
+for a requested date range. wetterdienst asks for no file of a parameter at a station that SMHI's
+station list of the parameter does not have. A station the list has is asked for both periods,
+whatever dates the list states for it, as the list is kept for twelve hours and lags the files; a
+station that SMHI adds to a parameter is asked for it once the list is read anew.
+
+Sunshine and radiation are the hourly dataset `solar`, apart from `data`: the radiation stations
+mostly measure nothing else.
 
 #### Quality flag
 
@@ -124,6 +131,7 @@ conditions.
 :hidden:
 
 1_minute.md
+15_minutes.md
 hourly.md
 daily.md
 monthly.md

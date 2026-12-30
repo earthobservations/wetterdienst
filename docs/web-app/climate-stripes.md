@@ -1,15 +1,102 @@
 # Climate stripes
 
+Climate stripes, also called warming stripes, show how the climate of one station has changed. Each stripe is one
+year: blue for a year cooler than the reference, red for a warmer one.
+
+<p><a class="docs-open-tool" href="/stripes">Open the Climate stripes</a></p>
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/climate-stripes/result-narrow-light.webp" width="780" height="1408">
+<img src="/shots/climate-stripes/result-wide-light.webp" alt="The climate stripes of Hohenpeißenberg from 1781 to 2025: blue in the early years, deep red in the latest" width="1100" height="913" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/climate-stripes/result-narrow-dark.webp" width="780" height="1408">
+<img src="/shots/climate-stripes/result-wide-dark.webp" alt="The climate stripes of Hohenpeißenberg from 1781 to 2025: blue in the early years, deep red in the latest" width="1100" height="913" loading="lazy" :zoom="false">
+</picture>
+<figcaption>Temperature at Hohenpeißenberg from 1781 to 2025. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
+
+## What you can do
+
+Four steps take you from a station to a picture of its climate.
+
+### 1. Pick a station
+
+Choose the **Weather element**, temperature or precipitation, and the **Data source**: DWD for Germany, or NOAA's GHCN daily for the world. Then search for a station, or pick it on the map.
+
+**Tip:** **Available** shows the years the station has. Leave **Start year** and **End year** empty for all of them.
+
+<picture class="docs-shot docs-shot-light">
+<img src="/shots/climate-stripes/station-light.webp" alt="The choice of the station and of the first and last year" width="382" height="321" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<img src="/shots/climate-stripes/station-dark.webp" alt="The choice of the station and of the first and last year" width="382" height="321" loading="lazy" :zoom="false">
+</picture>
+
+### 2. Read the stripes
+
+Press **Show**. Each stripe is one year. Blue is cooler than the reference and red is warmer. For precipitation, brown is drier and teal is wetter.
+
+**Tip:** a long record is easier to read after zooming in with the buttons above the chart.
+
+### 3. See the numbers
+
+Switch to **Table** for each year's value, its difference from the reference and its class. You can save the table as CSV.
+
+<picture class="docs-shot docs-shot-light">
+<img src="/shots/climate-stripes/table-light.webp" alt="The table with year, value, anomaly and class" width="390" height="482" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<img src="/shots/climate-stripes/table-dark.webp" alt="The table with year, value, anomaly and class" width="390" height="482" loading="lazy" :zoom="false">
+</picture>
+
+### 4. Take the picture with you
+
+**Download image** saves it as PNG, JPG or SVG, and copies the address of an image for a website. **Get this data** gives you the request behind a DWD station's stripes.
+
+## Example
+
 ```{include} ../../app/i18n/about/stripes.en.md
+:start-after: ## Example
+:end-before: ## Questions
 ```
 
-## The page
+## Ways to look at the years
+
+| View | What you see |
+| --- | --- |
+| **Stripes** | One coloured stripe for each year |
+| **Bars** | The same years as bars, as tall as their difference from the reference |
+| **Bars with scale** | The bars with an axis for the difference and one for the years |
+| **Table** | Every year with its value, anomaly and class |
+
+## More details
+
+<details>
+<summary>
+
+### The page
+
+</summary>
+
+```{include} ../../app/i18n/about/stripes.en.md
+:start-after: show how the climate of one station has changed.
+:end-before: ## Example
+```
 
 The warming stripes of a DWD station or of a station of NOAA's GHCN daily, for temperature or precipitation, which the app makes itself of the annual values of the API (see [How the app makes the stripes](#how-the-app-makes-the-stripes)).
 
 The stripes ask for the unit that the Settings page chooses for their kind; see [Units in the tools](search-and-settings.md#units-in-the-tools). The stripes of a station are also an image for another site: see [Climate stripes as an image](embedding.md#climate-stripes-as-an-image). Its address is in the **Download image** menu under the stripes (**Copy image address**; **Copy address of the stripes image** in the views with bars).
 
-## How the app makes the stripes
+</details>
+
+<details>
+<summary>
+
+### How the app makes the stripes
+
+</summary>
 
 The climate stripes are made by the app, from the annual values of the generic API: the stations of
 `/api/stations` and the years of `/api/values` (`dwd/observation`, `annual/climate_summary` and
@@ -38,10 +125,90 @@ connection is given up, in the queue or under way, unless another client waits f
 does not answer in 90 seconds is a `504`. Neither route is part of the backend's API: a deployment that serves the app serves them, one that serves the backend
 alone does not.
 
-## The tour
+</details>
+
+<details>
+<summary>
+
+### The tour
+
+</summary>
 
 **Show me how** leads you through the page in four steps with the temperature of Hohenpeißenberg: the station, what the colours mean, the years and the picture to take with you.
 
 The button stands in the empty area, and on a phone under the head of the page. Once you have a result, it is in the head of the page.
 
 Your own choice and result are kept and come back when the tour ends. End it at any time with the X or the Escape key. If the data cannot be loaded, the tour says so and offers **Retry**.
+
+</details>
+
+## Questions
+
+<details>
+<summary>
+
+### Why is a year blank?
+
+</summary>
+
+```{include} ../../app/i18n/about/stripes.en.md
+:start-after: ### Why is a year blank?
+:end-before: ### Which temperature do the stripes of GHCN daily use?
+```
+
+</details>
+
+<details>
+<summary>
+
+### Which temperature do the stripes of GHCN daily use?
+
+</summary>
+
+```{include} ../../app/i18n/about/stripes.en.md
+:start-after: ### Which temperature do the stripes of GHCN daily use?
+:end-before: ### Can I show the stripes of a station in a README or on a web page?
+```
+
+</details>
+
+<details>
+<summary>
+
+### Can I show the stripes of a station in a README or on a web page?
+
+</summary>
+
+```{include} ../../app/i18n/about/stripes.en.md
+:start-after: ### Can I show the stripes of a station in a README or on a web page?
+:end-before: ### How are the colours chosen?
+```
+
+</details>
+
+<details>
+<summary>
+
+### How are the colours chosen?
+
+</summary>
+
+```{include} ../../app/i18n/about/stripes.en.md
+:start-after: ### How are the colours chosen?
+:end-before: ### What do the bars and the table show?
+```
+
+</details>
+
+<details>
+<summary>
+
+### What do the bars and the table show?
+
+</summary>
+
+```{include} ../../app/i18n/about/stripes.en.md
+:start-after: ### What do the bars and the table show?
+```
+
+</details>

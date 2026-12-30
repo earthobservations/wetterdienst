@@ -4508,6 +4508,55 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
     # (every minute) of the 1 minute parameters; that is left out on purpose, as the cadence is the station's (seen on
     # 2026-12-18, GH-4861: Abisko 1,547 values a day, Stockholm-Bromma 25, Umåker one every 5 minutes)
     "SmhiObservationMetadata": {
+        ("15_minutes", "data", "14"): "Precipitation amount. Sum over 15 minutes, four times per hour.",
+        ("hourly", "solar", "10"): (
+            "Sunshine duration, the time the direct radiation exceeds 120 W/m². Sum over the hour ending at the "
+            "timestamp."
+        ),
+        ("hourly", "solar", "11"): (
+            "Global irradiance on a horizontal surface. Mean over the hour ending at the timestamp."
+        ),
+        ("hourly", "solar", "24"): (
+            "Long-wave irradiance from the atmosphere onto a horizontal surface. Mean over one hour, once per hour."
+        ),
+        ("hourly", "temperature_extreme", "26"): (
+            "Air temperature at 2 m. Minimum over the 12 hours ending at the timestamp, given at 06 and 18 UTC only."
+        ),
+        ("hourly", "temperature_extreme", "27"): (
+            "Air temperature at 2 m. Maximum over the 12 hours ending at the timestamp, given at 06 and 18 UTC only."
+        ),
+        ("hourly", "cloudiness", "29"): (
+            "Cloud amount of the lowest layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "28"): (
+            "Height of the base of the lowest cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null. A height can stand beside a sky that cannot be seen."
+        ),
+        ("hourly", "cloudiness", "31"): (
+            "Cloud amount of the second layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "30"): (
+            "Height of the base of the second cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null."
+        ),
+        ("hourly", "cloudiness", "33"): (
+            "Cloud amount of the third layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "32"): (
+            "Height of the base of the third cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null."
+        ),
+        ("hourly", "cloudiness", "35"): (
+            "Cloud amount of the fourth layer, in eighths. Instantaneous value, once per hour. The source's codes "
+            "that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null."
+        ),
+        ("hourly", "cloudiness", "34"): (
+            "Height of the base of the fourth cloud layer. Instantaneous value, once per hour. The source's 0, "
+            "where it gives no height, is null."
+        ),
         ("1_minute", "data", "43"): "Relative humidity at 2 m. Instantaneous value.",
         ("1_minute", "data", "44"): "Air pressure reduced to sea level. Instantaneous value.",
         ("1_minute", "data", "45"): "Air temperature at 2 m. Instantaneous value.",

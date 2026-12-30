@@ -98,6 +98,11 @@ skipped directory is told on its own.
 - `dwd/swsmos` tells the cause of the newest run it could not read: a 404 is a withdrawn run, a zero-byte 200 an empty
   body, an unparseable body an unreadable one, a directory with files and no run a file the reader cannot use, an empty
   or missing one an empty directory.
+- `knmi/observation` tells a closed station whose dates the API refused: its values are not affected, but it is listed
+  without an `end_timestamp`, as if still open. The full station list (`all`) names it, and an answer of values only if
+  it reads that station (`interpolate` and `summarize` included; in Python `values().all()`, not the results of
+  `query()`). A filtered station list (`station`, `name`, `rank`, a distance, a box and so on) shows such a
+  station without an end and without a warning.
 - `dwd/pollen` and `dwd/uvi` tell a region or place the file does not hold as a file with no forecast of the station,
   which a retry does not change.
 

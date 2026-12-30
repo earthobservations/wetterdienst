@@ -222,6 +222,21 @@ function readList(): SavedPlaceList | null {
   }
 }
 
+/**
+ * What the browser holds now, to apply a change to (GH-5330): an empty list where it holds none (never kept, or cleared), null where it
+ * cannot be asked or what it holds is not a list, and then the visit's own list stands
+ */
+export function heldSavedPlaces(): SavedPlaceList | null {
+  try {
+    if (localStorage.getItem(SAVED_PLACES_STORAGE_KEY) === null)
+      return { places: [], defaultId: null }
+  }
+  catch {
+    return null
+  }
+  return readList()
+}
+
 /** Keeps the list in the browser; false where the browser refuses (the list is then the visit's) */
 export function writeSavedPlaces(list: SavedPlaceList): boolean {
   try {
@@ -272,10 +287,10 @@ function oldPlace(): SavedPlaceDraft | null {
  * `wd-place` stays as it is and is looked at again by the next page that starts; it is never used as a place, and never overrides the default. A read
  * that follows another tab (`takeOver` false) takes nothing over.
  */
-export function readSavedPlaces(takeOver = true): SavedPlaceList {
+export function readSavedPlaces(takeOver = true, onWrite?: (kept: boolean) => void): SavedPlaceList {
   const hadList = readList()
   const list = hadList ?? { places: [], defaultId: null }
-  return takeOver ? takeOverInto(list) : list
+  return takeOver ? takeOverInto(list, onWrite) : list
 }
 
 /**
@@ -283,7 +298,7 @@ export function readSavedPlaces(takeOver = true): SavedPlaceList {
  * `wd-place` where the list was kept; the list unchanged where there is nothing to take over or no room. Also tried before the station of the
  * reader's position is written to `wd-place`, which a leftover would else be replaced by.
  */
-export function takeOverInto(list: SavedPlaceList): SavedPlaceList {
+export function takeOverInto(list: SavedPlaceList, onWrite?: (kept: boolean) => void): SavedPlaceList {
   const old = oldPlace()
   if (!old)
     return list
@@ -292,7 +307,9 @@ export function takeOverInto(list: SavedPlaceList): SavedPlaceList {
     return list
   const entry: SavedPlace = { id: newPlaceId(), origin: old.name, ...old }
   const next: SavedPlaceList = known ? list : { ...list, places: [...list.places, entry] }
-  if (writeSavedPlaces(next)) {
+  const written = writeSavedPlaces(next)
+  onWrite?.(written)
+  if (written) {
     try {
       localStorage.removeItem(OLD_PLACE_STORAGE_KEY)
     }

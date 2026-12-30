@@ -35,10 +35,10 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.settings import FETCH_AHEAD_MAX
 from wetterdienst.util.cancellation import cancellable
 from wetterdienst.util.cancellation import current as current_cancellation
-from wetterdienst.util.network import _without_url_secrets, download_file, rate_limited
+from wetterdienst.util.network import RemoteFileNotFoundError, _without_url_secrets, download_file, rate_limited
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Collection, Mapping, Sequence
 
     from wetterdienst.model.metadata import DatasetModel
     from wetterdienst.settings import Settings
@@ -77,6 +77,8 @@ class FilesAhead:
     ttls: Mapping[str, CacheExpiry] = field(default_factory=dict)
     """The expiry of the URLs whose own is named here, a settled file being kept longer than one that is still written
     to (GH-3929): a hook may name every URL, or only those that differ from ``ttl``, and the rest have ``ttl``."""
+    once: Collection[str] = frozenset()
+    """The URLs the provider downloads with `download_file`'s ``retry_missing=False``."""
 
     def ttl_of(self, url: str) -> CacheExpiry:
         """Give the expiry the provider downloads ``url`` with."""
@@ -157,6 +159,8 @@ class _Fetch:
     #: download's, which fetches a station's files side by side where this fetches them one after the other
     stop: threading.Event
     future: Future[None] | None = None
+    #: the urls that are not asked again where they answer 404
+    once: frozenset[str] = frozenset()
 
 
 class FetchAhead:
@@ -194,6 +198,7 @@ class FetchAhead:
         stations: Callable[[int], tuple[str, list[DatasetModel]] | None],
         count: int,
         files_of: Callable[[str, list[DatasetModel]], FilesAhead | None],
+        missing: set[str] | None = None,
     ) -> None:
         """Prepare to fetch ahead for ``count`` positions of a walk.
 
@@ -204,6 +209,7 @@ class FetchAhead:
                 the walk skips.
             count: how many positions the walk has.
             files_of: the provider's `_files_ahead`.
+            missing: where the URLs answered with a 404 are noted, for a reader that does not ask them again.
 
         """
         self._settings = settings
@@ -211,6 +217,7 @@ class FetchAhead:
         self._stations = stations
         self._count = count
         self._files_of = files_of
+        self._missing = set() if missing is None else missing
         self._workers: _Workers | None = None
         self._fetches: dict[int, _Fetch] = {}
         #: the positions whose files have been asked of the provider, whether or not they are fetched ahead
@@ -335,7 +342,12 @@ class FetchAhead:
             return
         if self._workers is None:
             self._workers = _Workers(self._depth, "wetterdienst-fetch-ahead")
-        job = _Fetch(urls=urls, ttls={url: files.ttl_of(url) for url in urls}, stop=threading.Event())
+        job = _Fetch(
+            urls=urls,
+            ttls={url: files.ttl_of(url) for url in urls},
+            once=frozenset(files.once),
+            stop=threading.Event(),
+        )
         self._fetches[position] = job
         job.future = self._workers.submit(self._fetch, job)
 
@@ -366,6 +378,7 @@ class FetchAhead:
                             client_kwargs=self._settings.fsspec_client_kwargs,
                             cache_disable=self._settings.cache_disable,
                             use_certifi=self._settings.use_certifi,
+                            retry_missing=url not in job.once,
                         )
                 finally:
                     slot.release()
@@ -374,6 +387,9 @@ class FetchAhead:
                     error.__cause__ = file.content if isinstance(file.content, Exception) else None
                     self._note_rate_limit(error)
                     return
+                # the server's 404 alone: a cache file that went on this machine reads as one too
+                if isinstance(file.content, RemoteFileNotFoundError):
+                    self._missing.add(url)
                 if isinstance(file.content, Exception) and file.status != HTTPStatus.NOT_FOUND:
                     log.info(f"Fetch-ahead stops: {_without_url_secrets(url)} failed with {file.status}")
                     self._failed.set()
