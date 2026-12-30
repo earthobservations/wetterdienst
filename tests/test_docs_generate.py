@@ -95,15 +95,19 @@ def test_the_definitions_are_tables_with_a_row_for_each_member() -> None:
 
 
 def test_the_licence_table_has_a_row_for_each_provider_and_reads_its_text_as_text() -> None:
-    """A row for each provider, the licence a link to its text with its name beside it."""
+    """A row for each provider, the licence a link to its text, the name its identifier stands for told below."""
     rows = provider_licenses.license_rows()
     lines = provider_licenses.provider_licenses_markdown(rows).splitlines()
 
-    assert lines[0] == "| Provider | Networks | Licence | Credit line |"
-    assert len(lines) == 2 + len(rows)
-    dwd = next(line for line in lines if line.startswith("| [Deutscher Wetterdienst]") or "(dwd/index.md)" in line)
+    table = [line for line in lines if line.startswith("|")]
+    assert table[0] == "| Provider | Networks | Licence | Credit line |"
+    assert len(table) == 2 + len(rows)
+    dwd = next(line for line in table if "(dwd/index.md)" in line)
     assert "[CC-BY-4.0](<https://" in dwd
-    assert "(Creative Commons Attribution 4.0 International)" in dwd
+    assert lines.count("- CC-BY-4.0: Creative Commons Attribution 4.0 International") == 1
+    # the box the app's styles find the table by, with the blank lines that leave its inside Markdown
+    assert lines[:2] == ['<div class="docs-licences">', ""]
+    assert lines[-2:] == ["", "</div>"]
 
 
 def test_a_cell_of_markup_characters_is_escaped_and_on_one_line() -> None:
@@ -116,7 +120,7 @@ def test_a_cell_of_markup_characters_is_escaped_and_on_one_line() -> None:
         attribution="line one\nline `two` [x](y) <b> {term}",
     )
 
-    line = provider_licenses.provider_licenses_markdown([row]).splitlines()[2]
+    line = provider_licenses.provider_licenses_markdown([row]).splitlines()[4]
 
     assert line == (
         "| [A \\| B \\*c\\*](x/index.md) | n1, n2 | None stated by the provider | "

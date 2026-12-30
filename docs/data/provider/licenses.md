@@ -5,18 +5,6 @@ before you publish anything built on the data. It is the maintainers' reading of
 advice, and it does not settle what a licence requires of you: that is for the licence and the provider's own terms,
 which the licence column links.
 
-A row has the networks that declare these terms; a provider whose networks disagreed would have a row for each set. The table is built, when these docs are, from the same declarations
-that every answer of the library reports as `metadata.provider` (`license` and `attribution`, see
-[response metadata](../../usage/restapi/answers.md)), so it cannot differ from what you get back.
-
-Each provider's page, linked in the first column, has a License section that links its terms. Many say what the terms
-ask of you, in different detail (a credit line the terms prescribe, a limit on use, a key); where one does not, the
-terms themselves are the source.
-
-What the project does with the data (how it asks the providers, what it caches, what the hosted instance passes on, what
-the providers that need a key say about sharing it, and what the repository's own test files hold) is on
-[what wetterdienst does with the data](data-use.md).
-
 ```{provider-licenses}
 ```
 
@@ -25,6 +13,27 @@ the providers that need a key say about sharing it, and what the repository's ow
   could be found to name; ask the provider before you rely on its data.
 - **Credit line**: the wording to give the source in, as the provider states it where it does, else its name as the
   rights holder. Give it wherever you publish the data or something made from it.
+
+What the project does with the data (how it asks the providers, what it caches, what the hosted instance passes on, what
+the providers that need a key say about sharing it, and what the repository's own test files hold) is on
+[what wetterdienst does with the data](data-use.md).
+
+<details>
+<summary>
+
+### How the table is built, and where the terms are
+
+</summary>
+
+A row has the networks that declare these terms; a provider whose networks disagreed would have a row for each set. The table is built, when these docs are, from the same declarations
+that every answer of the library reports as `metadata.provider` (`license` and `attribution`, see
+[response metadata](../../usage/restapi/answers.md)), so it cannot differ from what you get back.
+
+Each provider's page, linked in the first column, has a License section that links its terms. Many say what the terms
+ask of you, in different detail (a credit line the terms prescribe, a limit on use, a key); where one does not, the
+terms themselves are the source.
+
+</details>
 
 ## What wetterdienst does to the data
 

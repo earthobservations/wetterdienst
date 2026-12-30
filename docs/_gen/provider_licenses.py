@@ -118,11 +118,7 @@ def _licence_cell(row: LicenseRow) -> str:
     """Link the licence, to its text or to the provider's own terms, with its name where an identifier stands for it."""
     if row.license is None:
         return _cell(None, missing="None stated by the provider")
-    cell = f"[{_cell(row.licence_label)}](<{row.license.url}>)"
-    # the name beside an identifier that stands for it, which the identifier alone does not tell
-    if row.license.spdx_id:
-        cell += f" ({_cell(row.license.name)})"
-    return cell
+    return f"[{_cell(row.licence_label)}](<{row.license.url}>)"
 
 
 def provider_licenses_markdown(rows: Sequence[LicenseRow] | None = None) -> str:
@@ -131,8 +127,9 @@ def provider_licenses_markdown(rows: Sequence[LicenseRow] | None = None) -> str:
     The provider is a link of the page to its own page, which keeps its clauses: relative to the folder of
     ``docs/data/provider/licenses.md``, which is where the table stands.
     """
+    rows = license_rows() if rows is None else rows
     lines = [f"| {' | '.join(_COLUMNS)} |", f"| {' | '.join('---' for _ in _COLUMNS)} |"]
-    for row in license_rows() if rows is None else rows:
+    for row in rows:
         cells = (
             f"[{_cell(row.name_english)}]({row.provider}/index.md)",
             _cell(", ".join(row.networks)),
@@ -140,4 +137,10 @@ def provider_licenses_markdown(rows: Sequence[LicenseRow] | None = None) -> str:
             _cell(row.attribution, missing="None stated"),
         )
         lines.append(f"| {' | '.join(cells)} |")
-    return "\n".join(lines) + "\n"
+    # the name an identifier stands for, told once below the table: beside each link it made the column too wide
+    names = {r.license.spdx_id: r.license.name for r in rows if r.license and r.license.spdx_id}
+    if names:
+        lines += ["", "The identifiers in the licence column stand for:", ""]
+        lines += [f"- {_cell(spdx_id)}: {_cell(name)}" for spdx_id, name in sorted(names.items())]
+    # the app lays this table out so that it fits its column, and as one block for each row on a phone
+    return "\n".join(['<div class="docs-licences">', "", *lines, "", "</div>"]) + "\n"
