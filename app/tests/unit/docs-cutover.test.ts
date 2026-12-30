@@ -167,10 +167,10 @@ describe('the index of the sections', () => {
     const pages = loaded.docs.filter(doc => doc[0] === 'docs-page')
     expect(pages).toHaveLength(result.pages.length)
     expect(loaded.docs.length).toBeGreaterThan(generated ? 2500 : result.pages.length * 2)
-    // the whole index is loaded when the search first opens: 1.15 MB raw and 283 kB gzipped are the bounds this build is held to, about 10 %
-    // above the 1,041 kB and 257 kB of the build with the generated pages when the changelog's `###` became part of its versions' entries (GH-5192)
+    // the whole index is loaded when the search first opens: 1.15 MB raw and 310 kB gzipped are the bounds this build is held to. The gzipped
+    // bound is about 10 % above the 283 kB of the build with the generated pages once the reference pages took their short pattern (GH-5104)
     expect(raw().length).toBeLessThan(1_150_000)
-    expect(gzipSync(raw()).length).toBeLessThan(283_000)
+    expect(gzipSync(raw()).length).toBeLessThan(310_000)
   })
 
   it('has the changelog by version, and no result of its own for `Added`, `Fixed` and the like', () => {
