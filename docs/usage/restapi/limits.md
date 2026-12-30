@@ -56,7 +56,7 @@ request for more of them than the limit before the first is asked for, for `valu
 
 Counted are `aemet`, `chmi`, `dmi`, `eccc`, `fmi`, `geosphere`, `knmi`, `lhmt`, `metoffice`, `nrcs/snotel` and `rmi`,
 over all stations, datasets and parameters of the request; for `interpolate` and `summarize` the nearest stations they
-need at least. A file is what is asked for one period: `aemet` takes two requests for each, counted as one.
+need at least. A file is what is asked for one period: `aemet` takes two requests for each, counted as one, and `metoffice` a second one for a station's year that has no quality-controlled file.
 The other providers are not counted: what they ask for is only known from a listing of their files.
 
 An answer over `rows` that fits `stream_rows` is told to use `format=ndjson` or `format=csv`; one with a `first` is

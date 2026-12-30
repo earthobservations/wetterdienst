@@ -213,6 +213,24 @@ _STAMPED_BY_THE_END_OF_THE_WINDOW = (
 _STAMPED_BY_THE_END_OF_THE_WINDOW_IN = {"mean_pressure": frozenset({"GRL", "FRO"})}
 
 
+def _asked_window(window: tuple[dt.datetime, dt.datetime], resolution: Resolution) -> tuple[dt.datetime, dt.datetime]:
+    """Widen the window of a request to the one DMI is asked for, so that its boundary periods come."""
+    # DMI matches its datetime filter against each aggregate's `from` *instant*. For
+    # day/month/year aggregates `from` is the local civil period start, which sits a few
+    # hours off the UTC-midnight label this provider assigns (e.g. a Danish summer day
+    # starts at 22:00Z the previous day), so a boundary period would otherwise be dropped.
+    # Widen the requested window by a day on each side for those resolutions;
+    # TimeseriesValues.query() trims the result back to the exact requested range by the
+    # assigned `timestamp`. Hourly aggregates are already UTC-aligned (label == `from`), so no
+    # margin is needed at the end and none is added -- widening would only fetch extra data. The
+    # values stamped by their `to` (the last 12 and 24 hours, the readings at minute 0) are an hour after
+    # their `from`, so a value stamped at the start of the window has its `from` an hour before it. The
+    # request's bounds are UTC, so the "Z" filter is true.
+    margin = dt.timedelta(0) if resolution == Resolution.HOURLY else dt.timedelta(days=1)
+    start = window[0] - (dt.timedelta(hours=1) if resolution == Resolution.HOURLY else margin)
+    return start, window[1] + margin
+
+
 class DmiObservationValues(TimeseriesValues):
     """Values class for DMI climate data observations."""
 
@@ -391,6 +409,7 @@ class DmiObservationValues(TimeseriesValues):
         window = self._read_window(station_id, start, end, first_year=_FIRST_YEAR)
         if window is None:
             return 0
+        window = _asked_window(window, dataset.resolution.value)
         span = _WINDOW_SPAN.get(dataset.resolution.value)
         # at least one page of each window: how many a window has is known once it is read
         return max(1, math.ceil((window[1] - window[0]) / span)) if span else 1
@@ -415,20 +434,7 @@ class DmiObservationValues(TimeseriesValues):
         start_date, end_date = cast("dt.datetime", self._sr.start), cast("dt.datetime", self._sr.end)
         resolution = dataset.resolution.value
         time_resolution = self._resolution_to_time_resolution[resolution]
-        # DMI matches its datetime filter against each aggregate's `from` *instant*. For
-        # day/month/year aggregates `from` is the local civil period start, which sits a few
-        # hours off the UTC-midnight label this provider assigns (e.g. a Danish summer day
-        # starts at 22:00Z the previous day), so a boundary period would otherwise be dropped.
-        # Widen the requested window by a day on each side for those resolutions;
-        # TimeseriesValues.query() trims the result back to the exact requested range by the
-        # assigned `timestamp`. Hourly aggregates are already UTC-aligned (label == `from`), so no
-        # margin is needed at the end and none is added -- widening would only fetch extra data. The
-        # values stamped by their `to` (the last 12 and 24 hours, the readings at minute 0) are an hour after
-        # their `from`, so a value stamped at the start of the window has its `from` an hour before it. The
-        # request's bounds are UTC, so the "Z" filter is true.
-        margin = dt.timedelta(0) if resolution == Resolution.HOURLY else dt.timedelta(days=1)
-        start = window[0] - (dt.timedelta(hours=1) if resolution == Resolution.HOURLY else margin)
-        end = window[1] + margin
+        start, end = _asked_window(window, resolution)
 
         # DMI returns every parameter for the station in one response; keep only the ones
         # mapped in this dataset's metadata (their raw parameterId is name_original).

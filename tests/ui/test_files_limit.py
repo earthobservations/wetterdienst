@@ -20,7 +20,8 @@ from wetterdienst.provider.chmi.observation import ChmiObservationRequest
 from wetterdienst.provider.chmi.observation.api import ChmiObservationValues
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
 from wetterdienst.provider.fmi.observation import api as fmi_api
-from wetterdienst.ui.limits import _days_that_fit
+from wetterdienst.ui.limits import _days_that_fit, check_files
+from wetterdienst.ui.problems import ProblemError
 from wetterdienst.ui.restapi import app
 from wetterdienst.util.network import File
 
@@ -150,7 +151,8 @@ def _count(case: dict, monkeypatch: pytest.MonkeyPatch) -> int:
     monkeypatch.setenv("WD_AUTH__AEMET", "stub")
     monkeypatch.setenv("WD_AUTH__METOFFICE", "stub")
     request_class = Wetterdienst.resolve(case["provider"], case["network"])
-    dataset = request_class.metadata[case["resolution"]][0]
+    resolution = request_class.metadata[case["resolution"]]
+    dataset = resolution[case["dataset"]] if "dataset" in case else resolution[0]
     names = case["parameters"] or [dataset.parameters[0].name]
     ids = [str(100000 + number) for number in range(len(case["stations"]))]
 
@@ -208,3 +210,46 @@ def test_chmi_counts_the_gust_speed_read_with_its_daily_direction(
     dataset = request.parameters[0].dataset
 
     assert values._files_of("0-20000-0-11518", dataset, list(dataset.parameters), None, None) == files  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("dataset", "start", "files"),
+    [
+        # the first day of a climatological year is built from the last row of the year before
+        ("temperature", "2015-01-01", 7),
+        ("temperature", "2015-01-02", 6),
+        ("rain", "2015-01-01", 6),
+    ],
+)
+def test_metoffice_counts_the_year_before_a_climatological_year(
+    dataset: str, start: str, files: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A daily temperature from 1 January reads the file of the year before as well."""
+    case = {
+        "provider": "metoffice",
+        "network": "observation",
+        "resolution": "daily",
+        "dataset": dataset,
+        "parameters": [],
+        "stations": [{"start": "1990-01-01", "end": "2025-12-31"}],
+        "startDate": start,
+        "endDate": "2020-12-31",
+    }
+
+    assert _count(case, monkeypatch) == files
+
+
+def test_a_refusal_does_not_advise_a_shorter_window_where_one_day_is_too_many() -> None:
+    """Files that hold the whole record are asked for whatever the window is."""
+    values = SimpleNamespace(_count_files=lambda _ids, _start, _end: 1100, _files_by_parameter=True)
+    day = dt.datetime(2020, 1, 1, tzinfo=dt.UTC)
+    stations = SimpleNamespace(
+        df=pl.DataFrame({"station_id": ["1"]}), values=lambda: values, start=day, end=day + dt.timedelta(days=1)
+    )
+
+    limits = SimpleNamespace(max_files=1000)
+
+    with pytest.raises(ProblemError) as refused:
+        check_files(stations, limits, nearest=1)  # ty: ignore[invalid-argument-type]
+
+    assert str(refused.value.detail).endswith("Ask for fewer datasets or parameters.")

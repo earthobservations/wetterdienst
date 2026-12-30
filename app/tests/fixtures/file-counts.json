@@ -420,5 +420,23 @@
     "startDate": null,
     "endDate": null,
     "files": 150
+  },
+  {
+    "name": "dmi hourly, a year and the hour before it",
+    "provider": "dmi",
+    "network": "observation",
+    "resolution": "hourly",
+    "parameters": [
+      "temperature_air_mean_2m"
+    ],
+    "stations": [
+      {
+        "start": "1990-01-01",
+        "end": "2026-12-01"
+      }
+    ],
+    "startDate": "2021-01-01",
+    "endDate": "2021-12-31",
+    "files": 2
   }
 ]

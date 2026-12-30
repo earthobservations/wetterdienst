@@ -244,7 +244,11 @@ def check_files(stations: StationsResult, limits: Limits, *, nearest: int | None
     if days:
         advice = f"Ask for a `timestamp` window of at most {days:,} days, or {fewer}."
     else:
-        advice = f"Ask for a shorter `timestamp` window, or {fewer}."
+        # a file that holds the whole record is asked for whatever the window is, which is then no way to fewer
+        last = min(end or dt.datetime.now(dt.UTC), dt.datetime.now(dt.UTC))
+        a_day = values._count_files(station_ids, last - dt.timedelta(days=1), last)  # noqa: SLF001
+        window = "a shorter `timestamp` window, or " if a_day <= limits.max_files else ""
+        advice = f"Ask for {window}{fewer}."
     message = f"{head} {advice}"
     extra = {"fits_days": days} if days else {}
     error = _refuse("files", limits.max_files, files, message, extra=extra)

@@ -9,6 +9,8 @@
 interface Cut {
   /** the days one file holds, or the calendar unit it is named by */
   per: number | 'month' | 'year'
+  /** the days the reader asks for before the first: `dmi` an hour, for the values stamped by their end */
+  lead?: number
   /** each parameter is in files of its own */
   perParameter?: boolean
   /** no file is older */
@@ -26,7 +28,7 @@ const CUTS: Readonly<Record<string, Cut>> = {
   'aemet/observation/daily': { per: 179, firstYear: 1850 },
   'chmi/observation/10_minutes': CHMI_MONTHS,
   'chmi/observation/hourly': { ...CHMI_MONTHS, ended: { pressure_air_site: 2024 } },
-  'dmi/observation/hourly': { per: 365, firstYear: 1850 },
+  'dmi/observation/hourly': { per: 365, lead: 1 / 24, firstYear: 1850 },
   'eccc/observation/daily': ECCC_YEARS,
   'eccc/observation/hourly': ECCC_YEARS,
   'eccc/observation/monthly': ECCC_YEARS,
@@ -73,7 +75,7 @@ function filesBetween(cut: Cut, from: number, to: number): number {
   if (from > to)
     return 0
   if (typeof cut.per === 'number')
-    return Math.ceil((to - from + 1) / cut.per)
+    return Math.ceil((to - from + 1 + (cut.lead ?? 0)) / cut.per)
   const first = new Date(from * DAY)
   const last = new Date(to * DAY)
   const years = last.getUTCFullYear() - first.getUTCFullYear()
