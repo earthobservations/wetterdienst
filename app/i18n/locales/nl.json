@@ -709,7 +709,8 @@
       },
       "operator": "Beheerder",
       "unsearched": "Sommige netwerken vragen een sleutel die deze server niet heeft; die zijn niet doorzocht.",
-      "unlisted": "Jaren vóór de eerste of na de laatste waarde van het station staan niet in de lijst."
+      "unlisted": "Jaren vóór de eerste of na de laatste waarde van het station staan niet in de lijst.",
+      "stale": "De nieuwste radarscan is oud en zegt niet of er nu onweer is."
     },
     "mcpTitle": "MCP-eindpunt",
     "mcpText": "Wetterdienst spreekt ook het Model Context Protocol, zodat AI-assistenten weergegevens als tools kunnen opvragen: eerst een station zoeken, daarna de metingen lezen. Dezelfde eindpunten als hierboven zijn beschikbaar, via het streamable HTTP-transport.",

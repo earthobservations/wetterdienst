@@ -101,10 +101,14 @@ const derived = computed(() => ['interpolate', 'summarize', 'statistics'].includ
 const said = computed(() => (result.value?.body.metadata as { warnings?: ResponseWarning[] } | undefined)?.warnings ?? [])
 // what the answer says it is missing, less what the page says itself (no warning at the place, a year that is not complete) or in its own
 // words (the server's text about a network without a key is about the settings of the host)
-const SAID_BY_THE_PAGE = new Set(['no-alerts-for-place', 'incomplete-groups', 'no-values-in-groups', 'network-not-configured'])
+const SAID_BY_THE_PAGE = new Set(['no-alerts-for-place', 'no-storm-cells-for-place', 'scan-stale', 'incomplete-groups', 'no-values-in-groups', 'network-not-configured'])
 const warnings = computed(() => said.value.filter(warning => !SAID_BY_THE_PAGE.has(warning.code)))
 /** The notes the page words itself: what was left unsearched, and the years that are not listed at all */
-const notes = computed(() => [['network-not-configured', 'api.examples.unsearched'], ['no-values-in-groups', 'api.examples.unlisted']].flatMap(([code, key]) => said.value.some(warning => warning.code === code) ? [key!] : []))
+const notes = computed(() => [['network-not-configured', 'api.examples.unsearched'], ['no-values-in-groups', 'api.examples.unlisted'], ['scan-stale', 'api.examples.stale']].flatMap(([code, key]) => said.value.some(warning => warning.code === code) ? [key!] : []))
+
+/** The words for an answer with nothing in it: an old radar scan with no cell is no all-clear */
+const stale = computed(() => said.value.some(warning => warning.code === 'scan-stale'))
+const nothing = computed(() => stale.value ? t('api.examples.stale') : t(`api.examples.${example.value.id}.empty`))
 
 const copied = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -185,7 +189,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               <div class="relative pt-11 api-variant">
                 <UButton
                   :icon="copied === tab.name ? 'i-ph-check' : 'i-ph-copy'" color="neutral" variant="ghost" size="sm"
-                  :label="copied === tab.name ? t('api.examples.copied') : t('api.examples.copy')" class="absolute top-1.5 end-2" @click="copy(tab.name, tab.text)"
+                  :label="copied === tab.name ? t('api.examples.copied') : t('api.examples.copy')" class="absolute top-1.5 end-2" :disabled="!ready" @click="copy(tab.name, tab.text)"
                 />
                 <pre class="api-code" tabindex="0" role="region" :aria-label="tab.label"><code>{{ tab.text }}</code></pre>
               </div>
@@ -211,21 +215,21 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
         <div class="flex flex-wrap items-center gap-3">
           <UButton :label="t('api.examples.run')" icon="i-ph-play" :loading="running" :disabled="!ready" @click="run" />
-          <UButton :to="snippets.url" external target="_blank" rel="noopener" variant="link" color="neutral" icon="i-ph-arrow-square-out" :label="t('api.examples.open')" />
+          <UButton :to="ready ? snippets.url : undefined" :disabled="!ready" external target="_blank" rel="noopener" variant="link" color="neutral" icon="i-ph-arrow-square-out" :label="t('api.examples.open')" />
         </div>
         <p role="status" class="sr-only">
-          {{ running ? t('common.loading') : answer ? (answer.rows.length ? t('api.examples.answered', { count: answer.rows.length }) : t(`api.examples.${example.id}.empty`)) : '' }}
+          {{ running ? t('common.loading') : answer ? (answer.rows.length ? t('api.examples.answered', { count: answer.rows.length }) : nothing) : '' }}
         </p>
         <UAlert v-if="failed" role="alert" color="error" variant="subtle" icon="i-ph-warning-circle" :title="t('api.examples.failed')" :description="failed" data-testid="api-example-failed" />
 
         <div v-if="answer && result" data-testid="api-example-answer" class="space-y-3">
-          <p v-for="note in notes" :key="note" class="text-sm text-muted">
+          <p v-for="note in notes.filter(note => note !== 'api.examples.stale' || answer!.rows.length)" :key="note" class="text-sm text-muted">
             {{ t(note) }}
           </p>
           <ResponseWarnings v-if="warnings.length" page="query" :warnings="warnings" :request="{ query: request.query, stations: [] }" />
           <UTabs v-model="view" :items="[{ label: t('api.examples.answer'), value: 'answer', slot: 'answer' }, { label: t('api.examples.raw'), value: 'raw', slot: 'raw' }]" variant="link">
             <template #answer>
-              <UAlert v-if="!answer.rows.length" color="neutral" variant="subtle" icon="i-ph-check-circle" :title="t(`api.examples.${example.id}.empty`)" />
+              <UAlert v-if="!answer.rows.length" color="neutral" variant="subtle" :icon="stale ? 'i-ph-warning-circle' : 'i-ph-check-circle'" :title="nothing" />
               <div v-else class="space-y-2">
                 <ApiBarChart v-if="answer.chart" v-bind="answer.chart" :label="t(`api.examples.${example.id}.title`)" />
                 <div class="max-h-80 overflow-auto" tabindex="0" role="region" :aria-label="t('api.examples.answer')">

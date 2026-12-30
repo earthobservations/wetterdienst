@@ -709,7 +709,8 @@
       },
       "operator": "Betreiber",
       "unsearched": "Manche Netzwerke brauchen einen Schlüssel, den dieser Server nicht hat; sie wurden nicht durchsucht.",
-      "unlisted": "Jahre vor dem ersten oder nach dem letzten Wert der Station sind nicht aufgeführt."
+      "unlisted": "Jahre vor dem ersten oder nach dem letzten Wert der Station sind nicht aufgeführt.",
+      "stale": "Der neueste Radarscan ist alt und sagt nicht, ob es jetzt Gewitter gibt."
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst spricht auch das Model Context Protocol: KI-Assistenten können Wetterdaten als Werkzeuge abfragen – erst eine Station finden, dann deren Messwerte lesen. Bereitgestellt werden dieselben Endpunkte wie oben, über den Streamable-HTTP-Transport.",

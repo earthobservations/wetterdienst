@@ -79,6 +79,21 @@ test.describe('the examples of the API page', () => {
     await expect(page.getByTestId('api-example-answer').getByText('Years before the station\'s first value or after its last are not listed.')).toBeVisible()
   })
 
+  test('calls an old radar scan with no cell no all-clear, and says nothing of cells that are elsewhere', async ({ page }) => {
+    let code = 'no-storm-cells-for-place'
+    await api(page, route => json(route, { metadata: { provider: PROVIDER, warnings: [{ code, message: 'A message of the server.' }] }, cells: [] }))
+    await page.goto('/api')
+    await pick(page, 'Are there thunderstorms around?')
+    await run(page).click()
+    const answer = page.getByTestId('api-example-answer')
+    await expect(answer.getByText('Good news: no thunderstorm cell within 200 km.').last()).toBeVisible()
+    await expect(page.getByTestId('response-warnings')).toHaveCount(0)
+    code = 'scan-stale'
+    await run(page).click()
+    await expect(answer.getByText('The newest radar scan is old, so it cannot say whether there are thunderstorms now.')).toBeVisible()
+    await expect(answer.getByText('Good news')).toHaveCount(0)
+  })
+
   test('takes an endpoint button to the question, with the keyboard\'s focus', async ({ page }) => {
     await page.goto('/api')
     await page.getByRole('button', { name: 'kostra', exact: true }).click()
@@ -139,6 +154,9 @@ test.describe('the examples of the API page', () => {
     await page.goto('/api')
     await page.getByLabel('Date').fill('')
     await expect(run(page)).toBeDisabled()
+    // nor is the incomplete request offered to be opened or copied
+    await expect(example(page).getByRole('link', { name: 'Open the answer' })).toHaveCount(0)
+    await expect(example(page).getByRole('button', { name: 'Copy' })).toBeDisabled()
     await pick(page, 'How many frost days did each year have?')
     await page.getByLabel('First year').fill('20')
     await expect(run(page)).toBeDisabled()

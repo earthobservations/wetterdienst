@@ -709,7 +709,8 @@
       },
       "operator": "Operatør",
       "unsearched": "Nogle netværk kræver en nøgle, som denne server ikke har, så de blev ikke gennemsøgt.",
-      "unlisted": "År før stationens første værdi eller efter dens sidste er ikke med."
+      "unlisted": "År før stationens første værdi eller efter dens sidste er ikke med.",
+      "stale": "Det nyeste radarscan er gammelt og siger ikke, om der er tordenvejr nu."
     },
     "mcpTitle": "MCP-endepunkt",
     "mcpText": "Wetterdienst taler også Model Context Protocol, så AI-assistenter kan hente vejrdata som værktøjer: find en station, og læs derefter dens målinger. De samme endepunkter som ovenfor er tilgængelige via streamable HTTP-transporten.",

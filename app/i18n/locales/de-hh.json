@@ -709,7 +709,8 @@
       },
       "operator": "Bedriever",
       "unsearched": "Mennige Nettwarken bruukt en Slötel, den disse Server nich hett; de sünd nich dörsöcht worrn.",
-      "unlisted": "Johren vör den eersten oder na den letzten Weert vun de Station sünd nich opföhrt."
+      "unlisted": "Johren vör den eersten oder na den letzten Weert vun de Station sünd nich opföhrt.",
+      "stale": "De neeste Radarscan is oolt un seggt nich, of dat nu Gewitters gifft."
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst snackt ok Model Context Protocol: KI-Assistenten köönt Wedderdaten as Warktüüg afragen – eerst een Station finnen, denn ehr Meetweerten lesen. Dat gifft de sülven Endpunkte as baven, över den Streamable-HTTP-Transport.",
