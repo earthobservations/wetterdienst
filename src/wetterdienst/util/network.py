@@ -3688,6 +3688,14 @@ def _worth_retrying_download(error: Exception) -> bool:
     return isinstance(error, FileNotFoundError) or _worth_retrying(error)
 
 
+def _worth_retrying_but_the_missing(error: Exception) -> bool:
+    """Give `_worth_retrying_download`'s answer, but for the 404 of the server (`download_file`'s ``retry_missing``).
+
+    Only that one: a `FileNotFoundError` of this machine, a cache file that went while it was written, is asked again.
+    """
+    return not isinstance(error, RemoteFileNotFoundError) and _worth_retrying_download(error)
+
+
 def _worth_retrying_listing(error: Exception) -> bool:
     """Whether a failed listing is worth another attempt: the same answer as for a post.
 
@@ -4266,7 +4274,7 @@ def download_file(
         # Two attempts and no time budget: stamina's default of 45 seconds would deny the second
         # attempt to a download that streamed for longer than that before failing, and a numeric
         # timeout no longer ends an attempt after that many seconds (GH-2258)
-        retried = _worth_retrying_download if retry_missing else _worth_retrying
+        retried = _worth_retrying_download if retry_missing else _worth_retrying_but_the_missing
         for attempt in stamina.retry_context(on=retried, attempts=attempts, timeout=None):
             with attempt:
                 # a retry is not begun, after its pause, for a request whose answer has gone in the meantime. The

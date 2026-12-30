@@ -769,7 +769,7 @@ def test_chmi_observation_month_files_follow_the_utc_month_of_the_bounds(
     """
     asked: list[str] = []
 
-    def download(_self: object, url: str, _settings: object, _station_id: str) -> None:
+    def download(_self: object, url: str, _settings: object, _station_id: str, **_: object) -> None:
         # the dataset is collected whole: the months of the one element asked for are the ones counted
         if f"-{CHEB}-T-" in url:
             asked.append(url.rsplit("-", 1)[-1].removesuffix(".csv"))

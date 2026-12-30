@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, ClassVar
 import polars as pl
 import pytest
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.chmi.observation import ChmiObservationRequest
 from wetterdienst.provider.chmi.observation import api as chmi_api
@@ -21,6 +22,7 @@ from wetterdienst.provider.lhmt.observation import api as lhmt_api
 from wetterdienst.provider.metoffice.observation import MetOfficeObservationRequest
 from wetterdienst.provider.metoffice.observation import api as metoffice_api
 from wetterdienst.settings import Settings
+from wetterdienst.util import network
 from wetterdienst.util.network import download_file, download_files
 
 if TYPE_CHECKING:
@@ -53,6 +55,11 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *_: object) -> None:
         pass
+
+
+@pytest.fixture
+def fetch_ahead_wanted() -> None:
+    """Say to `tests/conftest.py` that the test is of the fetch-ahead, which it keeps out of the others."""
 
 
 @pytest.fixture
@@ -121,6 +128,22 @@ def _list(cls: type, station_ids: list[str], resolution: str, dataset: str, monk
     monkeypatch.setattr(cls, "_all", lambda _: pl.LazyFrame(rows))
 
 
+def test_a_file_that_goes_while_it_is_written_is_asked_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A `FileNotFoundError` of this machine is no 404 of the server."""
+    reads = []
+
+    def read(*_args: object, **_kwargs: object) -> None:
+        reads.append(1)
+        raise FileNotFoundError
+
+    monkeypatch.setattr(network, "_read_once", read)
+
+    download_file("http://127.0.0.1:1/x", tmp_path, CacheExpiry.FIVE_MINUTES, retry_missing=False)
+
+    assert len(reads) == 2
+
+
+@pytest.mark.usefixtures("fetch_ahead_wanted")
 def test_chmi_asks_each_file_once_however_many_stations_are_read(
     server: _Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -147,6 +170,20 @@ def test_chmi_asks_each_file_once_however_many_stations_are_read(
 
     # nothing is remembered from one read to the next: the files that are not there are asked for again
     assert sorted(server.hits.values()) == [1, 1, 1, 2, 2, 2, 2, 2, 2]
+
+
+def test_chmi_asks_again_for_a_file_that_its_listing_named(
+    server: _Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The daily files are those of the listing the stations come from, which may race a publication."""
+    monkeypatch.setattr(chmi_api, "_BASE_URL", server.url)
+    _list(ChmiObservationRequest, ["0-20000-0-11518"], "daily", "data", monkeypatch)
+
+    ChmiObservationRequest(
+        parameters=[("daily", "data", "snow_depth")], settings=Settings(cache_dir=tmp_path)
+    ).filter_by_station_id("0-20000-0-11518").values().all()
+
+    assert list(server.hits.values()) == [2]
 
 
 def test_lhmt_asks_a_day_it_does_not_have_once(
@@ -181,6 +218,12 @@ def test_metoffice_asks_a_station_year_it_does_not_have_once(
         lambda *_args, qc_version, year: f"{server.url}/{qc_version}/{year}.csv",
     )
     _list(MetOfficeObservationRequest, ["00009"], "daily", "rain", monkeypatch)
+
+    with pytest.raises(DownloadError):
+        values_class.__new__(values_class)._download(  # noqa: SLF001
+            f"{server.url}/required", Settings(cache_dir=tmp_path), "token", missing_ok=False
+        )
+    assert server.hits.pop("/required") == 2
 
     MetOfficeObservationRequest(
         parameters=[("daily", "rain", "precipitation_amount")],

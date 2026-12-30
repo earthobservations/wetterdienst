@@ -229,7 +229,7 @@ class ChmiObservationValues(TimeseriesValues):
         # give readings to be noted (GH-2567)
         self._written: dict[str, dt.datetime | None] = {}
 
-    def _download(self, url: str, settings: Settings, station_id: str) -> bytes | None:
+    def _download(self, url: str, settings: Settings, station_id: str, *, listed: bool = True) -> bytes | None:
         if url in self._missing_files:
             return None
         file = download_file(
@@ -239,8 +239,8 @@ class ChmiObservationValues(TimeseriesValues):
             client_kwargs=settings.fsspec_client_kwargs,
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
-            # the address is built without a listing
-            retry_missing=False,
+            # a month file's address is built without a listing; `_all` read the listing of the others
+            retry_missing=listed,
         )
         # a station that does not measure an element (or has no data for a month) has no file, which
         # is a 404 and routine; any other failure -- a timeout, a 5xx after the retries -- is an
@@ -273,7 +273,7 @@ class ChmiObservationValues(TimeseriesValues):
         if layout == "subdaily":
             frames = []
             for url in urls:
-                content = self._download(url, settings, station_id)
+                content = self._download(url, settings, station_id, listed=False)
                 if content is not None:
                     start_reading()
                     with naming_unreadable_download():
@@ -365,6 +365,7 @@ class ChmiObservationValues(TimeseriesValues):
     def _files_ahead(self, station_id: str, datasets: Sequence[DatasetModel]) -> FilesAhead:
         """Name the files of the station's elements, which `_download` downloads (GH-3454)."""
         urls: list[str] = []
+        once: set[str] = set()
         for dataset in datasets:
             config = _RESOLUTION_CONFIG[dataset.resolution.value]
             # the sub-daily files are partitioned by month, so a date range is required to address them
@@ -374,11 +375,14 @@ class ChmiObservationValues(TimeseriesValues):
                 last_year = None
                 if ended := LAST_YEAR.get(dataset.resolution.name, {}).get(parameter.name_original):
                     last_year = ended[0]
-                urls += self._element_urls(station_id, parameter.name_original, element_config, config, last_year)
+                of_element = self._element_urls(station_id, parameter.name_original, element_config, config, last_year)
+                urls += of_element
+                if config["layout"] == "subdaily":
+                    once.update(of_element)
                 if config["layout"] == "daily" and (speed := _SPEED_OF_DAILY_DIRECTION.get(parameter.name_original)):
                     urls += self._element_urls(station_id, speed, config["elements"][speed], config)
         # the gust is named for itself and for its direction
-        return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS, retry_missing=False)
+        return FilesAhead(urls=list(dict.fromkeys(urls)), ttl=CacheExpiry.TWELVE_HOURS, once=once)
 
     def _collect_station_parameter_or_dataset(
         self,

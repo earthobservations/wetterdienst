@@ -38,7 +38,7 @@ from wetterdienst.util.cancellation import current as current_cancellation
 from wetterdienst.util.network import _without_url_secrets, download_file, rate_limited
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Collection, Mapping, Sequence
 
     from wetterdienst.model.metadata import DatasetModel
     from wetterdienst.settings import Settings
@@ -77,8 +77,8 @@ class FilesAhead:
     ttls: Mapping[str, CacheExpiry] = field(default_factory=dict)
     """The expiry of the URLs whose own is named here, a settled file being kept longer than one that is still written
     to (GH-3929): a hook may name every URL, or only those that differ from ``ttl``, and the rest have ``ttl``."""
-    retry_missing: bool = True
-    """`download_file`'s ``retry_missing``, as the provider downloads these URLs."""
+    once: Collection[str] = frozenset()
+    """The URLs the provider downloads with `download_file`'s ``retry_missing=False``."""
 
     def ttl_of(self, url: str) -> CacheExpiry:
         """Give the expiry the provider downloads ``url`` with."""
@@ -155,11 +155,12 @@ class _Fetch:
     urls: list[str]
     #: the expiry each of the urls is downloaded with
     ttls: dict[str, CacheExpiry]
-    retry_missing: bool
     #: set when the walk comes to the station: what is under way ends, and the files left are the station's own
     #: download's, which fetches a station's files side by side where this fetches them one after the other
     stop: threading.Event
     future: Future[None] | None = None
+    #: the urls that are not asked again where they answer 404
+    once: frozenset[str] = frozenset()
 
 
 class FetchAhead:
@@ -344,7 +345,7 @@ class FetchAhead:
         job = _Fetch(
             urls=urls,
             ttls={url: files.ttl_of(url) for url in urls},
-            retry_missing=files.retry_missing,
+            once=frozenset(files.once),
             stop=threading.Event(),
         )
         self._fetches[position] = job
@@ -377,7 +378,7 @@ class FetchAhead:
                             client_kwargs=self._settings.fsspec_client_kwargs,
                             cache_disable=self._settings.cache_disable,
                             use_certifi=self._settings.use_certifi,
-                            retry_missing=job.retry_missing,
+                            retry_missing=url not in job.once,
                         )
                 finally:
                     slot.release()
