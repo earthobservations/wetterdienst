@@ -4531,7 +4531,7 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
         ),
         ("hourly", "data", "28"): (
             "Height of the base of the lowest cloud layer. Instantaneous value, once per hour. The source's 0, "
-            "where it gives no height, is null."
+            "where it gives no height, is null. A height can stand beside a sky that cannot be seen."
         ),
         ("hourly", "data", "31"): (
             "Cloud amount of the second layer, in eighths. Instantaneous value, once per hour. The source's codes "

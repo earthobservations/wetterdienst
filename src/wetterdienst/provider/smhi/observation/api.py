@@ -88,8 +88,8 @@ _CLOUD_COVER_PARAMETER = "16"
 _CLOUD_COVER_NO_AMOUNT = Sentinel("-1", "9", "10", "11", "12", "13", "14", "15")
 _CLOUD_COVER_LAYER_PARAMETERS = ("29", "31", "33", "35")
 # The height of a layer's base (parameters 28, 30, 32 and 34, meter) is 0 where none is given: station 188790 writes 0
-# beside the -1 above and beside layers of 1 to 8 oktas, in hours in which the lowest cloud base (parameter 36) stands
-# at 1070 to 7290 m (read 2026-12-30). SMHI does not document it.
+# beside the -1 above, and beside 3 to 8 oktas of the second to fourth layer (`latest-months`: 63, 50 and 16 hours),
+# which lie above the lowest and cannot stand on the ground (read 2026-12-30). SMHI does not document it.
 _CLOUD_NO_HEIGHT = Sentinel("0")
 _CLOUD_HEIGHT_LAYER_PARAMETERS = ("28", "30", "32", "34")
 
@@ -303,8 +303,9 @@ class SmhiObservationRequest(TimeseriesRequest):
     ) -> int:
         """Estimate what the whole records of the parameters hold, read and kept together (GH-4997).
 
-        Measured, peak over idle, 60 hourly years: about 330 MB for one parameter and 1.6 GB for all nine; the daily
-        records of 120 years about 110 MB for the dataset.
+        Measured, peak over idle, 60 hourly years: about 330 MB for one parameter and 1.6 GB for nine; the daily
+        records of 120 years about 110 MB for the dataset. The parameters of GH-4783 and the 15 minute records have
+        not been measured and are counted the same way.
         """
         rows = 0.0
         for read in reads:
@@ -312,13 +313,13 @@ class SmhiObservationRequest(TimeseriesRequest):
             per_year = {Resolution.MINUTE_15: 35040, Resolution.HOURLY: 8760, Resolution.DAILY: 365}.get(resolution, 0)
             # the 15 minute records begin in 1995, the others reach further back
             at_most = 32 if resolution == Resolution.MINUTE_15 else 60
-            # a direction reads the series of its speed as well
-            # the 12 hour extremes are two rows a day
+            # a direction reads the series of its speed as well, and the 12 hour extremes are two rows a day, 1/12 of
+            # an hourly series
             series = sum(
                 1 / 12 if parameter.name.endswith("_last_12h") else len(_series_names(parameter.name_original))
                 for parameter in read.parameters
             )
-            rows += read.years(now, at_most=at_most) * per_year * (0.3 + 0.3 * series)
+            rows += read.years(now, at_most=at_most) * per_year * (0.3 * min(series, 1) + 0.3 * series)
         return round(rows)
 
     def _all(self) -> pl.LazyFrame:

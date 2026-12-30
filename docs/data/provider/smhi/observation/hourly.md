@@ -9,7 +9,8 @@
 
 ## Which hour a value covers
 
-The sunshine, the irradiances and the 12 hour extremes are stamped at the end of their period (UTC).
+The sunshine, the global irradiance and the 12 hour extremes are stamped at the end of their period (UTC);
+SMHI does not state it for any of them, and for the long-wave irradiance the position is not known.
 Sunshine and radiation are measured at SMHI's radiation stations (names ending in `Sol`), about twenty,
 and long-wave radiation at seven of them; most of those have no other parameter.
 
@@ -37,7 +38,7 @@ and long-wave radiation at seven of them; most of those have no other parameter.
 | {term}`temperature_air_min_2m_last_12h`        | 26            | Air temperature at 2 m. Minimum over the 12 hours ending at the timestamp, given at 06 and 18 UTC only.                                                                               | °C   |
 | {term}`temperature_air_max_2m_last_12h`        | 27            | Air temperature at 2 m. Maximum over the 12 hours ending at the timestamp, given at 06 and 18 UTC only.                                                                               | °C   |
 | {term}`cloud_cover_layer1`                     | 29            | Cloud amount of the lowest layer, in eighths. Instantaneous value, once per hour. The source's codes that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null. | 1/8  |
-| {term}`cloud_height_layer1`                    | 28            | Height of the base of the lowest cloud layer. Instantaneous value, once per hour. The source's 0, where it gives no height, is null.                                                  | m    |
+| {term}`cloud_height_layer1`                    | 28            | Height of the base of the lowest cloud layer. Instantaneous value, once per hour. The source's 0, where it gives no height, is null. A height can stand beside a sky that cannot be seen.                                                  | m    |
 | {term}`cloud_cover_layer2`                     | 31            | Cloud amount of the second layer, in eighths. Instantaneous value, once per hour. The source's codes that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null. | 1/8  |
 | {term}`cloud_height_layer2`                    | 30            | Height of the base of the second cloud layer. Instantaneous value, once per hour. The source's 0, where it gives no height, is null.                                                  | m    |
 | {term}`cloud_cover_layer3`                     | 33            | Cloud amount of the third layer, in eighths. Instantaneous value, once per hour. The source's codes that are no amount (-1 and 9 to 15, such as 9, the sky cannot be seen) are null.  | 1/8  |

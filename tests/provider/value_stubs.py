@@ -2801,6 +2801,8 @@ def _smhi_hourly_more(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) 
         "27": series("06:00:00;12.4;G", "18:00:00;13.9;G"),
         "29": series("10:00:00;-1;Y", "11:00:00;9;G", "12:00:00;15;G", "13:00:00;8;G"),
         "28": series("10:00:00;0;Y", "11:00:00;60;G", "13:00:00;630;G"),
+        "31": series("13:00:00;5;G"),
+        "30": series("13:00:00;0;G"),
     }
     serve(
         monkeypatch,
@@ -2818,6 +2820,8 @@ def _smhi_hourly_more(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) 
                 "temperature_air_max_2m_last_12h",
                 "cloud_cover_layer1",
                 "cloud_height_layer1",
+                "cloud_cover_layer2",
+                "cloud_height_layer2",
             )
         ],
         start=_day(2019, 6, 4),
@@ -2826,6 +2830,31 @@ def _smhi_hourly_more(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) 
         options=_options(drop_nulls),
     )
     return stations_result(request, "hourly", "data", "188790").values().all().df
+
+
+def _smhi_15_minutes(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    # parameter 14, "Nederbördsmängd", "summa 15 min, 4 gånger/tim", "millimeter" (read 2026-12-30). The two periods
+    # share months, in which the archive's row is taken. Station 188790 writes -0.1 in 77 quarter hours of the spring
+    # of 2019, each with the quality `G`: less than no rain, which the range check rejects
+    def series(*rows: str) -> bytes:
+        return ("Datum;Tid (UTC);Nederbördsmängd;Kvalitet\n" + "".join(f"2019-03-01;{row}\n" for row in rows)).encode()
+
+    serve(
+        monkeypatch,
+        smhi_api,
+        {
+            "parameter/14/station/188790/period/corrected-archive": series("00:15:00;0.4;G", "00:30:00;-0.1;G"),
+            "parameter/14/station/188790/period/latest-months": series("00:15:00;0.3;Y", "00:45:00;0.2;Y"),
+        },
+    )
+    request = SmhiObservationRequest(
+        parameters=[("15_minutes", "data", "precipitation_amount")],
+        start=_day(2019, 3, 1),
+        end=_day(2019, 3, 2),
+        settings=_settings(),
+        options=_options(drop_nulls),
+    )
+    return stations_result(request, "15_minutes", "data", "188790").values().all().df
 
 
 def _meteoswiss_10_minutes(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
@@ -3714,7 +3743,16 @@ STUBS = [
             ("cloud_cover_layer1", "9", None),
             ("cloud_cover_layer1", "15", None),
             ("cloud_height_layer1", "0", None),
+            ("cloud_height_layer2", "0", None),
         ),
+    ),
+    ValueStub(
+        "smhi/observation 15_minutes/data",
+        _smhi_15_minutes,
+        reading=("precipitation_amount", 0.4),
+        sentinels=(("precipitation_amount", -0.1),),
+        tokens=(("precipitation_amount", "-0.1", None),),
+        verdicts=(("precipitation_amount", "-0.1", "range"),),
     ),
     ValueStub(
         "meteoswiss/observation 10_minutes/data",
