@@ -163,7 +163,7 @@ describe('dateRangeSelector start and clear (GH-3457)', () => {
       props: { required: false, defaultWindow: window, modelValue: { startDate: '2026-02-27', endDate: '2026-10-26' } },
     })
     const status = wrapper.find('[role="status"]')
-    await vi.waitFor(() => expect(status.text()).toBe('Default range: the newest data (8 months, about 480,000 rows), so that the server can send it at once. Clear the date range to ask for everything.'))
+    await vi.waitFor(() => expect(status.text()).toBe('Default range: the newest data (8 months), because one request can take only so much. Clear the date range to ask for everything.'))
     for (const input of wrapper.findAll('input[type="date"]'))
       expect(input.attributes('aria-describedby')).toBe(status.attributes('id'))
   })
@@ -173,7 +173,7 @@ describe('dateRangeSelector start and clear (GH-3457)', () => {
       props: { required: false, resolution: '1_minute', defaultWindow: window, modelValue: { startDate: '2026-02-27', endDate: '2026-10-26' } },
     })
     const status = wrapper.find('[role="status"]')
-    await vi.waitFor(() => expect(status.text()).toBe('Default range: the newest data (8 months, about 480,000 rows), so that the server can send it at once.'))
+    await vi.waitFor(() => expect(status.text()).toBe('Default range: the newest data (8 months), because one request can take only so much.'))
     expect(wrapper.find('[data-testid="clear-date-range"]').exists()).toBe(false)
   })
 

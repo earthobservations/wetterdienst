@@ -85,8 +85,10 @@ async function open(options: { route?: string, list?: ReturnType<typeof stations
   const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: options.route ?? '/explorer' })
   mounted.push(wrapper)
   const vm = wrapper.findComponent(ExplorerPage).vm as any
+  // `settled`, not only initialized: the only provider, network, resolution and dataset are then chosen one answer after
+  // another (`auto-select-single`), and a choice made after the test's own would take its stations away
   await vi.waitFor(
-    () => expect((wrapper.findComponent(ParameterSelection).vm as any).isInitializing).toBe(false),
+    () => expect((wrapper.findComponent(ParameterSelection).vm as any).settled).toBe(true),
     { timeout: 5000 },
   )
   return { wrapper, vm, list }
@@ -117,6 +119,38 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     vi.setSystemTime(new Date(at))
   })
 
+  it('starts no range of more files than the server asks a provider for in one request', async () => {
+    const { wrapper, vm, list } = await open({ list: stations(1, '1960-01-01T00:00:00+00:00') })
+    Object.assign(vm.parameterSelectionState.selection, { provider: 'fmi', network: 'observation', dateRequired: true })
+    await wrapper.vm.$nextTick()
+    Object.assign(vm.parameterSelectionState.selection, { resolution: 'hourly', dataset: 'data' })
+    await wrapper.vm.$nextTick()
+    vm.parameterSelectionState.selection.parameters = ['temperature_air_mean_2m']
+    vm.stationSelectionState.selection.stations = list
+    await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY), { timeout: 10000 })
+    // a week of hourly data to a file: 999 files are about 19 years, of the 66 that would fit the rows
+    const years = (Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000 / 365.25
+    expect(years).toBeGreaterThan(19)
+    expect(years).toBeLessThan(19.2)
+    // said under the fields, so that nobody takes it for the whole record
+    await vi.waitFor(() => expect(note(wrapper)).toContain('Default range: the newest data (19 years), because one request can take only so much.'), { timeout: 10000 })
+  })
+
+  it('keeps the last days of stations without a record within the files of one request', async () => {
+    const list = stations(100).map(station => ({ ...station, start_timestamp: null as unknown as string }))
+    const { wrapper, vm } = await open({ list })
+    Object.assign(vm.parameterSelectionState.selection, { provider: 'lhmt', network: 'observation', dateRequired: true })
+    await wrapper.vm.$nextTick()
+    Object.assign(vm.parameterSelectionState.selection, { resolution: 'hourly', dataset: 'data' })
+    await wrapper.vm.$nextTick()
+    vm.parameterSelectionState.selection.parameters = ['temperature_air_mean_2m']
+    vm.stationSelectionState.selection.stations = list
+    await vi.waitFor(() => expect(dates(vm).endDate).toBe(TODAY))
+    // a day to a file and 100 stations: nine days each
+    expect((Date.parse(TODAY) - Date.parse(dates(vm).startDate!)) / 86_400_000).toBe(9)
+    await vi.waitFor(() => expect(note(wrapper)).toContain('the newest data (10 days), because one request'))
+  })
+
   it('starts the newest window that fits where the whole record of the selection is more than one answer', async () => {
     const { wrapper, vm, list } = await open()
     await select(wrapper, vm, list.slice(0, 30))
@@ -126,7 +160,7 @@ describe.each(CLOCKS)('explorer default date range at $at', ({ at, today }) => {
     expect(startDate! > '1980-01-01' && startDate! < '1995-01-01').toBe(true)
     // said under the fields, as a status the fields are described by
     await vi.waitFor(() => expect(note(wrapper)).toContain('Default range: the newest data ('))
-    expect(note(wrapper)).toMatch(/about 4\d\d,000 rows/)
+    expect(note(wrapper)).toContain('because one request can take only so much')
     expect(note(wrapper)).toContain('Clear the date range to ask for everything')
     const status = wrapper.find('[data-testid="default-range-note"]')
     expect(status.attributes('role')).toBe('status')

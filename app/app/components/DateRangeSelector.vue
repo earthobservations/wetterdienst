@@ -10,7 +10,7 @@ const props = defineProps<{
   stationCount?: number
   parameterCount?: number
   /** the range the page chose for the selection and the user has not touched, which the note says */
-  defaultWindow?: FittingWindow | null
+  defaultWindow?: Pick<FittingWindow, 'unit' | 'count'> | null
   /** whether a required date that is missing is said: after a press on Show, not before the reader has had a turn (GH-4868) */
   showRequired?: boolean
   /** the page filled in the last days, where it had nothing to bound a window by, which the note says */
@@ -148,10 +148,7 @@ const note = computed(() => {
   const window = props.defaultWindow
   if (!window)
     return props.filled ? t('dateRange.filledNote') : null
-  const text = t('dateRange.defaultNote', {
-    span: t(`dataViewer.limitUnit.${window.unit}`, { count: window.count }),
-    rows: formatNumber(window.rows, formatLanguage.value, 0),
-  })
+  const text = t('dateRange.defaultNote', { span: t(`dataViewer.limitUnit.${window.unit}`, { count: window.count }) })
   return canClear.value ? `${text} ${t('dateRange.defaultNoteClear')}` : text
 })
 
