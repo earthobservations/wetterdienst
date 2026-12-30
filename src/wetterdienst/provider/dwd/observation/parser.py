@@ -604,7 +604,7 @@ def _parse_climate_observations_data(
     df = _scan_product_file(file, cut)
     if df is None:
         return pl.LazyFrame()
-    # the names the file has, which the rules below ask for before the columns get names of ours
+    # the names the file has, lowercased, which the rules below ask for
     columns = set(df.collect_schema().names())
     df = _clear_missing_values(df, dataset, columns)
     df = _convert_written_values(df, dataset, columns)

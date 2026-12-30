@@ -78,7 +78,8 @@ def test_no_text_is_kept_of_a_sentinel_of_a_column_that_is_no_parameter() -> Non
     ("column", "value"),
     [
         ("WRTR", "9"),  # the unknown form of the hourly precipitation
-        ("   D", "990"),  # the variable direction of the hourly and the 10 minute wind
+        ("   D", "990"),  # the variable direction of the hourly wind
+        ("DD_10", "990"),  # and of the 10 minute wind
         ("DD", "0"),  # the code of no direction of the hourly synoptic wind
         ("DK_TER", "16"),  # the rose point of the subdaily wind
     ],
@@ -102,23 +103,21 @@ def test_a_wind_file_without_a_speed_keeps_its_direction_0() -> None:
 
 
 @pytest.mark.parametrize(
-    ("dataset", "columns"),
+    ("dataset", "column"),
     [
-        (Metadata.minute_1.precipitation, ("rs_01", "rth_01")),
-        (Metadata.minute_5.precipitation, ("rs_05", "rth_05")),
+        (Metadata.minute_1.precipitation, "rs_01"),
+        (Metadata.minute_5.precipitation, "rs_05"),
     ],
 )
-def test_a_recent_minute_file_has_the_columns_of_the_historical_one(
-    dataset: DatasetModel, columns: tuple[str, str]
-) -> None:
+def test_a_recent_minute_file_has_the_columns_of_the_historical_one(dataset: DatasetModel, column: str) -> None:
     """The gauges that only the historical files tell apart are there and empty."""
     missing = [
         parameter.name_original for parameter in dataset.parameters if parameter.name.endswith(("_droplet", "_rocker"))
     ]
     assert missing
-    df = _parse(dataset, f"STATIONS_ID;MESS_DATUM;{columns[0]};eor\n1;202401010000;0.1;eor\n")
-    for column in missing:
-        assert df.get_column(column).to_list() == [None]
+    df = _parse(dataset, f"STATIONS_ID;MESS_DATUM;{column};eor\n1;202401010000;0.1;eor\n")
+    for name in missing:
+        assert df.get_column(name).to_list() == [None]
 
 
 def test_a_historical_5_minute_file_keeps_its_gauges() -> None:
@@ -133,40 +132,50 @@ def test_a_historical_5_minute_file_keeps_its_gauges() -> None:
     assert df.select(columns).row(0) == ("0.1", "0.2")
 
 
-def _extreme(name: str, column: str) -> File:
-    payload = f"STATIONS_ID;MESS_DATUM;QN_8;{column};eor\n1;2024010100;3;7.5;eor\n"
+def _extreme(name: str, column: str, quality: int, value: str) -> File:
+    payload = f"STATIONS_ID;MESS_DATUM;QN_8;{column};eor\n1;2024010100;{quality};{value};eor\n"
     return _file(payload, f"https://example.org/produkt_{name}_1.txt")
 
 
 def test_the_two_wind_extreme_files_keep_their_own_quality() -> None:
     """Each file calls it `QN_8`; the two are told by their name and are put side by side."""
     df = parse_climate_observations_data(
-        files=[_extreme("fx_stunde_FX3", "FX_911_3"), _extreme("fx_stunde_FX6", "FX_911_6")],
+        files=[
+            _extreme("fx_stunde_FX3", "FX_911_3", 3, "7.5"),
+            _extreme("fx_stunde_FX6", "FX_911_6", 5, "8.5"),
+        ],
         dataset=Metadata.subdaily.wind_extreme,
         period=Period.RECENT,
     ).collect()
-    assert df.height == 1
-    assert {"qn_8_3", "qn_8_6"} <= set(df.columns)
+    assert df.select("qn_8_3", "fx_911_3", "qn_8_6", "fx_911_6").rows() == [("3", "7.5", "5", "8.5")]
 
 
 def test_a_wind_extreme_file_of_neither_kind_is_refused() -> None:
     """There is no quality column to name it for."""
     with pytest.raises(ValueError, match="expected FX3 or FX6"):
         parse_climate_observations_data(
-            files=[_extreme("other", "FX_911_3")], dataset=Metadata.subdaily.wind_extreme, period=Period.RECENT
+            files=[_extreme("other", "FX_911_3", 3, "7.5")],
+            dataset=Metadata.subdaily.wind_extreme,
+            period=Period.RECENT,
         ).collect()
 
 
-@pytest.mark.parametrize("dataset", [Metadata.monthly.climate_summary, Metadata.annual.climate_summary])
-def test_a_monthly_or_annual_file_is_stamped_by_its_first_day(dataset: DatasetModel) -> None:
+@pytest.mark.parametrize(
+    ("dataset", "count", "end"),
+    [
+        (Metadata.monthly.climate_summary, "MO_N", "20240131"),
+        (Metadata.annual.climate_summary, "JA_N", "20241231"),
+    ],
+)
+def test_a_monthly_or_annual_file_is_stamped_by_its_first_day(dataset: DatasetModel, count: str, end: str) -> None:
     """The last day of the period is not a column of the values."""
-    df = _parse(dataset, "STATIONS_ID;MESS_DATUM_BEGINN;MESS_DATUM_ENDE;MO_N;eor\n1;20240101;20241231;5.0;eor\n")
+    df = _parse(dataset, f"STATIONS_ID;MESS_DATUM_BEGINN;MESS_DATUM_ENDE;{count};eor\n1;20240101;{end};5.0;eor\n")
     assert "end_date" not in df.columns
     assert df.get_column("timestamp").to_list() == [dt.datetime(2024, 1, 1, tzinfo=dt.UTC)]
 
 
 def test_a_sun_file_without_true_solar_time_is_flagged_nowhere() -> None:
-    """The metadata of its archive names no span."""
+    """A file that comes without the metadata of an archive names no span."""
     df = _parse(Metadata.hourly.sun, "STATIONS_ID;MESS_DATUM;SD_SO;eor\n1;2024010100;60.0;eor\n")
     assert df.get_column("woz").to_list() == [False]
 
