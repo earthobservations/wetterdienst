@@ -124,9 +124,10 @@ with `Retry-After`.
   pause before a retry (about a second), and the building of the answer once the last station is read.
 - The default leaves the rest of the 40 threads of the pool to uncounted routes. Put a rate limit in front: a cap is no
   protection against a client that sends requests faster than they are answered.
-- A request that waits for the row budget is not counted while it waits, but no more wait than the cap lets work, and
-  the
-  pool keeps 8 threads for the others (12 wait at the default cap, none from 32 up): one more is a 503 at once. When the
+- A request that waits for the row budget, to start or to read, is not counted while it waits, but no more are left out
+  than the cap lets work, and the
+  pool keeps 8 threads for the others (12 at the default cap, none from 32 up): one more that would wait to start is a 503 at once, and those that wait to
+  read beyond it count against the cap. When the
   rows come free those that waited work beside the others, so for a moment 32 at the default.
 
 </details>
@@ -190,8 +191,52 @@ together, as an answer is built in memory at about 1 KB a row (a quarter for `cs
 - `rows` stays on the rows returned: no request is refused for what it reads. A `rank` request is counted from the
   stations up to the `rank`-th that has a record in what is read
   ([How rows are estimated](limits.md#how-rows-are-estimated)).
-  Other providers are counted only by what they return
-  ([#4997](https://github.com/earthobservations/wetterdienst/issues/4997)).
+
+</details>
+
+<details>
+<summary>Files of other providers that count too</summary>
+
+A reader that holds much more than the rows it returns is counted by what reading one station holds at its peak, where
+that is 100,000 rows or more (about 100 MB). The largest station of the request counts, or the rows returned where those
+are more. The estimate uses the parameters, the record in the station list and the window; nothing is downloaded for it.
+
+A request holds this only while it reads: from the moment the files of a station are downloaded until the station is read
+and shaped, and not while the next file arrives or a client takes its answer. Until then it holds the rows it returns or,
+where more, a fifth of the count for the downloaded files (100,000 at most). So a slow download keeps nobody else out.
+Where the count does not fit at that moment, the request waits, in the order it came; one is let read however little room
+there is, so none waits for ever. A request that has waited half of the timeout, or whose answer in part is due (the
+`timeout-partial` warning), reads too, one such request at a time, so that what a stream has sent is rarely cut off. What
+is held can so pass the budget by the reading of two requests. While the next file of a station arrives, what was read of
+the files before is not counted. A wait that lasts into the timeout ends the request as any slow one is ended (a 504, or a
+stream that is cut), and a client that left ends it too; there is no 503. DWD observation is not counted so:
+it reserves what it reads before it downloads anything.
+
+| Network | Counted rows, for one station |
+| --- | --- |
+| `noaa/ghcn` hourly | 8,760 a year of record, at most 20 years, 1 to 2.4 times that by the number of parameters; and 8,760 a year of window and parameter |
+| `noaa/ghcn` daily | 4,000 a year of the station's whole record, of any element, at most 200 years |
+| `meteoswiss/observation` 10 minutes | 0.65 to 1.1 a 10 minute step of the decade files the window reads and of this year; and a row for each reading of the window and parameter |
+| `dwd/phenology` | 300,000 where the `historical` file is read |
+| `dwd/swsmos` | 240,000 |
+| `dwd/derived` | 9,000 (hourly) or 4,000 (daily) a year of record, at most 45 years, 2 with `periods=recent` |
+| `smhi/observation` hourly, daily | 0.3 + 0.3 a parameter (a wind direction is two) for each reading of the record, at most 60 years |
+| `chmi/observation` daily | 0.7 a day of record for each parameter, at most 100 years |
+| `meteofrance/observation` | 400,000 (hourly, 6 minutes); 300,000 (daily, a window from before last year); 100,000 (monthly) |
+| `meteofrance/synop` | 500,000 (a window reaching 2025 or later), else 250,000 |
+| `imgw/meteorology` daily, not `synop` | 100,000, and 30,000 more for each further year before 2001 in the window |
+
+- More than the budget counts as the whole budget: such a request is served alone, not refused.
+- `hungaromet/observation` is counted by its rows until it has to read its archives again, whole, which only some
+  parameters need (a sensor that never changes, say). It then claims a row for each 500 bytes of them without waiting,
+  as waiting with rows held could leave two requests waiting for each other. A claim passes the queue: such requests
+  can all read at once, up to the cap, also while others wait, and those wait until what is held has room for them.
+- `meteoswiss` claims a row for each row of the files, without waiting, where it has to read 100,000 or more of them
+  again for a sensor that never changes (10 minute files, or hourly ones).
+- Not counted, as measured or expected under about 100 MB: `dwd/mosmix`, `dwd/dmo`, `dwd/poi`, `dwd/pollen`,
+  `dwd/uvi`, `metoffice`, `eccc`, the other resolutions of the networks above, and the providers that answer with the
+  window asked for (`aemet`, `dmi`, `fmi`, `geosphere`, `knmi`, `lhmt`, `metno`, `nrcs`, `nws`, `rmi`, `ipma`).
+  `dwd/road` is not counted either; what its reader holds has not been measured.
 
 </details>
 
@@ -200,13 +245,15 @@ together, as an answer is built in memory at about 1 KB a row (a quarter for `cs
 
 - A request is reserved after the refusals of its limits, but not after those of a `filter` or `sort` name it does not
   have, which come as the values are read.
-- `interpolate` and `summarize` reserve the rows of their window, not the readings of the stations around the point
-  ([#4998](https://github.com/earthobservations/wetterdienst/issues/4998)). A `shape=wide` row counts 0.4 rows for
-  each of
-  its parameters, from one measurement.
-- A stream whose largest station has as many rows as the budget holds all of it until the client has read it, so a slow
-  client turns every request over 10,000 rows into a 503 after its wait; so does a slow reader of one body of as many
-  rows. The [stall timeout](limits.md#a-client-that-stops-reading) cuts a client that stops. A host that serves long
+- `interpolate` and `summarize` reserve the rows of their window or, where that is more, what reading a station file
+  holds: the largest of the nearest 9 stations (3 for `summarize`) of each dataset asked for, a quarter more where an
+  interpolation has several.
+  They read one station after the other, so the files are not added up.
+- A `shape=wide` row counts 0.4 rows for each of its parameters, from one measurement.
+- A request holds what it reserved until the client has taken the answer. Where that is the whole budget (a long
+  stream, or a small answer of DWD observation read from large files), a slow client of a stream, or of an answer of more
+  than 256 KiB,
+  turns every request over 10,000 rows into a 503 after its wait. The [stall timeout](limits.md#a-client-that-stops-reading) cuts a client that stops. A host that serves long
   records as streams needs a larger budget.
 
 </details>

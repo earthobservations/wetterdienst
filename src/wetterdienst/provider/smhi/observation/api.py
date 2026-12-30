@@ -30,10 +30,13 @@ from wetterdienst.util.network import (
     skip_cause_of_failure,
 )
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
+    import datetime as dt
     from collections.abc import Iterable, Sequence
 
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -170,6 +173,8 @@ class SmhiObservationValues(TimeseriesValues):
                 data.append(df)
         if not data:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         return pl.concat(data)
 
     def _collect_parameter(self, station_id: str, parameter: ParameterModel, settings: Settings) -> pl.DataFrame:
@@ -185,6 +190,9 @@ class SmhiObservationValues(TimeseriesValues):
             (speed,) = beside
             # the speed of the same reading, which a station without it leaves null: a 0 beside it is no calm
             speeds = self._read_series(station_id, speed, resolution, settings)
+            # where the speed has no file its downloads gave back what the direction took to read, which is worked on
+            # now (`util.row_claim`)
+            start_reading()
             if speeds.is_empty():
                 df = df.with_columns(pl.lit(None, dtype=pl.String).alias(SPEED_BESIDE))
             else:
@@ -226,6 +234,7 @@ class SmhiObservationValues(TimeseriesValues):
                         f"Failed to fetch SMHI parameter {name_original} for station {station_id}: {payload}",
                     )
                 continue
+            start_reading()
             try:
                 df = parse_smhi_csv(payload.decode("utf-8-sig"))
             except Exception as exc:  # noqa: BLE001
@@ -244,6 +253,8 @@ class SmhiObservationValues(TimeseriesValues):
         if not frames:
             return pl.DataFrame()
 
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         df = pl.concat(frames)
         if resolution == Resolution.DAILY:
             # A daily value is stamped at 00:00 UTC of the day it names. Snow depth is the one daily file with a
@@ -264,6 +275,27 @@ class SmhiObservationRequest(TimeseriesRequest):
 
     metadata = SmhiObservationMetadata
     _values = SmhiObservationValues
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the whole records of the parameters hold, read and kept together (GH-4997).
+
+        Measured, peak over idle, 60 hourly years: about 330 MB for one parameter and 1.6 GB for all nine; the daily
+        records of 120 years about 110 MB for the dataset.
+        """
+        rows = 0.0
+        for read in reads:
+            per_year = {Resolution.HOURLY: 8760, Resolution.DAILY: 365}.get(
+                read.parameters[0].dataset.resolution.value, 0
+            )
+            # a direction reads the series of its speed as well
+            series = sum(len(_series_names(parameter.name_original)) for parameter in read.parameters)
+            rows += read.years(now, at_most=60) * per_year * (0.3 + 0.3 * series)
+        return round(rows)
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

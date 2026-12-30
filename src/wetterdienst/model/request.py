@@ -10,7 +10,7 @@ import math
 from abc import abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Self, cast
 from zoneinfo import ZoneInfo
 
 import polars as pl
@@ -426,6 +426,35 @@ def local_date_end_key(station_id: str, end: dt.datetime) -> str:
     return f"{station_id}@{round(end.timestamp() * 1_000_000)}"
 
 
+class DatasetRead(NamedTuple):
+    """What a request reads of one station for one dataset, to estimate what it holds (`_peak_rows_of`)."""
+
+    station_id: str
+    parameters: list[ParameterModel]
+    #: the record of the station as its list states it, None where it states no bound
+    start: dt.datetime | None
+    end: dt.datetime | None
+
+    def years(self, now: dt.datetime, *, at_most: float) -> float:
+        """Give the years the record of the station spans, `at_most` where the list states no start."""
+        if self.start is None:
+            return at_most
+        start = self.start if self.start.tzinfo else self.start.replace(tzinfo=dt.UTC)
+        end = self.end or now
+        end = end if end.tzinfo else end.replace(tzinfo=dt.UTC)
+        return min(max((end - start).days / 365.25, 0.0), at_most)
+
+    def window_years(
+        self, window: tuple[dt.datetime | None, dt.datetime | None], now: dt.datetime, *, at_most: float
+    ) -> float:
+        """Give the years of the record that the window of the request holds, `at_most` where neither states a start."""
+        starts = [at if at.tzinfo else at.replace(tzinfo=dt.UTC) for at in (self.start, window[0]) if at]
+        ends = [at if at.tzinfo else at.replace(tzinfo=dt.UTC) for at in (self.end, window[1], now) if at]
+        if not starts:
+            return at_most
+        return min(max((min(ends) - max(starts)).days / 365.25, 0.0), at_most)
+
+
 @dataclass(kw_only=True)
 class TimeseriesRequest:
     """Core class for timeseries information of a source."""
@@ -458,7 +487,7 @@ class TimeseriesRequest:
     # with a record in the window within reach of the point once they are ranked, before the first value is
     # downloaded, it refuses the request by raising. The library sets none; the cut of the ranking to the window is
     # the same for all (`core.util.hold_stations_in_reach`)
-    _check_reach: Callable[[int], None] | None = field(default=None, init=False, repr=False, compare=False)
+    _check_reach: Callable[[StationsResult], None] | None = field(default=None, init=False, repr=False, compare=False)
     # Not an argument: the periods a request asked for by name when that narrowed what it reads (`_selects_by_period`),
     # which `parameter-without-rows` says it was held to; empty where none was asked for or all were
     _periods_narrowed: frozenset[Period] = field(default=frozenset(), init=False, repr=False, compare=False)
@@ -660,6 +689,20 @@ class TimeseriesRequest:
         """Say what finding the files of a cut `historical` record holds, in rows of the budget, 0 if it is nothing.
 
         A provider whose listing of those files is large enough to count (`_historical_files_of`) says so (GH-5004).
+        """
+        return 0
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],  # noqa: ARG002
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,  # noqa: ARG002
+    ) -> int:
+        """Estimate, in rows of the budget, what reading one station holds at its peak; 0 for under about 100 MB.
+
+        The rows budget of the REST API reserves it (`ui.limits`, GH-4997), for a provider whose reader holds much more
+        than the rows of the window and does not set `_reads_whole_files`. A row of the budget is about 1 KB. `reads`
+        are the datasets of the request at the station; nothing may be asked of the source to say it.
         """
         return 0
 
