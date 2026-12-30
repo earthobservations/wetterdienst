@@ -3,6 +3,7 @@ import type { Handlers } from './accessibility/mock-backend'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { showAsChart } from './explorer-result'
 import { gotoWaitsForHydration } from './hydration'
 
 // The Explorer's chart (GH-4096): Apache ECharts, drawn as SVG, in place of Plotly. Its chrome takes the colours of the page (the
@@ -41,7 +42,6 @@ const PATH = '/explorer?provider=dwd&network=observation&resolution=daily&datase
 /** The hues of the first two series: the same on both pages but for the green, a step darker on the light one */
 const SERIES = { light: ['#3b82f6', '#16a34a'], dark: ['#3b82f6', '#22c55e'] }
 
-const fetchButton = (page: Page) => page.getByRole('button', { name: 'Show', exact: true })
 /** The chart, once it is drawn: the SVG is in its canvas */
 const chartSvg = (page: Page) => page.locator('.xc-canvas[data-drawn="true"] svg').first()
 const canvas = (page: Page) => page.locator('.xc-canvas').first()
@@ -49,9 +49,7 @@ const canvas = (page: Page) => page.locator('.xc-canvas').first()
 async function showChart(page: Page, baseURL: string, path = PATH, handlers: Handlers = {}) {
   const backend = await mockBackend(page, baseURL, handlers)
   await page.goto(path)
-  await fetchButton(page).click()
-  await expect(page.getByRole('table').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Show as chart', exact: true }).click()
+  await showAsChart(page)
   await expect(chartSvg(page)).toBeVisible()
   return backend
 }

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { stubDocsPicture } from './docs-picture'
 import { gotoWaitsForHydration } from './hydration'
 
 // The documentation in the search of the header (GH-3419): a group "Documentation" of the pages and sections of `/docs`, found by their headings and opened
@@ -7,6 +8,7 @@ import { gotoWaitsForHydration } from './hydration'
 
 // the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
 gotoWaitsForHydration(test)
+test.beforeEach(({ page }) => stubDocsPicture(page))
 
 const group = (page: Page): Locator => page.getByRole('group', { name: 'Documentation', exact: true })
 

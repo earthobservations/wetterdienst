@@ -39,6 +39,10 @@ async function saveFrom(page: Page, menuLabel: string, item: string) {
 }
 
 test.describe('DWD\'s stripes, made by the app of the annual values of the generic API', () => {
+  // the values come from DWD through the backend, which is what is held here; when DWD is slow that takes longer than a test has by default, and than the
+  // 60 s the tests below wait for the chart (GH-5306)
+  test.setTimeout(240_000)
+
   test('are shown, saved as an image and as a table, with no request to a stripes route of the backend', async ({ page }) => {
     const hits = await refuseStripesRoutes(page)
     const asked: string[] = []
