@@ -23,6 +23,7 @@ from aiohttp import ClientConnectorError
 from fsspec.implementations.cached import WholeFileCacheFileSystem
 from tqdm import tqdm
 
+from wetterdienst.exceptions import ProductFileNotFoundError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.quality_flags import raw_column
 from wetterdienst.util import network
@@ -359,7 +360,11 @@ class KMLReader:
         """Download and open one run, whatever the cache currently holds for it."""
         buffer = self.download(url)
         zfs = open_zip(File(url=url, content=buffer, status=200), limit=MAX_KML_BYTES)
-        handle = zfs.open(zfs.glob("*")[0])
+        members = zfs.glob("*")
+        if not members:
+            msg = f"The archive of {url} holds no file."
+            raise ProductFileNotFoundError(msg)
+        handle = zfs.open(members[0])
         # keep the compressed buffer and zip filesystem alive so the handle stays readable while
         # lxml pulls from it incrementally
         self._zip_refs = (buffer, zfs, handle)

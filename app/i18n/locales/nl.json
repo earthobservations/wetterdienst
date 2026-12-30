@@ -54,8 +54,6 @@
     "kindObservationsDesc": "Temperatuur, neerslag, wind, vochtigheid, druk, zonneschijn, sneeuw en meer – van tienminutenwaarden tot jaargemiddelden, historische archieven inbegrepen.",
     "kindForecastsTitle": "Verwachtingen",
     "kindForecastsDesc": "Stationsverwachtingen uit de DWD-modellen MOSMIX en DMO, uren tot dagen vooruit.",
-    "kindHydrologyTitle": "Waterstanden",
-    "kindHydrologyDesc": "Waterstanden en afvoer van de Duitse vaarwegbeheerder, de Engelse Environment Agency en het Franse Hub'Eau.",
     "kindRadarTitle": "Radar",
     "kindRadarDesc": "Radarcomposieten en losse locatiescans van de DWD, voor neerslag in beweging.",
     "kindAlertsTitle": "Weerwaarschuwingen",
@@ -315,7 +313,7 @@
       "radar": "De neerslagradar van de DWD boven Duitsland als lus van de afgelopen twee uur, met de verwachting voor de komende twee en de onweerscellen erbovenop.",
       "kostra": "De ontwerpneerslag (KOSTRA) van de DWD voor elk punt in Duitsland: hoeveel regen er valt in 5 minuten tot 7 dagen en hoe vaak, als tabel en als krommen, in mm of l/(s·ha).",
       "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt.",
-      "compare": "Vergelijk twee stations of plaatsen van de Duitse weerdienst naast elkaar: temperatuur, neerslag, zonneschijn, vorst- en zomerse dagen over de jaren die beide hebben."
+      "compare": "Vergelijk tot vier stations of plaatsen van de Duitse weerdienst naast elkaar: temperatuur, neerslag, zonneschijn, vorstdagen en zomerse dagen over de jaren die alle hebben."
     }
   },
   "values": {
@@ -336,7 +334,7 @@
     "maintainerRole": "Bedenker en beheerder",
     "maintainerAge": "{age} jaar oud",
     "maintainerText2": "Hij draait ook de gehoste instantie op wetterdienst.eobs.org, die deze app, de API en het MCP-eindpunt gratis aanbiedt.",
-    "maintainerBio": "Benjamin heeft Wetterdienst bedacht en ontwikkelt het tot op vandaag. Hij rondde in 2020 in Dresden zijn MSc hydrologie af en werkt sindsdien als data engineer – de hydrologie bleef: de bibliotheek dekt naast het weer ook waterstanden en afvoer.",
+    "maintainerBio": "Benjamin heeft Wetterdienst bedacht en ontwikkelt het tot op vandaag. Hij rondde in 2020 in Dresden zijn MSc hydrologie af en werkt sindsdien als data engineer.",
     "coAuthorRole": "Medebeheerder",
     "coAuthorBio": "Andreas is sinds juni 2020 bij Wetterdienst en zorgt voor wat een bibliotheek in leven houdt in plaats van wat gebruikers zien: continuous integration, packaging, de radartests en de documentatie. Buiten dit project bouwt hij opensource-datagereedschap, waaronder Kotori en PatZilla, en hij staat vermeld als medeauteur van Wetterdienst.",
     "contributorsText": "Veel meer mensen hebben door de jaren heen adapters, functies en verbeteringen bijgedragen.",
@@ -393,6 +391,7 @@
     "placeOnMap": "Dit punt op de kaart tonen",
     "moreIn": "{count} meer in {page}",
     "resultsIn": "{group}: {count}",
+    "resultsOf": "{group}: {count} van {total}",
     "stationsForecast": "Stations: DWD-verwachting",
     "stationsMeasured": "Stations: DWD-metingen",
     "stationsGhcn": "Stations: NOAA GHCN dagelijks",
@@ -469,7 +468,6 @@
     "reset": "Standaardwaarden herstellen",
     "savedHint": "Wijzigingen worden automatisch opgeslagen.",
     "unitsWeather": "Weer",
-    "unitsOther": "Hydrologie en overig",
     "unitPrecipitationIntensity": "Neerslagintensiteit",
     "unitAngle": "Hoek / richting",
     "unitFraction": "Fractie / bedekking",
@@ -483,15 +481,10 @@
     "unitTime": "Tijd",
     "unitDuration": "Duur",
     "unitDegreeDay": "Graaddagen",
-    "unitConcentration": "Concentratie",
-    "unitConductivity": "Geleidbaarheid",
-    "unitVolumePerTime": "Debiet",
-    "unitVolume": "Volume",
     "unitDegreeHour": "Graaduren",
     "unitDimensionless": "Dimensieloos / index",
     "unitMassPerVolume": "Massa per volume",
     "unitSignificantWeather": "Significant weer",
-    "unitTurbidity": "Troebelheid",
     "unitWindScale": "Windschaal",
     "bar": {
       "title": "Hulpmiddelen ordenen",
@@ -556,14 +549,6 @@
     "second": "Seconden (s)",
     "minute": "Minuten (min)",
     "hour": "Uren (u)",
-    "milligram_per_liter": "Milligram per liter (mg/l)",
-    "gram_per_liter": "Gram per liter (g/l)",
-    "microsiemens_per_centimeter": "Microsiemens per centimeter (µS/cm)",
-    "microsiemens_per_meter": "Microsiemens per meter (µS/m)",
-    "siemens_per_centimeter": "Siemens per centimeter (S/cm)",
-    "siemens_per_meter": "Siemens per meter (S/m)",
-    "liter_per_second": "Liter per seconde (l/s)",
-    "cubic_meter_per_second": "Kubieke meter per seconde (m³/s)",
     "degree_celsius_day": "Graaddag Celsius (°Cd)",
     "degree_kelvin_day": "Graaddag Kelvin (Kd)",
     "degree_fahrenheit_day": "Graaddag Fahrenheit (°Fd)"
@@ -716,7 +701,6 @@
       "roadStations": "Wegweerstations",
       "fromMeasurementToValue": "Van meting tot waarde",
       "normals": "Klimaatnormalen",
-      "waterLevel": "Waterstand en afvoer",
       "time": "Tijd",
       "observationForecastDerived": "Waarneming, verwachting en afgeleide gegevens",
       "dataQuality": "Gegevenskwaliteit"
@@ -1001,6 +985,10 @@
     "stationNotFound": "Station niet gevonden",
     "openFull": "Volledige verwachting openen",
     "poweredBy": "Mogelijk gemaakt door Wetterdienst · DWD MOSMIX"
+  },
+  "removedNetwork": {
+    "text": "{name} wordt niet meer aangeboden: Wetterdienst leest weer- en klimaatgegevens. Gebruik RivRetrieve voor riviergegevens.",
+    "link": "Riviergegevens"
   },
   "notFound": {
     "title": "Pagina niet gevonden",
@@ -1316,7 +1304,9 @@
     "nearest": "Dichtstbijzijnde station bij {place}: {station}, op {distance}.",
     "tooFar": "Er ligt geen station binnen {reach} km van {place}. Het dichtstbijzijnde, {station}, ligt op {distance} en wordt daarom niet gekozen.",
     "noneNear": "Bij {place} is geen station gevonden.",
-    "noLookup": "Kies eerst de gegevens; dan kan een opgeslagen plaats worden gebruikt."
+    "noLookup": "Kies eerst de gegevens; dan kan een opgeslagen plaats worden gebruikt.",
+    "starred": "Opgeslagen plaats",
+    "showAll": "Alle opgeslagen plaatsen tonen ({total})"
   },
   "interpolation": {
     "source": "Bron",
@@ -1677,12 +1667,6 @@
     "positions-unavailable": {
       "text": "De bron zegt niet waar de stations van deze gegevens staan, dus er kan er geen bij een plaats worden gevonden.",
       "explorer": "Zet “{mode}” op “{modeStation}” en kies zelf de stations."
-    },
-    "position-unplaced": {
-      "text": "De bron geeft voor een station een verkeerde positie, dus een zoekopdracht bij een plaats vindt het niet. Kies je het op naam, dan krijg je de gegevens wel."
-    },
-    "step-without-resolution": {
-      "text": "Sommige stations staan niet in de lijst, omdat het interval waarmee ze melden bij geen van de hier aangeboden resoluties past."
     },
     "parameter-without-rows": {
       "text": "Voor deze periode zijn bij de gelezen stations geen waarden gevonden. Probeer een langere of andere periode. Bij maand- en jaarwaarden moet de periode de eerste dag van de maand of het jaar bevatten.",
@@ -2089,7 +2073,7 @@
   },
   "compare": {
     "title": "Vergelijken",
-    "subtitle": "Twee stations of plaatsen naast elkaar: een klimaatoverzicht over de jaren die beide hebben.",
+    "subtitle": "Tot vier stations of plaatsen naast elkaar: een klimaatoverzicht over de jaren die alle hebben.",
     "navLabel": "Vergelijken",
     "sidesTitle": "Twee stations of plaatsen",
     "sideHeading": "Kant {letter}",
@@ -2142,7 +2126,12 @@
       "caption": "Klimaatoverzicht van {a} en {b} over de jaren die beide hebben",
       "measure": "Grootheid",
       "monthsCaption": "{measure}, {unit}: de maanden van het jaar, gemiddelde over de jaren die beide hebben",
-      "month": "Maand"
+      "month": "Maand",
+      "captionMany": "Klimaatoverzicht van {stations} over de jaren die alle hebben",
+      "monthsCaptionMany": "{measure}, {unit}: de maanden van het jaar, gemiddelde over de jaren die alle hebben",
+      "station": "Station",
+      "value": "Waarde",
+      "from": "Verschil met {letter}"
     },
     "row": {
       "years": "Jaren: {years}",
@@ -2154,7 +2143,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: twaalf maanden, {a} en {b}. De waarden staan in de tabel onder de grafiek.",
-      "none": "Geen grafieken: geen grootheid heeft genoeg gemeenschappelijke jaren voor een cijfer."
+      "none": "Geen grafieken: geen grootheid heeft genoeg gemeenschappelijke jaren voor een cijfer.",
+      "labelMany": "{measure}, {unit}: twaalf maanden van {stations}. De waarden staan in de tabel onder de grafiek."
     },
     "honesty": {
       "title": "Wat wordt vergeleken en wat ontbreekt",
@@ -2178,12 +2168,20 @@
       "outage": "De DWD heeft niet elk bestand of station geleverd, dus sommige jaren kunnen daardoor ontbreken. Dat is een storing en geen gat in de reeks: probeer het later opnieuw.",
       "differsText": "De stations verschillen in hoogte en omgeving. Verhuizingen van een station en wisselingen van instrumenten worden niet bekeken: de waarden zijn gemeten, niet gehomogeniseerd.",
       "rounding": "Het verschil wordt gemaakt van de getallen vóór het afronden.",
-      "overYears": "Jaren {from}–{to}. Jaren waarin beide alle twaalf maanden hebben: {shared} van {years}."
+      "overYears": "Jaren {from}–{to}. Jaren waarin beide alle twaalf maanden hebben: {shared} van {years}.",
+      "overYearsMany": "Jaren {from}–{to}. Jaren waarin alle de twaalf maanden hebben: {shared} van {years}.",
+      "overNoneMany": "Jaren {from}–{to}. Geen jaar waarin alle de twaalf maanden hebben.",
+      "ruleMany": "Een jaar telt alleen mee als elke kant alle twaalf maanden ervan heeft. Elke grootheid wordt apart geteld, en heeft ze minder jaren, dan zegt haar rij dat. Een cijfer vraagt minstens {min} gemeenschappelijke jaren.",
+      "apartPair": "{a} en {b} liggen {distance} uit elkaar.",
+      "lapseMany": "Als vuistregel is de lucht per 100 m hoogte ongeveer {rate} K koeler, wat op zichzelf ongeveer zo veel zou zijn: {list}. De regel is grof en klopt niet bij inversies en in dalen; er wordt geen waarde aangepast.",
+      "costPair": "Gemeenschappelijke jaren van {a} en {b}: {count}.",
+      "costWith": "Met {letter} ({station}): {count}.",
+      "heightMissingMany": "De hoogte van {list} is niet opgegeven en kan niet worden vergeleken."
     },
     "method": {
       "title": "Hoe de cijfers worden gemaakt",
       "link": "Hoe de cijfers worden gemaakt, op de pagina met methoden",
-      "sectionTitle": "Vergelijking van twee stations of plaatsen"
+      "sectionTitle": "Vergelijking van stations of plaatsen"
     },
     "csv": {
       "measure": "Grootheid",
@@ -2204,11 +2202,29 @@
     "useStationOf": "{station} gebruiken voor {place}",
     "stationsPending": "De stations worden geladen …",
     "brief": {
-      "years": "Gemeenschappelijke jaren {from}–{to}: {shared} van {years}."
+      "years": "Gemeenschappelijke jaren {from}–{to}: {shared} van {years}.",
+      "heights": "Hoogtes: {list}."
     },
     "details": "Toelichting",
     "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte temperatuurreeks voor {from}–{to}.",
-    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor de meeste cijfers."
+    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor de meeste cijfers.",
+    "sidesTitleMany": "Stations of plaatsen",
+    "addSide": "Station of plaats toevoegen",
+    "removeSide": "Kant {letter} verwijderen",
+    "reference": "Verschillen ten opzichte van",
+    "referenceTag": "referentie",
+    "emptyMany": "Kies voor minstens twee kanten een station of een plaats.",
+    "sameStationMany": "Twee kanten zijn hetzelfde station. Kies voor een van beide een ander station of een andere plaats.",
+    "announceDoneMany": "Vergelijking geladen. Jaren die alle hebben: {shared} van {years}.",
+    "change": "Wijzigen",
+    "changeSide": "Kant {letter} wijzigen",
+    "done": "Klaar",
+    "short": {
+      "without": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Zonder {station} zijn het er {count}.",
+      "none": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
+      "remove": "Vergelijken zonder {letter} ({station})",
+      "removed": "{station} wordt niet meer vergeleken."
+    }
   },
   "getData": {
     "button": "Deze gegevens ophalen",

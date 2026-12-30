@@ -44,7 +44,7 @@
 > [Compatibility](https://wetterdienst.eobs.org/docs/usage/compatibility) and
 > [Migrating from 0.139.0](https://wetterdienst.eobs.org/docs/usage/migrating).
 
-Wetterdienst gives you weather, climate and hydrology data from 24 national services through one
+Wetterdienst gives you weather and climate data from 21 national services through one
 interface: one way to find a station, one way to ask for values, one shape of result. It is a
 [polars](https://pola.rs/)-based Python library, a command line client, a REST API, an MCP
 endpoint and a web app, all serving the same data.
@@ -286,13 +286,11 @@ More in [examples](https://github.com/earthobservations/wetterdienst/tree/main/e
 | [AEMET](https://www.aemet.es/)                                                                 | 🇪🇸 Spain       | observations (API key)                                                |
 | [CHMI](https://www.chmi.cz/)                                                                   | 🇨🇿 Czechia     | observations                                                          |
 | [DMI](https://www.dmi.dk/)                                                                     | 🇩🇰 Denmark     | observations, incl. Greenland and the Faroe Islands                   |
-| [EA](https://environment.data.gov.uk/)                                                         | 🇬🇧 England     | hydrology                                                             |
-| [Eaufrance](https://hubeau.eaufrance.fr/)                                                      | 🇫🇷 France      | hydrology                                                             |
 | [ECCC](https://climate.weather.gc.ca/)                                                         | 🇨🇦 Canada      | observations                                                          |
 | [FMI](https://en.ilmatieteenlaitos.fi/)                                                        | 🇫🇮 Finland     | observations                                                          |
 | [GeoSphere](https://www.geosphere.at/)                                                         | 🇦🇹 Austria     | observations                                                          |
 | [HungaroMet](https://www.met.hu/)                                                              | 🇭🇺 Hungary     | observations (automatic, wind and rain stations)                      |
-| [IMGW](https://www.imgw.pl/)                                                                   | 🇵🇱 Poland      | meteorology, hydrology                                                |
+| [IMGW](https://www.imgw.pl/)                                                                   | 🇵🇱 Poland      | meteorology                                                           |
 | [IPMA](https://www.ipma.pt/)                                                                   | 🇵🇹 Portugal    | observations                                                          |
 | [KNMI](https://www.knmi.nl/)                                                                   | 🇳🇱 Netherlands | observations (API key)                                                |
 | [LHMT](https://www.meteo.lt/)                                                                  | 🇱🇹 Lithuania   | observations                                                          |
@@ -305,7 +303,6 @@ More in [examples](https://github.com/earthobservations/wetterdienst/tree/main/e
 | [NWS](https://www.weather.gov/)                                                                | 🇺🇸 USA         | observations                                                          |
 | [RMI](https://www.meteo.be/)                                                                   | 🇧🇪 Belgium     | observations                                                          |
 | [SMHI](https://www.smhi.se/)                                                                   | 🇸🇪 Sweden      | observations                                                          |
-| [WSV](https://pegelonline.wsv.de/)                                                             | 🇩🇪 Germany     | hydrology (Pegelonline)                                               |
 
 Across those: **over 600 canonical parameters**, resolutions from **1 minute to annual**, and archives
 reaching back centuries where the service keeps them. Every provider is reached the same way, and a
@@ -316,6 +313,10 @@ Licenses and usage requirements differ per provider: see the table of
 [licences and credit lines](https://wetterdienst.eobs.org/docs/data/provider/licenses) before you publish
 anything built on them. The [data](https://wetterdienst.eobs.org/docs/data) chapter also lists
 every dataset and parameter per provider.
+
+For river data (discharge, water level and water temperature) use
+[RivRetrieve](https://github.com/RivRetrieve/RivRetrieve): wetterdienst no longer reads river gauges, see
+[River data](https://wetterdienst.eobs.org/docs/data/overview#river-data).
 
 
 ## Where to start

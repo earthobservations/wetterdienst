@@ -5,7 +5,7 @@ import type { ProviderTerms } from './provider-credit'
 import { COMPARE_MEASURES, measureOfSeries, measureParameter, STATION_LIST_PARAMETERS } from './compare-measures'
 import { monthValuesOfGroups } from './compare-rollup'
 
-// Where the comparison's numbers come from, and how the app asks for them (GH-4826): one `statistics` request for the stations of both sides, the monthly
+// Where the comparison's numbers come from, and how the app asks for them (GH-4826): one `statistics` request for the stations of all sides, the monthly
 // values of DWD's observations as groups of a year and a month (`by=year,month`, `aggregate=mean`: a month has one value, so its mean is the value, and a
 // month is `complete` where it has it). The roll-up (`compare-rollup.ts`) pairs those months itself. The units are the answer's: `statistics` takes no
 // `unit_targets`, so the values come in the default unit of each type (degrees Celsius, millimetres, hours).
@@ -98,20 +98,24 @@ export function mergeRecords(first: CompareRecords, later: CompareRecords): Comp
 }
 
 /**
- * The records of the stations over the period. An answer that ran out of time and read only some of the stations (`timeout-partial`) is asked once more for
- * exactly the stations it did not read (a failure of that second asking leaves them unread); those that still do not arrive are `notRead`, and the page shows the side that has come and says which has not.
+ * The records of the stations over the period. An answer that ran out of time and read only some of the stations (`timeout-partial`) is followed by another
+ * for exactly the stations it did not read, as long as each reads one more (of four, several may be needed); those that still do not arrive are `notRead`, and
+ * the page shows the sides that have come and says which have not.
  */
 export async function fetchCompareRecords(fetch: CompareFetch, stationIds: readonly string[], period: PeriodYears): Promise<CompareRecords> {
   const read = async (ids: readonly string[]) => recordsOfAnswer(await fetch<StatisticsResponse>('/api/statistics', { query: statisticsQuery(ids, period) }), ids)
-  const first = await read(stationIds)
-  if (!first.notRead.length)
-    return first
-  // The backend answers in part only after it has read a station, so a station that is still too slow alone is no partial answer but a failure (a 504): the station
-  // that did arrive is kept, and the one that did not is said not to have
-  try {
-    return mergeRecords(first, await read(first.notRead))
+  let records = await read(stationIds)
+  let asked = stationIds.length
+  // The backend answers in part only after it has read a station, so a station that is still too slow alone is no partial answer but a failure (a 504): the
+  // stations that did arrive are kept, and the ones that did not are said not to have
+  while (records.notRead.length && records.notRead.length < asked) {
+    asked = records.notRead.length
+    try {
+      records = mergeRecords(records, await read(records.notRead))
+    }
+    catch {
+      break
+    }
   }
-  catch {
-    return first
-  }
+  return records
 }

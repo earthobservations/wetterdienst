@@ -16,19 +16,20 @@ import copy
 import datetime as dt
 import math
 import random
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
 import pytest
 
 from tests.compact_reader import FormatError, parse, station_differences, stations
-from tests.provider.station_catalogue_stubs import STUBS, hubeau_request
+from tests.provider.station_catalogue_stubs import STUBS
 from tests.test_compact import BLOCK, NASTY, structural
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst.io import compact
 from wetterdienst.io.file_metadata import metadata_block
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.ui.core import limit_stations_to_rank
-from wetterdienst.util.response_warnings import begin_response
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -41,6 +42,8 @@ UTC = dt.UTC
 DWD = "dwd/observation daily/climate_summary"
 GHCN = "noaa/ghcn daily/data"
 ECCC = "eccc/observation daily/data"
+GHCN_HOURLY = "noaa/ghcn hourly/data"
+IMGW = "imgw/meteorology daily/climate"
 POLLEN = "dwd/pollen daily/data"
 
 
@@ -197,7 +200,8 @@ def test_the_stubs_cover_several_networks_with_ids_extra_columns_and_no_position
     assert len(results) == sum(stub.available for stub in STUBS)
     ids = {c for c, r in results.items() if any(r.df.get_column(i).drop_nulls().len() for i in ("wmo_id", "wigos_id"))}
     assert {DWD, GHCN, ECCC} <= ids
-    assert {"eaufrance/hubeau 5_minutes/data", "wsv/pegel 10_minutes+15_minutes/data", ECCC} <= set(results)
+    assert {GHCN_HOURLY, IMGW, ECCC} <= set(results)
+    assert 0 < results[GHCN_HOURLY].df.get_column("latitude").null_count() < results[GHCN_HOURLY].df.height
     assert results[POLLEN].df.get_column("latitude").null_count() == results[POLLEN].df.height
 
 
@@ -266,35 +270,32 @@ def test_a_network_without_positions_has_no_latitude_or_longitude_column(results
     assert [row["longitude"] for row in read] == [None] * 27
 
 
-def test_a_station_without_a_position_among_others_has_empty_cells(
-    monkeypatch: pytest.MonkeyPatch, results: dict[str, StationsResult]
-) -> None:
-    """Hubeau lists the Blavet with no position (`position-unplaced`): empty cells, and the warning is a header line."""
-    monkeypatch.setattr("wetterdienst.provider.eaufrance.hubeau.api._reported_unplaced", set())
-    begin_response()
-    result = hubeau_request(monkeypatch).all()
+def test_a_station_without_a_position_among_others_has_empty_cells(results: dict[str, StationsResult]) -> None:
+    """GHCNh lists placeholders with no position beside stations that have one: their cells are empty."""
+    result = results[GHCN_HOURLY]
 
     parsed, _ = hold_to_json(result)
 
-    assert any(code == "position-unplaced" for code, _ in parsed.warnings())
     table = parsed.table("stations")
-    blavet = next(row for row in table.rows if row[0] == "J543211003")
-    assert blavet[table.columns.index("latitude")] is None
-    assert blavet[table.columns.index("longitude")] is None
-    assert "site_id" in table.columns
-    assert results  # the stubs stay served for the module
+    unplaced = result.df.filter(pl.col("latitude").is_null()).get_column("station_id").to_list()
+    rows = [row for row in table.rows if row[0] in unplaced]
+    assert len(rows) == len(unplaced) > 0
+    assert all(row[table.columns.index("latitude")] is None for row in rows)
+    assert all(row[table.columns.index("longitude")] is None for row in rows)
 
 
-def test_wsv_has_its_own_columns_as_numbers_and_text(results: dict[str, StationsResult]) -> None:
-    """A gauge's river kilometre and zero are numbers, its datum and river are text; a station with none has nulls."""
-    result = results["wsv/pegel 10_minutes+15_minutes/data"]
+def test_a_networks_own_columns_are_text_and_numbers(results: dict[str, StationsResult]) -> None:
+    """`river` and `short_code` of IMGW are text, a column of numbers stays one, a station with none has nulls."""
+    result = results[IMGW]
+    result = replace(result, df=result.df.with_columns(pl.lit(571.3).alias("river_kilometer")))
 
     parsed, _ = hold_to_json(result)
 
     read = stations(parsed)["stations"]
-    celle = next(row for row in read if row["name"] == "CELLE")
-    assert isinstance(celle["river_kilometer"], float)
-    assert isinstance(celle["gauge_zero_datum"], str)
+    station = next(row for row in read if row["short_code"] == "5409")
+    assert isinstance(station["river_kilometer"], float)
+    assert isinstance(station["river"], str)
+    assert any(row["short_code"] is None for row in read)
 
 
 # --- a search by place, a name, a rank: the selection and the distance ------------------------------------------------

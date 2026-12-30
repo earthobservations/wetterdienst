@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isRemovedNetwork } from '#shared/utils/removed-networks'
+import RemovedNetworkNotice from '~/components/RemovedNetworkNotice.vue'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
 
@@ -37,6 +39,9 @@ const network = ref<string | undefined>(undefined)
 const resolution = ref<string | undefined>(undefined)
 const dataset = ref<string | undefined>(undefined)
 const parameters = ref<string[]>([])
+
+/** The removed provider or network the link named (GH-5282) */
+const removedAsked = ref<string | undefined>(undefined)
 
 // Track if we're in initialization phase to skip reset watchers
 const isInitializing = ref(true)
@@ -356,6 +361,11 @@ async function initializeFromProps(resume = false) {
     initial.parameters = []
   }
 
+  // what the link names may have been removed since it was made: told, where the backend no longer lists it
+  const listed = coverage.value?.[initial.provider ?? '']
+  if (!coverageFailed.value && isRemovedNetwork(initial.provider, initial.network) && !(initial.network ? listed?.[initial.network] : listed))
+    removedAsked.value = initial.network ? `${initial.provider}/${initial.network}` : initial.provider
+
   // Step 1: Validate provider
   if (initial.provider && providers.value.includes(initial.provider)) {
     provider.value = initial.provider
@@ -530,7 +540,8 @@ function only<T>(items: T[]): T | undefined {
 // there until the new network's have come. Nor while a restore from the link waits for its Retry: the coverage is in before the restore goes on, and a choice
 // made then is told the parent as a new selection, which empties the place and the dates of the link
 watch([providerItems, networkItems, resolutions, datasets, provider, network, resolution, dataset, isInitializing, networkCoveragePending], () => {
-  if (!props.autoSelectSingle || isInitializing.value || restoreAfterRetry)
+  // nor where the link names a removed network: the reader is told so, and chooses, and is not moved to another one without a word (GH-5282)
+  if (!props.autoSelectSingle || isInitializing.value || restoreAfterRetry || removedAsked.value)
     return
   if (!provider.value)
     provider.value = only(providerItems.value)
@@ -542,8 +553,20 @@ watch([providerItems, networkItems, resolutions, datasets, provider, network, re
     dataset.value = only(datasets.value)
 }, { flush: 'post' })
 
+// the notice of a removed network goes once a network or another provider is chosen, and does not come back
+watch(network, (chosen) => {
+  if (chosen)
+    removedAsked.value = undefined
+})
+watch(provider, (chosen) => {
+  if (!isInitializing.value && chosen !== removedAsked.value?.split('/')[0])
+    removedAsked.value = undefined
+})
+
 // what could not be loaded, in the words of the notice above the fields (for the tour, GH-5035)
 defineExpose({
+  // for the address of the page, which keeps naming it while the notice stands
+  removedAsked,
   // the selection has been checked against what the network has, and holds parameters
   settled: computed(() => !isInitializing.value && !coveragePending.value && parameters.value.length > 0),
   failure: computed(() => {
@@ -651,6 +674,7 @@ watch([provider, network, resolution, dataset, parameters, dateRequired, network
         :title="t('parameterSelection.networkRestrictionUnavailable', { network: restrictNetwork })"
         icon="i-ph-warning-circle"
       />
+      <RemovedNetworkNotice v-if="removedAsked" :name="removedAsked" />
       <UFormField :label="t('parameterSelection.providerLabel')">
         <USelect v-model="provider" :items="providerItems" :placeholder="t('parameterSelection.selectProvider')" :disabled="!!restrictProvider || coveragePending" :loading="coveragePending" class="w-full" :class="{ 'needs-input': activeField === 'provider' }" />
       </UFormField>

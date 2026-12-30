@@ -20,8 +20,6 @@ aemet/index.md
 chmi/index.md
 dmi/index.md
 dwd/index.md
-ea/index.md
-eaufrance/index.md
 eccc/index.md
 fmi/index.md
 geosphere/index.md
@@ -39,5 +37,4 @@ nrcs/index.md
 nws/index.md
 rmi/index.md
 smhi/index.md
-wsv/index.md
 ```

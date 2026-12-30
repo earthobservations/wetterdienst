@@ -24,7 +24,6 @@ from tests.nginx_stub import serving
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.eumetnet.opera import sites as opera_sites
-from wetterdienst.provider.imgw.hydrology import api as hydrology_api
 from wetterdienst.provider.imgw.meteorology import api as meteorology_api
 from wetterdienst.provider.knmi.observation import stations as knmi_stations
 from wetterdienst.provider.meteoswiss.observation import api as meteoswiss_api
@@ -39,7 +38,6 @@ from wetterdienst.util.polars_util import read_csv_without_header
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from pathlib import Path
-    from types import ModuleType
 
 
 @pytest.fixture(autouse=True)
@@ -147,24 +145,13 @@ def _zip(name: str, content: bytes) -> bytes:
     return body.getvalue()
 
 
-@pytest.mark.parametrize(
-    ("module", "cls"),
-    [
-        (hydrology_api, hydrology_api.ImgwHydrologyValues),
-        (meteorology_api, meteorology_api.ImgwMeteorologyValues),
-    ],
-    ids=["hydrology", "meteorology"],
-)
 def test_imgw_an_archive_with_a_table_of_too_few_columns_is_the_one_dropped(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    module: ModuleType,
-    cls: type,
 ) -> None:
     """The table is read and the columns are missed afterwards; the archive before it gives no rows and stays."""
     schema = {"column_1": "station_id", "column_2": "year", "column_3": "value"}
-    if cls is hydrology_api.ImgwHydrologyValues:
-        schema = {"column_1": "station_id", "column_2": "year", "column_3": "month"}
+    module, cls = meteorology_api, meteorology_api.ImgwMeteorologyValues
 
     def answer(url: str) -> bytes:
         rows = b"y,2020,1\n" if url == "one" else b"<html>\n"
@@ -181,8 +168,7 @@ def test_imgw_an_archive_with_a_table_of_too_few_columns_is_the_one_dropped(
         values = _values(cls, portal.settings)
         values._get_archives = lambda *_: {}  # noqa: SLF001
         values._file_schema = {Resolution.DAILY: {"data": {r"data\.csv": schema}}}  # noqa: SLF001
-        if cls is meteorology_api.ImgwMeteorologyValues:
-            monkeypatch.setattr(cls, "_parse_csv", staticmethod(_parse_first_columns))
+        monkeypatch.setattr(cls, "_parse_csv", staticmethod(_parse_first_columns))
         with pytest.raises(pl.exceptions.PolarsError), dropping_unreadable_downloads():
             values._collect_station_parameter_or_dataset("x", _dataset(Resolution.DAILY, "data"))  # noqa: SLF001
         assert portal.held() == [True, False]

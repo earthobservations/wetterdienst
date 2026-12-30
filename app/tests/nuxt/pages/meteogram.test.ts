@@ -463,11 +463,9 @@ describe('meteogram Page units', () => {
   it('leaves the forecast as it is where a unit it does not draw changes', async () => {
     await showForecast()
     await vi.waitFor(() => expect(chartUnits()).toEqual({ temperature_air_2m: '°C' }))
-    useSettings().settings.value.units.conductivity = 'siemens_per_meter'
     useSettings().settings.value.units.length_long = 'mile'
     await new Promise(resolve => setTimeout(resolve, 30))
     expect(valuesRequests()).toHaveLength(1)
-    useSettings().settings.value.units.conductivity = 'microsiemens_per_centimeter'
     useSettings().settings.value.units.length_long = 'kilometer'
   })
 

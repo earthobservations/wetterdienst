@@ -22,8 +22,6 @@ from typing import Literal
 
 UnitType = Literal[
     "angle",
-    "concentration",
-    "conductivity",
     "degree_day",
     "degree_hour",
     "dimensionless",
@@ -45,8 +43,5 @@ UnitType = Literal[
     "temperature",
     "temperature_difference",
     "time",
-    "turbidity",
-    "volume",
-    "volume_per_time",
     "wind_scale",
 ]

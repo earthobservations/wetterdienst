@@ -28,7 +28,6 @@ import bz2
 import datetime as dt
 import gzip
 import json
-import zipfile
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -44,6 +43,8 @@ from wetterdienst.metadata.period import Period
 from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.provider.aemet.observation import AemetObservationRequest
 from wetterdienst.provider.aemet.observation import api as aemet_api
+from wetterdienst.provider.chmi.observation import ChmiObservationRequest
+from wetterdienst.provider.chmi.observation import api as chmi_api
 from wetterdienst.provider.dmi.observation import DmiObservationRequest
 from wetterdienst.provider.dmi.observation import api as dmi_api
 from wetterdienst.provider.dwd.derived import DwdDerivedRequest
@@ -72,9 +73,6 @@ from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
 from wetterdienst.provider.geosphere.observation import api as geosphere_api
 from wetterdienst.provider.hungaromet.observation import HungaroMetObservationRequest
-from wetterdienst.provider.imgw import fileindex as imgw_fileindex
-from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest
-from wetterdienst.provider.imgw.hydrology import api as imgw_hydrology_api
 from wetterdienst.provider.ipma.observation import IpmaObservationRequest
 from wetterdienst.provider.ipma.observation import api as ipma_api
 from wetterdienst.provider.knmi.observation import KnmiObservationRequest
@@ -364,6 +362,35 @@ def _ipma(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFr
         options=_options(drop_nulls),
     )
     return request.filter_by_station_id("1200579").values().all().df
+
+
+def _chmi_wind(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    # the gust and its direction of Praha-Ruzyně (0-20000-0-11518), 27 to 29 September 1992, as the daily files write
+    # them: the 28th has a gust of 0.0 beside the direction 0.0, a calm (GH-4979). CHMI has no other sentinel: a
+    # missing value is an empty VALUE with the QUALITY 4 (meta4.csv: `Missing`; the daily T files of 14 stations have
+    # 41,993 of 1,410,190 rows empty, all of them with QUALITY 4), no cell holds text that is no number, and the
+    # extremes sampled of every element are readings (station 0-20000-0-11414, 2026-10-12)
+    head = "STATION,ELEMENT,TIMEFUNC,DT,VALUE,FLAG,QUALITY,\n"
+    days = ("1992-09-27", "1992-09-28", "1992-09-29")
+    bodies = {
+        f"-{element}.csv": (
+            head
+            + "".join(
+                f"0-20000-0-11518,{element},00:00,{day}T00:00Z,{value},,0.0,\n"
+                for day, value in zip(days, values, strict=True)
+            )
+        ).encode()
+        for element, values in (("Fmax", ("6.1", "0.0", "12.2")), ("Dmax", ("100.0", "0.0", "20.0")))
+    }
+    serve(monkeypatch, chmi_api, bodies)
+    request = ChmiObservationRequest(
+        parameters=[("daily", "data", "wind_gust_max"), ("daily", "data", "wind_direction_gust_max")],
+        start=_day(1992, 9, 27),
+        end=_day(1992, 9, 29),
+        settings=_settings(),
+        options=_options(drop_nulls),
+    )
+    return stations_result(request, "daily", "data", "0-20000-0-11518").values().all().df
 
 
 def _hungaromet_wind(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
@@ -2824,13 +2851,13 @@ def _dwd_road(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.Da
         dwd_road_api,
         "download_files",
         lambda **kwargs: [
-            File(url=url, content=BytesIO(url.encode().ljust(500)), status=200) for url in kwargs["urls"]
+            File(url=url, content=BytesIO(b"BUFR" + url.encode().ljust(500)), status=200) for url in kwargs["urls"]
         ],
     )
 
     def read_bufr(path: Path, *_args: object, **_kwargs: object) -> pd.DataFrame:
         # the downloaded bytes name the file they stand for
-        return files[Path(path).read_bytes().decode().strip()]
+        return files[Path(path).read_bytes().decode().removeprefix("BUFR").strip()]
 
     monkeypatch.setattr("pdbufr.read_bufr", read_bufr)
     request = DwdRoadRequest(
@@ -3075,50 +3102,14 @@ def _rmi_daily(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.D
     return stations_result(request, "daily", "data", "6477").values().all().df
 
 
-# IMGW-PIB data (CC BY-NC-ND 4.0), which the MIT licence of this repository does not cover; see
-# docs/data/provider/data-use.md. Its credit, § 5 ust. 3 and 4 of its terms:
-#   „Źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej –  # noqa: RUF003
-#   Państwowy Instytut Badawczy"
-#   „Dane Instytutu Meteorologii i Gospodarki Wodnej –  # noqa: RUF003
-#   Państwowego Instytutu Badawczego zostały przetworzone"
-def _imgw_hydrology(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
-    # codz_2023.zip (read 2026-10-12): `;` separated, a station per row with the stage, the discharge and the water
-    # temperature, which reads 99.9 in the first rows of the file (149180020, 2023-01-01 to 2023-01-03). The stage's
-    # 9999 and the discharge's 99999.999 are not in those rows: they are worded after the reader, which nulls those
-    # three texts
-    csv = (
-        "149180020;CHALUPKI;Odra (1);2023;01;01;88;14.200;4.1;11\n"
-        "149180020;CHALUPKI;Odra (1);2023;01;02;89;13.700;99.9;11\n"
-        "149180020;CHALUPKI;Odra (1);2023;01;03;9999;99999.999;99.9;11\n"
-        # 99.900 m3/s is a discharge, and 99.9 is the sentinel of the temperature column alone (GH-2759)
-        "149180020;CHALUPKI;Odra (1);2023;01;04;90;99.900;9999;11\n"
-    )
-    archive = BytesIO()
-    with zipfile.ZipFile(archive, "w") as zf:
-        zf.writestr("codz_2023.csv", csv.encode("latin-1"))
-    monkeypatch.setattr(
-        imgw_hydrology_api,
-        "list_files_for_interval",
-        lambda *args, **kwargs: ["https://example.invalid/codz_2023.zip"],  # noqa: ARG005
-    )
-    monkeypatch.setattr(
-        imgw_fileindex,
-        "download_files",
-        lambda *args, **kwargs: [  # noqa: ARG005
-            File(url="https://example.invalid/codz_2023.zip", content=BytesIO(archive.getvalue()), status=200)
-        ],
-    )
-    request = ImgwHydrologyRequest(
-        parameters=[("daily", "hydrology")],
-        start=_day(2022, 11, 1),
-        end=_day(2022, 11, 4),
-        settings=_settings(),
-        options=_options(drop_nulls),
-    )
-    return stations_result(request, "daily", "hydrology", "149180020").values().all().df
-
-
 STUBS = [
+    ValueStub(
+        "chmi/observation daily/data",
+        _chmi_wind,
+        reading=("wind_direction_gust_max", 100.0),
+        tokens=(("wind_direction_gust_max", "0.0", None),),
+        flagged=(("wind_direction_gust_max", None, "0,raw:0.0"),),
+    ),
     ValueStub(
         "hungaromet/observation 10_minutes/data",
         _hungaromet_wind,
@@ -3784,17 +3775,6 @@ STUBS = [
         plausibility=(("stuck", "hard"),),
     ),
     ValueStub(
-        "imgw/hydrology daily/hydrology",
-        _imgw_hydrology,
-        reading=("discharge", 99.9),
-        tokens=(
-            ("stage", "9999", None),
-            ("discharge", "99999.999", None),
-            ("temperature_water", "99.9", None),
-            ("temperature_water", "9999", None),
-        ),
-    ),
-    ValueStub(
         "noaa/ghcn daily/gust not reported",
         _ghcn_daily_gust_not_reported,
         reading=("wind_gust_max", 8.6),
@@ -4087,17 +4067,6 @@ STUBS = [
 # keeps the list honest, and `test_a_reader_that_maps_a_sentinel_has_a_stub` finds a reader of this list that has
 # taken up the helper
 NO_STUB = {
-    "chmi/observation": (
-        "the files write an empty VALUE for a missing one, with the QUALITY 4 (meta4.csv: `Missing`): the daily T "
-        "files of 14 stations (0-20000-0-11406, 11433, 11457, 11502, 11519, 11546, 11609, 11636, 11653, 11679, "
-        "11693, 11723, 11766, 11787) have 41,993 of 1,410,190 rows empty, all of them with QUALITY 4, and no cell "
-        "holds text that is no number. The extremes of every daily, monthly, yearly, 10 minute and hourly element "
-        "sampled (station 0-20000-0-11414, 2026-10-12) are readings (daily H tops at 100, SRA at 238.5 mm). The "
-        "10 minute T, H, P and F of Cheb (0-20000-0-11406, 2024-01-01 to 2024-01-07, 4,036 rows) and the hourly Td, "
-        "SRA1H and P of January 2024 (2,235 rows) hold no value outside the physical range (2026-10-19). The hourly "
-        "P_hm (GH-3413) of 2025 of two stations (0-20000-0-11406, "
-        "0-20000-0-11520; 17,520 rows, read 2026-10-25) has no empty value and none outside 989 to 1045 hPa"
-    ),
     "dwd/alerts": "no timeseries",
     "dwd/storm_cells": "no timeseries",
     "dwd/phenology": (
@@ -4107,17 +4076,6 @@ NO_STUB = {
         "historical, 2026-10-14), whose lowest JULTAG is -130 and highest 443"
     ),
     "dwd/radar": ("no timeseries: the files are handed over as DWD wrote them, no value is read from them"),
-    "ea/hydrology": (
-        "no reader maps a sentinel; a reading without a value is a JSON null with the quality `Missing`, and the "
-        "daily (2015) and 15 minute (2024) discharge of the first six stations by id has no value that is no reading "
-        "(2026-10-12); nor has the groundwater logger (`gw-logged-i-subdaily`) of eight stations in 2024, 2 to 63 "
-        "mAOD (2026-10-15)"
-    ),
-    "eaufrance/hubeau": (
-        "no reader maps a sentinel of a value; -999 is a site altitude of the referential. The 15 minute discharge "
-        "and stage of twelve stations spread over the list (5061000101 to Y500202001), the last seven days, hold no "
-        "value that is no reading (2026-10-12)"
-    ),
     "imgw/meteorology": (
         "the null is decided by the status column beside the value (`8` no measurement, `9` no phenomenon), which "
         "`quality_flags` carries verbatim: the cell of the value holds `.0` or nothing, no sentinel. The daily "
@@ -4140,12 +4098,5 @@ NO_STUB = {
         "the oktas 0 to 8 (an obscured sky is a null), the snow depth 0 or 1 cm, and the wind speed is never 0.0 "
         "in 1,572 readings (the lowest is 0.1), so that no calm is written as a direction; the four directions of "
         "0 or 360 are beside 0.4 to 2.8 m/s"
-    ),
-    "wsv/pegel": (
-        "no reader maps a sentinel; its values are JSON numbers, and the current measurement of its 1,168 timeseries "
-        "holds no value that is no reading (2026-10-12). The two series added in GH-3242, read over 31 days on "
-        "2026-10-23: SW (visibility) 44,624 values of 921.9 to 19,963 m at Herrendurchstich (77 % within 100 m of "
-        "the highest, which may be a limit of the instrument, not a sentinel), V (volume_reservoir) "
-        "2,914 values of 10,809,186 to 12,717,862 m³ at Diemeltalsperre, no sentinel and none outside the range"
     ),
 }

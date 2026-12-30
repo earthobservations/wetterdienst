@@ -32,7 +32,17 @@ from tests.public_surface import build_surface
 BASELINE = DIRECTORY / "surface.baseline.json"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
-ACCEPTED_BREAKS: dict[str, str] = {}
+_RIVERS = "the river networks are removed in 0.212.0 (GH-5282); a request for one names RivRetrieve"
+ACCEPTED_BREAKS: dict[str, str] = {
+    "networks: ea/hydrology was removed": _RIVERS,
+    "networks: eaufrance/hubeau was removed": _RIVERS,
+    "networks: imgw/hydrology was removed": _RIVERS,
+    "networks: wsv/pegel was removed": _RIVERS,
+    "request_exports: ea/hydrology was removed": _RIVERS,
+    "request_exports: eaufrance/hubeau was removed": _RIVERS,
+    "request_exports: imgw/hydrology was removed": _RIVERS,
+    "request_exports: wsv/pegel was removed": _RIVERS,
+}
 
 
 def read_baseline() -> dict[str, Any]:

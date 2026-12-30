@@ -22,6 +22,7 @@
     "test": "vitest",
     "test:ci": "vitest run",
     "test:watch": "vitest --watch",
+    "docs:pictures": "node scripts/docs-pictures.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",

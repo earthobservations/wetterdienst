@@ -36,8 +36,7 @@ well.
 <details>
 <summary>Files with a ceiling of their own</summary>
 
-The hourly record of one NOAA GHCN station may be 3 GiB, a month of DWD RADOLAN grids 2 GiB and the readings of one
-`ea/hydrology` measure 1 GiB. The setting can raise these ceilings but not lower them. Directory pages, the answers of
+The hourly record of one NOAA GHCN station may be 3 GiB and a month of DWD RADOLAN grids 2 GiB. The setting can raise these ceilings but not lower them. Directory pages, the answers of
 POST requests and the KML runs of `dwd/mosmix` and `dwd/dmo` stay at the default whatever the setting says.
 
 </details>
@@ -64,8 +63,7 @@ If certificates fail to verify, try `use_certifi=True` (`WD_USE_CERTIFI=true`), 
 
 It is the seconds a request may wait: for a connection, for the first byte, or between two bytes. A download that keeps
 arriving is not cut off for being slow. `"timeout": None` (`null` in the variable) uses aiohttp's own default: five
-minutes for the whole request, 30 seconds to connect. Eaufrance Hub'Eau always uses 120 seconds, as its service can
-take longer than 30.
+minutes for the whole request, 30 seconds to connect.
 
 </details>
 

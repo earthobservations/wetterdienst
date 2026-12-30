@@ -265,7 +265,7 @@ It is `null` where the source states no date, for the radar, for a list of stati
     - `kind`: `zone` for `zone:mez`; `null` for the source's own flag, which comes first and has no prefix;
     - `written`: such as `zone:<mez|mez-1973-75|mez-local-mean-time|woz>` or `raw:<text>`;
     - `meaning` and, for a closed set, `codes`: DMI's `validity:true`/`false`, IMGW's `8`, `9`, `Z`, `11`, CHMI's `0`
-      to `5`, the MADIS flags of the NWS, Hub'Eau's and Frost's codes, DWD's QN levels (`codes` `null` where DWD
+      to `5`, the MADIS flags of the NWS, Frost's codes, DWD's QN levels (`codes` `null` where DWD
       describes none).
 - Where the source tells the codes itself (GHCN) the `meaning` names whose they are and `codes` is `null`. A network
   with

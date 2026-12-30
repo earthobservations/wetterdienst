@@ -10,6 +10,7 @@ import asyncio
 import errno
 import socket
 import threading
+import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
@@ -22,6 +23,7 @@ from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.settings import Settings
 from wetterdienst.ui.core import timed_out
 from wetterdienst.util import host_breaker as host_breaker_module
+from wetterdienst.util import single_flight
 from wetterdienst.util.host_breaker import PAUSE_SECONDS, HostBreaker, Kind, host_breaker
 from wetterdienst.util.network import (
     as_outage,
@@ -33,7 +35,7 @@ from wetterdienst.util.network import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
     from pathlib import Path
 
     from aiohttp import ClientRequest
@@ -217,10 +219,15 @@ def test_a_host_that_does_not_accept_is_told_as_the_timeout_it_is(
     assert timed_out(second.value)
 
 
+@pytest.mark.parametrize("ttl", [CacheExpiry.NO_CACHE, CacheExpiry.FIVE_MINUTES], ids=["uncached", "cached"])
 def test_one_connection_at_a_time_tries_a_host_after_the_pause(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
+    ttl: CacheExpiry, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
 ) -> None:
-    """Half open lets one through."""
+    """Half open lets one through, and who asks for the same file meanwhile does not wait for it to end."""
+
+    def get() -> File:
+        return download_file("http://127.0.0.1:9/a", tmp_path, ttl=ttl)
+
     breaker_key = ("127.0.0.1", 9, None)
     _fail(breaker_key, clock)
     _fail(breaker_key, clock)
@@ -229,7 +236,7 @@ def test_one_connection_at_a_time_tries_a_host_after_the_pause(
     gate = threading.Event()
     with _connections(monkeypatch, gate) as tries:
         results: list[File] = []
-        probe = threading.Thread(target=lambda: results.append(_get("http://127.0.0.1:9/a", tmp_path)))
+        probe = threading.Thread(target=lambda: results.append(get()), daemon=True)
         probe.start()
         for _ in range(3000):
             if tries:
@@ -237,7 +244,9 @@ def test_one_connection_at_a_time_tries_a_host_after_the_pause(
             threading.Event().wait(0.01)
         assert tries
         # the others fail once they have waited for it, without connecting
-        others = [_get("http://127.0.0.1:9/a", tmp_path) for _ in range(3)]
+        began = time.monotonic()
+        others = [get() for _ in range(3)]
+        assert time.monotonic() - began < 10
         assert [other.status for other in others] == [503, 503, 503]
         assert len(tries) == 1
         gate.set()
@@ -402,3 +411,120 @@ def test_a_try_that_takes_long_is_not_waited_for(clock: list[float]) -> None:
     clock[0] += 3
     assert not host_breaker.trying(KEY)
     assert host_breaker.admit(KEY) == ("timeout", None)
+
+
+def _together(
+    url: str,
+    tmp_path: Path,
+    ttl: CacheExpiry,
+    monkeypatch: pytest.MonkeyPatch,
+    meanwhile: Callable[[], None],
+    attempts: int = 2,
+) -> list[File]:
+    """Download one file in 16 threads, and call `meanwhile` once one asks and the other 15 wait for it."""
+    waiting: list[int] = []
+    wait_for = single_flight._wait_for
+
+    def noted(flight: single_flight._Flight, until: float) -> bool:
+        waiting.append(1)
+        return wait_for(flight, until)
+
+    monkeypatch.setattr(single_flight, "_wait_for", noted)
+    files: list[File] = []
+    threads = [
+        threading.Thread(
+            target=lambda: files.append(download_file(url, tmp_path, ttl=ttl, attempts=attempts)), daemon=True
+        )
+        for _ in range(16)
+    ]
+    for thread in threads:
+        thread.start()
+    until = time.monotonic() + 30
+    while len(waiting) < 15 and time.monotonic() < until:
+        time.sleep(0.01)
+    meanwhile()
+    assert len(waiting) >= 15
+    for thread in threads:
+        thread.join(30)
+    assert len(files) == 16
+    return files
+
+
+@pytest.mark.parametrize("ttl", [CacheExpiry.NO_CACHE, CacheExpiry.FIVE_MINUTES], ids=["uncached", "cached"])
+def test_a_shared_download_that_fails_counts_as_one_failure(
+    ttl: CacheExpiry, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
+) -> None:
+    """One connection and one failure counted for 16 callers, who all get it."""
+    gate = threading.Event()
+    key = ("127.0.0.1", 9, None)
+    with _connections(monkeypatch, gate) as tries:
+        files = _together("http://127.0.0.1:9/a", tmp_path, ttl, monkeypatch, gate.set, attempts=1)
+    assert len(tries) == 1
+    assert {file.status for file in files} == {503}
+    assert all(isinstance(file.content, NoInternetError) for file in files)
+    assert len({str(file.content) for file in files}) == 1
+    assert host_breaker._hosts[key].failures == 1
+    assert host_breaker.admit(key) == (None, None)
+    assert clock
+
+
+@pytest.mark.parametrize("ttl", [CacheExpiry.NO_CACHE, CacheExpiry.FIVE_MINUTES], ids=["uncached", "cached"])
+def test_a_host_that_opens_during_a_shared_download_refuses_all_who_wait_alike(
+    ttl: CacheExpiry, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
+) -> None:
+    """The connection under way ends, its retry is refused, and no waiter connects on its own."""
+    gate = threading.Event()
+    key = ("127.0.0.1", 9, None)
+
+    def open_it() -> None:
+        for _ in range(2):
+            _fail(key, clock)
+        gate.set()
+
+    with _connections(monkeypatch, gate) as tries:
+        files = _together("http://127.0.0.1:9/a", tmp_path, ttl, monkeypatch, open_it)
+        assert len(tries) == 1
+        began = time.monotonic()
+        # and one that asks once it is open is refused at once
+        later = download_file("http://127.0.0.1:9/a", tmp_path, ttl=ttl)
+        assert time.monotonic() - began < 5
+    assert len(tries) == 1
+    for file in [*files, later]:
+        assert file.status == 503
+        assert "a moment ago" in str(file.content)
+        assert file.is_no_internet_error
+    assert len({str(file.content) for file in files}) == 1
+
+
+def test_a_host_that_failed_long_ago_is_not_taken_for_shut(clock: list[float]) -> None:
+    """Its downloads are shared again, as those of a host that never failed."""
+    for _ in range(2):
+        _fail(KEY, clock)
+    assert host_breaker.shut("https://example.com/a")
+    assert not host_breaker.shut("https://example.org/a")
+    clock[0] += 6 * 3600
+    assert not host_breaker.shut("https://example.com/a")
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://example.invalid/a", "http://example.invalid:8080/a", "http://Example.INVALID/a", "http://[::1]:9/a"],
+    ids=["https without a port", "http with one", "upper case", "ipv6"],
+)
+def test_a_url_is_shut_by_what_the_connector_notes(
+    url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: list[float]
+) -> None:
+    """The key of a connection and the url that is asked for name the same host."""
+
+    async def resolved(*_args: object, **_kwargs: object) -> list:
+        return []
+
+    gate = threading.Event()
+    gate.set()
+    monkeypatch.setattr(TCPConnector, "_resolve_host", resolved)
+    with _connections(monkeypatch, gate):
+        for _ in range(2):
+            clock[0] += 1
+            download_file(url, tmp_path, ttl=CacheExpiry.NO_CACHE, attempts=1)
+    assert len(host_breaker._hosts) == 1
+    assert host_breaker.shut(url)

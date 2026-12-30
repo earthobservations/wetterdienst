@@ -47,6 +47,53 @@ for (const [device, viewport] of Object.entries(sizes)) {
   test.describe(`the Explorer's tour on a ${device}`, () => {
     test.use({ viewport })
 
+    // a click was lost where the hint moved from under the pointer while the page scrolled to what a step marks
+    test('keeps "Next" where it is while the page scrolls to what the step marks', async ({ page, baseURL }) => {
+      await mockTour(page, baseURL!)
+      await page.goto('/explorer')
+      await page.getByTestId('tour-start').click()
+      // a phone's sheet is at the foot of the window from the start, while the page is at its top and the tab bar in view
+      if (device === 'phone') {
+        await expect(hint(page)).toBeVisible()
+        const sheet = (await hint(page).boundingBox())!
+        expect(Math.round(sheet.y + sheet.height)).toBe(viewport.height)
+      }
+      const titles = ['data', 'place', 'show'].map(key => en.tour.explorer[key].title)
+      for (const [at, title] of titles.entries()) {
+        await step(page, at + 1, title)
+        await next(page).click()
+      }
+      // the fourth step, the table, is further down: where "Next" is as soon as it can be pressed, and once the page has scrolled there
+      const tops = await page.evaluate(() => new Promise<number[]>((resolve) => {
+        const seen: number[] = []
+        let last = window.scrollY
+        let pressable = 0
+        let still = 0
+        const frame = () => {
+          const button = document.querySelector('[data-testid="tour-next"]:not([aria-disabled])')
+          const step4 = document.querySelector('[data-testid="tour-hint"]')?.textContent?.includes('Step 4 of')
+          still = window.scrollY === last ? still + 1 : 0
+          last = window.scrollY
+          // the hint takes its place in the first frames of the step
+          if (step4 && button && ++pressable === 3) {
+            seen.push(button.getBoundingClientRect().top)
+            // the wait for the end of the scroll begins here: what stood still before the step was there does not count
+            still = 0
+          }
+          if (pressable > 3 && still > 30) {
+            seen.push(button!.getBoundingClientRect().top)
+            resolve(seen)
+          }
+          else {
+            requestAnimationFrame(frame)
+          }
+        }
+        requestAnimationFrame(frame)
+      }))
+      await step(page, 4, en.tour.explorer.table.title)
+      expect(Math.abs(tops[1]! - tops[0]!)).toBeLessThanOrEqual(2)
+    })
+
     test('leads through its six steps and gives the page back', async ({ page, baseURL }) => {
       await mockTour(page, baseURL!)
       const tourCode = tourCodeAsked(page)

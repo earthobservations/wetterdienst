@@ -796,7 +796,6 @@ STATED_LICENCES = {
     ("noaa", "ghcn"): "CC0-1.0",
     ("nrcs", "snotel"): None,
     ("imgw", "meteorology"): "CC-BY-NC-ND-4.0",
-    ("imgw", "hydrology"): "CC-BY-NC-ND-4.0",
     ("ipma", "observation"): None,
 }
 
@@ -836,19 +835,17 @@ def test_imgw_asks_for_its_own_words() -> None:
         "Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone"  # noqa: RUF001
     )
 
-    for network in ("meteorology", "hydrology"):
-        attribution = Wetterdienst.resolve("imgw", network).metadata.attribution
+    attribution = Wetterdienst.resolve("imgw", "meteorology").metadata.attribution
 
-        assert attribution == f"{source}. {processed}."
+    assert attribution == f"{source}. {processed}."
 
 
 def test_imgw_licence_points_at_the_licence() -> None:
     """All of IMGW is CC BY-NC-ND 4.0, the link is its text; the terms that apply beside it are in the docs."""
-    for network in ("meteorology", "hydrology"):
-        license_ = Wetterdienst.resolve("imgw", network).metadata.license
+    license_ = Wetterdienst.resolve("imgw", "meteorology").metadata.license
 
-        assert license_ is not None
-        assert license_.url == "https://creativecommons.org/licenses/by-nc-nd/4.0/"
+    assert license_ is not None
+    assert license_.url == "https://creativecommons.org/licenses/by-nc-nd/4.0/"
 
 
 def _timeseries_networks() -> list[tuple[str, str]]:
@@ -919,7 +916,6 @@ DATA_UPDATED_STATED: set[tuple[str, str]] = {
     ("dwd", "swsmos"),
     ("dwd", "uvi"),
     ("hungaromet", "observation"),
-    ("imgw", "hydrology"),
     ("imgw", "meteorology"),
     ("ipma", "observation"),
     ("meteofrance", "observation"),
@@ -952,11 +948,7 @@ DATA_UPDATED_NOT_STATED: dict[tuple[str, str], str] = {
     ("lhmt", "observation"): _NO_DATE,
     ("nrcs", "snotel"): _NO_DATE,
     ("rmi", "observation"): _NO_DATE,
-    ("wsv", "pegel"): _NO_DATE,
-    ("ea", "hydrology"): _NO_DATE,
     ("nws", "observation"): _NO_DATE,
-    ("eaufrance", "hubeau"): "the source states no date of an update, only the 5-minute cadence of its API, and its "
-    "responses have no `Last-Modified` (GH-2567)",
     ("geosphere", "observation"): _NO_DATE,
     ("metno", "frost"): "not examined: a client id is needed to read it (GH-2567)",
     ("metoffice", "observation"): "not examined: a token is needed to read it (GH-2567)",

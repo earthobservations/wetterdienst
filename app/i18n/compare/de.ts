@@ -1,8 +1,8 @@
 import type { CompareMethodTexts } from './types'
 
 export const compareMethod: CompareMethodTexts = {
-  title: 'Zwei Stationen oder Orte vergleichen',
-  summary: 'Der Vergleich stellt die Monatswerte zweier Stationen des Deutschen Wetterdienstes (DWD) für die Jahre nebeneinander, in denen beide lückenlose Werte haben, und sagt, was sich außer dem Wetter unterscheidet. Für einen Ort bildet er keinen eigenen Wert und rechnet nichts auf die Höhe um.',
+  title: 'Stationen oder Orte vergleichen',
+  summary: 'Der Vergleich stellt die Monatswerte von zwei bis vier Stationen des Deutschen Wetterdienstes (DWD) für die Jahre nebeneinander, in denen alle lückenlose Werte haben, und sagt, was sich außer dem Wetter unterscheidet. Für einen Ort bildet er keinen eigenen Wert und rechnet nichts auf die Höhe um.',
   sections: [
     {
       id: 'compare-data',
@@ -22,7 +22,7 @@ export const compareMethod: CompareMethodTexts = {
       id: 'compare-years',
       title: 'Welche Jahre zählen',
       paragraphs: [
-        'Ein Jahr zählt für eine Größe nur, wenn beide Stationen für alle zwölf Monate einen Wert haben. Fehlt an einer Station ein Monat, fällt das Jahr für beide weg; so beruhen das Jahr und jeder seiner Monate auf denselben Jahren. Jede Größe wird für sich gezählt: Eine kann weniger Jahre haben als eine andere, und ihre Zeile nennt die Zahl. Die Jahre in der Überschrift sind die meisten, die eine Größe hat.',
+        'Ein Jahr zählt für eine Größe nur, wenn jede verglichene Station für alle zwölf Monate einen Wert hat. Fehlt an einer Station ein Monat, fällt das Jahr für alle weg; so beruhen das Jahr und jeder seiner Monate auf denselben Jahren. Jede Größe wird für sich gezählt: Eine kann weniger Jahre haben als eine andere, und ihre Zeile nennt die Zahl. Die Jahre in der Überschrift sind die meisten, die eine Größe hat. Eine dritte oder vierte Station kann also nur Jahre wegnehmen: Die Seite sagt dann, wie viele die ersten beiden gemeinsam haben und wie viele mit jeder weiteren Station bleiben.',
         'Das ist strenger als die Regeln der Weltorganisation für Meteorologie für eine Klimanormalperiode, die einige fehlende Werte zulassen. Es ist einfach zu sagen, und die Zahl der Jahre wird gezeigt. Eine lockerere Regel wäre eine eigene Entscheidung.',
       ],
     },
@@ -31,22 +31,22 @@ export const compareMethod: CompareMethodTexts = {
       title: 'Die Zahlen',
       paragraphs: [
         'Die Zahl eines Jahres entsteht aus seinen zwölf Monaten. Bei einer Temperatur ist es der Mittelwert der zwölf Monatsmittel, jeder Monat zählt gleich viel, so bildet der DWD auch seine eigenen Jahreswerte. Bei Niederschlag, Sonnenscheindauer, Frosttagen und Sommertagen ist es die Summe der zwölf Monate. Die Zahl einer Station ist der Mittelwert ihrer Jahreszahlen über die gemeinsamen Jahre, die Zahl eines Monats der Mittelwert dieses Monats über dieselben Jahre.',
-        'Die Differenz A − B ist die Zahl von A minus die Zahl von B, gebildet aus den Werten vor dem Runden; sie ist also der Mittelwert der Jahresdifferenzen über die gemeinsamen Jahre. Sie wird nur über Daten gebildet, die beide Stationen haben: Ein fehlender Wert gilt nie als null. Eine Temperaturdifferenz ist eine Zahl in Kelvin.',
+        'Eine Seite ist der Bezug, A, sofern du keine andere wählst, und jede andere zeigt ihre Differenz dazu: ihre Zahl minus die des Bezugs. Bei zwei Seiten ist das B − A. Eine Differenz wird aus den Werten vor dem Runden gebildet; sie ist also der Mittelwert der Jahresdifferenzen über die gemeinsamen Jahre. Sie wird nur über Daten gebildet, die alle Stationen haben: Ein fehlender Wert gilt nie als null. Eine Temperaturdifferenz ist eine Zahl in Kelvin.',
       ],
     },
     {
       id: 'compare-few',
       title: 'Wenn es keine Zahl gibt',
       paragraphs: [
-        'Eine Zahl braucht mindestens {min} gemeinsame Jahre. Bei weniger zeigt die Tabelle einen Strich und nennt die Zahl der gemeinsamen Jahre: Aus weniger wird keine Zahl gebildet. Standard ist die Klimanormalperiode 1991 bis 2020. Du kannst andere Jahre wählen, mindestens {min} und höchstens {max}; das laufende Jahr ist nie vollständig und zählt nie.',
+        'Eine Zahl braucht mindestens {min} gemeinsame Jahre. Bei weniger zeigt die Tabelle einen Strich, und die Seite nennt die Zahl der gemeinsamen Jahre. Nimmt eine von drei oder vier Seiten die Jahre weg, nennt die Seite sie und bietet an, ohne sie zu vergleichen: Aus weniger wird keine Zahl gebildet. Standard ist die Klimanormalperiode 1991 bis 2020. Du kannst andere Jahre wählen, mindestens {min} und höchstens {max}; das laufende Jahr ist nie vollständig und zählt nie.',
       ],
     },
     {
       id: 'compare-limits',
       title: 'Was nicht geschieht',
       paragraphs: [
-        'Kein Wert wird auf Höhe oder Umgebung umgerechnet: Die beiden Orte liegen auf ihren Höhen, und die Seite nennt den Unterschied. Sie fügt die Faustregel an, dass die Luft pro 100 m Höhe etwa 0,65 K kühler ist, als Regel und nicht als Korrektur; bei Inversionen und in Tälern stimmt sie nicht. Die Seite sagt nicht, welcher Ort wärmer oder nasser ist, sie nennt die Zahlen und ihre Grundlage.',
-        'Umzüge einer Station und Wechsel der Geräte werden nicht betrachtet, und die Werte sind so, wie der DWD sie veröffentlicht, nicht homogenisiert: Ein Sprung in einer Reihe kann ein Umzug sein. Die Seite ist kein statistischer Test, ob sich zwei Orte unterscheiden.',
+        'Kein Wert wird auf Höhe oder Umgebung umgerechnet: Die Orte liegen auf ihren Höhen, und die Seite nennt den Unterschied. Sie fügt die Faustregel an, dass die Luft pro 100 m Höhe etwa 0,65 K kühler ist, als Regel und nicht als Korrektur; bei Inversionen und in Tälern stimmt sie nicht. Die Seite sagt nicht, welcher Ort wärmer oder nasser ist, sie nennt die Zahlen und ihre Grundlage.',
+        'Umzüge einer Station und Wechsel der Geräte werden nicht betrachtet, und die Werte sind so, wie der DWD sie veröffentlicht, nicht homogenisiert: Ein Sprung in einer Reihe kann ein Umzug sein. Die Seite ist kein statistischer Test, ob sich Orte unterscheiden.',
       ],
     },
   ],

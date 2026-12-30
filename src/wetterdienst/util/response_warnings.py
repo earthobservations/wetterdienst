@@ -50,7 +50,7 @@ class ResponseWarning(TypedDict):
     parameter: NotRequired[str]
     #: the stations the warning is about, as many as it lists (`parameter-without-rows`, `file-skipped`,
     #: `other-window-left-out`, `window-not-closed`, `station-without-rows`, `source-data-left-out`,
-    #: `step-without-resolution`, and the counted `missing-value-marker`, `calm-wind-direction` and
+    #: and the counted `missing-value-marker`, `calm-wind-direction` and
     #: `rejected-by-plausibility`, whose `message` gives the count at each, GH-4424)
     stations: NotRequired[list[str]]
 
@@ -220,7 +220,7 @@ POINT_NOT_SURROUNDED = "point-not-surrounded"
 #: the code of the warning an estimate (`interpolate`, `summarize`) carries for a parameter it does not estimate
 #: (GH-4768): the parameter is not one of the list of that estimate (`interpolatable_parameters`, or the wider
 #: `summarizable_parameters` of a summary, GH-4812: a category such as `precipitation_form` is left out of an
-#: interpolation only, a river's stage of both), so the walk leaves it out and the answer has no rows for it, or is
+#: interpolation only, a water temperature of both), so the walk leaves it out and the answer has no rows for it, or is
 #: empty, before any station is ranked, where every parameter asked for is one. One warning for the request names
 #: every such parameter and points to `stations` and then `values`, which serve any parameter. Told for a parameter
 #: that is no value to estimate, never for one that has no station in reach (`no-station-within-distance`)

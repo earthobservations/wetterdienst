@@ -30,7 +30,7 @@ def _serve_ghcn_daily(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _with_a_column_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make GHCN's reader build a column of its own, as the readers of WSV and DMI build theirs."""
+    """Make GHCN's reader build a column of its own, as the reader of DMI builds its own."""
     reader = NoaaGhcnRequest._all  # noqa: SLF001
     monkeypatch.setattr(
         NoaaGhcnRequest,

@@ -1,4 +1,4 @@
-De Verkenner vindt weerstations op een kaart en leest hun waarnemingen, zonder code te schrijven. Kies een aanbieder en een netwerk, dan een resolutie, een dataset en parameters, en kies daarna stations op de kaart. Een gegevensviewer toont het resultaat als tabel en grafiek en downloadt het als CSV, JSON of GeoJSON. Eronder geven de waardedetails het aantal, het minimum, het maximum, het gemiddelde en de som van elke parameter voor elk station dat je koos.
+De Verkenner vindt weerstations op een kaart en leest hun waarnemingen, zonder code te schrijven. Kies een aanbieder en een netwerk, dan een resolutie, een dataset en parameters, en kies daarna stations op de kaart. Een gegevensviewer toont het resultaat als tabel en grafiek en downloadt het als CSV, JSON of GeoJSON. Erboven geven de waardedetails het aantal, het minimum, het maximum, het gemiddelde en de som van elke parameter voor elk station dat je koos.
 
 Er zijn drie modi. **Station** leest de metingen van de stations die je kiest. **Interpolatie** schat de waarden van een punt uit de stations eromheen. **Samenvatting** neemt bij elk tijdstip het dichtstbijzijnde station dat een waarde heeft.
 

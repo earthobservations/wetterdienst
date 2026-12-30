@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import polars as pl
 
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.fetch_ahead import FilesAhead
 from wetterdienst.model.listing_gap import ListingGap
@@ -49,8 +50,15 @@ from wetterdienst.provider.dwd.observation.fileindex import (
 )
 from wetterdienst.provider.dwd.observation.stationslexikon import with_wmo_id
 from wetterdienst.provider.dwd.observation.wigos import DWD_DERIVED_WIGOS_SCHEME
-from wetterdienst.util.network import File, download_file, list_remote_files_fsspec
+from wetterdienst.util.network import (
+    File,
+    _UnreadableBodyError,
+    _without_url_secrets,
+    download_file,
+    list_remote_files_fsspec,
+)
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -58,7 +66,7 @@ if TYPE_CHECKING:
 
     from typing_extensions import Unpack
 
-    from wetterdienst import Period
+    from wetterdienst.model.request import DatasetRead
     from wetterdienst.model.result import ValuesResult
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
@@ -92,6 +100,9 @@ def _get_data_from_file(
     """
     if isinstance(downloaded_file.content, Exception):
         return pl.DataFrame()
+    head = downloaded_file.content.getvalue()[:256].lstrip()
+    if not head or head.startswith(b"<"):
+        raise _UnreadableBodyError(_without_url_secrets(downloaded_file.url), "what arrived is no data file")
     df = pl.read_csv(
         downloaded_file.content,
         separator=";",
@@ -578,6 +589,7 @@ class DwdDerivedValues(TimeseriesValues):
                 if isinstance(downloaded_file.content, Exception):
                     continue
 
+                start_reading()
                 df = _get_data_from_file(
                     downloaded_file=downloaded_file,
                     skip_rows=DwdDerivedValues._N_ROWS_TO_SKIP.get(
@@ -608,6 +620,8 @@ class DwdDerivedValues(TimeseriesValues):
 
         if len(data) == 0:
             return pl.DataFrame()
+        # held again where the download of a file that is not there gave it back (`util.row_claim`)
+        start_reading()
         return pl.concat(data)
 
     def _files_ahead(self, station_id: str, datasets: Sequence[DatasetModel]) -> FilesAhead:
@@ -688,10 +702,14 @@ class DwdDerivedValues(TimeseriesValues):
                 dataset_identifier = f"{dataset.resolution.value.name}/{dataset.name}/{station_id}/{period.value}"
                 log.info(f"No data downloaded for {dataset_identifier}. Skipping period.")
                 continue
+            start_reading()
             period_df = parse_climate_derived_data(filenames_and_files, dataset)
             written[rank] = [file.last_modified for file in filenames_and_files]
             parameter_data.append(period_df.with_columns(pl.lit(rank, dtype=pl.UInt8).alias(_PERIOD_RANK)))
 
+        if parameter_data:
+            # held again where a later listing or a file that is not there gave it back: the frames are read now
+            start_reading()
         try:
             parameter_df = pl.concat(parameter_data, how="align")
         except ValueError:
@@ -755,6 +773,28 @@ class DwdDerivedRequest(TimeseriesRequest):
     _datasets_without_positions = frozenset({"monthly/climate_correction_factor"})
     # and no name either: they are found by their id alone
     _datasets_without_names = frozenset({"monthly/climate_correction_factor"})
+
+    def _peak_rows_of(
+        self,
+        reads: Sequence[DatasetRead],
+        window: tuple[dt.datetime | None, dt.datetime | None],  # noqa: ARG002
+        now: dt.datetime,
+    ) -> int:
+        """Estimate what the files of a station hold: the whole record, every column (GH-4997).
+
+        Measured, peak over idle: 45 hourly years of radiation about 390 MB, 35 daily years of soil temperature about
+        140 MB. The monthly and technical datasets are small.
+        """
+        rows = 0.0
+        for read in reads:
+            dataset = read.parameters[0].dataset
+            # the files of `recent` alone hold about a year and a half
+            at_most = 45 if Period.HISTORICAL in self._periods_of(dataset) else 2
+            if dataset.resolution.value == Resolution.HOURLY:
+                rows += read.years(now, at_most=at_most) * 9000
+            elif dataset.resolution.value == Resolution.DAILY:
+                rows += read.years(now, at_most=at_most) * 4000
+        return round(rows)
 
     def _recent_span_of(self, dataset: DatasetModel) -> dt.timedelta | None:
         """Give no span for the monthly datasets, whose recent directories hold years.

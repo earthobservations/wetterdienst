@@ -76,6 +76,9 @@ def _unpack_climate_derived_data(file: File) -> File:
         except OSError as e:
             msg = f"The gzip archive of {file.filename} seems to be corrupted."
             raise BadZipFile(msg) from e
+        if not product_bytes:
+            msg = f"The gzip archive of {file.filename} holds nothing."
+            raise BadZipFile(msg)
         return File(
             url=file.url,
             content=BytesIO(product_bytes),

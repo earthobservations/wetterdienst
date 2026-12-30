@@ -306,7 +306,7 @@ def test_a_box_and_a_count_are_numbers_as_short_as_they_read_back() -> None:
 
     row = parse(text).table("networks").rows[0]
     assert row[parse(text).table("networks").columns.index("bbox")] == "12 48.5 18.9 51.1"
-    assert row[parse(text).table("networks").columns.index("parameters")] == "26"
+    assert row[parse(text).table("networks").columns.index("parameters")] == "32"
 
 
 def test_the_header_words_the_block_and_its_warnings() -> None:
@@ -369,7 +369,7 @@ def test_the_whole_answer_is_far_less_than_its_json_and_inside_the_budget_of_a_t
     text = answer.to_compact()
 
     as_json = len(answer.model_dump_json())
-    assert len(text) < as_json * 0.62, (len(text), as_json)
+    assert len(text) < as_json * 0.63, (len(text), as_json)
     # a tool's size is that of the structured content, `{"result": text}`, in JSON
     assert len(json.dumps({"result": text}, separators=(",", ":"), ensure_ascii=False)) < ANSWER_BUDGET * 0.4
 

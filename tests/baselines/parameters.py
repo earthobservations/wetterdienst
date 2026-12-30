@@ -35,7 +35,26 @@ from tests.baselines.common import DIRECTORY, RELEASE, read, write
 BASELINE = DIRECTORY / "parameters.baseline.json"
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a caller
-ACCEPTED_BREAKS: dict[str, str] = {}
+_RIVERS = "the river networks are removed in 0.212.0 (GH-5282), and what only they served with them"
+ACCEPTED_BREAKS: dict[str, str] = {
+    "ea/hydrology was removed": _RIVERS,
+    "eaufrance/hubeau was removed": _RIVERS,
+    "imgw/hydrology was removed": _RIVERS,
+    "wsv/pegel was removed": _RIVERS,
+    "rename of groundwater_level_max in ea/hydrology/daily/data was removed": _RIVERS,
+    "rename of groundwater_level_min in ea/hydrology/daily/data was removed": _RIVERS,
+    "rename of temperature_air_2m in wsv/pegel/10_minutes/data was removed": _RIVERS,
+    "rename of temperature_air_2m in wsv/pegel/15_minutes/data was removed": _RIVERS,
+    "rename of temperature_air_2m in wsv/pegel/1_minute/data was removed": _RIVERS,
+    "rename of temperature_air_2m in wsv/pegel/5_minutes/data was removed": _RIVERS,
+    "rename of temperature_air_2m in wsv/pegel/hourly/data was removed": _RIVERS,
+    "rename of temperature_air_mean_2m in wsv/pegel/10_minutes/data was removed": _RIVERS,
+    "rename of temperature_air_mean_2m in wsv/pegel/15_minutes/data was removed": _RIVERS,
+    "rename of temperature_air_mean_2m in wsv/pegel/1_minute/data was removed": _RIVERS,
+    "rename of temperature_air_mean_2m in wsv/pegel/5_minutes/data was removed": _RIVERS,
+    "rename of temperature_air_mean_2m in wsv/pegel/hourly/data was removed": _RIVERS,
+    "rename of wave_height_sign was removed": _RIVERS,
+}
 
 #: a rename that ends up in a name that is renamed again is followed this far
 _CHAIN = 10

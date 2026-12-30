@@ -266,12 +266,9 @@ NOT_HELD: dict[str, str] = {
         "name, with no data file by station to list; `test_the_places_are_the_cities_of_the_file` holds the table to "
         "the file"
     ),
-    "ea/hydrology": _ONE_AT_A_TIME,
-    "eaufrance/hubeau": f"building its catalogue takes minutes, and {_ONE_AT_A_TIME}",
     "eccc/observation": _ONE_AT_A_TIME,
     "fmi/observation": _ONE_AT_A_TIME,
     "geosphere/observation": _ONE_AT_A_TIME,
-    "imgw/hydrology": "the archives are one for each month or year and hold every station, named inside the zip",
     "imgw/meteorology": "the archives are one for each month or year and hold every station, named inside the zip",
     "knmi/observation": (
         "needs a credential, and the stations are those of the list of KNMI's EDR API, which names no data: it has no "
@@ -290,7 +287,6 @@ NOT_HELD: dict[str, str] = {
     "nws/observation": _ONE_AT_A_TIME,
     "rmi/observation": "one WFS feature for each timestamp holds every station, named inside it",
     "smhi/observation": "its catalogue is made from the list of stations of each parameter, which is that listing",
-    "wsv/pegel": "the data is read for one station and parameter at a time from an API with no listing of data files",
 }
 
 # the datasets of a network that is held that are not: `<network> <resolution>/<dataset>` and the reason

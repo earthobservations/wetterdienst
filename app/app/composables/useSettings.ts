@@ -46,9 +46,6 @@ export const unitSettingsSchema = z.object({
   // a default, so that what an earlier version stored, which has no such field, is read rather than dropped
   duration: z.string().default('hour'),
   degree_day: z.string(),
-  concentration: z.string(),
-  conductivity: z.string(),
-  volume_per_time: z.string(),
 })
 export type UnitSettings = z.infer<typeof unitSettingsSchema>
 
@@ -123,9 +120,6 @@ export const SETTINGS_DEFAULTS: WdSettings = {
     time: 'second',
     duration: 'hour',
     degree_day: 'degree_celsius_day',
-    concentration: 'milligram_per_liter',
-    conductivity: 'microsiemens_per_centimeter',
-    volume_per_time: 'cubic_meter_per_second',
   },
   stripes: {
     showTitle: true,
@@ -140,17 +134,16 @@ export const SETTINGS_DEFAULTS: WdSettings = {
 
 const STORAGE_KEY = 'wd_settings'
 
-// What settings of version 1 held for four types: a default that is not the backend's, or one that was and no longer
+// What settings of version 1 held for three types: a default that is not the backend's, or one that was and no longer
 // is. Version 1 was never bumped when the defaults changed, so a blob written before GH-3753 (2026-11-02) holds
 // `fraction: decimal` and `energy_per_area: joule_per_square_centimeter`, and one written before GH-3878 holds the
-// W/cm² and S/m the page started with. Nobody could tell one from a choice, and nothing was converted by it. Now that
+// W/cm² the page started with. Nobody could tell one from a choice, and nothing was converted by it. Now that
 // a request names the unit, a stored one of these is the backend's default for the type again, so that a visitor who
 // never opened the page gets what the Explorer sent before; one who chose it on the page chooses again.
 const VERSION_1_DEFAULTS = {
   fraction: 'decimal',
   energy_per_area: 'joule_per_square_centimeter',
   power_per_area: 'watt_per_square_centimeter',
-  conductivity: 'siemens_per_meter',
 } as const
 
 /**

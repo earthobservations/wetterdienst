@@ -59,7 +59,7 @@ def test_every_provider_with_a_date_required_dataset_is_tested() -> None:
     """Test that the registry holds the providers this refusal was written for, so that the list is no empty one."""
     providers = {provider for provider, *_ in DATASETS}
 
-    assert {"metno", "fmi", "knmi", "dmi", "lhmt", "rmi", "nws", "aemet", "wsv", "ea"} <= providers
+    assert {"metno", "fmi", "knmi", "dmi", "lhmt", "rmi", "nws", "aemet"} <= providers
 
 
 @pytest.mark.parametrize(("provider", "network", "resolution", "dataset"), DATASETS)
