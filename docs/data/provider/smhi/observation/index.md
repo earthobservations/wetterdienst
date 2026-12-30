@@ -17,7 +17,13 @@ observation feed.
 
 Not every station measures every parameter — a station/parameter combination that
 SMHI doesn't have simply contributes no rows, the same as a station reporting no data
-for a requested date range.
+for a requested date range. wetterdienst asks for no file of a parameter at a station that SMHI's
+station list of the parameter does not have. A station the list has is asked for both periods,
+whatever dates the list states for it, as the list is kept for twelve hours and lags the files; a
+station that SMHI adds to a parameter is asked for it once the list is read anew.
+
+Sunshine and radiation are the hourly dataset `solar`, apart from `data`: the radiation stations
+mostly measure nothing else.
 
 ## Quality flag
 

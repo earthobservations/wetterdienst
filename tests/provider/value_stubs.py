@@ -2782,21 +2782,16 @@ def _smhi_hourly(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl
 
 
 def _smhi_hourly_more(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
-    # the parameters of GH-4783, as their files word them (read 2026-12-30): 10 "Solskenstid", "summa 1 timme, 1
-    # gång/tim", "sekund"; 11 "Global Irradians (svenska stationer)" and 24 "Långvågs-Irradians", "medelvärde 1 timma,
-    # varje timme", "watt per kvadratmeter"; 26 and 27 "Lufttemperatur", "min" and "max, 2 gånger per dygn, kl 06 och
-    # 18", "Samplingstid = 12 timmar"; 29 "Molnmängd", "lägsta molnlager, momentanvärde, 1 gång/tim", "kod"; 28
-    # "Molnbas", the same in "meter". The code list (parameter/29/codes.json): 0 to 8 are the oktas, 9 "Molnmängden kan
-    # ej observeras på grund av dimma eller högt och tätt snödrev, eller andra meteorologiska fenomen", 15 "... eller
-    # observationen är inte utförd". No list has -1, and nothing says what a height of 0 is: station 188790 writes
-    # them as below (2019, the -1 beside the 0)
+    # 26 and 27 "Lufttemperatur", "min" and "max, 2 gånger per dygn, kl 06 och 18", "Samplingstid = 12 timmar"; 29
+    # "Molnmängd", "lägsta molnlager, momentanvärde, 1 gång/tim", "kod"; 28 "Molnbas", the same in "meter" (read
+    # 2026-12-30). The code list (parameter/29/codes.json): 0 to 8 are the oktas, 9 "Molnmängden kan ej observeras på
+    # grund av dimma eller högt och tätt snödrev, eller andra meteorologiska fenomen", 15 "... eller observationen är
+    # inte utförd". No list has -1, and nothing says what a height of 0 is: station 188790 writes them as below (2019,
+    # the -1 beside the 0)
     def series(*rows: str) -> bytes:
         return ("Datum;Tid (UTC);Värde;Kvalitet\n" + "".join(f"2019-06-04;{row}\n" for row in rows)).encode()
 
     files = {
-        "10": series("10:00:00;1930;G", "11:00:00;3600;G"),
-        "11": series("10:00:00;154.09;G", "11:00:00;399.68;G"),
-        "24": series("10:00:00;300.07;G", "11:00:00;332.56;G"),
         "26": series("06:00:00;9.4;G", "18:00:00;10.4;G"),
         "27": series("06:00:00;12.4;G", "18:00:00;13.9;G"),
         "29": series("10:00:00;-1;Y", "11:00:00;9;G", "12:00:00;15;G", "13:00:00;8;G"),
@@ -2813,9 +2808,6 @@ def _smhi_hourly_more(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) 
         parameters=[
             ("hourly", "data", name)
             for name in (
-                "sunshine_duration",
-                "radiation_global_intensity_mean",
-                "radiation_sky_long_wave_intensity_mean",
                 "temperature_air_min_2m_last_12h",
                 "temperature_air_max_2m_last_12h",
                 "cloud_cover_layer1",
@@ -2829,7 +2821,9 @@ def _smhi_hourly_more(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) 
         settings=_settings(),
         options=_options(drop_nulls),
     )
-    return stations_result(request, "hourly", "data", "188790").values().all().df
+    data = stations_result(request, "hourly", "data", "188790").values().all().df
+    # a stub's station has one dataset, so `solar` has a request of its own
+    return pl.concat([data, _smhi_solar(monkeypatch, drop_nulls)])
 
 
 def _smhi_15_minutes(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
@@ -2855,6 +2849,32 @@ def _smhi_15_minutes(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -
         options=_options(drop_nulls),
     )
     return stations_result(request, "15_minutes", "data", "188790").values().all().df
+
+
+def _smhi_solar(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool) -> pl.DataFrame:  # noqa: FBT001
+    # 10 "Solskenstid", "summa 1 timme, 1 gång/tim", "sekund"; 11 "Global Irradians (svenska stationer)" and 24
+    # "Långvågs-Irradians", "medelvärde 1 timma, varje timme", "watt per kvadratmeter" (read 2026-12-30)
+    def series(*rows: str) -> bytes:
+        return ("Datum;Tid (UTC);Värde;Kvalitet\n" + "".join(f"2019-06-04;{row}\n" for row in rows)).encode()
+
+    files = {
+        "10": series("10:00:00;1930;G", "11:00:00;3600;G"),
+        "11": series("10:00:00;154.09;G", "11:00:00;399.68;G"),
+        "24": series("10:00:00;300.07;G", "11:00:00;332.56;G"),
+    }
+    serve(
+        monkeypatch,
+        smhi_api,
+        {f"parameter/{number}/station/180025/period": content for number, content in files.items()},
+    )
+    request = SmhiObservationRequest(
+        parameters=[("hourly", "solar")],
+        start=_day(2019, 6, 4),
+        end=_day(2019, 6, 5),
+        settings=_settings(),
+        options=_options(drop_nulls),
+    )
+    return stations_result(request, "hourly", "solar", "180025").values().all().df
 
 
 def _meteoswiss_10_minutes(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
@@ -3733,9 +3753,9 @@ STUBS = [
         tokens=(("wind_direction_mean_last_10min", "0", None), ("cloud_cover_total", "113", None)),
     ),
     ValueStub(
-        "smhi/observation hourly/data, sunshine, radiation, extremes and cloud layers",
+        "smhi/observation hourly/data and hourly/solar",
         _smhi_hourly_more,
-        reading=("sunshine_duration", 1.0),
+        reading=("temperature_air_min_2m_last_12h", 9.4),
         # the oktas are converted to percent on their way
         sentinels=(("cloud_cover_layer1", -12.5), ("cloud_cover_layer1", 112.5), ("cloud_height_layer1", 0.0)),
         tokens=(

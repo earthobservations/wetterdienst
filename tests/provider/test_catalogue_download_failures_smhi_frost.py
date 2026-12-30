@@ -50,7 +50,7 @@ def _frost() -> Any:  # noqa: ANN401
 
 def _smhi() -> Any:  # noqa: ANN401
     parameters = SmhiObservationMetadata["hourly"].datasets[0].parameters[:2]
-    return _request(smhi_api.SmhiObservationRequest, parameters=parameters)._all()  # noqa: SLF001
+    return _request(smhi_api.SmhiObservationRequest, parameters=parameters, _station_lists={})._all()  # noqa: SLF001
 
 
 def _ok(url: str, payload: dict) -> File:

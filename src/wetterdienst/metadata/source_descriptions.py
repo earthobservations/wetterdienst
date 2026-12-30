@@ -4509,14 +4509,14 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
     # 2026-12-18, GH-4861: Abisko 1,547 values a day, Stockholm-Bromma 25, Umåker one every 5 minutes)
     "SmhiObservationMetadata": {
         ("15_minutes", "data", "14"): "Precipitation amount. Sum over 15 minutes, four times per hour.",
-        ("hourly", "data", "10"): (
+        ("hourly", "solar", "10"): (
             "Sunshine duration, the time the direct radiation exceeds 120 W/m². Sum over the hour ending at the "
             "timestamp."
         ),
-        ("hourly", "data", "11"): (
+        ("hourly", "solar", "11"): (
             "Global irradiance on a horizontal surface. Mean over the hour ending at the timestamp."
         ),
-        ("hourly", "data", "24"): (
+        ("hourly", "solar", "24"): (
             "Long-wave irradiance from the atmosphere onto a horizontal surface. Mean over one hour, once per hour."
         ),
         ("hourly", "data", "26"): (

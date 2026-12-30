@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 import polars as pl
@@ -154,6 +154,7 @@ class SmhiObservationValues(TimeseriesValues):
         the speed beside it, which is read whether or not it was asked for. A station without the file of a direction
         has its speed fetched for nothing, as the collection does not go on to it.
         """
+        request = cast("SmhiObservationRequest", self._sr.request)
         urls: dict[str, None] = {}
         ttls: dict[str, CacheExpiry] = {}
         for dataset, parameters in group_parameters_by_dataset(
@@ -162,7 +163,12 @@ class SmhiObservationValues(TimeseriesValues):
             if dataset not in datasets:
                 continue
             for parameter in parameters:
+                # the speed beside a direction is read only where the direction has a series
+                if not request._lists(parameter.name_original, station_id):  # noqa: SLF001
+                    continue
                 for name in _series_names(parameter.name_original):
+                    if not request._lists(name, station_id):  # noqa: SLF001
+                        continue
                     for period, url in _series_urls(station_id, name, dataset.resolution.value).items():
                         urls[url] = None
                         ttls[url] = _series_ttl(period)
@@ -230,9 +236,12 @@ class SmhiObservationValues(TimeseriesValues):
             join_quality_flags(pl.col("quality_flags"), raw=raw),
         )
 
-    @staticmethod
-    def _read_series(station_id: str, name_original: str, resolution: Resolution, settings: Settings) -> pl.DataFrame:
+    def _read_series(
+        self, station_id: str, name_original: str, resolution: Resolution, settings: Settings
+    ) -> pl.DataFrame:
         """Read the series of one parameter of a station, of every period, one row per timestamp as SMHI writes it."""
+        if not cast("SmhiObservationRequest", self._sr.request)._lists(name_original, station_id):  # noqa: SLF001
+            return pl.DataFrame()
         frames = []
         for period, url in _series_urls(station_id, name_original, resolution).items():
             payload = _fetch(url, settings, _series_ttl(period))
@@ -295,6 +304,21 @@ class SmhiObservationRequest(TimeseriesRequest):
     metadata = SmhiObservationMetadata
     _values = SmhiObservationValues
 
+    #: the stations of the station list of each SMHI parameter `_all` has read
+    _station_lists: dict[str, frozenset[str]] = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    def _lists(self, name_original: str, station_id: str) -> bool:
+        """Whether a series of the parameter is to be asked for at the station (GH-4783).
+
+        Not where the parameter's station list does not have the station, which has no file of it then. The list's
+        `from` and `to` of a station are not looked at, nor the periods: the list is kept for hours (`METAINDEX`) and
+        lags the files, so a station it has is asked for every period, whatever the window. A station that SMHI adds to
+        a parameter is asked for it once the list is read anew. A list that was not read (the speed of a direction
+        asked for alone) or that names no station rules nothing out.
+        """
+        listed = self._station_lists.get(name_original)
+        return listed is None or station_id in listed
+
     def _peak_rows_of(
         self,
         reads: Sequence[DatasetRead],
@@ -356,7 +380,9 @@ class SmhiObservationRequest(TimeseriesRequest):
                 raise DownloadError(file.url, msg) from file.content
             stations = json.loads(file.content.read().decode("utf-8-sig")).get("station", [])
             if not stations:
+                self._station_lists.pop(parameter.name_original, None)
                 continue
+            self._station_lists[parameter.name_original] = frozenset(str(station["id"]) for station in stations)
             df = pl.DataFrame(stations).select(
                 pl.lit(parameter.dataset.resolution.name, dtype=pl.String).alias("resolution"),
                 pl.lit(parameter.dataset.name, dtype=pl.String).alias("dataset"),
