@@ -19,7 +19,7 @@ address; the browser's language does not choose one (the widget falls back to it
 
 ## The tools
 
-The nine tools are tabs in the header. Each but Compare has a page here, which starts with what the tool shows, an example you can open and the answers to a few questions, and goes on with the details.
+The nine tools are tabs in the header. Each has a page here, which starts with what the tool shows, an example you can open and the answers to a few questions, and goes on with the details.
 
 | Tool | What it does |
 | --- | --- |
@@ -27,7 +27,7 @@ The nine tools are tabs in the header. Each but Compare has a page here, which s
 | [Explorer](explorer.md) | Find stations on the map and fetch measurements. |
 | [Climate stripes](climate-stripes.md) | Your region's warming shown as colourful stripes. |
 | [Radar](radar.md) | DWD's rain radar over Germany: the last two hours and the forecast for the next two. |
-| Compare | Up to four stations or places side by side: a climate summary over the years all have. |
+| [Compare](compare.md) | Up to four stations or places side by side: a climate summary over the years all have. |
 | [History](history.md) | Retrieve station history like name, operator, devices and parameters. |
 | [Map](map.md) | Pick a station or any point on the map for its forecast, climate stripes and measurements. |
 | [Heavy rainfall](heavy-rainfall.md) | DWD's design rainfall (KOSTRA) for a point in Germany: how much rain falls in a given time, and how often. |
@@ -36,7 +36,6 @@ The nine tools are tabs in the header. Each but Compare has a page here, which s
 ## The other pages
 
 - [Ask the weather](ask-the-weather.md): the home page, which answers five questions from live data.
-- [Compare](compare.md): up to four stations or places side by side, in their climate over the years all have.
 - [Search and settings](search-and-settings.md): the search of the header, the places and stations it finds, and the Settings page.
 - [Reference pages](reference-pages.md): Providers, Glossary, Measurement, Methods and API.
 - [Embedding](embedding.md): the forecast as a frame or an image, the climate stripes as an image and the weather warnings as a badge, for another site.
