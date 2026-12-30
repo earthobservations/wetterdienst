@@ -315,7 +315,7 @@
       "radar": "De neerslagradar van de DWD boven Duitsland als lus van de afgelopen twee uur, met de verwachting voor de komende twee en de onweerscellen erbovenop.",
       "kostra": "De ontwerpneerslag (KOSTRA) van de DWD voor elk punt in Duitsland: hoeveel regen er valt in 5 minuten tot 7 dagen en hoe vaak, als tabel en als krommen, in mm of l/(s·ha).",
       "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt.",
-      "compare": "Vergelijk twee stations of plaatsen van de Duitse weerdienst naast elkaar: temperatuur, neerslag, zonneschijn, vorst- en zomerse dagen over de jaren die beide hebben."
+      "compare": "Vergelijk tot vier stations of plaatsen van de Duitse weerdienst naast elkaar: temperatuur, neerslag, zonneschijn, vorstdagen en zomerse dagen over de jaren die alle hebben."
     }
   },
   "values": {
@@ -2069,7 +2069,7 @@
   },
   "compare": {
     "title": "Vergelijken",
-    "subtitle": "Twee stations of plaatsen naast elkaar: een klimaatoverzicht over de jaren die beide hebben.",
+    "subtitle": "Tot vier stations of plaatsen naast elkaar: een klimaatoverzicht over de jaren die alle hebben.",
     "navLabel": "Vergelijken",
     "sidesTitle": "Twee stations of plaatsen",
     "sideHeading": "Kant {letter}",
@@ -2122,7 +2122,12 @@
       "caption": "Klimaatoverzicht van {a} en {b} over de jaren die beide hebben",
       "measure": "Grootheid",
       "monthsCaption": "{measure}, {unit}: de maanden van het jaar, gemiddelde over de jaren die beide hebben",
-      "month": "Maand"
+      "month": "Maand",
+      "captionMany": "Klimaatoverzicht van {stations} over de jaren die alle hebben",
+      "monthsCaptionMany": "{measure}, {unit}: de maanden van het jaar, gemiddelde over de jaren die alle hebben",
+      "station": "Station",
+      "value": "Waarde",
+      "from": "Verschil met {letter}"
     },
     "row": {
       "years": "Jaren: {years}",
@@ -2134,7 +2139,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: twaalf maanden, {a} en {b}. De waarden staan in de tabel onder de grafiek.",
-      "none": "Geen grafieken: geen grootheid heeft genoeg gemeenschappelijke jaren voor een cijfer."
+      "none": "Geen grafieken: geen grootheid heeft genoeg gemeenschappelijke jaren voor een cijfer.",
+      "labelMany": "{measure}, {unit}: twaalf maanden van {stations}. De waarden staan in de tabel onder de grafiek."
     },
     "honesty": {
       "title": "Wat wordt vergeleken en wat ontbreekt",
@@ -2158,12 +2164,20 @@
       "outage": "De DWD heeft niet elk bestand of station geleverd, dus sommige jaren kunnen daardoor ontbreken. Dat is een storing en geen gat in de reeks: probeer het later opnieuw.",
       "differsText": "De stations verschillen in hoogte en omgeving. Verhuizingen van een station en wisselingen van instrumenten worden niet bekeken: de waarden zijn gemeten, niet gehomogeniseerd.",
       "rounding": "Het verschil wordt gemaakt van de getallen vóór het afronden.",
-      "overYears": "Jaren {from}–{to}. Jaren waarin beide alle twaalf maanden hebben: {shared} van {years}."
+      "overYears": "Jaren {from}–{to}. Jaren waarin beide alle twaalf maanden hebben: {shared} van {years}.",
+      "overYearsMany": "Jaren {from}–{to}. Jaren waarin alle de twaalf maanden hebben: {shared} van {years}.",
+      "overNoneMany": "Jaren {from}–{to}. Geen jaar waarin alle de twaalf maanden hebben.",
+      "ruleMany": "Een jaar telt alleen mee als elke kant alle twaalf maanden ervan heeft. Elke grootheid wordt apart geteld, en heeft ze minder jaren, dan zegt haar rij dat. Een cijfer vraagt minstens {min} gemeenschappelijke jaren.",
+      "apartPair": "{a} en {b} liggen {distance} uit elkaar.",
+      "lapseMany": "Als vuistregel is de lucht per 100 m hoogte ongeveer {rate} K koeler, wat op zichzelf ongeveer zo veel zou zijn: {list}. De regel is grof en klopt niet bij inversies en in dalen; er wordt geen waarde aangepast.",
+      "costPair": "Gemeenschappelijke jaren van {a} en {b}: {count}.",
+      "costWith": "Met {letter} ({station}): {count}.",
+      "heightMissingMany": "De hoogte van {list} is niet opgegeven en kan niet worden vergeleken."
     },
     "method": {
       "title": "Hoe de cijfers worden gemaakt",
       "link": "Hoe de cijfers worden gemaakt, op de pagina met methoden",
-      "sectionTitle": "Vergelijking van twee stations of plaatsen"
+      "sectionTitle": "Vergelijking van stations of plaatsen"
     },
     "csv": {
       "measure": "Grootheid",
@@ -2184,11 +2198,29 @@
     "useStationOf": "{station} gebruiken voor {place}",
     "stationsPending": "De stations worden geladen …",
     "brief": {
-      "years": "Gemeenschappelijke jaren {from}–{to}: {shared} van {years}."
+      "years": "Gemeenschappelijke jaren {from}–{to}: {shared} van {years}.",
+      "heights": "Hoogtes: {list}."
     },
     "details": "Toelichting",
     "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte temperatuurreeks voor {from}–{to}.",
-    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor de meeste cijfers."
+    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor de meeste cijfers.",
+    "sidesTitleMany": "Stations of plaatsen",
+    "addSide": "Station of plaats toevoegen",
+    "removeSide": "Kant {letter} verwijderen",
+    "reference": "Verschillen ten opzichte van",
+    "referenceTag": "referentie",
+    "emptyMany": "Kies voor minstens twee kanten een station of een plaats.",
+    "sameStationMany": "Twee kanten zijn hetzelfde station. Kies voor een van beide een ander station of een andere plaats.",
+    "announceDoneMany": "Vergelijking geladen. Jaren die alle hebben: {shared} van {years}.",
+    "change": "Wijzigen",
+    "changeSide": "Kant {letter} wijzigen",
+    "done": "Klaar",
+    "short": {
+      "without": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Zonder {station} zijn het er {count}.",
+      "none": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
+      "remove": "Vergelijken zonder {letter} ({station})",
+      "removed": "{station} wordt niet meer vergeleken."
+    }
   },
   "getData": {
     "button": "Deze gegevens ophalen",

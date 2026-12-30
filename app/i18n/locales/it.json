@@ -315,7 +315,7 @@
       "radar": "Il radar delle precipitazioni del DWD sulla Germania come sequenza delle ultime due ore, con la previsione delle prossime due e le celle temporalesche sopra.",
       "kostra": "La pioggia di progetto (KOSTRA) del DWD per qualsiasi punto della Germania: quanta pioggia cade in durate da 5 minuti a 7 giorni e con quale frequenza, in tabella e in curve, in mm o l/(s·ha).",
       "query": "SQL sui dati meteorologici di molti fornitori: nomina in una query le stazioni, i parametri e le date, e viene eseguita nel tuo browser sulle righe che il server invia.",
-      "compare": "Confronta due stazioni o luoghi del servizio meteorologico tedesco: temperatura, precipitazioni, sole, giorni di gelo ed estivi negli anni che hanno entrambi."
+      "compare": "Confronta fianco a fianco fino a quattro stazioni o luoghi del servizio meteorologico tedesco: temperatura, precipitazioni, sole, giorni di gelo ed estivi negli anni che hanno tutti."
     }
   },
   "values": {
@@ -2069,7 +2069,7 @@
   },
   "compare": {
     "title": "Confronto",
-    "subtitle": "Due stazioni o luoghi affiancati: un riepilogo del clima sugli anni che hanno entrambi.",
+    "subtitle": "Fino a quattro stazioni o luoghi affiancati: un riepilogo del clima sugli anni che hanno tutti.",
     "navLabel": "Confronto",
     "sidesTitle": "Due stazioni o luoghi",
     "sideHeading": "Lato {letter}",
@@ -2122,7 +2122,12 @@
       "caption": "Riepilogo del clima di {a} e {b} negli anni che hanno entrambi",
       "measure": "Grandezza",
       "monthsCaption": "{measure}, {unit}: i mesi dell'anno, media sugli anni che hanno entrambi",
-      "month": "Mese"
+      "month": "Mese",
+      "captionMany": "Riepilogo del clima di {stations} negli anni che hanno tutti",
+      "monthsCaptionMany": "{measure}, {unit}: i mesi dell'anno, media sugli anni che hanno tutti",
+      "station": "Stazione",
+      "value": "Valore",
+      "from": "Differenza da {letter}"
     },
     "row": {
       "years": "Anni: {years}",
@@ -2134,7 +2139,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: dodici mesi, {a} e {b}. I valori sono nella tabella sotto il grafico.",
-      "none": "Nessun grafico: nessuna grandezza ha abbastanza anni in comune per un valore."
+      "none": "Nessun grafico: nessuna grandezza ha abbastanza anni in comune per un valore.",
+      "labelMany": "{measure}, {unit}: dodici mesi di {stations}. I valori sono nella tabella sotto il grafico."
     },
     "honesty": {
       "title": "Che cosa si confronta e che cosa manca",
@@ -2158,12 +2164,20 @@
       "outage": "Il DWD non ha consegnato tutti i file o tutte le stazioni, quindi alcuni anni possono mancare per questo motivo. È un'interruzione e non una lacuna nella serie: riprova più tardi.",
       "differsText": "Le stazioni differiscono per quota e ambiente. Gli spostamenti di una stazione e i cambi di strumenti non sono esaminati: i valori sono quelli misurati, non omogeneizzati.",
       "rounding": "La differenza è calcolata sui numeri prima dell'arrotondamento.",
-      "overYears": "Anni {from}–{to}. Anni in cui entrambi hanno tutti i dodici mesi: {shared} su {years}."
+      "overYears": "Anni {from}–{to}. Anni in cui entrambi hanno tutti i dodici mesi: {shared} su {years}.",
+      "overYearsMany": "Anni {from}–{to}. Anni in cui ogni lato ha tutti i dodici mesi: {shared} su {years}.",
+      "overNoneMany": "Anni {from}–{to}. Nessun anno in cui ogni lato abbia tutti e dodici i mesi.",
+      "ruleMany": "Un anno conta solo se ogni lato ha tutti i suoi dodici mesi. Ogni grandezza è contata a sé, e se ha meno anni lo dice la sua riga. Un valore richiede almeno {min} anni in comune.",
+      "apartPair": "{a} e {b} distano {distance}.",
+      "lapseMany": "Come regola pratica l'aria è più fresca di circa {rate} K ogni 100 m di quota, il che da solo farebbe circa: {list}. La regola è approssimativa e sbaglia nelle inversioni e nelle valli; nessun valore viene corretto.",
+      "costPair": "Anni in comune di {a} e {b}: {count}.",
+      "costWith": "Con {letter} ({station}): {count}.",
+      "heightMissingMany": "La quota di {list} non è indicata e non può essere confrontata."
     },
     "method": {
       "title": "Come si ottengono i valori",
       "link": "Come si ottengono i valori, nella pagina dei metodi",
-      "sectionTitle": "Confronto di due stazioni o luoghi"
+      "sectionTitle": "Confronto di stazioni o luoghi"
     },
     "csv": {
       "measure": "Grandezza",
@@ -2184,11 +2198,29 @@
     "useStationOf": "Usa {station} per {place}",
     "stationsPending": "Caricamento delle stazioni …",
     "brief": {
-      "years": "Anni in comune {from}–{to}: {shared} su {years}."
+      "years": "Anni in comune {from}–{to}: {shared} su {years}.",
+      "heights": "Quote: {list}."
     },
     "details": "Dettagli",
     "placeCloser": "{place}: stazione {station}, a {distance}. La stazione più vicina {closer}, a {closerDistance}, ha una serie di temperature troppo corta per {from}–{to}.",
-    "placeTooShort": "{place}: nessuna stazione ancora attiva entro {reach} km ha una serie abbastanza lunga per {from}–{to}. Si usa la più vicina, {station}, a {distance}; la sua serie è troppo corta per la maggior parte dei valori."
+    "placeTooShort": "{place}: nessuna stazione ancora attiva entro {reach} km ha una serie abbastanza lunga per {from}–{to}. Si usa la più vicina, {station}, a {distance}; la sua serie è troppo corta per la maggior parte dei valori.",
+    "sidesTitleMany": "Stazioni o luoghi",
+    "addSide": "Aggiungi una stazione o un luogo",
+    "removeSide": "Rimuovi il lato {letter}",
+    "reference": "Differenze rispetto a",
+    "referenceTag": "riferimento",
+    "emptyMany": "Scegli una stazione o un luogo per almeno due lati.",
+    "sameStationMany": "Due lati sono la stessa stazione. Scegli un'altra stazione o un altro luogo per uno dei due.",
+    "announceDoneMany": "Confronto caricato. Anni che hanno tutti: {shared} su {years}.",
+    "change": "Modifica",
+    "changeSide": "Modifica il lato {letter}",
+    "done": "Fatto",
+    "short": {
+      "without": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Senza {station} sono {count}.",
+      "none": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Toglierne uno non basta.",
+      "remove": "Confronta senza {letter} ({station})",
+      "removed": "{station} non è più nel confronto."
+    }
   },
   "getData": {
     "button": "Ottieni questi dati",

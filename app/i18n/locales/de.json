@@ -315,7 +315,7 @@
       "radar": "Das Niederschlagsradar des DWD über Deutschland als Schleife der letzten zwei Stunden mit der Vorhersage der nächsten zwei und den Gewitterzellen darüber.",
       "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha).",
       "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Zeiträume, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt.",
-      "compare": "Zwei Stationen oder Orte des Deutschen Wetterdienstes nebeneinander vergleichen: Temperatur, Niederschlag, Sonnenschein, Frost- und Sommertage über die Jahre, die beide haben."
+      "compare": "Vergleiche bis zu vier Stationen oder Orte des Deutschen Wetterdienstes nebeneinander: Temperatur, Niederschlag, Sonnenschein, Frost- und Sommertage über die Jahre, die alle haben."
     }
   },
   "values": {
@@ -2069,7 +2069,7 @@
   },
   "compare": {
     "title": "Vergleich",
-    "subtitle": "Zwei Stationen oder Orte nebeneinander: eine Klimaübersicht über die Jahre, die beide haben.",
+    "subtitle": "Bis zu vier Stationen oder Orte nebeneinander: eine Klimaübersicht über die Jahre, die alle haben.",
     "navLabel": "Vergleich",
     "sidesTitle": "Zwei Stationen oder Orte",
     "sideHeading": "Seite {letter}",
@@ -2122,7 +2122,12 @@
       "caption": "Klimaübersicht von {a} und {b} über die Jahre, die beide haben",
       "measure": "Größe",
       "monthsCaption": "{measure}, {unit}: die Monate des Jahres, Mittel über die Jahre, die beide haben",
-      "month": "Monat"
+      "month": "Monat",
+      "captionMany": "Klimaübersicht von {stations} über die Jahre, die alle haben",
+      "monthsCaptionMany": "{measure}, {unit}: die Monate des Jahres, Mittel über die Jahre, die alle haben",
+      "station": "Station",
+      "value": "Wert",
+      "from": "Differenz zu {letter}"
     },
     "row": {
       "years": "Jahre: {years}",
@@ -2134,7 +2139,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: zwölf Monate, {a} und {b}. Die Werte stehen in der Tabelle unter dem Diagramm.",
-      "none": "Keine Diagramme: Keine Größe hat genug gemeinsame Jahre für eine Zahl."
+      "none": "Keine Diagramme: Keine Größe hat genug gemeinsame Jahre für eine Zahl.",
+      "labelMany": "{measure}, {unit}: zwölf Monate von {stations}. Die Werte stehen in der Tabelle unter dem Diagramm."
     },
     "honesty": {
       "title": "Was verglichen wird und was fehlt",
@@ -2158,12 +2164,20 @@
       "outage": "Der DWD hat nicht jede Datei oder Station geliefert, daher können einzelne Jahre aus diesem Grund fehlen. Das ist ein Ausfall und keine Lücke in der Reihe: Versuche es später noch einmal.",
       "differsText": "Die Stationen unterscheiden sich in Höhe und Umgebung. Umzüge einer Station und Gerätewechsel werden nicht betrachtet: Die Werte sind gemessen, nicht homogenisiert.",
       "rounding": "Die Differenz wird aus den Zahlen vor dem Runden gebildet.",
-      "overYears": "Jahre {from}–{to}. Jahre, in denen beide alle zwölf Monate haben: {shared} von {years}."
+      "overYears": "Jahre {from}–{to}. Jahre, in denen beide alle zwölf Monate haben: {shared} von {years}.",
+      "overYearsMany": "Jahre {from}–{to}. Jahre, in denen jede Seite alle zwölf Monate hat: {shared} von {years}.",
+      "overNoneMany": "Jahre {from}–{to}. Kein Jahr, in dem jede Seite alle zwölf Monate hat.",
+      "ruleMany": "Ein Jahr zählt nur, wenn jede Seite alle zwölf Monate hat. Jede Größe wird für sich gezählt, und hat sie weniger Jahre, sagt das ihre Zeile. Für eine Zahl braucht es mindestens {min} gemeinsame Jahre.",
+      "apartPair": "{a} und {b} liegen {distance} auseinander.",
+      "lapseMany": "Als Faustregel ist die Luft pro 100 m Höhe etwa {rate} K kühler, was allein etwa so viel ausmachen würde: {list}. Die Regel ist grob und stimmt bei Inversionen und in Tälern nicht; kein Wert wird angepasst.",
+      "costPair": "Gemeinsame Jahre von {a} und {b}: {count}.",
+      "costWith": "Mit {letter} ({station}): {count}.",
+      "heightMissingMany": "Die Höhe von {list} ist nicht angegeben und kann nicht verglichen werden."
     },
     "method": {
       "title": "Wie die Zahlen entstehen",
       "link": "Wie die Zahlen entstehen, auf der Seite der Methoden",
-      "sectionTitle": "Vergleich zweier Stationen oder Orte"
+      "sectionTitle": "Vergleich von Stationen oder Orten"
     },
     "csv": {
       "measure": "Größe",
@@ -2184,11 +2198,29 @@
     "useStationOf": "{station} für {place} verwenden",
     "stationsPending": "Die Stationen werden geladen …",
     "brief": {
-      "years": "Gemeinsame Jahre {from}–{to}: {shared} von {years}."
+      "years": "Gemeinsame Jahre {from}–{to}: {shared} von {years}.",
+      "heights": "Höhen: {list}."
     },
     "details": "Einzelheiten",
     "placeCloser": "{place}: Station {station}, {distance} entfernt. Die nähere Station {closer}, {closerDistance} entfernt, hat für {from}–{to} eine zu kurze Temperaturreihe.",
-    "placeTooShort": "{place}: Keine Station innerhalb von {reach} km, die noch Werte liefert, hat eine Reihe, die für {from}–{to} lang genug ist. Verwendet wird die nächste, {station}, {distance} entfernt; für die meisten Zahlen ist ihre Reihe zu kurz."
+    "placeTooShort": "{place}: Keine Station innerhalb von {reach} km, die noch Werte liefert, hat eine Reihe, die für {from}–{to} lang genug ist. Verwendet wird die nächste, {station}, {distance} entfernt; für die meisten Zahlen ist ihre Reihe zu kurz.",
+    "sidesTitleMany": "Stationen oder Orte",
+    "addSide": "Station oder Ort hinzufügen",
+    "removeSide": "Seite {letter} entfernen",
+    "reference": "Differenzen zu",
+    "referenceTag": "Bezug",
+    "emptyMany": "Wähle für mindestens zwei Seiten eine Station oder einen Ort.",
+    "sameStationMany": "Zwei Seiten sind dieselbe Station. Wähle für eine davon eine andere Station oder einen anderen Ort.",
+    "announceDoneMany": "Vergleich geladen. Jahre, die alle haben: {shared} von {years}.",
+    "change": "Ändern",
+    "changeSide": "Seite {letter} ändern",
+    "done": "Fertig",
+    "short": {
+      "without": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Ohne {station} sind es {count}.",
+      "none": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Eine davon wegzunehmen reicht nicht.",
+      "remove": "Ohne {letter} ({station}) vergleichen",
+      "removed": "{station} wird nicht mehr verglichen."
+    }
   },
   "getData": {
     "button": "Diese Daten abrufen",

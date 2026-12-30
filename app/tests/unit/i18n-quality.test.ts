@@ -342,6 +342,8 @@ const COGNATE = 'the ordinary word in that language is spelled the same'
 interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
+  'compare.table.station': { en: ['da', 'de', 'de-hh', 'fr', 'nl'], why: COGNATE },
+  'compare.referenceTag': { en: ['da'], why: COGNATE },
   'estimateMap.parameter': { en: ['da', 'de', 'de-hh', 'lb', 'nl'], why: COGNATE },
   'estimateMap.station': { en: ['da', 'de', 'de-hh', 'fr', 'nl'], why: COGNATE },
   'estimateMap.distance': { en: ['fr'], why: COGNATE },

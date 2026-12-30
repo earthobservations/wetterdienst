@@ -315,7 +315,7 @@
       "radar": "Radar opadów DWD nad Niemcami jako pętla z ostatnich dwóch godzin z prognozą na kolejne dwie i komórkami burzowymi na wierzchu.",
       "kostra": "Opad miarodajny (KOSTRA) DWD dla dowolnego punktu w Niemczech: ile deszczu spada w ciągu od 5 minut do 7 dni i jak często, w tabeli i na krzywych, w mm lub l/(s·ha).",
       "query": "SQL na danych pogodowych wielu dostawców: nazwij w zapytaniu stacje, parametry i daty, a zapytanie wykona się w twojej przeglądarce na wierszach, które wyśle serwer.",
-      "compare": "Porównaj obok siebie dwie stacje lub miejsca niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają obie."
+      "compare": "Porównaj obok siebie do czterech stacji lub miejsc niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają wszystkie."
     }
   },
   "values": {
@@ -2069,7 +2069,7 @@
   },
   "compare": {
     "title": "Porównanie",
-    "subtitle": "Dwie stacje lub miejsca obok siebie: podsumowanie klimatu z lat, które mają obie.",
+    "subtitle": "Do czterech stacji lub miejsc obok siebie: podsumowanie klimatu z lat, które mają wszystkie.",
     "navLabel": "Porównanie",
     "sidesTitle": "Dwie stacje lub miejsca",
     "sideHeading": "Strona {letter}",
@@ -2122,7 +2122,12 @@
       "caption": "Podsumowanie klimatu stacji {a} i {b} z lat, które mają obie",
       "measure": "Wielkość",
       "monthsCaption": "{measure}, {unit}: miesiące roku, średnia z lat, które mają obie",
-      "month": "Miesiąc"
+      "month": "Miesiąc",
+      "captionMany": "Podsumowanie klimatu stacji {stations} z lat, które mają wszystkie",
+      "monthsCaptionMany": "{measure}, {unit}: miesiące roku, średnia z lat, które mają wszystkie",
+      "station": "Stacja",
+      "value": "Wartość",
+      "from": "Różnica względem {letter}"
     },
     "row": {
       "years": "Lata: {years}",
@@ -2134,7 +2139,8 @@
     },
     "chart": {
       "label": "{measure}, {unit}: dwanaście miesięcy, {a} i {b}. Wartości są w tabeli pod wykresem.",
-      "none": "Brak wykresów: żadna wielkość nie ma dość wspólnych lat na liczbę."
+      "none": "Brak wykresów: żadna wielkość nie ma dość wspólnych lat na liczbę.",
+      "labelMany": "{measure}, {unit}: dwanaście miesięcy stacji {stations}. Wartości są w tabeli pod wykresem."
     },
     "honesty": {
       "title": "Co porównujemy i czego brakuje",
@@ -2158,12 +2164,20 @@
       "outage": "DWD nie dostarczył każdego pliku lub każdej stacji, więc niektórych lat może z tego powodu brakować. To awaria, a nie luka w serii: spróbuj później.",
       "differsText": "Stacje różnią się wysokością i otoczeniem. Przeniesienia stacji i zmiany przyrządów nie są badane: wartości są zmierzone, nie ujednorodnione.",
       "rounding": "Różnica powstaje z liczb przed zaokrągleniem.",
-      "overYears": "Lata {from}–{to}. Lata, w których obie mają wszystkie dwanaście miesięcy: {shared} z {years}."
+      "overYears": "Lata {from}–{to}. Lata, w których obie mają wszystkie dwanaście miesięcy: {shared} z {years}.",
+      "overYearsMany": "Lata {from}–{to}. Lata, w których każda strona ma komplet dwunastu miesięcy: {shared} z {years}.",
+      "overNoneMany": "Lata {from}–{to}. Żadnego roku, w którym każda strona ma komplet dwunastu miesięcy.",
+      "ruleMany": "Rok liczy się tylko wtedy, gdy każda strona ma wszystkie jego dwanaście miesięcy. Każda wielkość jest liczona osobno, a jeśli ma mniej lat, mówi o tym jej wiersz. Liczba wymaga co najmniej {min} wspólnych lat.",
+      "apartPair": "{a} i {b} dzieli {distance}.",
+      "lapseMany": "Jako przybliżona reguła powietrze jest chłodniejsze o około {rate} K na każde 100 m wysokości, co samo dałoby około: {list}. Reguła jest przybliżona i zawodzi przy inwersjach i w dolinach; żadna wartość nie jest korygowana.",
+      "costPair": "Wspólne lata {a} i {b}: {count}.",
+      "costWith": "Z {letter} ({station}): {count}.",
+      "heightMissingMany": "Wysokość stron {list} nie jest podana, więc nie można jej porównać."
     },
     "method": {
       "title": "Jak powstają liczby",
       "link": "Jak powstają liczby, na stronie metod",
-      "sectionTitle": "Porównanie dwóch stacji lub miejsc"
+      "sectionTitle": "Porównanie stacji lub miejsc"
     },
     "csv": {
       "measure": "Wielkość",
@@ -2184,11 +2198,29 @@
     "useStationOf": "Użyj stacji {station} dla miejsca {place}",
     "stationsPending": "Wczytywanie stacji …",
     "brief": {
-      "years": "Wspólne lata {from}–{to}: {shared} z {years}."
+      "years": "Wspólne lata {from}–{to}: {shared} z {years}.",
+      "heights": "Wysokości: {list}."
     },
     "details": "Szczegóły",
     "placeCloser": "{place}: stacja {station}, {distance} stąd. Bliższa stacja {closer}, {closerDistance} stąd, ma zbyt krótką serię temperatury dla {from}–{to}.",
-    "placeTooShort": "{place}: żadna działająca stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na większość liczb."
+    "placeTooShort": "{place}: żadna działająca stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na większość liczb.",
+    "sidesTitleMany": "Stacje lub miejsca",
+    "addSide": "Dodaj stację lub miejsce",
+    "removeSide": "Usuń stronę {letter}",
+    "reference": "Różnice względem",
+    "referenceTag": "odniesienie",
+    "emptyMany": "Wybierz stację lub miejsce dla co najmniej dwóch stron.",
+    "sameStationMany": "Dwie strony to ta sama stacja. Wybierz dla jednej z nich inną stację lub miejsce.",
+    "announceDoneMany": "Porównanie wczytane. Lata, które mają wszystkie: {shared} z {years}.",
+    "change": "Zmień",
+    "changeSide": "Zmień stronę {letter}",
+    "done": "Gotowe",
+    "short": {
+      "without": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Bez {station} jest ich {count}.",
+      "none": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
+      "remove": "Porównaj bez {letter} ({station})",
+      "removed": "{station} nie jest już porównywana."
+    }
   },
   "getData": {
     "button": "Pobierz te dane",
