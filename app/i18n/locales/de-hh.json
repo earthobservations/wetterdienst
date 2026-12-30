@@ -743,7 +743,7 @@
     },
     "formatCompact": "Kompakten Text: en korte Tabell ünner ehr Koppregen",
     "formatNdjson": "Een JSON-Objekt per Reeg",
-    "formatChart": "En Diagramm, as Siet, Bild oder Dokument"
+    "formatChart": "En Diagramm, as Siet, Bild oder Dokument, wenn de Server Diagrammen anstellt hett"
   },
   "glossary": {
     "title": "Glossar",

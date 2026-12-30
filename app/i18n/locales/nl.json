@@ -743,7 +743,7 @@
     },
     "formatCompact": "Compacte tekst: een korte tabel onder zijn kopregels",
     "formatNdjson": "Eén JSON-object per regel",
-    "formatChart": "Een grafiek, als pagina, afbeelding of document"
+    "formatChart": "Een grafiek, als pagina, afbeelding of document, als de server grafieken heeft ingeschakeld"
   },
   "glossary": {
     "title": "Woordenlijst",

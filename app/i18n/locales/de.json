@@ -743,7 +743,7 @@
     },
     "formatCompact": "Kompakter Text: eine knappe Tabelle unter ihren Kopfzeilen",
     "formatNdjson": "Ein JSON-Objekt je Zeile",
-    "formatChart": "Ein Diagramm, als Seite, Bild oder Dokument"
+    "formatChart": "Ein Diagramm, als Seite, Bild oder Dokument, wenn der Server Diagramme eingeschaltet hat"
   },
   "glossary": {
     "title": "Glossar",

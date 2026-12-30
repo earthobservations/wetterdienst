@@ -743,7 +743,7 @@
     },
     "formatCompact": "Compact text: a short table under its header lines",
     "formatNdjson": "One JSON object per line",
-    "formatChart": "A chart, as a page, a picture or a document"
+    "formatChart": "A chart, as a page, a picture or a document, where the server has charts switched on"
   },
   "glossary": {
     "title": "Glossary",

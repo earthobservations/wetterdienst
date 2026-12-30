@@ -743,7 +743,7 @@
     },
     "formatCompact": "Kompakt tekst: en kort tabel under sine hovedlinjer",
     "formatNdjson": "Ét JSON-objekt pr. linje",
-    "formatChart": "Et diagram som side, billede eller dokument"
+    "formatChart": "Et diagram som side, billede eller dokument, hvis serveren har slået diagrammer til"
   },
   "glossary": {
     "title": "Ordliste",

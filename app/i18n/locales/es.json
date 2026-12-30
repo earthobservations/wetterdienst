@@ -743,7 +743,7 @@
     },
     "formatCompact": "Texto compacto: una tabla breve bajo sus líneas de cabecera",
     "formatNdjson": "Un objeto JSON por línea",
-    "formatChart": "Un gráfico, como página, imagen o documento"
+    "formatChart": "Un gráfico, como página, imagen o documento, si el servidor tiene los gráficos activados"
   },
   "glossary": {
     "title": "Glosario",

@@ -1,6 +1,7 @@
 // The examples of the API page (GH-5368): a question a reader has, the request that answers it, which `data-request.ts` writes as REST,
 // Python, command line and MCP, and how the answer is read. Pure, so that a test can run every example against the API's description.
 import type { DataRequest } from './data-request'
+import { levelOfSeverity } from './warnings'
 
 export type ExampleInput = 'station' | 'point' | 'day' | 'years' | 'wmo'
 
@@ -157,7 +158,11 @@ export const API_EXAMPLES: ApiExample[] = [
     request: values => ({ operation: 'alerts', query: { ...pointOf(values), language: values.language } }),
     answer: (body, { t }) => ({
       columns: [t('api.examples.event'), t('api.examples.severity'), t('api.examples.from'), t('api.examples.until')],
-      rows: body.alerts.map((alert: { event: string, severity: string, onset: string | null, expires: string | null }) => [alert.event, alert.severity, minute(alert.onset), minute(alert.expires)]),
+      rows: body.alerts.map((alert: { event: string, severity: string, onset: string | null, expires: string | null }) => {
+        // the answer's code (`Minor`) as the app names the level on its other pages; one it does not know stays as sent
+        const level = levelOfSeverity(alert.severity)
+        return [alert.event, level ? t(`warnings.level.${level}`) : alert.severity, minute(alert.onset), minute(alert.expires)]
+      }),
     }),
   },
   {

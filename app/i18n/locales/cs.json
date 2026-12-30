@@ -743,7 +743,7 @@
     },
     "formatCompact": "Kompaktní text: krátká tabulka pod záhlavím",
     "formatNdjson": "Jeden objekt JSON na řádek",
-    "formatChart": "Graf jako stránka, obrázek nebo dokument"
+    "formatChart": "Graf jako stránka, obrázek nebo dokument, pokud má server grafy zapnuté"
   },
   "glossary": {
     "title": "Slovník",

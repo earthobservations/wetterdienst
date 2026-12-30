@@ -108,6 +108,12 @@ describe('the answers of the examples', () => {
     expect(read('history', { histories: [{ name: { station: [], operator } }] }).rows).toEqual([['DWD', '1952-11-11', null]])
   })
 
+  it('names the level of a warning as the app does, and keeps a code it does not know', () => {
+    const alert = { event: 'WINDBÖEN', onset: null, expires: null }
+    const answer = read('warnings', { alerts: [{ ...alert, severity: 'Minor' }, { ...alert, severity: 'Other' }] })
+    expect(answer.rows.map(row => row[1])).toEqual(['warnings.level.1', 'Other'])
+  })
+
   it('gives no row for a value that is none, so that an answer of them reads as empty', () => {
     const row = { timestamp: '2026-01-15T00:00:00+00:00', parameter: 'temperature_air_mean_2m', value: null, taken_station_ids: [], taken_station_id: null, distance: null }
     for (const id of ['yesterday', 'between', 'summary'])
