@@ -152,7 +152,7 @@ Cloud cover is a share of the sky in percent; an obscured sky is null, never an 
 
 | situation | rule | providers |
 | --- | --- | --- |
-| the sky obscured or not visible | null, `raw:<code>`, never an amount (9 oktas would read 112.5 %) | DWD observation `-1`, DWD POI `113` and `126`, KNMI `9`, Met Office `9`, Météo-France observation `9`, Météo-France synop `101`, MET Norway Frost `9` and `-3`, SMHI `113` |
+| the sky obscured or not visible | null, `raw:<code>`, never an amount (9 oktas would read 112.5 %) | DWD observation `-1`, DWD POI `113` and `126`, KNMI `9`, Met Office `9`, Météo-France observation `9`, Météo-France synop `101`, MET Norway Frost `9` and `-3`, SMHI `113` (a layer's amount: `9`) |
 | an obscured sky the source writes as no value | null, without a token | LHMT |
 | oktas and percent | a share of the sky in percent: an okta is 12.5 %, a percent stays as the source writes it (Météo-France synop writes 1 okta as 10 %, the others as 12 or 13 %) | all |
 

@@ -114,6 +114,8 @@ def test_a_large_read_is_counted_by_its_measured_peak(
         (NoaaGhcnRequest, [("hourly", "data", "temperature_air_2m")], 2016),
         (NoaaGhcnRequest, [("daily", "data", "temperature_air_max_2m")], 2005),
         (SmhiObservationRequest, [("daily", "data", "temperature_air_mean_2m")], 1900),
+        # two rows a day, and no hourly series beside them
+        (SmhiObservationRequest, [("hourly", "temperature_extreme", "temperature_air_min_2m_last_12h")], 1965),
         (ChmiObservationRequest, [("daily", "data", "temperature_air_mean_2m")], 1925),
         (MeteoswissObservationRequest, [("hourly", "data", "temperature_air_mean_2m")], 1980),
         # the second read, which only some parameters need, is claimed as it happens
@@ -207,6 +209,12 @@ def test_smhi_counts_the_speed_read_beside_a_direction() -> None:
     """A wind direction holds the series of its speed as well."""
     direction = _read(SmhiObservationRequest, [("hourly", "data", "wind_direction_mean_last_10min")], since=1965)
     assert direction > 1.4 * _read(SmhiObservationRequest, [("hourly", "data", "temperature_air_2m")], since=1965)
+
+
+def test_smhi_counts_the_15_minute_records_from_1995_at_the_earliest() -> None:
+    """Four readings an hour, 0.6 a reading for one parameter, over at most 32 years (GH-4783)."""
+    parameters = [("15_minutes", "data", "precipitation_amount")]
+    assert _read(SmhiObservationRequest, parameters, since=1900) == round(32 * 35040 * 0.6)
 
 
 @pytest.mark.parametrize(
