@@ -70,15 +70,15 @@ async function framesIn(page: Page, locale: Locale) {
 }
 
 /**
- * Presses Show in the Explorer and then `key`'s button in what it got. Show scrolls smoothly to its answer unless less motion is asked for, and a press on
- * what is in the result is lost during the scroll (GH-5306): less motion is asked for until that press is made
+ * Presses Show in the Explorer and then `key`'s button, which the answer brings or moves. Show scrolls smoothly to its answer unless less motion is asked
+ * for, and a press on a button the scroll moves is lost (GH-5306): less motion is asked for until that press is made
  */
 async function showThenPress(page: Page, locale: Locale, key: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: message(locale, 'common.fetch'), exact: true }).click()
   await expect(page.getByRole('table').first()).toBeVisible()
   await page.getByRole('button', { name: message(locale, key), exact: true }).click()
-  await page.emulateMedia({ reducedMotion: null })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
 }
 
 /** The radar, with the reader's position given by a press of "Use my location" and marked on its map (GH-4287) */
