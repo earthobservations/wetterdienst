@@ -8,11 +8,11 @@ choose what to read, look at the numbers and download them.
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/index/result-narrow-light.webp" width="780" height="1408">
-<img src="/shots/index/result-wide-light.webp" alt="The home page of the app: the header with the tools, the introduction and, on a phone, the tab bar at the foot" width="1100" height="720" loading="lazy" :zoom="false">
+<img src="/shots/index/result-wide-light.webp" alt="The home page of the app: its introduction, with the tools in the header and on cards, or on a phone in the tab bar at the foot" width="1100" height="720" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
 <source media="(max-width: 640px)" srcset="/shots/index/result-narrow-dark.webp" width="780" height="1408">
-<img src="/shots/index/result-wide-dark.webp" alt="The home page of the app: the header with the tools, the introduction and, on a phone, the tab bar at the foot" width="1100" height="720" loading="lazy" :zoom="false">
+<img src="/shots/index/result-wide-dark.webp" alt="The home page of the app: its introduction, with the tools in the header and on cards, or on a phone in the tab bar at the foot" width="1100" height="720" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The home page of the hosted app.</figcaption>
 </figure>
@@ -37,7 +37,7 @@ Press **Search** in the header, or Ctrl+K or ⌘K, and type: a page, a station, 
 
 ## The tools
 
-The nine tools are tabs in the header. Each has a page here, which starts with what the tool shows, an example you can open and the answers to a few questions, and goes on with the details.
+The nine tools are tabs in the header. Each has a page here: a button that opens the tool, a picture of it, the steps and an example, and then, folded, the details and the answers to a few questions.
 
 | Tool | What it does |
 | --- | --- |

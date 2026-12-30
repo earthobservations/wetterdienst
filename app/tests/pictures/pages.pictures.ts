@@ -4,7 +4,7 @@ import { recorded, RECORDED_AT, recordedBackend, unpacked } from './recording'
 import { eachScreen, rendered, shot, under } from './shots'
 
 // The pictures of the web app's other pages (GH-5032): Overview, Search and settings, Reference pages, Embedding and Run
-// your own. The only places shown are a city and weather stations of Hamburg
+// your own. The only places shown are public ones: Hamburg, its weather stations and the app's start place, Kiel-Holtenau
 
 const PAGES = recorded('pages')
 const ASK = recorded('ask')

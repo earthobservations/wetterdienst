@@ -28,7 +28,7 @@ Press **Search** in the header, or Ctrl+K or ⌘K, and type the name or number o
 
 ### 2. Save a place
 
-**Save place**, the star beside the name of what a tool shows, keeps it in your browser. [Ask the weather](ask-the-weather.md) starts at your default place.
+**Save place**, the star beside the name of what a tool shows (see [which tools have it](#saved-places)), keeps it in your browser. [Ask the weather](ask-the-weather.md) starts at your default place.
 
 ### 3. Choose language, theme and units
 
