@@ -121,7 +121,7 @@ STATION_ELEVATIONS = (-500.0, 9000.0)
 #   (the largest read; it failed the remote test on every leg of run 44328178708, GH-4237); the new snow has none read,
 #   and is written on the same grid of 0.01 m. 10 cm is the maintainer's choice (GH-4237): the largest round-off read
 #   with a margin, and the same as the -10 cm that the range allows the snow depth of a station. A depth that is not
-#   floored is judged by the range, whose low end for a floored parameter is 0 whatever the table says (see `judge`),
+#   floored is judged by the range, whose low end for a floored parameter is 0 whatever the table says (see `_bounds`),
 #   so a value below -10 cm passes as it was written and is flagged. It is for a forecast only (`dwd/mosmix`; no
 #   observation network has a snow floor), and the four sums of new snow (`snow_depth_new_last_3h` to `_24h`) share
 #   the one constant
@@ -737,13 +737,13 @@ def _add_neighbour_checks(
         # after the checks that say a reading is bad, which are no partner of a relation, and before `step`, which
         # leaves a reading a relation flagged out of its neighbours
         found = [s for items in by_series.values() for s in items]
-        by_series["relations"].append(
+        by_series["relations"] = [
             _related(df, plan, position=position, elevation=elevation, elsewhere=elsewhere, found=found)
-        )
+        ]
     if plan.steps:
         # last: a reading any other check found bad, soft or hard, is no neighbour of a jump (`_jumps`)
         found = [s for items in by_series.values() for s in items]
-        by_series["step"].append(_jumps(df, plan, elsewhere, found))
+        by_series["step"] = [_jumps(df, plan, elsewhere, found)]
 
 
 def _mark_hits(
