@@ -35,49 +35,49 @@ What the requests of the library do, whichever provider they go to:
   next four (`fetch_ahead`, at most eight, and no more than eight connections to one host for all the reads of a
   process). 0 switches it off; `summarize` does not fetch ahead. A 429 met ahead ends the walk with the
   `ProviderRateLimitError` at the next station at the latest, and is not asked again.
-- **It keeps what it downloaded** for a lifetime of its own (below), and it does not read the provider's cache headers.
-  It reads a provider's wait from the headers of a 429 (`Retry-After`, `RateLimit-Reset`, `X-RateLimit-Reset`) to tell
-  you, but does not count your requests against a limit, or queue them to stay under
-  it. A request for many stations over a long window is many requests, and nothing in the library asks whether the
-  provider allows that many.
-
-The providers whose terms give a number or a rule about use are in this table; each row links the License section of
-the provider, which quotes the terms.
-
-| Provider | What the terms ask of a caller, beyond the licence |
-| --- | --- |
-| [AEMET](aemet/index.md#license) | cite AEMET, do not distort the data, give the date of the last update where the original has one; a `429` exists, no number is stated |
-| [DMI](dmi/index.md#license) | "fair use": filter, do not poll needlessly, cache; may throttle an address that strains the services |
-| [DWD](dwd/index.md#license) | credit "immediately next to the information"; a changed warning loses the source line; no guaranteed service level |
-| [ECCC](eccc/index.md#license) | contact them at 86,400 requests a day or more; no local archive from GeoMet (use Datamart); a meaningful `User-Agent` |
-| [FMI](fmi/index.md#license) | 20,000 requests a day, 600 per 5 minutes (Download Service) |
-| [GeoSphere Austria](geosphere/index.md#license) | 5 requests a second, 240 an hour; at most 1,000,000 values a request |
-| [HungaroMet](hungaromet/index.md#license) | cite the source accurately and say where the data was changed; the data is raw, may be late or missing, and is used at your own risk; no limit on requests stated |
-| [IMGW](imgw/index.md#license) | credit sentences in Polish, business use needs an agreement (see the page) |
-| [IPMA](ipma/index.md#license) | asks for an e-mail to `webmaster@ipma.pt` about your use; its conditions allow copying and use where no profit-making or offensive purpose results |
-| [KNMI](knmi/index.md#license) | personal keys, a key is not to be shared; 200 requests a second and 1,000 an hour per registered key; no polling |
-| [LHMT](lhmt/index.md#license) | 180 requests a minute and 20,000 a day per IP address; the source must be named or access may end |
-| [MET Norway](metno/index.md#license) | a client ID tied to an e-mail address; more than 1 request a second on average is "heavy traffic": contact them if the requests cannot be reduced by their guidelines |
-| [Met Office](metoffice/index.md#license) | CEDA account terms: no letting others use your account, use for the purpose you were given access for |
-| [MeteoSwiss](meteoswiss/index.md#license) | no "high-frequency downloading of the same content", use the infrastructure only as needed |
-| [NRCS](nrcs/index.md#license) | data "subject to revision regardless of indicated Quality Assurance level", released without liability; no limit on requests stated |
-| [NWS](nws/index.md#license) | a `User-Agent` is required; an unpublished rate limit |
-| [RMI](rmi/index.md#license) | credit RMI "immediately next to the information", a central list of sources for processed data |
-| [SMHI](smhi/index.md#license) | documented APIs only, no needless or mass downloads, use time-limited caching, may block an address |
-| [Météo-France](meteofrance/index.md#license), [NOAA](noaa/index.md#license), [CHMI](chmi/index.md#license) | nothing beyond the licence on the pages read |
-
-Whether a limit counts callers or addresses is mostly not said. LHMT counts "from one IP address". ECCC speaks of "you
-or your application", FMI of "user specific request limitations", GeoSphere of "A users requests", and NWS only says
-that "Proxies are more likely to reach the limit". Our reading is that a server that answers many callers is one user
-to each of them, so the hosted instance and any instance you run for others share these limits among everyone who asks
-it (see [the hosted instance](#the-hosted-instance)).
-
-## What it keeps
-
-The library keeps what it downloaded in a cache directory on the machine it runs on: the files the providers sent,
-as they sent them, and the directory listings it read, as JSON in a SQLite file. Nothing is sent anywhere else by the
-cache.
-
+- **It keeps what it downloaded** for a lifetime of its own (below), and it does not take that lifetime from
+  the provider's cache headers (`Cache-Control`, `Expires`). It uses `ETag` and `Last-Modified` to ask whether
+  an expired file has changed. It reads a provider's wait from the headers of a 429 (`Retry-After`,
+  `RateLimit-Reset`, `X-RateLimit-Reset`) to tell you, but does not count your requests against a limit, or
+  queue them to stay under it. A request for many stations over a long window is many requests, and nothing in
+  the library asks whether the provider allows that many. The providers whose terms give a number or a rule
+  about use are in this table; each row links the License section of the provider, which quotes the terms. |
+  Provider | What the terms ask of a caller, beyond the licence | | --- | --- | |
+  [AEMET](aemet/index.md#license) | cite AEMET, do not distort the data, give the date of the last update
+  where the original has one; a `429` exists, no number is stated | | [DMI](dmi/index.md#license) | "fair
+  use": filter, do not poll needlessly, cache; may throttle an address that strains the services | |
+  [DWD](dwd/index.md#license) | credit "immediately next to the information"; a changed warning loses the
+  source line; no guaranteed service level | | [ECCC](eccc/index.md#license) | contact them at 86,400 requests
+  a day or more; no local archive from GeoMet (use Datamart); a meaningful `User-Agent` | |
+  [FMI](fmi/index.md#license) | 20,000 requests a day, 600 per 5 minutes (Download Service) | | [GeoSphere
+  Austria](geosphere/index.md#license) | 5 requests a second, 240 an hour; at most 1,000,000 values a request
+  | | [HungaroMet](hungaromet/index.md#license) | cite the source accurately and say where the data was
+  changed; the data is raw, may be late or missing, and is used at your own risk; no limit on requests stated
+  | | [IMGW](imgw/index.md#license) | credit sentences in Polish, business use needs an agreement (see the
+  page) | | [IPMA](ipma/index.md#license) | asks for an e-mail to `webmaster@ipma.pt` about your use; its
+  conditions allow copying and use where no profit-making or offensive purpose results | |
+  [KNMI](knmi/index.md#license) | personal keys, a key is not to be shared; 200 requests a second and 1,000 an
+  hour per registered key; no polling | | [LHMT](lhmt/index.md#license) | 180 requests a minute and 20,000 a
+  day per IP address; the source must be named or access may end | | [MET Norway](metno/index.md#license) | a
+  client ID tied to an e-mail address; more than 1 request a second on average is "heavy traffic": contact
+  them if the requests cannot be reduced by their guidelines | | [Met Office](metoffice/index.md#license) |
+  CEDA account terms: no letting others use your account, use for the purpose you were given access for | |
+  [MeteoSwiss](meteoswiss/index.md#license) | no "high-frequency downloading of the same content", use the
+  infrastructure only as needed | | [NRCS](nrcs/index.md#license) | data "subject to revision regardless of
+  indicated Quality Assurance level", released without liability; no limit on requests stated | |
+  [NWS](nws/index.md#license) | a `User-Agent` is required; an unpublished rate limit | |
+  [RMI](rmi/index.md#license) | credit RMI "immediately next to the information", a central list of sources
+  for processed data | | [SMHI](smhi/index.md#license) | documented APIs only, no needless or mass downloads,
+  use time-limited caching, may block an address | | [Météo-France](meteofrance/index.md#license),
+  [NOAA](noaa/index.md#license), [CHMI](chmi/index.md#license) | nothing beyond the licence on the pages read
+  | Whether a limit counts callers or addresses is mostly not said. LHMT counts "from one IP address". ECCC
+  speaks of "you or your application", FMI of "user specific request limitations", GeoSphere of "A users
+  requests", and NWS only says that "Proxies are more likely to reach the limit". Our reading is that a server
+  that answers many callers is one user to each of them, so the hosted instance and any instance you run for
+  others share these limits among everyone who asks it (see [the hosted instance](#the-hosted-instance)). ##
+  What it keeps The library keeps what it downloaded in a cache directory on the machine it runs on: the files
+  the providers sent, as they sent them, and the directory listings it read, as JSON in a SQLite file. Nothing
+  is sent anywhere else by the cache.
 - **Where.** The platform's cache directory for `wetterdienst` (`wetterdienst cache` prints it), or `WD_CACHE_DIR`. A
   directory the library makes is private to its user (mode `0o700`). In the Docker image it is
   `/home/wetterdienst/.cache/wetterdienst`. Where none can be written, it keeps a cache in a temporary directory that is
