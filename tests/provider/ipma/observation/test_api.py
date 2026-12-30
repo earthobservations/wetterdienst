@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import polars as pl
 import pytest
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.model.schema import STATIONS_SCHEMA
 from wetterdienst.provider.ipma.observation import IpmaObservationRequest
 from wetterdienst.provider.ipma.observation import api as ipma_api
@@ -93,14 +94,13 @@ def test_ipma_observation_stations_have_a_position_and_no_period_or_elevation(mo
 
 
 @pytest.mark.parametrize("catalogue", [b"[]", b'{"type": "FeatureCollection", "features": []}', b'"nothing"'])
-def test_ipma_observation_stations_of_a_catalogue_without_a_feature_are_the_empty_frame(
+def test_ipma_observation_stations_of_a_catalogue_without_a_feature_are_a_download_error(
     monkeypatch: pytest.MonkeyPatch,
     catalogue: bytes,
 ) -> None:
-    """A catalogue that lists no station is a network without stations, typed as the stations frame is."""
-    df = _stations_of(monkeypatch, catalogue)
-    assert df.is_empty()
-    assert df.schema == STATIONS_SCHEMA
+    """A catalogue that lists no station is no answer (GH-5360)."""
+    with pytest.raises(DownloadError, match="holds no station"):
+        _stations_of(monkeypatch, catalogue)
 
 
 def _read(df: pl.DataFrame) -> pl.DataFrame:
