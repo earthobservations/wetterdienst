@@ -2020,8 +2020,16 @@ class HTTPFileSystem(_HTTPFileSystem):
         directories = [path]
         while directories:
             directory = directories.pop()
+            try:
+                entries = await self._ls(directory, detail=True)
+            except (FileNotFoundError, OSError):
+                # upstream's walk raises for the URL asked for and leaves out a directory below it that it cannot read:
+                # its `on_error` is not passed on
+                if directory == path:
+                    raise
+                continue
             below = {}
-            for entry in await self._ls(directory, detail=True):
+            for entry in entries:
                 pathname = entry["name"].rstrip("/")
                 if entry["type"] == "directory" and pathname != directory:
                     below[pathname] = None
@@ -2032,7 +2040,8 @@ class HTTPFileSystem(_HTTPFileSystem):
         if not files and await self._isfile(path):
             return [path]
         files.sort()
-        return files
+        # an address once, as upstream's dict of them has it
+        return [name for index, name in enumerate(files) if not index or name != files[index - 1]]
 
     find = sync_wrapper(_find)
 

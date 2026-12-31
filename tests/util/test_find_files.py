@@ -68,3 +68,39 @@ def test_a_directory_that_is_not_there_raises(base: str) -> None:
     """As `find` with `on_error="raise"` does, which the listing tells an empty answer by."""
     with pytest.raises(FileNotFoundError):
         _find(f"{base}/nowhere/")
+
+
+def _upstream(url: str) -> list[str]:
+    return UpstreamHTTPFileSystem(skip_instance_cache=True).find(url, on_error="raise")
+
+
+def test_a_directory_below_that_is_not_there_is_left_out(base: str, tmp_path: Path) -> None:
+    """As `find` leaves it out: the listing is of the rest, and not of nothing."""
+    (tmp_path / "tree" / "index.html").write_text('<a href="1999/">1999/</a> <a href="gone/">gone/</a>')
+    assert _find(f"{base}/tree/") == _upstream(f"{base}/tree/")
+    assert _find(f"{base}/tree/") == [f"{base}/tree/1999/a.zip", f"{base}/tree/1999/deep/c.zip"]
+
+
+@pytest.mark.parametrize("error", [OSError, TimeoutError])
+def test_a_directory_below_that_cannot_be_read_is_left_out(
+    base: str, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    """The URL asked for is the one that raises."""
+    ls = HTTPFileSystem._ls  # noqa: SLF001
+
+    async def failing(self: HTTPFileSystem, url: str, **kwargs: object) -> list:
+        if url.endswith("/2000"):
+            raise error
+        return await ls(self, url, **kwargs)
+
+    monkeypatch.setattr(HTTPFileSystem, "_ls", failing)
+    files = [name.removeprefix(f"{base}/tree/") for name in _find(f"{base}/tree/")]
+    assert files == ["1999/a.zip", "1999/deep/c.zip", "a.zip", "list.txt"]
+    with pytest.raises(error):
+        _find(f"{base}/tree/2000")
+
+
+def test_a_file_linked_twice_is_listed_once(base: str, tmp_path: Path) -> None:
+    """By its directory and by itself."""
+    (tmp_path / "tree" / "index.html").write_text('<a href="1999/">1999/</a> <a href="1999/a.zip">a.zip</a>')
+    assert _find(f"{base}/tree/") == _upstream(f"{base}/tree/")
