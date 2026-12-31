@@ -313,7 +313,7 @@
       "radar": "El radar de precipitación del DWD sobre Alemania como bucle de las dos últimas horas, con el pronóstico de las dos siguientes y las celdas de tormenta encima.",
       "kostra": "La lluvia de diseño (KOSTRA) del DWD para cualquier punto de Alemania: cuánta lluvia cae en duraciones de 5 minutos a 7 días y con qué frecuencia, en tabla y en curvas, en mm o l/(s·ha).",
       "query": "SQL sobre los datos meteorológicos de muchos proveedores: nombra en una consulta las estaciones, los parámetros y las fechas, y se ejecuta en tu navegador sobre las filas que envía el servidor.",
-      "compare": "Compara lado a lado hasta cuatro estaciones o lugares del Servicio Meteorológico Alemán: temperatura, precipitación, sol, días de helada y de verano en los años que todos tienen."
+      "compare": "Compara hasta cuatro estaciones o lugares, en Alemania o en todo el mundo: temperatura, precipitación, días de helada y de verano en los años comunes."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "No se encontró ninguna estación con valores diarios cerca de {place}.",
       "noStationNear": "Ninguna estación con valores diarios está a menos de {reach} km de {place}. La más cercana, {station}, está a {distance}: elígela abajo o elige otro lugar.",
       "placeCloser": "{place}: estación {station}, a {distance}. La estación más cercana {closer}, a {closerDistance}, tiene un registro demasiado corto para {from}–{to}.",
-      "placeWmo": "{place}: estación {station}, a {distance}. Tiene un número de la Organización Meteorológica Mundial, que distingue a una estación meteorológica; {closer}, más cercana, a {closerDistance}, no lo tiene y quizá solo mida la lluvia."
+      "placeWmo": "{place}: estación {station}, a {distance}. Tiene un número de la Organización Meteorológica Mundial, que distingue a una estación meteorológica; {closer}, más cercana, a {closerDistance}, no lo tiene y quizá solo mida la lluvia.",
+      "stationsFailed": "No se pudo cargar la lista de estaciones.",
+      "outage": "La NOAA no entregó el archivo de todas las estaciones, por lo que pueden faltar cifras por ese motivo, lo que no es un hueco en el registro."
     }
   },
   "getData": {

@@ -313,7 +313,7 @@
       "radar": "DWD's precipitation radar over Germany as a loop of the last two hours with the forecast of the next two, and the thunderstorm cells on top.",
       "kostra": "DWD's design rainfall (KOSTRA) for any point in Germany: how much rain falls in 5 minutes to 7 days and how often, as a table and as curves, in mm or l/(s·ha).",
       "query": "SQL over the weather data of many providers: name the stations, parameters and dates in a query, and it runs in your browser on the rows the server sends.",
-      "compare": "Compare up to four stations or places of the German Weather Service side by side: temperature, precipitation, sunshine, frost and summer days over the years all have."
+      "compare": "Compare up to four stations or places side by side, in Germany or worldwide: temperature, precipitation, frost and summer days over the years all have."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "No station with daily values was found near {place}.",
       "noStationNear": "No station with daily values is within {reach} km of {place}. The nearest, {station}, is {distance} away: choose it below or another place.",
       "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a record for {from}–{to}.",
-      "placeWmo": "{place}: station {station}, {distance} away. It has a number of the World Meteorological Organization, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only."
+      "placeWmo": "{place}: station {station}, {distance} away. It has a number of the World Meteorological Organization, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only.",
+      "stationsFailed": "The list of stations could not be loaded.",
+      "outage": "NOAA did not deliver the file of every station, so figures may be missing for that reason, which is no gap in the record."
     }
   },
   "getData": {

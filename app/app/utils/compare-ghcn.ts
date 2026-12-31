@@ -42,10 +42,11 @@ export type GhcnStep = 'temperatures' | 'rest'
 export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly string[], period: PeriodYears, onStep: (step: GhcnStep) => void): Promise<CompareRecords> {
   const records: CompareRecords = { months: new Map(), names: new Map(), units: { frostDays: '', summerDays: '' }, provider: null, warnings: [], notRead: [] }
   const notRead = new Set<string>()
-  async function read(request: GhcnRequest) {
-    let ids = [...stationIds]
+  async function read(request: GhcnRequest, stations: readonly string[] = stationIds) {
+    let ids = [...stations]
+    let repeated = false
     while (ids.length) {
-      const answer = await fetch<StatisticsResponse>('/api/statistics', {
+      const asking = fetch<StatisticsResponse>('/api/statistics', {
         query: {
           provider: 'noaa',
           network: 'ghcn',
@@ -58,6 +59,13 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
           ...request.query,
         },
       })
+      // a station too slow to be answered even alone is a failure and no partial answer: the ones that did arrive are kept
+      const answer = await (repeated ? asking.catch(() => null) : asking)
+      if (!answer) {
+        ids.forEach(station => notRead.add(station))
+        return
+      }
+      repeated = true
       const seen = new Set<string>()
       for (const series of answer.series ?? []) {
         const id = request.parameters[series.parameter]
@@ -91,7 +99,9 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
   onStep('temperatures')
   await read(first!)
   onStep('rest')
-  await Promise.all(rest.map(read))
+  // a station the temperatures could not be read for is not asked for again
+  const arrived = stationIds.filter(station => !notRead.has(station))
+  await Promise.all(rest.map(request => read(request, arrived)))
   records.notRead = [...notRead]
   return records
 }

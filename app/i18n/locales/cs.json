@@ -313,7 +313,7 @@
       "radar": "Srážkový radar DWD nad Německem jako smyčka posledních dvou hodin s předpovědí na další dvě a bouřkovými buňkami navrchu.",
       "kostra": "Návrhové srážky (KOSTRA) DWD pro libovolný bod v Německu: kolik deště spadne za 5 minut až 7 dní a jak často, v tabulce i na křivkách, v mm nebo l/(s·ha).",
       "query": "SQL nad meteorologickými daty mnoha poskytovatelů: pojmenuj v dotazu stanice, parametry a data a dotaz se spustí ve tvém prohlížeči nad řádky, které pošle server.",
-      "compare": "Porovnej vedle sebe až čtyři stanice nebo místa německé meteorologické služby: teplota, srážky, sluneční svit, mrazové a letní dny za roky, které mají všechny."
+      "compare": "Porovnej až čtyři stanice nebo místa vedle sebe, v Německu nebo po celém světě: teplota, srážky, mrazové a letní dny za společné roky."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "V okolí místa {place} nebyla nalezena žádná stanice s denními hodnotami.",
       "noStationNear": "Žádná stanice s denními hodnotami není do {reach} km od místa {place}. Nejbližší, {station}, je {distance} daleko: vyber ji níže nebo jiné místo.",
       "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu.",
-      "placeWmo": "{place}: stanice {station}, {distance} daleko. Má číslo Světové meteorologické organizace, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť."
+      "placeWmo": "{place}: stanice {station}, {distance} daleko. Má číslo Světové meteorologické organizace, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť.",
+      "stationsFailed": "Seznam stanic se nepodařilo načíst.",
+      "outage": "NOAA nedodala soubor každé stanice, proto mohou hodnoty chybět; nejde o mezeru v řadě."
     }
   },
   "getData": {

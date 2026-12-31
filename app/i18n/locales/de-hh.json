@@ -313,7 +313,7 @@
       "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de neegsten twee un de Dunnerwedder-Zellen dorop.",
       "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Daag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
       "query": "SQL över de Wedderdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Datumsangaven, un se löppt in dien Browser op de Reegen, de de Server schickt.",
-      "compare": "Vergliek bet to veer Stationen oder Oorten vun'n Düütschen Wederdeenst blangenanner: Temperatur, Nedderslag, Sünnschien, Frost- un Sommerdaag över de Johren, de all hebbt."
+      "compare": "Bet to veer Stationen oder Öör blangenanner verglieken, in Düütschland oder weltwiet: Temperatur, Regen, Froost- un Sommerdaag över de gemeensamen Johren."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "Bi {place} is keen Station mit Daagsweerten funnen worrn.",
       "noStationNear": "Keen Station mit Daagsweerten liggt binnen {reach} km vun {place}. De neegste, {station}, is {distance} weg: Söök se ünnen ut oder en annern Oort.",
       "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Reeg.",
-      "placeWmo": "{place}: Station {station}, {distance} weg. Se hett en Nummer vun de Weltorganisatschoon för Meteorologie, de en Wetterstation kennteken deit; de neegere {closer}, {closerDistance} weg, hett keen un meet villicht blots Regen."
+      "placeWmo": "{place}: Station {station}, {distance} weg. Se hett en Nummer vun de Weltorganisatschoon för Meteorologie, de en Wetterstation kennteken deit; de neegere {closer}, {closerDistance} weg, hett keen un meet villicht blots Regen.",
+      "stationsFailed": "De List vun de Stationen kunn nich laadt warrn.",
+      "outage": "De NOAA hett nich de Datei vun elk Station levert, dorüm köönt Weerten fehlen; dat is keen Lock in de Reeg."
     }
   },
   "getData": {

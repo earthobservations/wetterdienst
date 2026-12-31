@@ -124,7 +124,7 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
   if (context.source === 'ghcn') {
     add('over', t('compare.ghcn.over', { from: overlap.window.from, to: overlap.window.to, needed: ghcnYearsNeeded(overlap.window), years: overlap.years }))
     if (context.outage)
-      add('left', t('compare.honesty.outage'))
+      add('left', t('compare.ghcn.outage'))
     add('differs', t('compare.ghcn.differsText'))
     add('differs', t('compare.honesty.rounding'))
     return lines

@@ -876,6 +876,18 @@ describe('the comparison of stations worldwide (GH-5367)', () => {
     expect(byId(wrapper, 'compare-place-b').text()).toContain('the closer GAUGE')
   })
 
+  it('judges a record by 80 % of the years, and takes a station with no WMO number where the weather station has too few', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation: null, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+    ghcnStations = [station('GM000010962', 'WEATHER', 48.0, '10962', 2004), station('GME00000001', 'GAUGE', 48.1, null, 1950)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962&period=2001/2020')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    // 17 of the 20 years are enough for GHCN: the weather station stands for the place, with no word of a short record
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('WEATHER'))
+    expect(byId(wrapper, 'compare-place-b').text()).not.toContain('record')
+  })
+
   it('empties the sides when the source is changed, and says so', async () => {
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await shown(wrapper)

@@ -43,6 +43,8 @@ const emit = defineEmits<{
 /** What the list of the stations is asked for, for the other names of a place (GH-5108): DWD's alone, whose list is small enough to be asked */
 const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATION_LIST_PARAMETERS }
 const network = computed(() => COMPARE_NETWORKS[props.source])
+/** Of GHCN, the position is read at a weather station, which has a WMO number, as a place is */
+const prefer = computed(() => props.source === 'ghcn' ? (station: Station) => !!station.wmo_id : undefined)
 
 // One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
 // has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
@@ -82,7 +84,7 @@ const summary = computed(() => {
   if (!nearest.value) {
     // the stations are on their way, or could not be loaded: the place gets its station when they are in
     if (props.failed)
-      return t('compare.stationsFailed')
+      return t(props.source === 'dwd' ? 'compare.stationsFailed' : 'compare.ghcn.stationsFailed')
     return props.loading ? t('compare.stationsPending') : t(props.source === 'dwd' ? 'compare.noStationAtAll' : 'compare.ghcn.noStationAtAll', { place: props.place.name })
   }
   // the station in use is named whatever the reach: a reader who chose the nearest one beyond it has chosen it
@@ -184,6 +186,7 @@ function chooseNear(station: Station) {
         :loading="loading"
         :error="failed"
         locate="list"
+        :prefer="prefer"
         :name-query="source === 'dwd' ? NAME_QUERY : undefined"
         :network="network"
         places

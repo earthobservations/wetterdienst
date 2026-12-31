@@ -50,16 +50,16 @@ export interface PlaceResolution {
 }
 
 /** The station that stands for a place over a period, or null where none that still reports is within reach */
-export function resolvePlace(place: Point, stations: readonly Station[], period: PeriodYears, now = Date.now()): PlaceResolution | null {
+export function resolvePlace(place: Point, stations: readonly Station[], period: PeriodYears, now = Date.now(), needed = MIN_SHARED_YEARS): PlaceResolution | null {
   const reporting = stations.filter(station => isReporting(station, now))
   const near = stationsNear(place, reporting, reporting.length).filter(entry => withinReach(entry.distanceKm))
   const closest = near[0]
   if (!closest)
     return null
   // a period with fewer than the years a figure needs that are over (it ends in the running year) cannot be judged by the records: it is no station's fault, and the closest stands
-  if (yearsOver(period, reporting, now) < MIN_SHARED_YEARS)
+  if (yearsOver(period, reporting, now) < needed)
     return { station: closest, closest, enough: true, passedOver: false }
-  const chosen = near.find(entry => fullYearsInPeriod(entry.station, period, now) >= MIN_SHARED_YEARS)
+  const chosen = near.find(entry => fullYearsInPeriod(entry.station, period, now) >= needed)
   return chosen
     ? { station: chosen, closest, enough: true, passedOver: chosen !== closest }
     : { station: closest, closest, enough: false, passedOver: false }

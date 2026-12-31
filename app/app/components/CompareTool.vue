@@ -22,7 +22,7 @@ import { GHCN_STATIONS_ROUTE, stationsOfColumns } from '~/utils/ghcn-stations'
 import { distanceKm } from '~/utils/map-tool'
 import { isReporting } from '~/utils/place-stations'
 import { processingNote } from '~/utils/processing-note'
-import { withinDeadline } from '~/utils/within-deadline'
+import { GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The comparison of two to four stations or places (GH-4826, GH-4871): the climate summary of each side over the years all have. A side is a station of DWD's observations that has the
 // monthly values, or a place found by its name, which stands for the closest such station within 50 km (named, with its distance and height). One request for all
@@ -38,8 +38,6 @@ const route = useRoute()
 const router = useRouter()
 
 const MAX_YEAR = new Date().getUTCFullYear()
-/** How long the list of GHCN's 133,000 stations may take: the app's server reads it from the backend the first time */
-const GHCN_LIST_TIMEOUT_MS = 120_000
 
 // ---- the link ---------------------------------------------------------------------------------------------------------------
 
@@ -117,6 +115,7 @@ watch(() => route.query, (query) => {
   if (JSON.stringify(queryOfCompareLink(link)) === JSON.stringify(queryOfCompareLink(linkOf())))
     return
   removed.value = ''
+  switched.value = false
   // a side that stands for the same station and place keeps its chooser; another is a new one
   sides.value = link.sides.map((side, index) => {
     const next = choiceOf(side)
@@ -171,16 +170,15 @@ watch(stationsData, (list) => {
     wholeList.value = { source: list.source, stations: list.stations }
 }, { immediate: true })
 const everyStation = computed<Station[]>(() => wholeList.value.source === source.value ? wholeList.value.stations : [])
-/** The stations offered: of GHCN's 133,000 those whose record has as many years of the period as a month's average needs (of any element: the list says no more) */
+/** The stations offered: of GHCN's 133,000 those with data in the period (of any element: the list says no more). Whether a record is long enough is the place's to judge */
 const stations = computed<Station[]>(() => {
   if (source.value === 'dwd')
     return everyStation.value
   const years = askedPeriod.value ?? DEFAULT_PERIOD
-  const needed = ghcnYearsNeeded(years)
   return everyStation.value.filter((station) => {
     const first = station.start_timestamp ? Number(station.start_timestamp.slice(0, 4)) : null
     const last = station.end_timestamp ? Number(station.end_timestamp.slice(0, 4)) : years.to
-    return first !== null && Math.min(last, years.to) - Math.max(first, years.from) + 1 >= needed
+    return first !== null && first <= years.to && last >= years.from
   })
 })
 const stationsById = computed(() => new Map(everyStation.value.map(station => [station.station_id, station])))
@@ -193,7 +191,7 @@ function stationOf(side: SideChoice): Station | null {
   return station && source.value === 'ghcn' ? { ...station, elevation: heights.value[station.station_id] ?? null } : station
 }
 /** A station of a link that the list has not: told beside its side, once the list is in */
-const unknownIds = computed(() => sides.value.map(side => stationsData.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
+const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
 
 /** The years a place's station has to cover: those asked for, or the standard ones while the fields say none */
 const lastPeriod = ref(askedPeriod.value ?? DEFAULT_PERIOD)
@@ -205,7 +203,18 @@ watch(askedPeriod, (now) => {
 })
 const placePeriod = () => lastPeriod.value
 /** The station that stands for a place: of GHCN, a station with a WMO number where one is in reach, which is a weather station and reports the temperatures, unlike many rain gauges */
-const stationForPlaceOf = (place: PlaceInLink) => (source.value === 'ghcn' ? resolvePlace(place, candidates.value.filter(station => station.wmo_id), placePeriod()) : null) ?? resolvePlace(place, candidates.value, placePeriod())
+function stationForPlaceOf(place: PlaceInLink) {
+  const years = placePeriod()
+  if (source.value === 'dwd')
+    return resolvePlace(place, candidates.value, years)
+  // a record is long enough as a month's average needs it: 80 % of the years
+  const resolve = (stations: Station[]) => resolvePlace(place, stations, years, Date.now(), ghcnYearsNeeded(years))
+  const weather = resolve(candidates.value.filter(station => station.wmo_id))
+  if (weather?.enough)
+    return weather
+  const any = resolve(candidates.value)
+  return any?.enough ? any : weather ?? any
+}
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
 // A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
@@ -267,7 +276,7 @@ const placeNotes = computed(() => sides.value.map((side) => {
   if (!found || found.station.station.station_id !== side.id)
     return null
   // a GHCN station was preferred for its WMO number: the closer one is named as passed over for that, or the page would not say why
-  const nearer = source.value === 'ghcn' && found.enough && !found.passedOver ? resolvePlace(side.place!, candidates.value, years) : null
+  const nearer = source.value === 'ghcn' && found.enough && !found.passedOver ? resolvePlace(side.place!, candidates.value, years, Date.now(), ghcnYearsNeeded(years)) : null
   if (nearer && nearer.station.station.station_id !== found.station.station.station_id && !nearer.station.station.wmo_id)
     return { kind: 'wmo' as const, closer: nearer.station }
   if (!found.enough)
@@ -660,9 +669,9 @@ const emptyText = computed(() => {
   const named = sides.value.map(side => side.id !== null)
   if (named.filter(Boolean).length >= MIN_SIDES) {
     if (listFailed.value)
-      return t('compare.stationsFailed')
+      return t(source.value === 'dwd' ? 'compare.stationsFailed' : 'compare.ghcn.stationsFailed')
     const unknown = unknownIds.value.find(id => id !== null)
-    return unknown ? t('compare.unknownStation', { id: unknown }) : t('compare.empty')
+    return unknown ? t(source.value === 'dwd' ? 'compare.unknownStation' : 'compare.ghcn.unknownStation', { id: unknown }) : t('compare.empty')
   }
   if (sides.value.length > MIN_SIDES)
     return t('compare.emptyMany')
@@ -724,7 +733,7 @@ const sameStation = computed(() => {
             />
             <div v-if="listFailed" class="flex flex-col items-start gap-2" data-testid="compare-stations-failed">
               <p role="alert" class="text-sm text-red-600 dark:text-red-400">
-                {{ t('compare.stationsFailed') }}
+                {{ t(source === 'dwd' ? 'compare.stationsFailed' : 'compare.ghcn.stationsFailed') }}
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="refreshStations()" />
             </div>
@@ -827,7 +836,7 @@ const sameStation = computed(() => {
             <!-- a side with no series may have none because DWD did not deliver its files: that is told as the outage it is, with Retry, and not as no values -->
             <div v-if="outageNow && withoutValues.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-outage">
               <p class="text-sm text-red-600 dark:text-red-400">
-                {{ t('compare.honesty.outage') }}
+                {{ t(source === 'dwd' ? 'compare.honesty.outage' : 'compare.ghcn.outage') }}
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
             </div>

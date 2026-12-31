@@ -74,6 +74,22 @@ describe('the records', () => {
   })
 })
 
+describe('a station that is too slow on its own', () => {
+  it('leaves the ones that arrived, and is not asked for by the other requests', async () => {
+    const asked: string[] = []
+    const records = await fetchGhcnRecords((async (_url: string, options: { query: Record<string, string> }) => {
+      asked.push(options.query.stations!)
+      if (options.query.stations === 'JA000047662')
+        throw new Error('504')
+      const answer = ghcnStatisticsAnswer({ ...options.query, stations: 'GM000010147' })
+      return { ...answer, metadata: { ...answer.metadata, warnings: options.query.stations!.includes('JA') ? [{ code: 'timeout-partial', message: 'x' }] : [] } }
+    }) as never, ['GM000010147', 'JA000047662'], PERIOD, () => {})
+    expect(records.notRead).toEqual(['JA000047662'])
+    expect(records.months.has('GM000010147')).toBe(true)
+    expect(asked.slice(2)).toEqual(['GM000010147', 'GM000010147', 'GM000010147'])
+  })
+})
+
 describe('the roll-up', () => {
   it('needs 80 % of the years of the period, for each month, in every side', () => {
     expect(ghcnYearsNeeded(PERIOD)).toBe(24)

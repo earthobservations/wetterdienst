@@ -313,7 +313,7 @@
       "radar": "De neerslagradar van de DWD boven Duitsland als lus van de afgelopen twee uur, met de verwachting voor de komende twee en de onweerscellen erbovenop.",
       "kostra": "De ontwerpneerslag (KOSTRA) van de DWD voor elk punt in Duitsland: hoeveel regen er valt in 5 minuten tot 7 dagen en hoe vaak, als tabel en als krommen, in mm of l/(s·ha).",
       "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt.",
-      "compare": "Vergelijk tot vier stations of plaatsen van de Duitse weerdienst naast elkaar: temperatuur, neerslag, zonneschijn, vorstdagen en zomerse dagen over de jaren die alle hebben."
+      "compare": "Vergelijk tot vier stations of plaatsen naast elkaar, in Duitsland of wereldwijd: temperatuur, neerslag, vorst- en zomerse dagen over de gemeenschappelijke jaren."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "Er is geen station met dagwaarden gevonden bij {place}.",
       "noStationNear": "Geen station met dagwaarden ligt binnen {reach} km van {place}. Het dichtstbijzijnde, {station}, ligt op {distance}: kies het hieronder of kies een andere plaats.",
       "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte reeks voor {from}–{to}.",
-      "placeWmo": "{place}: station {station}, op {distance}. Het heeft een nummer van de Wereld Meteorologische Organisatie, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen."
+      "placeWmo": "{place}: station {station}, op {distance}. Het heeft een nummer van de Wereld Meteorologische Organisatie, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen.",
+      "stationsFailed": "De lijst met stations kon niet worden geladen.",
+      "outage": "De NOAA heeft niet het bestand van elk station geleverd, dus daardoor kunnen waarden ontbreken; dat is geen gat in de reeks."
     }
   },
   "getData": {

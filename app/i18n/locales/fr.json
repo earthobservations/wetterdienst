@@ -313,7 +313,7 @@
       "radar": "Le radar de précipitations du DWD sur l'Allemagne, en boucle sur les deux dernières heures, avec la prévision des deux prochaines et les cellules orageuses par-dessus.",
       "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe sur des durées de 5 min à 7 jours et à quelle fréquence, en tableau et courbes, en mm ou en l/(s·ha).",
       "query": "SQL sur les données météo de nombreux fournisseurs : nomme dans une requête les stations, les paramètres et les dates, et elle s'exécute dans ton navigateur sur les lignes que le serveur envoie.",
-      "compare": "Compare côte à côte jusqu'à quatre stations ou lieux du service météorologique allemand : température, précipitations, ensoleillement, jours de gel et d'été sur les années que tous ont en commun."
+      "compare": "Compare jusqu'à quatre stations ou lieux côte à côte, en Allemagne ou dans le monde : température, précipitations, jours de gel et d'été sur les années communes."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "Aucune station avec des valeurs quotidiennes n'a été trouvée près de {place}.",
       "noStationNear": "Aucune station avec des valeurs quotidiennes n'est à moins de {reach} km de {place}. La plus proche, {station}, est à {distance} : choisis-la ci-dessous ou un autre lieu.",
       "placeCloser": "{place} : station {station}, à {distance}. La station plus proche {closer}, à {closerDistance}, a une série trop courte pour {from}–{to}.",
-      "placeWmo": "{place} : station {station}, à {distance}. Elle a un numéro de l'Organisation météorologique mondiale, qui désigne une station météorologique ; {closer}, plus proche, à {closerDistance}, n'en a pas et ne mesure peut-être que la pluie."
+      "placeWmo": "{place} : station {station}, à {distance}. Elle a un numéro de l'Organisation météorologique mondiale, qui désigne une station météorologique ; {closer}, plus proche, à {closerDistance}, n'en a pas et ne mesure peut-être que la pluie.",
+      "stationsFailed": "La liste des stations n'a pas pu être chargée.",
+      "outage": "La NOAA n'a pas livré le fichier de chaque station : des valeurs peuvent manquer pour cette raison, ce qui n'est pas une lacune de la série."
     }
   },
   "getData": {

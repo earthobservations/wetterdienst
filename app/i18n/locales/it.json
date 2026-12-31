@@ -313,7 +313,7 @@
       "radar": "Il radar delle precipitazioni del DWD sulla Germania come sequenza delle ultime due ore, con la previsione delle prossime due e le celle temporalesche sopra.",
       "kostra": "La pioggia di progetto (KOSTRA) del DWD per qualsiasi punto della Germania: quanta pioggia cade in durate da 5 minuti a 7 giorni e con quale frequenza, in tabella e in curve, in mm o l/(s·ha).",
       "query": "SQL sui dati meteorologici di molti fornitori: nomina in una query le stazioni, i parametri e le date, e viene eseguita nel tuo browser sulle righe che il server invia.",
-      "compare": "Confronta fianco a fianco fino a quattro stazioni o luoghi del servizio meteorologico tedesco: temperatura, precipitazioni, sole, giorni di gelo ed estivi negli anni che hanno tutti."
+      "compare": "Confronta fino a quattro stazioni o luoghi, in Germania o nel mondo: temperatura, precipitazioni, giorni di gelo ed estivi negli anni in comune."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "Nessuna stazione con valori giornalieri è stata trovata vicino a {place}.",
       "noStationNear": "Nessuna stazione con valori giornalieri si trova entro {reach} km da {place}. La più vicina, {station}, dista {distance}: sceglila qui sotto o scegli un altro luogo.",
       "placeCloser": "{place}: stazione {station}, a {distance}. La stazione più vicina {closer}, a {closerDistance}, ha una serie troppo corta per {from}–{to}.",
-      "placeWmo": "{place}: stazione {station}, a {distance}. Ha un numero dell'Organizzazione meteorologica mondiale, che contraddistingue una stazione meteorologica; {closer}, più vicina, a {closerDistance}, non ne ha e forse misura solo la pioggia."
+      "placeWmo": "{place}: stazione {station}, a {distance}. Ha un numero dell'Organizzazione meteorologica mondiale, che contraddistingue una stazione meteorologica; {closer}, più vicina, a {closerDistance}, non ne ha e forse misura solo la pioggia.",
+      "stationsFailed": "Impossibile caricare l'elenco delle stazioni.",
+      "outage": "La NOAA non ha consegnato il file di ogni stazione: per questo possono mancare dei valori, il che non è una lacuna nella serie."
     }
   },
   "getData": {

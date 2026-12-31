@@ -3148,7 +3148,8 @@ describe('the GHCN daily layer (GH-4078, GH-4267)', () => {
     const measured = wrapper.find('[data-testid="map-card-measured"]')
     expect(measured.find('[data-testid="map-card-ghcn-source"]').text()).toBe('NOAA GHCN, daily · since 1891')
     const links = measured.findAll('a')
-    expect(links).toHaveLength(1)
+    expect(links).toHaveLength(2)
+    expect(links[1]!.attributes('href')).toBe('/compare?side=noaa/ghcn/GM000010147')
     expect(Object.fromEntries(new URL(links[0]!.attributes('href')!, 'http://x').searchParams)).toEqual({
       provider: 'noaa',
       network: 'ghcn',

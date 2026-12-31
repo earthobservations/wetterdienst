@@ -313,7 +313,7 @@
       "radar": "Das Niederschlagsradar des DWD über Deutschland als Schleife der letzten zwei Stunden mit der Vorhersage der nächsten zwei und den Gewitterzellen darüber.",
       "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha).",
       "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Zeiträume, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt.",
-      "compare": "Vergleiche bis zu vier Stationen oder Orte des Deutschen Wetterdienstes nebeneinander: Temperatur, Niederschlag, Sonnenschein, Frost- und Sommertage über die Jahre, die alle haben."
+      "compare": "Bis zu vier Stationen oder Orte nebeneinander vergleichen, in Deutschland oder weltweit: Temperatur, Niederschlag, Frost- und Sommertage über die gemeinsamen Jahre."
     }
   },
   "values": {
@@ -2374,7 +2374,9 @@
       "noStationAtAll": "In der Nähe von {place} wurde keine Station mit Tageswerten gefunden.",
       "noStationNear": "Keine Station mit Tageswerten liegt innerhalb von {reach} km um {place}. Die nächste, {station}, ist {distance} entfernt: Wähle sie unten oder einen anderen Ort.",
       "placeCloser": "{place}: Station {station}, {distance} entfernt. Die nähere Station {closer}, {closerDistance} entfernt, hat für {from}–{to} eine zu kurze Reihe.",
-      "placeWmo": "{place}: Station {station}, {distance} entfernt. Die Station hat eine Nummer der Weltorganisation für Meteorologie, die eine Wetterstation kennzeichnet; die nähere {closer}, {closerDistance} entfernt, hat keine und misst vielleicht nur Regen."
+      "placeWmo": "{place}: Station {station}, {distance} entfernt. Die Station hat eine Nummer der Weltorganisation für Meteorologie, die eine Wetterstation kennzeichnet; die nähere {closer}, {closerDistance} entfernt, hat keine und misst vielleicht nur Regen.",
+      "stationsFailed": "Die Liste der Stationen konnte nicht geladen werden.",
+      "outage": "Die NOAA hat nicht die Datei jeder Station geliefert, daher können aus diesem Grund Werte fehlen; das ist keine Lücke in der Reihe."
     }
   },
   "getData": {
