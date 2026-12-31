@@ -2841,8 +2841,8 @@ class StatisticsResult:
 
         The options include what decides which values were withheld: the mode every plausibility check ran with (on a
         forecast network all but `floor` and `limits` are soft, whatever was set) and the entries of `value_limits` that
-        bound a parameter of a requested dataset, null where none does. A bound on a parameter that was not asked for
-        counts too: the values core applies it to the dataset, and `relations` then reads that reading differently.
+        name a parameter of a requested dataset, null where none does. One on a parameter that was not asked for is
+        named too: where the dataset is read whole it is judged, and `relations` then reads that reading differently.
         """
         from wetterdienst.model.judge import limits_in_effect  # noqa: PLC0415
         from wetterdienst.util.datetime import format_timestamp  # noqa: PLC0415
