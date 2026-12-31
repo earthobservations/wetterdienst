@@ -1,6 +1,43 @@
 # Docker
 
-The wetterdienst Docker image comes with several extras installed so you can use most of the features out of the box:
+The image `ghcr.io/earthobservations/wetterdienst` runs wetterdienst's REST API, MCP server and command line.
+
+## Get the image
+
+```bash
+docker pull ghcr.io/earthobservations/wetterdienst
+```
+
+## Run it
+
+Start the REST API and publish its port:
+
+```bash
+docker run -it --rm --publish=7890:7890 ghcr.io/earthobservations/wetterdienst
+```
+
+| Address | Answers |
+| --- | --- |
+| <http://localhost:7890> | the version and links to the pages below, as JSON |
+| <http://localhost:7890/docs> | the reference of the [REST API](restapi.md), whose routes start with `/api/v1` |
+| <http://localhost:7890/mcp/v1> | the [MCP server](mcp.md) |
+| <http://localhost:7890/health> | whether the server runs |
+
+Run a command of the command line:
+
+```bash
+docker run -it --rm ghcr.io/earthobservations/wetterdienst wetterdienst --version
+```
+
+The image has wetterdienst's extras installed, so most features work without installing anything more.
+
+<details>
+<summary>
+
+#### The extras in the image
+
+</summary>
+
 - bufr
 - cratedb
 - duckdb
@@ -17,57 +54,37 @@ The wetterdienst Docker image comes with several extras installed so you can use
 
 `metrics` is in the image from 0.210.0.
 
-## Acquire image
+</details>
 
-Get ``wetterdienst``:
+<details>
+<summary>
 
-```bash
-docker pull ghcr.io/earthobservations/wetterdienst
-```
+#### Start it with your own command
 
-### Verify the image
+</summary>
 
-You can check what built a release image (releases built after these were introduced):
-
-- **Manifest list:** a build provenance, signed through Sigstore with the GitHub Actions identity of the workflow that
-  pushed it.
-- **Each platform:** a BuildKit provenance and an SBOM.
-
-```bash
-gh attestation verify oci://ghcr.io/earthobservations/wetterdienst:<version> --repo earthobservations/wetterdienst
-docker buildx imagetools inspect ghcr.io/earthobservations/wetterdienst:<version> --format '{{json .SBOM}}'
-```
-
-The same holds for `ghcr.io/earthobservations/wetterdienst-app`. What each attestation covers, and the check of the
-PyPI wheel, is in the [security policy](https://github.com/earthobservations/wetterdienst/blob/main/.github/SECURITY.md#release-provenance).
-
-## Invoke
-
-Run Wetterdienst command line interface:
-
-```bash
-docker run -it --rm ghcr.io/earthobservations/wetterdienst wetterdienst --version
-```
-
-Run Wetterdienst HTTP REST API service:
+The image listens on port 7890 when it is started without a command, as `wetterdienst restapi` does outside Docker.
+To give the command yourself, write it after the image:
 
 ```bash
 docker run -it --rm --publish=7890:7890 ghcr.io/earthobservations/wetterdienst wetterdienst restapi --listen 0.0.0.0:7890
 ```
 
-The image listens on port 7890 when it is started without a command, as `wetterdienst restapi` does outside Docker,
-so `docker run --publish=7890:7890 ghcr.io/earthobservations/wetterdienst` serves the API. The [MCP server](mcp.md) is
-served next to it, at `/mcp/v1`.
-
-The app has an image of its own, `ghcr.io/earthobservations/wetterdienst-app`, see [Web app](../web-app/run-your-own.md).
+</details>
 
 <details>
-<summary>Images up to 0.158.0 listened on port 3000</summary>
+<summary>
+
+#### Images up to 0.158.0 listened on port 3000
+
+</summary>
 
 A deployment that mapped `3000:3000` has to map `3000:7890` to keep its host port (or move to `7890:7890`), and a
 health check or proxy that asks the container for port 3000 asks for 7890.
 
 </details>
+
+The app has an image of its own, `ghcr.io/earthobservations/wetterdienst-app`, see [Web app](../web-app/run-your-own.md).
 
 ### Charts over the REST API
 
@@ -76,7 +93,11 @@ The REST API answers no chart (`format=png`, `html`, `svg` and the like) until i
 draws them either way.
 
 <details>
-<summary>Why charts are off</summary>
+<summary>
+
+#### Why charts are off
+
+</summary>
 
 A chart takes the server's time and memory (about 11 s and 1.3 GB for one of 100,000 points), so
 `WD_RESTAPI_PLOTTING` is off by default and such a request is a 403 `charts-disabled`.
@@ -93,7 +114,11 @@ The image has a `HEALTHCHECK` that asks `/health`, and `docker ps` shows the con
 - It needs a server listening on all interfaces or on loopback, in a container that runs one server.
 
 <details>
-<summary>How the probe finds the server, and when it does not</summary>
+<summary>
+
+#### How the probe finds the server, and when it does not
+
+</summary>
 
 It looks for the listening TCP sockets of the container and is healthy when `/health` answers on one of them. A server
 bound to one container address is not reached that way.
@@ -104,7 +129,11 @@ another container (`--network host`).
 </details>
 
 <details>
-<summary>Run the probe yourself, for a platform's command check</summary>
+<summary>
+
+#### Run the probe yourself, for a platform's command check
+
+</summary>
 
 The probe is a module of the package, `python -P -m wetterdienst.ui.healthcheck [URL]`, which the image runs without an
 argument.
@@ -129,7 +158,11 @@ python -P -m wetterdienst.ui.healthcheck http://localhost:7890/health
 </details>
 
 <details>
-<summary><code>/health</code> or <code>/ready</code></summary>
+<summary>
+
+#### `/health` or `/ready`
+
+</summary>
 
 The image's check stays on `/health` on purpose: it asks whether the process answers, and an unhealthy container is one
 a platform restarts or stops routing to.
@@ -159,7 +192,11 @@ services:
 </details>
 
 <details>
-<summary>A platform's own check, and switching the image's off</summary>
+<summary>
+
+#### A platform's own check, and switching the image's off
+
+</summary>
 
 When a platform defines a health check of its own, it replaces the image's. Where it defines none (the default of some
 hosting platforms), the image's check is what a proxy such as Traefik routes by: it sends traffic only to containers
@@ -168,6 +205,22 @@ that are healthy or have no health state.
 `docker run --no-healthcheck` or, in a Compose file, `healthcheck: { disable: true }` switches the image's check off.
 
 </details>
+
+## Verify the image
+
+You can check what built a release image (releases built after these were introduced):
+
+- **Manifest list:** a build provenance, signed through Sigstore with the GitHub Actions identity of the workflow that
+  pushed it.
+- **Each platform:** a BuildKit provenance and an SBOM.
+
+```bash
+gh attestation verify oci://ghcr.io/earthobservations/wetterdienst:<version> --repo earthobservations/wetterdienst
+docker buildx imagetools inspect ghcr.io/earthobservations/wetterdienst:<version> --format '{{json .SBOM}}'
+```
+
+The same holds for `ghcr.io/earthobservations/wetterdienst-app`. What each attestation covers, and the check of the
+PyPI wheel, is in the [security policy](https://github.com/earthobservations/wetterdienst/blob/main/.github/SECURITY.md#release-provenance).
 
 ## Docker Compose
 
@@ -223,7 +276,11 @@ create it anew. Mounted at `/home/wetterdienst/.cache/wetterdienst`, a new volum
 elsewhere it is owned by root, and needs the `chown` as well.
 
 <details>
-<summary>What happens without the fix</summary>
+<summary>
+
+#### What happens without the fix
+
+</summary>
 
 Wetterdienst warns once, naming the directory and the reason (for the cache database,
 `attempt to write a readonly database`), and keeps its cache in a temporary directory instead. Requests then work, but

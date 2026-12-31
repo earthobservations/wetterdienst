@@ -68,6 +68,8 @@ export async function titleAnchors(file: string, title: string): Promise<string[
  * `aliases`, as for the ids of Sphinx)
  */
 export const REMOVED_ANCHORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  // two headings in plain words (GH-5104)
+  'usage/docker.md': { 'acquire-image': 'get-the-image', 'invoke': 'run-it' },
   // one heading for three datasets, now one for each (GH-5029)
   // and the numbered anchors of the two datasets after it, which count the dataset sections
   'data/provider/dwd/derived/monthly.md': {
