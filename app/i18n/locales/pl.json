@@ -744,6 +744,7 @@
     },
     "formatCompact": "Zwięzły tekst: krótka tabela pod wierszami nagłówka",
     "formatNdjson": "Jeden obiekt JSON w wierszu",
+    "formatParquet": "Plik Apache Parquet, który zachowuje typy kolumn (tylko values)",
     "formatChart": "Wykres jako strona, obraz lub dokument, jeśli serwer ma włączone wykresy"
   },
   "glossary": {

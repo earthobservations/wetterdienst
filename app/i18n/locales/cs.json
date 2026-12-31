@@ -744,6 +744,7 @@
     },
     "formatCompact": "Kompaktní text: krátká tabulka pod záhlavím",
     "formatNdjson": "Jeden objekt JSON na řádek",
+    "formatParquet": "Soubor Apache Parquet, který zachovává typy sloupců (jen values)",
     "formatChart": "Graf jako stránka, obrázek nebo dokument, pokud má server grafy zapnuté"
   },
   "glossary": {

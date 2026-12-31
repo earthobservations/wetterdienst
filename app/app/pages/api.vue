@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ValuesFormat } from '#shared/types/api'
+
 const { t } = useI18n()
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
@@ -57,15 +59,25 @@ const endpoints = [
   { name: 'station-ids', example: 'everywhere', descKey: 'api.endpoints.stationIds' },
 ]
 
-// what `format` takes, of the routes that answer data (`tests/ui/openapi.snapshot.json`)
-const formats = [
-  { names: 'json', descKey: 'api.formatJson' },
-  { names: 'compact', descKey: 'api.formatCompact' },
-  { names: 'csv', descKey: 'api.formatCsv' },
-  { names: 'ndjson', descKey: 'api.formatNdjson' },
-  { names: 'geojson', descKey: 'api.formatGeojson' },
-  { names: 'html, png, jpg, svg, pdf', descKey: 'api.formatChart' },
-]
+// what `format` takes, of the routes that answer data: each format of `values`, so that one the API gains or loses fails the typecheck until the list follows. The
+// formats with one description share a line, in the order here
+const FORMAT_DESCRIPTIONS = {
+  json: 'api.formatJson',
+  compact: 'api.formatCompact',
+  csv: 'api.formatCsv',
+  ndjson: 'api.formatNdjson',
+  geojson: 'api.formatGeojson',
+  parquet: 'api.formatParquet',
+  html: 'api.formatChart',
+  png: 'api.formatChart',
+  jpg: 'api.formatChart',
+  svg: 'api.formatChart',
+  pdf: 'api.formatChart',
+} satisfies Record<ValuesFormat, string>
+const formats = [...new Set(Object.values(FORMAT_DESCRIPTIONS))].map(descKey => ({
+  names: Object.entries(FORMAT_DESCRIPTIONS).filter(([, key]) => key === descKey).map(([name]) => name).join(', '),
+  descKey,
+}))
 
 const selected = ref('day')
 async function open(example: string) {

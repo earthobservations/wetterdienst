@@ -169,6 +169,9 @@ export type ValuesResponse = Reads<Omit<Schemas['_ValuesWithSettingsDict'], 'val
 
 export type ValuesQuery = Query<'values_api_values_get'>
 
+/** What `format` takes of `values`, which of the routes that answer data takes the most */
+export type ValuesFormat = NonNullable<ValuesQuery['format']>
+
 // ============================================================================
 // Interpolate API
 // ============================================================================
