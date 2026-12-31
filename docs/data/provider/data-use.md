@@ -205,7 +205,7 @@ minutes, so a second question within that time is not a second download. The exc
 | twelve hours | CHMI's files; DWD's road files and dated road reports, RADOLAN files of the climate archive, storm cells, past alert snapshots, forecast runs named by their time and recent phenology; NOAA's daily station files; IMGW's archives of periods that have ended; KNMI data that ended over six hours ago; NRCS windows that ended over 60 days ago; the Met Office's other files; HungaroMet's listing of historical archives |
 | one hour | HungaroMet's `recent` archives and its listings of `recent` and `now`; NRCS windows that ended 3 to 60 days ago |
 | one minute | DWD's listing of storm cell files; the checks of an AEMET, KNMI or MET Norway key |
-| not kept | DWD's radar files named `latest`, the RV files the radar map's frames are drawn from (the drawn frames are held in memory), and most listings of its radar files and forecast runs |
+| not kept | FMI's answers without observations for windows that ended over 30 days ago; DWD's radar files named `latest`, the RV files the radar map's frames are drawn from (the drawn frames are held in memory), and most listings of its radar files and forecast runs |
 | five minutes | the rest, among it the newer files of those above |
 
 **What goes.** An entry past its lifetime is asked for again, and only downloaded where the source says it has changed

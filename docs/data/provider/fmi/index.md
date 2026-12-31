@@ -86,8 +86,8 @@ The [MCP](../../../usage/mcp.md) tool `values`:
   had observations of. FMI checks observations by hand some time after they are made
   ([metadata record](https://www.paikkatietohakemisto.fi/geonetwork/srv/api/records/bf238561-eb04-4c0b-b9dc-113fb5c6b3c4),
   in Finnish), so a correction can show up to a week late. A long request that runs out of time over REST or MCP
-  usually gets further when it is made again, unless many of its files are newer or without observations. One year of all hourly parameters of
-  one station takes about 55 MB in the cache, of daily ones about 1 MB.
+  usually gets further when it is made again, unless many of its files are newer or without observations. One year of
+  all hourly parameters of one station takes about 55 MB in the cache, of daily ones about 1 MB.
 
 ## Networks
 
@@ -122,8 +122,8 @@ contain user specific request limitations: Download Service has limit of 20000 r
 of 10000 requests per day, Download and View Services have combined limit of 600 requests per 5 minutes". The manual does
 not say what a "user" is; where an instance answers many callers from one address they probably share these limits,
 which is a reading. Wetterdienst reads the Download Service, with windows of at most 168 hours per request for the
-sub-daily data, and caches an answer for five minutes or, once its window is over 30 days old, a week (one without observations not at
-all).
+sub-daily data, and caches an answer for five minutes or, once its window is over 30 days old, a week (one without
+observations not at all).
 
 </details>
 
