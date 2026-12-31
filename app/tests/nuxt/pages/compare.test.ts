@@ -1111,6 +1111,15 @@ describe('a place compared by an estimate (GH-5424)', () => {
     expect(estimated).toHaveLength(2)
   })
 
+  it('does not compare two estimates without the station of a list that did not arrive whole', async () => {
+    stationsOutage = true
+    moreStations = []
+    const wrapper = await mountCompare('?side=dwd/observation/estimate&side=dwd/observation/estimate&side=dwd/observation/99999&placeName=A&placeName=B&placeName=&placeAt=47.7610,11.5596&placeAt=48.1000,11.5000&placeAt=')
+    await new Promise(resolve => setTimeout(resolve, 700))
+    expect(estimated).toEqual([])
+    expect(byId(wrapper, 'compare-table').exists()).toBe(false)
+  })
+
   it('says that there is no estimate where the stations do not surround the place, and offers the closest station', async () => {
     estimate = { empty: true }
     const wrapper = await mountCompare(ESTIMATE)
@@ -1144,6 +1153,13 @@ describe('a place compared by an estimate (GH-5424)', () => {
     await vi.waitFor(() => expect(byId(wrapper, 'compare-short').exists()).toBe(true), { timeout: 5000 })
     expect(byId(wrapper, 'compare-short').text()).toContain('No figure: 20 shared years')
     expect(byId(wrapper, 'compare-table').exists()).toBe(false)
+  })
+
+  it('keeps the years of a station’s counts of days where the other figures are too short', async () => {
+    estimate = { years: [2011, 2020] }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-short').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-note-frostDays').text()).toContain('Years: 30')
   })
 
   it('announces that nothing can be compared where two sides have too few years, whatever the station counts on its own', async () => {

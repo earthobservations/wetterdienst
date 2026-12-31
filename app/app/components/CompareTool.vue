@@ -366,7 +366,9 @@ const chosen = computed(() => sides.value.map((side, slot) => ({ slot, station: 
 /** The stations asked for, once two sides or more have one and no two have the same, in the order of the sides. A third or fourth side still to be chosen is waited for by nobody */
 const asked = computed(() => {
   // an estimate needs no list: until the list is in, the other sides are waited for and not left out of the comparison
-  if (stationsData.value?.source !== source.value && sides.value.some(side => side.id !== null && !stationOf(side)))
+  // a list DWD did not deliver whole is no list, and a place may not have its station yet
+  const listIn = stationsData.value?.source === source.value && !listFailed.value
+  if (!listIn && sides.value.some(side => (side.id !== null || side.place) && !stationOf(side)))
     return null
   const ids = chosen.value.map(entry => entry.station.station_id)
   return ids.length >= MIN_SIDES && new Set(ids).size === ids.length ? ids : null
@@ -600,7 +602,7 @@ const outageNow = computed(() => !!records.value && hasOutage(records.value))
 useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value || !!records.value?.failed?.length)), () => load(status.value === 'done', complete.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
 // where the page says above the table why there is no figure, the rows keep their dash and say no more
-const rows = computed(() => context.value ? summaryRows(context.value).map(row => short.value ? { ...row, note: null } : row) : [])
+const rows = computed(() => context.value ? summaryRows(context.value).map(row => short.value && !row.values ? { ...row, note: null } : row) : [])
 /** The short line above the table: the years, the period and the height; the rest is behind "Details" */
 const brief = computed(() => context.value ? briefLine(context.value) : '')
 /** What changes how the numbers may be read stays in sight: the years a side lacks, the measures with too few years, an outage */
