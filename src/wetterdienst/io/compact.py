@@ -1713,11 +1713,6 @@ def _statistics_option(key: str, value: Any) -> str | None:  # noqa: ANN401
     """
     if key == "plausibility":
         value = [f"{check}:{mode}" for check, mode in value.items() if mode != default_mode(check)]
-    elif key == "value_limits" and value is not None:
-        value = [
-            f"{name}:{'' if low is None else low}..{'' if high is None else high}"
-            for name, (low, high) in value.items()
-        ]
     if value is None or value == []:
         return None
     return ",".join(value) if isinstance(value, list) else str(value)
@@ -1735,9 +1730,12 @@ def _search_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     options = " ".join(
         f"{key}={written}"
         for key, value in search["options"].items()
-        if (written := _statistics_option(key, value)) is not None
+        if key != "value_limits" and (written := _statistics_option(key, value)) is not None
     )
     lines = [("search", text_value(options or "none"))]
+    if limits := search["options"].get("value_limits"):
+        # a line of its own, as JSON: a key may be a source's name with spaces in it
+        lines.append(("search_value_limits", json.dumps(limits, ensure_ascii=False, separators=(",", ":"))))
     window, request = search.get("window") or {}, block["request"]
     if (window.get("start"), window.get("end")) != (request.get("start"), request.get("end")):
         lines.append(("search_window", f"{_window_bound(window.get('start'))}/{_window_bound(window.get('end'))}"))

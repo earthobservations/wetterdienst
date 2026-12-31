@@ -2841,7 +2841,8 @@ class StatisticsResult:
 
         The options include what decides which values were withheld: the mode every plausibility check ran with (on a
         forecast network all but `floor` and `limits` are soft, whatever was set) and the entries of `value_limits` that
-        bound a parameter of the request, null where none does.
+        bound a parameter of a requested dataset, null where none does. A bound on a parameter that was not asked for
+        counts too: the values core applies it to the dataset, and `relations` then reads that reading differently.
         """
         from wetterdienst.model.judge import limits_in_effect  # noqa: PLC0415
         from wetterdienst.util.datetime import format_timestamp  # noqa: PLC0415
@@ -2854,11 +2855,13 @@ class StatisticsResult:
         def stamp(value: dt.datetime | None) -> str | None:
             return format_timestamp(value) if value is not None else None
 
+        datasets = {(p.dataset.resolution.name, p.dataset.name): p.dataset for p in self.stations.parameters}
+        judged = [parameter for dataset in datasets.values() for parameter in dataset]
         return {
             "options": {
                 **self.plan.echo(),
                 "plausibility": modes.model_dump(),
-                "value_limits": limits_in_effect(self.stations.parameters, options.value_limits) or None,
+                "value_limits": limits_in_effect(judged, options.value_limits) or None,
             },
             "window": {"start": stamp(self.window[0]), "end": stamp(self.window[1])},
             "totals": self.totals(),

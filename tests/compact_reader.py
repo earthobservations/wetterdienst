@@ -1142,17 +1142,14 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     for key, text in _statistics_words(parsed.get("search") or "").items():
         if key == "plausibility":
             options[key].update(word.split(":") for word in text.split(","))
-        elif key == "value_limits":
-            options[key] = {
-                name: [float(bound) if bound else None for bound in bounds.split("..")]
-                for name, bounds in (word.rsplit(":", 1) for word in text.split(","))
-            }
         elif key in _STATISTICS_OPTION_LISTS:
             options[key] = text.split(",")
         elif key in _STATISTICS_OPTION_INTEGERS:
             options[key] = int(text)
         else:
             options[key] = text
+    if (line := parsed.get("search_value_limits")) is not None:
+        options["value_limits"] = json.loads(line)
     totals = dict.fromkeys(_STATISTICS_TOTAL_KEYS)
     totals.update({key: int(text) for key, text in _statistics_words(parsed.get("search_totals") or "").items()})
     window = parsed.get("search_window") or parsed.get("window") or "../.."

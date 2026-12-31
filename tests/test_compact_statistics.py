@@ -143,17 +143,23 @@ def test_a_series_with_a_null_mean_and_the_unit_in_the_column_line_comes_back() 
 
 
 def test_plausibility_modes_off_their_default_and_value_limits_come_back() -> None:
-    """The `search` line has the checks set otherwise than by default, and the bounds, an open end empty."""
+    """The `search` line has the checks set otherwise than by default, and the bounds on a line of their own."""
     options = {
         "plausibility": {**_OPTIONS["plausibility"], "range": "soft", "stuck": "hard"},
-        "value_limits": {"daily/climate_summary/temperature_air_mean_2m": [-30.0, None], "wind_speed": [None, 40.0]},
+        "value_limits": {
+            "daily/climate_summary/temperature_air_mean_2m": [-30.0, None],
+            "daily/data/max(air_temperature p1d)": [None, 40.0],
+        },
     }
 
     text, read = _round_trip([_series()], **options)
 
     assert read["search"]["options"] == {**_OPTIONS, **options}
     assert "plausibility=range:soft,stuck:hard" in text
-    assert "temperature_air_mean_2m:-30.0..,wind_speed:..40.0" in text
+    assert (
+        '# search_value_limits: {"daily/climate_summary/temperature_air_mean_2m":[-30.0,null],'
+        '"daily/data/max(air_temperature p1d)":[null,40.0]}\n'
+    ) in text
 
 
 def test_the_text_has_what_the_grammar_says_of_it() -> None:

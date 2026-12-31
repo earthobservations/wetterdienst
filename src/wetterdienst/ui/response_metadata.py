@@ -651,7 +651,7 @@ class StatisticsOptions(BaseModel):
         description="The mode each plausibility check ran with, by check: what a `hard` one rejects is not counted.",
     )
     value_limits: dict[str, list[float | None]] | None = Field(
-        description="The entries of `value_limits` that bound a parameter of the request, `[low, high]`; null: none.",
+        description="`value_limits` entries bounding a parameter of a requested dataset, `[low, high]`; or null.",
     )
 
 

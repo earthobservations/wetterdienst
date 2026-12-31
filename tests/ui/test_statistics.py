@@ -360,7 +360,8 @@ def test_an_option_given_twice_is_a_422(name: str, query: str) -> None:
 def test_the_answer_says_which_plausibility_and_value_limits_applied() -> None:
     """Two answers that withheld different values do not read alike (GH-5392): JSON and the compact `search` line.
 
-    A key of `value_limits` that bounds no parameter of the request, or that a dataset's key overrides, is not named.
+    A key of `value_limits` that bounds no parameter of a requested dataset, or that a dataset's key overrides, is not
+    named. A bound on a parameter of the dataset that was not asked for is: `relations` reads that reading too.
     """
     defaults = {check: default_mode(check) for check in CHECKS}
     plain = _rest(aggregate="count").json()["metadata"]["search"]["options"]
@@ -370,16 +371,19 @@ def test_the_answer_says_which_plausibility_and_value_limits_applied() -> None:
     limits = {
         "temperature_air_min_2m": [-90, 90],
         TMIN: [-30, None],
-        "precipitation_amount": [None, 200],
+        "temperature_air_max_2m": [None, 45],
+        "pressure_vapor": [None, 200],
     }
     options = {"aggregate": "count", "plausibility_range": "soft", "value_limits": json.dumps(limits)}
     read = _rest(**options).json()["metadata"]["search"]["options"]
     assert read["plausibility"] == {**defaults, "range": "soft"}
-    assert read["value_limits"] == {TMIN: [-30.0, None]}
+    assert read["value_limits"] == {TMIN: [-30.0, None], "temperature_air_max_2m": [None, 45.0]}
 
     line = next(line for line in _rest(**options, format="compact").text.split("\n") if line.startswith("# search:"))
     assert "plausibility=range:soft" in line
-    assert f"value_limits={TMIN}:-30.0.." in line
+    assert "value_limits" not in line
+    text = _rest(**options, format="compact").text
+    assert f'# search_value_limits: {{"{TMIN}":[-30.0,null],"temperature_air_max_2m":[null,45.0]}}' in text
     bare = next(
         line for line in _rest(aggregate="count", format="compact").text.split("\n") if line.startswith("# search:")
     )
