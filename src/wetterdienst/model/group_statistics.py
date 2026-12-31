@@ -1268,6 +1268,23 @@ def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
     return floor if floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step else floor + step
 
 
+def _counted_step(plan: StatisticsPlan, resolution: str, first_ts: dt.datetime) -> dt.datetime | None:
+    """Give the step of the clock the first value is in, where the groups count it though it begins before the period.
+
+    Not where the step is of another local day than the value (or hour, where hours are told apart): it would bring in
+    a group before the values.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    step = _on_the_clock(first_ts, _STEP[resolution], up=False)
+    if plan.zone is None:
+        return step
+    told = {"year", "month", "day", *({"hour"} & {*plan.by, *(c.column for c in plan.time_conditions)})}
+    stamps = pl.DataFrame({"timestamp": [step, first_ts]})
+    of_step, of_value = _keyed(stamps, 1, told, plan.zone).drop("timestamp").rows()
+    return step if of_step == of_value else None
+
+
 def _floor(resolution: str, stamp: dt.datetime) -> dt.datetime:
     """Give the start of the step of a resolution a stamp lies in, as the cells of a group are counted from."""
     if resolution == "annual":
@@ -1853,14 +1870,8 @@ def reduce_series(  # noqa: C901, PLR0915
         # step the first value is in where that begins before the window, as without a timezone (GH-5422)
         begins = _first_step(series.resolution, w0)
         if series.resolution in _STEP and first_ts is not None and first_ts >= w0:
-            step = _on_the_clock(first_ts, _STEP[series.resolution], up=False)
-            # not where the step is of another day than the value (or hour, where hours are told apart): the window
-            # would reach into a group before it
-            told = {"year", "month", "day", *({"hour"} & calendar)}
-            of_step, of_value = (
-                _keyed(pl.DataFrame({"timestamp": [step, first_ts]}), 1, told, plan.zone).drop("timestamp").rows()
-            )
-            if of_step == of_value:
+            step = _counted_step(plan, series.resolution, first_ts)
+            if step is not None:
                 begins = min(begins, step)
         w0 = begins
     known = not _split_from_steps(frame, plan, series.resolution, w0) and (
@@ -2191,7 +2202,8 @@ def _period(
     minutes = _STEP.get(resolution)
     if minutes:
         # the step the first value is in counts too where it begins before the window does
-        return low, high, _on_the_clock(first_ts, minutes, up=False) <= low
+        step = _counted_step(plan, resolution, first_ts)
+        return low, high, step is not None and step <= low
     return low, high, low == first_ts
 
 
