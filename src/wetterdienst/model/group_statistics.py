@@ -1263,7 +1263,9 @@ def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
     if resolution not in ("hourly", "6_hours"):
         return stamp
     floor = _floor(resolution, stamp)
-    return floor if floor == stamp else floor + dt.timedelta(hours=_RESOLUTION_HOURS[resolution])
+    step = dt.timedelta(hours=_RESOLUTION_HOURS[resolution])
+    # after the last step there is (31 December 9999, 23:00) there is no next one to round up to
+    return floor if floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step else floor + step
 
 
 def _floor(resolution: str, stamp: dt.datetime) -> dt.datetime:
@@ -1357,15 +1359,46 @@ def _on_the_clock(stamp: dt.datetime, minutes: int, *, up: bool) -> dt.datetime:
 
 
 def _block(zone: str | None) -> int:
-    """Give the minutes a cell of steps finer than an hour covers: every zone's offset is a multiple of them."""
+    """Give the minutes a cell of steps finer than an hour covers: today's offsets are all multiples of them."""
     return 60 if zone is None else 15
+
+
+def _torn_by_step(cells: pl.DataFrame, minutes: int, plan: StatisticsPlan, columns: Iterable[str]) -> pl.DataFrame:
+    """Give a cell that reaches into two groups a row per step, so that each is counted where it belongs.
+
+    A quarter of an hour is within one local hour under today's rules, but not where a clock changed off the quarter:
+    `America/St_Johns` set its clock back at 00:01 up to 2010.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    step = pl.duration(minutes=minutes)
+    firsts = cells.select("timestamp")
+    lasts = cells.select(pl.col("timestamp") + (pl.col("_w") - 1) * step)
+    first, last = (_keyed(f, plan.year_start, columns, plan.zone).drop("timestamp") for f in (firsts, lasts))
+    if not first.width:
+        return cells
+    torn = pl.Series([a != b for a, b in zip(first.iter_rows(), last.iter_rows(), strict=True)], dtype=pl.Boolean)
+    if not torn.any():
+        return cells
+    steps = (
+        cells.filter(torn)
+        .with_columns(pl.int_ranges(0, "_w").alias("_i"))
+        .explode("_i")
+        .with_columns(
+            pl.col("timestamp") + pl.col("_i") * step,
+            pl.lit(1, pl.Int64).alias("_w"),
+            pl.col("_from") + pl.col("_i"),
+        )
+        .drop("_i")
+    )
+    return pl.concat([cells.filter(~torn), steps]).sort("timestamp")
 
 
 def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime, block: int = 60) -> pl.DataFrame:
     """Make the cells of a period of steps finer than an hour, a block each, with the steps of it in the period.
 
     A block is `block` minutes of the clock: an hour, or a quarter of one where a time zone's hours need not begin on
-    those of UTC, so that no cell reaches into two local hours.
+    those of UTC (`_torn_by_step` divides what still reaches into two local groups).
     """
     import polars as pl  # noqa: PLC0415
 
@@ -1816,6 +1849,8 @@ def reduce_series(  # noqa: C901, PLR0915
         period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)
         if period is not None:
             cells = _cells(series.resolution, period[0], period[1], own_stamp=period[2], zone=plan.zone)
+            if plan.zone and series.resolution in _STEP:
+                cells = _torn_by_step(cells, _STEP[series.resolution], plan, calendar)
             cells = keep(_keyed(cells, plan.year_start, calendar, plan.zone), plan.time_conditions)
             if not plan.by:
                 cells = cells.with_columns(pl.lit(0).alias("_all"))

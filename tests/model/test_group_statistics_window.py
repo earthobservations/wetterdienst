@@ -261,6 +261,33 @@ def test_a_local_day_cut_at_the_end_of_a_year_is_incomplete(monkeypatch: pytest.
     assert (row["day"], row["count"], row["expected"], row["complete"], row["mean"]) == (31, 9, 1440, 0, None)
 
 
+@pytest.mark.parametrize(("minutes", "expected"), [(1, 1440 + 59), (10, 144 + 5)])
+def test_a_clock_set_back_off_the_quarter_hour_counts_each_step_in_its_local_day(
+    monkeypatch: pytest.MonkeyPatch, minutes: int, expected: int
+) -> None:
+    """St. John's went back at 00:01 on 7 November 2010: the hour that follows is 6 November's again (GH-4779)."""
+    zone = zoneinfo.ZoneInfo("America/St_Johns")
+    start = dt.datetime(2010, 11, 6, tzinfo=zone).astimezone(dt.UTC)
+    end = dt.datetime(2010, 11, 8, tzinfo=zone).astimezone(dt.UTC)
+    readings = {}
+    stamp = start
+    while stamp < end:
+        readings[stamp] = 1.0
+        stamp += dt.timedelta(minutes=minutes)
+    resolution = f"{minutes}_minute" + ("s" if minutes > 1 else "")
+    parameter = (
+        f"{resolution}/precipitation/precipitation_amount"
+        if minutes == 1
+        else f"{resolution}/temperature_air/temperature_air_2m"
+    )
+    result = _stats(
+        monkeypatch, readings, "count", parameter=parameter, window=None, by="day", timezone="America/St_Johns"
+    )
+    days = {row["day"]: (row["searched"], row["expected"]) for row in _rows(result)}
+    assert days[6] == (expected, expected)
+    assert days[7][0] == days[7][1]
+
+
 def test_the_hour_of_the_first_reading_is_a_group_with_a_window(monkeypatch: pytest.MonkeyPatch) -> None:
     """List the hour a record begins in as incomplete, where no window of it is whole (GH-5412)."""
     first = dt.datetime(2024, 2, 23, 11, 5, tzinfo=dt.UTC)
