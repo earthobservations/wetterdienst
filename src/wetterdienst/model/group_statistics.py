@@ -9,14 +9,15 @@ expected, so that an answer says where it rests on a gap.
 
 Options (the grammar is that of `values`, `model/option_grammar.py`):
 
-- `aggregate`: one to five of `count mean sum min max earliest latest longest_run`, joined by `,`
+- `aggregate`: one to five of `count mean sum min max earliest latest longest_run median`, or a percentile `p1` to
+  `p99` (linear between the two nearest values, WMO-No. 1203, 4.5), joined by `,`
 - `by`: the groups besides the series, any of `year month day hour`, each once; none is one group per series
 - `window`: `sum:3d`, `mean:7d`: each value is read through a moving window before anything else; a window is dated
   by its last step, has no value where a step has none or several readings, and is what all below counts
 - `filter`: `year month day hour` say which values are looked at, `value` which of them count
 - `year_start`: the month a `year` begins (1 to 12); the year is named by the year it ends in (winter 2023/24 is 2024)
 - `max_missing` and `max_missing_run`: how many missing values a group may have, in all and in a row, and still be
-  complete (and get a `mean` and a `sum`); a group with no value at all is never complete
+  complete (and get a `mean`, a `sum` and percentiles); a group with no value at all is never complete
 - `having`: conditions on the results (the aggregates asked for, `searched`, `expected`, `complete`)
 - `sort`: the order of the groups (the aggregates, the columns of `by`, `station_id`, `searched`, `expected`)
 - `first`: the first N groups of the `sort` order, exactly N: how many more tie is a warning
@@ -24,12 +25,11 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 - `max_rows`: the most groups of the whole answer, the last step
 
 The order is fixed: `window`, `filter` (the time conditions, then the value conditions), the groups, the aggregates,
-completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over yet is incomplete: its `mean` and `sum`
-are null unless `max_missing` allows the gap, and its `count`, `min`, `max`, `earliest`, `latest` and `longest_run`
-are of the values there are, with
-`complete` false and a warning. Time conditions say which values are looked at, value conditions
-which of them count: a group with values and no match has a `count` of 0 and a `sum` of 0, a group with no value at all
-has nothing (null) and is incomplete, whatever `max_missing` is. Series are never merged.
+completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over yet is incomplete: its `mean`, `sum` and
+percentiles are null unless `max_missing` allows the gap, and its `count`, `min`, `max`, `earliest`, `latest` and
+`longest_run` are of the values there are, with `complete` false and a warning. Time conditions say which values are
+looked at, value conditions which of them count: a group with values and no match has a `count` of 0 and a `sum` of 0,
+a group with no value at all has nothing (null) and is incomplete, whatever `max_missing` is. Series are never merged.
 
 `parse_statistics` reads and checks the options before a station is read; `StatisticsRun` is what the walk of
 `TimeseriesValues` feeds one station at a time (the frames of a station are let go as its groups are made), and
@@ -91,7 +91,10 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 #: what a group can be asked for, in the order an answer writes it
-AGGREGATES: Final = ("count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run")
+AGGREGATES: Final = ("count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run", "median")
+#: beside them a percentile, `p1` to `p99`, which is named by its number and so not listed one by one
+_PERCENTILE: Final = re.compile(r"p([1-9][0-9]?)")
+_PERCENTILE_NAMES: Final = tuple(f"p{n}" for n in range(1, 100))
 #: the aggregates that name the date of the value they hold, `min_at` and so on
 DATED: Final = ("min", "max", "earliest", "latest", "longest_run")
 #: the calendar columns a group is made of, from the coarsest to the finest
@@ -111,7 +114,7 @@ MAX_CELLS: Final = 1_500_000
 COMPACT_GROUPS: Final = 50_000
 #: the words of the options that are kept for a later version, so that no column or aggregate takes their names
 RESERVED_BY: Final = ("decade", "season", "week", "quarter", "timezone")
-RESERVED_AGGREGATES: Final = ("window", "median", "percentile", "std", "var")
+RESERVED_AGGREGATES: Final = ("window", "std", "var")
 #: `window`: a function, a length and its unit, `sum:3d`; the longest is a leap year
 _WINDOW: Final = re.compile(r"(sum|mean):([0-9]{1,5})(d|h)")
 _WINDOW_HOURS: Final = {"d": 24, "h": 1}
@@ -173,14 +176,14 @@ def incomplete_groups_message(
 ) -> str:
     """Write the warning about groups with fewer values than expected, for `total` of them, `shown` in the answer.
 
-    `{count}` and `{where}` are left for the sum over the series and the stations that have one. Of `mean` and `sum`
-    only those of `aggregate` are named (GH-4613), with the same words for every format: a null of the JSON is an empty
-    cell of the compact text. With neither, there is no such clause. `gap` is the most values an incomplete group with
-    values lacks among those `max_missing` can take (at most `MAX_MISSING`; always more than `maximum`, or the group
-    would be complete), `over_limit` whether another lacks more than that. With a `gap` the clause says what to pass:
-    the `max_missing` that gives those groups their `mean` and `sum` (GH-4611), and that the others keep none. With
-    only groups over the limit no `max_missing` helps and it says so, naming what does. With neither (the groups have
-    no value at all) it names nothing to pass.
+    `{count}` and `{where}` are left for the sum over the series and the stations that have one. Of `mean`, `sum` and
+    the percentiles only those of `aggregate` are named (GH-4613), with the same words for every format: a null of the
+    JSON is an empty cell of the compact text. With neither, there is no such clause. `gap` is the most values an
+    incomplete group with values lacks among those `max_missing` can take (at most `MAX_MISSING`; always more than
+    `maximum`, or the group would be complete), `over_limit` whether another lacks more than that. With a `gap` the
+    clause says what to pass: the `max_missing` that gives those groups their `mean` and `sum` (GH-4611), and that the
+    others keep none. With only groups over the limit no `max_missing` helps and it says so, naming what does. With
+    neither (the groups have no value at all) it names nothing to pass.
 
     The rest names only those of `count`, `min`, `max`, `earliest`, `latest` and `longest_run` that
     `aggregate` asked for,
@@ -192,7 +195,7 @@ def incomplete_groups_message(
     """
     one = total == 1
     owner, they = ("its", "it") if one else ("their", "they")
-    asked = [name for name in ("mean", "sum") if name in aggregate]
+    asked = _statistics_of(aggregate)
     all_empty = empty > 0 and empty >= total
     clause = ""
     if all_empty:
@@ -201,7 +204,7 @@ def incomplete_groups_message(
             "JSON, an empty cell in the compact text), whatever `max_missing` is; "
         )
     elif asked:
-        names = " and ".join(f"`{name}`" for name in asked)
+        names = _listed(asked)
         clause = (
             f"{owner} {names} {'have' if len(asked) > 1 else 'has'} no value (null in JSON, an empty cell in the "
             "compact text)"
@@ -273,6 +276,30 @@ def _unknown_message(plan: StatisticsPlan) -> str:
     return message
 
 
+def quantile_of(aggregate: str) -> float | None:
+    """Give the quantile an aggregate asks for, `median` 0.5 and `p90` 0.9, or None where it asks for none."""
+    if aggregate == "median":
+        return 0.5
+    found = _PERCENTILE.fullmatch(aggregate)
+    return int(found.group(1)) / 100 if found else None
+
+
+def _is_statistic(aggregate: str) -> bool:
+    """Tell the aggregates that stand for all values of a group, which an incomplete group has none of."""
+    return aggregate in ("mean", "sum") or quantile_of(aggregate) is not None
+
+
+def _statistics_of(aggregate: Sequence[str]) -> list[str]:
+    """Give the aggregates an incomplete group has none of, quoted: `mean`, `sum`, then the percentiles as asked."""
+    asked = [name for name in ("mean", "sum") if name in aggregate]
+    return [f"`{name}`" for name in (*asked, *(name for name in aggregate if quantile_of(name) is not None))]
+
+
+def _listed(names: Sequence[str]) -> str:
+    """Join names as a sentence does: `a`, `b` and `c`."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def _values_text(count: int) -> str:
     """Write a number of values, with the noun in its number: `1 value`, `37 values`."""
     return f"{count:,} value{'' if count == 1 else 's'}"
@@ -290,14 +317,19 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
     verb = "ranked" if plan.sort else "in the answer"
     one = groups == 1
     run = plan.max_missing_run
-    means = any(name in ("mean", "sum") for name in plan.aggregate)
+    statistics = _statistics_of(plan.aggregate)
+    means = bool(statistics)
+    # `mean` and `sum` are named together, whichever of the two was asked; percentiles by their own names
+    if means and all(name in ("`mean`", "`sum`") for name in statistics):
+        statistics = ["`mean`", "`sum`"]
     if one:
         head = f"1 group lacks {_values_text(most)}"
         owner, says = "its", "beside it"
     else:
         head = f"{groups:,} groups lack up to {_values_text(most)} ({lacking:,} in all)"
         owner, says = "their", "beside them"
-    leading = f"{owner} `mean` and `sum` are of the values there are, and " if means else ""
+    are = "are" if len(statistics) > 1 else "is"
+    leading = f"{owner} {_listed(statistics)} {are} of the values there are, and " if means else ""
     zero = "`max_missing` 0" if run is None else "`max_missing` 0 and no `max_missing_run`"
     advice = (
         f"Keep {zero.replace(' 0', ' at 0')} to rank only groups that have every value."
@@ -637,14 +669,17 @@ def parse_statistics(  # noqa: C901
         raise _refusal(
             "aggregate", "no aggregate is given", hint=f"{_AGGREGATE_EXAMPLE}. One to five of {_or(AGGREGATES)}"
         )
+    # the percentiles asked for are allowed beside the listed names; a refusal names them as one, `p1` to `p99`
+    words = (word.strip().lower() for word in ",".join(names).split(","))
+    allowed = (*AGGREGATES, *(word for word in words if _PERCENTILE.fullmatch(word)))
     aggregates = tuple(
         key.column
         for key in parse_columns(
             "aggregate",
             ",".join(names),
-            AGGREGATES,
+            allowed,
             _AGGREGATE_EXAMPLE,
-            _resolver(AGGREGATES, _AGGREGATE_EXAMPLE, _aggregate_hints()),
+            _resolver((*AGGREGATES, "p1..p99"), _AGGREGATE_EXAMPLE, _aggregate_hints()),
             signed=False,
         )
     )
@@ -871,6 +906,10 @@ def _aggregate_hints() -> dict[str, str]:
         "last": "the last value in time is `latest`",
         "minimum": "the lowest value is `min`",
         "maximum": "the highest value is `max`",
+        "percentile": "write the percentile itself, such as `p90`",
+        "quantile": "write the quantile as a percentile, such as `p90`",
+        "p0": "the lowest value is `min`",
+        "p100": "the highest value is `max`",
         "window": "`window` is an option of its own: window=sum:3d with aggregate=max",
     }
 
@@ -917,7 +956,7 @@ def _having_hints(aggregates: Sequence[str]) -> dict[str, str]:
     """Say what a `having` column that is not one means: an aggregate not asked for, a time column."""
     hints = {
         name: f"`{name}` is not among the `aggregate` of this request: add it there first"
-        for name in AGGREGATES
+        for name in (*AGGREGATES, *_PERCENTILE_NAMES)
         if name not in aggregates
     }
     hints.update(
@@ -936,7 +975,7 @@ def _sort_hints(aggregates: Sequence[str]) -> dict[str, str]:
     """Say what a `sort` column that is not one means."""
     hints = {
         name: f"`{name}` is not among the `aggregate` of this request: add it there first"
-        for name in AGGREGATES
+        for name in (*AGGREGATES, *_PERCENTILE_NAMES)
         if name not in aggregates
     }
     hints["value"] = "a group has no `value`: sort by an aggregate, such as -mean or -max"
@@ -996,9 +1035,9 @@ def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str 
         return f"`{meta.name}` is {kind}: it has no {aggregate}; use count, earliest, latest or longest_run", None
     if aggregate in ("min", "max"):
         return None, meta.unit_of
-    if aggregate == "mean":
+    if aggregate == "mean" or quantile_of(aggregate) is not None:
         if meta.aggregation == "uncertainty":
-            return f"`{meta.name}` is an estimate of an error, no quantity: it has no mean", None
+            return f"`{meta.name}` is an estimate of an error, no quantity: it has no {aggregate}", None
         return None, meta.unit_of
     # a sum
     if meta.aggregation in _SUMMABLE:
@@ -1056,7 +1095,8 @@ def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[
         if reason is not None:
             allowed = [other for other in AGGREGATES if _refusal_of(other, meta, resolution)[0] is None]
             raise RowSelectionRefusedError(
-                f"Invalid `aggregate`: {reason}; found {name}. Allowed here: {', '.join(allowed)}."
+                f"Invalid `aggregate`: {reason}; found {name}. Allowed here: {', '.join(allowed)}"
+                f"{', p1 to p99' if 'median' in allowed else ''}."
             )
         units[name] = unit
     finest = _FINEST.get(resolution)
@@ -1719,7 +1759,7 @@ def reduce_series(  # noqa: C901, PLR0915
             unknown = no_value | pl.col("expected").is_null()
             exprs.append(pl.when(unknown).then(None).otherwise(pl.col(name).fill_null(0)).cast(pl.Int64).alias(name))
             exprs.append(pl.when(unknown).then(None).otherwise(pl.col(f"{name}_at")).alias(f"{name}_at"))
-        elif name in ("mean", "sum"):
+        elif _is_statistic(name):
             none_matched = pl.when(pl.col("_matched") == 0).then(0.0 if name == "sum" else None).otherwise(pl.col(name))
             # rounded where it is made, so that two sums that differ in the last bit of a float tie
             exprs.append(
@@ -1852,7 +1892,10 @@ def _aggregates(plan: StatisticsPlan, *, flags: bool = False) -> list[pl.Expr]:
     value, stamp = pl.col("value"), pl.col("timestamp")
     out: list[pl.Expr] = [pl.len().alias("_matched")]
     for name in plan.aggregate:
-        if name == "mean":
+        if (quantile := quantile_of(name)) is not None:
+            # linear between the two nearest ranks, the (1 + p (n - 1))-th of n values (WMO-No. 1203, 4.5)
+            out.append(value.quantile(quantile, interpolation="linear").alias(name))
+        elif name == "mean":
             out.append(value.mean().alias("mean"))
         elif name == "sum":
             out.append(value.sum().alias("sum"))

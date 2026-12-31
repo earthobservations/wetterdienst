@@ -2038,11 +2038,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     ) -> StatisticsResult:
         """Count, average, add up or take the extremes of each station's values per year, month, day or hour.
 
-        `aggregate` is one to five of `count mean sum min max earliest latest longest_run` (the last needs a
-        condition on `value` in `filter`); `by` the groups besides the series
+        `aggregate` is one to five of `count mean sum min max earliest latest longest_run median` and `p1` to `p99`
+        (`longest_run` needs a condition on `value` in `filter`); `by` the groups besides the series
         (any of `year month day hour`); `filter` the conditions (`year month day hour` say which values are looked
-        at, `value` which of them count); `year_start` the month a `year` begins; `max_missing` how many missing
-        values a group may have and still get a `mean` and a `sum` (keep it 0 to rank: `gaps-allowed` counts the
+        at, `value` which of them count); `year_start` the month a `year` begins; `max_missing` how many missing values
+        a group may have and still get a `mean`, a `sum` and percentiles (keep it 0 to rank: `gaps-allowed` counts the
         groups it lets in); `max_missing_run` how many of them may follow one another (needs `max_missing`);
         `window` (`sum:3d`, `mean:7d`) reads the values through a moving window before anything else;
         `having` and `sort` choose and order the groups by what was calculated, `first` keeps the first N of them

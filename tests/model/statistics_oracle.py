@@ -146,6 +146,15 @@ def moved(readings: Mapping[dt.date, float], function: str, days: int) -> dict[d
     return out
 
 
+def percentile(values: Sequence[float], percent: int) -> float:
+    """Give the value at rank `1 + percent/100 (n - 1)` of the values in order, linear between two (WMO-No. 1203)."""
+    ordered = sorted(values)
+    whole, rest = divmod(percent * (len(ordered) - 1), 100)
+    if rest == 0:
+        return ordered[whole]
+    return ordered[whole] + rest / 100 * (ordered[whole + 1] - ordered[whole])
+
+
 def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Work the groups of one series out: {"groups": rows in key order, "total", "not_listed", "usable..."}."""
     w0, w1 = case.window
@@ -201,6 +210,10 @@ def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, 
                 row["count"] = None if searched == 0 else len(counted)
             elif name == "mean":
                 row["mean"] = None if searched == 0 or incomplete or not values else sum(values) / len(values)
+            elif name == "median" or name.startswith("p"):
+                percent = 50 if name == "median" else int(name[1:])
+                gives = searched > 0 and not incomplete and values
+                row[name] = percentile(values, percent) if gives else None
             elif name == "sum":
                 row["sum"] = None if searched == 0 or incomplete else (sum(values) if values else 0.0)
             elif name in ("min", "max"):

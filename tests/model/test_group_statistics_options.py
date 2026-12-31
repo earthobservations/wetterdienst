@@ -178,7 +178,13 @@ def test_the_bounds_of_every_text_are_those_of_values_and_hold_without_delay() -
         ({"aggregate": "count", "having": "value>1"}, "having", "put it in `filter`"),
         ({"aggregate": "count", "filter": "month=13"}, "filter", "outside the range of `month`"),
         ({"aggregate": "count", "by": "season"}, "by", "not available in this version"),
-        ({"aggregate": "median"}, "aggregate", "not available in this version"),
+        ({"aggregate": "std"}, "aggregate", "not available in this version"),
+        ({"aggregate": "p0"}, "aggregate", "The lowest value is `min`"),
+        ({"aggregate": "p100"}, "aggregate", "The highest value is `max`"),
+        ({"aggregate": "percentile"}, "aggregate", "such as `p90`"),
+        ({"aggregate": "p05"}, "aggregate", "p1..p99"),
+        ({"aggregate": "p90,p90"}, "aggregate", "named twice"),
+        ({"aggregate": "mean", "sort": "-p90"}, "sort", "add it there first"),
         ({"aggregate": "avg"}, "aggregate", "average is `mean`"),
     ],
 )
@@ -400,3 +406,11 @@ def test_the_wide_shape_is_refused_before_a_station_is_read(monkeypatch: pytest.
 
     with pytest.raises(RowSelectionRefusedError, match="this result is wide"):
         replace(held, df=held.df.drop("parameter")).statistics("count")
+
+
+def test_a_percentile_is_read_in_either_case_and_chooses_and_orders_groups() -> None:
+    """`P90` is `p90`, and `having` and `sort` take the percentiles that were asked for."""
+    plan = parse_statistics("Median, P90,p5", having="p90>25,median<3", sort="-p90")
+    assert plan.aggregate == ("median", "p90", "p5")
+    assert [condition.column for condition in plan.having] == ["p90", "median"]
+    assert [key.column for key in plan.sort] == ["p90"]

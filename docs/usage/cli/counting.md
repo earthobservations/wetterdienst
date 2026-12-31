@@ -22,7 +22,7 @@ station_id,resolution,dataset,parameter,year,count,searched,expected,complete
 ```
 
 `searched` and `expected` say how many values a group has and should have. If values are missing, or the year is not
-over, `mean` and `sum` stay empty unless `--max-missing` allows it.
+over, `mean`, `sum` and percentiles stay empty unless `--max-missing` allows it.
 
 <details>
 <summary>More examples</summary>
@@ -64,7 +64,8 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--aggregate`** · text · required
 
-  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count`
+  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median` and the
+  [percentiles](../restapi/statistics.md#medians-and-percentiles) `p1` to `p99`, comma-separated. `count`
   counts the values that meet `--filter`, `longest_run` the most of them in a row (it needs a condition on `value`).
 
 - **`--by`** · text · optional
@@ -137,7 +138,7 @@ with `--rank` or `--distance`. Choose the time with
 <!-- /options -->
 
 `min`, `max`, `earliest`, `latest` and `longest_run` come with their date (`min_at`, `longest_run_at`). Wind directions and weather codes
-have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for daily or hourly temperatures. See
+have no `mean`, `median`, percentile, `min` or `max`. `sum` works for amounts such as rain, and for daily or hourly temperatures. See
 [which aggregate for which parameter](../restapi/statistics.md#which-aggregate-for-which-parameter).
 
 ## What can go wrong

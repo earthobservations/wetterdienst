@@ -173,7 +173,7 @@ _RULES: dict[str, tuple[str, ...]] = {
     ),
     "interpolate": ("ALWAYS `stations` -> `values`", "explicitly asks"),
     "summarize": ("ALWAYS `stations` -> `values`", "explicitly asks", "NOT a plain-language weather summary"),
-    "statistics": ("plus `aggregate`", "`complete`", "`max_missing`", "do not estimate them", "answer-truncated"),
+    "statistics": ("plus `aggregate`", "`complete`", "`max_missing`", "answer-truncated"),
     "alerts": ("no-area-matched", "no all-clear", "answer-truncated", "no-alerts-for-place"),
     "storm_cells": ("no-storm-cells-for-place", "scan-stale", "no all-clear", "every cell of Germany"),
     "kostra": ("`duration`", "not measurements at the point"),

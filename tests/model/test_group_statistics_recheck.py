@@ -722,6 +722,25 @@ def test_several_groups_are_counted_with_the_most_and_all_they_lack(monkeypatch:
     assert "their `mean` and `sum`" in message
 
 
+@pytest.mark.parametrize(
+    ("aggregate", "named"),
+    [
+        ("median", "its `median` is of the values there are"),
+        ("p90,mean", "its `mean` and `p90` are of the values there are"),
+        ("p10,sum,median,mean", "its `mean`, `sum`, `p10` and `median` are of the values there are"),
+    ],
+)
+def test_a_group_let_in_names_the_percentiles_asked_beside_mean_and_sum(
+    monkeypatch: pytest.MonkeyPatch, aggregate: str, named: str
+) -> None:
+    """A percentile is of the values there are as a mean is, and the warning says to keep `max_missing` at 0."""
+    request = _gappy(monkeypatch)
+    request.values().statistics(aggregate, by="year", max_missing=66)
+    message = _codes()["gaps-allowed"]
+    assert named in message
+    assert message.endswith("Keep `max_missing` at 0 to rank only groups that have every value.")
+
+
 def test_a_year_that_is_not_over_is_a_group_that_lacks_its_days_to_come(monkeypatch: pytest.MonkeyPatch) -> None:
     """The running year, 182 days short on 1 July, is let in by `max_missing=400`: the warning counts it."""
     _serve(monkeypatch, daily(dt.date(2020, 1, 1), [1.0] * 182), now=dt.datetime(2020, 7, 1, 12, tzinfo=UTC))

@@ -4049,10 +4049,11 @@ def kostra(
     required=True,
     help=(
         "What to compute per group: one to five of count, mean, sum, min, max, earliest, latest, longest_run, "
-        "comma-separated. count is the values that meet --filter, earliest and latest the first and last of them in "
-        "time; min, max, earliest and latest come with their date (min_at). longest_run is the most steps in a row "
-        "whose value meets --filter, which it needs, with its first date. A direction or a code has no mean or "
-        "extreme; sum is for amounts and, daily or hourly, temperatures (degree days). Example: count or mean,max"
+        "median and p1 to p99 (percentiles), comma-separated. count is the values that meet --filter, earliest and "
+        "latest the first and last of them in time; min, max, earliest and latest come with their date (min_at). "
+        "longest_run is the most steps in a row whose value meets --filter, which it needs, with its first date. A "
+        "direction or a code has no mean, percentile or extreme; sum is for amounts and, daily or hourly, "
+        "temperatures (degree days). Example: count or mean,p90"
     ),
 )
 @click.option(

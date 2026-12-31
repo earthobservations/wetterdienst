@@ -101,6 +101,12 @@ def _longest_run_matrix() -> list[Case]:
     return cases[:100]
 
 
+def _percentile_matrix() -> list[Case]:
+    """Give requests of the matrix asked for medians and percentiles, the last of them through a window."""
+    cases = [dataclasses.replace(case, aggregate="count,median,p1,p90,p99") for case in _matrix()][::7][:80]
+    return cases + [dataclasses.replace(case, moving=("mean", 3)) for case in cases[::4]]
+
+
 def _readings(case: Case) -> dict[str, dict[dt.date, float]]:
     """Give the readings the network holds at the moment of the case: none from the future."""
     return {
@@ -217,4 +223,16 @@ def test_the_groups_of_moving_windows_are_what_the_oracle_works_out(
     case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The count, the mean and the extremes of the windows that end in each group, and how complete it is."""
+    _compare(_run(case, monkeypatch), case)
+
+
+@pytest.mark.parametrize(
+    "case",
+    _percentile_matrix(),
+    ids=lambda c: f"{'-'.join(c.by)}|{c.filter}|{c.year_start}|{c.max_missing}|{c.moving}",
+)
+def test_the_medians_and_percentiles_of_every_group_are_what_the_oracle_works_out(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The median and the percentiles of the values that meet the conditions, none where the group is incomplete."""
     _compare(_run(case, monkeypatch), case)
