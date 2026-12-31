@@ -43,7 +43,7 @@ class RateLimit(NamedTuple):
     #: who states it, and the limit in its words, for the answer of a request that ran out of time waiting for it
     provider: str
     stated: str
-    #: what a repeat of such a request can count on, empty where its copies expire before a window is over
+    #: what a repeat of such a request can count on
     repeat: str = ""
 
 
@@ -59,7 +59,8 @@ LIMITS: dict[str, RateLimit] = {
         301.0,
         "FMI (opendata.fmi.fi)",
         "600 requests in 5 minutes",
-        "What was read of times over 30 days ago is kept for a week, so a repeat need not ask for it again.",
+        "What was read for windows that ended over 30 days ago is kept for a week, so a repeat need not ask "
+        "for it again.",
     ),
     # their 240 an hour is not held: it would be a wait of up to an hour
     "dataset.api.hub.geosphere.at": RateLimit(

@@ -120,7 +120,7 @@ contain user specific request limitations: Download Service has limit of 20000 r
 of 10000 requests per day, Download and View Services have combined limit of 600 requests per 5 minutes". The manual does
 not say what a "user" is; where an instance answers many callers from one address they probably share these limits,
 which is a reading. Wetterdienst reads the Download Service, with windows of at most 168 hours per request for the
-sub-daily data, and caches a request for five minutes.
+sub-daily data, and caches an answer for five minutes or, once its window is over 30 days old, a week.
 
 </details>
 

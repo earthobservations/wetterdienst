@@ -21,6 +21,7 @@ from tests.provider.value_stubs import _options, stations_result
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
 from wetterdienst.provider.fmi.observation import api as fmi_api
 from wetterdienst.settings import Settings
+from wetterdienst.util import network
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -46,16 +47,16 @@ class Server:
     """A local FMI that notes the `starttime` of every window asked for."""
 
     def __init__(self) -> None:
-        """Serve readings until told to report an exception."""
+        """Serve readings until given something else to serve."""
         self.asked: list[str] = []
-        self.report = False
+        self.error: bytes | None = None
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 start = parse_qs(urlsplit(self.path).query)["starttime"][0]
                 outer.asked.append(start[:10])
-                body = _REPORT if outer.report else _BODY.format(time=start).encode()
+                body = outer.error or _BODY.format(time=start).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -134,15 +135,27 @@ def test_where_the_recent_times_begin(
     assert bool(server.asked) is asked_again
 
 
-def test_an_exception_report_for_an_old_window_is_not_kept(server: Server, tmp_path: Path) -> None:
-    """It arrives with a 200, and would be read back for a week."""
+@pytest.mark.parametrize("body", [_REPORT, b"<html><body>down</body></html>"])
+def test_an_error_in_place_of_an_old_window_is_not_kept_a_week(server: Server, tmp_path: Path, body: bytes) -> None:
+    """It arrives with a 200: it is dropped, at most once in the cooldown."""
+    network._unreadable_dropped.clear()  # noqa: SLF001
     end = NOW - dt.timedelta(days=100)
     start = end - dt.timedelta(days=1)
-    server.report = True
-    for _ in range(2):
+
+    def read() -> None:
         with pytest.raises(AssertionError):
             _read(tmp_path, start, end)
+
+    server.error = body
+    read()
+    read()
     assert len(server.asked) == 2
-    server.report = False
+    # within the cooldown the second copy stays, and costs FMI nothing
+    read()
+    assert len(server.asked) == 2
+    # once it is over, the copy goes, and FMI is asked again
+    network._unreadable_dropped.clear()  # noqa: SLF001
+    read()
+    server.error = None
     _read(tmp_path, start, end)
     assert len(server.asked) == 3

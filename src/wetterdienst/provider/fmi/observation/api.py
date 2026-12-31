@@ -32,6 +32,7 @@ from wetterdienst.provider.fmi.observation.metadata import FmiObservationMetadat
 from wetterdienst.provider.fmi.observation.parser import (
     extract_exception_codes,
     extract_exception_text,
+    is_feature_collection,
     parse_fmi_observations,
     parse_fmi_stations,
 )
@@ -249,14 +250,16 @@ class FmiObservationValues(TimeseriesValues):
         content = file.content.read()
         df = parse_fmi_observations(content)
         # an empty result is normally a station reporting no data; distinguish a genuine server
-        # error (returned as an ExceptionReport with HTTP 200) so it is not silently swallowed.
-        if df.is_empty() and b"ExceptionReport" in content:
+        # error (returned as an ExceptionReport with HTTP 200, or some other page) so it is not silently swallowed.
+        if df.is_empty() and not is_feature_collection(content):
             # a request the server turns down (a parameter or a query it does not have) is the same at the next
             # request; any other exception, a rate limit or a failure of its own, may be gone
             codes = set(extract_exception_codes(content))
             note_skipped_download(SkipCause.REFUSED if codes & _REQUEST_ERROR_CODES else SkipCause.MAINTENANCE)
-            log.warning(f"FMI returned an exception for station {station_id}: {extract_exception_text(content)}")
-            # the report is in the cache as any answer is: not for a week
+            said = extract_exception_text(content) or "an answer that is no list of observations"
+            log.warning(f"FMI returned an exception for station {station_id}: {said}")
+            # the answer is in the cache as any other is: not for a week. Dropped at most once in a cooldown, so
+            # that an exception FMI goes on reporting is not asked for again by every request
             if ttl is not CacheExpiry.FIVE_MINUTES:
                 drop_cached_file(
                     url,
@@ -265,7 +268,6 @@ class FmiObservationValues(TimeseriesValues):
                     settings.fsspec_client_kwargs,
                     cache_disable=settings.cache_disable,
                     use_certifi=settings.use_certifi,
-                    cooldown=False,
                 )
         return df
 
