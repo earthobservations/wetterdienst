@@ -869,7 +869,7 @@ own.
 # license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
 # attribution: Source: Deutscher Wetterdienst
 # source: https://opendata.dwd.de/climate_environment/CDC/
-# processing: Processed by wetterdienst: ... `searched` and `expected` say how many readings each group rests on.
+# processing: Processed by wetterdienst: ... `searched` and `expected` say how many readings (with `window`, windows) each group rests on.
 # window: 2018-01-01T00:00Z/2020-12-31T23:59:59Z
 # time: UTC
 # retrieved: 2026-12-04T03:31Z

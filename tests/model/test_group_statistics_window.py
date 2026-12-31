@@ -208,3 +208,10 @@ def test_days_stamped_at_local_midnight_that_lack_their_first_windows_are_not_co
     stamps = [at(2020, 3, 27, 23), at(2020, 3, 28, 23), at(2020, 3, 29, 22), at(2020, 3, 30, 22), at(2020, 3, 31, 22)]
     (group,) = _rows(_stats(monkeypatch, dict.fromkeys(stamps, 1.0), "count,mean"))
     assert (group["count"], group["complete"], group["mean"]) == (3, False, None)
+
+
+def test_a_window_of_nothing_is_not_minus_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The float a rolling total leaves behind rounds to -0.0, which an extreme would show."""
+    readings = _days(at(2020, 1, 1), 0.3, 0.1, 0.2, 0.0, 0.0, 0.0, 0.0)
+    (group,) = _rows(_stats(monkeypatch, readings, "min"))
+    assert str(group["min"]) == "0.0"

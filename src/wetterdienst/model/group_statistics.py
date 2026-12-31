@@ -11,6 +11,8 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 
 - `aggregate`: one to five of `count mean sum min max earliest latest longest_run`, joined by `,`
 - `by`: the groups besides the series, any of `year month day hour`, each once; none is one group per series
+- `window`: `sum:3d`, `mean:7d`: each value is read through a moving window before anything else; a window is dated
+  by its last step, has no value where a step has none or several readings, and is what all below counts
 - `filter`: `year month day hour` say which values are looked at, `value` which of them count
 - `year_start`: the month a `year` begins (1 to 12); the year is named by the year it ends in (winter 2023/24 is 2024)
 - `max_missing` and `max_missing_run`: how many missing values a group may have, in all and in a row, and still be
@@ -21,7 +23,7 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 - `per`: over what `first` counts: `station` (each series) or `none` (all stations of one parameter)
 - `max_rows`: the most groups of the whole answer, the last step
 
-The order is fixed: `filter` (the time conditions, then the value conditions), the groups, the aggregates,
+The order is fixed: `window`, `filter` (the time conditions, then the value conditions), the groups, the aggregates,
 completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over yet is incomplete: its `mean` and `sum`
 are null unless `max_missing` allows the gap, and its `count`, `min`, `max`, `earliest`, `latest` and `longest_run`
 are of the values there are, with
@@ -1298,7 +1300,8 @@ def _windowed(frame: pl.DataFrame, window: Window, resolution: str) -> pl.DataFr
     return (
         _stepped(frame, resolution)
         .rolling(index_column="timestamp", period=f"{window.minutes}m")
-        .agg(pl.len().alias("_n"), value.round(6).alias("value"), pl.col("_stamp").last())
+        # a total of nothing can be left as a float's -0.0 by the readings that have gone out of the window
+        .agg(pl.len().alias("_n"), without_negative_zero(value.round(6)).alias("value"), pl.col("_stamp").last())
         .filter(pl.col("_n") == window.minutes // step)
         .select(pl.col("_stamp").alias("timestamp"), "value")
     )
