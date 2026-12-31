@@ -469,7 +469,8 @@ def _offsets_of_year(zone: str, year: int) -> tuple[tuple[dt.datetime, dt.timede
     if year in (dt.MINYEAR, dt.MAXYEAR):
         return ((stamp, _offset(dt.datetime(year, 7, 1, tzinfo=dt.UTC), rules)),)
     found = [(stamp, _offset(stamp, rules))]
-    while stamp.year == year and stamp < dt.datetime(year, 12, 31, 18, tzinfo=dt.UTC):
+    # to the first instant of the next year: a zone may change its clock in the last hours of one
+    while stamp.year == year:
         later = stamp + dt.timedelta(hours=6)
         if _offset(later, rules) != found[-1][1]:
             since = _change_between(stamp, later, rules)
@@ -498,7 +499,8 @@ def wall_clock(stamps: pl.Series, zone: str) -> pl.Series:
     table = [entry for year in years for entry in _offsets_of_year(zone, year)]
     since = pl.Series([entry[0] for entry in table], dtype=stamps.dtype)
     offsets = pl.Series([entry[1] for entry in table], dtype=pl.Duration("us"))
-    index = since.search_sorted(stamps, side="right") - 1
+    # a stamp that is null sorts before every entry of the table, and stays null whatever offset it is given
+    index = (since.search_sorted(stamps, side="right").cast(pl.Int64) - 1).clip(lower_bound=0)
     return (stamps + offsets.gather(index)).dt.replace_time_zone(None).alias(stamps.name)
 
 
@@ -522,7 +524,9 @@ def localize(wall: dt.datetime, zone: str) -> dt.datetime:
         if earlier.astimezone(rules).replace(tzinfo=None) == wall:
             return earlier
         # a skipped time: the two readings lie on either side of the change, which is the instant asked for
-        return _change_between(min(earlier, later), max(earlier, later), rules).astimezone(ZoneInfo("UTC"))
+        # from a whole second, as the change is: a fraction of the time asked for is none of it
+        low, high = sorted((earlier.replace(microsecond=0), later.replace(microsecond=0)))
+        return _change_between(low, high, rules).astimezone(ZoneInfo("UTC"))
     except OverflowError:
         return wall.replace(tzinfo=ZoneInfo("UTC"))
 

@@ -395,6 +395,24 @@ def test_the_calendar_follows_the_zone_database_as_it_is_today(zone: str) -> Non
         assert localize(wall, zone).astimezone(ZoneInfo(zone)).replace(tzinfo=None) == wall
 
 
+@pytest.mark.parametrize(
+    ("zone", "year"),
+    [("Africa/Casablanca", 1985), ("Asia/Kathmandu", 1985), ("Africa/Tripoli", 1981), ("Europe/Berlin", 2024)],
+)
+def test_a_change_in_the_last_hours_of_a_year_is_seen(zone: str, year: int) -> None:
+    """The clock of these changed at a local New Year, which is still December in UTC."""
+    first = dt.datetime(year, 12, 31, tzinfo=dt.UTC)
+    stamps = [first + n * dt.timedelta(minutes=15) for n in range(48 * 4)]
+    got = wall_clock(pl.Series(stamps, dtype=pl.Datetime("us", "UTC")), zone).to_list()
+    assert got == [stamp.astimezone(ZoneInfo(zone)).replace(tzinfo=None) for stamp in stamps]
+
+
+def test_a_stamp_that_is_null_stays_null() -> None:
+    """A source may give a value without a time: it has no calendar, and it stops nothing."""
+    stamps = pl.Series([None, dt.datetime(2024, 7, 1, tzinfo=dt.UTC)], dtype=pl.Datetime("us", "UTC"))
+    assert wall_clock(stamps, "Europe/Berlin").to_list() == [None, dt.datetime(2024, 7, 1, 2)]  # noqa: DTZ001
+
+
 def _steps(low: dt.datetime, high: dt.datetime, step: dt.timedelta) -> list[dt.datetime]:
     stamps = []
     stamp = _first(low, step)
@@ -476,4 +494,5 @@ def test_a_range_the_wrong_way_round_stays_so(timestamp: str) -> None:
 def test_a_time_the_clock_skipped_is_the_instant_of_the_change() -> None:
     """02:20 did not happen in Berlin on 31 March 2024: it is 01:00 UTC, when the clock went from 02:00 to 03:00."""
     low, _ = parse_timestamp_window("2024-03-31T02:20/2024-03-31T04:00", "Europe/Berlin")
+    assert localize(dt.datetime(2024, 3, 31, 2, 30, 0, 500000), "Europe/Berlin") == low  # noqa: DTZ001
     assert low == dt.datetime(2024, 3, 31, 1, tzinfo=dt.UTC)
