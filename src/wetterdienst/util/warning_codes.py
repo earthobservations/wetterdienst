@@ -457,7 +457,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "completeness-unknown",
         "statistics",
         "How many values a group should have is not known for some series: a forecast, a resolution without a "
-        "fixed step, or a series whose step is coarser than its resolution. Their groups count as complete.",
+        "fixed step, a series whose step is coarser than its resolution, or with `timezone` readings stamped between "
+        "the steps. Their groups count as complete.",
         "Do not read `complete` as proof that no value is missing for those series.",
         "`statistics`.",
     ),

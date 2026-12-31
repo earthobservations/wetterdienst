@@ -380,7 +380,8 @@ NO_VALUES_IN_GROUPS_MESSAGE = (
 COMPLETENESS_UNKNOWN = "completeness-unknown"
 COMPLETENESS_UNKNOWN_MESSAGE = (
     "How many values a group should have is not known for {count} series{where} (a forecast, a resolution without a "
-    "fixed step, or a series whose step is coarser than its resolution): their groups count as complete."
+    "fixed step, a series whose step is coarser than its resolution, or with `timezone` readings stamped between the "
+    "steps): their groups count as complete."
 )
 TIES_NOT_SHOWN = "ties-not-shown"
 SOURCE_FLAGS_UNKNOWN = "source-flags-unknown"
@@ -1830,9 +1831,13 @@ def reduce_series(  # noqa: C901, PLR0915
                 # inside, unless the period begins at a value's own stamp, which that month or year holds
                 calendar_step = series.resolution in ("monthly", "annual")
                 from_window = w0 is not None
-                lower = (
-                    _ceil(series.resolution, low) if calendar_step and from_window else _floor(series.resolution, low)
-                )
+                if calendar_step and from_window:
+                    lower = _ceil(series.resolution, low)
+                elif plan.zone and series.resolution in _STEP:
+                    # the cells of a zone are quarters of an hour, of which those before the step of `low` are no part
+                    lower = _on_the_clock(low, _STEP[series.resolution], up=False)
+                else:
+                    lower = _floor(series.resolution, low)
                 inside &= pl.col("timestamp") >= lower
             if high is not None:
                 inside &= pl.col("timestamp") <= high

@@ -342,6 +342,21 @@ def test_steps_finer_than_an_hour_fall_on_their_own_side_of_a_local_midnight(
                         assert found[name] == pytest.approx(number), (text, name, found, expected)
 
 
+@pytest.mark.parametrize("by", ["year,month", "year,month,day", "year,hour", "year"])
+@pytest.mark.parametrize("zone", ["Asia/Kolkata", "Asia/Kathmandu"])
+def test_no_group_is_made_of_the_quarters_before_the_window(
+    zone: str, by: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A period that begins before the window holds quarters of the hour in which the window begins."""
+    low, high = parse_timestamp_window("2024-06-02T05:00/2024-06-02T08:59", zone)
+    step = dt.timedelta(minutes=10)
+    readings = dict.fromkeys(_steps(low, high, step), 1.0)
+    result = _run(monkeypatch, readings, (low, high), "count", resolution="10_minutes", by=by, timezone=zone)
+    got = [tuple(row[column] for column in by.split(",")) for row in result.series_dicts()[0]["groups"]]
+    local = {tuple(getattr(stamp.astimezone(ZoneInfo(zone)), column) for column in by.split(",")) for stamp in readings}
+    assert got == sorted(local)
+
+
 def _steps(low: dt.datetime, high: dt.datetime, step: dt.timedelta) -> list[dt.datetime]:
     stamps = []
     stamp = _first(low, step)

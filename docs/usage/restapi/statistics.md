@@ -568,7 +568,8 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    was looked at, so it is not "complete but for what `max_missing` allows". Any other group is incomplete if
    `expected - searched` is more than `max_missing` (default 0), or if the longest run of missing values is more than
    `max_missing_run` (rule 13; no limit by default). Where `expected` is null (a forecast, a resolution with
-   no fixed step, a series whose step is coarser than its resolution) completeness is not known: the group counts as
+   no fixed step, a series whose step is coarser than its resolution, or
+   the case of readings between the steps under [Local time](#local-time)) completeness is not known: the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
    none.
 6. **What an incomplete group gets.** Its `mean`, `sum`, `median` and percentiles are null. Its `count`, `min`, `max`, `earliest`, `latest` and
