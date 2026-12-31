@@ -69,13 +69,17 @@ def parse_lhmt_observations(content: bytes) -> pl.DataFrame:
     The value is handed over as the text the response writes, which the core reads as a number: a cell that is a
     text and no number, or a JSON ``NaN``, is null there and counted in its debug line, where a frame typed as numbers
     raised on the text, failing the request, and took the ``NaN`` for a reading (GH-3222).
+
+    Raises:
+        ValueError: the body is no JSON object with a list of `observations`.
+
     """
-    try:
-        payload = json.loads(content)
-    except json.JSONDecodeError:
-        return pl.DataFrame()
+    payload = json.loads(content)
     observations = payload.get("observations") if isinstance(payload, dict) else None
-    if not isinstance(observations, list) or not observations:
+    if not isinstance(observations, list):
+        msg = "no list of observations"
+        raise ValueError(msg)  # noqa: TRY004 -- one error for every body that is no day
+    if not observations:
         return pl.DataFrame()
     rows = [
         {"timestamp": timestamp, "parameter": field, "value": _text(observation.get(field))}

@@ -19,18 +19,21 @@ from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.lhmt.observation.metadata import LhmtObservationMetadata
 from wetterdienst.provider.lhmt.observation.parser import parse_lhmt_observations, parse_lhmt_stations
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import _without_url_secrets, download_file, drop_cached_file
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
+    from io import BytesIO
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.settings import Settings
+    from wetterdienst.util.network import File
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +44,11 @@ _STATIONS_URL = f"{_BASE_URL}/stations"
 #: choice (GH-3929): api.meteo.lt states no time at which a day is final, so a late reading that is filed after midnight
 #: is given this long to arrive
 _DAY_SETTLED_AFTER = dt.timedelta(hours=6)
+
+#: how long a settled day is kept that the API answers without observations (GH-5407). It may be a gap for good, or
+#: something that is gone at the next request, which nothing in the answer tells. Not kept at all, a station with years
+#: of such days would ask for each of them at every request, against 180 requests a minute and 20,000 a day
+_EMPTY_DAY_KEPT = dt.timedelta(days=1)
 
 
 def _now() -> dt.datetime:
@@ -57,7 +65,10 @@ def _day_settled_at(day: dt.date) -> dt.datetime:
 
 
 def _day_expiry(day: dt.date) -> CacheExpiry:
-    """Say how long the file of a UTC day is kept: five minutes until its grace is over, then for good."""
+    """Say how long the file of a UTC day is kept: five minutes until its grace is over, then for good.
+
+    A day without observations is asked for again after `_EMPTY_DAY_KEPT` all the same.
+    """
     return CacheExpiry.FIVE_MINUTES if _now() < _day_settled_at(day) else CacheExpiry.INFINITE
 
 
@@ -105,15 +116,12 @@ class LhmtObservationValues(TimeseriesValues):
         settings = cast("Settings", self._sr.request.settings)
         frames = []
         for day in _days(*window):
-            content = self._download_day(station_id, day, settings)
-            if content is None:
-                continue
-            df = parse_lhmt_observations(content)
+            df = self._read_day(station_id, day, settings)
             if not df.is_empty():
                 frames.append(df)
         return pl.concat(frames) if frames else pl.DataFrame()
 
-    def _download_day(self, station_id: str, day: dt.date, settings: Settings) -> bytes | None:
+    def _read_day(self, station_id: str, day: dt.date, settings: Settings) -> pl.DataFrame:
         url = f"{_BASE_URL}/stations/{station_id}/observations/{day.isoformat()}"
         # a settled past day is immutable, so it can be cached indefinitely; the current (still filling) day, and
         # the one that ended not long ago, need a short cache. This keeps repeated historical queries off the network
@@ -122,6 +130,23 @@ class LhmtObservationValues(TimeseriesValues):
         # a copy that went into the directory of what is kept for good before the grace was over (by a version without
         # it, or inside what is the grace now) may lack what was filed late: it is fetched once more
         refetch_before = _day_settled_at(day).timestamp() if ttl is CacheExpiry.INFINITE else None
+        file = self._download_day(url, ttl, refetch_before, settings)
+        if file is None:
+            return pl.DataFrame()
+        df = self._parse_day(file, ttl, settings)
+        if df.is_empty() and ttl is CacheExpiry.INFINITE and file.from_cache and file.cached_at is not None:
+            # no day without observations is kept for good: an old copy of one is fetched again
+            kept_since = (_now() - _EMPTY_DAY_KEPT).timestamp()
+            if file.cached_at < kept_since:
+                file = self._download_day(url, ttl, kept_since, settings)
+                if file is None:
+                    return pl.DataFrame()
+                df = self._parse_day(file, ttl, settings)
+        return df
+
+    def _download_day(
+        self, url: str, ttl: CacheExpiry, refetch_before: float | None, settings: Settings
+    ) -> File | None:
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
@@ -140,9 +165,28 @@ class LhmtObservationValues(TimeseriesValues):
         if file.status != 404:
             file.raise_if_exception()
         if isinstance(file.content, Exception):
-            log.debug(f"No LHMT data for {station_id} on {day}: {file.content}")
+            log.debug(f"No LHMT data at {url}: {file.content}")
             return None
-        return file.content.read()
+        return file
+
+    def _parse_day(self, file: File, ttl: CacheExpiry, settings: Settings) -> pl.DataFrame:
+        try:
+            return parse_lhmt_observations(cast("BytesIO", file.content).read())
+        except ValueError as error:
+            # a 200 that is no day of observations (an HTML page of an outage or of a proxy) is no answer: its copy
+            # would else be read for good. Without a cooldown, which would keep the second one
+            drop_cached_file(
+                file.url,
+                settings.cache_dir,
+                ttl,
+                settings.fsspec_client_kwargs,
+                cache_disable=settings.cache_disable,
+                use_certifi=settings.use_certifi,
+                cooldown=False,
+            )
+            raise DownloadError(
+                _without_url_secrets(file.url), f"LHMT's answer is no day of observations ({error})"
+            ) from None
 
 
 @dataclass(kw_only=True)

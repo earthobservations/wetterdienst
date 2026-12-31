@@ -178,7 +178,8 @@ flag (`V,qa:P`): the legend of both is in the answer's metadata (`with_metadata`
 [quality flags](../../../quality-flags.md). The NWCC states that "the data you have obtained ... are subject to revision
 regardless of indicated Quality Assurance level", and a value changes from raw (`R`) to provisional (`P`) to approved
 (`A`) as it is reviewed, so the answers are kept for five minutes where they reach into the last three days, for an
-hour for the weeks after, and for twelve hours for what is older, never for good.
+hour for the weeks after, and for twelve hours for what is older, never for good. An answer of `[]` (an unknown station,
+or a window without data) for a window that ended more than three days ago is not kept at all.
 
 The API writes no sentinel (no `-99.9`) in the 58,000 daily values of 20 stations over a year, nor in the hourly values read:
 a value that is missing is an entry with the flag `M` (or `S`) and no `value`, which is null here and has no row unless

@@ -42,6 +42,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from wetterdienst.exceptions import CredentialRejectedError, DownloadError, ProviderRateLimitError
+from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.knmi.observation.download import download_with_retry
 from wetterdienst.provider.knmi.observation.grid import advance, ceil, floor
@@ -58,7 +59,6 @@ from wetterdienst.util.network import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from wetterdienst.metadata.cache import CacheExpiry
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -707,7 +707,7 @@ class EdrReader:
                 return _TooBig()
             return _Refused(file.status, _without_url_secrets_in(str(file.content))[:200])
         try:
-            return _Answer(parse_coverage_json(file.content.read(), parameters, resolution))
+            frames = parse_coverage_json(file.content.read(), parameters, resolution)
         except UnusableAnswerError as error:
             # a 200 that is no CoverageJSON would be served from the cache for as long as it is kept
             drop_cached_file(
@@ -721,3 +721,15 @@ class EdrReader:
             raise DownloadError(
                 _without_url_secrets(url), f"KNMI's EDR API answered something that is no CoverageJSON ({error})"
             ) from None
+        # an answer without a single row is not kept, as a 404, the API's "no data", is not either (GH-5407)
+        if not any(frame.height for frame in frames.values()) and ttl is not CacheExpiry.FIVE_MINUTES:
+            drop_cached_file(
+                url,
+                settings.cache_dir,
+                ttl,
+                client_kwargs(settings),
+                cache_disable=settings.cache_disable,
+                use_certifi=settings.use_certifi,
+                cooldown=False,
+            )
+        return _Answer(frames)

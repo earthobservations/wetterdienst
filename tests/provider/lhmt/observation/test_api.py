@@ -123,9 +123,15 @@ def test_parse_lhmt_observations_empty() -> None:
     assert df.is_empty()
 
 
-def test_parse_lhmt_malformed_json_yields_empty() -> None:
-    """A malformed 200 body (e.g. an HTML error page) yields an empty frame, not an exception."""
-    assert parse_lhmt_observations(b"<html>rate limited</html>").is_empty()
+@pytest.mark.parametrize("body", [b"<html>rate limited</html>", b"\xff\xfe\x00", b"[]", b'{"error": "x"}'])
+def test_parse_lhmt_no_day_of_observations_raises(body: bytes) -> None:
+    """A 200 body that is no day of observations (an HTML error page) is no day without readings (GH-5407)."""
+    with pytest.raises(ValueError, match=r".*"):
+        parse_lhmt_observations(body)
+
+
+def test_parse_lhmt_malformed_stations_yields_empty() -> None:
+    """A malformed station list yields an empty frame."""
     assert parse_lhmt_stations(b"not json").is_empty()
 
 
@@ -325,12 +331,8 @@ def test_lhmt_observation_values_missing_day_does_not_stop_the_loop(monkeypatch:
 def test_lhmt_observation_values_of_days_without_observations_are_the_empty_frame(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Days the API answers (200) with no observation, or with no JSON, are no rows (GH-2627)."""
-    attempted = _fake_download_file(
-        monkeypatch,
-        b'{"station": {"code": "vilniaus-ams"}, "observations": []}',
-        b"<html>rate limited</html>",
-    )
+    """Days the API answers (200) with no observation are no rows (GH-2627)."""
+    attempted = _fake_download_file(monkeypatch, b'{"station": {"code": "vilniaus-ams"}, "observations": []}')
     df = _lhmt_values(days=3)
     assert df.is_empty()
     assert df.schema["value"] == pl.Float64

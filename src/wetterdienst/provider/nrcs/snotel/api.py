@@ -252,7 +252,20 @@ class NrcsSnotelValues(TimeseriesValues):
         if isinstance(file.content, Exception):
             # narrows the type; `raise_if_exception` has raised for any failed download
             return None
-        return _checked(file.content.read(), url, ttl, settings)
+        content = _checked(file.content.read(), url, ttl, settings)
+        # `[]` can be an unknown station or a window without data, and nothing tells them from an answer that is
+        # filled a moment later, so it is not kept at all (GH-5407)
+        if content.strip() == b"[]" and ttl is not CacheExpiry.FIVE_MINUTES:
+            drop_cached_file(
+                url,
+                settings.cache_dir,
+                ttl,
+                settings.fsspec_client_kwargs,
+                cache_disable=settings.cache_disable,
+                use_certifi=settings.use_certifi,
+                cooldown=False,
+            )
+        return content
 
 
 def _download_stations(settings: Settings) -> bytes:

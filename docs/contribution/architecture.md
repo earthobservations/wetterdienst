@@ -380,8 +380,8 @@ failure itself, or raises a `DownloadError` for a body, calls `drop_unreadable_d
   a reader that calls it for an answer it cannot use, as `dwd/kostra`, `snotel`, `frost` or `oscar` do, is held to it
   with no more to do. `cooldown=False` is for a copy that must never stay: AEMET's, where it reports a failure of its
   own or names data that cannot be fetched (a refused key is asked once more, a lifted rate limit is seen by the next
-  request) and for its credential probe, and FMI's answer without observations for a window that ended over 30 days ago,
-  which is asked again by every read (GH-5406). An error that another provider writes into a 200 is held like any other
+  request) and for its credential probe; an empty answer that is asked again by every read (FMI's for a window that ended
+  over 30 days ago, GH-5406, and SNOTEL's and KNMI's, GH-5407); and LHMT's body that is no day of observations. An error that another provider writes into a 200 is held like any other
   body it cannot use. A file that fails again right after it was fetched anew is a reader that cannot read a good file,
   or a provider that sends a bad one for a while: it stays, fails at no cost to the provider, and is dropped once the
   five minutes are over. A reader that reads again at once (a MOSMIX or DMO run that is no zip, a SWSMOS run, a
