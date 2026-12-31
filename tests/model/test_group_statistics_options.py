@@ -178,7 +178,7 @@ def test_the_bounds_of_every_text_are_those_of_values_and_hold_without_delay() -
         ({"aggregate": "count", "having": "value>1"}, "having", "put it in `filter`"),
         ({"aggregate": "count", "filter": "month=13"}, "filter", "outside the range of `month`"),
         ({"aggregate": "count", "by": "season"}, "by", "not available in this version"),
-        ({"aggregate": "longest_run"}, "aggregate", "not available in this version"),
+        ({"aggregate": "median"}, "aggregate", "not available in this version"),
         ({"aggregate": "avg"}, "aggregate", "average is `mean`"),
     ],
 )
@@ -215,6 +215,7 @@ def test_the_options_are_read_as_written_in_any_case_and_order() -> None:
         "first": 3,
         "year_start": 12,
         "max_missing": 2,
+        "max_missing_run": None,
         "max_rows": 9,
     }
 

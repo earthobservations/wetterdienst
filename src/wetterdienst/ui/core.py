@@ -1657,9 +1657,10 @@ _AggregateField = Annotated[
     str,
     Field(
         description="What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, "
-        "`latest`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` "
-        "come with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, "
-        "daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
+        "`latest`, `longest_run`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` "
+        "and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets "
+        "`filter`, which it needs, with its first date. A direction or a code has no mean or extreme; `sum` is for "
+        "amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
     ),
 ]
 _StatisticsByField = Annotated[
@@ -1695,6 +1696,14 @@ _MaxMissingField = Annotated[
         le=MAX_MISSING,
         description="How many values a group may lack and still be `complete`, with a `mean` and a `sum` (default 0). "
         "Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in).",
+    ),
+]
+_MaxMissingRunField = Annotated[
+    int | None,
+    Field(
+        ge=0,
+        le=MAX_MISSING,
+        description="Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`.",
     ),
 ]
 _HavingField = Annotated[
@@ -1826,6 +1835,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
     filter: _StatisticsFilterField = None
     year_start: _YearStartField = None
     max_missing: _MaxMissingField = None
+    max_missing_run: _MaxMissingRunField = None
     having: _HavingField = None
     sort: _StatisticsSortField = None
     first: _StatisticsFirstField = None
@@ -1835,7 +1845,18 @@ class StatisticsRequest(_RefusesRenamedParameters):
     format: _StatisticsFormatField = "json"
     pretty: _PrettyField = False
 
-    @field_validator("by", "filter", "having", "sort", "year_start", "max_missing", "first", "max_rows", mode="before")
+    @field_validator(
+        "by",
+        "filter",
+        "having",
+        "sort",
+        "year_start",
+        "max_missing",
+        "max_missing_run",
+        "first",
+        "max_rows",
+        mode="before",
+    )
     @classmethod
     def validate_option_is_given(cls, v: object) -> object:
         """Read an option left empty as none given, as an empty query parameter is."""
@@ -1851,6 +1872,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
                 filter=self.filter,
                 year_start=self.year_start,
                 max_missing=self.max_missing,
+                max_missing_run=self.max_missing_run,
                 having=self.having,
                 sort=self.sort,
                 first=self.first,
@@ -3646,6 +3668,7 @@ def statistics_options_of(request: StatisticsRequest) -> dict[str, Any]:
         "filter": request.filter,
         "year_start": request.year_start,
         "max_missing": request.max_missing,
+        "max_missing_run": request.max_missing_run,
         "having": request.having,
         "sort": request.sort,
         "first": request.first,

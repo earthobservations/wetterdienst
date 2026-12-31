@@ -141,8 +141,8 @@ What the server enforces itself (`docs/usage/restapi/running.md` and `limits.md`
   credential does not name the setting (`test_a_500_does_not_name_the_servers_paths_but_the_log_does`).
 - **Response headers** (GH-3349; `ui/middleware.py`, `ui/problems.py`; `tests/ui/test_security_headers.py`). Every
   answer carries `X-Content-Type-Options: nosniff`, errors and streams included. A `Content-Security-Policy` goes with
-  the index page (`default-src 'none'; style-src 'unsafe-inline'; ...`) and the `svg` answers (`default-src 'none';
-  style-src 'unsafe-inline'; img-src data:`), the two whose bodies were read for what they need. It is not sent with
+  the `svg` answers (`default-src 'none'; style-src 'unsafe-inline'; img-src data:`), whose bodies were read for what
+  they need. It is not sent with
   the data answers, where it has nothing to guard, nor with `pdf` and the other images, nor with `/docs` and `/redoc`,
   which load Swagger UI and ReDoc from a CDN, nor with `format=html`: that is a Vega-Embed page whose script is in the
   page, so a policy that lets it run guards little and was not checked in a browser. The backend's origin holds no

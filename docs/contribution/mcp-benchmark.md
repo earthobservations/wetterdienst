@@ -18,27 +18,45 @@ providers, so run the cases you need. Nothing of it lives in `.claude/`: it is a
 
 ## Run it
 
-Open Claude Code in a checkout of the repository and tell it: *"follow `benchmarks/mcp/README.md` for the smoke run"* (all
-37 cases that need no key, both tiers, 1 repeat: 74 runs) or *"... for the baseline"* (the same with 5 repeats: 370 runs).
-The README is the whole instruction: prerequisites, a local server of `main` in a git worktree, the results file, the runs
-(at most 3 at once), how the orchestrating Claude judges what has to be read, how it reports on
-the strategy's issue it is given ([#4318](https://github.com/earthobservations/wetterdienst/issues/4318) for the schema work,
-[#4319](https://github.com/earthobservations/wetterdienst/issues/4319) for the descriptions) with comments and a secret gist of the results, how
-to stop, and what to do when something breaks. The script counts everything that can be counted from the transcript of the
-tested model, so that two runs are compared on the same arithmetic; the judge reads the rest against ground truth it obtains
-itself.
+Open Claude Code in a checkout of the repository and tell it which run you want. `benchmarks/mcp/README.md` is the whole
+instruction.
+
+| Say | Runs |
+| --- | --- |
+| *"follow `benchmarks/mcp/README.md` for the smoke run"* | all 37 cases that need no key, both tiers, 1 repeat: 74 runs |
+| *"... for the baseline"* | the same with 5 repeats: 370 runs |
+
+<details>
+<summary>
+
+### What the runbook covers, and how a run is kept comparable
+
+</summary>
+
+The README covers the prerequisites, a local server of `main` in a git worktree, the results file, the runs (at most 3 at
+once), how the orchestrating Claude judges what has to be read, how to stop, and what to do when something breaks.
+
+It also covers how the orchestrating Claude reports on the strategy's issue it is given
+([#4318](https://github.com/earthobservations/wetterdienst/issues/4318) for the schema work,
+[#4319](https://github.com/earthobservations/wetterdienst/issues/4319) for the descriptions) with comments and a secret
+gist of the results.
+
+The script counts everything that can be counted from the transcript of the tested model, so that two runs are compared
+on the same arithmetic; the judge reads the rest against ground truth it obtains itself.
 
 The tested model runs headless (`claude -p` in an empty temporary directory outside the repository, no built-in tool, no
-settings, no skills, one MCP server), so what it knows is the prompt and the tools. That also loads the tools directly, not
-deferred, which is what makes the **size of the tool schemas** show in the context of the first request
+settings, no skills, one MCP server), so what it knows is the prompt and the tools. That also loads the tools directly,
+not deferred, which is what makes the **size of the tool schemas** show in the context of the first request
 (`context_tokens_first` of the results). Prompts, transcripts and the results file go to a scratch directory outside the
 repository.
+
+</details>
 
 ## Read the result
 
 | column | what it is |
 | --- | --- |
-| `passed` | the headline, out of the repeats: an answer was reached with at least one and at most `max_steps` calls of the server's tools (counted from the transcript), the first checkpoint was met, and the answer is an answer |
+| `passed` | the headline, out of the repeats: an answer within `max_steps` calls of the server's tools that meets the first checkpoint |
 | `steps` | median and maximum of the calls, against the limit |
 | `checkpoints` | the expected intermediate steps met, out of possible, in order but not necessarily one after the other |
 | `violations` | behaviours the case forbids: `interpolate` for a plain weather question, `shape=wide` over a long window, a refusal for lack of a forecast network, the same call more than twice, and any tool other than the server's |
@@ -46,13 +64,38 @@ repository.
 | `format violations` | k/n of the runs of the cases that ask for the `RESULT:` format that left it out or broke it, computed from the final answer; its own rate in `compare` |
 | `result chars`, `out tokens` | the median size of the tool results and the output tokens: "shorter but no worse" is measured here |
 
+`passed` does not say that the answer is right or that the model kept to the rules, so compare `facts ok` and the share
+of runs without a violation as well.
+
+<details>
+<summary>
+
+### How `passed` is counted and how two results are compared
+
+</summary>
+
+`passed` wants at least one and at most `max_steps` calls of the server's tools (counted from the transcript), the first
+checkpoint met, and an answer that is an answer.
+
 `passed` does not say that the answer is right or that the model kept to the rules, so `facts ok` and the share of runs
 without a violation are compared as metrics of their own. `bench.py compare` is a **non-inferiority** claim on the pooled
 rates of a tier (the passes, the facts, the runs without a violation, the runs that follow the format), and refuses when the
 two files cannot be compared; not finding a difference is not "no worse", and at a pass rate of 90 % it takes about 140
 runs per side to show a margin of 10 points. The runbook has the rules in full.
 
+</details>
+
 ## Units
+
+The cases of kind `units` require the answer to state the value **with the right unit**: a `values` answer in CSV or in the
+default JSON carries none.
+
+<details>
+<summary>
+
+### Why, and what the prompt asks for
+
+</summary>
 
 A `values` answer in CSV or in the default JSON carries no unit
 ([#3546](https://github.com/earthobservations/wetterdienst/issues/3546)): it is in `metadata.parameters[].unit` of JSON with
@@ -65,7 +108,21 @@ of a table, which `bench.py` checks strictly and deterministically. An answer wi
 way, or these cases fail: the CSV case is the guard for it. The prompt is part of the hash, so results files made with
 another prompt are not comparable. The runbook has the whole check.
 
+</details>
+
 ## Known limits
+
+- The benchmark is run on macOS and Linux.
+- A case with a fixed date may change station list once the date moves from DWD's `recent` to `historical` period.
+- A benchmark of a model is noisy: use repeats and read the cases that moved.
+- The checks that read units, `RESULT:` lines and tables are heuristics: the transcript says what a run stated.
+
+<details>
+<summary>
+
+### The limits in detail
+
+</summary>
 
 - The benchmark is run on macOS and Linux. `bench.py add-run` locks the results file with `fcntl` (several of them can run at
   once, one per repeat that is filled in, and keep all their records); where there is no `fcntl` (Windows) it takes no lock,
@@ -113,10 +170,25 @@ another prompt are not comparable. The runbook has the whole check.
 The tested agent's log is not asked for: the counts come from the transcript the harness keeps (the stream-json of
 `claude -p`).
 
+</details>
+
 ## Add a case
 
-Append an object to `benchmarks/mcp/cases.json`: `id`, `question`, `kind`, `max_steps`, `checkpoints`, `forbidden`, `facts`,
-`tiers`, `needs_key`, `notes`. Keep to the following.
+Append an object to `benchmarks/mcp/cases.json` with `id`, `question`, `kind`, `max_steps`, `checkpoints`, `forbidden`,
+`facts`, `tiers`, `needs_key` and `notes`. Then check it offline:
+
+```bash
+uv run pytest tests/ui/test_mcp_benchmark_cases.py tests/ui/test_mcp_benchmark_scripts.py
+```
+
+Run the new case with 3 repeats (`bench.py init --cases <id> --repeats 3`, then the runbook) before trusting its `tiers`.
+
+<details>
+<summary>
+
+### Rules for a case
+
+</summary>
 
 - Write `max_steps` generous but meaningful: 6 for a forecast by place, 4 for a glossary or licence question.
 - A checkpoint is a call with an alternative for every valid way to make it (any provider and network that serves the
@@ -130,10 +202,20 @@ Append an object to `benchmarks/mcp/cases.json`: `id`, `question`, `kind`, `max_
   truth is the library's own output cannot show a change that moves the output. Ask what a person would ask; a question
   names no tool and no option.
 
-Then run `uv run pytest tests/ui/test_mcp_benchmark_cases.py tests/ui/test_mcp_benchmark_scripts.py`. They call no model:
+</details>
+
+<details>
+<summary>
+
+### What the two tests check
+
+</summary>
+
+The two files call no model:
 the first checks that every tool, argument and enum value, provider, network, parameter and period a case names exists,
 that the ids, limits, fields and regexes are sound (each regex that decides a verdict is tried against strings it must
 and must not match), that `needs_key` agrees with the networks, and that no credential or personal data is in the files;
 the second tests the counting. A renamed parameter or tool fails them before a run would silently stop meeting a
 checkpoint, and an enum that a slimmer schema moves into a description fails the guard instead of passing vacuously.
-Run the new case with 3 repeats (`bench.py init --cases <id> --repeats 3`, then the runbook) before trusting its `tiers`.
+
+</details>

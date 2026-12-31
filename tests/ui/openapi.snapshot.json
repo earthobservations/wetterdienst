@@ -31,15 +31,15 @@
           "Server"
         ],
         "summary": "Index",
-        "description": "Provide index page.",
+        "description": "Say what this server is and where to go on: the reference, the OpenAPI document, MCP, the documentation.",
         "operationId": "index__get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/html": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/IndexAnswer"
                 }
               }
             }
@@ -3713,7 +3713,7 @@
           "Values"
         ],
         "summary": "Statistics",
-        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`; `by`: `year`, `month`, `day`, `hour` (UTC). `filter=value<0`\ncounts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is\n`complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless\n`max_missing` allows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the\nfive warmest years; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete\ngroups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out\nwith `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
+        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of\n`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`; `by`: `year`, `month`, `day`, `hour`\n(UTC). `filter=value<0` counts values below 0, and `longest_run` with it is the most steps in a row below 0. A\ngroup says how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a\nyear the window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`,\n`sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest years; `per=none`\nranks across stations). `over_groups` is the min, max and mean over the complete groups. For single readings use\n`values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
         "operationId": "statistics_api_statistics_get",
         "parameters": [
           {
@@ -4009,10 +4009,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
+              "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
               "title": "Aggregate"
             },
-            "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`."
+            "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`."
           },
           {
             "name": "by",
@@ -4089,6 +4089,26 @@
               "title": "Max Missing"
             },
             "description": "How many values a group may lack and still be `complete`, with a `mean` and a `sum` (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in)."
+          },
+          {
+            "name": "max_missing_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`.",
+              "title": "Max Missing Run"
+            },
+            "description": "Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`."
           },
           {
             "name": "having",
@@ -7796,6 +7816,63 @@
           }
         ]
       },
+      "IndexAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The version of wetterdienst this instance runs."
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "The interactive reference of this server's REST API."
+          },
+          "openapi": {
+            "type": "string",
+            "title": "Openapi",
+            "description": "The OpenAPI document of this server."
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp",
+            "description": "The MCP endpoint of this server; null without the `mcp` extra."
+          },
+          "documentation": {
+            "type": "string",
+            "title": "Documentation",
+            "description": "The documentation of wetterdienst."
+          },
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "The hosted web app."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "reference",
+          "openapi",
+          "mcp",
+          "documentation",
+          "app"
+        ],
+        "title": "IndexAnswer",
+        "description": "What the root of the server answers: what it is, and where the way in is."
+      },
       "InterpolationSettings": {
         "properties": {
           "humanize": {
@@ -10230,6 +10307,18 @@
             ],
             "title": "Max Rows",
             "description": "The most groups the answer was cut to, as the last step."
+          },
+          "max_missing_run": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Missing Run",
+            "description": "The most values a group could lack in a row; null: no limit."
           }
         },
         "type": "object",
@@ -10243,7 +10332,8 @@
           "first",
           "year_start",
           "max_missing",
-          "max_rows"
+          "max_rows",
+          "max_missing_run"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."

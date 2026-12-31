@@ -626,7 +626,8 @@ The options are no query language. For counts, sums and means use [statistics](s
 <details>
 <summary>Reserved names, and what the server keeps</summary>
 
-`window`, `year_start`, `timezone`, `aggregate`, `having`, `per` and `max_missing` are reserved names: no option or
+`window`, `year_start`, `timezone`, `aggregate`, `having`, `per`, `max_missing`, `max_missing_run`, `missing_run`,
+`earliest`, `latest`, `complete` and `rank` are reserved names: no option or
 column will be given them for another meaning. Nothing is kept on the server between requests.
 
 </details>

@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """The input schemas of the MCP tools write an optional option as its plain type, not as `anyOf` with `null` (GH-4318).
 
-FastAPI writes `anyOf: [<type>, {"type": "null"}]` for every option that may be left out: 114 of them in the 15 tools,
+FastAPI writes `anyOf: [<type>, {"type": "null"}]` for every option that may be left out: 115 of them in the 15 tools,
 3,144 characters of the schemas of every client (the transform also takes the `default: false` of `all` into the plain
 type and the `null` out of the two-type options of `parameters`, `stations` and the like). A missing option is an option
 not given, and so is a `null` one, since FastMCP sends no query parameter whose argument is `null`: the last test
@@ -261,8 +261,8 @@ def test_the_input_schemas_differ_by_the_null_members_alone() -> None:
     after = _listed()
 
     assert set(before["tools"]) == set(after)
-    # the stand-in for the old behaviour does hold the null members: 114 options, the same number of schemas
-    assert sum(len(_members_of_null(tool.input_schema)) for tool in before["tools"].values()) == 114
+    # the stand-in for the old behaviour does hold the null members: 115 options, the same number of schemas
+    assert sum(len(_members_of_null(tool.input_schema)) for tool in before["tools"].values()) == 115
     for name, tool in after.items():
         old = before["tools"][name]
         expected = {

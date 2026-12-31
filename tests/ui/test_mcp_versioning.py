@@ -303,11 +303,16 @@ def test_the_version_reports_no_path_without_the_endpoint(monkeypatch: pytest.Mo
     assert (body["mcp_enabled"], body["mcp_path"], body["mcp_alias_path"]) == (False, None, None)
 
 
-def test_the_index_page_lists_the_pinned_path() -> None:
-    """The index page names `/mcp/v1` as the endpoint, and `/mcp` as the alias that follows the current version."""
-    text = TestClient(restapi.app).get("/").text
-    assert "<code>/mcp/v1</code>" in text
-    assert "<code>/mcp</code> follows the current version" in text
+def test_the_index_names_the_pinned_path() -> None:
+    """`/` names `/mcp/v1` as the endpoint, and none where there is no MCP."""
+    pytest.importorskip("fastmcp")
+    assert TestClient(restapi.app).get("/").json()["mcp"] == "/mcp/v1"
+
+
+def test_the_index_names_no_endpoint_without_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An instance without the `[mcp]` extra answers `null` for it at `/`."""
+    monkeypatch.setattr(restapi, "mcp_enabled", False)
+    assert TestClient(restapi.app).get("/").json()["mcp"] is None
 
 
 @pytest.mark.parametrize("path", MCP_PATHS)

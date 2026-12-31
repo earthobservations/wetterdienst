@@ -4038,11 +4038,11 @@ def kostra(
     type=click.STRING,
     required=True,
     help=(
-        "What to compute per group: one to five of count, mean, sum, min, max, earliest, latest, comma-separated. "
-        "count is the values that meet --filter, earliest and latest the first and last of them in time; min, max, "
-        "earliest and latest come with their date (min_at). A direction or a code has no mean or extreme; sum is for "
-        "amounts and, daily "
-        "or hourly, temperatures (degree days). Example: count or mean,max"
+        "What to compute per group: one to five of count, mean, sum, min, max, earliest, latest, longest_run, "
+        "comma-separated. count is the values that meet --filter, earliest and latest the first and last of them in "
+        "time; min, max, earliest and latest come with their date (min_at). longest_run is the most steps in a row "
+        "whose value meets --filter, which it needs, with its first date. A direction or a code has no mean or "
+        "extreme; sum is for amounts and, daily or hourly, temperatures (degree days). Example: count or mean,max"
     ),
 )
 @click.option(
@@ -4082,6 +4082,15 @@ def kostra(
         "How many values a group may lack and still be complete, with a mean and a sum (default 0: a group with a "
         "gap, a year that is not over or a year the window cuts has none). Keep it 0 to rank; raise it only for a gap "
         "you accept: the warning gaps-allowed counts what it lets in"
+    ),
+)
+@click.option(
+    "--max-missing-run",
+    "max_missing_run",
+    type=click.IntRange(0, 10000),
+    help=(
+        "The most values a group may lack in a row and still be complete. Needs --max-missing, the most in all. Each "
+        "group then has missing_run, its longest run"
     ),
 )
 @click.option(
@@ -4158,6 +4167,7 @@ def statistics(
     filter_: str | None,
     year_start: int | None,
     max_missing: int | None,
+    max_missing_run: int | None,
     having: str | None,
     sort: str | None,
     first: int | None,
@@ -4199,6 +4209,7 @@ def statistics(
             "filter": filter_,
             "year_start": year_start,
             "max_missing": max_missing,
+            "max_missing_run": max_missing_run,
             "having": having,
             "sort": sort,
             "first": first,

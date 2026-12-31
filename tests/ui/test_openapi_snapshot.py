@@ -191,10 +191,10 @@ def test_every_json_answer_has_a_schema() -> None:
 
 
 def test_the_pages_say_their_media_type() -> None:
-    """The index is HTML and `robots.txt` text."""
+    """The index is JSON and `robots.txt` text."""
     paths = build_document()["paths"]
 
-    assert set(paths["/"]["get"]["responses"]["200"]["content"]) == {"text/html"}
+    assert set(paths["/"]["get"]["responses"]["200"]["content"]) == {"application/json"}
     assert set(paths["/robots.txt"]["get"]["responses"]["200"]["content"]) == {"text/plain"}
 
 

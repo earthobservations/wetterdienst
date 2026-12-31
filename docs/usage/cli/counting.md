@@ -64,8 +64,8 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--aggregate`** · text · required
 
-  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` counts the values
-  that meet `--filter`.
+  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count`
+  counts the values that meet `--filter`, `longest_run` the most of them in a row (it needs a condition on `value`).
 
 - **`--by`** · text · optional
 
@@ -84,6 +84,11 @@ with `--rank` or `--distance`. Choose the time with
 - **`--max-missing`** · whole number, 0 to 10000 · optional
 
   How many values a group may lack and still have a mean and a sum (default 0). Keep 0 when you rank groups.
+
+- **`--max-missing-run`** · whole number, 0 to 10000 · optional
+
+  The most values a group may lack in a row and still have a mean and a sum. Needs `--max-missing` above 0, the most
+  in all. Each group then has `missing_run`, its longest run.
 
 - **`--having`** · text · optional
 
@@ -109,7 +114,7 @@ with `--rank` or `--distance`. Choose the time with
 <!-- /parameters -->
 <!-- /options -->
 
-`min`, `max`, `earliest` and `latest` come with their date (`min_at`, `latest_at`). Wind directions and weather codes
+`min`, `max`, `earliest`, `latest` and `longest_run` come with their date (`min_at`, `longest_run_at`). Wind directions and weather codes
 have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for daily or hourly temperatures. See
 [which aggregate for which parameter](../restapi/statistics.md#which-aggregate-for-which-parameter).
 
@@ -118,5 +123,5 @@ have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for da
 | What you see | Why | Exit |
 | --- | --- | --- |
 | `--aggregate` missing or unknown | it is required | `2` |
-| `mean` is null | the group has a gap: see `searched` and `expected`, and `--max-missing` | `0` |
+| `mean` is null | the group has a gap: see `searched` and `expected`, and `--max-missing` (and `--max-missing-run`) | `0` |
 | an empty answer | no values in the window | `0` |
