@@ -457,7 +457,7 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
   and the status of each refusal (422 for a text, 400 for a request that does not fit its series).
 
   The texts of its messages, the limits (settings) and the 40,000 characters of a tool's answer are not frozen.
-  `window`, percentiles, `by=decade`, `by=season` and `timezone` are kept for later options and are added without a
+  Percentiles, `by=decade`, `by=season` and `timezone` are kept for later options and are added without a
   change of what is here. `tests/model/test_group_statistics.py` and `tests/model/test_group_statistics_rules.py` hold
   the rules.
 
