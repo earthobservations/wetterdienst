@@ -417,7 +417,7 @@
   "tests/provider/hungaromet/observation/test_api.py::test_daily_values_are_what_the_file_writes": [["HungaroMetObservationValues daily/data", "d9b22919", 10, "8d1cf187e06214ef"]],
   "tests/provider/hungaromet/observation/test_api.py::test_hourly_precipitation_and_the_instantaneous_values_of_the_stamp": [["HungaroMetObservationValues hourly/data", "d9b22919", 30, "774ccecf7eda054f"]],
   "tests/provider/hungaromet/observation/test_api.py::test_hourly_wind_has_the_synoptic_and_the_mean_of_the_hour_beside_each_other": [["HungaroMetObservationValues hourly/data", "d9b22919", 18, "72fd8cffa3c658f0"]],
-  "tests/provider/hungaromet/observation/test_api.py::test_monthly_values_are_stamped_with_the_first_day_of_the_month": [["HungaroMetObservationValues monthly/data", "d9b22919", 6, "4cbc41677559ef87"]],
+  "tests/provider/hungaromet/observation/test_api.py::test_monthly_values_are_stamped_with_the_first_day_of_the_month": [["HungaroMetObservationValues monthly/data", "d9b22919", 9, "c73d92d68c99c809"]],
   "tests/provider/hungaromet/observation/test_api.py::test_only_the_parameter_that_is_not_told_is_read_again": [["HungaroMetObservationValues hourly/data", "d9b22919", 2562, "d2c59979173e2244"]],
   "tests/provider/hungaromet/observation/test_api.py::test_rain_precipitation_is_in_millimetres_of_the_day": [["HungaroMetObservationValues daily/rain", "d9b22919", 7, "042b99a6f5920d38"]],
   "tests/provider/hungaromet/observation/test_api.py::test_ten_minute_values_of_two_releases_are_one_series_where_they_overlap": [["HungaroMetObservationValues 10_minutes/data", "d9b22919", 10, "cdb39cb92d94451b"]],

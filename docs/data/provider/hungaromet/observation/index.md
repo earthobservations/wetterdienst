@@ -134,7 +134,8 @@ measured against the files of the finer resolution, is in the description of eac
 - the **daily** values of the automatic stations are those of a fixed UTC+1 day, all year, without daylight saving time
   (23:00 UTC of the day before to 23:00 UTC of the date), except the precipitation `rau`, which covers 05:40 UTC of the
   date to 05:40 UTC of the next day (the documentation says 06:00 to 06:00), and the minimum and maximum temperature
-  `tn`, `tx`, which cover 18:00 UTC of the day before to 18:00 UTC of the date;
+  `tn`, `tx`, which cover 18:00 UTC of the day before to 18:00 UTC of the date (for the potential evaporation `upe` the
+  UTC+1 day is assumed: the source states none, and it has no hourly values to compare);
 - the **daily precipitation of the rain stations** is that of the day from 06:45 of the date to 06:45 of the next (local
   time), read from a gauge, with the snow depth at 06:45;
 - the **monthly** values are the sums, means and extremes of the daily values of the month, and are null where the daily
