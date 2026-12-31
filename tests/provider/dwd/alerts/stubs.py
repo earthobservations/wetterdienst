@@ -20,6 +20,11 @@ CAP_MUL: bytes = (Path(__file__).parent / "files" / "cap_mul_fog.xml").read_byte
 
 _FILES = Path(__file__).parent / "files"
 
+#: A message of the `mul` product (district basis, a thunderstorm warning of 2026-12-31) as DWD published it, whose
+#: translations differ in more than the four texts: the Russian block writes the unit of the hail size in Cyrillic
+#: (`<2 [см]`) in its `parameters`. Only the polygons are cut to 5 points each (closed). GH-5428
+CAP_MUL_PARAMETERS: bytes = (_FILES / "cap_mul_thunderstorm.xml").read_bytes()
+
 #: Real messages of the `en` products of 2026-11-12, as DWD published them (a gale warning day on the coast of the North
 #: Sea and the Baltic), for the tests of the place filter (GH-4019). Nothing is cut. The warncells and names are the
 #: areas a warning is for, the polygons its event area:
