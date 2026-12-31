@@ -404,7 +404,7 @@ tool answers it where a call gives no `format`.
 | `completeness-unknown` | for how many series how many values a group should have is not known |
 | `ties-not-shown` | how many more groups tie with the last one `first` shows |
 | `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
-| `source-flags-unknown` | the check `source` is `hard` on a dataset in which no verdict of the source is read, so it leaves out nothing there |
+| `source-flags-unknown` | the check `source` is `hard` on a dataset or a parameter for which no verdict of the source is read, so it leaves out nothing there |
 | `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max` |
 | `answer-truncated` | a tool's answer was cut to the budget (below) |
 

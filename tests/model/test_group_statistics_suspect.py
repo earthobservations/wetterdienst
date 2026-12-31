@@ -11,6 +11,8 @@ import pytest
 from tests.model.statistics_stub import DAILY, at, serve_custom
 from tests.provider.value_stubs import ghcnd_by_station, serve
 from wetterdienst import Options, Settings
+from wetterdienst.model import source_flags
+from wetterdienst.model.source_flags import SourceCode, SourceFlags
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
 from wetterdienst.provider.noaa.ghcn import api as ghcn_api
@@ -81,3 +83,24 @@ def test_a_dataset_without_a_verdict_of_its_source_is_said_to_leave_out_nothing(
     begin_response()
     DwdObservationRequest(parameters=[DAILY]).all().values().statistics("count")
     assert "source-flags-unknown" not in {w["code"] for w in recorded_warnings()}
+
+
+def test_a_parameter_no_code_is_worded_for_is_named_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dataset with codes for some of its parameters names the others."""
+    codes = SourceFlags(
+        datasets=("daily/climate_summary",),
+        codes=(SourceCode("9", "wrong"),),
+        url="https://example.invalid",
+        quote="9 wrong",
+        parameters=("temperature_air_max_2m",),
+    )
+    monkeypatch.setitem(source_flags.SOURCE_FLAGS, "dwd/observation", (codes,))
+    serve_custom(monkeypatch, {"00001": {at(2024, 1, 1): -1.0}})
+    begin_response()
+    request = DwdObservationRequest(
+        parameters=[DAILY, "daily/climate_summary/temperature_air_max_2m"],
+        options=Options(plausibility={"source": "hard"}),
+    ).all()
+    request.values().statistics("count")
+    (warned,) = [w["message"] for w in recorded_warnings() if w["code"] == "source-flags-unknown"]
+    assert "daily/climate_summary/temperature_air_mean_2m of" in warned

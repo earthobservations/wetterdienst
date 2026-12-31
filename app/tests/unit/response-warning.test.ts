@@ -32,6 +32,7 @@ const NOT_MET = [
   'no-values-in-groups',
   'completeness-unknown',
   'ties-not-shown',
+  'source-flags-unknown',
   // other routes: `station-ids`, `providers`, `alerts`, `storm_cells`, the radar's frames
   'network-failed',
   'network-rate-limited',

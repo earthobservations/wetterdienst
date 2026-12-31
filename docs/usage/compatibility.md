@@ -452,8 +452,8 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
   added in a minor release, none is removed or renamed), the meaning of null and of `searched`, `expected`,
   `missing_run`, `complete`, `rank` and `usable` (the thirteen rules of the completeness), the keys of the answer
   (`series`, `first_timestamp`, `last_timestamp`, `over_groups`, `groups`, each aggregate and its `<aggregate>_at`,
-  `metadata.search.totals.groups*`), the codes of its warnings (`incomplete-groups`, `no-values-in-groups`,
-  `completeness-unknown`, `ties-not-shown`, and `rows-capped`, `extreme-flagged` and `answer-truncated` as for `values`)
+  `metadata.search.totals.groups*`), the codes of its warnings (`incomplete-groups`, `gaps-allowed`, `no-values-in-groups`,
+  `completeness-unknown`, `ties-not-shown`, `source-flags-unknown`, and `rows-capped`, `extreme-flagged` and `answer-truncated` as for `values`)
   and the status of each refusal (422 for a text, 400 for a request that does not fit its series).
 
   The texts of its messages, the limits (settings) and the 40,000 characters of a tool's answer are not frozen.

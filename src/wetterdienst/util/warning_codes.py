@@ -469,8 +469,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "source-flags-unknown",
         "statistics",
-        "The plausibility check `source` is `hard` for a dataset in which no flag of the source that says a value "
-        "failed its check is read, so it leaves out nothing there.",
+        "The plausibility check `source` is `hard` for a dataset or a parameter in which no flag of the source that "
+        "says a value failed its check is read, so it leaves out nothing there.",
         "Do not read the values as quality controlled by the source; its own documentation says what was checked.",
         "`statistics`, with the check `source` in the mode `hard`.",
     ),
