@@ -8,6 +8,7 @@ taken against `api._now`.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import threading
 import time
@@ -15,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlsplit
 
+import polars as pl
 import pytest
 
 from tests.provider.value_stubs import _options, stations_result
@@ -26,6 +28,8 @@ from wetterdienst.util import network
 if TYPE_CHECKING:
     from collections.abc import Generator
     from pathlib import Path
+
+    from wetterdienst.provider.fmi.observation.api import FmiObservationValues
 
 STATION = "100971"
 #: the moment the tests take for now
@@ -49,14 +53,18 @@ class Server:
     def __init__(self) -> None:
         """Serve readings until given something else to serve."""
         self.asked: list[str] = []
+        self.queries: list[str] = []
         self.error: bytes | None = None
+        #: bodies to answer the next requests with, before anything else
+        self.next: list[bytes] = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 start = parse_qs(urlsplit(self.path).query)["starttime"][0]
                 outer.asked.append(start[:10])
-                body = outer.error or _BODY.format(time=start).encode()
+                outer.queries.append(urlsplit(self.path).query)
+                body = outer.next.pop(0) if outer.next else outer.error or _BODY.format(time=start).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -76,6 +84,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Generator[Server]:
     threading.Thread(target=server.instance.serve_forever, daemon=True).start()
     monkeypatch.setattr(fmi_api, "_BASE_URL", server.url)
     monkeypatch.setattr(fmi_api, "_now", lambda: NOW)
+    monkeypatch.setattr(fmi_api, "_AGAIN_AFTER_SECONDS", 0.0)
     yield server
     server.instance.shutdown()
     server.instance.server_close()
@@ -165,17 +174,85 @@ _EMPTY = b'<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" num
 
 
 def test_an_empty_answer_for_an_old_window_is_not_kept(server: Server, tmp_path: Path) -> None:
-    """FMI has answered a list without observations and then them (GH-5406): each read asks again."""
+    """FMI has answered a list without observations and then them (GH-5406): each read asks again, twice."""
     end = NOW - dt.timedelta(days=100)
     start = end - dt.timedelta(days=1)
     server.error = _EMPTY
     for _ in range(2):
         with pytest.raises(AssertionError):
             _read(tmp_path, start, end)
-    assert len(server.asked) == 2
+    assert len(server.asked) == 4
 
     server.error = None
     _read(tmp_path, start, end)
     _read(tmp_path, start, end)
     # the answer with observations is asked once and kept
-    assert len(server.asked) == 3
+    assert len(server.asked) == 5
+
+
+def _values(
+    tmp_path: Path, start: dt.datetime, end: dt.datetime, began: dt.datetime | None = None
+) -> FmiObservationValues:
+    request = FmiObservationRequest(
+        parameters=[("hourly", "data")],
+        start=start,
+        end=end,
+        settings=Settings(cache_dir=tmp_path, cache_disable=False),
+        options=_options(drop_nulls=False),
+    )
+    stations = stations_result(request, "hourly", "data", STATION)
+    if began:
+        stations = dataclasses.replace(stations, df=stations.df.with_columns(start_timestamp=pl.lit(began)))
+    return stations.values()
+
+
+@pytest.mark.parametrize("ago", [dt.timedelta(days=100), dt.timedelta(days=1)], ids=["old", "recent"])
+def test_an_empty_answer_is_asked_for_once_more(server: Server, tmp_path: Path, ago: dt.timedelta) -> None:
+    """The second answer is taken, under another address so that no cache on the way gives the first again (GH-5423)."""
+    server.next = [_EMPTY]
+    end = NOW - ago
+    values = _values(tmp_path, end - dt.timedelta(days=1), end)
+    assert not values.all().df.is_empty()
+    first, second = server.queries
+    assert second.startswith(f"{first}&retry=")
+    # and kept under the address without it
+    assert not _values(tmp_path, end - dt.timedelta(days=1), end).all().df.is_empty()
+    assert len(server.queries) == 2
+
+
+def test_a_recent_window_that_stays_empty_is_not_asked_twice_from_the_cache(server: Server, tmp_path: Path) -> None:
+    """What the cache holds is the second answer."""
+    server.error = _EMPTY
+    end = NOW - dt.timedelta(days=1)
+    for _ in range(2):
+        assert _values(tmp_path, end - dt.timedelta(days=1), end).all().df.is_empty()
+    assert len(server.asked) == 2
+
+
+def test_no_window_before_the_station_began_is_asked_twice(server: Server, tmp_path: Path) -> None:
+    """Nothing is expected there."""
+    server.error = _EMPTY
+    end = NOW - dt.timedelta(days=100)
+    values = _values(tmp_path, end - dt.timedelta(weeks=4), end, began=end - dt.timedelta(days=10))
+    assert values.all().df.is_empty()
+    # of the four weeks, the two that ended before the station began are asked once
+    assert len(server.asked) == 2 + 2 * 2
+
+
+def test_after_five_windows_that_stayed_empty_no_other_is_asked_twice(server: Server, tmp_path: Path) -> None:
+    """A gap costs five requests more, in each walk."""
+    server.error = _EMPTY
+    end = NOW - dt.timedelta(days=100)
+    values = _values(tmp_path, end - dt.timedelta(weeks=8), end)
+    for _ in range(2):
+        server.asked.clear()
+        assert values.all().df.is_empty()
+        assert len(server.asked) == 8 + 5
+
+
+def test_a_window_that_has_data_the_second_time_does_not_count(server: Server, tmp_path: Path) -> None:
+    """Only a window that stayed empty does."""
+    end = NOW - dt.timedelta(days=100)
+    server.next = [_EMPTY, _BODY.format(time=f"{end - dt.timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}").encode()] * 7
+    assert not _values(tmp_path, end - dt.timedelta(weeks=7), end).all().df.is_empty()
+    assert len(server.asked) == 14

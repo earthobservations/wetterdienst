@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
 from urllib.parse import urlencode
@@ -36,13 +37,19 @@ from wetterdienst.provider.fmi.observation.parser import (
     parse_fmi_observations,
     parse_fmi_stations,
 )
+from wetterdienst.util.cancellation import answer_is_due, check
 from wetterdienst.util.network import download_file, drop_cached_file
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
+    from typing_extensions import Unpack
+
+    from wetterdienst.model.result import ValuesResult
+    from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
+    from wetterdienst.util.network import File
 
 log = logging.getLogger(__name__)
 
@@ -117,6 +124,27 @@ def _window_expiry(end: dt.datetime) -> CacheExpiry:
 _FIRST_YEAR = 1800
 
 
+#: the pause before an empty answer is asked for once more (GH-5423)
+_AGAIN_AFTER_SECONDS = 1.0
+#: after so many windows of a walk that were empty the second time too, no other one is asked for twice: they are a gap,
+#: and asking twice would double what the gap costs against 600 requests in 5 minutes
+_MOST_EMPTY_TWICE = 5
+
+
+def _pause(seconds: float) -> None:
+    """Wait, and leave as soon as the request this is for has been given up."""
+    until = time.monotonic() + seconds
+    while (left := until - time.monotonic()) > 0:
+        check()
+        time.sleep(min(left, 0.1))
+    check()
+
+
+def _is_empty_list(content: bytes) -> bool:
+    """Tell whether an answer without observations is the list they are answered in, and no error."""
+    return is_feature_collection(content) and b"ExceptionReport" not in content
+
+
 def _time_windows(
     start: dt.datetime,
     end: dt.datetime,
@@ -140,6 +168,35 @@ def _time_windows(
 
 class FmiObservationValues(TimeseriesValues):
     """Values class for FMI observation data."""
+
+    #: the windows of the walk in hand that were empty the second time too (`_may_ask_again`)
+    _empty_twice = 0
+
+    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
+        """Query the stations, counting for as long as the walk runs the windows that stayed empty."""
+        self._begin_or_end_walk()
+        try:
+            yield from super().query(**rows)
+        finally:
+            self._begin_or_end_walk()
+
+    def _forget_walk_state(self) -> None:
+        self._empty_twice = 0
+
+    def _may_ask_again(self, station_id: str, start: dt.datetime, end: dt.datetime) -> bool:
+        """Tell whether an empty answer for a window of the station is worth asking for once more.
+
+        Not outside the station's operating period, as far as the station list has it, not after
+        `_MOST_EMPTY_TWICE` windows that stayed empty, and not where the answer in part is due.
+        """
+        if self._empty_twice >= _MOST_EMPTY_TWICE or answer_is_due() is not None:
+            return False
+        station = self._sr.df.filter(pl.col("station_id") == station_id)
+        began = station.get_column("start_timestamp").min()
+        ended = station.get_column("end_timestamp")
+        # a station that is still on has no end
+        ended = None if ended.null_count() else ended.max()
+        return (began is None or end >= began) and (ended is None or start <= ended)
 
     def _files_of(
         self,
@@ -203,6 +260,35 @@ class FmiObservationValues(TimeseriesValues):
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`)
         return df.unique(subset=["parameter", "timestamp"], keep="first", maintain_order=True)
 
+    def _ask(
+        self, url: str, ttl: CacheExpiry, station_id: str, settings: Settings, *, fetch_url: str | None = None
+    ) -> tuple[File, bytes, pl.DataFrame] | None:
+        """Ask for a window and read the answer; None where the station is one FMI refuses."""
+        file = download_file(
+            url=url,
+            cache_dir=settings.cache_dir,
+            ttl=ttl,
+            client_kwargs=settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+            fetch_url=fetch_url,
+        )
+        # a station reporting no data for a window yields an empty (200) response, so a failure here
+        # is a real transport/HTTP one, a 404 included, and is raised: swallowed it read as a station
+        # without data (GH-2461). The exception is the 400 "Unknown 'fmisid' value!" that FMI answers
+        # for a few stations of its own catalogue, which have no data and are warned about. Any 400
+        # is dropped, since the status is all this sees: FMI answers 400 as well for a stored query or
+        # parameter it no longer has, which the warning is then the only sign of. A failed
+        # connection (NoInternetError) is raised, as any other failure.
+        if file.status != 400:
+            file.raise_if_exception()
+        if isinstance(file.content, Exception):
+            note_skipped_download(file.skip_cause)
+            log.warning(f"Failed to fetch FMI data for station {station_id}: {file.content}")
+            return None
+        content = file.content.read()
+        return file, content, parse_fmi_observations(content)
+
     def _collect_window(
         self,
         station_id: str,
@@ -228,32 +314,39 @@ class FmiObservationValues(TimeseriesValues):
             query["timestep"] = timestep
         url = f"{_BASE_URL}?{urlencode(query)}"
         ttl = _window_expiry(end)
-        file = download_file(
-            url=url,
-            cache_dir=settings.cache_dir,
-            ttl=ttl,
-            client_kwargs=settings.fsspec_client_kwargs,
-            cache_disable=settings.cache_disable,
-            use_certifi=settings.use_certifi,
-        )
-        # a station reporting no data for a window yields an empty (200) response, so a failure here
-        # is a real transport/HTTP one, a 404 included, and is raised: swallowed it read as a station
-        # without data (GH-2461). The exception is the 400 "Unknown 'fmisid' value!" that FMI answers
-        # for a few stations of its own catalogue, which have no data and are warned about. Any 400
-        # is dropped, since the status is all this sees: FMI answers 400 as well for a stored query or
-        # parameter it no longer has, which the warning is then the only sign of. A failed
-        # connection (NoInternetError) is raised, as any other failure.
-        if file.status != 400:
-            file.raise_if_exception()
-        if isinstance(file.content, Exception):
-            note_skipped_download(file.skip_cause)
-            log.warning(f"Failed to fetch FMI data for station {station_id}: {file.content}")
+        answer = self._ask(url, ttl, station_id, settings)
+        if answer is None:
             return pl.DataFrame()
-        content = file.content.read()
-        df = parse_fmi_observations(content)
+        file, content, df = answer
+        # FMI now and then answers an empty list for data it has (GH-5423), so such an answer is asked for once more.
+        # One from the cache is the second answer already
+        if (
+            df.is_empty()
+            and not file.from_cache
+            and _is_empty_list(content)
+            and self._may_ask_again(station_id, start, end)
+        ):
+            drop_cached_file(
+                url,
+                settings.cache_dir,
+                ttl,
+                settings.fsspec_client_kwargs,
+                cache_disable=settings.cache_disable,
+                use_certifi=settings.use_certifi,
+                cooldown=False,
+            )
+            _pause(_AGAIN_AFTER_SECONDS)
+            # FMI's gateway keeps an answer for ten minutes: under the same address it may give the empty one again.
+            # A parameter the service does not know is ignored; the answer is kept under the address without it
+            answer = self._ask(url, ttl, station_id, settings, fetch_url=f"{url}&retry={time.time_ns()}")
+            if answer is None:
+                return pl.DataFrame()
+            file, content, df = answer
+            if df.is_empty():
+                self._empty_twice += 1
         # an empty result is normally a station reporting no data; distinguish a genuine server
         # error (returned as an ExceptionReport with HTTP 200, or some other page) so it is not silently swallowed.
-        if df.is_empty() and (not is_feature_collection(content) or b"ExceptionReport" in content):
+        if df.is_empty() and not _is_empty_list(content):
             # a request the server turns down (a parameter or a query it does not have) is the same at the next
             # request; any other exception, a rate limit or a failure of its own, may be gone
             codes = set(extract_exception_codes(content))

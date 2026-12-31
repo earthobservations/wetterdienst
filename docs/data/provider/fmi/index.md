@@ -83,7 +83,8 @@ The [MCP](../../../usage/mcp.md) tool `values`:
   request is at most 7 days of hourly or finer data of one station, so 600 are over 11 years.
 - **Cache:** the answer for a week of hourly, or a year of daily, data that ended over 30 days ago is kept for a week,
   a newer one for 5 minutes. An older one without observations is not kept: FMI has sent such an answer for a week it
-  had observations of. FMI checks observations by hand some time after they are made
+  had observations of. A first empty answer is asked for once more after a second, within the station's operating period
+  and until five windows of a request have stayed empty. FMI checks observations by hand some time after they are made
   ([metadata record](https://www.paikkatietohakemisto.fi/geonetwork/srv/api/records/bf238561-eb04-4c0b-b9dc-113fb5c6b3c4),
   in Finnish), so a correction can show up to a week late. A long request that runs out of time over REST or MCP
   usually gets further when it is made again, unless many of its files are newer or without observations. One year of
