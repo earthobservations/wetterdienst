@@ -244,15 +244,24 @@ def test_after_five_windows_that_stayed_empty_no_other_is_asked_twice(server: Se
     server.error = _EMPTY
     end = NOW - dt.timedelta(days=100)
     values = _values(tmp_path, end - dt.timedelta(weeks=8), end)
-    for _ in range(2):
+    for read in (values.all, lambda: values.statistics(aggregate="count"), values.all):
         server.asked.clear()
-        assert values.all().df.is_empty()
+        read()
         assert len(server.asked) == 8 + 5
 
 
-def test_a_window_that_has_data_the_second_time_does_not_count(server: Server, tmp_path: Path) -> None:
-    """Only a window that stayed empty does."""
-    end = NOW - dt.timedelta(days=100)
-    server.next = [_EMPTY, _BODY.format(time=f"{end - dt.timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}").encode()] * 7
-    assert not _values(tmp_path, end - dt.timedelta(weeks=7), end).all().df.is_empty()
-    assert len(server.asked) == 14
+def test_a_recent_window_that_was_not_asked_twice_is_asked_by_the_next_read(
+    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Where no more are asked twice, an empty answer is not confirmed, and not kept."""
+    monkeypatch.setattr(fmi_api, "_MOST_EMPTY_TWICE", 1)
+    server.error = _EMPTY
+    end = NOW - dt.timedelta(days=1)
+    values = _values(tmp_path, end - dt.timedelta(weeks=3), end)
+    assert values.all().df.is_empty()
+    assert len(server.asked) == 3 + 1
+    server.asked.clear()
+    server.error = None
+    assert not values.all().df.is_empty()
+    # the first is the second answer, from the cache; the two that were asked once are asked again
+    assert len(server.asked) == 2

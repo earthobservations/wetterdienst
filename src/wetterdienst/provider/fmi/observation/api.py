@@ -44,10 +44,9 @@ from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from typing_extensions import Unpack
-
+    from wetterdienst.model.group_statistics import StatisticsRun
     from wetterdienst.model.result import ValuesResult
-    from wetterdienst.model.row_selection import RowOptions
+    from wetterdienst.model.row_selection import RowSelection
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -169,33 +168,24 @@ def _time_windows(
 class FmiObservationValues(TimeseriesValues):
     """Values class for FMI observation data."""
 
-    #: the windows of the walk in hand that were empty the second time too (`_may_ask_again`)
+    #: the windows of the walk in hand that were empty the second time too (`_collect_window`)
     _empty_twice = 0
 
-    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
-        """Query the stations, counting for as long as the walk runs the windows that stayed empty."""
+    def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
+        """Walk the stations, counting anew the windows that stayed empty."""
         self._begin_or_end_walk()
-        try:
-            yield from super().query(**rows)
-        finally:
-            self._begin_or_end_walk()
+        yield from super()._walk(selection, statistics)
 
     def _forget_walk_state(self) -> None:
         self._empty_twice = 0
 
-    def _may_ask_again(self, station_id: str, start: dt.datetime, end: dt.datetime) -> bool:
-        """Tell whether an empty answer for a window of the station is worth asking for once more.
-
-        Not outside the station's operating period, as far as the station list has it, not after
-        `_MOST_EMPTY_TWICE` windows that stayed empty, and not where the answer in part is due.
-        """
-        if self._empty_twice >= _MOST_EMPTY_TWICE or answer_is_due() is not None:
-            return False
+    def _in_operation(self, station_id: str, start: dt.datetime, end: dt.datetime) -> bool:
+        """Tell whether a window meets the station's operating period, as far as the station list has it."""
         station = self._sr.df.filter(pl.col("station_id") == station_id)
-        began = station.get_column("start_timestamp").min()
+        began = cast("dt.datetime | None", station.get_column("start_timestamp").min())
         ended = station.get_column("end_timestamp")
         # a station that is still on has no end
-        ended = None if ended.null_count() else ended.max()
+        ended = None if ended.null_count() else cast("dt.datetime | None", ended.max())
         return (began is None or end >= began) and (ended is None or start <= ended)
 
     def _files_of(
@@ -324,8 +314,9 @@ class FmiObservationValues(TimeseriesValues):
             df.is_empty()
             and not file.from_cache
             and _is_empty_list(content)
-            and self._may_ask_again(station_id, start, end)
+            and self._in_operation(station_id, start, end)
         ):
+            # not kept, whether it is asked again now or not: an unconfirmed answer is asked by the next read
             drop_cached_file(
                 url,
                 settings.cache_dir,
@@ -335,15 +326,18 @@ class FmiObservationValues(TimeseriesValues):
                 use_certifi=settings.use_certifi,
                 cooldown=False,
             )
-            _pause(_AGAIN_AFTER_SECONDS)
-            # FMI's gateway keeps an answer for ten minutes: under the same address it may give the empty one again.
-            # A parameter the service does not know is ignored; the answer is kept under the address without it
-            answer = self._ask(url, ttl, station_id, settings, fetch_url=f"{url}&retry={time.time_ns()}")
-            if answer is None:
-                return pl.DataFrame()
-            file, content, df = answer
-            if df.is_empty():
-                self._empty_twice += 1
+            # not after so many windows that stayed empty, and not where the answer in part is due
+            if self._empty_twice < _MOST_EMPTY_TWICE and answer_is_due() is None:
+                _pause(_AGAIN_AFTER_SECONDS)
+                # FMI's gateway keeps an answer for ten minutes: under the same address it may give the empty one
+                # again. A parameter the service does not know is ignored; the answer is kept under the address
+                # without it
+                answer = self._ask(url, ttl, station_id, settings, fetch_url=f"{url}&retry={time.time_ns()}")
+                if answer is None:
+                    return pl.DataFrame()
+                file, content, df = answer
+                if df.is_empty() and _is_empty_list(content):
+                    self._empty_twice += 1
         # an empty result is normally a station reporting no data; distinguish a genuine server
         # error (returned as an ExceptionReport with HTTP 200, or some other page) so it is not silently swallowed.
         if df.is_empty() and not _is_empty_list(content):
