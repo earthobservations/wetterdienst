@@ -1718,7 +1718,8 @@ _TimezoneField = Annotated[
     Field(
         description="The time zone whose calendar `year`, `month`, `day` and `hour` are read in, by name: "
         "`Europe/Berlin`. It applies to `filter`, `by`, `sort` and `year_start`, and a `timestamp` without an offset "
-        "is read in it, so that `2024` is the local year. Timestamps of the answer stay UTC. Only for values finer "
+        "is read in it and not in UTC, so that `2024` is the local year. Timestamps of "
+        "the answer stay UTC. Only for values finer "
         "than daily (the day of a daily value is the provider's own). Default UTC.",
     ),
 ]

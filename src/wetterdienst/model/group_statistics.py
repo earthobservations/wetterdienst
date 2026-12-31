@@ -1825,6 +1825,8 @@ def reduce_series(  # noqa: C901, PLR0915
             low = w0 if w0 is not None else first_ts
             high = w1 if w1 is not None else (last_ts if w0 is None else None)
             inside = pl.lit(value=True)
+            # the stamp a cell reaches, which `lower` is held against
+            reaches = pl.col("timestamp")
             if low is not None:
                 # a cell begins where its step does: the day of a value dated 06:00 begins at 00:00, before the value.
                 # A month or a year the window begins inside has passed, as a window counts them: its cell is not
@@ -1834,11 +1836,13 @@ def reduce_series(  # noqa: C901, PLR0915
                 if calendar_step and from_window:
                     lower = _ceil(series.resolution, low)
                 elif plan.zone and series.resolution in _STEP:
-                    # the cells of a zone are quarters of an hour, of which those before the step of `low` are no part
+                    # the cells of a zone are quarters of an hour, stamped at their first step: one belongs where its
+                    # last step is not before the step of `low`, and the quarters before that do not
                     lower = _on_the_clock(low, _STEP[series.resolution], up=False)
+                    reaches += (pl.col("_w") - 1) * pl.duration(minutes=_STEP[series.resolution])
                 else:
                     lower = _floor(series.resolution, low)
-                inside &= pl.col("timestamp") >= lower
+                inside &= reaches >= lower
             if high is not None:
                 inside &= pl.col("timestamp") <= high
             # the last step of a cell: the cell's own stamp but where a cell holds several

@@ -357,6 +357,30 @@ def test_no_group_is_made_of_the_quarters_before_the_window(
     assert got == sorted(local)
 
 
+@pytest.mark.parametrize(
+    ("resolution", "minutes", "by", "timestamp"),
+    [
+        ("1_minute", 1, "year,month,day", "2024-06-01T23:50/2024-06-03T12:00"),
+        ("5_minutes", 5, "year,month", "2024-05-31T23:50/2024-06-02T12:00"),
+        ("5_minutes", 5, "year,month,day,hour", "2024-06-01T05:50/2024-06-01T07:59"),
+    ],
+)
+def test_a_group_the_window_begins_in_the_last_quarter_of_is_incomplete(
+    resolution: str, minutes: int, by: str, timestamp: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The quarter is stamped with its first step, which lies before the window: its group expects all the same."""
+    low, high = parse_timestamp_window(timestamp, "Europe/Berlin")
+    monkeypatch.setattr(group_statistics, "_now", lambda: _NOW)
+    readings = dict.fromkeys(_steps(low, high, dt.timedelta(minutes=minutes)), 1.0)
+    parameter = "precipitation_amount"
+    serve_custom(monkeypatch, {"01048": readings}, resolution=resolution, dataset="precipitation", parameter=parameter)
+    request = DwdObservationRequest(parameters=[(resolution, "precipitation", parameter)], start=low, end=high).all()
+    result = request.values().statistics("sum,count", by=by, timezone="Europe/Berlin")
+    first = result.series_dicts()[0]["groups"][0]
+    assert first["expected"] > first["searched"]
+    assert (first["complete"], first["sum"]) == (False, None)
+
+
 def _steps(low: dt.datetime, high: dt.datetime, step: dt.timedelta) -> list[dt.datetime]:
     stamps = []
     stamp = _first(low, step)
