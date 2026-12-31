@@ -582,7 +582,9 @@ The cases that are **probably good**, the known false positives, are two: the ho
 
 Two readings of one station at one timestamp can contradict each other though each is plausible alone: a daily mean wind of 4.9 m/s beside a gust of 4.8 m/s, a dew point 40 K above the air.
 
-The check `relations` holds the readings of **one row** (the same station, the same timestamp, the same file: a dataset the provider collects whole) to the relations of the table below, and the sunshine of a day to the length of the day at the station (the sources are in the table). It judges every observation network that has two parameters of the table in one dataset, in both modes: **soft** by default, **hard** nulls both readings of a broken pair.
+The check `relations` holds the readings of **one row** (the same station, the same timestamp, the same file: a dataset the provider collects whole) to the relations of the table below, and the sunshine of a day to the length of the day at the station (the sources are in the table).
+
+It judges every observation network that has two parameters of the table in one dataset, in both modes: **soft** by default, **hard** nulls both readings of a broken pair.
 
 <details>
 <summary>The table of relations and its tolerances</summary>
@@ -768,7 +770,7 @@ This follows from the rule, is kept (it is the same rule that `stuck`, `source` 
 ### The effect on `step`
 
 <details>
-<summary>Flags of `step` before and after</summary>
+<summary>Flags of <code>step</code> before and after</summary>
 
 `relations` runs before `step`, so the readings it flags leave the series `step` judges (above).
 

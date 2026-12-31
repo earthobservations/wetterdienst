@@ -1663,6 +1663,46 @@ html[data-docs]:not(.dark) {
   font-size: 0.875em;
 }
 
+/* the table of licences and credit lines (GH-5104): it fits its column, an address in a credit line breaking where it has to,
+   and on a phone each provider is a block of four lines rather than four narrow columns */
+.docs-prose .docs-licences td:last-child a {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 639px) {
+  .docs-prose .docs-licences :is(table, tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+  .docs-prose .docs-licences thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .docs-prose .docs-licences tr {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--ui-border);
+  }
+  .docs-prose .docs-licences td {
+    border: 0;
+    padding: 0.125rem 0;
+    overflow-wrap: anywhere;
+  }
+  .docs-prose .docs-licences td:first-child {
+    font-weight: 600;
+  }
+  .docs-prose .docs-licences td:nth-child(2)::before {
+    content: "Networks: ";
+  }
+  .docs-prose .docs-licences td:nth-child(3)::before {
+    content: "Licence: ";
+  }
+  .docs-prose .docs-licences td:nth-child(4)::before {
+    content: "Credit line: ";
+  }
+}
+
 /* the text of a callout (a note, a tip, a warning, a caution) is the page's: in the light theme the callout's own colour leaves
    2.7:1 of a warning and 2.9:1 of a tip on their tints. The kind is said by the tint, the edge and the icon (GH-5038) */
 .docs-prose .docs-callout {

@@ -1,15 +1,20 @@
 # Providers
 
-How every provider reads a calm, a trace, an obscured sky or a missing value is on
-[special values](../special_values.md); the parameter tables of each provider say what its source writes.
-The `unit` column of those tables is the unit the provider publishes the parameter in, `unit_source` in the
-answer of `coverage` where it differs from `unit`; the values come back in the unit `coverage` gives as `unit` and
-`glossary` lists (Kelvin as degrees Celsius, eighths of the sky as a percentage), unless `convert_units` is off.
+Every provider has a page here, with its networks, datasets and parameter tables and a link to its terms. Read these
+two beside it:
 
-The licence each provider publishes its data under and the credit line it asks for are in one table on
-[licences and credit lines](licenses.md), built from the provider metadata. Each provider's page below links its terms
-and, in different detail, says what they ask of you. What the project does with the data, what the providers that need a
-key say about sharing it, and what the repository's own files hold is on [what wetterdienst does with the data](data-use.md).
+- [Special values](../special_values.md): how every provider reads a calm, a trace, an obscured sky or a missing value.
+  The parameter tables of each provider say what its source writes.
+- [Licences and credit lines](licenses.md): the licence each provider publishes its data under and the credit line it
+  asks for, in one table built from the provider metadata. Each provider's page links its terms and, in different
+  detail, says what they ask of you.
+
+The `unit` column of the parameter tables is the unit the provider publishes the parameter in (`unit_source` in the
+answer of `coverage`, where it differs from `unit`). The values come back in the unit that `coverage` gives as `unit`
+and `glossary` lists (Kelvin as degrees Celsius, eighths of the sky as a percentage), unless `convert_units` is off.
+
+What the project does with the data, what the providers that need a key say about sharing it, and what the repository's
+own files hold is on [what wetterdienst does with the data](data-use.md).
 
 ```{toctree}
 :hidden:
