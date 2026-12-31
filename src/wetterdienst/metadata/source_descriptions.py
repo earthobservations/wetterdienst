@@ -427,14 +427,14 @@ _HM_RAIN = {
     "code as `raw:`), and 0 no snow or unknown (read as 0.0, which is not always no snow).",
     "rf1": (
         'Code of the form of the precipitation of the day ("napi csapadékalak"), from 06:45 of the date to 06:45 of '
-        'the next day in local time ("HLT"), of HungaroMet\'s own list: 0 drizzle or freezing fog drizzle, 1 rain, 2 '
-        "freezing rain or freezing drizzle, 3 shower, 4 snow or sleet, 5 snow shower, 6 hail or ice pellets, 7 "
-        "thunderstorm, 8 thunderstorm with snow, 9 thunderstorm with hail, 10 thunder, a dry thunderstorm (lightning, "
-        "no precipitation). -999 where none is recorded."
+        'the next day in local time ("HLT"), of HungaroMet\'s own list: 0 drizzle or fog drizzle, 1 rain, 2 freezing '
+        "rain or freezing drizzle, 3 shower, 4 snow or sleet, 5 snow shower, 6 hail or ice pellets, 7 thunderstorm, 8 "
+        "thunderstorm with snow, 9 thunderstorm with hail, 10 thunder, a dry thunderstorm (lightning, no "
+        "precipitation). The list has no code for a dry day: in the data such a day has -999, which is null."
     ),
     "rf2": (
         'Code of the secondary form of the precipitation of the day ("napi másodlagos csapadékalak"), of the same '
-        "window and list of codes as `rf1`, -999 where none is recorded."
+        "window and list of codes as `rf1`, -999 (null) where there is none."
     ),
 }
 _HUNGAROMET = {

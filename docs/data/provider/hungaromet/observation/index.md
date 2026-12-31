@@ -156,7 +156,9 @@ Not read, with the reason:
 #### Missing values
 
 A missing value is `-999` in every column, which is null here with the text as the last token of `quality_flags`
-(`raw:-999`). The snow depth of the rain stations (`rh`) is a depth in centimetres or a code: `-3` patches of snow, `-2`
+(`raw:-999`). In the form of the precipitation a null is normally not a gap: HungaroMet has no code for a dry day, so
+on the days checked `rf1` was `-999` only where no precipitation was measured, and `rf2` is `-999` where there is no
+second form. The snow depth of the rain stations (`rh`) is a depth in centimetres or a code: `-3` patches of snow, `-2`
 under 0.5 cm, `-1` not measurable; these three are null with their text (`raw:-3`), and `0` is no snow (or none known).
 
 #### Hourly values before 2020-12-01

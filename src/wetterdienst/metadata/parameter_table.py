@@ -103,7 +103,8 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 #   summary reads as "no value, take the next station's" and answers with a station that had one.
 # - the weather codes an observation writes only where something was reported (``weather``, ``weather_past``,
 #   ``weather_secondary_past``: DWD's WW is -1 for "nothing to report", a null, in 60 to 70 % of the hours, and a
-#   synoptic report has no past weather in a dry window): a summary would answer from a station further out.
+#   synoptic report has no past weather in a dry window), and ``precipitation_form*_observer`` (HungaroMet's rain
+#   gauges have no code for a dry day): a summary would answer from a station further out.
 # - a wind direction (``wind_direction*``): a blend of 350 and 10 degrees gives south, which is why interpolation
 #   refuses it, but a provider nulls the direction of a calm (DWD's 990, `raw:0` and the like), "no direction here",
 #   which a summary reads as "no value, take the next station's" and answers with a bearing from a station further out.
@@ -1379,7 +1380,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Coded form of the precipitation of the day as the observer of a rain gauge records it, in HungaroMet's codes "
         "(0 drizzle, 1 rain, 2 freezing rain, ... 10 dry thunderstorm), which are not those of `precipitation_form`.",
         aggregation="code",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "precipitation_form_secondary_observer",
@@ -1387,7 +1387,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Coded second form of the precipitation of the day as the observer of a rain gauge records it, in the codes of "
         "`precipitation_form_observer`.",
         aggregation="code",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "precipitation_intensity_mean",

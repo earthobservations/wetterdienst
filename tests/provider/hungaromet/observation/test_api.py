@@ -739,7 +739,11 @@ def test_hourly_precipitation_and_the_instantaneous_values_of_the_stamp() -> Non
 def test_monthly_values_are_stamped_with_the_first_day_of_the_month() -> None:
     """13711, January to March 2026: `rau` 22.8, 37.6, 18.6 and `t` -1.6, 3.7, 7.8, the months as 2026-01-01 ..."""
     df = _values(
-        [("monthly", "data", "precipitation_amount"), ("monthly", "data", "temperature_air_mean")],
+        [
+            ("monthly", "data", "precipitation_amount"),
+            ("monthly", "data", "temperature_air_mean"),
+            ("monthly", "data", "evaporation_amount_potential"),
+        ],
         "2026-01-01",
         "2026-03-01",
         "13711",
@@ -748,6 +752,7 @@ def test_monthly_values_are_stamped_with_the_first_day_of_the_month() -> None:
     months = ["2026-01-01 00:00", "2026-02-01 00:00", "2026-03-01 00:00"]
     assert _series(df, "precipitation_amount") == list(zip(months, [22.8, 37.6, 18.6], strict=True))
     assert _series(df, "temperature_air_mean") == list(zip(months, [-1.6, 3.7, 7.8], strict=True))
+    assert _series(df, "evaporation_amount_potential") == list(zip(months, [20.4, 32.0, 71.6], strict=True))
 
 
 def test_a_window_of_one_month_reads_that_month_only() -> None:
@@ -828,7 +833,7 @@ def test_the_form_of_the_precipitation_of_a_rain_station_is_the_source_s_code_an
     names = ["precipitation_form_observer", "precipitation_form_secondary_observer"]
     df = _values([("daily", "rain", name) for name in names], "2009-01-13", "2009-01-14", "13600")
 
-    assert dict(_series(df, names[0]))["2009-01-14 00:00"] == 4.0
+    assert dict(_series(df, names[0])) == {"2009-01-14 00:00": 4.0}
     assert dict(_series(df, names[1])) == {"2009-01-14 00:00": 2.0}
 
 
