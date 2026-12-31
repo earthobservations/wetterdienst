@@ -1271,18 +1271,26 @@ def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
 def _counted_step(plan: StatisticsPlan, resolution: str, first_ts: dt.datetime) -> dt.datetime | None:
     """Give the step of the clock the first value is in, where the groups count it though it begins before the period.
 
-    Not where the step is of another local day than the value (or hour, where hours are told apart): it would bring in
-    a group before the values.
+    Not where a zone puts that step into another group than the value, or a condition tells the two apart: it would
+    bring in a group before the values (`_split_from_steps` then says that what is expected is unknown).
     """
     import polars as pl  # noqa: PLC0415
 
     step = _on_the_clock(first_ts, _STEP[resolution], up=False)
     if plan.zone is None:
         return step
-    told = {"year", "month", "day", *({"hour"} & {*plan.by, *(c.column for c in plan.time_conditions)})}
-    stamps = pl.DataFrame({"timestamp": [step, first_ts]})
-    of_step, of_value = _keyed(stamps, 1, told, plan.zone).drop("timestamp").rows()
-    return step if of_step == of_value else None
+    of_step, of_value = (_told_apart(pl.DataFrame({"timestamp": [stamp]}), plan) for stamp in (step, first_ts))
+    return step if of_step.equals(of_value) else None
+
+
+def _told_apart(stamps: pl.DataFrame, plan: StatisticsPlan) -> pl.DataFrame:
+    """Give what the groups and time conditions of a plan say of stamps: their group, and which conditions they pass."""
+    import polars as pl  # noqa: PLC0415
+
+    calendar = [*plan.by, *(c.column for c in plan.time_conditions)]
+    keyed = _keyed(stamps, plan.year_start, calendar, plan.zone)
+    conditions = (condition_expr(c).alias(f"_c{i}") for i, c in enumerate(plan.time_conditions))
+    return keyed.select(*(pl.col(name) for name in plan.by), *conditions)
 
 
 def _floor(resolution: str, stamp: dt.datetime) -> dt.datetime:
@@ -1704,16 +1712,10 @@ def _split_from_steps(frame: pl.DataFrame, plan: StatisticsPlan, resolution: str
     steps = stamps.with_columns(pl.col("timestamp").dt.truncate(_step_of(resolution)))
     if low is not None and (steps.get_column("timestamp") < low).any():
         return True
-    calendar = [*plan.by, *(c.column for c in plan.time_conditions)]
     # what tells them apart is their group, and whether they pass each condition: not the hour a condition reads
-    told = [
-        *(pl.col(name) for name in plan.by),
-        *(condition_expr(c).alias(f"_c{i}") for i, c in enumerate(plan.time_conditions)),
-    ]
-    if not told:
+    if not plan.by and not plan.time_conditions:
         return False
-    own = _keyed(stamps, plan.year_start, calendar, plan.zone).select(told)
-    return not own.equals(_keyed(steps, plan.year_start, calendar, plan.zone).select(told))
+    return not _told_apart(stamps, plan).equals(_told_apart(steps, plan))
 
 
 def keep(frame: pl.DataFrame, conditions: Sequence[Condition]) -> pl.DataFrame:
@@ -2008,7 +2010,10 @@ def reduce_series(  # noqa: C901, PLR0915
         # the record begins with the step its first value is in: a group that holds that step is a row, whatever of it
         # `window` or `filter` leaves without a value
         minutes = _STEP.get(series.resolution)
-        begins = _on_the_clock(first_ts, minutes, up=False) if minutes else _floor(series.resolution, first_ts)
+        if minutes:
+            begins = _counted_step(plan, series.resolution, first_ts) or _on_the_clock(first_ts, minutes, up=True)
+        else:
+            begins = _floor(series.resolution, first_ts)
         outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > last_ts))
         not_listed = int(base.select(outside.sum()).item())
         base = base.filter(~outside)

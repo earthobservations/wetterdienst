@@ -417,15 +417,15 @@ def test_a_condition_on_the_hour_that_a_reading_and_its_step_both_pass_leaves_th
         timezone="Asia/Kathmandu",
     )
     (row,) = _rows(result)
-    assert row["expected"] is not None
+    assert (row["searched"], row["expected"], row["complete"]) == (7, 8, 0)
 
 
 @pytest.mark.parametrize("by", ["year", "day"])
-@pytest.mark.parametrize("bounded", [True, False])
+@pytest.mark.parametrize("bounded", [dt.timedelta(minutes=2), dt.timedelta(days=3), None])
 def test_a_first_step_of_the_day_before_does_not_bring_in_an_earlier_group(
     monkeypatch: pytest.MonkeyPatch,
     by: str,
-    bounded: bool,  # noqa: FBT001
+    bounded: dt.timedelta | None,
 ) -> None:
     """00:02 on 1 January in Kathmandu is in a step of 31 December: no group of that day or year (GH-4779)."""
     first = dt.datetime(2023, 12, 31, 18, 17, tzinfo=dt.UTC)
@@ -436,10 +436,27 @@ def test_a_first_step_of_the_day_before_does_not_bring_in_an_earlier_group(
         readings,
         "count",
         parameter="10_minutes/temperature_air/temperature_air_2m",
-        start=first.replace(minute=15) if bounded else None,
+        start=first - bounded if bounded else None,
         end=first.replace(hour=23, minute=10) if bounded else None,
         window="mean:1h",
         by=by,
         timezone="Asia/Kathmandu",
     )
     assert [row[by] for row in _rows(result)] == [2024 if by == "year" else 1]
+
+
+def test_a_gap_is_not_hidden_by_a_first_value_whose_step_is_of_the_day_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without `by=day` the step of 00:02 local counts wherever it lies: the missing 19:10 is seen (GH-4779)."""
+    first = dt.datetime(2024, 6, 1, 18, 17, tzinfo=dt.UTC)
+    readings = {first: 1.0}
+    readings |= {first.replace(minute=20) + dt.timedelta(minutes=10 * step): 1.0 for step in range(12) if step != 5}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count,mean",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        window=None,
+        timezone="Asia/Kathmandu",
+    )
+    (row,) = _rows(result)
+    assert (row["searched"], row["expected"], row["complete"], row["mean"]) == (12, 13, 0, None)
