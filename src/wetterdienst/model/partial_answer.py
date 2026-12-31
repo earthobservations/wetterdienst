@@ -159,9 +159,10 @@ def header_note(message: str, stations: Sequence[str], *, has_block: bool = True
 
     A note that is longer keeps the words in front of the stations and the first of them, and says how many more there
     are and where to find them. `has_block` is whether the answer holds the `metadata` block (JSON, GeoJSON, compact,
-    NDJSON), where the warning names all of them; a CSV and a chart do not, and are told to ask for JSON. The cap counts
-    characters of the note, before the header is percent-encoded (a backtick is three), so the header is a few
-    characters over it. A tool's answer is not cut: it is carried in process, whole (`response_headers(for_tool=True)`).
+    NDJSON, Parquet), where the warning names all of them; a CSV and a chart do not, and are told to ask for JSON. The
+    cap counts characters of the note, before the header is percent-encoded (a backtick is three), so the header is a
+    few characters over it. A tool's answer is not cut: it is carried in process, whole
+    (`response_headers(for_tool=True)`).
     """
     if len(message) <= HEADER_LIMIT:
         return message

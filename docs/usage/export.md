@@ -277,19 +277,21 @@ and MCP tools that return a result. A file target is chosen by its extension, no
 | `csv` | yes | `.csv` | all | all | all |
 | `ndjson` | yes | `.jsonl`, `.ndjson` | stations, values | stations, values | stations, values |
 | `compact` | yes | no | stations, values, interpolate, summarize | stations, values, interpolate, summarize | stations, values, interpolate, summarize |
+| `parquet` | yes | `.parquet` | no | values | no |
 | `html` | yes | no | all | all | no |
 | `png` | yes | no | all | all | no |
 | `jpg` | yes | no | all | all | no |
 | `svg` | yes | no | all | all | no |
 | `pdf` | yes | no | all | all | no |
 | `xlsx` | no | `.xlsx` | no | no | no |
-| `parquet` | no | `.parquet` | no | no | no |
 | `feather` | no | `.feather` | no | no | no |
 | `zarr` | no | `.zarr` | no | no | no |
 | `nc` | no | `.nc` | no | no | no |
 
 - The MCP tools take no chart format (see [what a tool does not take](mcp/arguments.md#what-a-tool-does-not-take)).
 - A server answers the charts over REST only where `WD_RESTAPI_PLOTTING=true` ([Charts](restapi/charts.md)).
+- `parquet` is bytes and not text: `to_format` gives it for the result of `values` alone, the command line writes the
+  file with `--target`, and no MCP tool carries it.
 - `alerts` and `history` have fewer formats, described with their own commands.
 - `tests/test_export_formats.py` holds the table to the code.
 
@@ -339,6 +341,7 @@ The other results:
 - JSON: `with_metadata`, `with_stations`, `indent` (a stations result has no `with_stations`)
 - GeoJSON: `with_metadata`, `indent`
 - a chart: `width`, `height`, `scale`, `max_side`, `max_points`
+- Parquet (a values result): `with_metadata`
 - CSV and NDJSON: none
 
 A name that is none of these is a `TypeError` listing them. An unknown format is an `UnknownFormatError`, which names it

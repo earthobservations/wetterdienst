@@ -16,11 +16,11 @@ A server without it refuses a chart format with a 403 `charts-disabled`, before 
   "type": "urn:wetterdienst:problem:charts-disabled",
   "title": "Forbidden",
   "status": 403,
-  "detail": "This server draws no charts, so format=png is refused. It answers json, geojson, csv, ndjson or compact. Ask for one of these, or ask whoever runs this instance to switch charts on (WD_RESTAPI_PLOTTING=true).",
+  "detail": "This server draws no charts, so format=png is refused. It answers json, geojson, csv, ndjson, compact or parquet. Ask for one of these, or ask whoever runs this instance to switch charts on (WD_RESTAPI_PLOTTING=true).",
   "instance": "urn:wetterdienst:request:4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
   "request_id": "4f1f6c5c0f4e4e2b9a1d7c1c0d9b7a11",
   "errors": [
-    {"type": "charts_disabled", "loc": ["query", "format"], "input": "png", "ctx": {"formats": ["json", "geojson", "csv", "ndjson", "compact"]}, "msg": "..."}
+    {"type": "charts_disabled", "loc": ["query", "format"], "input": "png", "ctx": {"formats": ["json", "geojson", "csv", "ndjson", "compact", "parquet"]}, "msg": "..."}
   ]
 }
 ```

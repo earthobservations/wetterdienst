@@ -33,6 +33,7 @@ from fastmcp import Client
 
 from tests.ui.test_mcp_formats import _argument_for, _calls
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
+from wetterdienst.io.formats import BINARY_FORMATS
 from wetterdienst.ui import restapi
 from wetterdienst.ui.mcp import (
     _CHART_FORMATS,
@@ -132,7 +133,7 @@ def test_the_tools_keep_every_other_option_of_their_route() -> None:
         if "format" in route:
             assert set(tool.input_schema["properties"]["format"]["enum"]) == set(
                 route["format"]["schema"]["enum"]
-            ) - set(_CHART_FORMATS), name
+            ) - set(_CHART_FORMATS) - set(BINARY_FORMATS), name
     # the box of the stations is no image margin
     values = _tools()["values"].input_schema["properties"]
     assert {"left", "right", "top", "bottom"} <= set(values)

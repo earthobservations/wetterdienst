@@ -53,7 +53,7 @@ from wetterdienst.exceptions import (
     UpstreamError,
     WetterdienstError,
 )
-from wetterdienst.io.formats import COMPACT_MEDIA_TYPE, FORMATS, is_image
+from wetterdienst.io.formats import COMPACT_MEDIA_TYPE, FORMATS, PARQUET_MEDIA_TYPE, is_image
 from wetterdienst.metadata.aliases import DEPRECATED_PARAMETER
 from wetterdienst.metadata.renamed import removed_network
 from wetterdienst.metadata.resolution import Resolution
@@ -823,6 +823,8 @@ _MEDIA_TYPES = {
     "csv": "text/csv",
     # the compact format is one body: held to `rows`, not streamed (GH-4445)
     "compact": COMPACT_MEDIA_TYPE,
+    # one body, held to `rows` (GH-4781)
+    "parquet": PARQUET_MEDIA_TYPE,
     # only a tool's request is answered as one body in ndjson (`_is_streamed`); any other is streamed
     "ndjson": NDJSON_MEDIA_TYPE,
     "html": "text/html",
@@ -846,7 +848,7 @@ def _image_headers(fmt: str) -> dict[str, str]:
 
 
 #: the formats whose answer holds the `metadata` block (its warnings whole), a CSV and a chart do not
-_FORMATS_WITH_A_BLOCK = frozenset({"json", "geojson", "compact", "ndjson"})
+_FORMATS_WITH_A_BLOCK = frozenset({"json", "geojson", "compact", "ndjson", "parquet"})
 
 
 def _answer(content: str | bytes, fmt: str, metadata: ResponseMetadata, *, tool: bool = False) -> Response:
@@ -2172,7 +2174,8 @@ _STREAM_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
-#: the media types of `format=csv`, `format=ndjson` and `format=compact` of `values`: the first two are streamed
+#: the media types of `format=csv`, `format=ndjson`, `format=compact` and `format=parquet` of `values`: the first two
+#: are streamed
 _VALUES_RESPONSES: dict[int | str, dict[str, Any]] = {
     200: {
         "content": {
@@ -2181,6 +2184,7 @@ _VALUES_RESPONSES: dict[int | str, dict[str, Any]] = {
                 "schema": {"type": "string"},
                 "example": "# wetterdienst-compact/1 values\n# provider: ...\n\n## values daily/kl station=01048\n...",
             },
+            PARQUET_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}},
         }
     }
 }
@@ -2306,8 +2310,9 @@ def _rows_held(
     """Estimate the rows a values request holds at its peak, to reserve them (`ui.row_budget`).
 
     Measured (GH-4899), a row weighs about 1 KB while it is built in `json`, `ndjson` and the answers of the point
-    routes, and a quarter of that in `csv`, which is counted as the others: the unit that is held is what differs. An
-    `ndjson` stream holds less since its rows are written in batches (GH-4940), and is counted the same.
+    routes, and a quarter of that in `csv`, which is counted as the others: the unit that is held is what differs.
+    Parquet is near `csv` (GH-4781: 500,000 rows of a synthetic frame added 142 MB to the peak, `csv` 123, `json`
+    535). An `ndjson` stream holds less since its rows are written in batches (GH-4940), and is counted the same.
     An answer of one body that chooses nothing holds all its rows. What is read one station at a time (a stream, and
     `statistics`) holds the rows of the largest station. A `first` or a `filter` of an answer of one body reads so, and
     holds as well the rows it keeps until the body is built: at most the limit of one body, and `max_rows`, and the
@@ -2924,7 +2929,7 @@ def issues(
 # response models for the different formats are
 # - _ValuesWithSettingsDict for json
 # - _ValuesWithSettingsOgcFeatureCollection for geojson
-# - str for csv and compact
+# - str for csv and compact; parquet is bytes, declared in `_VALUES_RESPONSES`
 @router.get(
     "/values",
     response_model=_ValuesWithSettingsDict | _ValuesWithSettingsOgcFeatureCollection | str,

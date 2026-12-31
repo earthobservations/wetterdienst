@@ -114,12 +114,13 @@ OWN_WORDS: dict[str, set[str]] = {
         "all",
         "timestamp",
         "station_end_tolerance_days",
+        "format",  # Parquet is of `values` alone
         "with_metadata",
     },
     "/api/v1/history": {"parameters", "format", "with_stations", "with_metadata", "pretty"},
     "/api/v1/station-ids": {"wmo_id", "wigos_id", "icao_id", "provider", "network", "format", "pretty"},
-    "/api/v1/interpolate": {"timestamp", "latitude", "format", "with_stations"},
-    "/api/v1/summarize": {"timestamp", "latitude", "format", "with_stations"},
+    "/api/v1/interpolate": {"timestamp", "latitude", "format", "with_stations", "with_metadata"},
+    "/api/v1/summarize": {"timestamp", "latitude", "format", "with_stations", "with_metadata"},
     "/api/v1/statistics": {
         "timestamp",
         "filter",

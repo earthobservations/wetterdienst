@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 from wetterdienst import __version__
-from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
+from wetterdienst.io.formats import BINARY_FORMATS, COMPACT_MEDIA_TYPE
 from wetterdienst.model.plausibility_modes import hard_means
 
 if TYPE_CHECKING:
@@ -597,7 +597,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "format",
         "values",
-        "e84442506b41",
+        "0ce4775f2a55",
         "`compact` is a text with a header, a table for each station and dataset, a row for each timestamp and the "
         "unit in the column line, about a tenth of the JSON. "
         "One body: a request estimated above the server's row limit (`rows`) is refused. A `csv` carries no unit.",
@@ -934,7 +934,7 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     """
     schema = parameter.get("schema", {})
     if "enum" in schema:
-        schema["enum"] = [fmt for fmt in schema["enum"] if fmt not in _CHART_FORMATS]
+        schema["enum"] = [fmt for fmt in schema["enum"] if fmt not in _CHART_FORMATS and fmt not in BINARY_FORMATS]
     for holder in (schema, parameter):
         if "description" in holder:
             holder["description"] = _CHART_CLAUSE.sub("", holder["description"])
@@ -1610,6 +1610,8 @@ def _refused_formats(tool: str, arguments: dict[str, Any], taken: dict[str, Any]
         chart = value.strip().lower() if isinstance(value, str) else None
         if chart in _CHART_FORMATS and tool in _CHART_TOOLS:
             text += _where_charts_are_drawn(path, f"format={chart}")
+        elif chart in BINARY_FORMATS and tool == "values":
+            text += f" It is a file, which a tool does not carry: the REST API writes it ({path}, format={chart})."
         refused.append(text)
     return refused
 

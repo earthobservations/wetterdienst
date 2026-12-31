@@ -43,9 +43,13 @@ _WITH_FORMATS = ("stations", "values", "interpolated", "summarized")
 _COMPACT = ("stations", "values", "interpolated", "summarized")
 
 
+#: the results that write Parquet (GH-4781)
+_PARQUET = ("values",)
+
+
 def _renders(name: str, format_name: str) -> bool:
-    """Tell whether a result of `_WITH_FORMATS` renders a format: all but the compact text, which `_COMPACT` do."""
-    return format_name != "compact" or name in _COMPACT
+    """Tell whether a result of `_WITH_FORMATS` renders a format: the compact text `_COMPACT` do, Parquet `_PARQUET`."""
+    return name in {"compact": _COMPACT, "parquet": _PARQUET}.get(format_name, _WITH_FORMATS)
 
 
 def _formats_of(name: str) -> tuple[str, ...]:
@@ -79,8 +83,20 @@ def _formatter(result: object, format_name: str) -> Callable[..., object]:
 
 def test_the_formats_are_the_ones_the_docs_listed_before_the_registry() -> None:
     """The formats of `to_format`, in the order the surfaces list them, are the data formats, then the charts."""
-    assert list(FORMATS) == ["json", "geojson", "csv", "ndjson", "compact", "html", "png", "jpg", "svg", "pdf"]
-    assert names_of("data") == ("json", "geojson", "csv", "ndjson", "compact")
+    assert list(FORMATS) == [
+        "json",
+        "geojson",
+        "csv",
+        "ndjson",
+        "compact",
+        "parquet",
+        "html",
+        "png",
+        "jpg",
+        "svg",
+        "pdf",
+    ]
+    assert names_of("data") == ("json", "geojson", "csv", "ndjson", "compact", "parquet")
     assert names_of("chart") == ("html", "png", "jpg", "svg", "pdf")
 
 

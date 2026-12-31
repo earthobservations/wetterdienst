@@ -372,7 +372,7 @@ def test_a_result_of_another_kind_still_refuses_the_text() -> None:
     """The results that have no compact text refuse it as they refuse any format they do not render."""
     with pytest.raises(UnknownFormatError, match="compact"):
         ExportMixin(df=pl.DataFrame({"a": [1]})).to_format("compact")
-    assert not StationsResult._FORMATS_NOT_RENDERED  # noqa: SLF001
+    assert {"parquet"} == StationsResult._FORMATS_NOT_RENDERED  # noqa: SLF001
 
 
 # --- MCP ----------------------------------------------------------------------------------------------------------

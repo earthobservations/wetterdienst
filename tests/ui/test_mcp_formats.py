@@ -35,7 +35,7 @@ from mcp_types import TextContent
 
 from tests.ui.test_operations import _VALUES, _no_ambient_settings, _selection_of  # noqa: F401
 from tests.ui.test_restapi import _stub_stream, _values_result_of_shape
-from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
+from wetterdienst.io.formats import COMPACT_MEDIA_TYPE, PARQUET_MEDIA_TYPE
 from wetterdienst.model.processing_note import PROCESSING_NOTE
 from wetterdienst.ui import restapi
 from wetterdienst.ui.mcp import _TOOL_NAMES, _mark_tool_requests, _report_of, _sentence_of, build_mcp_server
@@ -325,6 +325,7 @@ def test_no_route_a_tool_is_made_from_declares_a_2xx_that_is_not_data() -> None:
 
     That is what the document says; a route answers what it is not declared to (a chart format has no entry in it), so
     it holds no more than the declarations. The transport's own guard and the refusals of the arguments hold the rest.
+    `values` declares Parquet as well, which its tool refuses (GH-4781).
     """
     operations = [
         (path, operation)
@@ -337,7 +338,8 @@ def test_no_route_a_tool_is_made_from_declares_a_2xx_that_is_not_data() -> None:
     for path, operation in operations:
         for status, response in operation["responses"].items():
             if status.startswith("2"):
-                assert set(response.get("content", {})) <= _DATA_MEDIA_TYPES, (path, status)
+                binary = {PARQUET_MEDIA_TYPE} if path == "/api/v1/values" else set()
+                assert set(response.get("content", {})) <= _DATA_MEDIA_TYPES | binary, (path, status)
 
 
 def test_every_tool_with_a_format_that_is_no_json_admits_a_string_for_it() -> None:
