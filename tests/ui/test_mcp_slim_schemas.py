@@ -1357,7 +1357,7 @@ def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
         with_titles = asyncio.run(listed())
 
     # the stand-in for the old behaviour does hold the titles, so the comparison means something
-    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 184
+    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 185
     assert {name: _stripped(schema) for name, schema in with_titles.items()} == {
         name: tool.input_schema for name, tool in _tools().items()
     }
@@ -1397,14 +1397,15 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
     40,309 once the `timestamp` of five tools is the short text (GH-4318), 40,141 with the shorter text of `name`
     (GH-5106), 40,177 with `elevation` naming station pressure (GH-5153), 40,021 with the names of GH-5183,
     39,681 without the two options of an estimate that are gone (GH-5191), 39,611 without the unit types of the river
-    gauges (GH-5282).
+    gauges (GH-5282), 39,787 with `max_missing_run` of `statistics`
+    (GH-5367).
     """
     sizes = {
         name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 39_611, sizes
+    assert sum(sizes.values()) == 39_787, sizes
 
 
 @pytest.mark.parametrize("tool", ["interpolate", "summarize"])

@@ -252,6 +252,7 @@ _SELECTING = ("stations", "name", "wmo_id", "wigos_id", "icao_id", "region", "al
 #: what `statistics` needs beside the parameter of an example
 _STATISTICS_BESIDE = {
     "year_start": {"by": "year"},
+    "max_missing_run": {"max_missing": "10"},
     "sort": {"by": "year"},
     "first": {"sort": "count"},
     "per": {"sort": "count", "first": "1"},

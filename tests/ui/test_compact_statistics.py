@@ -129,6 +129,7 @@ _REQUESTS = [
         {"aggregate": "sum,count", "by": "year", "filter": "month=12|1|2", "year_start": 12, "max_missing": 30},
         id="winters",
     ),
+    pytest.param({"aggregate": "mean", "by": "year,month", "max_missing": 10, "max_missing_run": 4}, id="a run"),
     pytest.param({"aggregate": "earliest,latest", "by": "month", "having": "searched>0", "max_rows": 20}, id="capped"),
     pytest.param({"aggregate": "mean", "by": "year"}, id="a mean of groups with gaps: null"),
     pytest.param(

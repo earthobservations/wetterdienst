@@ -78,7 +78,34 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 
 - **No key** is needed.
 - **Share alike:** CC BY-SA 4.0.
-- **Limits:** 180 requests a minute and 20,000 a day from one address.
+- **Limits:** 180 requests a minute and 20,000 a day from one address. Wetterdienst keeps the first one
+  ([below](#requests-a-minute)).
+
+## Requests a minute
+
+A request is one file, a station's day, so a year of one station is 365 of them. A process sends at most 180 in any
+minute (61 seconds, to leave room for the way there) and waits, with a warning in the log, for the next. What the cache
+holds is no request and costs no wait.
+
+| Files the cache does not hold | Takes at least |
+| --- | --- |
+| up to 180 | no minimum |
+| 365 | 2 minutes |
+| 1,000 | 5 minutes |
+
+The [REST API](../../../usage/restapi/running.md) and the MCP server answer a request whose answer is one body and takes
+longer than their timeout (60 seconds unless set) with a 504, and stop asking. The wait comes in the middle of a
+station, so for several stations there may be no [answer in part](../../../usage/restapi/limits.md#an-answer-in-part). A
+`csv` or `ndjson` answer over REST is streamed once its first station is read, and then holds the timeout between two
+stations only: it can go on past it. It is a 504 where the first or only station waits longer than the timeout, and
+breaks off where a later one does (NDJSON with an `error` line). With `sort` or `first` it counts as one body. What was
+read of days that ended more than six hours ago is cached for good, so the same request again gets further; a shorter
+`timestamp` window gets there at once. A day without a file is not cached: it is asked for, and counted, every time, so
+a window of more than 180 such days, as before the record begins, does not get further by repeating it.
+
+Each process counts for itself: several processes behind one address together can ask more than the limit, and so can
+other programs at that address. The 20,000 requests a day are not counted. A 429 that comes anyway is a
+`ProviderRateLimitError` (REST: 503 `upstream-quota-exhausted`), as before.
 
 ## Networks
 

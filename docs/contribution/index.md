@@ -1,7 +1,16 @@
 # Contribution
 
 How to work on wetterdienst: set up a machine, understand how the library is put together, add a provider and write
-these pages.
+these pages. The short paths:
+
+| You want to | Go to |
+| --- | --- |
+| set up a machine | [Acquire sources and prerequisites](development.md#acquire-sources-and-prerequisites) |
+| run the tests, update a snapshot | [Run tests](development.md#run-tests), [The contract snapshots](development.md#the-contract-snapshots) |
+| get a pull request landed | [Contributing](development.md#contributing) |
+| add a provider or network | [Services](services.md) |
+
+All pages:
 
 - [Development sandbox](development.md): set up a machine, run the tests, the contract snapshots and the images.
 - [Architecture](architecture.md): how a request turns into a result, what a provider hands over and how the command
