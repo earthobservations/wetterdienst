@@ -204,7 +204,8 @@ minutes, so a second question within that time is not a second download. The exc
 | one week | DWD's `historical` files (observation, derived, phenology), KOSTRA tables and station register; MeteoSwiss' `_historical` files, except in the month they are rewritten; SMHI's `corrected-archive`; the Met Office's station-year files; HungaroMet's historical archives; KNMI's station closing dates; MET Norway's list of time series; the WMO OSCAR station register |
 | twelve hours | CHMI's files; DWD's road files and dated road reports, RADOLAN files of the climate archive, storm cells, past alert snapshots, forecast runs named by their time and recent phenology; NOAA's daily station files; IMGW's archives of periods that have ended; KNMI data that ended over six hours ago; NRCS windows that ended over 60 days ago; the Met Office's other files; HungaroMet's listing of historical archives |
 | one hour | HungaroMet's `recent` archives and its listings of `recent` and `now`; NRCS windows that ended 3 to 60 days ago |
-| not kept | DWD's radar files named `latest` and its newest RV frames |
+| one minute | DWD's listing of storm cell files; the checks of an AEMET, KNMI or MET Norway key |
+| not kept | DWD's radar files named `latest`, the RV files the radar map's frames are drawn from (the drawn frames are held in memory), and most listings of its radar files and forecast runs |
 | five minutes | the rest, among it the newer files of those above |
 
 **What goes.** An entry past its lifetime is asked for again, and only downloaded where the source says it has changed

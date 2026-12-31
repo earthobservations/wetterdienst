@@ -17,6 +17,7 @@ PAGE = ROOT / "docs" / "data" / "provider" / "data-use.md"
 
 #: a directory of `provider/` (or a module outside it that downloads with a lifetime of its own) as the table names it
 NAMES = {
+    "aemet": "AEMET",
     "chmi": "CHMI",
     "dwd": "DWD",
     "fmi": "FMI",
@@ -44,7 +45,13 @@ def _users(lifetime: str) -> set[str]:
 
 @pytest.mark.parametrize(
     ("row", "lifetime"),
-    [("for good", "INFINITE"), ("one week", "ONE_WEEK"), ("twelve hours", "TWELVE_HOURS"), ("one hour", "ONE_HOUR")],
+    [
+        ("for good", "INFINITE"),
+        ("one week", "ONE_WEEK"),
+        ("twelve hours", "TWELVE_HOURS"),
+        ("one hour", "ONE_HOUR"),
+        ("one minute", "ONE_MINUTE"),
+    ],
 )
 def test_cache_lifetime_table_names_the_providers_that_use_it(row: str, lifetime: str) -> None:
     """Each row names the providers whose code uses its lifetime, and no other."""
