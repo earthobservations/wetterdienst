@@ -406,7 +406,7 @@ All CC BY 4.0, "Source: Deutscher Wetterdienst" unless said otherwise.
 | Where | What |
 | --- | --- |
 | `tests/provider/dwd/radar/files/` | ten real radar files of 2026-10-20 to 22 and 2026-11-19 (composites and a volume scan as HDF5, two `meso` and one `KONRAD3D` XML), 868,375 bytes |
-| `tests/provider/dwd/alerts/files/` | one DWD warning in CAP form, its polygon cut, 16 kB; the wording is DWD's |
+| `tests/provider/dwd/alerts/files/` | two DWD warnings in eight languages in CAP form, their polygons cut, 16 kB and 43 kB, and seven of 2026-11-12 in English, whole, 113 kB; the wording is DWD's |
 | `tests/provider/dwd/road/files/` | two real latest reports of road weather station groups (`HJ`, 8 stations, and `LH`, 18 stations, of 2026-12-06), whole, as DWD published them, 2.8 kB |
 | `tests/provider/dwd/storm_cells/files/` | three real KONRAD3D scans of 2026-11-15 to 17: an empty one, one with two cells, and one with three of its ten cells (the others cut), 96 kB |
 | `tests/provider/dwd/kostra/files/` | the KOSTRA-DWD-2020 and 2010R tables, cut to a few rows each |
@@ -419,8 +419,8 @@ All CC BY 4.0, "Source: Deutscher Wetterdienst" unless said otherwise.
 The radar files are the smallest of their product, but the RV composite's, which is the whole analysis of 2026-11-19
 21:10 UTC.
 
-The warning is a fog warning for Kreis Wittenberg, 2026-11-05, in eight languages, with the polygon of its one area cut
-to 5 of its 124 points.
+The warnings are a fog warning for Kreis Wittenberg, 2026-11-05, with the polygon of its one area cut to 5 of its 124
+points, and a thunderstorm warning of 2026-12-31 with each polygon cut to 5 points.
 
 Of the KOSTRA tables there are the 22 of KOSTRA-DWD-2020 (December 2022), each cut to five of its 90,000 rows (the header
 and the lines of the cells `000000`, `083144`, `105190`, `160126` and `203167`, byte for byte), 19,128 bytes, and the 18

@@ -198,8 +198,7 @@ and is 20 bytes an alert larger.
 ```
 
 (The real answer has all the fields of an alert and the seven translations; two are shown, cut.) A block that DWD
-should ever let differ in more than text would show that too, in the fields an alert has: the field is then in its
-translation. (What the parser does not read of a block, such as an `altitude`, the `audience`, the `LICENSE` code or the
+lets differ in any other field an alert has shows that too: the field is then in its translation. (What the parser does not read of a block, such as an `altitude`, the `audience`, the `LICENSE` code or the
 description of a polygon area, is not compared; in DWD's messages it is the same in every block.) A text a block lacks
 and the first one has is `null` in its translation. `translations` is `[]` on every row, also for a message without any
 `<info>`.
@@ -311,7 +310,7 @@ of areas it covers. Its columns are the 29 of `df`, in its order (`alert_id`, `s
   from two names, so read the ids, or use JSON, which keeps both as lists;
 - `groups` joined with a comma in the same way;
 - `parameters` (the ordered `{name, value}` list, which repeats a name such as `wind direction` where DWD does),
-  `translations` (the further languages of a `mul` alert: a list of the `language` and the texts that differ, `[]` for
+  `translations` (the further languages of a `mul` alert: a list of the `language` and the fields that differ, `[]` for
   a single language) and `geometry` (the `MultiPolygon` of all the polygon areas, empty for an alert of warn cells
   alone) as JSON text in one field, which `json.loads` reads. A geometry is long: that of a large warning passes the 32,767 characters that
   Excel keeps of a cell (4 of the 11 on one district snapshot), and the 131,072 that Python's `csv` module reads of a

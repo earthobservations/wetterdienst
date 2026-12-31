@@ -166,7 +166,7 @@ def _build_multipolygon(areas: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 # The `<info>` children that are one text each, by the column they are in; the languages of a message differ in these
-# (event, headline, description, instruction) and, in every feed measured, in these alone (GH-3801).
+# (event, headline, description, instruction) and now and then in `parameters` (GH-3801, GH-5428).
 _SIMPLE_FIELDS = {
     "language": "language",
     "category": "category",

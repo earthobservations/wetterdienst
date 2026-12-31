@@ -238,7 +238,7 @@ def test_what_the_languages_share_is_in_the_row_once() -> None:
 
 
 def test_a_further_info_that_differs_in_more_than_text_says_so() -> None:
-    """Nothing is dropped if DWD ever lets a block differ in more than text: the field is in its translation."""
+    """Nothing is dropped where a block differs in more than text: the field is in its translation."""
     xml = b"""<?xml version="1.0" encoding="UTF-8"?>
 <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
   <identifier>x</identifier>
