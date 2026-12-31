@@ -216,7 +216,9 @@ function stationForPlaceOf(place: PlaceInLink) {
   // where no record is long enough, this is the closest of all, which is what the page then calls it
   const any = resolve(candidates.value)
   // a weather station much higher or lower than the closest one has another climate than the town (about 1 K for 150 m): the closest stands for it
-  return weather?.enough && !tooHighOrLow(weather.station.station, any?.closest.station) ? weather : any
+  // (where the closest one's record is too short, another stands for it, which has to be nearer to its height for the weather station to be given up)
+  const off = (station?: Station) => tooHighOrLow(station ?? {}, any?.closest.station)
+  return weather?.enough && (!off(weather.station.station) || off(any?.station.station)) ? weather : any
 }
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 

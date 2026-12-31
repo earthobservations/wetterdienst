@@ -726,6 +726,25 @@ describe('a station chosen under a place while the browser is still asked for th
   })
 })
 
+describe('the position of the reader, worldwide', () => {
+  it('takes the closest station where the nearest weather station is too high, and not a farther one', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: '1950-01-01T00:00:00+00:00', end_timestamp: null })
+    ghcnStations = [station('GME00000001', 'GAUGE', 47.78, null, 500), station('GM000010962', 'PEAK', 47.85, '10962', 1800), station('GM000010963', 'FAR', 48.1, '10963', 520)]
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => success({ coords: { latitude: 47.76, longitude: 11.56 } }) } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010963')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(3))
+    await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['noaa/ghcn/GM000010963', 'noaa/ghcn/GME00000001']), { timeout: 5000 })
+  })
+})
+
 const FOUR = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433&side=dwd/observation/05792'
 const THREE = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433'
 
@@ -891,6 +910,16 @@ describe('the comparison of stations worldwide (GH-5367)', () => {
     respond = query => ghcnStatisticsAnswer(query)
     const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
     ghcnStations = [station('GME00000002', 'NEWGAUGE', 47.76, null, 500, 2015), station('GME00000001', 'GAUGE', 47.8, null, 900, 1950), station('GM000010962', 'WEATHER', 48.0, '10962', 510, 1950)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962&period=1991/2020')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(3))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('station WEATHER'))
+  })
+
+  it('keeps the weather station where the one that would stand for it is too high or low as well', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+    ghcnStations = [station('GME00000002', 'NEWGAUGE', 47.76, null, 500, 2015), station('GME00000001', 'GAUGE', 47.8, null, 800, 1950), station('GM000010962', 'WEATHER', 48.0, '10962', 810, 1950)]
     const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962&period=1991/2020')
     await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(3))
     wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)

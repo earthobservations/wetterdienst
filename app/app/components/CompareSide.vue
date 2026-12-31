@@ -7,7 +7,6 @@ import type { NearStation } from '~/utils/place-stations'
 import SavePlace from '~/components/SavePlace.vue'
 import { COMPARE_NETWORKS } from '~/utils/compare-link'
 import { STATION_LIST_PARAMETERS } from '~/utils/compare-measures'
-import { tooHighOrLow } from '~/utils/compare-place'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_REACH_KM, stationForPlace, withinReach } from '~/utils/place-stations'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
@@ -53,7 +52,7 @@ const selected = computed(() => {
 })
 const network = computed(() => COMPARE_NETWORKS[props.source])
 /** Of GHCN, the position is read at a weather station, which has a WMO number, as a place is */
-const prefer = computed(() => props.source === 'ghcn' ? (station: Station, closest: Station) => !!station.wmo_id && !tooHighOrLow(station, closest) : undefined)
+const prefer = computed(() => props.source === 'ghcn' ? (station: Station) => !!station.wmo_id : undefined)
 
 // One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
 // has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other

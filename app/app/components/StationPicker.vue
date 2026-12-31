@@ -10,6 +10,7 @@ import SavedPlaces from '~/components/SavedPlaces.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { lookedUp, useSettledAnnouncement, useStationNameLookup } from '~/composables/useStationNameLookup'
+import { tooHighOrLow } from '~/utils/compare-place'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 // The one way to pick stations, for the explorer, the history, the forecast and the stripes (GH-3877): a toggle
 // "List | Map" over the one place where the choice is made, and the stations picked under it, so that a switch never
@@ -58,6 +59,8 @@ import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-p
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { withinDeadline } from '~/utils/within-deadline'
 
+/** What the height test reads of a station */
+interface Elevated { elevation?: number | null }
 const props = defineProps<{
   /** The tool whose picker it is: each remembers its own mode */
   tool: StationPickerTool
@@ -80,8 +83,8 @@ const props = defineProps<{
   label?: string
   /** The nearest station to the reader's position is offered: the query of the ranked `stations` request, or `'list'` */
   locate?: Record<string, string | undefined> | 'list'
-  /** Of a list the picker holds (`locate` is `'list'`): the nearest of these is picked where one is within reach (GH-5367) */
-  prefer?: (station: S, nearest: S) => boolean
+  /** Of a list the picker holds (`locate` is `'list'`): the nearest of these is picked where it is within reach and not much higher or lower than the nearest of all (GH-5367) */
+  prefer?: (station: S) => boolean
   /** The list is filtered by what the reader types: the map stays where it is when it changes */
   holdMapCenter?: boolean
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
@@ -460,8 +463,9 @@ async function nearestTo(point: Point): Promise<S | null> {
     const nearest = nearestReporting(point, props.stations)?.station
     if (!nearest)
       return null
-    const preferred = props.prefer ? nearestReporting(point, props.stations.filter(station => props.prefer!(station, nearest))) : null
-    return preferred && withinReach(preferred.distanceKm) ? preferred.station : nearest
+    // the nearest preferred one alone is tried, as for a place: never one farther on for its height
+    const preferred = props.prefer ? nearestReporting(point, props.stations.filter(props.prefer)) : null
+    return preferred && withinReach(preferred.distanceKm) && !tooHighOrLow(preferred.station as Elevated, nearest as Elevated) ? preferred.station : nearest
   }
   const query = { ...props.locate, latitude: point.latitude, longitude: point.longitude, rank: 1 }
   const answer = await withinDeadline(signal => $fetch<{ stations: S[] }>('/api/stations', { query, ...API_FETCH, signal }))
