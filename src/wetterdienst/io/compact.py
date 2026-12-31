@@ -1709,7 +1709,7 @@ def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
 def _statistics_option(key: str, value: Any) -> str | None:  # noqa: ANN401
     """Write an option of `statistics` as its `search` line has it, None where the line leaves it out.
 
-    Of `plausibility` the line has only the checks whose mode is not their default (`range:soft`).
+    Of `plausibility` the line has only the checks that ran in a mode other than their default (`range:soft`).
     """
     if key == "plausibility":
         value = [f"{check}:{mode}" for check, mode in value.items() if mode != default_mode(check)]

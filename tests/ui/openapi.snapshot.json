@@ -10608,7 +10608,7 @@
             },
             "type": "object",
             "title": "Plausibility",
-            "description": "The mode each plausibility check ran with, by check: what a `hard` one rejects is not counted."
+            "description": "The mode each plausibility check ran with. A `hard` one withholds a value; `floor` sets it to 0."
           },
           "value_limits": {
             "anyOf": [

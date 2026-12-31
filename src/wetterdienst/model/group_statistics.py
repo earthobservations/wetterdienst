@@ -2839,7 +2839,7 @@ class StatisticsResult:
     def search(self) -> dict[str, Any]:
         """Write what was searched for the `metadata` block: the options as read, the window and the totals.
 
-        The options include what decides which values were withheld: the mode every plausibility check ran with (on a
+        The options include what decides which values were withheld or changed: the mode every plausibility check ran with (on a
         forecast network all but `floor` and `limits` are soft, whatever was set) and the entries of `value_limits` that
         name a parameter of a requested dataset, null where none does. One on a parameter that was not asked for is
         named too: where the dataset is read whole it is judged, and `relations` then reads that reading differently.

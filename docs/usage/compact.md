@@ -921,7 +921,7 @@ the warnings) with four lines of the answer's own, before the warnings: `selecti
 `stations`: `<resolution>/<dataset>: <name>, ...`, so that a name copied into the next call is the one the answer used),
 `search` (the options as read, those that are not null: `aggregate`, `by`, `per`, `year_start`, `max_missing`, and
 `filter`, `having`, `sort`, `first`, `max_rows`, `max_missing_run`, `window`, `timezone` where given; of `plausibility` only
-the checks set otherwise than by default, `range:soft`, with `value_limits` as JSON on a `search_value_limits` line after it;
+the checks that ran otherwise than by default, `range:soft`, with `value_limits` as JSON on a `search_value_limits` line after it;
 `metadata.search.options` of the JSON)
 and `search_totals` (what the whole answer searched and made, summed over all its series, those it does not list
 included: `metadata.search.totals`; `groups_returned` is the rows of the tables, fewer than `groups` where `first`,

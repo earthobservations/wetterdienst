@@ -463,10 +463,10 @@ defaults), the `window` and the `totals`: `stations_read`, `stations_with_values
 `gaps`, and the groups: `groups`, `groups_not_listed`, `groups_incomplete`, `groups_matched` (after `having`) and
 `groups_returned`; `stations_read` counts the stations the walk read, those with no value included.
 
-`options` also says what may have been withheld before counting: `plausibility` is the mode each check ran with (on a
+`options` also says what may have been withheld or changed before counting (a `hard` `floor` sets a value to 0): `plausibility` is the mode each check ran with (on a
 forecast network all but `floor` and `limits` are `soft`, whatever was set), and `value_limits` the bounds set for the
 parameters of a requested dataset, `null` where none is. A bound on a parameter that was not asked for is listed too,
-although it may have changed nothing. The compact `search` line has only the checks set
+although it may have changed nothing. The compact `search` line has only the checks that ran
 otherwise than by default, as `plausibility=range:soft`, and the bounds follow as JSON on a `search_value_limits`
 line.
 
