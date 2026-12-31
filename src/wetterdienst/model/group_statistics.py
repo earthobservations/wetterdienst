@@ -2014,7 +2014,7 @@ def reduce_series(  # noqa: C901, PLR0915
             begins = _counted_step(plan, series.resolution, first_ts) or _on_the_clock(first_ts, minutes, up=True)
         else:
             begins = _floor(series.resolution, first_ts)
-        outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > last_ts))
+        outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > max(last_ts, begins)))
         not_listed = int(base.select(outside.sum()).item())
         base = base.filter(~outside)
     base = base.sort(keys, maintain_order=True)

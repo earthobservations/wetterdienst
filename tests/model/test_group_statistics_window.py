@@ -460,3 +460,20 @@ def test_a_gap_is_not_hidden_by_a_first_value_whose_step_is_of_the_day_before(mo
     )
     (row,) = _rows(result)
     assert (row["searched"], row["expected"], row["complete"], row["mean"]) == (12, 13, 0, None)
+
+
+def test_readings_within_one_step_of_the_day_before_still_have_their_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    """00:02 local in Kathmandu, alone, with a window: 2 June is listed, empty, as without a timezone (GH-4779)."""
+    first = dt.datetime(2024, 6, 1, 18, 17, tzinfo=dt.UTC)
+    result = _stats(
+        monkeypatch,
+        {first: 1.0},
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=first - dt.timedelta(hours=1),
+        end=first + dt.timedelta(hours=1),
+        window="mean:1h",
+        by="day",
+        timezone="Asia/Kathmandu",
+    )
+    assert [(row["day"], row["searched"]) for row in _rows(result)] == [(2, 0)]
