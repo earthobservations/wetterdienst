@@ -9,6 +9,7 @@ edges of a group, the flags of a window and what is refused.
 from __future__ import annotations
 
 import datetime as dt
+import zoneinfo
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -238,6 +239,26 @@ def test_a_day_cut_inside_an_hour_is_incomplete_at_the_end_of_a_year_too(
     )
     (row,) = _rows(result)
     assert (row["count"], row["expected"], row["complete"], row["mean"]) == (9, 1440, 0, None)
+
+
+@pytest.mark.parametrize("zone", ["Europe/Berlin", "Asia/Kathmandu"])
+def test_a_local_day_cut_at_the_end_of_a_year_is_incomplete(monkeypatch: pytest.MonkeyPatch, zone: str) -> None:
+    """Hold the last local hour of a year like every other (GH-5412)."""
+    last = dt.datetime(2023, 12, 31, 23, 50, tzinfo=zoneinfo.ZoneInfo(zone)).astimezone(dt.UTC)
+    readings = {last + dt.timedelta(minutes=minute): 1.0 for minute in range(9)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count,mean",
+        parameter=_MINUTES,
+        start=last,
+        end=last + dt.timedelta(minutes=8),
+        window=None,
+        by="year,month,day",
+        timezone=zone,
+    )
+    (row,) = _rows(result)
+    assert (row["day"], row["count"], row["expected"], row["complete"], row["mean"]) == (31, 9, 1440, 0, None)
 
 
 def test_the_hour_of_the_first_reading_is_a_group_with_a_window(monkeypatch: pytest.MonkeyPatch) -> None:
