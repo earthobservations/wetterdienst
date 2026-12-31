@@ -1224,6 +1224,9 @@ def _cells(resolution: str, low: dt.datetime, high: dt.datetime, *, own_stamp: b
     import polars as pl  # noqa: PLC0415
 
     if resolution in _STEP:
+        # a record begins with the step its first value is in, one stamped between two steps too
+        if own_stamp:
+            low = _on_the_clock(low, _STEP[resolution], up=False)
         return _sub_hourly_cells(_STEP[resolution], low, high)
     if resolution not in _INTERVAL:
         message = f"`{resolution}` has no fixed step to count the values of a group by"
@@ -1933,7 +1936,8 @@ def _period(
 ) -> tuple[dt.datetime, dt.datetime, bool] | None:
     """Give the period the cells of a series are counted over, None where it has none (rule 3 of the completeness).
 
-    The third member says whether the period begins at a value's own stamp (and not at the start of a window).
+    The third member says whether the period begins at a value's own stamp (and not at the start of a window); for steps
+    finer than an hour also where the window starts inside the step of the first value.
 
     With a `year` in `by`: the years (or seasons) of the window, whole, and cut neither by the window nor by the record
     nor by today, so that a year that the window cuts, or that is not over, is incomplete. Without a `year`: from the
@@ -1962,6 +1966,10 @@ def _period(
     if has_window and w0 is not None and latest is not None:
         low = min(w0, first_ts)
         high = max(min(w1 or latest, latest), last_ts)
+    minutes = _STEP.get(resolution)
+    if minutes:
+        # the step the first value is in counts too where it begins before the window does
+        return low, high, _on_the_clock(first_ts, minutes, up=False) <= low
     return low, high, low == first_ts
 
 

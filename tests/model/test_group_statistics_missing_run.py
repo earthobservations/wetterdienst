@@ -248,10 +248,10 @@ def test_a_limit_left_empty_is_none_given() -> None:
 @pytest.mark.parametrize(
     "window", [(None, None), (at(2020, 1, 1) + dt.timedelta(minutes=1), at(2020, 1, 1) + dt.timedelta(minutes=9))]
 )
-def test_a_period_without_a_step_of_the_clock_has_no_run(
+def test_a_single_value_between_two_steps_is_counted_in_its_step(
     window: tuple[dt.datetime | None, dt.datetime | None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A single value at 00:05 of 10-minute data: nothing is expected, so there is no run to count."""
+    """A value at 00:05 of 10-minute data: the step from 00:00 is expected, with a window from 00:01 too (GH-5422)."""
     result = _stats(
         monkeypatch,
         [at(2020, 1, 1) + dt.timedelta(minutes=5)],
@@ -261,7 +261,7 @@ def test_a_period_without_a_step_of_the_clock_has_no_run(
         max_missing_run=2,
     )
     (row,) = _rows(result)
-    assert (row["searched"], row["expected"], row["missing_run"], row["complete"]) == (1, None, None, True)
+    assert (row["searched"], row["expected"], row["missing_run"], row["complete"]) == (1, 1, 0, True)
 
 
 def test_the_statistics_of_a_result_takes_the_limit_as_that_of_the_reader(monkeypatch: pytest.MonkeyPatch) -> None:
