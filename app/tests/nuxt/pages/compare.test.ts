@@ -24,6 +24,8 @@ let status = 200
 let failWith = 0
 let stationsStatus = 200
 let stationsOutage = false
+/** Stations the list of DWD has besides the usual ones */
+let moreStations: Array<Record<string, unknown>> = []
 /** The list of stations is held until the test lets it go, where a test needs the order of two answers */
 let gate: Promise<void> | null = null
 registerEndpoint('/api/statistics', (event) => {
@@ -41,7 +43,9 @@ registerEndpoint('/api/stations', async (event) => {
     setResponseStatus(event, stationsStatus)
   if (stationsStatus !== 200)
     return { detail: 'no list' }
-  return stationsOutage ? { ...compareStationsAnswer(), metadata: { warnings: [{ code: 'file-skipped', message: 'DWD did not deliver a directory.' }] } } : compareStationsAnswer()
+  const list = compareStationsAnswer()
+  const answer = { ...list, stations: [...list.stations, ...moreStations] }
+  return stationsOutage ? { ...answer, metadata: { warnings: [{ code: 'file-skipped', message: 'DWD did not deliver a directory.' }] } } : answer
 })
 registerEndpoint('/api/providers', () => providersAnswer())
 let ghcnStations: Parameters<typeof ghcnColumnsAnswer>[0]
@@ -71,6 +75,7 @@ afterEach(() => {
   stationsOutage = false
   gate = null
   ghcnStations = undefined
+  moreStations = []
   clearNuxtData()
 })
 
@@ -762,6 +767,50 @@ describe('the position of the reader, worldwide', () => {
     const wrapper = await locateSideB('GM000010964')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'), { timeout: 5000 })
     expect(byId(wrapper, 'compare-side-b').text()).not.toContain('rain only')
+    // the same years written again are no other years
+    await byId(wrapper, 'compare-first-year').setValue('')
+    await byId(wrapper, 'compare-first-year').setValue('1991')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record')
+  })
+})
+
+describe('the position of the reader, with DWD (GH-5415)', () => {
+  const station = (station_id: string, name: string, latitude: number, from: number) => ({ ...compareStationsAnswer().stations[0]!, station_id, name, latitude, longitude: 11.5596, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+
+  async function locateSideB(latitude: number, ...near: ReturnType<typeof station>[]) {
+    moreStations = near
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => success({ coords: { latitude, longitude: 11.56 } }) } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountCompare('?side=dwd/observation/01975&period=1991/2020')
+    await vi.waitFor(() => expect((wrapper.findAllComponents(CompareSide)[1]!.props('stations') as unknown[]).length).toBeGreaterThan(2))
+    await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
+    return wrapper
+  }
+
+  it('takes the station a town there would take, past a closer one with too short a record', async () => {
+    const wrapper = await locateSideB(47.76, station('90001', 'Neu', 47.77, 2015), station('90002', 'Alt', 47.8, 1950))
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/90002']), { timeout: 5000 })
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'))
+    // what was told is of the years it was asked for: it stays where they are written again, and goes with other years
+    await byId(wrapper, 'compare-first-year').setValue('')
+    await byId(wrapper, 'compare-first-year').setValue('1991')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record')
+    await byId(wrapper, 'compare-first-year').setValue('2001')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).not.toContain('too short a record'))
+  })
+
+  it('says that no station within reach has a long enough record', async () => {
+    // south of every other station of the list: none with a long record is within reach
+    const wrapper = await locateSideB(47, station('90001', 'Neu', 47.01, 2015))
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has a record long enough for 1991–2020'), { timeout: 5000 })
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/90001']))
   })
 })
 

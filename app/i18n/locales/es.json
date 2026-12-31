@@ -1338,7 +1338,8 @@
     "here": "Se pregunta por {name}, la estación a {distance} de tu ubicación.",
     "noteKostra": "Redondeada a aproximadamente 1 km y usada para consultar la tabla de lluvia de su celda y centrar el mapa en ella. No se escribe en la dirección de la página y solo se queda en este navegador si marcas la casilla.",
     "nearestWeather": "Estación {name}, a {distance} de tu posición. Tiene un número OMM, que distingue a una estación meteorológica; {closer}, más cercana, a {closerDistance}, no lo tiene y quizá solo mida la lluvia.",
-    "nearestRecord": "Estación {name}, a {distance} de tu posición. {closer}, más cercana, a {closerDistance}, tiene una serie de medidas demasiado corta para los años pedidos."
+    "nearestRecord": "Estación {name}, a {distance} de tu posición. {closer}, más cercana, a {closerDistance}, tiene una serie de medidas demasiado corta para los años pedidos.",
+    "nearestTooShort": "Ninguna estación en funcionamiento a menos de {reach} km de tu posición tiene un registro lo bastante largo para {from}–{to}. Se usa la más cercana, {name}, a {distance}; su registro es demasiado corto para la mayoría de las cifras."
   },
   "place": {
     "fieldLabel": "Buscar un lugar",

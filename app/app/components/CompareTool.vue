@@ -184,7 +184,8 @@ const lastPeriod = ref(askedPeriod.value ?? DEFAULT_PERIOD)
 watch(askedPeriod, (now) => {
   // what was said of a side taken away was said of the years before
   removed.value = ''
-  if (now)
+  // the same years in a new object (a field written again, a link) are no change: the list of the stations, and what was told of a position, stay
+  if (now && (now.from !== lastPeriod.value.from || now.to !== lastPeriod.value.to))
     lastPeriod.value = now
 })
 const placePeriod = () => lastPeriod.value
@@ -220,8 +221,8 @@ function noteOf(place: Point, found: PlaceResolution) {
   const years = placePeriod()
   return placeNote(found, source.value === 'ghcn' ? resolvePlace(place, candidates.value, years, Date.now(), ghcnYearsNeeded(years)) : null)
 }
-/** Of GHCN, the position takes the station a town there would take, and names the closer one passed over */
-function stationAtPosition(point: Point) {
+/** A position takes the station a town there would take, and is told what a town is told of it */
+function atPosition(point: Point) {
   const found = stationForPlaceOf(point)
   if (!found)
     return null
@@ -229,8 +230,14 @@ function stationAtPosition(point: Point) {
   return {
     station: found.station.station,
     closer: note && note.kind !== 'short' ? { station: note.closer.station, why: note.kind === 'wmo' ? 'wmo' as const : 'record' as const } : undefined,
+    short: note?.kind === 'short' ? { from: placePeriod().from, to: placePeriod().to } : undefined,
   }
 }
+/** Made anew with the years: what the picker told of a position was said of the years before */
+const stationAtPosition = computed(() => {
+  void lastPeriod.value
+  return (point: Point) => atPosition(point)
+})
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
 // A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
@@ -724,7 +731,7 @@ const sameStation = computed(() => {
               :stations="stations"
               :loading="stationsPending"
               :failed="listFailed"
-              :stand-for="source === 'ghcn' ? stationAtPosition : undefined"
+              :stand-for="stationAtPosition"
               :station="stationOf(side)"
               :place="side.place"
               :near="near[index]!"

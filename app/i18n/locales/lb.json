@@ -1338,7 +1338,8 @@
     "here": "D'Fro geet iwwer {name}, d'Statioun {distance} vun denger Positioun ewech.",
     "noteKostra": "Op ongeféier 1 km ofgerënnt a benotzt, fir d'Reentabell vu senger Rasterzell nozekucken an d'Kaart drop ze zentréieren. Si gëtt net an d'Adress vun der Säit geschriwwen a bleift nëmmen an dësem Browser, wann du d'Këscht ukräizs.",
     "nearestWeather": "Statioun {name}, {distance} vun denger Positioun. Si huet eng WMO-Nummer, déi eng Wiederstatioun kennzeechent; déi méi no {closer}, {closerDistance} ewech, huet keng a moosst vläicht nëmmen de Reen.",
-    "nearestRecord": "Statioun {name}, {distance} vun denger Positioun. Déi méi no {closer}, {closerDistance} ewech, huet eng ze kuerz Reih fir déi gefrote Joren."
+    "nearestRecord": "Statioun {name}, {distance} vun denger Positioun. Déi méi no {closer}, {closerDistance} ewech, huet eng ze kuerz Reih fir déi gefrote Joren.",
+    "nearestTooShort": "Keng Statioun bannent {reach} km vun denger Positioun, déi nach Wäerter liwwert, huet eng Reih, déi laang genuch ass fir {from}–{to}. Déi nootst, {name}, {distance} ewech, gëtt benotzt; hir Reih ass ze kuerz fir déi meescht Zuelen."
   },
   "place": {
     "fieldLabel": "Eng Plaz sichen",

@@ -1338,7 +1338,8 @@
     "here": "Gefragt wird nach {name}, der Station {distance} von deinem Standort entfernt.",
     "noteKostra": "Auf etwa 1 km gerundet und genutzt, um die Niederschlagstabelle seiner Rasterzelle abzurufen und die Karte auf ihn zu zentrieren. Er steht nicht in der Adresse der Seite und bleibt nur in diesem Browser, wenn du das Häkchen setzt.",
     "nearestWeather": "Station {name}, {distance} von deiner Position. Die Station hat eine WMO-Nummer, die eine Wetterstation kennzeichnet; die nähere {closer}, {closerDistance} entfernt, hat keine und misst vielleicht nur Regen.",
-    "nearestRecord": "Station {name}, {distance} von deiner Position. Die nähere {closer}, {closerDistance} entfernt, hat für die gefragten Jahre eine zu kurze Messreihe."
+    "nearestRecord": "Station {name}, {distance} von deiner Position. Die nähere {closer}, {closerDistance} entfernt, hat für die gefragten Jahre eine zu kurze Messreihe.",
+    "nearestTooShort": "Keine Station innerhalb von {reach} km um deine Position, die noch Werte liefert, hat eine Reihe, die für {from}–{to} lang genug ist. Verwendet wird die nächste, {name}, {distance} entfernt; für die meisten Zahlen ist ihre Reihe zu kurz."
   },
   "place": {
     "fieldLabel": "Ort suchen",
