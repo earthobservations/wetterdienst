@@ -369,6 +369,7 @@ too long gets a 504. `0` switches a limit off. See
   The same holds for a host that takes the connection and never answers: no response header within the whole client
   timeout (25 seconds at the least) for two different addresses, the second asked within 90 seconds of the first
   failing, and no answer from it meanwhile. One address asked again never counts, nor does a body that stops half way.
+
   After the pause one request tries the host, and the others fail at once until it is answered or given up. If it gets
   no answer the host is paused again, unless it asked the same address as the last one noted. Requests already waiting
   are not cut short; a second attempt not yet begun is refused.

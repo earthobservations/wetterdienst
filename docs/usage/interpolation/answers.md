@@ -31,24 +31,28 @@ with `result.stations.to_csv()` or `.to_target(...)`.
   no rows for it, and one `parameter-not-estimated` warning names every such parameter. An interpolation names
   `summarize` for those that it covers.
 - **No station with a record in the window is within the radius.** The answer has no rows, and a
-  `no-station-within-distance` warning gives the radius, the option that set it and the nearest station. A wider radius
-  is not sure to give a value: the list does not say that station has this parameter. Where no station of the list has
-  a record in the window, the warning names none and says to ask for another window. A station whose record ended
-  before the window is not counted, except for ECCC, whose list cannot say.
+  `no-station-within-distance` warning gives the radius, the option that set it and the nearest station.
+  - A wider radius is not sure to give a value: the list does not say that station has this parameter.
+  - Where no station of the list has a record in the window, the warning names none and says to ask for another window.
+  - A station whose record ended before the window is not counted, except for ECCC, whose list cannot say.
 - **The stations do not surround the point** (an interpolation only). The answer has a row per timestamp with a null
   value, and a `point-not-surrounded` warning says how many stations are listed within the radius and whether they, or
-  those of them that gave a value, leave the point outside; the listed ones are judged time by time, as their dates have
-  them. It is told where a parameter has no value at any timestamp
-  and the stations with a value at some timestamp, taken together, do not surround the point
-  (before 0.211.0 not where a station was left out for its height); where none of those read has a value, as with a
-  station near the point that answers alone but has none, the listed ones not read are judged. Where the listed stations
-  do not surround the point, none is read. For KNMI and AEMET only the 12 nearest listed stations are weighed: the
-  warning says so where more are listed, and advises no wider distance where 12 are listed throughout.
+  those of them that gave a value, leave the point outside.
+  - The listed stations are judged time by time, as their dates have them.
+  - The warning is told where a parameter has no value at any timestamp and the stations with a value at some
+    timestamp, taken together, do not surround the point (before 0.211.0 not where a station was left out for its
+    height).
+  - Where none of the stations read has a value, as with a station near the point that answers alone but has none, the
+    listed ones not read are judged.
+  - Where the listed stations do not surround the point, none is read.
+  - For KNMI and AEMET only the 12 nearest listed stations are weighed: the warning says so where more are listed, and
+    advises no wider distance where 12 are listed throughout.
 - **Stations of unknown height were left out for an elevation, and the rest cannot answer.** An `elevation-unknown`
-  warning names the parameters. If nothing at all is answered and a parameter is left with no station, the request
-  fails with `NoStationsWithElevationError` instead. This holds for any number of stations in reach: an
-  interpolation with one or two of them answers as one with three. Before 0.211.0 some of these cases gave an empty or
-  null interpolation without an error or a warning.
+  warning names the parameters.
+  - If nothing at all is answered and a parameter is left with no station, the request fails with
+    `NoStationsWithElevationError` instead.
+  - This holds for any number of stations in reach: an interpolation with one or two of them answers as one with three.
+    Before 0.211.0 some of these cases gave an empty or null interpolation without an error or a warning.
 - **Gaps (an interpolation).** A timestamp at which the stations with a reading do not surround the point is null. No
   warning is given where the stations with a value at some timestamp, taken together, surround the point, even if
   every timestamp is null.
@@ -60,6 +64,7 @@ with `result.stations.to_csv()` or `.to_target(...)`.
 
 A station read on the way can lose values: a file that could not be downloaded or read, a day the source has only
 half of, a period that has not closed yet, or a value a hard [plausibility check](../../data/plausibility.md) rejects.
+
 The estimate is made from the rest, and one `source-data-left-out` warning says how many stations were affected, why,
 and the first ten. In Python, read warnings with `begin_response()` and `recorded_warnings()` from
 `wetterdienst.util.response_warnings`, or in the log. What each code means is under [Warnings](../warnings.md).
