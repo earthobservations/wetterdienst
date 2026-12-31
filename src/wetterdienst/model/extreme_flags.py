@@ -218,6 +218,7 @@ def warn(
     what: str,
     key: str = "value",
     more: str | None = "look at the next rows (a larger `first`)",
+    window: bool = False,
 ) -> None:
     """Record ``extreme-flagged`` for the answer being served, naming the first of the flagged ``items``.
 
@@ -233,6 +234,10 @@ def warn(
     shown = "; ".join(items[:LISTED]) + (f"; and {count - LISTED:,} more" if count > LISTED else "")
     verb = "is" if count == 1 else "are"
     advice = f"{more} or leave it out with `filter` on `{key}`" if more else f"leave it out with `filter` on `{key}`"
+    if window:
+        # `filter` acts on the windows: a reading is left out before them
+        advice = "leave such a reading out with `value_limits`, which acts before the window"
+        advice = f"{more} or {advice}" if more else advice
     warn_response(
         log,
         EXTREME_FLAGGED,
@@ -363,15 +368,20 @@ def flagged_groups(
             pl.col(flags).alias("quality_flags"),
             pl.lit(resolution).alias("resolution"),
         )
-        # the extreme of a moving window holds the flags of its readings, one per line: each is judged, and the first
-        # doubtful one is told
-        view = view.with_columns(pl.col("quality_flags").str.split("\n")).explode("quality_flags")
-        found = flagged(view, network).unique(subset="timestamp", keep="first", maintain_order=True)
-        for row in found.iter_rows(named=True):
+        if plan.window is not None:
+            view = view.hstack(groups.select(f"_{aggregate}_of", f"_{aggregate}_of_at"))
+        for row in flagged(view, network).iter_rows(named=True):
             group = ", ".join(f"{column} {row[column]}" for column in plan.by)
+            # a window is no reading: the one of it that is flagged is told beside it
+            of = ""
+            if plan.window is not None:
+                of = (
+                    f"a window with the reading {number(row[f'_{aggregate}_of'])} at "
+                    f"{short_stamp(row[f'_{aggregate}_of_at'], resolution)}, "
+                )
             told.append(
                 f"station {station_id}{', ' + group if group else ''} ({resolution}/{dataset}/{parameter}): "
-                f"{aggregate} {number(row['value'])} at {short_stamp(row['timestamp'], resolution)}, flagged "
+                f"{aggregate} {number(row['value'])} at {short_stamp(row['timestamp'], resolution)}, {of}flagged "
                 f"`{row['quality_flags']}` ({row['reason']})"
             )
     return told

@@ -482,7 +482,7 @@ tool answers it where a call gives no `format`.
 | `ties-not-shown` | how many more groups tie with the last one `first` shows |
 | `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
 | `source-flags-unknown` | the check `source` is `hard` on a dataset or a parameter for which no verdict of the source is read, so it leaves out nothing there |
-| `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max` |
+| `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max`. With `window`, a reading of the extreme's window is flagged, and is named |
 | `answer-truncated` | a tool's answer was cut to the budget (below) |
 
 </details>
@@ -709,9 +709,11 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 - **A window belongs to its last step.** `max_at` is the last of the three days, and the window that ends on 1 March
   begins in February: it counts for March. Tools that date a window by its middle, as R's `climdex.rx5day` does by
   default, can give other numbers at the edge of a month.
-- **A window with a missing step has no value.** One missing day leaves the three windows of 3 days that hold it
-  without one, so `searched`, `expected`, `max_missing` and `complete` count windows, and a month with one missing day
-  lacks three of them. Without `max_missing` such a group is not `complete`, and its `mean` is null.
+- **A window with a missing step has no value**, and neither has one that reaches a step with several readings. One
+  missing day leaves the three windows of 3 days that hold it without one, so a group's `searched` and `expected`,
+  `max_missing` and `complete` count windows, and one missing day costs up to three of them, some in the next month
+  where it ends one. Without `max_missing` such a group is not `complete`, and its `mean` is null. The `searched`,
+  `expected` and `gaps` of a series and of `metadata.search.totals` count readings.
 - **Only values inside `timestamp` are read**, so the first two days of the record asked for have no 3-day window.
   Begin `timestamp` a window earlier where the first group matters.
 - `filter` applies to windows: `value>=50` counts the windows whose total is at least 50, and a time condition chooses

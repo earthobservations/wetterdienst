@@ -4109,7 +4109,7 @@ def kostra(
     help=(
         "A moving window the values are read through before anything else: sum:3d (totals of 3 days, for amounts), "
         "mean:7d or sum:6h. A window is dated as its last step and has a value only where each step has a reading; "
-        "--filter, the aggregates and searched are then of windows. Not with the aggregates sum or longest_run"
+        "--filter, the aggregates and a group's searched are of windows. Not with the aggregates sum or longest_run"
     ),
 )
 @click.option(

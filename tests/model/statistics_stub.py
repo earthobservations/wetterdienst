@@ -28,6 +28,7 @@ def serve_custom(
     resolution: str = "daily",
     dataset: str = "climate_summary",
     parameter: str = "temperature_air_mean_2m",
+    flags: Mapping[dt.datetime, str] | None = None,
 ) -> None:
     """Serve stations whose readings the caller gives (a missing step is simply not there), from memory."""
     ids = list(series)
@@ -58,7 +59,7 @@ def serve_custom(
                     "timestamp": list(readings),
                     "parameter": [member.name_original] * len(readings),
                     "value": list(readings.values()),
-                    "quality_flags": ["1"] * len(readings),
+                    "quality_flags": [(flags or {}).get(stamp, "1") for stamp in readings],
                     "resolution": [resolution] * len(readings),
                     "dataset": [found.name] * len(readings),
                 },

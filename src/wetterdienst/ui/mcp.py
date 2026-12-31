@@ -1459,7 +1459,7 @@ how many values it has (`searched`) and should have (`expected`) and is `complet
 window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, `sort` \
 and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over the \
 complete groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible \
-values out with `filter`.
+values out with `filter`, under `window` with `value_limits`.
 
 `window=sum:3d` with `aggregate=max` is the wettest 3 days, dated by the last. It has no percentiles or medians: \
 say so, do not estimate them. An answer over 40,000 characters keeps the first groups (`answer-truncated`).""",

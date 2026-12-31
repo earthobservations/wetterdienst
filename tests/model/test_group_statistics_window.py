@@ -37,11 +37,12 @@ def _stats(
     parameter: str = _RAIN,
     start: dt.datetime | None = None,
     end: dt.datetime | None = None,
+    flags: Mapping[dt.datetime, str] | None = None,
     **options: Any,  # noqa: ANN401
 ) -> StatisticsResult:
     monkeypatch.setattr(group_statistics, "_now", lambda: NOW)
     resolution, dataset, name = parameter.split("/")
-    serve_custom(monkeypatch, {"00001": readings}, resolution=resolution, dataset=dataset, parameter=name)
+    serve_custom(monkeypatch, {"00001": readings}, resolution=resolution, dataset=dataset, parameter=name, flags=flags)
     begin_response()
     request = DwdObservationRequest(parameters=[parameter], start=start, end=end).all()
     return request.values().statistics(aggregate, **{"window": "sum:3d", **options})
@@ -122,6 +123,7 @@ def test_an_aggregate_that_overlapping_windows_have_none_of_is_refused(aggregate
         (_RAIN, "sum:1d", "whole steps"),
         (_RAIN, "sum:36h", "whole steps"),
         ("monthly/climate_summary/precipitation_amount", "sum:90d", "no window"),
+        ("hourly/wind/wind_direction_mean", "mean:6h", "leave `window` out"),
     ],
 )
 def test_a_window_a_series_cannot_have_is_refused(
@@ -145,3 +147,28 @@ def test_a_series_coarser_than_its_resolution_has_no_window_and_is_said_to(monke
     assert _rows(result) == []
     warned = next(w["message"] for w in recorded_warnings() if w["code"] == "completeness-unknown")
     assert "A window needs a value at every step" in warned
+
+
+def test_a_step_with_two_readings_leaves_the_windows_that_reach_it_without_a_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Which of the two a total would hold is not known: no total is told rather than one that drops the other."""
+    readings = {at(2020, 1, 1, hour): 1.0 for hour in range(12)}
+    readings[dt.datetime(2020, 1, 1, 5, 20, tzinfo=dt.UTC)] = 50.0
+    (group,) = _rows(_stats(monkeypatch, readings, "count,max", parameter=_HOURLY_RAIN, window="sum:3h"))
+    # the windows that end at 02 to 04 and at 08 to 11
+    assert (group["count"], group["max"]) == (7, 3.0)
+
+
+@pytest.mark.parametrize(("window_of", "told"), [("max", True), ("min", False)])
+def test_a_flagged_reading_inside_the_window_of_an_extreme_is_named(
+    window_of: str, *, told: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The reading of 45 is in the wettest window and not in the driest: it is named with its own date."""
+    readings = _days(at(2020, 6, 1), 1.0, 1.0, 1.0, 1.0, 45.0, 2.0, 2.0, 1.0, 1.0, 1.0)
+    _stats(monkeypatch, readings, window_of, flags={at(2020, 6, 5): "1,suspect:spike"})
+    warned = [w["message"] for w in recorded_warnings() if w["code"] == "extreme-flagged"]
+    assert bool(warned) is told
+    if told:
+        assert "max 49 at 2020-06-07, a window with the reading 45 at 2020-06-05" in warned[0]
+        assert "`value_limits`" in warned[0]

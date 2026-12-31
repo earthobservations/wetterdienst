@@ -1724,7 +1724,7 @@ _WindowField = Annotated[
     Field(
         description="A moving window the values are read through before anything else: `sum:3d` (totals of 3 days, "
         "for amounts such as precipitation), `mean:7d`, `sum:6h`. A window is dated as its last step and has a value "
-        "only where each of its steps has a reading; `filter`, the aggregates and `searched` are then of windows. "
+        "only where each of its steps has a reading; `filter`, the aggregates and a group's `searched` are of windows. "
         "Not with `sum` or `longest_run`."
     ),
 ]
