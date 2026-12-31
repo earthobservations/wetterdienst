@@ -1355,7 +1355,11 @@ def _refuse_wide_window(resolution: str, cells: float) -> None:
 def _on_the_clock(stamp: dt.datetime, minutes: int, *, up: bool) -> dt.datetime:
     """Give the step of the clock (every `minutes` minutes of the hour) at or after a stamp, or at or before it."""
     floor = stamp.replace(minute=stamp.minute - stamp.minute % minutes, second=0, microsecond=0)
-    return floor + dt.timedelta(minutes=minutes) if up and floor != stamp else floor
+    step = dt.timedelta(minutes=minutes)
+    # after the last step there is (31 December 9999) there is no next one to round up to
+    if not up or floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step:
+        return floor
+    return floor + step
 
 
 def _block(zone: str | None) -> int:
@@ -1684,8 +1688,15 @@ def _split_from_steps(frame: pl.DataFrame, plan: StatisticsPlan, resolution: str
     if low is not None and (steps.get_column("timestamp") < low).any():
         return True
     calendar = [*plan.by, *(c.column for c in plan.time_conditions)]
-    own = _keyed(stamps, plan.year_start, calendar, plan.zone).drop("timestamp")
-    return not own.equals(_keyed(steps, plan.year_start, calendar, plan.zone).drop("timestamp"))
+    # what tells them apart is their group, and whether they pass each condition: not the hour a condition reads
+    told = [
+        *(pl.col(name) for name in plan.by),
+        *(condition_expr(c).alias(f"_c{i}") for i, c in enumerate(plan.time_conditions)),
+    ]
+    if not told:
+        return False
+    own = _keyed(stamps, plan.year_start, calendar, plan.zone).select(told)
+    return not own.equals(_keyed(steps, plan.year_start, calendar, plan.zone).select(told))
 
 
 def keep(frame: pl.DataFrame, conditions: Sequence[Condition]) -> pl.DataFrame:
@@ -1838,8 +1849,12 @@ def reduce_series(  # noqa: C901, PLR0915
     # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
     # are missing rather than counted as complete; a coarser series has no window and stays unknown
     if plan.zone is not None and w0 is not None:
-        # a zone's day need not begin on a step: the steps of the window are those from the first one in it
-        w0 = _first_step(series.resolution, w0)
+        # a zone's day need not begin on a step: the steps of the window are those from the first one in it, and the
+        # step the first value is in where that begins before the window, as without a timezone (GH-5422)
+        begins = _first_step(series.resolution, w0)
+        if series.resolution in _STEP and first_ts is not None and first_ts >= w0:
+            begins = min(begins, _on_the_clock(first_ts, _STEP[series.resolution], up=False))
+        w0 = begins
     known = not _split_from_steps(frame, plan, series.resolution, w0) and (
         row["expected"] is not None
         or (plan.window is not None and not series.forecast and not _coarser(readings, series.resolution))

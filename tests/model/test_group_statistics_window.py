@@ -375,3 +375,46 @@ def test_a_window_that_starts_in_the_step_of_the_first_value_counts_that_step(
     assert (row["searched"], row["expected"], row["complete"]) == (6, 7, 0)
     (series,) = result.series_dicts()
     assert (series["expected"], series["gaps"]) == (7, 1)
+
+
+@pytest.mark.parametrize("zone", [None, "Africa/Abidjan", "Europe/Berlin", "Asia/Kolkata", "Asia/Kathmandu"])
+def test_a_zone_counts_the_step_of_the_first_value_where_the_window_starts_inside_it(
+    monkeypatch: pytest.MonkeyPatch, zone: str | None
+) -> None:
+    """A value at 10:57 of a window from 10:52 counts the step from 10:50 in every zone (GH-4779, GH-5422)."""
+    day = dt.datetime(2024, 1, 1, tzinfo=dt.UTC)
+    readings = {day.replace(hour=10, minute=57): 1.0}
+    readings |= {day.replace(hour=11) + dt.timedelta(minutes=10 * step): 1.0 for step in range(12) if step != 5}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count,mean",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=day.replace(hour=10, minute=52),
+        end=day.replace(hour=12, minute=59),
+        window=None,
+        **({"timezone": zone} if zone else {}),
+    )
+    (row,) = _rows(result)
+    assert (row["searched"], row["expected"], row["complete"], row["mean"]) == (12, 13, 0, None)
+
+
+def test_a_condition_on_the_hour_that_a_reading_and_its_step_both_pass_leaves_the_count_known(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """08:02 local and its step at 07:55 both pass `hour!=3`: the day's `expected` is known (GH-4779)."""
+    first = dt.datetime(2024, 6, 1, 2, 17, tzinfo=dt.UTC)
+    readings = {first: 1.0}
+    readings |= {first.replace(minute=30) + dt.timedelta(minutes=10 * step): 1.0 for step in range(6)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        window=None,
+        by="day",
+        filter="hour!=3",
+        timezone="Asia/Kathmandu",
+    )
+    (row,) = _rows(result)
+    assert row["expected"] is not None
