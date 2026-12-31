@@ -354,8 +354,8 @@ const groupedNow = computed(() => isGroupedAt(groupingInForce.value.grouping, vi
 // ---- the station picked ---------------------------------------------------------------------------------------
 
 /**
- * What the list of GHCN daily does not carry of the station picked (its elevation and its region, which the panel says), asked for by
- * its id. The list has its name, its place, its years and its WMO number (the forecast's same station goes by it), so the panel
+ * What the list of GHCN daily does not carry of the station picked (its region, which the panel says), asked for by
+ * its id. The list has its name, its place, its elevation, its years and its WMO number (the forecast's same station goes by it), so the panel
  * and the cards are there at once; a request that fails leaves the panel without them.
  */
 const ghcnDetails = shallowRef<PlacedStation | null>(null)

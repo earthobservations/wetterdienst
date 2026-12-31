@@ -81,7 +81,7 @@ const props = defineProps<{
   /** The nearest station to the reader's position is offered: the query of the ranked `stations` request, or `'list'` */
   locate?: Record<string, string | undefined> | 'list'
   /** Of a list the picker holds (`locate` is `'list'`): the nearest of these is picked where one is within reach (GH-5367) */
-  prefer?: (station: S) => boolean
+  prefer?: (station: S, nearest: S) => boolean
   /** The list is filtered by what the reader types: the map stays where it is when it changes */
   holdMapCenter?: boolean
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
@@ -457,8 +457,11 @@ function dropWaiting() {
 async function nearestTo(point: Point): Promise<S | null> {
   // the list in hand has the closed stations too: a closed one has no weather now, and is passed over, as for a saved place (GH-4848)
   if (props.locate === 'list') {
-    const preferred = props.prefer ? nearestReporting(point, props.stations.filter(props.prefer)) : null
-    return preferred && withinReach(preferred.distanceKm) ? preferred.station : nearestReporting(point, props.stations)?.station ?? null
+    const nearest = nearestReporting(point, props.stations)?.station
+    if (!nearest)
+      return null
+    const preferred = props.prefer ? nearestReporting(point, props.stations.filter(station => props.prefer!(station, nearest))) : null
+    return preferred && withinReach(preferred.distanceKm) ? preferred.station : nearest
   }
   const query = { ...props.locate, latitude: point.latitude, longitude: point.longitude, rank: 1 }
   const answer = await withinDeadline(signal => $fetch<{ stations: S[] }>('/api/stations', { query, ...API_FETCH, signal }))

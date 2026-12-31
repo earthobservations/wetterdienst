@@ -14,7 +14,7 @@ import { downloadBlob } from '~/utils/chart-image'
 import { fetchGhcnRecords } from '~/utils/compare-ghcn'
 import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
-import { listedNear, resolvePlace } from '~/utils/compare-place'
+import { listedNear, resolvePlace, tooHighOrLow } from '~/utils/compare-place'
 import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
 import { differencePairs, ghcnYearsNeeded, MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
@@ -205,9 +205,6 @@ const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.v
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
 
-/** How far the height of the weather station of a place may be from the closest one's, in metres */
-const WEATHER_STATION_HEIGHT_M = 150
-const tooHighOrLow = (station: Station, closest?: Station) => station.elevation != null && closest?.elevation != null && Math.abs(station.elevation - closest.elevation) > WEATHER_STATION_HEIGHT_M
 /** The station that stands for a place: of GHCN, a station with a WMO number where one is in reach, which is a weather station and reports the temperatures, unlike many rain gauges */
 function stationForPlaceOf(place: PlaceInLink) {
   const years = placePeriod()
@@ -219,7 +216,7 @@ function stationForPlaceOf(place: PlaceInLink) {
   // where no record is long enough, this is the closest of all, which is what the page then calls it
   const any = resolve(candidates.value)
   // a weather station much higher or lower than the closest one has another climate than the town (about 1 K for 150 m): the closest stands for it
-  return weather?.enough && !tooHighOrLow(weather.station.station, any?.station.station) ? weather : any
+  return weather?.enough && !tooHighOrLow(weather.station.station, any?.closest.station) ? weather : any
 }
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 

@@ -78,3 +78,8 @@ export function listedNear(place: Point, stations: readonly Station[], keepIds: 
   const extra = stationsNear(place, reporting, reporting.length).filter(entry => missing.includes(entry.station.station_id))
   return [...nearest, ...extra]
 }
+
+/** How far the height of the weather station that stands for a place, or a position, may be from the closest one's, in metres */
+const WEATHER_STATION_HEIGHT_M = 150
+/** Whether a station stands too much higher or lower than the closest one to stand for the same place; a height that is not given says nothing */
+export const tooHighOrLow = (station: { elevation?: number | null }, closest?: { elevation?: number | null }) => station.elevation != null && closest?.elevation != null && Math.abs(station.elevation - closest.elevation) > WEATHER_STATION_HEIGHT_M

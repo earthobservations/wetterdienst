@@ -178,7 +178,7 @@ async function stationsOf(event: H3Event) {
   return { stations: query.parameters === 'daily/solar' ? solarStations : DAILY_STATIONS }
 }
 
-/** The list of the stations of GHCN daily that the app's server hands out, as columns: the WMO number but no elevation */
+/** The list of the stations of GHCN daily that the app's server hands out, as columns: the WMO number and the elevation */
 async function ghcnListOf(event: H3Event) {
   ghcnListAsked.count++
   if (ghcnListDelay)
@@ -3170,7 +3170,7 @@ describe('the GHCN daily layer (GH-4078, GH-4267)', () => {
     expect(stripes.text()).not.toContain('away')
   })
 
-  describe('the details of a station that the list has not (elevation, WMO number)', () => {
+  describe('the details of a station, which are asked for on top of the list (region, WMO number)', () => {
     it('are asked for by the station\'s id when it is picked, and the panel has its name at once', async () => {
       const wrapper = await mountGhcn()
       await pickFromList(wrapper, 'GM000010147')
@@ -3201,8 +3201,8 @@ describe('the GHCN daily layer (GH-4078, GH-4267)', () => {
         const forecast = wrapper.find('[data-testid="map-card-forecast"]')
         await vi.waitFor(() => expect(forecast.find('[data-testid="map-card-same-forecast"]').exists()).toBe(true))
         expect(forecast.find('[data-testid="map-card-same-forecast"]').text()).toContain('The same station, by its WMO number 10147.')
-        // the details have not come (the gate is closed), and the elevation comes with them
-        expect(wrapper.find('.map-detail').text()).not.toContain('above sea level')
+        // the details have not come (the gate is closed): the elevation is the list's
+        expect(wrapper.find('.map-detail').text()).toContain('11 m above sea level')
         open()
         await vi.waitFor(() => expect(wrapper.find('.map-detail').text()).toContain('11 m above sea level'))
       }
@@ -3218,7 +3218,7 @@ describe('the GHCN daily layer (GH-4078, GH-4267)', () => {
       await vi.waitFor(() => expect(ghcnDetailFailures).toBe(0))
       await new Promise(resolve => setTimeout(resolve, 100))
       expect(wrapper.find('[data-testid="map-station-name"]').text()).toBe('HAMBURG FUHLSBUETTEL')
-      expect(wrapper.find('.map-detail').text()).not.toContain('above sea level')
+      expect(wrapper.find('.map-detail').text()).toContain('11 m above sea level')
       expect(wrapper.find('[data-testid="map-failure"]').exists()).toBe(false)
     })
   })
