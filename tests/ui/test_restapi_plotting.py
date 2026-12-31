@@ -42,7 +42,7 @@ CHARTS = names_of("chart")
 #: the formats each route answers when it draws no chart
 DATA = {
     "stations": "json, geojson, csv, ndjson or compact",
-    "values": "json, geojson, csv, ndjson or compact",
+    "values": "json, geojson, csv, ndjson, compact or parquet",
     "interpolate": "json, geojson, csv or compact",
     "summarize": "json, geojson, csv or compact",
 }
@@ -237,7 +237,7 @@ def test_the_data_formats_are_answered_as_ever(
     _stub(monkeypatch, endpoint)
     offered = {
         "stations": ("json", "geojson", "csv", "ndjson", "compact"),
-        "values": ("json", "geojson", "csv", "ndjson", "compact"),
+        "values": ("json", "geojson", "csv", "ndjson", "compact", "parquet"),
     }.get(endpoint, ("json", "geojson", "csv"))
 
     for fmt in offered:

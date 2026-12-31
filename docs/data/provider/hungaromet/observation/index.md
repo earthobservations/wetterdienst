@@ -134,7 +134,8 @@ measured against the files of the finer resolution, is in the description of eac
 - the **daily** values of the automatic stations are those of a fixed UTC+1 day, all year, without daylight saving time
   (23:00 UTC of the day before to 23:00 UTC of the date), except the precipitation `rau`, which covers 05:40 UTC of the
   date to 05:40 UTC of the next day (the documentation says 06:00 to 06:00), and the minimum and maximum temperature
-  `tn`, `tx`, which cover 18:00 UTC of the day before to 18:00 UTC of the date;
+  `tn`, `tx`, which cover 18:00 UTC of the day before to 18:00 UTC of the date (for the potential evaporation `upe` the
+  UTC+1 day is assumed: the source states none, and it has no hourly values to compare);
 - the **daily precipitation of the rain stations** is that of the day from 06:45 of the date to 06:45 of the next (local
   time), read from a gauge, with the snow depth at 06:45;
 - the **monthly** values are the sums, means and extremes of the daily values of the month, and are null where the daily
@@ -147,19 +148,18 @@ Not read, with the reason:
 | --- | --- | --- |
 | `sg` | gamma dose rate, nSv/h | the library has no quantity for it |
 | `suv` | UV radiation, MED/h | the library has no unit for it |
-| `we` | the code of the instantaneous weather picture ("időkép") | no canonical parameter holds a code list of weather pictures (the codes are in the description of the files, 1 clear to 601 thunder) |
 | `fxm`, `fxs` | the minute and second of the 10-minute gust (`fxdat` for the hourly one: hour and minute) | a time of day, no value |
 | `fud` | the prevailing wind direction of the day, as a text (`NyÉNy`) | a text of the wind rose |
 | `fs` (daily, monthly) | the mean wind of the day as the hourly synoptic values | the same wind as `f` |
-| `upe` | the potential evaporation of the day | the library has no name for it yet |
 | `tsn`, `tsn24` | the minimum of the temperature near the surface | the height above the ground is not stated |
-| `rf1`, `rf2` | the form of the precipitation (a code) | no canonical parameter for a code of form |
 | `Q_*` | the quality code of each value | "fejlesztésre fenntartva" (reserved for development): empty in every file |
 
 #### Missing values
 
 A missing value is `-999` in every column, which is null here with the text as the last token of `quality_flags`
-(`raw:-999`). The snow depth of the rain stations (`rh`) is a depth in centimetres or a code: `-3` patches of snow, `-2`
+(`raw:-999`). In the form of the precipitation a null is normally not a gap: HungaroMet has no code for a dry day, so
+on the days checked `rf1` was `-999` only where no precipitation was measured, and `rf2` is `-999` where there is no
+second form. The snow depth of the rain stations (`rh`) is a depth in centimetres or a code: `-3` patches of snow, `-2`
 under 0.5 cm, `-1` not measurable; these three are null with their text (`raw:-3`), and `0` is no snow (or none known).
 
 #### Hourly values before 2020-12-01
@@ -171,7 +171,15 @@ stamp, and from the stamp 2020-12-01 00:00 UTC on the 10-minute value of the sam
 switch is exact at two). The library does not move them: the stamp is HungaroMet's, and the hour an instantaneous value
 belongs to is 20 minutes earlier than the stamp for the older data. The sea level pressure `p0` and the water temperature `tviz` are
 instantaneous values of the hour too, which could not be measured against the 10-minute files before 2020-12-01 (`p0` has no
-10-minute value, `tviz` is read at one station), so the shift is not stated for them.
+10-minute value, `tviz` is read at one station), so the shift is not stated for them. The same holds for `weather`
+(`we`), which has no 10-minute value either.
+
+`weather` is HungaroMet's code of the weather picture, from 1 (clear) to 601 (thunder), listed in the parameter's
+description. It is not a WMO code table, so its numbers do not mean what those of other providers' `weather` mean.
+
+The form of the precipitation at the rain stations (`rf1`, `rf2`) is `precipitation_form_observer` and
+`precipitation_form_secondary_observer`: HungaroMet's own list from 0 (drizzle) to 10 (dry thunderstorm), listed in
+the descriptions. Its codes are not those of `precipitation_form`, where 6 is liquid precipitation and here hail.
 
 #### Request pattern
 

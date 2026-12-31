@@ -33,7 +33,7 @@ from wetterdienst.exceptions import (
     RequestError,
     ReversedTimeIntervalError,
 )
-from wetterdienst.io.formats import FORMATS, names_of
+from wetterdienst.io.formats import BINARY_FORMATS, FORMATS, names_of
 from wetterdienst.metadata.unit_type import UnitType
 from wetterdienst.model.plausibility_modes import CHECKS, default_mode, forecast_note, hard_means
 from wetterdienst.util.cli import no_color, setup_logging
@@ -736,8 +736,10 @@ def _or_list(names: Iterable[str]) -> str:
 # `values` only, as `interpolate` and `summarize` name no stations to stream by (GH-3590); they have `compact`, a
 # header, the stations the estimate was made from and a table of values for each dataset (GH-4513): a command lists no
 # format it refuses
-_BODY_FORMATS = [name for name in FORMATS if name != "ndjson"]
-_BODY_DATA_FORMATS = [name for name in names_of("data") if name != "ndjson"]
+_PRINTED_FORMATS = [name for name in FORMATS if name not in BINARY_FORMATS]
+_PRINTED_DATA_FORMATS = [name for name in names_of("data") if name not in BINARY_FORMATS]
+_BODY_FORMATS = [name for name in _PRINTED_FORMATS if name != "ndjson"]
+_BODY_DATA_FORMATS = [name for name in _PRINTED_DATA_FORMATS if name != "ndjson"]
 
 format_opt = click.option(
     "--format",
@@ -752,9 +754,9 @@ format_opt = click.option(
 stream_format_opt = click.option(
     "--format",
     "fmt",
-    type=click.Choice(list(FORMATS), case_sensitive=False),
+    type=click.Choice(_PRINTED_FORMATS, case_sensitive=False),
     default="json",
-    help=f"Output format: {_or_list(names_of('data'))} (ndjson: the metadata, a line for each row, then the end; "
+    help=f"Output format: {_or_list(_PRINTED_DATA_FORMATS)} (ndjson: the metadata, a line for each row, then the end; "
     f"compact: a header and a table of the stations, a row for each station and dataset) "
     f"for data, {_or_list(names_of('chart'))} for a chart. Default: json",
 )
@@ -762,9 +764,9 @@ stream_format_opt = click.option(
 values_format_opt = click.option(
     "--format",
     "fmt",
-    type=click.Choice(list(FORMATS), case_sensitive=False),
+    type=click.Choice(_PRINTED_FORMATS, case_sensitive=False),
     default="json",
-    help=f"Output format: {_or_list(names_of('data'))} (ndjson: the metadata, a line for each row, then the end; "
+    help=f"Output format: {_or_list(_PRINTED_DATA_FORMATS)} (ndjson: the metadata, a line for each row, then the end; "
     f"compact: a header and a table for each station and dataset, one row a timestamp) "
     f"for data, {_or_list(names_of('chart'))} for a chart. Default: json",
 )

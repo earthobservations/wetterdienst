@@ -71,7 +71,7 @@ told a narrower request, one with a `filter` alone that or a stream.
 - `stations` counts per station, not per dataset read; a `rank` counts as that many. For `interpolate` and `summarize`
   it is the stations with a record in the window within the widest radius, read outwards from the point (the radius is
   bounded too, see [Interpolation](../interpolation/answers.md#rest-api)).
-- `rows` holds for `json`, `geojson`, a chart, `interpolate`, `summarize`, the listing of `stations`, and what a
+- `rows` holds for `json`, `geojson`, `parquet`, a chart, `interpolate`, `summarize`, the listing of `stations`, and what a
   `filter` or `first` of `values` holds.
 - `stream_rows` holds for `ndjson` and `csv` of `stations` and `values`, for what `statistics` reads, and for what a
   `filter` or `first` reads where it is larger than `rows`. A `values` stream with a `sort` and neither is held to `rows`.
@@ -198,7 +198,7 @@ than a 504: it depends on the timing.
 <details>
 <summary>Which requests, and what the warning says</summary>
 
-- One body means `json`, `geojson`, `compact`, the charts, a tool's `csv` or `ndjson`, and a `csv` or `ndjson` whose
+- One body means `json`, `geojson`, `compact`, `parquet`, the charts, a tool's `csv` or `ndjson`, and a `csv` or `ndjson` whose
   `sort` or `first` reads every station first.
 - The walk stops a margin before the timeout, the larger of 5 seconds and a tenth of it (6 of 60), at most half of it,
   at
@@ -257,7 +257,7 @@ A server works on 20 requests at once, and builds answers of 500,000 rows in all
 <details>
 <summary>What counts, and when a request waits</summary>
 
-- `/health`, `/ready` and the index page are not counted. A tool of the MCP endpoint is counted as one request.
+- `/health`, `/ready` and `/` are not counted. A tool of the MCP endpoint is counted as one request.
 - A request over the row budget waits its turn, at most half the timeout (30 seconds where it is 0), then is a 503. A
   request of more rows than the whole budget is served alone.
 - A request keeps its place until the work is done and the answer is sent. See

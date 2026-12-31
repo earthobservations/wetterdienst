@@ -31,15 +31,15 @@
           "Server"
         ],
         "summary": "Index",
-        "description": "Provide index page.",
+        "description": "Say what this server is and where to go on: the reference, the OpenAPI document, MCP, the documentation.",
         "operationId": "index__get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/html": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/IndexAnswer"
                 }
               }
             }
@@ -3015,6 +3015,7 @@
                 "csv",
                 "ndjson",
                 "compact",
+                "parquet",
                 "html",
                 "png",
                 "jpg",
@@ -3022,11 +3023,11 @@
                 "pdf"
               ],
               "type": "string",
-              "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit.",
+              "description": "Output format: data (json, geojson, csv, ndjson, compact, parquet) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit. `parquet` is a Parquet file of the rows, with the licence, the credit line and the metadata block in its key-value metadata; one body, capped at `rows` (REST API only).",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit."
+            "description": "Output format: data (json, geojson, csv, ndjson, compact, parquet) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit. `parquet` is a Parquet file of the rows, with the licence, the credit line and the metadata block in its key-value metadata; one body, capped at `rows` (REST API only)."
           },
           {
             "name": "pretty",
@@ -3599,6 +3600,12 @@
                   "type": "string"
                 },
                 "example": "# wetterdienst-compact/1 values\n# provider: ...\n\n## values daily/kl station=01048\n..."
+              },
+              "application/vnd.apache.parquet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -8026,6 +8033,63 @@
             "status": "OK"
           }
         ]
+      },
+      "IndexAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The version of wetterdienst this instance runs."
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "The interactive reference of this server's REST API."
+          },
+          "openapi": {
+            "type": "string",
+            "title": "Openapi",
+            "description": "The OpenAPI document of this server."
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp",
+            "description": "The MCP endpoint of this server; null without the `mcp` extra."
+          },
+          "documentation": {
+            "type": "string",
+            "title": "Documentation",
+            "description": "The documentation of wetterdienst."
+          },
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "The hosted web app."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "reference",
+          "openapi",
+          "mcp",
+          "documentation",
+          "app"
+        ],
+        "title": "IndexAnswer",
+        "description": "What the root of the server answers: what it is, and where the way in is."
       },
       "InterpolationSettings": {
         "properties": {

@@ -25,7 +25,7 @@ from wetterdienst.metadata.parameter_table import (
 SUMMARIZED = (
     (
         "a code of the weather or of a phenomenon, of precipitation or fog",
-        r"^(weather_(last_6h|significant)|precipitation_(form|index|type_flags)|visibility_index)",
+        r"^(weather_(last_6h|significant)|precipitation_(form$|index|type_flags)|visibility_index)",
         "heterogeneous",
     ),
     (
@@ -64,7 +64,7 @@ LEFT_OUT = (
     ),
     (
         "a code written only where something was reported, so that a null is nothing to report",
-        r"^weather(_past|_secondary_past)?$",
+        r"^(weather(_past|_secondary_past)?|precipitation_form(_secondary)?_observer)$",
     ),
     ("a class given for regions that have no position, which no station is nearest to", r"^pollen_load_"),
     ("a road station's condition", r"^(road_surface_condition|water_film_thickness)"),

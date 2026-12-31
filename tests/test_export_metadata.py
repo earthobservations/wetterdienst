@@ -10,6 +10,7 @@ a file and reads it back.
 from __future__ import annotations
 
 import json
+from io import BytesIO
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -335,6 +336,10 @@ def test_a_request_class_the_registry_does_not_name_has_no_provider_to_describe(
     with pytest.raises(ExportRefusedError, match="registry of Wetterdienst names"):
         result.to_target(f"file://{tmp_path / 'data.csv'}", with_metadata=True)
     assert [path.name for path in tmp_path.iterdir()] == ["data.parquet"]
+    # the bytes of `to_parquet` are that file, and refused as it is (GH-4781)
+    assert BLOCK_KEY not in pl.read_parquet_metadata(BytesIO(result.to_parquet()))
+    with pytest.raises(ExportRefusedError, match="registry of Wetterdienst names"):
+        result.to_parquet(with_metadata=True)
 
 
 def test_a_self_describing_file_of_a_frame_without_a_provider_is_written_without(tmp_path: Path) -> None:

@@ -338,6 +338,17 @@ _HM_HOURLY = {
     "stations only (Siófok, 36100), -999 elsewhere. It is the value of the 10_minutes dataset at the stamp from "
     "2020-12-01 00:00 on (8,496 of 8,496 hours at 36100 in 2026); the 20 minutes of the older data were not "
     "measured for it.",
+    "we": (
+        'Code of the weather picture at the time ("pillanatnyi időkép kódja"), of HungaroMet\'s own list, which is no '
+        "WMO code table: 1 clear, 2 slightly cloudy, 3 moderately cloudy, 4 heavily cloudy, 5 overcast, 6 veil "
+        "clouds, 7 foggy, 9 clear and misty, 10 moderately cloudy and misty, 11 overcast and misty, 12 thick veil "
+        "clouds, 101 drizzle, 102 rain, 103 shower, 104 thunderstorm with rain, 105 freezing drizzle, 106 freezing "
+        "rain, 107 snow flurries, 108 snowfall, 109 snow shower, 110 sleet, 112 thundersnow, 202 heavy rain, 203 "
+        "heavy shower, 208 heavy snowfall, 209 heavy snow shower, 304 thunderstorm with showers, 310 sleet shower, "
+        "500 blowing snow, 600 hail, 601 thunder. Filled at some stations only (Siófok, 36100, and Mosonmagyaróvár, "
+        "23201, in 2026; -999 at Budapest, 44121). Whether the older values lag 20 minutes before the stamp, as the "
+        "other instantaneous ones do, is not known: the 10_minutes dataset has no such column."
+    ),
 }
 _HM_DAILY = {
     "rau": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window HungaroMet gives as 06:00 UTC of the '
@@ -374,6 +385,10 @@ _HM_DAILY = {
     ),
     "tviz": 'Daily mean water temperature ("napi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations only '
     "(Siófok, 36100), -999 elsewhere." + _HM_DAILY_DAY,
+    "upe": (
+        'Potential evaporation of the day ("potenciális párolgás napi összege"), in mm. The source states neither the '
+        "method nor the hours of the day it covers."
+    ),
 }
 _HM_MONTHLY = {
     "rau": 'Monthly precipitation sum ("havi csapadékösszeg"), in mm.' + _HM_MONTH,
@@ -396,6 +411,10 @@ _HM_MONTHLY = {
     ),
     "tviz": 'Monthly mean water temperature ("havi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations '
     "only (Siófok, 36100), -999 elsewhere." + _HM_MONTH,
+    "upe": (
+        'Potential evaporation of the month ("potenciális párolgás havi összege"), in mm. The source states no '
+        "method. The stamp is the first day of the month and the value covers that month."
+    ),
 }
 _HM_RAIN = {
     "r": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window 06:45 of the date to 06:45 of the next '
@@ -406,6 +425,17 @@ _HM_RAIN = {
     "reading of the day. The source writes codes beside the depth: -3 patches of snow (not connected), -2 a film under "
     "0.5 cm, -1 a depth that cannot be measured or is inaccurate (all three are no depth, and read as null with the "
     "code as `raw:`), and 0 no snow or unknown (read as 0.0, which is not always no snow).",
+    "rf1": (
+        'Code of the form of the precipitation of the day ("napi csapadékalak"), from 06:45 of the date to 06:45 of '
+        'the next day in local time ("HLT"), of HungaroMet\'s own list: 0 drizzle or fog drizzle, 1 rain, 2 freezing '
+        "rain or freezing drizzle, 3 shower, 4 snow or sleet, 5 snow shower, 6 hail or ice pellets, 7 thunderstorm, 8 "
+        "thunderstorm with snow, 9 thunderstorm with hail, 10 thunder, a dry thunderstorm (lightning, no "
+        "precipitation). The list has no code for a dry day: in the data such a day has -999, which is null."
+    ),
+    "rf2": (
+        'Code of the secondary form of the precipitation of the day ("napi másodlagos csapadékalak"), of the same '
+        "window and list of codes as `rf1`, -999 (null) where there is none."
+    ),
 }
 _HUNGAROMET = {
     **{("10_minutes", "data", name): text for name, text in {**_HM_10M, **_HM_WIND}.items()},

@@ -7,7 +7,8 @@ formats (the command line's choices, the `format` of the REST API and the MCP to
 `tests/test_export_formats.py` holds to it. A format a surface offers that is not here, or one here that a surface
 and `docs/usage/export.md` leave out, fails that test.
 
-`compact` is the text of `wetterdienst.io.compact`; only the results that have `to_compact` render it, so `to_format` of
+`parquet` is bytes, not text, and the values result's alone (GH-4781). `compact` is the text of
+`wetterdienst.io.compact`; only the results that have `to_compact` render it, so `to_format` of
 the others refuses it as an unknown format (`ExportMixin._FORMATS_NOT_RENDERED`), and no surface offers it where its
 result is not one of them.
 
@@ -31,7 +32,7 @@ class Format:
     """A format `to_format` renders: its name, what renders it and the arguments that render takes."""
 
     name: str
-    #: `data` is text of the data, `chart` a rendered figure (`to_image`)
+    #: `data` is the data itself, as text or as a file (`binary`), `chart` a rendered figure (`to_image`)
     kind: Literal["data", "chart"]
     #: the method of the result that renders it, `to_image` for a chart
     method: str
@@ -41,6 +42,9 @@ class Format:
     #: rendered to an image by vl-convert, which is every chart but `html`: the size of what it renders is checked, and
     #: the `plotting` extra is needed to draw it
     image: bool = False
+    #: a file as bytes and not a text: the command line, which prints what it renders, does not offer it (it writes
+    #: the file with `--target`), and no MCP tool, which carries text, does
+    binary: bool = False
 
 
 #: the media type the REST API answers a compact text with, and an MCP tool carries it as (GH-4445); the text is UTF-8
@@ -60,6 +64,8 @@ FORMATS: dict[str, Format] = {
         Format("ndjson", "data", "to_ndjson", frozenset()),
         # a text of a header and tables, a fraction of the JSON for an assistant to read: the values result's (GH-4445)
         Format("compact", "data", "to_compact", frozenset({"with_metadata"})),
+        # a Parquet file of the frame, with the metadata block in its key-value metadata: the values result's (GH-4781)
+        Format("parquet", "data", "to_parquet", frozenset({"with_metadata"}), binary=True),
         Format("html", "chart", "to_image", _IMAGE_ARGUMENTS),
         *(Format(name, "chart", "to_image", _IMAGE_ARGUMENTS, image=True) for name in ("png", "jpg", "svg", "pdf")),
     )
@@ -70,6 +76,13 @@ IMAGE_FORMATS: tuple[str, ...] = tuple(name for name, format_ in FORMATS.items()
 
 #: every argument some format takes: the ones `to_format` accepts
 ARGUMENTS: frozenset[str] = frozenset().union(*(format_.takes for format_ in FORMATS.values()))
+
+
+#: the media type of a Parquet file, as its registration with IANA has it
+PARQUET_MEDIA_TYPE = "application/vnd.apache.parquet"
+
+#: the formats that are bytes of a file and no text
+BINARY_FORMATS: tuple[str, ...] = tuple(name for name, format_ in FORMATS.items() if format_.binary)
 
 
 def names_of(kind: Literal["data", "chart"]) -> tuple[str, ...]:

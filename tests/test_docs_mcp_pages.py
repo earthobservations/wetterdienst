@@ -16,6 +16,7 @@ pytest.importorskip("fastmcp")
 
 from fastmcp import Client
 
+from wetterdienst.io.formats import BINARY_FORMATS
 from wetterdienst.ui import mcp as mcp_module
 from wetterdienst.ui import restapi
 
@@ -81,6 +82,7 @@ def test_the_table_of_options_left_out_is_the_server_s() -> None:
         for name in re.findall(r"`(\w+)`", options)
         if name != "format"
     }
-    assert named == set(mcp_module._REST_ONLY_ARGUMENTS) | set(mcp_module._CHART_FORMATS)  # noqa: SLF001
+    left_out_formats = set(mcp_module._CHART_FORMATS) | set(BINARY_FORMATS)  # noqa: SLF001
+    assert named == set(mcp_module._REST_ONLY_ARGUMENTS) | left_out_formats  # noqa: SLF001
     for name, schema in _tools().items():
         assert not named & set(schema["properties"]), name

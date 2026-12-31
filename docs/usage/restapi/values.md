@@ -276,10 +276,10 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 
 <!-- parameters -->
 
-- **`format`** · one of `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
+- **`format`** · one of `json`, `geojson`, `csv`, `ndjson`, `compact`, `parquet`, `html`, `png`, `jpg`, `svg`, `pdf` · default `json`
 
   Data, or a chart (`html` and the image formats). Charts are [off unless the server's owner switched them
-  on](charts.md). `ndjson` and `csv` are [streamed](streaming.md).
+  on](charts.md). `ndjson` and `csv` are [streamed](streaming.md). `parquet` is a [Parquet file](#parquet).
   Example: `format=csv`
 
 - **`shape`** · one of `long`, `wide` · default `long`
@@ -294,7 +294,7 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
 - **`with_metadata`** · true or false · default `false`
 
   Add the units of the parameters, what the quality flags mean and the settings used. A `csv` or a chart has no
-  place for them.
+  place for them, and a `parquet` file holds the units and the flags, not the settings.
   Example: `with_metadata=true`
 
 - **`with_progress`** · true or false · default `false`
@@ -496,6 +496,34 @@ JSON has these parts:
 > **A station you named is missing?** Look in `metadata.warnings`: `station-without-rows` (no readings, told if another
 > named station has rows), `unknown-station`, `station-skipped` (with `min_coverage`) or `file-skipped`. A station whose
 > rows `filter`, `first` or `max_rows` left out is not named.
+
+## Parquet
+
+`format=parquet` gives the rows as one Parquet file, which for thousands of rows is a fraction of the size of the JSON or
+CSV. The column types are kept: `timestamp` is a UTC datetime and `value` a number.
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" -o values.parquet \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/kl" \
+  -d "stations=01048" \
+  -d "timestamp=2020" \
+  -d "format=parquet"
+```
+
+In Python, `pl.read_parquet("values.parquet")` of polars reads the rows, and
+`pl.read_parquet_metadata("values.parquet")["license"]` gives `CC-BY-4.0`.
+
+pandas (`pd.read_parquet`) and DuckDB (`read_parquet` of a saved file, `parquet_kv_metadata` for what follows) read it
+too.
+
+- The key-value metadata of the file holds `provider`, `license`, `license_url`, `attribution`, `processing_note`,
+  `retrieved_at` and `data_updated_at` (each where there is one), and the whole `metadata` block of the JSON answer as
+  `wetterdienst_metadata`: the same keys as a [file written by `to_target`](../export.md#licence-credit-and-date-in-a-file). The
+  `X-Wetterdienst-*` headers say the same.
+- It is one body, held to the `rows` [limit](limits.md). For more rows use `ndjson` or `csv`, which are streamed.
+- It is not offered by `stations`, `interpolate`, `summarize` or the [MCP](../mcp/arguments.md) tools.
 
 ## Time windows
 

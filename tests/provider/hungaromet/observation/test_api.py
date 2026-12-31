@@ -264,6 +264,7 @@ def test_daily_extremes_and_gusts_and_the_soil_are_named_for_what_they_are() -> 
         "wind_speed_mean": 5.4,
         "wind_gust_max": 12.5,
         "wind_direction_gust_max": 127.0,
+        "evaporation_amount_potential": 0.9,
         "temperature_soil_mean_0_1m": 2.3,
         "temperature_soil_mean_0_2m": 3.0,
         "temperature_soil_mean_0_5m": 5.6,
@@ -370,6 +371,22 @@ def test_a_zip_damaged_at_any_bit_of_its_end_is_unreadable_or_read_and_never_a_r
             damaged[position] ^= 1 << bit
             with contextlib.suppress(UnreadableArchiveError):
                 parse_values(bytes(damaged), ["t"], resolution="daily")
+
+
+def test_the_weather_code_is_read_as_it_is_written_and_minus_999_is_none() -> None:
+    """`we` is HungaroMet's own code, above 99 too, and -999 is none: rows made up for it (GH-4954)."""
+    body = _csv_zip(
+        [
+            "        36100;202608010000;  1;    ",
+            "        36100;202608010100;104;    ",
+            "        36100;202608010200;-999;    ",
+        ],
+        header="StationNumber;        Time; we;Q_we",
+    )
+
+    df = parse_values(body, ["we"], resolution="hourly")
+
+    assert df.select("value", "quality_flags").rows() == [("1", None), ("104", None), (None, "raw:-999")]
 
 
 def _csv_zip(rows: list[str], header: str = "StationNumber;Time;t;Q_t") -> bytes:
@@ -722,7 +739,11 @@ def test_hourly_precipitation_and_the_instantaneous_values_of_the_stamp() -> Non
 def test_monthly_values_are_stamped_with_the_first_day_of_the_month() -> None:
     """13711, January to March 2026: `rau` 22.8, 37.6, 18.6 and `t` -1.6, 3.7, 7.8, the months as 2026-01-01 ..."""
     df = _values(
-        [("monthly", "data", "precipitation_amount"), ("monthly", "data", "temperature_air_mean")],
+        [
+            ("monthly", "data", "precipitation_amount"),
+            ("monthly", "data", "temperature_air_mean"),
+            ("monthly", "data", "evaporation_amount_potential"),
+        ],
         "2026-01-01",
         "2026-03-01",
         "13711",
@@ -731,6 +752,7 @@ def test_monthly_values_are_stamped_with_the_first_day_of_the_month() -> None:
     months = ["2026-01-01 00:00", "2026-02-01 00:00", "2026-03-01 00:00"]
     assert _series(df, "precipitation_amount") == list(zip(months, [22.8, 37.6, 18.6], strict=True))
     assert _series(df, "temperature_air_mean") == list(zip(months, [-1.6, 3.7, 7.8], strict=True))
+    assert _series(df, "evaporation_amount_potential") == list(zip(months, [20.4, 32.0, 71.6], strict=True))
 
 
 def test_a_window_of_one_month_reads_that_month_only() -> None:
@@ -804,6 +826,15 @@ def test_rain_precipitation_is_in_millimetres_of_the_day() -> None:
         "2009-01-29 00:00": 2.6,
         "2009-01-30 00:00": 0.0,
     }
+
+
+def test_the_form_of_the_precipitation_of_a_rain_station_is_the_source_s_code_and_minus_999_is_none() -> None:
+    """13600 2009-01-14: snow or sleet (`rf1` 4) and freezing rain (`rf2` 2); no code is recorded the day before."""
+    names = ["precipitation_form_observer", "precipitation_form_secondary_observer"]
+    df = _values([("daily", "rain", name) for name in names], "2009-01-13", "2009-01-14", "13600")
+
+    assert dict(_series(df, names[0])) == {"2009-01-14 00:00": 4.0}
+    assert dict(_series(df, names[1])) == {"2009-01-14 00:00": 2.0}
 
 
 def test_the_historical_archive_of_each_period_of_a_station_is_read_for_its_days(served: list[str]) -> None:
