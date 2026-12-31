@@ -19,6 +19,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from wetterdienst.model.plausibility_modes import CHECKS, default_mode
+
 FIRST = re.compile(r"^# wetterdienst-compact/(\d+) (\S+)$")
 #: the notes after the default flags of a table of values
 NOTE_ALL = " (all rows)"
@@ -1052,6 +1054,8 @@ _STATISTICS_OPTION_KEYS = (
     "max_missing_run",
     "window",
     "timezone",
+    "plausibility",
+    "value_limits",
 )
 _STATISTICS_TOTAL_KEYS = (
     "stations_read",
@@ -1134,8 +1138,16 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
         selection = {"filter": words[0], "count": int(_statistics_words(" ".join(words[1:]))["count"])}
     options: dict[str, Any] = dict.fromkeys(_STATISTICS_OPTION_KEYS)
     options["by"] = []
+    options["plausibility"] = {check: default_mode(check) for check in CHECKS}
     for key, text in _statistics_words(parsed.get("search") or "").items():
-        if key in _STATISTICS_OPTION_LISTS:
+        if key == "plausibility":
+            options[key].update(word.split(":") for word in text.split(","))
+        elif key == "value_limits":
+            options[key] = {
+                name: [float(bound) if bound else None for bound in bounds.split("..")]
+                for name, bounds in (word.rsplit(":", 1) for word in text.split(","))
+            }
+        elif key in _STATISTICS_OPTION_LISTS:
             options[key] = text.split(",")
         elif key in _STATISTICS_OPTION_INTEGERS:
             options[key] = int(text)

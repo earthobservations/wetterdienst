@@ -463,6 +463,13 @@ defaults), the `window` and the `totals`: `stations_read`, `stations_with_values
 `gaps`, and the groups: `groups`, `groups_not_listed`, `groups_incomplete`, `groups_matched` (after `having`) and
 `groups_returned`; `stations_read` counts the stations the walk read, those with no value included.
 
+`options` also says what may have been withheld before counting: `plausibility` is the mode each check ran with (on a
+forecast network all but `floor` and `limits` are `soft`, whatever was set), and `value_limits` the bounds that applied
+to a parameter of the request, `null` where none did. The compact `search` line has only the checks set otherwise than
+by default, as `plausibility=range:soft`, and the bounds as `value_limits=temperature_air_mean_2m:-30.0..45.0`.
+
+A query parameter other than `parameters`, `periods`, `stations` and `region` is given once: a repeat is a 422.
+
 </details>
 
 <details>

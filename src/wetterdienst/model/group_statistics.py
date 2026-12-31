@@ -2837,14 +2837,29 @@ class StatisticsResult:
         }
 
     def search(self) -> dict[str, Any]:
-        """Write what was searched for the `metadata` block: the options as read, the window and the totals."""
+        """Write what was searched for the `metadata` block: the options as read, the window and the totals.
+
+        The options include what decides which values were withheld: the mode every plausibility check ran with (on a
+        forecast network all but `floor` and `limits` are soft, whatever was set) and the entries of `value_limits` that
+        bound a parameter of the request, null where none does.
+        """
+        from wetterdienst.model.judge import limits_in_effect  # noqa: PLC0415
         from wetterdienst.util.datetime import format_timestamp  # noqa: PLC0415
+
+        options = self.stations.options
+        modes = options.plausibility
+        if self.stations.request.metadata.kind == "forecast":
+            modes = modes.for_forecast()
 
         def stamp(value: dt.datetime | None) -> str | None:
             return format_timestamp(value) if value is not None else None
 
         return {
-            "options": self.plan.echo(),
+            "options": {
+                **self.plan.echo(),
+                "plausibility": modes.model_dump(),
+                "value_limits": limits_in_effect(self.stations.parameters, options.value_limits) or None,
+            },
             "window": {"start": stamp(self.window[0]), "end": stamp(self.window[1])},
             "totals": self.totals(),
         }

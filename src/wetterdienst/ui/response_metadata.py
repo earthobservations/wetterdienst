@@ -647,6 +647,12 @@ class StatisticsOptions(BaseModel):
     timezone: str | None = Field(
         description="The time zone whose calendar the groups and the conditions follow; null: UTC.",
     )
+    plausibility: dict[str, Literal["hard", "soft"]] = Field(
+        description="The mode each plausibility check ran with, by check: what a `hard` one rejects is not counted.",
+    )
+    value_limits: dict[str, list[float | None]] | None = Field(
+        description="The entries of `value_limits` that bound a parameter of the request, `[low, high]`; null: none.",
+    )
 
 
 class StatisticsTotals(BaseModel):

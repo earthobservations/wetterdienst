@@ -3156,22 +3156,9 @@ def statistics(
 
 _ROW_OPTIONS = ("filter", "sort", "first", "by", "max_rows")
 _JOINED_EXAMPLE = {"filter": "filter=value<=-20,month=12", "having": "having=count>=100,searched<360"}
-#: the options of `statistics` that are given once, as the row options are
-_STATISTICS_OPTIONS = (
-    "aggregate",
-    "by",
-    "filter",
-    "year_start",
-    "max_missing",
-    "max_missing_run",
-    "window",
-    "timezone",
-    "having",
-    "sort",
-    "first",
-    "per",
-    "max_rows",
-)
+#: the query parameters of `statistics` that are lists, which may be repeated; every other one is given once
+_STATISTICS_LISTS = ("parameters", "periods", "stations", "region")
+_STATISTICS_OPTIONS = tuple(name for name in StatisticsRequest.model_fields if name not in _STATISTICS_LISTS)
 
 
 def _refuse_repeated_row_options(http_request: Request, names: tuple[str, ...] = _ROW_OPTIONS) -> None:
@@ -3192,6 +3179,8 @@ def _refuse_repeated_row_options(http_request: Request, names: tuple[str, ...] =
                     else f"give one number to `{name}`"
                     if name in {"first", "max_rows", "year_start", "max_missing", "max_missing_run"}
                     else f"give one value of `{name}`, columns joined by commas where it takes several"
+                    if name in {"aggregate", "by", "sort"}
+                    else f"give `{name}` once"
                 )
             ),
             "input": values,

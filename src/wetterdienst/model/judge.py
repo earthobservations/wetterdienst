@@ -69,9 +69,9 @@ from wetterdienst.model.sun import daylight_hours
 from wetterdienst.model.unit import UnitConverter
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Mapping, Sequence
+    from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 
-    from wetterdienst.model.metadata import DatasetModel
+    from wetterdienst.model.metadata import DatasetModel, ParameterModel
 
 _CONVERTER = UnitConverter()
 _INF = math.inf
@@ -508,6 +508,37 @@ def to_requested(plan: Plan, requested: Mapping[str, str], converter: UnitConver
     return pl.coalesce(*branches, value).alias("value")
 
 
+def _keys_in_effect(
+    parameters: Iterable[ParameterModel], limits: Mapping[str, tuple[float | None, float | None]]
+) -> Iterator[tuple[ParameterModel, str]]:
+    """Give each parameter that a key of `value_limits` bounds, with the key that does.
+
+    Of the keys that name a parameter's dataset the one that names the fewest parameters wins (`scope_of`), of two as
+    wide the one that sorts first, whatever the order of the keys. Where none does, its canonical name counts.
+    """
+    by_name: dict[str, str] = {}
+    by_dataset = []
+    for key in limits:
+        search = search_for(key)
+        if search is None:
+            by_name[key.strip().lower()] = key
+        else:
+            by_dataset.append((scope_of(key), key, search))
+    for parameter in parameters:
+        named = [(scope, key) for scope, key, search in by_dataset if search.matches(parameter)]
+        found = min(named)[1] if named else by_name.get(parameter.name)
+        if found is not None:
+            yield parameter, found
+
+
+def limits_in_effect(
+    parameters: Iterable[ParameterModel], limits: Mapping[str, tuple[float | None, float | None]]
+) -> dict[str, list[float | None]]:
+    """Give the entries of `value_limits` that bound one of these parameters, as the report of a request names them."""
+    used = {key for _, key in _keys_in_effect(parameters, limits)}
+    return {key: list(pair) for key, pair in limits.items() if key in used}
+
+
 def limits_in_canonical(
     plan: Plan,
     dataset: DatasetModel,
@@ -534,22 +565,9 @@ def limits_in_canonical(
     """
     if not limits:
         return {}
-    by_name: dict[str, tuple[float | None, float | None]] = {}
-    by_dataset = []
-    for key, pair in limits.items():
-        search = search_for(key)
-        if search is None:
-            by_name[key.strip().lower()] = pair
-        else:
-            by_dataset.append((scope_of(key), key, search, pair))
     found: dict[str, tuple[float, float]] = {}
-    for parameter in dataset:
-        # of the keys that name the parameter the one that names the fewest parameters wins (`scope_of`), of two as wide
-        # the one that sorts first: whatever the order of the keys
-        named = [(scope, key, pair) for scope, key, search, pair in by_dataset if search.matches(parameter)]
-        pair = min(named, key=lambda scoped: scoped[:2])[2] if named else by_name.get(parameter.name)
-        if pair is None:
-            continue
+    for parameter, key in _keys_in_effect(dataset, limits):
+        pair = limits[key]
         conversion = plan.parameters[parameter.name_original]
         returned = converter.targets[conversion.unit_type].name if convert_units else conversion.unit
         convert = converter.lambda_between(returned, conversion.canonical)

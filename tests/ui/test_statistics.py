@@ -22,6 +22,7 @@ from tests.model.statistics_oracle import Case, expected_series, full_stamp
 from tests.model.statistics_stub import at, serve_custom
 from tests.ui.row_options_stub import STATIONS, TMIN, oracle, serve
 from wetterdienst.model.group_statistics import StatisticsRun
+from wetterdienst.model.plausibility_modes import CHECKS, default_mode
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui.cli import cli
 from wetterdienst.ui.restapi import app
@@ -206,6 +207,8 @@ def test_the_block_says_what_was_calculated() -> None:
         "window": None,
         "timezone": None,
         "max_rows": None,
+        "plausibility": {check: default_mode(check) for check in CHECKS},
+        "value_limits": None,
     }
     assert metadata["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
     assert metadata["request"]["stations"] == {"filter": "all", "count": 3, "ids": list(STATIONS)}
@@ -338,6 +341,11 @@ def test_a_sum_of_temperatures_is_in_degree_days() -> None:
         ("year_start", "aggregate=count&by=year&year_start=7&year_start=8"),
         ("max_missing", "aggregate=mean&max_missing=1&max_missing=2"),
         ("max_missing_run", "aggregate=mean&max_missing=9&max_missing_run=1&max_missing_run=2"),
+        ("plausibility", "aggregate=count&plausibility=hard&plausibility=soft"),
+        ("plausibility_range", "aggregate=count&plausibility_range=hard&plausibility_range=soft"),
+        ("value_limits", "aggregate=count&value_limits={}&value_limits={}"),
+        ("timestamp", "aggregate=count&timestamp=2019"),
+        ("format", "aggregate=count&format=json&format=compact"),
     ],
 )
 def test_an_option_given_twice_is_a_422(name: str, query: str) -> None:
@@ -347,6 +355,47 @@ def test_an_option_given_twice_is_a_422(name: str, query: str) -> None:
     )
     assert response.status_code == 422, response.text
     assert f"`{name}` is given 2 times" in response.json()["detail"]
+
+
+def test_the_answer_says_which_plausibility_and_value_limits_applied() -> None:
+    """Two answers that withheld different values do not read alike (GH-5392): JSON and the compact `search` line.
+
+    A key of `value_limits` that bounds no parameter of the request, or that a dataset's key overrides, is not named.
+    """
+    defaults = {check: default_mode(check) for check in CHECKS}
+    plain = _rest(aggregate="count").json()["metadata"]["search"]["options"]
+    assert plain["plausibility"] == defaults
+    assert plain["value_limits"] is None
+
+    limits = {
+        "temperature_air_min_2m": [-90, 90],
+        TMIN: [-30, None],
+        "precipitation_amount": [None, 200],
+    }
+    options = {"aggregate": "count", "plausibility_range": "soft", "value_limits": json.dumps(limits)}
+    read = _rest(**options).json()["metadata"]["search"]["options"]
+    assert read["plausibility"] == {**defaults, "range": "soft"}
+    assert read["value_limits"] == {TMIN: [-30.0, None]}
+
+    line = next(line for line in _rest(**options, format="compact").text.split("\n") if line.startswith("# search:"))
+    assert "plausibility=range:soft" in line
+    assert f"value_limits={TMIN}:-30.0.." in line
+    bare = next(
+        line for line in _rest(aggregate="count", format="compact").text.split("\n") if line.startswith("# search:")
+    )
+    assert "plausibility" not in bare
+    assert "value_limits" not in bare
+
+
+def test_a_forecast_network_names_the_modes_it_judged_with(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On a forecast every check but `floor` and `limits` is soft, whatever was set."""
+    result = _python("count")
+    # after the values were read, so that no plan is cached for a forecast
+    monkeypatch.setattr(result.stations.request.metadata, "kind", "forecast")
+
+    modes = result.search()["options"]["plausibility"]
+
+    assert {check for check, mode in modes.items() if mode == "hard"} == {"floor", "limits"}
 
 
 def test_a_station_selection_is_exactly_one_of_the_slim_ones() -> None:
