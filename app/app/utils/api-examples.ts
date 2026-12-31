@@ -171,8 +171,9 @@ export const API_EXAMPLES: ApiExample[] = [
     inputs: ['point'],
     request: values => ({ operation: 'storm-cells', query: { ...pointOf(values), distance: 200, track: false } }),
     answer: (body, { t }) => ({
-      columns: ['ID', t('api.examples.severity'), head(t('api.examples.distance'), 'km')],
-      rows: body.cells.map((cell: { cell_id: string, severity: number, distance: number }) => [cell.cell_id, cell.severity, rounded(cell.distance)]),
+      // a cell's severity is a scale of its own (0 to 3), not the level of a warning: said in the radar page's words
+      columns: ['ID', t('api.examples.cellSeverity'), head(t('api.examples.distance'), 'km')],
+      rows: body.cells.map((cell: { cell_id: string, severity_label: string | null, distance: number }) => [cell.cell_id, cell.severity_label ? t(`radar.cellsSeverityLabel.${cell.severity_label}`) : t('radar.cellsSeverityUnknown'), rounded(cell.distance)]),
     }),
   },
   {

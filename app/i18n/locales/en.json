@@ -710,7 +710,8 @@
       "operator": "Operator",
       "unsearched": "Some networks need a key that this server does not hold, so they were not searched.",
       "unlisted": "Years before the station's first value or after its last are not listed.",
-      "stale": "The newest radar scan is old, so it cannot say whether there are thunderstorms now."
+      "stale": "The newest radar scan is old, so it cannot say whether there are thunderstorms now.",
+      "cellSeverity": "Severity"
     },
     "mcpTitle": "MCP endpoint",
     "mcpText": "Wetterdienst also speaks the Model Context Protocol, so AI assistants can query weather data as tools: find a station, then read its measurements. The same endpoints as above are exposed, over the streamable HTTP transport.",

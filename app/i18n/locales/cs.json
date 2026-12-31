@@ -710,7 +710,8 @@
       "operator": "Provozovatel",
       "unsearched": "Některé sítě vyžadují klíč, který tento server nemá, proto nebyly prohledány.",
       "unlisted": "Roky před první a po poslední hodnotě stanice nejsou uvedeny.",
-      "stale": "Nejnovější radarový snímek je starý a neříká, jestli teď jsou bouřky."
+      "stale": "Nejnovější radarový snímek je starý a neříká, jestli teď jsou bouřky.",
+      "cellSeverity": "Závažnost"
     },
     "mcpTitle": "Koncový bod MCP",
     "mcpText": "Wetterdienst mluví také protokolem Model Context Protocol, takže asistenti s umělou inteligencí mohou získávat meteorologická data jako nástroje: najít stanici a pak přečíst její měření. K dispozici jsou stejné koncové body jako výše, přes přenos streamable HTTP.",

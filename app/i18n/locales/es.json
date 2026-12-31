@@ -710,7 +710,8 @@
       "operator": "Operador",
       "unsearched": "Algunas redes necesitan una clave que este servidor no tiene, por lo que no se han consultado.",
       "unlisted": "No se muestran los años anteriores al primer valor de la estación ni posteriores al último.",
-      "stale": "El último barrido del radar es antiguo, así que no indica si hay tormentas ahora."
+      "stale": "El último barrido del radar es antiguo, así que no indica si hay tormentas ahora.",
+      "cellSeverity": "Intensidad"
     },
     "mcpTitle": "Punto de acceso MCP",
     "mcpText": "Wetterdienst también habla el Model Context Protocol, de modo que los asistentes de IA pueden consultar datos meteorológicos como herramientas: buscar una estación y luego leer sus mediciones. Se exponen los mismos puntos de acceso que arriba, mediante el transporte HTTP en streaming.",

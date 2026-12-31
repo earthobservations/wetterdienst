@@ -710,7 +710,8 @@
       "operator": "Gestore",
       "unsearched": "Alcune reti richiedono una chiave che questo server non ha, quindi non sono state interrogate.",
       "unlisted": "Gli anni prima del primo valore della stazione o dopo l'ultimo non sono elencati.",
-      "stale": "L'ultima scansione radar è vecchia e non dice se ora ci sono temporali."
+      "stale": "L'ultima scansione radar è vecchia e non dice se ora ci sono temporali.",
+      "cellSeverity": "Gravità"
     },
     "mcpTitle": "Endpoint MCP",
     "mcpText": "Wetterdienst parla anche il Model Context Protocol: gli assistenti IA possono interrogare i dati meteo come strumenti — trovare una stazione e poi leggerne le misurazioni. Sono esposti gli stessi endpoint indicati sopra, tramite il trasporto HTTP in streaming.",

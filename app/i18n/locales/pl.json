@@ -710,7 +710,8 @@
       "operator": "Operator",
       "unsearched": "Niektóre sieci wymagają klucza, którego ten serwer nie ma, więc nie zostały przeszukane.",
       "unlisted": "Lata przed pierwszą i po ostatniej wartości stacji nie są wymienione.",
-      "stale": "Najnowszy skan radaru jest stary i nie mówi, czy teraz są burze."
+      "stale": "Najnowszy skan radaru jest stary i nie mówi, czy teraz są burze.",
+      "cellSeverity": "Nasilenie"
     },
     "mcpTitle": "Punkt końcowy MCP",
     "mcpText": "Wetterdienst obsługuje także Model Context Protocol, dzięki czemu asystenci AI mogą pobierać dane pogodowe jako narzędzia: znaleźć stację, a potem odczytać jej pomiary. Udostępnione są te same punkty końcowe co powyżej, przez transport streamable HTTP.",

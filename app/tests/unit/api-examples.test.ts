@@ -114,6 +114,11 @@ describe('the answers of the examples', () => {
     expect(answer.rows.map(row => row[1])).toEqual(['warnings.level.1', 'warnings.level.preliminary', 'warnings.level.unknown'])
   })
 
+  it('says how severe a storm cell is in the words of its scale, not as a warning level', () => {
+    const cells = [{ cell_id: '1', severity: 2, severity_label: 'severe', distance: 12.34 }, { cell_id: '2', severity: null, severity_label: null, distance: 1 }]
+    expect(read('storms', { cells }).rows).toEqual([['1', 'radar.cellsSeverityLabel.severe', 12.3], ['2', 'radar.cellsSeverityUnknown', 1]])
+  })
+
   it('gives no row for a value that is none, so that an answer of them reads as empty', () => {
     const row = { timestamp: '2026-01-15T00:00:00+00:00', parameter: 'temperature_air_mean_2m', value: null, taken_station_ids: [], taken_station_id: null, distance: null }
     for (const id of ['yesterday', 'between', 'summary'])
