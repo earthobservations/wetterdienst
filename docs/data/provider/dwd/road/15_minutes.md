@@ -179,9 +179,10 @@ in fog, is returned.
 - One rule (the section "readings inside every range that are no reading") nulls a value as well, and keeps the number
   the same way.
 
-Which of the impossible road surface and air temperatures are marked depends on the sensor rather than the value: the
-cold outliers are marked where the sensor that took them has stopped, and the warm ones are not marked at all, 79.8 °C
-on a road in September being implausible rather than impossible.
+Inside the ranges, which of the impossible road surface and air temperatures are marked depends on the sensor and the
+hour rather than the value: a sensor that has stopped is flagged, cold or warm, and a warm road surface is null by night
+where it is more than 20 K above its air. By day, 79.8 °C on a road in September, read by a sensor that still moves, is
+returned, implausible rather than impossible.
 
 </details>
 
@@ -331,9 +332,10 @@ which nulled the `-75.00` of the exact round values, and only that one of them
 ([what changed](https://github.com/earthobservations/wetterdienst/blob/v0.211.0/docs/usage/migrating.md#quality-flags));
 the range is the world's now (-90 °C, -100 °C for the dew point), and the `-75.00` is mapped by the reader.
 
-No line is drawn at the warm end. A road surface in July sun passes 60 °C, and a road surface at 79.8 °C is
-implausible rather than impossible -- there is no temperature at that end which an honest reading
-cannot reach.
+At the warm end the same table draws the lines: an air temperature or a dew point above 60 °C and a road surface
+temperature above 100 °C are null. A road surface in July sun passes 60 °C, so its line lies far above the air's, and
+one at 79.8 °C, implausible rather than impossible, is returned (by night the rule on the road surface below still
+reads it against the air).
 
 </details>
 
