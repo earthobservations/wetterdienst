@@ -1936,7 +1936,8 @@ def _period(
 ) -> tuple[dt.datetime, dt.datetime, bool] | None:
     """Give the period the cells of a series are counted over, None where it has none (rule 3 of the completeness).
 
-    The third member says whether the period begins at a value's own stamp (and not at the start of a window).
+    The third member says whether the period begins at a value's own stamp (and not at the start of a window); for steps
+    finer than an hour also where the window starts inside the step of the first value.
 
     With a `year` in `by`: the years (or seasons) of the window, whole, and cut neither by the window nor by the record
     nor by today, so that a year that the window cuts, or that is not over, is incomplete. Without a `year`: from the
