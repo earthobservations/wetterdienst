@@ -148,7 +148,7 @@ These may change in a minor or a patch release, with a changelog entry where a c
 
 - the texts of error messages, hints (`Did you mean`), `detail` of a problem, the `message` of a warning and the log;
 
-- the HTML pages of the server (the index page), and the pixels of an image: its format, its size and its data are
+- what the server answers at `/`, and the pixels of an image: its format, its size and its data are
   asked for, how it is drawn is not;
 
 - which parameters a provider offers in a dataset: a provider can gain one, and one whose upstream source has ended is
