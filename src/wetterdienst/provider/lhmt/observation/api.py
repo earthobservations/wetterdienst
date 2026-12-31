@@ -31,7 +31,11 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
     from io import BytesIO
 
+    from typing_extensions import Unpack
+
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
+    from wetterdienst.model.result import ValuesResult
+    from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -125,16 +129,19 @@ class LhmtObservationValues(TimeseriesValues):
                 frames.append(df)
         return pl.concat(frames) if frames else pl.DataFrame()
 
+    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
+        """Query the stations, remembering for as long as the walk runs that a day could not be fetched again."""
+        self._begin_or_end_walk()
+        try:
+            yield from super().query(**rows)
+        finally:
+            self._begin_or_end_walk()
+
+    def _forget_walk_state(self) -> None:
+        self._refetch_failed = False
+
     def _read_day(self, station_id: str, day: dt.date, settings: Settings) -> pl.DataFrame:
-        url = f"{_BASE_URL}/stations/{station_id}/observations/{day.isoformat()}"
-        # a settled past day is immutable, so it can be cached indefinitely; the current (still filling) day, and
-        # the one that ended not long ago, need a short cache. This keeps repeated historical queries off the network
-        # and well under the api.meteo.lt request-rate limit.
-        ttl = _day_expiry(day)
-        # a copy that went into the directory of what is kept for good before the grace was over (by a version without
-        # it, or inside what is the grace now) may lack what was filed late: it is fetched once more
-        refetch_before = _day_settled_at(day).timestamp() if ttl is CacheExpiry.INFINITE else None
-        file = self._download_day(url, ttl, refetch_before, settings)
+        file, ttl = self._download_day(station_id, day, settings)
         if file is None:
             return pl.DataFrame()
         try:
@@ -143,30 +150,41 @@ class LhmtObservationValues(TimeseriesValues):
             if not file.from_cache:
                 raise
             # a copy an older version kept for good: it is gone now, and LHMT has not been asked yet
-            file = self._download_day(url, ttl, refetch_before, settings)
+            file, ttl = self._download_day(station_id, day, settings)
             return pl.DataFrame() if file is None else self._parse_day(file, ttl, settings)
         if df.is_empty() and ttl is CacheExpiry.INFINITE and file.from_cache and file.cached_at is not None:
             # no day without observations is kept for good: an old copy of one is fetched again
             kept_since = (_now() - _EMPTY_DAY_KEPT).timestamp()
             if file.cached_at < kept_since and not self._refetch_failed:
-                return self._read_empty_day_again(url, ttl, kept_since, settings)
+                return self._read_empty_day_again(station_id, day, kept_since, settings)
         return df
 
-    def _read_empty_day_again(self, url: str, ttl: CacheExpiry, kept_since: float, settings: Settings) -> pl.DataFrame:
-        """Fetch a day again that the copy held has no observations of; where that fails, the copy stands."""
+    def _read_empty_day_again(
+        self, station_id: str, day: dt.date, kept_since: float, settings: Settings
+    ) -> pl.DataFrame:
+        """Fetch a day again whose copy has no observations; where that fails, the day stays without them."""
         try:
-            file = self._download_day(url, ttl, kept_since, settings)
+            file, ttl = self._download_day(station_id, day, settings, fetched_since=kept_since)
+            return pl.DataFrame() if file is None else self._parse_day(file, ttl, settings)
         except ProviderRateLimitError:
             raise
         except (DownloadError, NoInternetError) as error:
             self._refetch_failed = True
-            log.warning(f"{url} could not be downloaded again ({error}): days without observations stay as they were")
+            log.warning(f"LHMT could not be asked again ({error}): days without observations stay as they were")
             return pl.DataFrame()
-        return pl.DataFrame() if file is None else self._parse_day(file, ttl, settings)
 
     def _download_day(
-        self, url: str, ttl: CacheExpiry, refetch_before: float | None, settings: Settings
-    ) -> File | None:
+        self, station_id: str, day: dt.date, settings: Settings, *, fetched_since: float | None = None
+    ) -> tuple[File | None, CacheExpiry]:
+        """Download the file of a day, None where there is none, and say how long it is kept."""
+        url = f"{_BASE_URL}/stations/{station_id}/observations/{day.isoformat()}"
+        # a settled past day is immutable, so it can be cached indefinitely; the current (still filling) day, and
+        # the one that ended not long ago, need a short cache. This keeps repeated historical queries off the network
+        # and well under the api.meteo.lt request-rate limit.
+        ttl = _day_expiry(day)
+        # a copy that went into the directory of what is kept for good before the grace was over (by a version without
+        # it, or inside what is the grace now) may lack what was filed late: it is fetched once more
+        refetch_before = _day_settled_at(day).timestamp() if ttl is CacheExpiry.INFINITE else None
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
@@ -174,7 +192,7 @@ class LhmtObservationValues(TimeseriesValues):
             client_kwargs=settings.fsspec_client_kwargs,
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
-            refetch_before=refetch_before,
+            refetch_before=refetch_before if fetched_since is None else fetched_since,
             # the address is built without a listing
             retry_missing=False,
         )
@@ -186,8 +204,8 @@ class LhmtObservationValues(TimeseriesValues):
             file.raise_if_exception()
         if isinstance(file.content, Exception):
             log.debug(f"No LHMT data at {url}: {file.content}")
-            return None
-        return file
+            return None, ttl
+        return file, ttl
 
     def _parse_day(self, file: File, ttl: CacheExpiry, settings: Settings) -> pl.DataFrame:
         try:

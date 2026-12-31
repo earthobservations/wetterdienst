@@ -27,6 +27,8 @@ if TYPE_CHECKING:
     from collections.abc import Generator
     from pathlib import Path
 
+    from wetterdienst.provider.lhmt.observation.api import LhmtObservationValues
+
 STATION = "vilniaus-ams"
 DAY = dt.datetime(2020, 7, 1, tzinfo=dt.UTC)
 _EMPTY = b'{"station": {"code": "vilniaus-ams"}, "observations": []}'
@@ -79,15 +81,19 @@ def _later(monkeypatch: pytest.MonkeyPatch, **delta: float) -> None:
     monkeypatch.setattr(lhmt_api, "_now", lambda: dt.datetime.fromtimestamp(then, dt.UTC))
 
 
-def _read(tmp_path: Path) -> list[float]:
+def _values(tmp_path: Path, days: int = 1) -> LhmtObservationValues:
     request = LhmtObservationRequest(
         parameters=[("hourly", "data")],
         start=DAY,
-        end=DAY,
+        end=DAY + dt.timedelta(days=days - 1, hours=23),
         settings=Settings(cache_dir=tmp_path, cache_disable=False),
         options=_options(drop_nulls=True),
     )
-    return stations_result(request, "hourly", "data", STATION).values().all().df["value"].to_list()
+    return stations_result(request, "hourly", "data", STATION).values()
+
+
+def _read(tmp_path: Path) -> list[float]:
+    return _values(tmp_path).all().df["value"].to_list()
 
 
 def test_a_day_with_observations_is_kept_for_good(
@@ -143,21 +149,48 @@ def test_a_body_that_is_no_day_is_an_error_and_is_not_kept(server: Server, tmp_p
     assert server.asked == 3
 
 
-@pytest.mark.parametrize("status", [500, 429])
-def test_an_empty_day_that_cannot_be_fetched_again_stands(
-    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+@pytest.mark.parametrize(("status", "body"), [(500, _EMPTY), (200, b"<html>down</html>")])
+def test_an_empty_day_that_cannot_be_fetched_again_stays_empty(
+    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int, body: bytes
 ) -> None:
-    """A failure leaves the day as the copy has it, but a rate limit is raised."""
+    """The answer is as before, and the next one asks again."""
+    server.body = _EMPTY
+    values = _values(tmp_path)
+    assert values.all().df.is_empty()
+    server.status, server.body = status, body
+    _later(monkeypatch, days=2)
+    assert values.all().df.is_empty()
+    assert server.asked > 1
+    # the same reader asks again once LHMT is back
+    server.status, server.body = 200, _DAY
+    _later(monkeypatch, days=4)
+    assert values.all().df["value"].to_list() == [1.5]
+
+
+def test_after_a_day_that_cannot_be_fetched_again_no_other_one_is_tried(
+    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A host that is down is waited for once."""
+    server.body = _EMPTY
+    assert _values(tmp_path, days=3).all().df.is_empty()
+    assert server.asked == 3
+    server.status = 500
+    _later(monkeypatch, days=2)
+    assert _values(tmp_path, days=3).all().df.is_empty()
+    # the first day, in the two attempts of a download
+    assert server.asked == 5
+
+
+def test_a_limit_is_raised_where_an_empty_day_is_fetched_again(
+    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is not an answer without observations."""
     server.body = _EMPTY
     assert _read(tmp_path) == []
-    server.status = status
+    server.status = 429
     _later(monkeypatch, days=2)
-    if status == 429:
-        with pytest.raises(ProviderRateLimitError):
-            _read(tmp_path)
-    else:
-        assert _read(tmp_path) == []
-    assert server.asked > 1
+    with pytest.raises(ProviderRateLimitError):
+        _read(tmp_path)
 
 
 def test_a_cached_body_that_is_no_day_is_fetched_again_at_once(server: Server, tmp_path: Path) -> None:
