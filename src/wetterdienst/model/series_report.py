@@ -181,7 +181,7 @@ def searched_of(
                     until = min(end or latest, latest)
                     covered = count_readings(
                         resolution,
-                        begins if begins <= since else since,
+                        min(begins, since),
                         max(until, row["last"]),
                         own_stamp=stamped_on_the_day and row["first"] <= since,
                     )
