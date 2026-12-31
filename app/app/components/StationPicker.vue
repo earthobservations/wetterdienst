@@ -80,8 +80,11 @@ const props = defineProps<{
   label?: string
   /** The nearest station to the reader's position is offered: the query of the ranked `stations` request, or `'list'` */
   locate?: Record<string, string | undefined> | 'list'
-  /** Of a list the picker holds (`locate` is `'list'`): the station that stands for a position, where the page's rule is not simply the nearest, and the closer one it passed over, with why (GH-5367); null where none does */
-  standFor?: (point: Point) => { station: S, closer?: { station: S, why: 'wmo' | 'record' } } | null
+  /**
+   * Of a list the picker holds (`locate` is `'list'`): the station that stands for a position, where the page's rule is not simply the nearest, with the closer one it
+   * passed over and why, or the years no record is long enough for (GH-5367, GH-5415); null where none does
+   */
+  standFor?: (point: Point) => { station: S, closer?: { station: S, why: 'wmo' | 'record' }, short?: { from: number, to: number } } | null
   /** The list is filtered by what the reader types: the map stays where it is when it changes */
   holdMapCenter?: boolean
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
@@ -565,10 +568,14 @@ async function onPosition(point: Point) {
     }
     addPick(station)
     // a station taken before a closer one is not called the nearest: the closer one is named, with why it was passed over
-    const closer = props.locate === 'list' ? props.standFor?.(point)?.closer : undefined
-    found.value = closer
-      ? t(closer.why === 'wmo' ? 'location.nearestWeather' : 'location.nearestRecord', { name: stationShortLabel(station), distance: away, closer: stationShortLabel(closer.station), closerDistance: formatDistance(distanceKm(point, closer.station as Point), locale.value) })
-      : t('location.nearest', { name: stationShortLabel(station), distance: away })
+    const { closer, short } = (props.locate === 'list' ? props.standFor?.(point) : undefined) ?? {}
+    const name = stationShortLabel(station)
+    if (closer)
+      found.value = t(closer.why === 'wmo' ? 'location.nearestWeather' : 'location.nearestRecord', { name, distance: away, closer: stationShortLabel(closer.station), closerDistance: formatDistance(distanceKm(point, closer.station as Point), locale.value) })
+    else if (short)
+      found.value = t('location.nearestTooShort', { name, distance: away, reach: PLACE_REACH_KM, from: short.from, to: short.to })
+    else
+      found.value = t('location.nearest', { name, distance: away })
   }
   catch {
     if (mine === lookup)

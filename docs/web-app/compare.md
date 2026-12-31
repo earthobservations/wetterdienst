@@ -133,7 +133,7 @@ A figure needs at least 20 shared years. With fewer the row shows a dash. Where 
 
 </summary>
 
-A town has no measurements of its own. The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height, lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so. If none has that many years, the closest is used and the page says that most figures will be missing. If no station is within 50 km, the page names the nearest and leaves the choice to you.
+A town has no measurements of its own, and neither has your position. The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height, lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so. If none has that many years, the closest is used and the page says that most figures will be missing. If no station is within 50 km, the page names the nearest and leaves the choice to you.
 
 The place search works as in the other tools: see [Places in the tools](search-and-settings.md#places-in-the-tools). For **Save place**, see [Saved places](search-and-settings.md#saved-places).
 

@@ -1337,7 +1337,8 @@
     "here": "Asking about {name}, the station {distance} from your position.",
     "noteKostra": "Rounded to about 1 km and used to look up the rainfall table of its grid cell and to centre the map on it. It is not written to the address of the page, and stays in this browser only if you tick the box.",
     "nearestWeather": "Station {name}, {distance} from your position. It has a WMO number, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only.",
-    "nearestRecord": "Station {name}, {distance} from your position. The closer {closer}, {closerDistance} away, has too short a record for the years asked for."
+    "nearestRecord": "Station {name}, {distance} from your position. The closer {closer}, {closerDistance} away, has too short a record for the years asked for.",
+    "nearestTooShort": "No station within {reach} km of your position that still reports has a record long enough for {from}–{to}. The closest, {name}, {distance} away, is used; its record is too short for most of the figures."
   },
   "place": {
     "fieldLabel": "Find a place",

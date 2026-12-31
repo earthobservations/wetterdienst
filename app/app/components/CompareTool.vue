@@ -220,7 +220,7 @@ function noteOf(place: Point, found: PlaceResolution) {
   const years = placePeriod()
   return placeNote(found, source.value === 'ghcn' ? resolvePlace(place, candidates.value, years, Date.now(), ghcnYearsNeeded(years)) : null)
 }
-/** Of GHCN, the position takes the station a town there would take, and names the closer one passed over */
+/** A position takes the station a town there would take, and is told what a town is told of it */
 function stationAtPosition(point: Point) {
   const found = stationForPlaceOf(point)
   if (!found)
@@ -229,6 +229,7 @@ function stationAtPosition(point: Point) {
   return {
     station: found.station.station,
     closer: note && note.kind !== 'short' ? { station: note.closer.station, why: note.kind === 'wmo' ? 'wmo' as const : 'record' as const } : undefined,
+    short: note?.kind === 'short' ? { from: placePeriod().from, to: placePeriod().to } : undefined,
   }
 }
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
@@ -724,7 +725,7 @@ const sameStation = computed(() => {
               :stations="stations"
               :loading="stationsPending"
               :failed="listFailed"
-              :stand-for="source === 'ghcn' ? stationAtPosition : undefined"
+              :stand-for="stationAtPosition"
               :station="stationOf(side)"
               :place="side.place"
               :near="near[index]!"

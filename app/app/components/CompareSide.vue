@@ -19,8 +19,8 @@ const props = defineProps<{
   /** Whether the side can be taken away: with more than two sides */
   removable?: boolean
   stations: Station[]
-  /** The station that stands for a position, where it is not simply the nearest */
-  standFor?: (point: Point) => { station: Station, closer?: { station: Station, why: 'wmo' | 'record' } } | null
+  /** The station that stands for a position */
+  standFor?: (point: Point) => { station: Station, closer?: { station: Station, why: 'wmo' | 'record' }, short?: { from: number, to: number } } | null
   loading: boolean
   failed: boolean
   /** The station of the side, which is the place's closest where the reader chose a place */

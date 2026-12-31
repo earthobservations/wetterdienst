@@ -1337,7 +1337,8 @@
     "here": "Pytanie dotyczy miejsca {name}, stacji oddalonej o {distance} od Twojej lokalizacji.",
     "noteKostra": "Zaokrąglona do około 1 km i używana do wyszukania tabeli opadów jej komórki siatki oraz do wyśrodkowania mapy na niej. Nie trafia do adresu strony i zostaje w tej przeglądarce tylko wtedy, gdy zaznaczysz pole.",
     "nearestWeather": "Stacja {name}, {distance} od Twojej pozycji. Ma numer WMO, który oznacza stację meteorologiczną; bliższa {closer}, {closerDistance} stąd, go nie ma i może mierzyć tylko deszcz.",
-    "nearestRecord": "Stacja {name}, {distance} od Twojej pozycji. Bliższa {closer}, {closerDistance} stąd, ma zbyt krótką serię pomiarów dla wybranych lat."
+    "nearestRecord": "Stacja {name}, {distance} od Twojej pozycji. Bliższa {closer}, {closerDistance} stąd, ma zbyt krótką serię pomiarów dla wybranych lat.",
+    "nearestTooShort": "Żadna działająca stacja w promieniu {reach} km od Twojej pozycji nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {name}, {distance} stąd; jej seria jest za krótka na większość liczb."
   },
   "place": {
     "fieldLabel": "Znajdź miejsce",
