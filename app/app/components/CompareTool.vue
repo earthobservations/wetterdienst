@@ -193,9 +193,15 @@ const stationsById = computed(() => new Map(everyStation.value.map(station => [s
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
 
 const heights = ref<Record<string, number | null>>({})
+/** The sides' GHCN stations with their heights: one object each for as long as nothing of it changes, since a new one would make the side's map fit to it again */
+const sideStations = computed(() => new Map(sides.value.flatMap((side) => {
+  const station = side.id && source.value === 'ghcn' ? stationsById.value.get(side.id) : undefined
+  return station ? [[station.station_id, { ...station, elevation: heights.value[station.station_id] ?? null }] as const] : []
+})))
 function stationOf(side: SideChoice): Station | null {
-  const station = side.id ? stationsById.value.get(side.id) ?? null : null
-  return station && source.value === 'ghcn' ? { ...station, elevation: heights.value[station.station_id] ?? null } : station
+  if (!side.id)
+    return null
+  return (source.value === 'ghcn' ? sideStations.value.get(side.id) : stationsById.value.get(side.id)) ?? null
 }
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
@@ -262,17 +268,25 @@ watch(askedPeriod, (now) => {
 /** The stations under a place: the nearest five, and the one in use and the one the page would choose where they are farther */
 const nearFound = computed(() => sides.value.map(side => side.place ? listedNear(side.place, candidates.value, [side.id, resolutionOf(side)?.station.station.station_id]) : []))
 /** The heights of the GHCN stations the page names, which the list of all of them does not hold */
-watch(() => source.value === 'ghcn' ? [...sides.value.map(side => side.id), ...nearFound.value.flat().map(entry => entry.station.station_id)].filter((id): id is string => !!id && !(id in heights.value)).join(',') : '', async (ids) => {
+const missingHeights = computed(() => source.value === 'ghcn' ? [...sides.value.map(side => side.id), ...nearFound.value.flat().map(entry => entry.station.station_id)].filter((id): id is string => !!id && !(id in heights.value)).join(',') : '')
+/** The request for them failed: it is made again with the next load, and when the connection returns */
+const heightsFailed = ref(false)
+async function readHeights() {
+  const ids = missingHeights.value
   if (!ids)
     return
+  heightsFailed.value = false
   try {
     const answer = await compareFetch<{ stations: Station[] }>('/api/stations', { query: { ...COMPARE_NETWORKS.ghcn, parameters: 'daily/data', stations: ids } })
     heights.value = { ...heights.value, ...Object.fromEntries(answer.stations.map(station => [station.station_id, station.elevation ?? null])) }
   }
   catch {
-    // the height is then said not to be given
+    // the height is meanwhile said not to be given
+    heightsFailed.value = true
   }
-}, { immediate: true })
+}
+watch(missingHeights, () => void readHeights(), { immediate: true })
+useRetryWhenOnline(() => heightsFailed.value, () => readHeights())
 /** The same with the heights GHCN's list of all stations does not hold */
 const near = computed(() => source.value === 'dwd'
   ? nearFound.value
@@ -297,7 +311,9 @@ const placeNotes = computed(() => sides.value.map((side) => {
     return { kind: 'wmo' as const, closer: nearer.station }
   if (!found.enough)
     return { kind: 'short' as const, from: years.from, to: years.to }
-  return found.passedOver ? { kind: 'closer' as const, closer: found.closest, from: years.from, to: years.to } : null
+  // the closer one may be passed over for its short record with no WMO number to tell it by: the look at all of them says so
+  const passed = found.passedOver ? found : nearer?.passedOver ? nearer : null
+  return passed ? { kind: 'closer' as const, closer: passed.closest, from: years.from, to: years.to } : null
 }))
 
 function setSide(index: number, choice: Omit<SideChoice, 'key'>) {
@@ -394,6 +410,8 @@ async function load(keep = false, compared = false) {
   const years = askedPeriod.value
   const key = requestKey.value
   const mine = ++generation
+  if (heightsFailed.value)
+    void readHeights()
   // whatever was asked for before is read by nobody: it is stopped, so that the server does not read on for it
   loading?.abort()
   loading = null
