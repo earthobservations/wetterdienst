@@ -1218,9 +1218,8 @@ def _cells(resolution: str, low: dt.datetime, high: dt.datetime, *, own_stamp: b
     A step finer than an hour is counted by the hour, so that a station of one-minute readings costs no more than one of
     hourly ones: a cell is an hour and stands for the steps of it that lie in the period, which is all of `60 //
     minutes` of them but in the first hour and the last, where the period begins and ends. The steps are those of the
-    clock (a 10-minute value is dated 00:10, 00:20, so a period from 00:05 begins at 00:10), and the first and the last
-    cell are stamped at the first and the last step, so that what lies before the first step and after the last is
-    neither expected nor an edge. The cells of a calendar resolution are its anchors.
+    clock (a 10-minute value is dated 00:10, 00:20, so a period from 00:05 begins at 00:10), and a cell is stamped at
+    its first step; it reaches `_w - 1` steps further. The cells of a calendar resolution are its anchors.
     """
     import polars as pl  # noqa: PLC0415
 
@@ -1263,11 +1262,10 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
     # begins: a window from 00:05 has its first step at 00:10 and a window to 03:00 its last at 03:00
     low = _on_the_clock(low, minutes, up=True)
     last = _on_the_clock(high, minutes, up=False)
-    high = last
     hour = dt.timedelta(hours=1)
     first_hour = low.replace(minute=0, second=0, microsecond=0)
     last_hour = last.replace(minute=0, second=0, microsecond=0)
-    if high < low:
+    if last < low:
         return pl.DataFrame(schema={"timestamp": pl.Datetime("us", "UTC"), "_w": pl.Int64, "_from": pl.Int64})
     _refuse_wide_window("hourly", (last_hour - first_hour) / hour + 1)
     full = 60 // minutes
@@ -1287,12 +1285,7 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
     in_last = 1 + (last - last_hour) // step
     row, end = pl.int_range(pl.len()), pl.len() - 1
     return frame.with_columns(
-        pl.when(row == 0)
-        .then(pl.lit(low, stamp))
-        .when(row == end)
-        .then(pl.lit(last, stamp))
-        .otherwise(pl.col("timestamp"))
-        .alias("timestamp"),
+        pl.when(row == 0).then(pl.lit(low, stamp)).otherwise(pl.col("timestamp")).alias("timestamp"),
         pl.when(row == 0).then(in_first).when(row == end).then(in_last).otherwise(full).cast(pl.Int64).alias("_w"),
         pl.when(row == 0).then(from_first).otherwise(0).cast(pl.Int64).alias("_from"),
     )
@@ -1688,12 +1681,17 @@ def reduce_series(  # noqa: C901, PLR0915
                 inside &= pl.col("timestamp") >= lower
             if high is not None:
                 inside &= pl.col("timestamp") <= high
+            # the last step of a cell: the cell's own stamp but where a cell holds several
+            minutes = _STEP.get(series.resolution)
+            reaches = pl.col("timestamp")
+            if minutes:
+                reaches += (pl.col("_w") - 1) * pl.duration(minutes=minutes)
             expected = (
                 cells.group_by(keys)
                 .agg(
                     pl.col("_w").sum().alias("expected"),
                     pl.col("timestamp").min().alias("_cmin"),
-                    pl.col("timestamp").max().alias("_cmax"),
+                    reaches.max().alias("_cmax"),
                     inside.any().alias("_inside"),
                 )
                 # a period that has not begun (December of the running year) is no group
@@ -1776,7 +1774,11 @@ def reduce_series(  # noqa: C901, PLR0915
     if first_ts is None:
         not_listed, base = base.height, base.head(0)
     elif "_cmin" in base.columns:
-        outside = no_value & ((pl.col("_cmax") < first_ts) | (pl.col("_cmin") > last_ts))
+        # the record begins with the step its first value is in: a group that holds that step is a row, whatever of it
+        # `window` or `filter` leaves without a value
+        minutes = _STEP.get(series.resolution)
+        begins = _on_the_clock(first_ts, minutes, up=False) if minutes else _floor(series.resolution, first_ts)
+        outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > last_ts))
         not_listed = int(base.select(outside.sum()).item())
         base = base.filter(~outside)
     base = base.sort(keys, maintain_order=True)
