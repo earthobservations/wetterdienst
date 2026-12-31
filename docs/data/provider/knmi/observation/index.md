@@ -151,7 +151,7 @@ that is times times parameters times stations; beyond it the API answers 413.
 - **Cache.** A chunk is kept under its URL, which holds the collection, the stations, the parameters and the stamps: a
   chunk whose last stamp is less than 6 hours old is kept for 5 minutes, any other for 12 hours (KNMI validates the
   hourly and the daily values one to four weeks after their period and replaces them then, so the twelve hours are a
-  cap on how stale a copy is, and no claim that it is final). An answer without any data is not kept. The stations of a request are part of the URL: `[A, B]`
+  cap on how stale a copy is, and no claim that it is final). An answer without a single time, for a chunk older than that, is not kept. The stations of a request are part of the URL: `[A, B]`
   and then `[A]` are two requests, and `[A]` twice is one. The key is sent in a header and is in no URL, log line,
   repr or cached file; two keys do not share a copy.
 - **Failures.** A 404 is no data in the chunk (not an error; asked once, as every request is a unit of the quota). A

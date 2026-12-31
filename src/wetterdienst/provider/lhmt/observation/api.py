@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
-from wetterdienst.exceptions import DownloadError
+from wetterdienst.exceptions import DownloadError, NoInternetError, ProviderRateLimitError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
@@ -92,6 +92,10 @@ def _days(start: dt.datetime, end: dt.datetime) -> Iterator[dt.date]:
 class LhmtObservationValues(TimeseriesValues):
     """Values class for LHMT observation data."""
 
+    #: whether a day without observations could not be fetched again in this walk, after which no other one is tried:
+    #: a host that is down would be waited for once a day
+    _refetch_failed = False
+
     def _files_of(
         self,
         station_id: str,
@@ -133,16 +137,32 @@ class LhmtObservationValues(TimeseriesValues):
         file = self._download_day(url, ttl, refetch_before, settings)
         if file is None:
             return pl.DataFrame()
-        df = self._parse_day(file, ttl, settings)
+        try:
+            df = self._parse_day(file, ttl, settings)
+        except DownloadError:
+            if not file.from_cache:
+                raise
+            # a copy an older version kept for good: it is gone now, and LHMT has not been asked yet
+            file = self._download_day(url, ttl, refetch_before, settings)
+            return pl.DataFrame() if file is None else self._parse_day(file, ttl, settings)
         if df.is_empty() and ttl is CacheExpiry.INFINITE and file.from_cache and file.cached_at is not None:
             # no day without observations is kept for good: an old copy of one is fetched again
             kept_since = (_now() - _EMPTY_DAY_KEPT).timestamp()
-            if file.cached_at < kept_since:
-                file = self._download_day(url, ttl, kept_since, settings)
-                if file is None:
-                    return pl.DataFrame()
-                df = self._parse_day(file, ttl, settings)
+            if file.cached_at < kept_since and not self._refetch_failed:
+                return self._read_empty_day_again(url, ttl, kept_since, settings)
         return df
+
+    def _read_empty_day_again(self, url: str, ttl: CacheExpiry, kept_since: float, settings: Settings) -> pl.DataFrame:
+        """Fetch a day again that the copy held has no observations of; where that fails, the copy stands."""
+        try:
+            file = self._download_day(url, ttl, kept_since, settings)
+        except ProviderRateLimitError:
+            raise
+        except (DownloadError, NoInternetError) as error:
+            self._refetch_failed = True
+            log.warning(f"{url} could not be downloaded again ({error}): days without observations stay as they were")
+            return pl.DataFrame()
+        return pl.DataFrame() if file is None else self._parse_day(file, ttl, settings)
 
     def _download_day(
         self, url: str, ttl: CacheExpiry, refetch_before: float | None, settings: Settings

@@ -14,10 +14,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 
+import polars as pl
 import pytest
 
 from tests.provider.value_stubs import _options, stations_result
-from wetterdienst.exceptions import DownloadError
+from wetterdienst.exceptions import DownloadError, ProviderRateLimitError
 from wetterdienst.provider.lhmt.observation import LhmtObservationRequest
 from wetterdienst.provider.lhmt.observation import api as lhmt_api
 from wetterdienst.settings import Settings
@@ -36,25 +37,19 @@ _DAY = (
 
 
 class Server:
-    """A local LHMT that counts the days asked for, with an ETag it answers a 304 to where told."""
+    """A local LHMT that counts the days asked for."""
 
     def __init__(self) -> None:
         """Serve the day given to it."""
         self.asked = 0
         self.body = _DAY
-        self.etag: str | None = None
+        self.status = 200
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 outer.asked += 1
-                if outer.etag and self.headers.get("If-None-Match") == outer.etag:
-                    self.send_response(304)
-                    self.end_headers()
-                    return
-                self.send_response(200)
-                if outer.etag:
-                    self.send_header("ETag", outer.etag)
+                self.send_response(outer.status)
                 self.send_header("Content-Length", str(len(outer.body)))
                 self.end_headers()
                 self.wfile.write(outer.body)
@@ -105,12 +100,11 @@ def test_a_day_with_observations_is_kept_for_good(
     assert server.asked == 1
 
 
-@pytest.mark.parametrize("etag", [None, '"a"'])
 def test_a_day_without_observations_is_kept_a_day(
-    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, etag: str | None
+    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Also where the server says the copy is unchanged: it is kept a day from then."""
-    server.body, server.etag = _EMPTY, etag
+    """Then it is asked for again, and kept a day from then."""
+    server.body = _EMPTY
     assert _read(tmp_path) == []
     _later(monkeypatch, hours=23)
     assert _read(tmp_path) == []
@@ -147,3 +141,32 @@ def test_a_body_that_is_no_day_is_an_error_and_is_not_kept(server: Server, tmp_p
     assert _read(tmp_path) == [1.5]
     assert _read(tmp_path) == [1.5]
     assert server.asked == 3
+
+
+@pytest.mark.parametrize("status", [500, 429])
+def test_an_empty_day_that_cannot_be_fetched_again_stands(
+    server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    """A failure leaves the day as the copy has it, but a rate limit is raised."""
+    server.body = _EMPTY
+    assert _read(tmp_path) == []
+    server.status = status
+    _later(monkeypatch, days=2)
+    if status == 429:
+        with pytest.raises(ProviderRateLimitError):
+            _read(tmp_path)
+    else:
+        assert _read(tmp_path) == []
+    assert server.asked > 1
+
+
+def test_a_cached_body_that_is_no_day_is_fetched_again_at_once(server: Server, tmp_path: Path) -> None:
+    """As an older version kept one for good: the read that finds it asks LHMT."""
+    server.body = b"<html>down</html>"
+    with pytest.MonkeyPatch.context() as patch:
+        # the older version read it as an empty day, and dropped nothing
+        patch.setattr(lhmt_api, "parse_lhmt_observations", lambda _content: pl.DataFrame())
+        assert _read(tmp_path) == []
+    server.body = _DAY
+    assert _read(tmp_path) == [1.5]
+    assert server.asked == 2
