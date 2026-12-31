@@ -4973,7 +4973,8 @@ def drop_cached_file(
     is no good would else be asked for it by every call, so until then the copy stays and is read. Every drop of a copy
     goes through here, so that no caller has to remember it. `cooldown=False` is for a copy that must never stay:
     AEMET's, where it reports a failure of its own, which is kept no more than a failed status is, or names data that
-    cannot be fetched, and for its credential probe, and FMI's empty answer for an old window (GH-5406).
+    cannot be fetched, and for its credential probe, for empty answers of FMI, SNOTEL and KNMI (GH-5406, GH-5407)
+    and for a body of LHMT that is no day of observations.
 
     Tells whether it was tried: False where nothing is cached and where the cooldown holds the copy.
     Never raises: a cache that cannot be written to has not kept the failure either.

@@ -1147,3 +1147,19 @@ def test_what_the_cache_holds_does_not_count_against_the_quota_of_the_rounds(
         values._check_quota()  # noqa: SLF001
 
     assert edr_server.data_requests() == []
+
+
+@pytest.mark.parametrize(
+    ("start", "times_asked"),
+    [(_at(2020, 6, 1), 2), (NOW - dt.timedelta(hours=2), 1)],
+    ids=["old", "young, kept five minutes"],
+)
+def test_an_answer_without_any_data_is_not_kept(
+    edr_server: EdrStub, reader: Reader, start: dt.datetime, times_asked: int
+) -> None:
+    """An old chunk answered with an empty coverage is asked for again by the next read (GH-5407)."""
+    _serve(edr_server, World(Resolution.HOURLY, {}))
+    edr_server.raw = b'{"type": "CoverageCollection", "coverages": []}'
+    for _ in range(2):
+        assert reader.read([("hourly", "data", "temperature_air_2m")], start, start + dt.timedelta(hours=1)).is_empty()
+    assert len(edr_server.data_requests()) == times_asked
