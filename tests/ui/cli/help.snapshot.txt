@@ -1025,10 +1025,10 @@ Options:
                                   `limits` keep their mode). Default: WD_TS_PLAUSIBILITY__RELATIONS
                                   if set, else soft
   --value-limits TEXT             Bounds of your own for the plausibility check limits, in the unit
-                                  the values come back in (see --unit-targets): a JSON map of a
-                                  parameter to [low, high], null for no bound at one end ({"temperat
-                                  ure_air_mean_2m":[-30,45],"precipitation_amount":[null,200]}), or
-                                  name=low:high with an end left empty for none
+                                  the values come back in (those of WD_TS_UNIT_TARGETS): a JSON map
+                                  of a parameter to [low, high], null for no bound at one end ({"tem
+                                  perature_air_mean_2m":[-30,45],"precipitation_amount":[null,200]})
+                                  , or name=low:high with an end left empty for none
                                   (temperature_air_mean_2m=-30:45, precipitation_amount=:200).
                                   Repeat it for more parameters. A name is a canonical parameter
                                   (every dataset that serves it) or resolution/dataset/parameter

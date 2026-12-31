@@ -582,23 +582,31 @@ def _read_limits(ctx: click.Context, _param: click.Parameter, values: tuple[str,
     return limits or None
 
 
-value_limits_opt = click.option(
-    "--value-limits",
-    "value_limits",
-    multiple=True,
-    callback=_read_limits,
-    help=(
-        "Bounds of your own for the plausibility check limits, in the unit the values come back in (see "
-        "--unit-targets): a JSON map of a parameter to [low, high], null for no bound at one end "
-        '({"temperature_air_mean_2m":[-30,45],"precipitation_amount":[null,200]}), or name=low:high with an end '
-        "left empty for none (temperature_air_mean_2m=-30:45, precipitation_amount=:200). Repeat it for more "
-        "parameters. A name is a canonical parameter (every dataset that serves it) or resolution/dataset/parameter "
-        "(that dataset only, which wins where both name a parameter). A value outside is judged by "
-        "--plausibility-limits: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, "
-        "soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Default: "
-        "WD_TS_VALUE_LIMITS if set, else none; a name given here replaces the one of WD_TS_VALUE_LIMITS"
-    ),
-)
+def _value_limits_option(units: str) -> Callable[[_CommandT], _CommandT]:
+    """Make `--value-limits`, `units` saying which the bounds are in: it differs by command."""
+    return click.option(
+        "--value-limits",
+        "value_limits",
+        multiple=True,
+        callback=_read_limits,
+        help=(
+            "Bounds of your own for the plausibility check limits, in the unit the values come back in "
+            f"({units}): a JSON map of a parameter to [low, high], null for no bound at one end "
+            '({"temperature_air_mean_2m":[-30,45],"precipitation_amount":[null,200]}), or name=low:high with an end '
+            "left empty for none (temperature_air_mean_2m=-30:45, precipitation_amount=:200). Repeat it for more "
+            "parameters. A name is a canonical parameter (every dataset that serves it) or "
+            "resolution/dataset/parameter "
+            "(that dataset only, which wins where both name a parameter). A value outside is judged by "
+            "--plausibility-limits: hard (the default) nulls it and keeps the number as "
+            "`rejected:limits,raw:<number>`, "
+            "soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Default: "
+            "WD_TS_VALUE_LIMITS if set, else none; a name given here replaces the one of WD_TS_VALUE_LIMITS"
+        ),
+    )
+
+
+value_limits_opt = _value_limits_option("see --unit-targets")
+statistics_value_limits_opt = _value_limits_option("those of WD_TS_UNIT_TARGETS")
 
 
 def _given_once(ctx: click.Context, param: click.Parameter, value: tuple[Any, ...]) -> Any:  # noqa: ANN401
@@ -4135,7 +4143,7 @@ def kostra(
     help="Return at most this many groups of the whole answer, the first of its order, after --first",
 )
 @plausibility_opts
-@value_limits_opt
+@statistics_value_limits_opt
 @click.option(
     "--format",
     "fmt",

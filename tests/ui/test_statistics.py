@@ -671,7 +671,7 @@ def test_the_tool_takes_plausibility_alone(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.mark.synthetic_values
 def test_the_server_s_mode_of_a_check_holds_where_a_request_gives_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`statistics` follows `WD_TS_PLAUSIBILITY__RANGE`, and the OpenAPI document gives it as the default."""
+    """`statistics` follows `WD_TS_PLAUSIBILITY__RANGE`; the schema's default is held in `test_restapi.py`."""
     serve_custom(monkeypatch, _ONE_IMPOSSIBLE, parameter="temperature_air_mean_2m")
     monkeypatch.setenv("WD_TS_PLAUSIBILITY__RANGE", "soft")
     response = _rest(**_JANUARY_DAYS)

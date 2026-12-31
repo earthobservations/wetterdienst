@@ -5886,12 +5886,15 @@ _SCHEMA_SERVER_DEFAULTS = {
     "/api/v1/values": _VALUES_SERVER_DEFAULTS,
     "/api/v1/interpolate": {**_GEO_SERVER_DEFAULTS, "estimate_nearby_radius": 2.0},
     "/api/v1/summarize": _GEO_SERVER_DEFAULTS,
+    # the modes of the checks alone, which `/api/settings` reports under `values`
+    "/api/v1/statistics": {k: v for k, v in _VALUES_SERVER_DEFAULTS.items() if k.startswith("plausibility_")},
     "/api/v1/settings": {**_VALUES_SERVER_DEFAULTS, **_GEO_SERVER_DEFAULTS, "estimate_nearby_radius": 2.0},
 }
 _SCHEMA_REQUESTS = {
     "/api/v1/values": "ValuesRequest",
     "/api/v1/interpolate": "InterpolationRequest",
     "/api/v1/summarize": "SummaryRequest",
+    "/api/v1/statistics": "StatisticsRequest",
     "/api/v1/settings": "SettingsRequest",
 }
 
@@ -5926,7 +5929,8 @@ def test_openapi_settings_defaults_are_the_servers(client: TestClient, monkeypat
         if path != "/api/v1/settings":
             # but `drop_nulls`, which it reports in effect
             as_reported = {name: value for name, value in expected.items() if name != "drop_nulls"}
-            assert as_reported.items() <= reported[path.removeprefix("/api/v1/")].items()
+            endpoint = path.removeprefix("/api/v1/")
+            assert as_reported.items() <= reported["values" if endpoint == "statistics" else endpoint].items()
         assert parameters[path].keys() == plain[path].keys()
         for name, parameter in parameters[path].items():
             if name not in expected:

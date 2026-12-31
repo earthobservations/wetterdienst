@@ -696,10 +696,9 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "plausibility",
         "statistics",
         "935fff2b6a89",
-        "One mode for every plausibility check: `soft` keeps implausible values and flags them (`suspect:<check>` in "
-        "`quality_flags`), `hard` nulls them (`floor`: sets them to 0.0) and keeps the number "
-        "(`rejected:<check>,raw:<number>`). On a forecast network every check but `floor` and `limits` is soft "
-        "whatever its mode.",
+        "One mode for every plausibility check: `hard` leaves what a check finds out of the groups, as missing "
+        "(`floor`: counts it as 0.0); `soft` counts it as it is. On a forecast network every check but `floor` and "
+        "`limits` is soft whatever its mode.",
     ),
     *(
         _short(f"plausibility_{check}", "values", of, _plausibility_description(check))
@@ -1871,7 +1870,7 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
 
     return [
         f"{name} is not an argument of {tool}: it {unused[name]}, and the tool "
-        f"{'no longer takes' if name in _UNUSED_OPTIONS else 'does not take'} it. "
+        f"{'does not take' if tool == 'statistics' else 'no longer takes'} it. "
         f"{_unused_state(name, server, every)} "
         f"To get the result asked for, call the REST API: {route.path} takes {name}."
         for name in names
