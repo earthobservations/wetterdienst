@@ -175,7 +175,7 @@ cache.
 | What | Kept |
 | --- | --- |
 | the values of most networks | five minutes |
-| catalogues (station lists, file indexes, metadata) | twelve hours, a few listings a minute or an hour |
+| catalogues (station lists, file indexes, metadata) | twelve hours, some longer or shorter |
 | the exceptions | see the fold below |
 
 `wetterdienst cache` prints the directory, `WD_CACHE_DIR` moves it and `WD_CACHE_DISABLE=true` keeps nothing.
@@ -200,9 +200,12 @@ minutes, so a second question within that time is not a second download. The exc
 
 | Kept | What |
 | --- | --- |
-| twelve hours | the files of CHMI and of the Met Office, DWD's road, phenology and RADOLAN radar files, and the runs of a DWD forecast that no longer change |
-| no expiry | a period that no longer changes (the days before today of LHMT, the years before last of Météo-France's observations, the years before this one of its synop); five minutes for the current one |
-| one week, one hour, five minutes | HungaroMet's historical archives, its `recent` ones and its `now` ones |
+| for good | LHMT's days, from six hours after the day (UTC) has ended; Météo-France's files of the years before last, and of its synop the years that ended over seven days ago |
+| one week | DWD's `historical` files (observation, derived, phenology), KOSTRA tables and station register; MeteoSwiss' `_historical` files, except in the month they are rewritten; SMHI's `corrected-archive`; the Met Office's station-year files; HungaroMet's historical archives; KNMI's station closing dates; MET Norway's list of time series; the WMO OSCAR station register |
+| twelve hours | CHMI's files; DWD's road files and dated road reports, RADOLAN files of the climate archive, storm cells, past alert snapshots, forecast runs named by their time and recent phenology; NOAA's daily station files; IMGW's archives of periods that have ended; KNMI data that ended over six hours ago; NRCS windows that ended over 60 days ago; the Met Office's other files; HungaroMet's listing of historical archives |
+| one hour | HungaroMet's `recent` archives and its listings of `recent` and `now`; NRCS windows that ended 3 to 60 days ago |
+| not kept | DWD's radar files named `latest` and its newest RV frames |
+| five minutes | the rest, among it the newer files of those above |
 
 **What goes.** An entry past its lifetime is asked for again, and only downloaded where the source says it has changed
 or cannot say, or where the download is more than a day old (twice the lifetime, where that is longer).
