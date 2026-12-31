@@ -410,6 +410,24 @@ document and the command line keep the full text.
   1,000 runs would be 19,662 characters as text and 36,255 as JSON. A test holds that size, which guards the size of a
   run and of the header, not the length of DWD's listing.
 
+## The images of the app's server
+
+`/meteogram.svg`, `/stripes.svg` and `/warnings.svg` are routes of the app's server; what a caller sees of them is in
+[Embedding](../web-app/embedding.md).
+
+`/meteogram.svg` is the Forecast page's chart, not a second drawing of it: the model, the frame, the panels and the
+ECharts option are those the page builds (`app/app/utils/meteogram-chart.ts`), and the server draws that option with
+ECharts' own SVG renderer, in the process, with no browser and no canvas. A test holds the SVG it makes to the SVG of
+the page's chart for the same forecast, in the light and the dark scheme, to be the same one. Its drawing queue was
+measured on the built app: 200 distinct images asked for at once are answered in 1.7 s, 34 drawn and 166 refused, and a
+cheap request sent meanwhile in 0.2 s; without the queue the same flood took 6.5 s and held that request for 5.6 s.
+
+The outlines of DWD's coastal-water areas that `/warnings.svg` reads are in `app/app/utils/coastal-waters-data.ts`: 8
+areas and about 1,300 points, at four decimals (about 10 m), turned from longitude, latitude to latitude, longitude and
+not simplified or moved. The file is generated: `node scripts/refresh-coastal-waters.mjs` (in `app/`, with the network)
+writes it and the recorded answer that `tests/unit/coastal-waters.test.ts` builds it from again, byte for byte;
+`--check` fetches and fails if DWD serves something else.
+
 ## Interpolation, summary and export
 
 **Interpolation and summary** (`wetterdienst/core/`) are computed from a request, not by a provider.
