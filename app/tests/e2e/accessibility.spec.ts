@@ -781,6 +781,11 @@ const STATES: State[] = [
       await page.keyboard.type('10381')
       const option = page.getByRole('option', { name: message(locale, 'shell.searchAllNetworks').replace('{id}', '10381') })
       await expect(option).toBeVisible()
+      // a station of a list that has the number comes in above the option, and is then what Enter takes: move to the option, where the mark then stays
+      await page.keyboard.press('ArrowDown')
+      for (let moves = 0; moves < 20 && await option.getAttribute('aria-selected') !== 'true'; moves++)
+        await page.keyboard.press('ArrowDown')
+      await expect(option).toHaveAttribute('aria-selected', 'true')
       await page.keyboard.press('Enter')
       await expect(page.getByRole('group', { name: message(locale, 'shell.stationsWithId').replace('{id}', '10381'), exact: true })).toBeVisible()
       await expect(page.getByRole('option', { name: /AEMET/ })).toBeVisible()
