@@ -361,7 +361,8 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       }
     })
     // (GHCN's rows say their years month by month, above)
-    if (fewer && !rollup.commonMonthYears)
+    // a count beside an estimate rests on the stations' own years, which can also be more than the heading's (GH-5424)
+    if ((fewer || (rollup.notEstimated && years !== overlap.shared)) && !rollup.commonMonthYears)
       row.note = t('compare.row.years', { years })
     return row
   })

@@ -1080,6 +1080,37 @@ describe('a place compared by an estimate (GH-5424)', () => {
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
   })
 
+  it('keeps the station the reader chose on a click on what is already chosen', async () => {
+    // Hamburg is not the closest station of the place: a link, or the reader, chose it
+    const wrapper = await mountCompare(`?side=dwd/observation/00433&side=dwd/observation/01975${PLACE}`)
+    await shown(wrapper)
+    await choose(wrapper, 'Closest station')
+    await new Promise(resolve => setTimeout(resolve, 700))
+    expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/01975'])
+  })
+
+  it('says how many years the counts of days of a station have, where the estimate has fewer', async () => {
+    estimate = { years: [1999, 2020] }
+    const wrapper = await mountCompare(ESTIMATE)
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-note-frostDays').text()).toContain('Years: 30')
+  })
+
+  it('waits for the station list before it compares two estimates with a station', async () => {
+    let letGo = () => {}
+    gate = new Promise<void>(resolve => letGo = resolve)
+    onTestFinished(() => {
+      gate = null
+      letGo()
+    })
+    const wrapper = await mountCompare('?side=dwd/observation/estimate&side=dwd/observation/estimate&side=dwd/observation/01975&placeName=A&placeName=B&placeName=&placeAt=47.7610,11.5596&placeAt=48.1000,11.5000&placeAt=')
+    await new Promise(resolve => setTimeout(resolve, 700))
+    expect(estimated).toEqual([])
+    letGo()
+    await shown(wrapper)
+    expect(estimated).toHaveLength(2)
+  })
+
   it('says that there is no estimate where the stations do not surround the place, and offers the closest station', async () => {
     estimate = { empty: true }
     const wrapper = await mountCompare(ESTIMATE)

@@ -31,7 +31,7 @@ export const compareMethod: CompareMethodTexts = {
       id: 'compare-years',
       title: 'Which years count',
       paragraphs: [
-        'A year counts for a measure only if every station compared has a value for all twelve of its months. A month that is missing at one station takes the year out for all, so the year and every one of its months rest on the same years. Each measure is counted on its own: one can have fewer years than another, and its row says how many. The years named in the heading are the most any measure has. A station added to two can therefore only take years away: the page then says how many the first two share and how many are left with each station added.',
+        'A year counts for a measure only if every station compared has a value for all twelve of its months. A month that is missing at one station takes the year out for all, so the year and every one of its months rest on the same years. Each measure is counted on its own: one can have fewer years than another, and its row says how many. The years named in the heading are the most any measure has. Frost days and summer days beside an estimate are not part of this: they are counted over the years of the stations alone, and their row says how many where that differs. A station added to two can therefore only take years away: the page then says how many the first two share and how many are left with each station added.',
         'This is stricter than the rules of the World Meteorological Organization for a climate normal, which allow some missing values. It is easy to state and the count is shown. Loosening it would be a decision of its own.',
       ],
     },

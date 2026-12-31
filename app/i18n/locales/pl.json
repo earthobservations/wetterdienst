@@ -2406,7 +2406,7 @@
       "heights": "{letter}: stacje użyte dla miejsca {place} leżą od {low} do {high} m n.p.m. Wysokość miejsca nie jest znana i nic nie jest korygowane o wysokość.",
       "heightsWarning": "{letter}: stacje użyte dla miejsca {place} leżą od {low} do {high} m n.p.m. Wysokość miejsca nie jest znana i nic nie jest korygowane o wysokość, więc temperatury mogą odbiegać bardziej niż zwykle.",
       "nearby": "{letter}: stacja {station} leży {distance} od miejsca: tam, gdzie ma wartości, szacunek jest jej własną wartością.",
-      "noDayCounts": "Dni mroźne i letnie nie są szacowane: liczby dni nie da się interpolować.",
+      "noDayCounts": "Dni przymrozkowe i letnie nie są szacowane: liczby dni nie da się interpolować.",
       "rowTooFew": "Brak liczby: szacunek dla {letter} ma wszystkie miesiące tylko w tylu latach: {years}; potrzeba co najmniej {min}.",
       "noValues": "{letter}: dla miejsca {place} nie ma szacunku w tych latach.",
       "same": "Dwie strony to szacunek dla tego samego miejsca. Wybierz dla jednej z nich inną stację lub inne miejsce.",

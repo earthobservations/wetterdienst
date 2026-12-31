@@ -2406,7 +2406,7 @@
       "heights": "{letter}: de stationer, der er brugt for {place}, ligger mellem {low} og {high} m over havet. Stedets højde kendes ikke, og intet korrigeres for højde.",
       "heightsWarning": "{letter}: de stationer, der er brugt for {place}, ligger mellem {low} og {high} m over havet. Stedets højde kendes ikke, og intet korrigeres for højde, så temperaturerne kan afvige mere end normalt.",
       "nearby": "{letter}: stationen {station} ligger {distance} fra stedet: hvor den har værdier, er estimatet stationens egne.",
-      "noDayCounts": "Frostdøgn og sommerdage estimeres ikke: et antal dage kan ikke interpoleres.",
+      "noDayCounts": "Frostdage og sommerdage estimeres ikke: et antal dage kan ikke interpoleres.",
       "rowTooFew": "Intet tal: estimatet for {letter} har kun alle måneder i {years} år, der kræves mindst {min}.",
       "noValues": "{letter}: der er intet estimat for {place} i disse år.",
       "same": "To sider er estimatet for samme sted. Vælg en anden station eller et andet sted til en af dem.",

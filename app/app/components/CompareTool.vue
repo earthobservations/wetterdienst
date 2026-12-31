@@ -318,7 +318,11 @@ function onPickPlace(index: number, match: PlaceMatch) {
 
 /** Whether a place is compared by its closest station or by an estimate */
 function onMethod(index: number, method: 'station' | 'estimate') {
-  const place = sides.value[index]!.place!
+  const side = sides.value[index]!
+  // the control also tells of a click on what is already chosen: that keeps the station the reader or a link chose
+  if (method === (side.id === ESTIMATE ? 'estimate' : 'station'))
+    return
+  const place = side.place!
   if (method === 'estimate')
     setSide(index, { id: ESTIMATE, place })
   else
@@ -361,6 +365,9 @@ type Status = 'idle' | 'loading' | 'failed' | 'cancelled' | 'done'
 const chosen = computed(() => sides.value.map((side, slot) => ({ slot, station: stationOf(side) })).filter((entry): entry is { slot: number, station: Station } => entry.station !== null))
 /** The stations asked for, once two sides or more have one and no two have the same, in the order of the sides. A third or fourth side still to be chosen is waited for by nobody */
 const asked = computed(() => {
+  // an estimate needs no list: until the list is in, the other sides are waited for and not left out of the comparison
+  if (stationsData.value?.source !== source.value && sides.value.some(side => side.id !== null && !stationOf(side)))
+    return null
   const ids = chosen.value.map(entry => entry.station.station_id)
   return ids.length >= MIN_SIDES && new Set(ids).size === ids.length ? ids : null
 })

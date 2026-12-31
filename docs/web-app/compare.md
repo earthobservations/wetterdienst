@@ -121,6 +121,8 @@ There is no sunshine, and no mean temperature is estimated where a station repor
 A year counts for a measure only if every side has a value for all twelve of its months. A month that is missing at one station takes the year out for all of them, so within a measure the figures of all stations rest on the same years. Each measure is counted on its own, and a row with fewer years says so: in the example, the sunshine rests on 29 years, as one month is missing in Munich.
 
 **Shared years**, above the table, is the count of the measure that has the most.
+Frost days and summer days beside an estimate rest on the years of the stations alone, and their row says how many
+where that differs.
 
 A figure needs at least 20 shared years. With fewer the row shows a dash. Where three or four sides leave no measure with 20 shared years, and leaving one side out is enough to change that, the page names it and offers to compare without it.
 
