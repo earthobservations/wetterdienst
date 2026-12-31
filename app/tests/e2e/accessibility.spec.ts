@@ -223,6 +223,21 @@ const STRIPES_NEAR_BERLIN: Handlers = {
 }
 
 const STATES: State[] = [
+  // the API page with an example run (GH-5368): the chart, the table and the credit under it, the parts opened, and the same on a narrow phone
+  ...[undefined, { width: 320, height: 844 }].map((viewport): State => ({
+    page: 'api',
+    state: viewport ? 'answer-narrow' : 'answer',
+    path: '/api',
+    handlers: { 'v1/statistics': () => ({ series: [{ groups: [{ year: 2024, count: 40, complete: true }, { year: 2025, count: 12, complete: false }] }] }) },
+    viewport,
+    reach: async (page) => {
+      await page.locator('button[aria-pressed]').nth(2).click()
+      await page.locator('#api-example summary').click()
+      await page.locator('#api-example details + div button').first().click()
+      await expect(page.getByTestId('api-example-answer').locator('svg').first()).toBeVisible()
+      await backAtTop(page)
+    },
+  })),
   {
     // a table of the documentation on a narrow phone: its box scrolls sideways, so it is a focusable, named group (2.1.1, GH-5037, GH-5058)
     page: 'docs-observation',
