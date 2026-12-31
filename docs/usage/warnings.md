@@ -24,6 +24,7 @@ let the others pass.
 | --- | --- |
 | JSON, GeoJSON, NDJSON (REST, MCP, command line) | `warnings` of the `metadata` block; in the `end` line of a stream |
 | Compact (`format=compact`, the MCP default) | a line of the header for each warning |
+| Parquet (`format=parquet` of `values`) | `warnings` of the block in the file, and the `X-Wetterdienst-Warnings` header |
 | CSV and charts over REST | the `X-Wetterdienst-Warnings` header: the codes, comma-separated |
 | An MCP tool's CSV or NDJSON | in the sentence of the result |
 | Python | log lines for most, and `warnings` of the result |

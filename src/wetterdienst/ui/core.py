@@ -50,7 +50,13 @@ from wetterdienst.metadata.parameter_table import Aggregation  # noqa: TC001, ne
 from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, RENAMED_OPTION_PARAMETERS, ROUTES_WITH_COVERAGE
 from wetterdienst.metadata.unit_type import UnitType  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.model.group_statistics import MAX_MISSING, parse_statistics
-from wetterdienst.model.limits import LIMITS_DESCRIPTION_REST, Limit, with_aliases_resolved, with_normal_names
+from wetterdienst.model.limits import (
+    LIMITS_DESCRIPTION_REST,
+    LIMITS_DESCRIPTION_STATISTICS,
+    Limit,
+    with_aliases_resolved,
+    with_normal_names,
+)
 from wetterdienst.model.metadata import parse_parameters, unknown_parameter_hint, whole_datasets_kept
 from wetterdienst.model.plausibility import CHECKS, Mode, default_mode, forecast_note, hard_means
 from wetterdienst.model.request import (
@@ -335,18 +341,24 @@ _StreamFormatField = Annotated[
         "capped at `rows`: see the limits of the server."
     ),
 ]
-# of the values request, which has the compact format beside the stations' formats (GH-4445): the compact text of
-# the other tools is added to their own field as they get it, so that no route lists a format it refuses
+#: what the description of `format` says of Parquet; a tool has a text of its own (`ui.mcp`) and does not offer it
+_PARQUET_IS_OF_THE_REST_API = (
+    " `parquet` is a Parquet file of the rows, with the licence, the credit line and the metadata block in its "
+    "key-value metadata; one body, capped at `rows` (REST API only)."
+)
+# of the values request, which has the compact format and Parquet beside the stations' formats (GH-4445, GH-4781): the
+# compact text of the other tools is added to their own field as they get it, so that no route lists a format it refuses
 _ValuesFormatField = Annotated[
-    Literal["json", "geojson", "csv", "ndjson", "compact", "html", "png", "jpg", "svg", "pdf"],
+    Literal["json", "geojson", "csv", "ndjson", "compact", "parquet", "html", "png", "jpg", "svg", "pdf"],
     Field(
-        description="Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, "
-        "svg, pdf)."
+        description="Output format: data (json, geojson, csv, ndjson, compact, parquet) or a rendered chart (html, "
+        "png, jpg, svg, pdf)."
         + _CHARTS_NEED_THE_SETTING
         + " `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and "
         "the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed "
         "station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in "
         "every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit."
+        + _PARQUET_IS_OF_THE_REST_API
     ),
 ]
 # of the providers request, whose answer has two formats: the JSON and the compact text (GH-4513)
@@ -623,6 +635,15 @@ _ValueLimitsField = Annotated[
     dict[str, Limit] | None,
     Field(
         description=LIMITS_DESCRIPTION_REST + ' Given as a JSON object, e.g. {"temperature_air_mean_2m": [-30, 45], '
+        '"precipitation_amount": [null, 200]}. A name it leaves out keeps the server\'s WD_TS_VALUE_LIMITS '
+        "entry, if set."
+    ),
+]
+_StatisticsValueLimitsField = Annotated[
+    dict[str, Limit] | None,
+    Field(
+        description=LIMITS_DESCRIPTION_STATISTICS
+        + ' Given as a JSON object, e.g. {"temperature_air_mean_2m": [-30, 45], '
         '"precipitation_amount": [null, 200]}. A name it leaves out keeps the server\'s WD_TS_VALUE_LIMITS '
         "entry, if set."
     ),
@@ -1841,6 +1862,29 @@ class StatisticsRequest(_RefusesRenamedParameters):
     first: _StatisticsFirstField = None
     per: _PerField = "station"
     max_rows: _StatisticsMaxRowsField = None
+
+    # the plausibility checks, as `values` takes them: what a `hard` check withholds is missing in a group
+    plausibility: _PlausibilityField = None
+    plausibility_range: _PlausibilityRangeField = "hard"
+    plausibility_elevation: _PlausibilityElevationField = "hard"
+    plausibility_stuck: _PlausibilityStuckField = "soft"
+    plausibility_consistency: _PlausibilityConsistencyField = "hard"
+    plausibility_floor: _PlausibilityFloorField = "hard"
+    plausibility_limits: _PlausibilityLimitsField = "hard"
+    plausibility_source: _PlausibilitySourceField = "soft"
+    plausibility_step: _PlausibilityStepField = "soft"
+    plausibility_relations: _PlausibilityRelationsField = "soft"
+    value_limits: _StatisticsValueLimitsField = None
+
+    @field_validator("value_limits", mode="before")
+    @classmethod
+    def validate_value_limits(cls, v: str | dict | None) -> dict | None:
+        """Validate the value limits: a mapping, or the JSON text of one."""
+        if not v:
+            return None
+        if isinstance(v, dict):
+            return v
+        return _load_json(v)
 
     format: _StatisticsFormatField = "json"
     pretty: _PrettyField = False

@@ -33,7 +33,7 @@ from wetterdienst.exceptions import (
     RequestError,
     ReversedTimeIntervalError,
 )
-from wetterdienst.io.formats import FORMATS, names_of
+from wetterdienst.io.formats import BINARY_FORMATS, FORMATS, names_of
 from wetterdienst.metadata.unit_type import UnitType
 from wetterdienst.model.plausibility_modes import CHECKS, default_mode, forecast_note, hard_means
 from wetterdienst.util.cli import no_color, setup_logging
@@ -582,23 +582,31 @@ def _read_limits(ctx: click.Context, _param: click.Parameter, values: tuple[str,
     return limits or None
 
 
-value_limits_opt = click.option(
-    "--value-limits",
-    "value_limits",
-    multiple=True,
-    callback=_read_limits,
-    help=(
-        "Bounds of your own for the plausibility check limits, in the unit the values come back in (see "
-        "--unit-targets): a JSON map of a parameter to [low, high], null for no bound at one end "
-        '({"temperature_air_mean_2m":[-30,45],"precipitation_amount":[null,200]}), or name=low:high with an end '
-        "left empty for none (temperature_air_mean_2m=-30:45, precipitation_amount=:200). Repeat it for more "
-        "parameters. A name is a canonical parameter (every dataset that serves it) or resolution/dataset/parameter "
-        "(that dataset only, which wins where both name a parameter). A value outside is judged by "
-        "--plausibility-limits: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, "
-        "soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Default: "
-        "WD_TS_VALUE_LIMITS if set, else none; a name given here replaces the one of WD_TS_VALUE_LIMITS"
-    ),
-)
+def _value_limits_option(units: str) -> Callable[[_CommandT], _CommandT]:
+    """Make `--value-limits`, `units` saying which the bounds are in: it differs by command."""
+    return click.option(
+        "--value-limits",
+        "value_limits",
+        multiple=True,
+        callback=_read_limits,
+        help=(
+            "Bounds of your own for the plausibility check limits, in the unit the values come back in "
+            f"({units}): a JSON map of a parameter to [low, high], null for no bound at one end "
+            '({"temperature_air_mean_2m":[-30,45],"precipitation_amount":[null,200]}), or name=low:high with an end '
+            "left empty for none (temperature_air_mean_2m=-30:45, precipitation_amount=:200). Repeat it for more "
+            "parameters. A name is a canonical parameter (every dataset that serves it) or "
+            "resolution/dataset/parameter "
+            "(that dataset only, which wins where both name a parameter). A value outside is judged by "
+            "--plausibility-limits: hard (the default) nulls it and keeps the number as "
+            "`rejected:limits,raw:<number>`, "
+            "soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Default: "
+            "WD_TS_VALUE_LIMITS if set, else none; a name given here replaces the one of WD_TS_VALUE_LIMITS"
+        ),
+    )
+
+
+value_limits_opt = _value_limits_option("see --unit-targets")
+statistics_value_limits_opt = _value_limits_option("those of WD_TS_UNIT_TARGETS")
 
 
 def _given_once(ctx: click.Context, param: click.Parameter, value: tuple[Any, ...]) -> Any:  # noqa: ANN401
@@ -728,8 +736,10 @@ def _or_list(names: Iterable[str]) -> str:
 # `values` only, as `interpolate` and `summarize` name no stations to stream by (GH-3590); they have `compact`, a
 # header, the stations the estimate was made from and a table of values for each dataset (GH-4513): a command lists no
 # format it refuses
-_BODY_FORMATS = [name for name in FORMATS if name != "ndjson"]
-_BODY_DATA_FORMATS = [name for name in names_of("data") if name != "ndjson"]
+_PRINTED_FORMATS = [name for name in FORMATS if name not in BINARY_FORMATS]
+_PRINTED_DATA_FORMATS = [name for name in names_of("data") if name not in BINARY_FORMATS]
+_BODY_FORMATS = [name for name in _PRINTED_FORMATS if name != "ndjson"]
+_BODY_DATA_FORMATS = [name for name in _PRINTED_DATA_FORMATS if name != "ndjson"]
 
 format_opt = click.option(
     "--format",
@@ -744,9 +754,9 @@ format_opt = click.option(
 stream_format_opt = click.option(
     "--format",
     "fmt",
-    type=click.Choice(list(FORMATS), case_sensitive=False),
+    type=click.Choice(_PRINTED_FORMATS, case_sensitive=False),
     default="json",
-    help=f"Output format: {_or_list(names_of('data'))} (ndjson: the metadata, a line for each row, then the end; "
+    help=f"Output format: {_or_list(_PRINTED_DATA_FORMATS)} (ndjson: the metadata, a line for each row, then the end; "
     f"compact: a header and a table of the stations, a row for each station and dataset) "
     f"for data, {_or_list(names_of('chart'))} for a chart. Default: json",
 )
@@ -754,9 +764,9 @@ stream_format_opt = click.option(
 values_format_opt = click.option(
     "--format",
     "fmt",
-    type=click.Choice(list(FORMATS), case_sensitive=False),
+    type=click.Choice(_PRINTED_FORMATS, case_sensitive=False),
     default="json",
-    help=f"Output format: {_or_list(names_of('data'))} (ndjson: the metadata, a line for each row, then the end; "
+    help=f"Output format: {_or_list(_PRINTED_DATA_FORMATS)} (ndjson: the metadata, a line for each row, then the end; "
     f"compact: a header and a table for each station and dataset, one row a timestamp) "
     f"for data, {_or_list(names_of('chart'))} for a chart. Default: json",
 )
@@ -4134,6 +4144,8 @@ def kostra(
     type=click.IntRange(min=1),
     help="Return at most this many groups of the whole answer, the first of its order, after --first",
 )
+@plausibility_opts
+@statistics_value_limits_opt
 @click.option(
     "--format",
     "fmt",
@@ -4173,6 +4185,17 @@ def statistics(
     first: int | None,
     per: str,
     max_rows: int | None,
+    plausibility: Mode | None,
+    plausibility_range: Mode,
+    plausibility_elevation: Mode,
+    plausibility_stuck: Mode,
+    plausibility_consistency: Mode,
+    plausibility_floor: Mode,
+    plausibility_limits: Mode,
+    plausibility_source: Mode,
+    plausibility_step: Mode,
+    plausibility_relations: Mode,
+    value_limits: dict[str, Any] | None,
     fmt: str,
     pretty: bool,
     debug: bool,
@@ -4185,7 +4208,7 @@ def statistics(
     among the groups, and over_groups has the minimum, maximum and mean over a series' complete groups.
     """
     from wetterdienst import Settings
-    from wetterdienst.ui.core import StatisticsRequest, get_statistics
+    from wetterdienst.ui.core import PLAUSIBILITY_OPTIONS, StatisticsRequest, get_statistics
     from wetterdienst.ui.render import render_statistics
 
     request = _validate_request(
@@ -4215,6 +4238,17 @@ def statistics(
             "first": first,
             "per": per,
             "max_rows": max_rows,
+            "plausibility": plausibility,
+            "plausibility_range": plausibility_range,
+            "plausibility_elevation": plausibility_elevation,
+            "plausibility_stuck": plausibility_stuck,
+            "plausibility_consistency": plausibility_consistency,
+            "plausibility_floor": plausibility_floor,
+            "plausibility_limits": plausibility_limits,
+            "plausibility_source": plausibility_source,
+            "plausibility_step": plausibility_step,
+            "plausibility_relations": plausibility_relations,
+            "value_limits": value_limits,
             "format": fmt.lower(),
             "pretty": pretty,
         },
@@ -4227,7 +4261,14 @@ def statistics(
     # built first: a malformed host setting is not the command line's to fix, whatever the options say
     settings = Settings()
     # the shape is always long
-    options = _build_options({"shape": ("shape", "long")})
+    options = _build_options(
+        {
+            "shape": ("shape", "long"),
+            "plausibility": ("plausibility", request.plausibility),
+            **{name: (name, getattr(request, name)) for name in PLAUSIBILITY_OPTIONS},
+            "value_limits": ("value_limits", request.value_limits or {}),
+        }
+    )
 
     result = _collect_or_exit(
         get_statistics, api=api, request=request, settings=settings, options=options, what="statistics"

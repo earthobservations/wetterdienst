@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
+from wetterdienst.io.file_metadata import parquet_bytes
 from wetterdienst.io.formats import is_image
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.limits import Limit  # noqa: TC001, needed at runtime by pydantic
@@ -426,6 +427,10 @@ def render(
         metadata = metadata or response_metadata(result, request)
         settings = _applied_settings(applied, options) if request.with_metadata else None
         return _render_ndjson(result.to_dict()["values"], result.df, metadata, settings)
+    if request.format == "parquet":
+        # offered by `values` alone; the file holds the block of the answer, which its headers say too (GH-4781)
+        metadata = metadata or response_metadata(result, request)
+        return parquet_bytes(result.df, metadata_to_dict(metadata))
     if request.format == "compact":
         metadata = metadata or response_metadata(result, request)
         settings = _applied_settings(applied, options) if request.with_metadata else None

@@ -40,7 +40,8 @@ print(values.to_csv())
 | `to_ogc_feature_collection()` | a GeoJSON `FeatureCollection` as a `dict` |
 | `to_csv()` | a CSV string (`**kwargs` of polars' `write_csv`) |
 | `to_compact()` | the [compact text](../compact.md) |
-| `to_format("json")` | by name: `json`, `geojson`, `csv`, `ndjson`, `compact`, `html`, `png`, `jpg`, `svg`, `pdf` |
+| `to_parquet()` | the bytes of a [Parquet file](../export.md#licence-credit-and-date-in-a-file), of `ValuesResult` alone |
+| `to_format("json")` | by name: `json`, `geojson`, `csv`, `ndjson`, `compact`, `parquet`, `html`, `png`, `jpg`, `svg`, `pdf` |
 
 ```python
 print(values.to_geojson())
@@ -68,7 +69,7 @@ The arguments are keyword-only, and a keyword a method does not take is a `TypeE
 | `to_plot` | none | none | none |
 | `to_format` | `fmt`, `**kwargs` | the same | `fmt`, `**kwargs`: JSON or compact only |
 
-`to_csv` also takes `with_metadata=True`, only together with `file=`. `indent` defaults to 4 (`True` is 4, `False` or `None` writes one line). `with_metadata` and `with_stations` default
+`to_parquet`, which `ValuesResult` alone has, takes `with_metadata`. `to_csv` also takes `with_metadata=True`, only together with `file=`. `indent` defaults to 4 (`True` is 4, `False` or `None` writes one line). `with_metadata` and `with_stations` default
 to `False`.
 
 - `to_format(fmt, **kwargs)` takes one set of arguments for any format and gives each format the ones it takes. A

@@ -257,6 +257,77 @@ long and the units are those of `values`.
 
 <!-- /parameters -->
 
+### Plausibility
+
+The [checks of `values`](values.md), with the same parameters and defaults. What a `hard` check withholds is
+missing in its group: it is not counted, and `max_missing` decides what the gap does to the group. A `soft` check
+only flags a value, which then counts like any other. A check left out has the server's mode, which
+[`/api/v1/settings`](server.md#settings) reports under `values`.
+
+<!-- parameters -->
+
+- **`plausibility`** · one of `soft`, `hard` · optional
+
+  One mode for every check at once. A `plausibility_…` parameter beside it wins. Example: `plausibility=soft`
+
+- **`value_limits`** · JSON object · optional
+
+  Your own lowest and highest value per parameter, `null` for no bound. With `curl`, send it with
+  `--data-urlencode`.
+  `plausibility_limits` sets what happens to a value outside (the check `limits`). Example: `value_limits={"temperature_air_mean_2m": [-30, 45]}`
+
+<!-- /parameters -->
+
+<details>
+<summary>One mode per check</summary>
+
+<!-- parameters -->
+
+- **`plausibility_range`** · one of `soft`, `hard` · default `hard`
+
+  A value outside what is physically possible. Example: `plausibility_range=soft`
+
+- **`plausibility_elevation`** · one of `soft`, `hard` · default `hard`
+
+  A station pressure that does not fit the station's altitude. Example: `plausibility_elevation=soft`
+
+- **`plausibility_stuck`** · one of `soft`, `hard` · default `soft`
+
+  A sensor that held one value for too long. Example: `plausibility_stuck=hard`
+
+- **`plausibility_consistency`** · one of `soft`, `hard` · default `hard`
+
+  A reading that another parameter of the same file contradicts, by a provider's own rules.
+  Example: `plausibility_consistency=soft`
+
+- **`plausibility_floor`** · one of `soft`, `hard` · default `hard`
+
+  A model value a little below its floor, such as negative rain. `hard` sets it to 0.0.
+  Example: `plausibility_floor=soft`
+
+- **`plausibility_limits`** · one of `soft`, `hard` · default `hard`
+
+  A value outside your `value_limits`. Example: `plausibility_limits=soft`
+
+- **`plausibility_source`** · one of `soft`, `hard` · default `soft`
+
+  A value the source itself marks as wrong or doubtful, such as GHCN-Daily `QFLAG` or DMI `validity:false`. A doubtful one of a source that tells the two apart is only
+  flagged, in either mode. Example: `plausibility_source=hard`
+
+- **`plausibility_step`** · one of `soft`, `hard` · default `soft`
+
+  A jump between two readings larger than weather makes. Example: `plausibility_step=hard`
+
+- **`plausibility_relations`** · one of `soft`, `hard` · default `soft`
+
+  Two readings that contradict each other, such as a maximum below the mean, or more sunshine than the day is long.
+  Not the same as `consistency`, which is a provider's own rules.
+  Example: `plausibility_relations=hard`
+
+<!-- /parameters -->
+
+</details>
+
 ### Which groups to keep
 
 <!-- parameters -->
@@ -562,9 +633,10 @@ and a `sum` are given. A total of precipitation needs every day: leave both opti
   number of days to expect from it: `count / searched * expected`.
 - The WMO also treats a value that quality control finds suspect as missing. By default `statistics` counts the values
   flagged `suspect:` in `quality_flags`; only those a check withholds are missing.
-  - To withhold what the checks find, set `plausibility="hard"` in the `Options` of a Python request, or
-    `WD_TS_PLAUSIBILITY=hard` for the command line or a server of your own. `statistics` takes no such parameter over
-    REST or MCP, nor as a command line option.
+  - To withhold what the checks find, pass [`plausibility=hard`](#plausibility) (`--plausibility=hard` on the command
+    line, `Options(plausibility="hard")` in Python).
+  - `plausibility_source=hard` withholds only what the source itself flags (not in the MCP tool, which takes
+    `plausibility` alone).
   - Even then a `floor` value is set to 0 rather than withheld, and the lower "suspect" level some sources have
     (GHCNh, CHMI, MADIS) stays flagged and counts.
   - Where no verdict of the source is read at all, as for DWD observations, the warning `source-flags-unknown` says so.

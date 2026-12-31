@@ -136,7 +136,7 @@ with `Retry-After`.
 ## Rows in flight
 
 The other limits bound one request. `WD_RESTAPI_MAX_ROWS_IN_FLIGHT` (500,000) bounds what all answers being built hold
-together, as an answer is built in memory at about 1 KB a row (a quarter for `csv`).
+together, as an answer is built in memory at about 1 KB a row (about a quarter for `csv` and `parquet`).
 
 <details>
 <summary>What a request holds, and when it waits</summary>
@@ -145,7 +145,7 @@ together, as an answer is built in memory at about 1 KB a row (a quarter for `cs
 
     | Request | Rows held |
     | --- | --- |
-    | one body (`values` as `json`, `geojson`, `compact`, MCP tools, `interpolate`, `summarize`) | all its rows |
+    | one body (`values` as `json`, `geojson`, `compact`, `parquet`, MCP tools, `interpolate`, `summarize`) | all its rows |
     | a stream, `statistics` | those of the largest station |
     | with `first` or `filter` | those of the largest station, and the most it may keep |
     | a listing of `stations` as one body | twice its rows |

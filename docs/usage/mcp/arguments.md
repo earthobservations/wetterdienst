@@ -91,6 +91,7 @@ A tool leaves out some options, to keep the tool list small. The REST API, the c
 | `pretty`, `width`, `height`, `scale` | they change only how JSON or an image looks |
 | `with_progress` | a tool answers in one piece, not as a stream |
 | `html`, `png`, `jpg`, `svg`, `pdf` as `format` | a chart is not data |
+| `parquet` as `format` | a file, not text; the REST API writes it |
 | `min_coverage`, `min_coverage_by` | models did not use them |
 | `plausibility_consistency`, `plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`, `plausibility_stuck` | one mode sets them all |
 | `station_end_tolerance_days`, `value_limits`, `plausibility_limits`, `estimate_nearby_radius` | no plain request needs them |
@@ -98,7 +99,7 @@ A tool leaves out some options, to keep the tool list small. The REST API, the c
 
 <!-- /not-taken -->
 
-`plausibility` (one mode for every check), `plausibility_range`, `convert_units`, the station
+`plausibility` (one mode for every check), `plausibility_range` (not by `statistics`), `convert_units`, the station
 distances, the `left`, `right`, `top` and `bottom` of a box, and `wigos_id` are kept.
 
 <details>
@@ -132,7 +133,7 @@ that says what the server does and, for an option the REST API takes, how to use
   default). Any other value is an error. The server uses its `WD_TS_MIN_COVERAGE` and `WD_TS_MIN_COVERAGE_BY`, by
   default leaving no station out. A station with no rows is left out anyway. To leave out those below a share, count
   each station's readings against the window, or call `/api/v1/values?min_coverage=0.8`.
-- The other twelve options are let go as `null` or at a value that changes nothing: the server's own (`WD_TS_*`, by
+- The other options, and `plausibility_range` of `statistics`, are let go as `null` or at a value that changes nothing: the server's own (`WD_TS_*`, by
   default the buffer of the resolution, no bounds of your own and the documented modes of the checks); for a check's
   mode, the mode it has without the option (the call's `plausibility` where given, else the server's); for `value_limits`, an
   empty value (`""`, `{}`, `[]`, `null`) or bounds the server already has. So `plausibility=hard` with

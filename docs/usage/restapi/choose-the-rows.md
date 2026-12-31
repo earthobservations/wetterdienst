@@ -310,7 +310,7 @@ before the options choose the rows.
   which are its columns. `value` is refused in `filter` and `sort`: a row has one column for each parameter and no
   `value`. Use a name, or `shape=long`. A CSV of the rows chosen by `sort` or `first` is one
   frame that was cut, not streamed station by station, so it has the columns the stations delivered.
-- **Every format.** `json`, `geojson`, `csv`, `ndjson` and the charts (where the server [draws them](charts.md)) hold the rows chosen. `with_stations` lists the
+- **Every format.** `json`, `geojson`, `csv`, `ndjson`, `parquet` and the charts (where the server [draws them](charts.md)) hold the rows chosen. `with_stations` lists the
   stations that have a row left, as it does for any cut of the rows. Forecasts with an issue and `lead_time` are chosen
   among the rows the request reads, as the rows are.
 
