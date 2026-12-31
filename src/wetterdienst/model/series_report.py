@@ -14,7 +14,7 @@ import datetime as dt
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     import polars as pl
 
@@ -85,6 +85,7 @@ def searched_of(
     names: Mapping[str, str | None] | None = None,
     forecast: bool = False,
     stamped_on_the_day: bool = False,
+    first_step: Callable[[str, dt.datetime], dt.datetime] | None = None,
 ) -> pl.DataFrame:
     """Count what a frame of values holds per station and series, before any selection: the report's raw rows.
 
@@ -100,6 +101,9 @@ def searched_of(
       reading (a forecast's) has no past to be missing: the span of the values is counted. A series with no value is
       counted over the window too, so that it reads as all missing;
     - without one, from the first value to the last.
+
+    `first_step` moves the start of the window to the first step of a resolution at or after it, as the groups of
+    `statistics` with a time zone count it.
 
     `gaps` is what the series lacks inside its own span, from its first value to its last, whatever the window says.
 
@@ -164,7 +168,8 @@ def searched_of(
             nominal = _usual_step(resolution)
             coarser = row["usual"] is not None and nominal is not None and row["usual"] > nominal * 1.5
             latest = latest_complete(resolution, now)
-            has_window = start is not None and latest is not None and start <= latest
+            since = start if first_step is None or start is None else first_step(row["resolution"], start)
+            has_window = since is not None and latest is not None and since <= latest
             if coarser:
                 pass
             elif row["first"] is not None:
@@ -176,12 +181,12 @@ def searched_of(
                     until = min(end or latest, latest)
                     covered = count_readings(
                         resolution,
-                        min(begins, start),
+                        begins if begins <= since else since,
                         max(until, row["last"]),
-                        own_stamp=stamped_on_the_day and row["first"] <= start,
+                        own_stamp=stamped_on_the_day and row["first"] <= since,
                     )
             elif has_window:
-                covered = count_readings(resolution, start, min(end or latest, latest))
+                covered = count_readings(resolution, since, min(end or latest, latest))
             if span is not None and row["searched"] > span:
                 span = covered = None
             if covered is not None and row["searched"] > covered:

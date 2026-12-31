@@ -456,6 +456,11 @@ class StatisticsPlan:
     timezone: str | None = None
 
     @property
+    def first_step(self) -> Callable[[str, dt.datetime], dt.datetime] | None:
+        """Where the steps of a window begin, for the count of a series; None where its own start says it."""
+        return None if self.zone is None else _first_step
+
+    @property
     def zone(self) -> str | None:
         """The time zone to convert into for the calendar, None where it is that of UTC."""
         return None if self.timezone is None or self.timezone in _UTC_NAMES else self.timezone
@@ -1534,8 +1539,10 @@ def _placed(stretches: pl.DataFrame, values: pl.DataFrame, resolution: str, zone
     stamp = pl.col("timestamp")
     step = (stamp.dt.minute() // minutes).cast(pl.Int64) if minutes else pl.lit(0, pl.Int64)
     first_step = pl.col("_from") if minutes else pl.lit(0, pl.Int64)
+    # a reading stamped between two steps is in the step before it, whose quarter of an hour need not be its stamp's
+    at = stamp.dt.truncate(f"{minutes}m") if minutes else stamp
     return (
-        values.select(stamp.dt.truncate(every).alias("_cell"), step.alias("_step"), stamp)
+        values.select(at.dt.truncate(every).alias("_cell"), step.alias("_step"), stamp)
         .unique(subset=["_cell", "_step"], keep="first", maintain_order=True)
         .join(
             stretches.select(
@@ -1608,18 +1615,14 @@ def _longest_runs(
     )
 
 
-def _keyed(
-    frame: pl.DataFrame, year_start: int, columns: Iterable[str], zone: str | None = None, step: str | None = None
-) -> pl.DataFrame:
+def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str], zone: str | None = None) -> pl.DataFrame:
     """Add the calendar parts a group or a condition reads as columns: of `zone` (None: UTC), the year a season ends in.
 
-    The stamps themselves stay as they are. With `step`, a stamp is read as the step it falls in, as it is counted:
-    a reading stamped 18:40 UTC belongs where the hour from 18:00 does, also where local midnight lies between.
+    The stamps themselves stay as they are.
     """
     import polars as pl  # noqa: PLC0415
 
-    at = pl.col("timestamp") if step is None else pl.col("timestamp").dt.truncate(step)
-    stamp = pl.col("timestamp") if zone is None else at.dt.convert_time_zone(zone)
+    stamp = pl.col("timestamp") if zone is None else pl.col("timestamp").dt.convert_time_zone(zone)
     parts = {
         "year": stamp.dt.year()
         if year_start == 1
@@ -1630,6 +1633,26 @@ def _keyed(
     }
     wanted = [name for name in CALENDAR if name in set(columns)]
     return frame.with_columns(parts[name].alias(name) for name in wanted)
+
+
+def _split_from_steps(frame: pl.DataFrame, plan: StatisticsPlan, resolution: str, low: dt.datetime | None) -> bool:
+    """Tell whether readings stamped between two steps fall elsewhere in the zone than their steps do.
+
+    A group is that of the stamp, and the steps a group should have are counted as they begin: where the two differ for
+    a reading (18:40 UTC is the next day in India, the hour from 18:00 is not), or a reading's step begins before the
+    window, what a group should have cannot be said.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    if plan.zone is None or (resolution not in _STEP and resolution not in ("hourly", "6_hours")):
+        return False
+    stamps = frame.select("timestamp")
+    steps = stamps.with_columns(pl.col("timestamp").dt.truncate(_step_of(resolution)))
+    if low is not None and (steps.get_column("timestamp") < low).any():
+        return True
+    calendar = [*plan.by, *(c.column for c in plan.time_conditions)]
+    own = _keyed(stamps, plan.year_start, calendar, plan.zone).drop("timestamp")
+    return not own.equals(_keyed(steps, plan.year_start, calendar, plan.zone).drop("timestamp"))
 
 
 def keep(frame: pl.DataFrame, conditions: Sequence[Condition]) -> pl.DataFrame:
@@ -1771,8 +1794,7 @@ def reduce_series(  # noqa: C901, PLR0915
         # from here on a value is a window: what is searched, counted and missing is counted in windows
         frame = _windowed(frame, plan.window, series.resolution)
 
-    step = _step_of(series.resolution) if plan.zone and series.resolution in (*_STEP, "hourly", "6_hours") else None
-    looked = keep(_keyed(frame, plan.year_start, calendar, plan.zone, step), plan.time_conditions)
+    looked = keep(_keyed(frame, plan.year_start, calendar, plan.zone), plan.time_conditions)
     matched = keep(looked, plan.value_conditions)
     if not plan.by:
         looked = looked.with_columns(pl.lit(0).alias("_all"))
@@ -1782,13 +1804,14 @@ def reduce_series(  # noqa: C901, PLR0915
     # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
     # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
     # are missing rather than counted as complete; a coarser series has no window and stays unknown
-    known = row["expected"] is not None or (
-        plan.window is not None and not series.forecast and not _coarser(readings, series.resolution)
-    )
-    expected = cells = None
     if plan.zone is not None and w0 is not None:
         # a zone's day need not begin on a step: the steps of the window are those from the first one in it
         w0 = _first_step(series.resolution, w0)
+    known = not _split_from_steps(frame, plan, series.resolution, w0) and (
+        row["expected"] is not None
+        or (plan.window is not None and not series.forecast and not _coarser(readings, series.resolution))
+    )
+    expected = cells = None
     if known and (first_ts is not None or w0 is not None):
         period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)
         if period is not None:
@@ -2923,7 +2946,13 @@ def statistics_of_frame(
         for station in df.partition_by("station_id", maintain_order=True):
             read += 1
             report = searched_of(
-                station, run.window, run.now, names=names, forecast=run.forecast, stamped_on_the_day=True
+                station,
+                run.window,
+                run.now,
+                names=names,
+                forecast=run.forecast,
+                stamped_on_the_day=True,
+                first_step=plan.first_step,
             )
             run.add_station(station, report)
     return run.finish(stations, stations_read=read)

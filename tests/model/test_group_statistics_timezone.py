@@ -351,15 +351,63 @@ def _steps(low: dt.datetime, high: dt.datetime, step: dt.timedelta) -> list[dt.d
     return stamps
 
 
-def test_a_reading_between_two_steps_is_grouped_as_the_step_it_is_counted_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Readings at 40 past in India: each belongs to the local day its hour of UTC begins in, as `expected` counts."""
+@pytest.mark.parametrize("by", ["day", "month,day", "year", None])
+def test_readings_between_the_steps_of_a_zone_off_utc_leave_expected_unknown(
+    by: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """At 40 past in India a stamp can be another day than its step: no group says how many it should have."""
     low, high = parse_timestamp_window("2024-06-01/2024-06-03", "Asia/Kolkata")
-    readings = {stamp + dt.timedelta(minutes=40): 1.0 for stamp in _steps(low - _HOUR, high - _HOUR, _HOUR)}
+    readings = {stamp + dt.timedelta(minutes=40): 1.0 for stamp in _steps(low - _HOUR, high, _HOUR)}
+    readings = {stamp: value for stamp, value in readings.items() if low <= stamp <= high}
+    result = _run(monkeypatch, readings, (low, high), "count,mean", by=by, timezone="Asia/Kolkata")
+    groups = result.series_dicts()[0]["groups"]
+    assert [group["expected"] for group in groups] == [None] * len(groups)
+    assert sum(group["count"] for group in groups) == len(readings)
+
+
+@pytest.mark.parametrize("minutes", [6, 16])
+def test_readings_between_the_steps_of_a_whole_hour_zone_count_their_runs(
+    minutes: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In Berlin such a stamp and its step are the same day: a full day is one run without a gap."""
+    low, high = parse_timestamp_window("2024-06-01", "Europe/Berlin")
+    step = dt.timedelta(minutes=10)
+    readings = {stamp + dt.timedelta(minutes=minutes % 10): 1.0 for stamp in _steps(low, high, step)}
     result = _run(
-        monkeypatch, readings, (low, high), "count,longest_run", by="day", filter="value>0", timezone="Asia/Kolkata"
+        monkeypatch,
+        readings,
+        (low, high),
+        "longest_run",
+        resolution="10_minutes",
+        by="day",
+        filter="value>0",
+        max_missing=10,
+        max_missing_run=3,
+        timezone="Europe/Berlin",
     )
-    for row in result.series_dicts()[0]["groups"][:2]:
-        assert (row["count"], row["expected"], row["longest_run"]) == (24, 24, 24)
+    (row,) = result.series_dicts()[0]["groups"]
+    assert (row["longest_run"], row["missing_run"], row["expected"]) == (144, 0, 144)
+
+
+def test_the_series_and_its_one_group_expect_the_same_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bounds between two hours of UTC: both count from the first step in the window."""
+    timestamp = "2024-06-01T06:00/2024-06-01T12:00"
+    low, high = parse_timestamp_window(timestamp, "Asia/Kolkata")
+    readings = dict.fromkeys(_steps(low, high, _HOUR), 1.0)
+    result = _run(monkeypatch, readings, (low, high), "count", timezone="Asia/Kolkata")
+    (series,) = result.series_dicts()
+    (group,) = series["groups"]
+    assert (series["expected"], group["expected"], group["searched"]) == (6, 6, 6)
+
+
+def test_a_window_within_one_hour_keeps_the_stamp_of_its_first_step() -> None:
+    """The one cell of such a period is stamped at its first step."""
+    cells = group_statistics._cells(  # noqa: SLF001
+        "10_minutes",
+        dt.datetime(2024, 6, 1, 0, 5, tzinfo=dt.UTC),
+        dt.datetime(2024, 6, 1, 0, 29, tzinfo=dt.UTC),
+    )
+    assert cells.rows() == [(dt.datetime(2024, 6, 1, 0, 10, tzinfo=dt.UTC), 2, 1)]
 
 
 @pytest.mark.parametrize(

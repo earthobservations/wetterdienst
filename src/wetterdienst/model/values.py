@@ -965,11 +965,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 # caller leaves out are no row of the answer, so they are neither searched nor chosen (GH-4767)
                 df = self._cut_station_rows(df)
             # what the selection searches, as the answer names it, counted before it chooses
-            searched = (
-                self._searched_of(df, stamped_on_the_day=statistics is not None)
-                if selection is not None or statistics is not None
-                else None
-            )
+            searched = self._searched_of(df, statistics) if selection is not None or statistics is not None else None
             if not self._sr.options.tidy:
                 # a parameter the cut left no row of keeps its columns, null, as it did when the cut came after
                 df = self._widen_df(df=df, uncut=uncut if self._cut_station_rows is not None else None)
@@ -1093,7 +1089,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         late = [cast("str", station_id) for (station_id,), meta in groups if self._begins_after_window(meta)]
         warn_no_station_read(self._sr, late, selected=len(groups), covered=told_left_out)
 
-    def _searched_of(self, df: pl.DataFrame, *, stamped_on_the_day: bool = False) -> pl.DataFrame:
+    def _searched_of(self, df: pl.DataFrame, statistics: StatisticsRun | None = None) -> pl.DataFrame:
         """Count what the rows of a station hold for the report, with the window, the station's name and the kind."""
         if self._names is None:
             self._names = station_names(self._sr.df)
@@ -1102,7 +1098,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             (self._sr.start, self._sr.end),
             names=self._names,
             forecast=self._sr.request.metadata.kind == "forecast",
-            stamped_on_the_day=stamped_on_the_day,
+            stamped_on_the_day=statistics is not None,
+            first_step=None if statistics is None else statistics.plan.first_step,
         )
 
     def _choose_rows(
