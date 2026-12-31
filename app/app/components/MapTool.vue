@@ -354,8 +354,8 @@ const groupedNow = computed(() => isGroupedAt(groupingInForce.value.grouping, vi
 // ---- the station picked ---------------------------------------------------------------------------------------
 
 /**
- * What the list of GHCN daily does not carry of the station picked (its elevation and its region, which the panel says), asked for by
- * its id. The list has its name, its place, its years and its WMO number (the forecast's same station goes by it), so the panel
+ * What the list of GHCN daily does not carry of the station picked (its region, which the panel says), asked for by
+ * its id. The list has its name, its place, its elevation, its years and its WMO number (the forecast's same station goes by it), so the panel
  * and the cards are there at once; a request that fails leaves the panel without them.
  */
 const ghcnDetails = shallowRef<PlacedStation | null>(null)
@@ -1399,7 +1399,10 @@ defineExpose({
                     · {{ measuredFor(selected) }}
                   </template>
                 </p>
-                <UButton :to="localePath(measurementsLink(GHCN_SOURCE, selected.station_id, GHCN_NETWORK))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                <div class="flex flex-col items-start">
+                  <UButton :to="localePath(measurementsLink(GHCN_SOURCE, selected.station_id, GHCN_NETWORK))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton :to="localePath(comparePath([selected.station_id], 'ghcn'))" :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-compare" />
+                </div>
               </template>
               <template v-else-if="measuredPoint">
                 <p class="map-card-note">

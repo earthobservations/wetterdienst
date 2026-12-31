@@ -313,7 +313,7 @@
       "radar": "Radar opadów DWD nad Niemcami jako pętla z ostatnich dwóch godzin z prognozą na kolejne dwie i komórkami burzowymi na wierzchu.",
       "kostra": "Opad miarodajny (KOSTRA) DWD dla dowolnego punktu w Niemczech: ile deszczu spada w ciągu od 5 minut do 7 dni i jak często, w tabeli i na krzywych, w mm lub l/(s·ha).",
       "query": "SQL na danych pogodowych wielu dostawców: nazwij w zapytaniu stacje, parametry i daty, a zapytanie wykona się w twojej przeglądarce na wierszach, które wyśle serwer.",
-      "compare": "Porównaj obok siebie do czterech stacji lub miejsc niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają wszystkie."
+      "compare": "Porównaj do czterech stacji lub miejsc obok siebie, w Niemczech lub na świecie: temperatura, opad, dni przymrozkowe i letnie we wspólnych latach."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "W promieniu {reach} km od Twojej lokalizacji nie ma żadnej stacji. Najbliższa, {station}, jest oddalona o {distance}, więc nie zostaje wybrana.",
     "lookupFailed": "Nie udało się wyszukać najbliższej stacji. Spróbuj ponownie lub użyj wyszukiwania.",
     "here": "Pytanie dotyczy miejsca {name}, stacji oddalonej o {distance} od Twojej lokalizacji.",
-    "noteKostra": "Zaokrąglona do około 1 km i używana do wyszukania tabeli opadów jej komórki siatki oraz do wyśrodkowania mapy na niej. Nie trafia do adresu strony i zostaje w tej przeglądarce tylko wtedy, gdy zaznaczysz pole."
+    "noteKostra": "Zaokrąglona do około 1 km i używana do wyszukania tabeli opadów jej komórki siatki oraz do wyśrodkowania mapy na niej. Nie trafia do adresu strony i zostaje w tej przeglądarce tylko wtedy, gdy zaznaczysz pole.",
+    "nearestWeather": "Stacja {name}, {distance} od Twojej pozycji. Ma numer WMO, który oznacza stację meteorologiczną; bliższa {closer}, {closerDistance} stąd, go nie ma i może mierzyć tylko deszcz.",
+    "nearestRecord": "Stacja {name}, {distance} od Twojej pozycji. Bliższa {closer}, {closerDistance} stąd, ma zbyt krótką serię pomiarów dla wybranych lat."
   },
   "place": {
     "fieldLabel": "Znajdź miejsce",
@@ -2341,6 +2343,44 @@
       "none": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
       "remove": "Porównaj bez {letter} ({station})",
       "removed": "{station} nie jest już porównywana."
+    },
+    "ghcn": {
+      "sourceLabel": "Źródło danych",
+      "sourceDwd": "Niemcy (DWD)",
+      "sourceGhcn": "Cały świat (NOAA)",
+      "sourceHint": "Stacje w dowolnym miejscu, z GHCN daily NOAA. Miesiące tworzy wetterdienst z wartości dobowych.",
+      "switched": "Strony zostały opróżnione: jedno porównanie korzysta z jednego źródła.",
+      "nearLabel": "Stacje w pobliżu miejsca {place}",
+      "unknownStation": "Stacji {id} nie ma na liście GHCN daily NOAA.",
+      "loadingTemperatures": "Odczytywanie wartości dobowych dla {stations} (krok 1 z 2). Za pierwszym razem trwa to do 20 sekund.",
+      "loadingRest": "Liczenie opadu, dni przymrozkowych i dni letnich (krok 2 z 2) …",
+      "notRead": "Dane NOAA dla {stations} wczytywały się zbyt długo. Spróbuj ponownie.",
+      "announceDone": "Porównanie wczytane.",
+      "leftOutTitle": "Co pominięto i dlaczego",
+      "leftSunshine": "Usłonecznienie: niewiele z tych stacji je mierzy.",
+      "leftMean": "Średnia temperatura powietrza pojawia się tylko tam, gdzie stacja ją podaje. Nie jest szacowana z maksimum i minimum doby.",
+      "leftMonths": "Często brakuje dni. Miesiąc temperatur lub liczb dni jest używany, gdy brakuje najwyżej 10 dni i nie więcej niż 4 z rzędu; opad wymaga wszystkich dni. Średnia wymaga takich miesięcy w {needed} z {years} lat.",
+      "definitions": "Dzień przymrozkowy: minimum poniżej 0 °C. Dzień letni: maksimum 25 °C lub więcej, jak liczy DWD.",
+      "brief": "{from}–{to}. Każdy miesiąc to średnia z lat, w których mają go wszystkie stacje, co najmniej {needed} z {years}.",
+      "over": "Lata {from}–{to}. Każdy miesiąc opiera się na latach, w których mają go wszystkie stacje; potrzeba {needed} z {years}. Rok tworzy się z dwunastu wartości miesięcznych.",
+      "differsText": "Stacje różnią się wysokością, otoczeniem i przyrządami, a kraje odczytują dobę o różnych godzinach. Wartości są takie, jak zmierzone, bez homogenizacji.",
+      "rowYears": "Lat w miesiącu: od {min} do {max}",
+      "rowTooFew": "Brak wartości: {month} ma {years} z {needed} potrzebnych lat.",
+      "yearsTitle": "Lata stojące za każdą wartością",
+      "yearsText": "Lata z ważnym miesiącem na każdej stacji i na wszystkich razem. Wartość wymaga {needed} wspólnych lat.",
+      "common": "Wspólne",
+      "creditNote": "Wartości dobowe pochodzą z GHCN NOAA; miesiące i liczby wylicza wetterdienst.",
+      "rowYearsAll": "Lat w miesiącu: {years}",
+      "rowNone": "Brak wartości: żadnego ważnego miesiąca dla {list}.",
+      "leftSuspect": "Wartości oznaczone przez NOAA jako podejrzane liczą się jako brakujące.",
+      "noStationAtAll": "Nie znaleziono stacji z wartościami dobowymi w pobliżu miejsca {place}.",
+      "noStationNear": "Żadna stacja z wartościami dobowymi nie leży w promieniu {reach} km od miejsca {place}. Najbliższa, {station}, jest oddalona o {distance}: wybierz ją poniżej lub inne miejsce.",
+      "placeCloser": "{place}: stacja {station}, {distance} stąd. Bliższa stacja {closer}, {closerDistance} stąd, ma zbyt krótką serię dla {from}–{to}.",
+      "placeWmo": "{place}: stacja {station}, {distance} stąd. Ma numer Światowej Organizacji Meteorologicznej, który oznacza stację meteorologiczną; bliższa {closer}, {closerDistance} stąd, go nie ma i może mierzyć tylko deszcz.",
+      "stationsFailed": "Nie udało się wczytać listy stacji.",
+      "outage": "NOAA nie dostarczyła pliku każdej stacji, więc z tego powodu może brakować wartości; to nie jest luka w serii.",
+      "rowFailed": "Nie udało się wczytać.",
+      "failed": "Nie udało się wczytać z NOAA wszystkich wielkości."
     }
   },
   "getData": {

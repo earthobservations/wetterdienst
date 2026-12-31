@@ -313,7 +313,7 @@
       "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de neegsten twee un de Dunnerwedder-Zellen dorop.",
       "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Daag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
       "query": "SQL över de Wedderdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Datumsangaven, un se löppt in dien Browser op de Reegen, de de Server schickt.",
-      "compare": "Vergliek bet to veer Stationen oder Oorten vun'n Düütschen Wederdeenst blangenanner: Temperatur, Nedderslag, Sünnschien, Frost- un Sommerdaag över de Johren, de all hebbt."
+      "compare": "Bet to veer Stationen oder Öör blangenanner verglieken, in Düütschland oder weltwiet: Temperatur, Regen, Froost- un Sommerdaag över de gemeensamen Johren."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "Binnen {reach} km vun dien Standort liggt keen Station. De neegste, {station}, is {distance} weg un warrt dorüm nich utsöcht.",
     "lookupFailed": "De neegste Station leet sik nich afropen. Versöök dat noch mal oder bruuk dat Söken.",
     "here": "Fraagt warrt na {name}, de Station {distance} vun dien Standort af.",
-    "noteKostra": "Op ungefähr 1 km rundt un bruukt, üm de Regentabell vun siene Rasterzell optoropen un de Kaart dorop to zentreren. He steiht nich in de Adress vun de Siet un blifft blots in disse Browser bewahrt, wenn du dat Höken sett'st."
+    "noteKostra": "Op ungefähr 1 km rundt un bruukt, üm de Regentabell vun siene Rasterzell optoropen un de Kaart dorop to zentreren. He steiht nich in de Adress vun de Siet un blifft blots in disse Browser bewahrt, wenn du dat Höken sett'st.",
+    "nearestWeather": "Station {name}, {distance} vun dien Position. Se hett en WMO-Nummer, de en Wetterstation kennteken deit; de neegere {closer}, {closerDistance} weg, hett keen un meet villicht blots Regen.",
+    "nearestRecord": "Station {name}, {distance} vun dien Position. De neegere {closer}, {closerDistance} weg, hett för de fraagten Johren en to korte Meetreeg."
   },
   "place": {
     "fieldLabel": "Oort söken",
@@ -2341,6 +2343,44 @@
       "none": "Keen Tall: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Een dorvun wegtonehmen langt nich.",
       "remove": "Ahn {letter} ({station}) verglieken",
       "removed": "{station} warrt nich mehr vergleken."
+    },
+    "ghcn": {
+      "sourceLabel": "Born vun de Daten",
+      "sourceDwd": "Düütschland (DWD)",
+      "sourceGhcn": "Weltwiet (NOAA)",
+      "sourceHint": "Stationen allerwegens, ut GHCN daily vun de NOAA. De Maanden maakt wetterdienst ut de Daagsweerten.",
+      "switched": "De Sieden sünd leddig maakt: Een Vergliek bruukt een Born.",
+      "nearLabel": "Stationen bi {place}",
+      "unknownStation": "Station {id} steiht nich in de GHCN-daily-List vun de NOAA.",
+      "loadingTemperatures": "De Daagsweerten vun {stations} warrt leest (Schritt 1 vun 2). Bi dat eerste Mal duert dat bet to 20 Sekunnen.",
+      "loadingRest": "Regen, Froostdaag un Sommerdaag warrt tellt (Schritt 2 vun 2) …",
+      "notRead": "De Daten vun de NOAA hebbt för {stations} to lang bruukt. Versöök dat noch mal.",
+      "announceDone": "Vergliek laadt.",
+      "leftOutTitle": "Wat fehlt un worüm",
+      "leftSunshine": "Sünnschien: Blots wenig vun disse Stationen meet em.",
+      "leftMean": "De middlere Lufttemperatur gifft dat blots, wo en Station se mellt. Se warrt nich ut den högsten un siedsten Weert vun den Dag schätzt.",
+      "leftMonths": "Faken fehlt Daag. En Maand mit Temperaturen oder tellte Daag tellt, wenn höchstens 10 Daag fehlt un nich mehr as 4 achteranner; Regen bruukt elk Dag. En Middel bruukt so'n Maanden in {needed} vun de {years} Johren.",
+      "definitions": "Froostdag: Minimum ünner 0 °C. Sommerdag: Maximum vun 25 °C oder mehr, so as de DWD tellt.",
+      "brief": "{from}–{to}. Elk Maand is över de Johren middelt, in de all Stationen em hebbt, opminnst {needed} vun {years}.",
+      "over": "Johren {from}–{to}. Elk Maand steiht op de Johren, in de all Stationen em hebbt; he bruukt {needed} vun {years}. Dat Johr warrt ut de twölf Maandweerten maakt.",
+      "differsText": "De Stationen sünd verscheden in Hööch, Ümgegend un Meetreedschop, un de Länner leest den Dag to verscheden Tieden af. De Weerten sünd so as meten, nich homogeniseert.",
+      "rowYears": "Johren je Maand: {min} bet {max}",
+      "rowTooFew": "Keen Weert: {month} hett {years} vun de {needed} Johren, de nödig sünd.",
+      "yearsTitle": "Johren achter elk Weert",
+      "yearsText": "Johren mit en gülligen Maand an elk Station un an all tosamen. En Weert bruukt {needed} gemeensame Johren.",
+      "common": "Gemeensam",
+      "creditNote": "De Daagsweerten sünd ut GHCN vun de NOAA; de Maanden un Tallen maakt wetterdienst.",
+      "rowYearsAll": "Johren je Maand: {years}",
+      "rowNone": "Keen Weert: keen gülligen Maand bi {list}.",
+      "leftSuspect": "Weerten, de de NOAA as verdächtig markt hett, gellt as fehlend.",
+      "noStationAtAll": "Bi {place} is keen Station mit Daagsweerten funnen worrn.",
+      "noStationNear": "Keen Station mit Daagsweerten liggt binnen {reach} km vun {place}. De neegste, {station}, is {distance} weg: Söök se ünnen ut oder en annern Oort.",
+      "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Reeg.",
+      "placeWmo": "{place}: Station {station}, {distance} weg. Se hett en Nummer vun de Weltorganisatschoon för Meteorologie, de en Wetterstation kennteken deit; de neegere {closer}, {closerDistance} weg, hett keen un meet villicht blots Regen.",
+      "stationsFailed": "De List vun de Stationen kunn nich laadt warrn.",
+      "outage": "De NOAA hett nich de Datei vun elk Station levert, dorüm köönt Weerten fehlen; dat is keen Lock in de Reeg.",
+      "rowFailed": "Kunn nich laadt warrn.",
+      "failed": "Nich elke Meetgrött kunn vun de NOAA laadt warrn."
     }
   },
   "getData": {

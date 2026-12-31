@@ -313,7 +313,7 @@
       "radar": "De neerslagradar van de DWD boven Duitsland als lus van de afgelopen twee uur, met de verwachting voor de komende twee en de onweerscellen erbovenop.",
       "kostra": "De ontwerpneerslag (KOSTRA) van de DWD voor elk punt in Duitsland: hoeveel regen er valt in 5 minuten tot 7 dagen en hoe vaak, als tabel en als krommen, in mm of l/(s·ha).",
       "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt.",
-      "compare": "Vergelijk tot vier stations of plaatsen van de Duitse weerdienst naast elkaar: temperatuur, neerslag, zonneschijn, vorstdagen en zomerse dagen over de jaren die alle hebben."
+      "compare": "Vergelijk tot vier stations of plaatsen naast elkaar, in Duitsland of wereldwijd: temperatuur, neerslag, vorst- en zomerse dagen over de gemeenschappelijke jaren."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "Er ligt geen station binnen {reach} km van je locatie. Het dichtstbijzijnde, {station}, ligt op {distance} en wordt daarom niet gekozen.",
     "lookupFailed": "Het dichtstbijzijnde station kon niet worden opgezocht. Probeer het opnieuw of gebruik het zoeken.",
     "here": "De vraag gaat over {name}, het station op {distance} van je locatie.",
-    "noteKostra": "Afgerond op ongeveer 1 km en gebruikt om de neerslagtabel van de bijbehorende rastercel op te zoeken en de kaart erop te centreren. Ze wordt niet in het adres van de pagina gezet en blijft alleen in deze browser staan als je het vakje aanvinkt."
+    "noteKostra": "Afgerond op ongeveer 1 km en gebruikt om de neerslagtabel van de bijbehorende rastercel op te zoeken en de kaart erop te centreren. Ze wordt niet in het adres van de pagina gezet en blijft alleen in deze browser staan als je het vakje aanvinkt.",
+    "nearestWeather": "Station {name}, op {distance} van je positie. Het heeft een WMO-nummer, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen.",
+    "nearestRecord": "Station {name}, op {distance} van je positie. Het dichterbijzijnde {closer}, op {closerDistance}, heeft een te korte meetreeks voor de gevraagde jaren."
   },
   "place": {
     "fieldLabel": "Zoek een plaats",
@@ -2341,6 +2343,44 @@
       "none": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
       "remove": "Vergelijken zonder {letter} ({station})",
       "removed": "{station} wordt niet meer vergeleken."
+    },
+    "ghcn": {
+      "sourceLabel": "Bron van de gegevens",
+      "sourceDwd": "Duitsland (DWD)",
+      "sourceGhcn": "Wereldwijd (NOAA)",
+      "sourceHint": "Stations overal, uit GHCN daily van de NOAA. De maanden worden door wetterdienst uit de dagwaarden gemaakt.",
+      "switched": "De kanten zijn leeggemaakt: een vergelijking gebruikt één bron.",
+      "nearLabel": "Stations bij {place}",
+      "unknownStation": "Station {id} staat niet in de GHCN daily-lijst van de NOAA.",
+      "loadingTemperatures": "De dagwaarden van {stations} worden gelezen (stap 1 van 2). De eerste keer duurt dit tot 20 seconden.",
+      "loadingRest": "Neerslag, vorstdagen en zomerse dagen worden geteld (stap 2 van 2) …",
+      "notRead": "De gegevens van de NOAA duurden te lang voor {stations}. Probeer het opnieuw.",
+      "announceDone": "Vergelijking geladen.",
+      "leftOutTitle": "Wat ontbreekt, en waarom",
+      "leftSunshine": "Zonneschijn: weinig van deze stations meten die.",
+      "leftMean": "De gemiddelde luchttemperatuur verschijnt alleen waar een station die meldt. Ze wordt niet geschat uit de hoogste en laagste waarde van de dag.",
+      "leftMonths": "Vaak ontbreken er dagen. Een maand met temperaturen of getelde dagen wordt gebruikt als hoogstens 10 dagen ontbreken, niet meer dan 4 achter elkaar; neerslag heeft elke dag nodig. Een gemiddelde heeft zulke maanden nodig in {needed} van de {years} jaren.",
+      "definitions": "Vorstdag: minimum onder 0 °C. Zomerse dag: maximum van 25 °C of meer, zoals de DWD telt.",
+      "brief": "{from}–{to}. Elke maand is gemiddeld over de jaren waarin alle stations die hebben, minstens {needed} van {years}.",
+      "over": "Jaren {from}–{to}. Elke maand berust op de jaren waarin alle stations die hebben; er zijn er {needed} van {years} nodig. Het jaar wordt uit de twaalf maandwaarden gemaakt.",
+      "differsText": "De stations verschillen in hoogte, omgeving en instrumenten, en landen lezen de dag op verschillende uren af. De waarden zijn zoals gemeten, niet gehomogeniseerd.",
+      "rowYears": "Jaren per maand: {min} tot {max}",
+      "rowTooFew": "Geen waarde: {month} heeft {years} van de {needed} benodigde jaren.",
+      "yearsTitle": "Jaren achter elke waarde",
+      "yearsText": "Jaren met een geldige maand op elk station, en op alle samen. Een waarde heeft {needed} gemeenschappelijke jaren nodig.",
+      "common": "Gemeenschappelijk",
+      "creditNote": "De dagwaarden komen uit GHCN van de NOAA; de maanden en cijfers worden gemaakt door wetterdienst.",
+      "rowYearsAll": "Jaren per maand: {years}",
+      "rowNone": "Geen waarde: geen geldige maand bij {list}.",
+      "leftSuspect": "Waarden die de NOAA als verdacht heeft gemarkeerd, tellen als ontbrekend.",
+      "noStationAtAll": "Er is geen station met dagwaarden gevonden bij {place}.",
+      "noStationNear": "Geen station met dagwaarden ligt binnen {reach} km van {place}. Het dichtstbijzijnde, {station}, ligt op {distance}: kies het hieronder of kies een andere plaats.",
+      "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte reeks voor {from}–{to}.",
+      "placeWmo": "{place}: station {station}, op {distance}. Het heeft een nummer van de Wereld Meteorologische Organisatie, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen.",
+      "stationsFailed": "De lijst met stations kon niet worden geladen.",
+      "outage": "De NOAA heeft niet het bestand van elk station geleverd, dus daardoor kunnen waarden ontbreken; dat is geen gat in de reeks.",
+      "rowFailed": "Kon niet worden geladen.",
+      "failed": "Niet elke grootheid kon bij de NOAA worden geladen."
     }
   },
   "getData": {

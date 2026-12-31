@@ -18,4 +18,6 @@ export interface GhcnStationColumns {
   name: Array<string | null>
   /** The WMO number of the station, null for most: the forecast's "same station" (GH-4077) is found by it */
   wmo_id: Array<string | null>
+  /** Metres above sea level, null where the list gives none; left out where the list it is made of has no such column (GH-5367) */
+  elevation?: Array<number | null>
 }

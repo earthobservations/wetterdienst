@@ -80,6 +80,10 @@ const props = defineProps<{
   label?: string
   /** The nearest station to the reader's position is offered: the query of the ranked `stations` request, or `'list'` */
   locate?: Record<string, string | undefined> | 'list'
+  /** Of a list the picker holds (`locate` is `'list'`): the station that stands for a position, where the page's rule is not simply the nearest, and the closer one it passed over, with why (GH-5367); null where none does */
+  standFor?: (point: Point) => { station: S, closer?: { station: S, why: 'wmo' | 'record' } } | null
+  /** The list is filtered by what the reader types: the map stays where it is when it changes */
+  holdMapCenter?: boolean
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
   /** The heading of the stations beside the places: "Forecast stations" where the caller says nothing else (GH-4850) */
@@ -452,8 +456,9 @@ function dropWaiting() {
 
 async function nearestTo(point: Point): Promise<S | null> {
   // the list in hand has the closed stations too: a closed one has no weather now, and is passed over, as for a saved place (GH-4848)
+  // where the page's rule finds none within reach, the nearest is told as too far
   if (props.locate === 'list')
-    return nearestReporting(point, props.stations)?.station ?? null
+    return props.standFor?.(point)?.station ?? nearestReporting(point, props.stations)?.station ?? null
   const query = { ...props.locate, latitude: point.latitude, longitude: point.longitude, rank: 1 }
   const answer = await withinDeadline(signal => $fetch<{ stations: S[] }>('/api/stations', { query, ...API_FETCH, signal }))
   return answer.stations?.find(station => station.latitude != null && station.longitude != null) ?? null
@@ -559,7 +564,11 @@ async function onPosition(point: Point) {
       return
     }
     addPick(station)
-    found.value = t('location.nearest', { name: stationShortLabel(station), distance: away })
+    // a station taken before a closer one is not called the nearest: the closer one is named, with why it was passed over
+    const closer = props.locate === 'list' ? props.standFor?.(point)?.closer : undefined
+    found.value = closer
+      ? t(closer.why === 'wmo' ? 'location.nearestWeather' : 'location.nearestRecord', { name: stationShortLabel(station), distance: away, closer: stationShortLabel(closer.station), closerDistance: formatDistance(distanceKm(point, closer.station as Point), locale.value) })
+      : t('location.nearest', { name: stationShortLabel(station), distance: away })
   }
   catch {
     if (mine === lookup)
@@ -769,6 +778,7 @@ async function clearAll() {
               :stations="stations"
               :selected-stations="selected"
               :multiple="multiple"
+              :hold-center="holdMapCenter"
               @update:selected-stations="onMapSelected"
               @ready="onMapReady"
             />

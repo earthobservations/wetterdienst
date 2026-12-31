@@ -313,7 +313,7 @@
       "radar": "Das Niederschlagsradar des DWD über Deutschland als Schleife der letzten zwei Stunden mit der Vorhersage der nächsten zwei und den Gewitterzellen darüber.",
       "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha).",
       "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Zeiträume, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt.",
-      "compare": "Vergleiche bis zu vier Stationen oder Orte des Deutschen Wetterdienstes nebeneinander: Temperatur, Niederschlag, Sonnenschein, Frost- und Sommertage über die Jahre, die alle haben."
+      "compare": "Bis zu vier Stationen oder Orte nebeneinander vergleichen, in Deutschland oder weltweit: Temperatur, Niederschlag, Frost- und Sommertage über die gemeinsamen Jahre."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "Keine Station liegt innerhalb von {reach} km um deinen Standort. Die nächste, {station}, ist {distance} entfernt und wird deshalb nicht gewählt.",
     "lookupFailed": "Die nächste Station konnte nicht abgefragt werden. Versuche es erneut oder nutze die Suche.",
     "here": "Gefragt wird nach {name}, der Station {distance} von deinem Standort entfernt.",
-    "noteKostra": "Auf etwa 1 km gerundet und genutzt, um die Niederschlagstabelle seiner Rasterzelle abzurufen und die Karte auf ihn zu zentrieren. Er steht nicht in der Adresse der Seite und bleibt nur in diesem Browser, wenn du das Häkchen setzt."
+    "noteKostra": "Auf etwa 1 km gerundet und genutzt, um die Niederschlagstabelle seiner Rasterzelle abzurufen und die Karte auf ihn zu zentrieren. Er steht nicht in der Adresse der Seite und bleibt nur in diesem Browser, wenn du das Häkchen setzt.",
+    "nearestWeather": "Station {name}, {distance} von deiner Position. Die Station hat eine WMO-Nummer, die eine Wetterstation kennzeichnet; die nähere {closer}, {closerDistance} entfernt, hat keine und misst vielleicht nur Regen.",
+    "nearestRecord": "Station {name}, {distance} von deiner Position. Die nähere {closer}, {closerDistance} entfernt, hat für die gefragten Jahre eine zu kurze Messreihe."
   },
   "place": {
     "fieldLabel": "Ort suchen",
@@ -2341,6 +2343,44 @@
       "none": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Eine davon wegzunehmen reicht nicht.",
       "remove": "Ohne {letter} ({station}) vergleichen",
       "removed": "{station} wird nicht mehr verglichen."
+    },
+    "ghcn": {
+      "sourceLabel": "Quelle der Daten",
+      "sourceDwd": "Deutschland (DWD)",
+      "sourceGhcn": "Weltweit (NOAA)",
+      "sourceHint": "Stationen überall, aus GHCN daily der NOAA. Die Monate bildet wetterdienst aus den Tageswerten.",
+      "switched": "Die Seiten wurden geleert: Ein Vergleich nutzt eine Quelle.",
+      "nearLabel": "Stationen in der Nähe von {place}",
+      "unknownStation": "Station {id} steht nicht in der GHCN-daily-Liste der NOAA.",
+      "loadingTemperatures": "Die Tageswerte von {stations} werden gelesen (Schritt 1 von 2). Beim ersten Mal dauert das bis zu 20 Sekunden.",
+      "loadingRest": "Niederschlag, Frosttage und Sommertage werden gezählt (Schritt 2 von 2) …",
+      "notRead": "Die Daten der NOAA brauchten für {stations} zu lange. Versuche es noch einmal.",
+      "announceDone": "Vergleich geladen.",
+      "leftOutTitle": "Was fehlt und warum",
+      "leftSunshine": "Sonnenschein: Wenige dieser Stationen messen ihn.",
+      "leftMean": "Die mittlere Lufttemperatur erscheint nur dort, wo eine Station diese Größe meldet. Aus dem höchsten und tiefsten Wert des Tages wird nichts geschätzt.",
+      "leftMonths": "Oft fehlen Tage. Ein Monat mit Temperaturen oder Zählungen von Tagen zählt, wenn höchstens 10 Tage fehlen und nicht mehr als 4 hintereinander; Niederschlag braucht jeden Tag. Ein Mittel braucht solche Monate in {needed} der {years} Jahre.",
+      "definitions": "Frosttag: Minimum unter 0 °C. Sommertag: Maximum von 25 °C oder mehr, wie der DWD zählt.",
+      "brief": "{from}–{to}. Jeder Monat ist über die Jahre gemittelt, in denen alle Stationen ihn haben, mindestens {needed} von {years}.",
+      "over": "Jahre {from}–{to}. Jeder Monat beruht auf den Jahren, in denen alle Stationen ihn haben; er braucht {needed} von {years}. Das Jahr wird aus den zwölf Monatswerten gebildet.",
+      "differsText": "Die Stationen unterscheiden sich in Höhe, Umgebung und Messgeräten, und die Länder lesen den Tag zu verschiedenen Uhrzeiten ab. Die Werte sind wie gemessen, nicht homogenisiert.",
+      "rowYears": "Jahre je Monat: {min} bis {max}",
+      "rowTooFew": "Kein Wert: {month} hat {years} der {needed} nötigen Jahre.",
+      "yearsTitle": "Jahre hinter jedem Wert",
+      "yearsText": "Jahre mit einem gültigen Monat an jeder Station und an allen zusammen. Ein Wert braucht {needed} gemeinsame Jahre.",
+      "common": "Gemeinsam",
+      "creditNote": "Die Tageswerte stammen aus GHCN der NOAA; Monate und Zahlen werden von wetterdienst gebildet.",
+      "rowYearsAll": "Jahre je Monat: {years}",
+      "rowNone": "Kein Wert: kein gültiger Monat bei {list}.",
+      "leftSuspect": "Von der NOAA als verdächtig gekennzeichnete Werte gelten als fehlend.",
+      "noStationAtAll": "In der Nähe von {place} wurde keine Station mit Tageswerten gefunden.",
+      "noStationNear": "Keine Station mit Tageswerten liegt innerhalb von {reach} km um {place}. Die nächste, {station}, ist {distance} entfernt: Wähle sie unten oder einen anderen Ort.",
+      "placeCloser": "{place}: Station {station}, {distance} entfernt. Die nähere Station {closer}, {closerDistance} entfernt, hat für {from}–{to} eine zu kurze Reihe.",
+      "placeWmo": "{place}: Station {station}, {distance} entfernt. Die Station hat eine Nummer der Weltorganisation für Meteorologie, die eine Wetterstation kennzeichnet; die nähere {closer}, {closerDistance} entfernt, hat keine und misst vielleicht nur Regen.",
+      "stationsFailed": "Die Liste der Stationen konnte nicht geladen werden.",
+      "outage": "Die NOAA hat nicht die Datei jeder Station geliefert, daher können aus diesem Grund Werte fehlen; das ist keine Lücke in der Reihe.",
+      "rowFailed": "Konnte nicht geladen werden.",
+      "failed": "Nicht jede Messgröße konnte von der NOAA geladen werden."
     }
   },
   "getData": {

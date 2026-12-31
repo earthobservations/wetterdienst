@@ -12,7 +12,7 @@ import LoadingProgress from '~/components/LoadingProgress.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
-import { COMPARE_NETWORK, comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
+import { comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { recordsWithinFiles, startWithinFiles } from '~/utils/file-window'
 import { placeOfQuery } from '~/utils/place-link'
@@ -550,16 +550,19 @@ const modeOptions = computed(() => [
 ])
 
 /**
- * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary, none otherwise (the comparison says where
- * a station has no monthly values)
+ * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary, or of NOAA GHCN's daily data, none otherwise
+ * (the comparison says where a station has no values)
  */
-const compareStationIds = computed(() => {
+const compareChoice = computed(() => {
   const picked = stationSelectionState.value
-  const { provider, network, dataset } = parameterSelectionState.value.selection
-  if (picked.mode !== 'station' || `${provider}/${network}` !== COMPARE_NETWORK || dataset !== 'climate_summary')
+  const { provider, network, resolution, dataset } = parameterSelectionState.value.selection
+  const source = `${provider}/${network}` === 'dwd/observation' && dataset === 'climate_summary'
+    ? 'dwd' as const
+    : `${provider}/${network}` === 'noaa/ghcn' && resolution === 'daily' ? 'ghcn' as const : null
+  if (picked.mode !== 'station' || !source)
     return null
   const ids = picked.selection.stations.map(station => station.station_id)
-  return ids.length >= MIN_SIDES && ids.length <= MAX_SIDES ? ids : null
+  return ids.length >= MIN_SIDES && ids.length <= MAX_SIDES ? { ids, source } : null
 })
 
 // show mode/station/datasource cards once a dataset is chosen; parameters are needed only for the actual fetch
@@ -1453,10 +1456,10 @@ function removeParameterDistance(id: string, paramName: string) {
           </template>
         </UCollapsible>
 
-        <!-- two to four stations of DWD's observations are compared (GH-4826, GH-4871), on a page of their own and no mode of this one -->
+        <!-- two to four stations of DWD's observations, or of GHCN, are compared (GH-4826, GH-4871, GH-5367), on a page of their own and no mode of this one -->
         <UButton
-          v-if="compareStationIds"
-          :to="localePath(comparePath(compareStationIds))"
+          v-if="compareChoice"
+          :to="localePath(comparePath(compareChoice.ids, compareChoice.source))"
           :label="t('compare.openInCompare')" icon="i-ph-scales" color="neutral" variant="subtle" block data-testid="explorer-open-compare"
         />
 

@@ -313,7 +313,7 @@
       "radar": "Il radar delle precipitazioni del DWD sulla Germania come sequenza delle ultime due ore, con la previsione delle prossime due e le celle temporalesche sopra.",
       "kostra": "La pioggia di progetto (KOSTRA) del DWD per qualsiasi punto della Germania: quanta pioggia cade in durate da 5 minuti a 7 giorni e con quale frequenza, in tabella e in curve, in mm o l/(s·ha).",
       "query": "SQL sui dati meteorologici di molti fornitori: nomina in una query le stazioni, i parametri e le date, e viene eseguita nel tuo browser sulle righe che il server invia.",
-      "compare": "Confronta fianco a fianco fino a quattro stazioni o luoghi del servizio meteorologico tedesco: temperatura, precipitazioni, sole, giorni di gelo ed estivi negli anni che hanno tutti."
+      "compare": "Confronta fino a quattro stazioni o luoghi, in Germania o nel mondo: temperatura, precipitazioni, giorni di gelo ed estivi negli anni in comune."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "Nessuna stazione si trova entro {reach} km dalla tua posizione. La più vicina, {station}, è a {distance} e perciò non viene scelta.",
     "lookupFailed": "Non è stato possibile cercare la stazione più vicina. Riprova o usa la ricerca.",
     "here": "La domanda riguarda {name}, la stazione a {distance} dalla tua posizione.",
-    "noteKostra": "Arrotondata a circa 1 km e usata per cercare la tabella di pioggia della sua cella e centrare la mappa su di essa. Non viene scritta nell'indirizzo della pagina e resta in questo browser solo se selezioni la casella."
+    "noteKostra": "Arrotondata a circa 1 km e usata per cercare la tabella di pioggia della sua cella e centrare la mappa su di essa. Non viene scritta nell'indirizzo della pagina e resta in questo browser solo se selezioni la casella.",
+    "nearestWeather": "Stazione {name}, a {distance} dalla tua posizione. Ha un numero OMM, che contraddistingue una stazione meteorologica; {closer}, più vicina, a {closerDistance}, non ne ha e forse misura solo la pioggia.",
+    "nearestRecord": "Stazione {name}, a {distance} dalla tua posizione. {closer}, più vicina, a {closerDistance}, ha una serie di misure troppo breve per gli anni richiesti."
   },
   "place": {
     "fieldLabel": "Cerca un luogo",
@@ -2341,6 +2343,44 @@
       "none": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Toglierne uno non basta.",
       "remove": "Confronta senza {letter} ({station})",
       "removed": "{station} non è più nel confronto."
+    },
+    "ghcn": {
+      "sourceLabel": "Fonte dei dati",
+      "sourceDwd": "Germania (DWD)",
+      "sourceGhcn": "Tutto il mondo (NOAA)",
+      "sourceHint": "Stazioni ovunque, da GHCN daily della NOAA. I mesi sono formati da wetterdienst a partire dai valori giornalieri.",
+      "switched": "I lati sono stati svuotati: un confronto usa una sola fonte.",
+      "nearLabel": "Stazioni vicino a {place}",
+      "unknownStation": "La stazione {id} non è nell'elenco GHCN daily della NOAA.",
+      "loadingTemperatures": "Lettura dei valori giornalieri di {stations} (passo 1 di 2). La prima volta richiede fino a 20 secondi.",
+      "loadingRest": "Conteggio di precipitazioni, giorni di gelo e giorni estivi (passo 2 di 2) …",
+      "notRead": "I dati della NOAA hanno impiegato troppo per {stations}. Riprova.",
+      "announceDone": "Confronto caricato.",
+      "leftOutTitle": "Che cosa manca, e perché",
+      "leftSunshine": "Soleggiamento: poche di queste stazioni lo misurano.",
+      "leftMean": "La temperatura media dell'aria compare solo dove una stazione la comunica. Non è stimata dalla massima e dalla minima del giorno.",
+      "leftMonths": "Spesso mancano giorni. Un mese di temperature o di giorni contati si usa se mancano al massimo 10 giorni, non più di 4 di fila; le precipitazioni richiedono tutti i giorni. Una media richiede tali mesi in {needed} dei {years} anni.",
+      "definitions": "Giorno di gelo: minima sotto 0 °C. Giorno estivo: massima di 25 °C o più, come lo conta il DWD.",
+      "brief": "{from}–{to}. Ogni mese è la media degli anni in cui l'hanno tutte le stazioni, almeno {needed} su {years}.",
+      "over": "Anni {from}–{to}. Ogni mese si basa sugli anni in cui l'hanno tutte le stazioni; ne servono {needed} su {years}. L'anno è formato dai dodici valori mensili.",
+      "differsText": "Le stazioni differiscono per quota, dintorni e strumenti, e i paesi rilevano la giornata a ore diverse. I valori sono quelli misurati, non omogeneizzati.",
+      "rowYears": "Anni per mese: da {min} a {max}",
+      "rowTooFew": "Nessun valore: {month} ha {years} dei {needed} anni necessari.",
+      "yearsTitle": "Anni dietro ogni valore",
+      "yearsText": "Anni con un mese valido in ogni stazione e in tutte insieme. Un valore richiede {needed} anni in comune.",
+      "common": "In comune",
+      "creditNote": "I valori giornalieri sono del GHCN della NOAA; i mesi e i numeri sono ricavati da wetterdienst.",
+      "rowYearsAll": "Anni per mese: {years}",
+      "rowNone": "Nessun valore: nessun mese valido per {list}.",
+      "leftSuspect": "I valori che la NOAA ha segnalato come sospetti contano come mancanti.",
+      "noStationAtAll": "Nessuna stazione con valori giornalieri è stata trovata vicino a {place}.",
+      "noStationNear": "Nessuna stazione con valori giornalieri si trova entro {reach} km da {place}. La più vicina, {station}, dista {distance}: sceglila qui sotto o scegli un altro luogo.",
+      "placeCloser": "{place}: stazione {station}, a {distance}. La stazione più vicina {closer}, a {closerDistance}, ha una serie troppo corta per {from}–{to}.",
+      "placeWmo": "{place}: stazione {station}, a {distance}. Ha un numero dell'Organizzazione meteorologica mondiale, che contraddistingue una stazione meteorologica; {closer}, più vicina, a {closerDistance}, non ne ha e forse misura solo la pioggia.",
+      "stationsFailed": "Impossibile caricare l'elenco delle stazioni.",
+      "outage": "La NOAA non ha consegnato il file di ogni stazione: per questo possono mancare dei valori, il che non è una lacuna nella serie.",
+      "rowFailed": "Impossibile caricare.",
+      "failed": "Non è stato possibile caricare tutte le grandezze dalla NOAA."
     }
   },
   "getData": {

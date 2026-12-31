@@ -50,16 +50,16 @@ export interface PlaceResolution {
 }
 
 /** The station that stands for a place over a period, or null where none that still reports is within reach */
-export function resolvePlace(place: Point, stations: readonly Station[], period: PeriodYears, now = Date.now()): PlaceResolution | null {
+export function resolvePlace(place: Point, stations: readonly Station[], period: PeriodYears, now = Date.now(), needed = MIN_SHARED_YEARS): PlaceResolution | null {
   const reporting = stations.filter(station => isReporting(station, now))
   const near = stationsNear(place, reporting, reporting.length).filter(entry => withinReach(entry.distanceKm))
   const closest = near[0]
   if (!closest)
     return null
   // a period with fewer than the years a figure needs that are over (it ends in the running year) cannot be judged by the records: it is no station's fault, and the closest stands
-  if (yearsOver(period, reporting, now) < MIN_SHARED_YEARS)
+  if (yearsOver(period, reporting, now) < needed)
     return { station: closest, closest, enough: true, passedOver: false }
-  const chosen = near.find(entry => fullYearsInPeriod(entry.station, period, now) >= MIN_SHARED_YEARS)
+  const chosen = near.find(entry => fullYearsInPeriod(entry.station, period, now) >= needed)
   return chosen
     ? { station: chosen, closest, enough: true, passedOver: chosen !== closest }
     : { station: closest, closest, enough: false, passedOver: false }
@@ -77,4 +77,46 @@ export function listedNear(place: Point, stations: readonly Station[], keepIds: 
     return nearest
   const extra = stationsNear(place, reporting, reporting.length).filter(entry => missing.includes(entry.station.station_id))
   return [...nearest, ...extra]
+}
+
+/** How far the height of the weather station that stands for a place, or a position, may be from the closest station's, in metres */
+const WEATHER_STATION_HEIGHT_M = 150
+
+/** How far a station's height is from another's, in metres: a height that is not given counts as not off */
+function heightOff(station: { elevation?: number | null }, reference: { elevation?: number | null }): number {
+  return station.elevation != null && reference.elevation != null ? Math.abs(station.elevation - reference.elevation) : 0
+}
+
+/**
+ * The station that stands for a place, or the reader's position, worldwide (GH-5367): the closest with a record long enough, or the closest such station with a WMO
+ * number, which is a weather station and reports the temperatures, unlike many rain gauges. The weather station is taken where its height differs from that of the
+ * closest station of all by at most 150 m (about 1 K), or by no more than the other's. Where no record is long enough, it is the closest of all.
+ */
+export function resolveWeatherPlace(place: Point, stations: readonly Station[], period: PeriodYears, now = Date.now(), needed = MIN_SHARED_YEARS): PlaceResolution | null {
+  const other = resolvePlace(place, stations, period, now, needed)
+  const weather = resolvePlace(place, stations.filter(station => station.wmo_id), period, now, needed)
+  if (!other || !weather?.enough)
+    return other
+  const reference = other.closest.station
+  const off = heightOff(weather.station.station, reference)
+  return off <= WEATHER_STATION_HEIGHT_M || off <= heightOff(other.station.station, reference) ? weather : other
+}
+
+/** Why the station that stands for a place is not a closer one: that one has no WMO number, or too short a record; or no record is long enough */
+export type PlaceNote = { kind: 'wmo' | 'closer', closer: NearStation<Station> } | { kind: 'short' } | null
+
+/**
+ * What is said of the station that stands for a place or a position, so that both say the same. `all` is what all stations make of it, where the one found was
+ * looked for among a part of them (worldwide, GH-5367)
+ */
+export function placeNote(found: PlaceResolution, all: PlaceResolution | null): PlaceNote {
+  // a station was preferred for its WMO number: the closer one is named as passed over for that, or nothing would say why
+  const nearer = found.enough && !found.passedOver ? all : null
+  if (nearer && nearer.station.station.station_id !== found.station.station.station_id && !nearer.station.station.wmo_id)
+    return { kind: 'wmo', closer: nearer.station }
+  if (!found.enough)
+    return { kind: 'short' }
+  // the closer one may be passed over for its short record with no WMO number to tell it by: the look at all of them says so
+  const passed = found.passedOver ? found : nearer?.passedOver ? nearer : null
+  return passed ? { kind: 'closer', closer: passed.closest } : null
 }

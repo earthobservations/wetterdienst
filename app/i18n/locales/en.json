@@ -313,7 +313,7 @@
       "radar": "DWD's precipitation radar over Germany as a loop of the last two hours with the forecast of the next two, and the thunderstorm cells on top.",
       "kostra": "DWD's design rainfall (KOSTRA) for any point in Germany: how much rain falls in 5 minutes to 7 days and how often, as a table and as curves, in mm or l/(s·ha).",
       "query": "SQL over the weather data of many providers: name the stations, parameters and dates in a query, and it runs in your browser on the rows the server sends.",
-      "compare": "Compare up to four stations or places of the German Weather Service side by side: temperature, precipitation, sunshine, frost and summer days over the years all have."
+      "compare": "Compare up to four stations or places side by side, in Germany or worldwide: temperature, precipitation, frost and summer days over the years all have."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "No station is within {reach} km of your position. The nearest, {station}, is {distance} away, so it is not picked.",
     "lookupFailed": "The nearest station could not be looked up. Try again, or use the search.",
     "here": "Asking about {name}, the station {distance} from your position.",
-    "noteKostra": "Rounded to about 1 km and used to look up the rainfall table of its grid cell and to centre the map on it. It is not written to the address of the page, and stays in this browser only if you tick the box."
+    "noteKostra": "Rounded to about 1 km and used to look up the rainfall table of its grid cell and to centre the map on it. It is not written to the address of the page, and stays in this browser only if you tick the box.",
+    "nearestWeather": "Station {name}, {distance} from your position. It has a WMO number, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only.",
+    "nearestRecord": "Station {name}, {distance} from your position. The closer {closer}, {closerDistance} away, has too short a record for the years asked for."
   },
   "place": {
     "fieldLabel": "Find a place",
@@ -2341,6 +2343,44 @@
       "none": "No figure: {min} shared years are needed, and these sides have {shared}. Taking one of them away is not enough.",
       "remove": "Compare without {letter} ({station})",
       "removed": "{station} is no longer compared."
+    },
+    "ghcn": {
+      "sourceLabel": "Source of the data",
+      "sourceDwd": "Germany (DWD)",
+      "sourceGhcn": "Worldwide (NOAA)",
+      "sourceHint": "Stations anywhere, from NOAA's GHCN daily. The months are made by wetterdienst from the daily values.",
+      "switched": "The sides were emptied: one comparison uses one source.",
+      "nearLabel": "Stations near {place}",
+      "unknownStation": "Station {id} is not in NOAA's GHCN daily list.",
+      "loadingTemperatures": "Reading the daily values of {stations} (step 1 of 2). The first time this takes up to 20 seconds.",
+      "loadingRest": "Counting precipitation, frost days and summer days (step 2 of 2) …",
+      "notRead": "NOAA's data took too long for {stations}. Try again.",
+      "announceDone": "Comparison loaded.",
+      "leftOutTitle": "What is left out, and why",
+      "leftSunshine": "Sunshine: few of these stations record it.",
+      "leftMean": "Mean air temperature appears only where a station reports it. It is not estimated from the highest and lowest of the day.",
+      "leftMonths": "Days are often missing. A month of temperatures or day counts is used with at most 10 days missing, no more than 4 in a row; precipitation needs every day. An average needs such months in {needed} of the {years} years.",
+      "definitions": "Frost day: minimum below 0 °C. Summer day: maximum of 25 °C or more, as DWD counts it.",
+      "brief": "{from}–{to}. Each month is averaged over the years in which all stations have it, at least {needed} of {years}.",
+      "over": "Years {from}–{to}. Each month rests on the years in which all stations have it; it needs {needed} of {years}. The year is made from the twelve monthly figures.",
+      "differsText": "The stations differ in height, surroundings and instruments, and countries read the day at different hours. The values are as measured, not homogenised.",
+      "rowYears": "Years per month: {min} to {max}",
+      "rowTooFew": "No figure: {month} has {years} of the {needed} years needed.",
+      "yearsTitle": "Years behind each figure",
+      "yearsText": "Years with a valid month at each station, and in all of them together. A figure needs {needed} years in common.",
+      "common": "In common",
+      "creditNote": "The daily values are NOAA's GHCN; the months and figures are made by wetterdienst.",
+      "rowYearsAll": "Years per month: {years}",
+      "rowNone": "No figure: no valid month for {list}.",
+      "leftSuspect": "Values NOAA has flagged as suspect count as missing.",
+      "noStationAtAll": "No station with daily values was found near {place}.",
+      "noStationNear": "No station with daily values is within {reach} km of {place}. The nearest, {station}, is {distance} away: choose it below or another place.",
+      "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a record for {from}–{to}.",
+      "placeWmo": "{place}: station {station}, {distance} away. It has a number of the World Meteorological Organization, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only.",
+      "stationsFailed": "The list of stations could not be loaded.",
+      "outage": "NOAA did not deliver the file of every station, so figures may be missing for that reason, which is no gap in the record.",
+      "rowFailed": "Could not be loaded.",
+      "failed": "Not every measure could be loaded from NOAA."
     }
   },
   "getData": {

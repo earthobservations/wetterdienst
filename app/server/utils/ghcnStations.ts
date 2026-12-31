@@ -50,6 +50,7 @@ interface BackendStation {
   start_timestamp?: unknown
   end_timestamp?: unknown
   wmo_id?: unknown
+  elevation?: unknown
 }
 
 /** The problem the route answers with where it has no list to give: its status, and the body in the words of the backend's own */
@@ -73,7 +74,7 @@ function yearOf(timestamp: unknown): number | null {
  * @returns The columns, `count` long
  */
 export function compactGhcnStations(stations: BackendStation[], retrievedAt: string | null = null): GhcnStationColumns {
-  const columns: GhcnStationColumns = { count: 0, retrieved_at: retrievedAt, station_id: [], latitude: [], longitude: [], first_year: [], last_year: [], name: [], wmo_id: [] }
+  const columns: GhcnStationColumns = { count: 0, retrieved_at: retrievedAt, station_id: [], latitude: [], longitude: [], first_year: [], last_year: [], name: [], wmo_id: [], elevation: [] }
   for (const station of stations) {
     if (typeof station.station_id !== 'string' || typeof station.latitude !== 'number' || typeof station.longitude !== 'number')
       continue
@@ -84,6 +85,7 @@ export function compactGhcnStations(stations: BackendStation[], retrievedAt: str
     columns.last_year.push(yearOf(station.end_timestamp))
     columns.name.push(typeof station.name === 'string' ? station.name : null)
     columns.wmo_id.push(typeof station.wmo_id === 'string' && station.wmo_id.trim() ? station.wmo_id.trim() : null)
+    columns.elevation!.push(typeof station.elevation === 'number' ? station.elevation : null)
   }
   columns.count = columns.station_id.length
   return columns
@@ -109,7 +111,7 @@ class NotTheListError extends Error {
 }
 
 /** Where each column that is read is in the header row of the CSV */
-type Places = Record<typeof CSV_COLUMNS[number], number>
+type Places = Record<typeof CSV_COLUMNS[number], number> & { elevation: number }
 
 /** The pieces of a body, which are let go of (the connection is cancelled) where the reading stops, whether it is at the end or not */
 async function* chunksOf(body: ReadableStream<Uint8Array> | null): AsyncGenerator<Uint8Array> {
@@ -153,7 +155,7 @@ function numberOf(field: string | null | undefined): number | null {
  * @throws NotTheListError where the body is no CSV of the stations, or is cut short
  */
 export async function readGhcnStationColumns(chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array>, retrievedAt: string | null = null, stations: number | null = null): Promise<GhcnStationColumns> {
-  const columns: GhcnStationColumns = { count: 0, retrieved_at: retrievedAt, station_id: [], latitude: [], longitude: [], first_year: [], last_year: [], name: [], wmo_id: [] }
+  const columns: GhcnStationColumns = { count: 0, retrieved_at: retrievedAt, station_id: [], latitude: [], longitude: [], first_year: [], last_year: [], name: [], wmo_id: [], elevation: [] }
   // the place of each column that is read in the header row: null until that is read, when every field of it is
   let at: Places | null = null
   let wanted: Set<number> | null = null
@@ -167,8 +169,9 @@ export async function readGhcnStationColumns(chunks: AsyncIterable<Uint8Array> |
       const missing = CSV_COLUMNS.filter((_, index) => found[index] === -1)
       if (missing.length)
         throw new NotTheListError(`The answer of the API is not the CSV of the stations: its header row has no ${missing.map(name => `\`${name}\``).join(', ')}. ${ADDRESS_HINT}`, `header row without ${missing.join(', ')}`)
-      at = Object.fromEntries(CSV_COLUMNS.map((name, index) => [name, found[index]!])) as Places
-      wanted = new Set(found)
+      // the heights are read where the list has them: -1 where it has none, which no column is
+      at = { ...Object.fromEntries(CSV_COLUMNS.map((name, index) => [name, found[index]!])), elevation: names.indexOf('elevation') } as Places
+      wanted = new Set([...found, at.elevation])
       width = names.length
       return
     }
@@ -187,6 +190,7 @@ export async function readGhcnStationColumns(chunks: AsyncIterable<Uint8Array> |
     columns.last_year.push(yearOf(fields[at.end_timestamp]))
     columns.name.push(fields[at.name] ?? null)
     columns.wmo_id.push(fields[at.wmo_id]?.trim() || null)
+    columns.elevation!.push(numberOf(fields[at.elevation]))
   })
   let received = 0
   try {

@@ -9,6 +9,8 @@ const props = defineProps<{
   sides: readonly SideFacts[]
   reference: number
   rows: readonly SummaryRow[]
+  /** A measure with no figure is its note alone, with no cells of dashes (GH-5367) */
+  shortGaps?: boolean
 }>()
 
 const { t } = useI18n()
@@ -46,11 +48,11 @@ const unitAfter = (row: SummaryRow) => row.differenceUnit === row.unit ? '' : `$
             <th scope="rowgroup" colspan="3" class="pt-4 pb-1 text-left font-normal">
               <span class="font-medium">{{ row.label }}</span>
               {{ ' ' }}
-              <span class="text-xs text-muted">({{ row.unit }})</span>
+              <span v-if="row.values || !shortGaps" class="text-xs text-muted">({{ row.unit }})</span>
               <span v-if="row.note" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
             </th>
           </tr>
-          <tr v-for="(side, index) in sides" :key="side.letter" class="border-b border-default align-top">
+          <tr v-for="(side, index) in row.values || !shortGaps ? sides : []" :key="side.letter" class="border-b border-default align-top">
             <th scope="row" class="py-1.5 pe-2 text-left font-normal">
               <CompareKey :side="side.letter" :name="side.name" class="text-xs" />
             </th>
@@ -91,10 +93,13 @@ const unitAfter = (row: SummaryRow) => row.differenceUnit === row.unit ? '' : `$
           <tr v-for="row in rows" :key="row.measure" class="border-b border-default align-top" :data-testid="`compare-row-${row.measure}`">
             <th scope="row" class="py-2 pe-2 text-left font-normal [hyphens:auto] [overflow-wrap:anywhere]">
               <span class="block font-medium">{{ row.label }}</span>
-              <span class="block text-xs text-muted">{{ row.unit }}</span>
-              <span v-if="row.note" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
+              <span v-if="row.values || !shortGaps" class="block text-xs text-muted">{{ row.unit }}</span>
+              <span v-if="row.note && (row.values || !shortGaps)" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
             </th>
-            <td v-for="(side, index) in sides" :key="side.letter" class="px-1.5 py-2 text-right tabular-nums" :data-testid="`compare-cell-${side.letter.toLowerCase()}`">
+            <td v-if="!row.values && shortGaps" :colspan="sides.length" class="px-1.5 py-2 text-right text-xs text-toned" :data-testid="`compare-note-${row.measure}`">
+              {{ row.note }}
+            </td>
+            <td v-for="(side, index) in !row.values && shortGaps ? [] : sides" :key="side.letter" class="px-1.5 py-2 text-right tabular-nums" :data-testid="`compare-cell-${side.letter.toLowerCase()}`">
               <template v-if="row.values">
                 <span class="block">{{ row.values[index] }}</span>
                 <span v-if="differenceOf(row, index)" class="block text-xs font-medium whitespace-nowrap">

@@ -313,7 +313,7 @@
       "radar": "Srážkový radar DWD nad Německem jako smyčka posledních dvou hodin s předpovědí na další dvě a bouřkovými buňkami navrchu.",
       "kostra": "Návrhové srážky (KOSTRA) DWD pro libovolný bod v Německu: kolik deště spadne za 5 minut až 7 dní a jak často, v tabulce i na křivkách, v mm nebo l/(s·ha).",
       "query": "SQL nad meteorologickými daty mnoha poskytovatelů: pojmenuj v dotazu stanice, parametry a data a dotaz se spustí ve tvém prohlížeči nad řádky, které pošle server.",
-      "compare": "Porovnej vedle sebe až čtyři stanice nebo místa německé meteorologické služby: teplota, srážky, sluneční svit, mrazové a letní dny za roky, které mají všechny."
+      "compare": "Porovnej až čtyři stanice nebo místa vedle sebe, v Německu nebo po celém světě: teplota, srážky, mrazové a letní dny za společné roky."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "V okruhu {reach} km od tvé polohy není žádná stanice. Nejbližší, {station}, je vzdálená {distance}, proto se nevybírá.",
     "lookupFailed": "Nejbližší stanici se nepodařilo vyhledat. Zkus to znovu nebo použij vyhledávání.",
     "here": "Dotaz se týká místa {name}, stanice {distance} od tvé polohy.",
-    "noteKostra": "Zaokrouhlená na zhruba 1 km a použitá k vyhledání tabulky srážek její buňky a k vystředění mapy na ni. Nezapisuje se do adresy stránky a v tomto prohlížeči zůstane, jen když zaškrtneš políčko."
+    "noteKostra": "Zaokrouhlená na zhruba 1 km a použitá k vyhledání tabulky srážek její buňky a k vystředění mapy na ni. Nezapisuje se do adresy stránky a v tomto prohlížeči zůstane, jen když zaškrtneš políčko.",
+    "nearestWeather": "Stanice {name}, {distance} od tvé polohy. Má číslo WMO, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť.",
+    "nearestRecord": "Stanice {name}, {distance} od tvé polohy. Bližší {closer}, {closerDistance} daleko, má pro zadané roky příliš krátkou řadu měření."
   },
   "place": {
     "fieldLabel": "Najít místo",
@@ -2341,6 +2343,44 @@
       "none": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Odebrat jednu z nich nestačí.",
       "remove": "Porovnat bez {letter} ({station})",
       "removed": "{station} se už neporovnává."
+    },
+    "ghcn": {
+      "sourceLabel": "Zdroj dat",
+      "sourceDwd": "Německo (DWD)",
+      "sourceGhcn": "Celý svět (NOAA)",
+      "sourceHint": "Stanice kdekoli, z GHCN daily od NOAA. Měsíce sestavuje wetterdienst z denních hodnot.",
+      "switched": "Strany byly vyprázdněny: jedno porovnání používá jeden zdroj.",
+      "nearLabel": "Stanice v okolí místa {place}",
+      "unknownStation": "Stanice {id} není v seznamu GHCN daily od NOAA.",
+      "loadingTemperatures": "Načítají se denní hodnoty pro {stations} (krok 1 ze 2). Poprvé to trvá až 20 sekund.",
+      "loadingRest": "Počítají se srážky, mrazové dny a letní dny (krok 2 ze 2) …",
+      "notRead": "Data NOAA pro {stations} trvala příliš dlouho. Zkus to znovu.",
+      "announceDone": "Porovnání načteno.",
+      "leftOutTitle": "Co chybí a proč",
+      "leftSunshine": "Sluneční svit: měří ho jen málo z těchto stanic.",
+      "leftMean": "Průměrná teplota vzduchu se zobrazí jen tam, kde ji stanice hlásí. Neodhaduje se z denního maxima a minima.",
+      "leftMonths": "Dny často chybí. Měsíc teplot nebo počtů dnů se použije, když chybí nejvýše 10 dnů a ne více než 4 za sebou; srážky vyžadují každý den. Průměr vyžaduje takové měsíce v {needed} z {years} let.",
+      "definitions": "Mrazový den: minimum pod 0 °C. Letní den: maximum 25 °C nebo více, jak počítá DWD.",
+      "brief": "{from}–{to}. Každý měsíc je průměrem let, v nichž ho mají všechny stanice, nejméně {needed} z {years}.",
+      "over": "Roky {from}–{to}. Každý měsíc stojí na letech, v nichž ho mají všechny stanice; je jich třeba {needed} z {years}. Rok se sestavuje z dvanácti měsíčních hodnot.",
+      "differsText": "Stanice se liší výškou, okolím a přístroji a země odečítají den v různé hodiny. Hodnoty jsou tak, jak byly naměřeny, bez homogenizace.",
+      "rowYears": "Let na měsíc: {min} až {max}",
+      "rowTooFew": "Bez hodnoty: {month} má {years} z {needed} potřebných let.",
+      "yearsTitle": "Roky za každou hodnotou",
+      "yearsText": "Roky s platným měsícem na každé stanici a na všech dohromady. Hodnota vyžaduje {needed} společných let.",
+      "common": "Společné",
+      "creditNote": "Denní hodnoty jsou z GHCN od NOAA; měsíce a čísla vytváří wetterdienst.",
+      "rowYearsAll": "Let na měsíc: {years}",
+      "rowNone": "Bez hodnoty: žádný platný měsíc u {list}.",
+      "leftSuspect": "Hodnoty, které NOAA označila jako podezřelé, se počítají jako chybějící.",
+      "noStationAtAll": "V okolí místa {place} nebyla nalezena žádná stanice s denními hodnotami.",
+      "noStationNear": "Žádná stanice s denními hodnotami není do {reach} km od místa {place}. Nejbližší, {station}, je {distance} daleko: vyber ji níže nebo jiné místo.",
+      "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu.",
+      "placeWmo": "{place}: stanice {station}, {distance} daleko. Má číslo Světové meteorologické organizace, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť.",
+      "stationsFailed": "Seznam stanic se nepodařilo načíst.",
+      "outage": "NOAA nedodala soubor každé stanice, proto mohou hodnoty chybět; nejde o mezeru v řadě.",
+      "rowFailed": "Nepodařilo se načíst.",
+      "failed": "Ne všechny veličiny se podařilo z NOAA načíst."
     }
   },
   "getData": {

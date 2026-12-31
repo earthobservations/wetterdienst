@@ -313,7 +313,7 @@
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
       "kostra": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutte bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
       "query": "SQL iwwer d'Wiederdate vu villen Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Reien, déi de Server schéckt.",
-      "compare": "Verglach bis zu véier Statiounen oder Uerter vum däitsche Wiederdéngscht niewenteneen: Temperatur, Nidderschlag, Sonneschäin, Frascht- a Summerdeeg iwwer d'Joren, déi all hunn."
+      "compare": "Vergläich bis zu véier Statiounen oder Plazen niefteneneen, an Däitschland oder weltwäit: Temperatur, Nidderschlag, Frascht- a Summerdeeg iwwer déi gemeinsam Joren."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "Bannent {reach} km vun denger Positioun läit keng Statioun. Déi nootst, {station}, ass {distance} ewech a gëtt dofir net gewielt.",
     "lookupFailed": "Déi nootst Statioun konnt net nogeschloe ginn. Probéier et nach eng Kéier oder benotz d'Sich.",
     "here": "D'Fro geet iwwer {name}, d'Statioun {distance} vun denger Positioun ewech.",
-    "noteKostra": "Op ongeféier 1 km ofgerënnt a benotzt, fir d'Reentabell vu senger Rasterzell nozekucken an d'Kaart drop ze zentréieren. Si gëtt net an d'Adress vun der Säit geschriwwen a bleift nëmmen an dësem Browser, wann du d'Këscht ukräizs."
+    "noteKostra": "Op ongeféier 1 km ofgerënnt a benotzt, fir d'Reentabell vu senger Rasterzell nozekucken an d'Kaart drop ze zentréieren. Si gëtt net an d'Adress vun der Säit geschriwwen a bleift nëmmen an dësem Browser, wann du d'Këscht ukräizs.",
+    "nearestWeather": "Statioun {name}, {distance} vun denger Positioun. Si huet eng WMO-Nummer, déi eng Wiederstatioun kennzeechent; déi méi no {closer}, {closerDistance} ewech, huet keng a moosst vläicht nëmmen de Reen.",
+    "nearestRecord": "Statioun {name}, {distance} vun denger Positioun. Déi méi no {closer}, {closerDistance} ewech, huet eng ze kuerz Reih fir déi gefrote Joren."
   },
   "place": {
     "fieldLabel": "Eng Plaz sichen",
@@ -2341,6 +2343,44 @@
       "none": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Eng dovun ewechzehuelen geet net duer.",
       "remove": "Ouni {letter} ({station}) vergläichen",
       "removed": "{station} gëtt net méi verglach."
+    },
+    "ghcn": {
+      "sourceLabel": "Quell vun den Donnéeën",
+      "sourceDwd": "Däitschland (DWD)",
+      "sourceGhcn": "Weltwäit (NOAA)",
+      "sourceHint": "Statiounen iwwerall, aus GHCN daily vun der NOAA. D'Méint gi vu wetterdienst aus den Dageswäerter gemaach.",
+      "switched": "D'Säite goufen eidel gemaach: E Verglach benotzt eng Quell.",
+      "nearLabel": "Statioune bei {place}",
+      "unknownStation": "D'Statioun {id} steet net an der GHCN-daily-Lëscht vun der NOAA.",
+      "loadingTemperatures": "D'Dageswäerter vu {stations} ginn gelies (Schrëtt 1 vun 2). Déi éischt Kéier dauert dat bis zu 20 Sekonnen.",
+      "loadingRest": "Nidderschlag, Fraschtdeeg a Summerdeeg ginn gezielt (Schrëtt 2 vun 2) …",
+      "notRead": "D'Donnéeë vun der NOAA hunn fir {stations} ze laang gedauert. Probéier nach eng Kéier.",
+      "announceDone": "Verglach gelueden.",
+      "leftOutTitle": "Wat feelt, a firwat",
+      "leftSunshine": "Sonneschäin: Nëmme wéineg vun dëse Statioune moossen en.",
+      "leftMean": "Déi mëttel Lofttemperatur gëtt et nëmmen do, wou eng Statioun se mellt. Si gëtt net aus dem héchsten an déifste Wäert vum Dag geschat.",
+      "leftMonths": "Dacks feelen Deeg. E Mount mat Temperaturen oder gezielten Deeg zielt, wann héchstens 10 Deeg feelen an net méi wéi 4 hannereneen; Nidderschlag brauch all Dag. E Mëttel brauch sou Méint an {needed} vun den {years} Joer.",
+      "definitions": "Fraschtdag: Minimum ënner 0 °C. Summerdag: Maximum vu 25 °C oder méi, wéi den DWD zielt.",
+      "brief": "{from}–{to}. All Mount ass de Mëttel vun de Joren, an deenen all Statiounen en hunn, op d'mannst {needed} vun {years}.",
+      "over": "Joren {from}–{to}. All Mount baséiert op de Joren, an deenen all Statiounen en hunn; hie brauch {needed} vun {years}. D'Joer gëtt aus den zwielef Mountswäerter gemaach.",
+      "differsText": "D'Statioune sinn ënnerschiddlech an Héicht, Ëmgéigend an Instrumenter, an d'Länner liesen den Dag zu ënnerschiddlechen Auerzäiten of. D'Wäerter sinn esou wéi gemooss, net homogeniséiert.",
+      "rowYears": "Joren je Mount: {min} bis {max}",
+      "rowTooFew": "Kee Wäert: {month} huet {years} vun den {needed} néidege Joren.",
+      "yearsTitle": "Joren hannert all Wäert",
+      "yearsText": "Joren mat engem gültege Mount op all Statioun an op allen zesummen. E Wäert brauch {needed} gemeinsam Joren.",
+      "common": "Gemeinsam",
+      "creditNote": "D'Dageswäerter kommen aus dem GHCN vun der NOAA; d'Méint an d'Zuele gi vu wetterdienst gemaach.",
+      "rowYearsAll": "Joren je Mount: {years}",
+      "rowNone": "Kee Wäert: kee gültege Mount bei {list}.",
+      "leftSuspect": "Wäerter, déi d'NOAA als verdächteg markéiert huet, gëllen als feelend.",
+      "noStationAtAll": "Bei {place} gouf keng Statioun mat Dageswäerter fonnt.",
+      "noStationNear": "Keng Statioun mat Dageswäerter läit bannent {reach} km ëm {place}. Déi nootst, {station}, ass {distance} ewech: Wiel se ënnen oder een aneren Uert.",
+      "placeCloser": "{place}: Statioun {station}, {distance} ewech. Déi méi no Statioun {closer}, {closerDistance} ewech, huet eng ze kuerz Reih fir {from}–{to}.",
+      "placeWmo": "{place}: Statioun {station}, {distance} ewech. Si huet eng Nummer vun der Weltorganisatioun fir Meteorologie, déi eng Wiederstatioun kennzeechent; déi méi no {closer}, {closerDistance} ewech, huet keng a moosst vläicht nëmmen de Reen.",
+      "stationsFailed": "D'Lëscht vun de Statioune konnt net geluede ginn.",
+      "outage": "D'NOAA huet net de Fichier vun all Statioun geliwwert, dofir kënne Wäerter feelen; dat ass keng Lück an der Reih.",
+      "rowFailed": "Konnt net geluede ginn.",
+      "failed": "Net all Moossgréisst konnt vun der NOAA geluede ginn."
     }
   },
   "getData": {

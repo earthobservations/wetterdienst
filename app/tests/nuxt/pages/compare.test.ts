@@ -12,7 +12,7 @@ import { overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { recordsOfAnswer } from '~/utils/compare-source'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
-import { compareStationsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
+import { compareStationsAnswer, ghcnColumnsAnswer, ghcnStatisticsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
 import { providersAnswer } from '../fixtures/providers'
 
 // The comparison of two stations (GH-4826), through the page: the link, the request, the table, the honesty block, the states of a short record, a station that
@@ -44,6 +44,8 @@ registerEndpoint('/api/stations', async (event) => {
   return stationsOutage ? { ...compareStationsAnswer(), metadata: { warnings: [{ code: 'file-skipped', message: 'DWD did not deliver a directory.' }] } } : compareStationsAnswer()
 })
 registerEndpoint('/api/providers', () => providersAnswer())
+let ghcnStations: Parameters<typeof ghcnColumnsAnswer>[0]
+registerEndpoint('/_ghcn/map-stations', () => ghcnColumnsAnswer(ghcnStations))
 
 const mounted: Array<{ unmount: () => void }> = []
 async function mountCompare(query = '') {
@@ -68,6 +70,7 @@ afterEach(() => {
   stationsStatus = 200
   stationsOutage = false
   gate = null
+  ghcnStations = undefined
   clearNuxtData()
 })
 
@@ -723,6 +726,45 @@ describe('a station chosen under a place while the browser is still asked for th
   })
 })
 
+describe('the position of the reader, worldwide', () => {
+  const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number, from = 1950) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+
+  async function locateSideB(sideA = 'GM000010963') {
+    respond = query => ghcnStatisticsAnswer(query)
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => success({ coords: { latitude: 47.76, longitude: 11.56 } }) } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountCompare(`?side=noaa/ghcn/${sideA}&period=1991/2020`)
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(3))
+    await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
+    return wrapper
+  }
+
+  it('takes the closest station where the nearest weather station is too high, and not a farther one', async () => {
+    ghcnStations = [station('GME00000001', 'GAUGE', 47.78, null, 500), station('GM000010962', 'PEAK', 47.85, '10962', 1800), station('GM000010963', 'FAR', 48.1, '10963', 520)]
+    await locateSideB()
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['noaa/ghcn/GM000010963', 'noaa/ghcn/GME00000001']), { timeout: 5000 })
+  })
+
+  it('takes the station a town there would take, and says why a closer one is passed over', async () => {
+    ghcnStations = [station('GME00000002', 'NEWGAUGE', 47.77, null, 500, 2015), station('GME00000001', 'GAUGE', 47.8, null, 500), station('GM000010963', 'NEWWEATHER', 47.9, '10963', 500, 2015)]
+    const wrapper = await locateSideB()
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['noaa/ghcn/GM000010963', 'noaa/ghcn/GME00000001']), { timeout: 5000 })
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'))
+  })
+
+  it('says the record, not the WMO number, where the weather station taken is the closest with a long enough record', async () => {
+    ghcnStations = [station('GME00000002', 'NEWGAUGE', 47.77, null, 500, 2015), station('GM000010963', 'WEATHER', 47.85, '10963', 510), station('GM000010964', 'FAR', 48.1, null, 500)]
+    const wrapper = await locateSideB('GM000010964')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-side-b').text()).not.toContain('rain only')
+  })
+})
+
 const FOUR = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433&side=dwd/observation/05792'
 const THREE = '?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/00433'
 
@@ -845,5 +887,110 @@ describe('the differences of two sides, and a short record that would leave none
     await shown(wrapper)
     expect(byId(wrapper, 'compare-short').text()).toContain('Taking one of them away is not enough.')
     expect(byId(wrapper, 'compare-short-remove').exists()).toBe(false)
+  })
+})
+
+describe('the comparison of stations worldwide (GH-5367)', () => {
+  const HAMBURG_TOKYO = '?side=noaa/ghcn/GM000010147&side=noaa/ghcn/JA000047662'
+
+  it('shows the months made from GHCN, says what is left out, and why a measure has no figure', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const wrapper = await mountCompare(HAMBURG_TOKYO)
+    await shown(wrapper)
+    expect(asked.map(query => query.provider)).toEqual(['noaa', 'noaa', 'noaa', 'noaa'])
+    expect(byId(wrapper, 'compare-ghcn-left-out').text()).toContain('Sunshine')
+    expect(byId(wrapper, 'compare-row-sunshine').exists()).toBe(false)
+    expect(byId(wrapper, 'compare-note-temperatureMin').text()).toBe('No figure: January has 5 of the 24 years needed.')
+    expect(byId(wrapper, 'compare-years-behind').exists()).toBe(true)
+  })
+
+  it('takes a weather station for a place before a closer one with no WMO number, and says so', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation: null, wmo_id, start_timestamp: '1950-01-01T00:00:00+00:00', end_timestamp: null })
+    ghcnStations = [station('GME00000001', 'GAUGE', 47.8, null), station('GM000010962', 'WEATHER', 48.1, '10962')]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('It has a number of the World Meteorological Organization'))
+    expect(byId(wrapper, 'compare-place-b').text()).toContain('the closer GAUGE')
+  })
+
+  it('takes the closest station where the weather station stands more than 150 m higher or lower', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: '1950-01-01T00:00:00+00:00', end_timestamp: null })
+    ghcnStations = [station('GME00000001', 'TOWN', 47.8, null, 685), station('GM000010962', 'MOUNTAIN', 48.0, '10962', 977)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('station TOWN'))
+    expect(byId(wrapper, 'compare-place-b').text()).not.toContain('World Meteorological')
+  })
+
+  it('measures the height against the closest station, also where its record is too short', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+    ghcnStations = [station('GME00000002', 'NEWGAUGE', 47.76, null, 500, 2015), station('GME00000001', 'GAUGE', 47.8, null, 900, 1950), station('GM000010962', 'WEATHER', 48.0, '10962', 510, 1950)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962&period=1991/2020')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(3))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('station WEATHER'))
+  })
+
+  it('keeps the weather station where the one that would stand for it is too high or low as well', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+    ghcnStations = [station('GME00000002', 'NEWGAUGE', 47.76, null, 500, 2015), station('GME00000001', 'GAUGE', 47.8, null, 800, 1950), station('GM000010962', 'WEATHER', 48.0, '10962', 790, 1950)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962&period=1991/2020')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(3))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('station WEATHER'))
+  })
+
+  it('judges a record by 80 % of the years, and takes a station with no WMO number where the weather station has too few', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation: null, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+    ghcnStations = [station('GM000010962', 'WEATHER', 48.0, '10962', 2004), station('GME00000001', 'GAUGE', 48.1, null, 1950)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962&period=2001/2020')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    // 17 of the 20 years are enough for GHCN: the weather station stands for the place, with no word of a short record
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('WEATHER'))
+    expect(byId(wrapper, 'compare-place-b').text()).not.toContain('record')
+  })
+
+  it('names a closer station passed over for its short record, where the one taken is a weather station', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation: null, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
+    ghcnStations = [station('GM000010962', 'WEATHER', 48.0, '10962', 1950), station('GME00000001', 'GAUGE', 47.76, null, 2015)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962&period=1991/2020')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('GAUGE'))
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('WEATHER'))
+    // the object of a side's station stays while the years are typed
+    const before = wrapper.findAllComponents(CompareSide)[1]!.props('station')
+    await byId(wrapper, 'compare-first-year').setValue('1992')
+    await vi.waitFor(() => expect(queryOfRoute().period).toBe('1992/2020'))
+    expect(wrapper.findAllComponents(CompareSide)[1]!.props('station')).toBe(before)
+  })
+
+  it('tells the picker its station anew for another place, though the station is the same', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/03379')
+    const side = () => wrapper.findAllComponents(CompareSide)[1]!
+    const selected = () => side().findComponent({ name: 'StationPicker' }).props('selected')
+    const before = selected()
+    side().vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(side().props('place')).not.toBeNull())
+    await vi.waitFor(() => expect(selected()).not.toBe(before))
+    expect(selected()[0]!.station_id).toBe('03379')
+  })
+
+  it('empties the sides when the source is changed, and says so', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-source').findAll('[role="radio"]')[1]!.trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute()).toEqual({ source: 'ghcn' }))
+    expect(byId(wrapper, 'compare-switched').text()).toBe('The sides were emptied: one comparison uses one source.')
+    expect(byId(wrapper, 'compare-empty').exists()).toBe(true)
   })
 })

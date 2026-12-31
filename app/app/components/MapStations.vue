@@ -12,6 +12,8 @@ const props = defineProps<{
   stations: any[]
   selectedStations: any[]
   multiple?: boolean
+  /** A list that changes under the reader, filtered by what they type, leaves the map where it is (GH-5367) */
+  holdCenter?: boolean
 }>()
 // `ready` once the map is there with its markers: the picker, which moves the focus into the map that a switch
 // to it asked for, waits for it
@@ -77,13 +79,23 @@ const mappedStations = computed(() => props.stations.filter(hasPosition))
 // The selected stations the map can centre on.
 const mappedSelectedStations = computed(() => props.selectedStations.filter(hasPosition))
 
+/** The centre while no station has a position */
+const NO_STATIONS_CENTER: [number, number] = [51.1657, 10.4515]
+
 const mapCenter = computed<[number, number]>(() => {
   const stations = mappedStations.value
   if (!stations.length)
-    return [51.1657, 10.4515]
+    return NO_STATIONS_CENTER
   const latSum = stations.reduce((a, s) => a + s.latitude, 0)
   const lngSum = stations.reduce((a, s) => a + s.longitude, 0)
   return [latSum / stations.length, lngSum / stations.length]
+})
+
+// the map pans to a centre that changes: with `holdCenter` only the first list moves it
+const center = ref(mapCenter.value)
+watch(mapCenter, (now, before) => {
+  if (!props.holdCenter || before === NO_STATIONS_CENTER)
+    center.value = now
 })
 
 const mapBounds = computed(() => {
@@ -316,7 +328,7 @@ watch([
         ref="map"
         :zoom="6"
         :max-zoom="18"
-        :center="mapCenter"
+        :center="center"
         :use-global-leaflet="true"
         style="height: clamp(260px, 55vh, 400px); width: 100%;"
         @ready="onMapReady"

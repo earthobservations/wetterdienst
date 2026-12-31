@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
-import type { SideLetter } from '~/utils/compare-link'
+import type { CompareSource, SideLetter } from '~/utils/compare-link'
+import type { Point } from '~/utils/map-tool'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { NearStation } from '~/utils/place-stations'
 import SavePlace from '~/components/SavePlace.vue'
+import { COMPARE_NETWORKS } from '~/utils/compare-link'
 import { STATION_LIST_PARAMETERS } from '~/utils/compare-measures'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_REACH_KM, stationForPlace, withinReach } from '~/utils/place-stations'
@@ -13,9 +15,12 @@ import { stationShortLabel } from '~/utils/station'
 
 const props = defineProps<{
   letter: SideLetter
+  source: CompareSource
   /** Whether the side can be taken away: with more than two sides */
   removable?: boolean
   stations: Station[]
+  /** The station that stands for a position, where it is not simply the nearest */
+  standFor?: (point: Point) => { station: Station, closer?: { station: Station, why: 'wmo' | 'record' } } | null
   loading: boolean
   failed: boolean
   /** The station of the side, which is the place's closest where the reader chose a place */
@@ -26,7 +31,7 @@ const props = defineProps<{
   /** A station of a link that has no monthly values: said beside the picker */
   unknown?: string | null
   /** What was made of the place: the station in use is not the closest because its record is too short, or none has a record long enough (GH-4826) */
-  note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | null
+  note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | { kind: 'wmo', closer: NearStation<Station> } | null
 }>()
 
 const emit = defineEmits<{
@@ -38,8 +43,17 @@ const emit = defineEmits<{
   remove: []
 }>()
 
-/** What the list of the stations is asked for, for the other names of a place (GH-5108) */
+/** What the list of the stations is asked for, for the other names of a place (GH-5108): DWD's alone, whose list is small enough to be asked */
 const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATION_LIST_PARAMETERS }
+/**
+ * The picker's selection: a list made anew with the station and with the place alone, since the side's map fits to each new one. With the place too: the
+ * picker's field keeps the place that was clicked until the selection is told anew, also where its station is the one the side has
+ */
+const selected = computed(() => {
+  void props.place
+  return props.station ? [props.station] : []
+})
+const network = computed(() => COMPARE_NETWORKS[props.source])
 
 // One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
 // has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
@@ -79,23 +93,25 @@ const summary = computed(() => {
   if (!nearest.value) {
     // the stations are on their way, or could not be loaded: the place gets its station when they are in
     if (props.failed)
-      return t('compare.stationsFailed')
-    return props.loading ? t('compare.stationsPending') : t('compare.noStationAtAll', { place: props.place.name })
+      return t(props.source === 'dwd' ? 'compare.stationsFailed' : 'compare.ghcn.stationsFailed')
+    return props.loading ? t('compare.stationsPending') : t(props.source === 'dwd' ? 'compare.noStationAtAll' : 'compare.ghcn.noStationAtAll', { place: props.place.name })
   }
   // the station in use is named whatever the reach: a reader who chose the nearest one beyond it has chosen it
   if (props.station && props.note?.kind === 'closer')
-    return t('compare.placeCloser', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value), closer: stationShortLabel(props.note.closer.station), closerDistance: distance(props.note.closer.distanceKm), from: props.note.from, to: props.note.to })
+    return t(props.source === 'dwd' ? 'compare.placeCloser' : 'compare.ghcn.placeCloser', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value), closer: stationShortLabel(props.note.closer.station), closerDistance: distance(props.note.closer.distanceKm), from: props.note.from, to: props.note.to })
+  if (props.station && props.note?.kind === 'wmo')
+    return t('compare.ghcn.placeWmo', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value), closer: stationShortLabel(props.note.closer.station), closerDistance: distance(props.note.closer.distanceKm) })
   if (props.station && props.note?.kind === 'short')
     return t('compare.placeTooShort', { place: props.place.name, reach: PLACE_REACH_KM, station: stationShortLabel(props.station), distance: distance(stationDistance.value), from: props.note.from, to: props.note.to })
   if (props.station)
     return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value) })
   if (!closest.value)
-    return t('compare.noStationNear', { reach: PLACE_REACH_KM, place: props.place.name, station: stationShortLabel(nearest.value.station), distance: distance(nearest.value.distanceKm) })
+    return t(props.source === 'dwd' ? 'compare.noStationNear' : 'compare.ghcn.noStationNear', { reach: PLACE_REACH_KM, place: props.place.name, station: stationShortLabel(nearest.value.station), distance: distance(nearest.value.distanceKm) })
   return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(closest.value.station), distance: distance(closest.value.distanceKm) })
 })
 
 /** What the Save control keeps (GH-4793): the place where the side has one, else its station */
-const saveDraft = computed(() => props.place ? draftOfTown(props.place) : props.station ? draftOfStation(props.station, { provider: 'dwd', network: 'observation' }) : null)
+const saveDraft = computed(() => props.place ? draftOfTown(props.place) : props.station ? draftOfStation(props.station, network.value) : null)
 
 const picker = useTemplateRef<{ choseByHand: () => void, told: () => string }>('picker')
 // On a phone a side that is chosen folds to one line, so that the figures are not a screen away (GH-4871); a side with no station, and one just given a place,
@@ -175,12 +191,14 @@ function chooseNear(station: Station) {
         tool="compare"
         :label="t('compare.pickerLabel', { letter })"
         :stations="stations"
-        :selected="station ? [station] : []"
+        :selected="selected"
         :loading="loading"
         :error="failed"
         locate="list"
-        :name-query="NAME_QUERY"
-        :network="{ provider: 'dwd', network: 'observation' }"
+        :stand-for="standFor"
+        :hold-map-center="source === 'ghcn'"
+        :name-query="source === 'dwd' ? NAME_QUERY : undefined"
+        :network="network"
         places
         :stations-label="t('place.stationsGroup')"
         @update:selected="onPicked"
@@ -188,7 +206,7 @@ function chooseNear(station: Station) {
       />
 
       <p v-if="unknown" class="text-sm text-error" role="status" :data-testid="`compare-unknown-${letter.toLowerCase()}`">
-        {{ t('compare.unknownStation', { id: unknown }) }}
+        {{ t(source === 'dwd' ? 'compare.unknownStation' : 'compare.ghcn.unknownStation', { id: unknown }) }}
       </p>
 
       <div v-if="place" class="flex flex-col gap-2 rounded-lg border border-default p-3" :data-testid="`compare-place-${letter.toLowerCase()}`">
@@ -201,7 +219,7 @@ function chooseNear(station: Station) {
         <p class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
           {{ summary }}
         </p>
-        <ul v-if="listed.length" ref="list" class="flex flex-col divide-y divide-default" :aria-label="t('compare.nearLabel', { place: place.name })">
+        <ul v-if="listed.length" ref="list" class="flex flex-col divide-y divide-default" :aria-label="t(source === 'dwd' ? 'compare.nearLabel' : 'compare.ghcn.nearLabel', { place: place.name })">
           <li v-for="(entry, index) in listed" :key="entry.station.station_id" tabindex="-1" class="flex flex-col gap-1 py-2 text-sm focus-visible:outline-2" :aria-current="entry.station.station_id === station?.station_id ? 'true' : undefined">
             <span class="break-words font-medium">
               {{ stationShortLabel(entry.station) }}

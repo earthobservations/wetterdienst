@@ -313,7 +313,7 @@
       "radar": "DWD's nedbørsradar over Tyskland som et loop af de seneste to timer med udsigten for de næste to og tordencellerne ovenpå.",
       "kostra": "DWD's dimensioneringsnedbør (KOSTRA) for ethvert punkt i Tyskland: hvor meget regn der falder på 5 minutter til 7 dage, og hvor ofte, som tabel og som kurver, i mm eller l/(s·ha).",
       "query": "SQL på vejrdata fra mange udbydere: nævn stationer, parametre og datoer i en forespørgsel, så kører den i din browser på de rækker, serveren sender.",
-      "compare": "Sammenlign op til fire stationer eller steder fra den tyske vejrtjeneste side om side: temperatur, nedbør, solskin, frost- og sommerdage over de år, alle har."
+      "compare": "Sammenlign op til fire stationer eller steder side om side, i Tyskland eller hele verden: temperatur, nedbør, frost- og sommerdage i de fælles år."
     }
   },
   "values": {
@@ -1335,7 +1335,9 @@
     "tooFar": "Ingen station ligger inden for {reach} km af din placering. Den nærmeste, {station}, er {distance} væk og vælges derfor ikke.",
     "lookupFailed": "Den nærmeste station kunne ikke slås op. Prøv igen, eller brug søgningen.",
     "here": "Der spørges om {name}, stationen {distance} fra din placering.",
-    "noteKostra": "Afrundet til omkring 1 km og brugt til at slå nedbørstabellen op for dens gittercelle og til at centrere kortet på den. Den skrives ikke i sidens adresse og bliver kun i denne browser, hvis du sætter hak."
+    "noteKostra": "Afrundet til omkring 1 km og brugt til at slå nedbørstabellen op for dens gittercelle og til at centrere kortet på den. Den skrives ikke i sidens adresse og bliver kun i denne browser, hvis du sætter hak.",
+    "nearestWeather": "Station {name}, {distance} fra din position. Den har et WMO-nummer, som kendetegner en vejrstation; den nærmere {closer}, {closerDistance} væk, har intet og måler måske kun regn.",
+    "nearestRecord": "Station {name}, {distance} fra din position. Den nærmere {closer}, {closerDistance} væk, har en for kort måleserie til de valgte år."
   },
   "place": {
     "fieldLabel": "Find et sted",
@@ -2341,6 +2343,44 @@
       "none": "Intet tal: der kræves {min} fælles år, og disse sider har {shared}. Det er ikke nok at fjerne en af dem.",
       "remove": "Sammenlign uden {letter} ({station})",
       "removed": "{station} sammenlignes ikke længere."
+    },
+    "ghcn": {
+      "sourceLabel": "Datakilde",
+      "sourceDwd": "Tyskland (DWD)",
+      "sourceGhcn": "Hele verden (NOAA)",
+      "sourceHint": "Stationer overalt, fra NOAA's GHCN daily. Månederne dannes af wetterdienst ud fra døgnværdierne.",
+      "switched": "Siderne blev tømt: en sammenligning bruger én kilde.",
+      "nearLabel": "Stationer nær {place}",
+      "unknownStation": "Station {id} findes ikke i NOAA's GHCN daily-liste.",
+      "loadingTemperatures": "Læser døgnværdierne for {stations} (trin 1 af 2). Første gang tager det op til 20 sekunder.",
+      "loadingRest": "Tæller nedbør, frostdage og sommerdage (trin 2 af 2) …",
+      "notRead": "NOAA's data tog for lang tid for {stations}. Prøv igen.",
+      "announceDone": "Sammenligning indlæst.",
+      "leftOutTitle": "Hvad der er udeladt, og hvorfor",
+      "leftSunshine": "Solskin: kun få af disse stationer måler det.",
+      "leftMean": "Middellufttemperaturen vises kun, hvor en station melder den. Den skønnes ikke ud fra døgnets højeste og laveste værdi.",
+      "leftMonths": "Der mangler ofte dage. En måned med temperaturer eller talte dage bruges, når højst 10 dage mangler og ikke flere end 4 i træk; nedbør kræver alle dage. Et gennemsnit kræver sådanne måneder i {needed} af de {years} år.",
+      "definitions": "Frostdag: minimum under 0 °C. Sommerdag: maksimum på 25 °C eller derover, som DWD tæller.",
+      "brief": "{from}–{to}. Hver måned er gennemsnittet af de år, hvor alle stationer har den, mindst {needed} af {years}.",
+      "over": "Årene {from}–{to}. Hver måned bygger på de år, hvor alle stationer har den; der kræves {needed} af {years}. Året dannes af de tolv månedsværdier.",
+      "differsText": "Stationerne adskiller sig i højde, omgivelser og instrumenter, og landene aflæser døgnet på forskellige tidspunkter. Værdierne er som målt, ikke homogeniseret.",
+      "rowYears": "År pr. måned: {min} til {max}",
+      "rowTooFew": "Ingen værdi: {month} har {years} af de {needed} nødvendige år.",
+      "yearsTitle": "Årene bag hver værdi",
+      "yearsText": "År med en gyldig måned på hver station og på alle tilsammen. En værdi kræver {needed} fælles år.",
+      "common": "Fælles",
+      "creditNote": "Døgnværdierne er fra NOAA's GHCN; månederne og tallene laves af wetterdienst.",
+      "rowYearsAll": "År pr. måned: {years}",
+      "rowNone": "Ingen værdi: ingen gyldig måned for {list}.",
+      "leftSuspect": "Værdier, som NOAA har markeret som mistænkelige, tæller som manglende.",
+      "noStationAtAll": "Der blev ikke fundet nogen station med døgnværdier nær {place}.",
+      "noStationNear": "Ingen station med døgnværdier ligger inden for {reach} km af {place}. Den nærmeste, {station}, ligger {distance} væk: vælg den nedenfor eller et andet sted.",
+      "placeCloser": "{place}: station {station}, {distance} væk. Den nærmere station {closer}, {closerDistance} væk, har en for kort række til {from}–{to}.",
+      "placeWmo": "{place}: station {station}, {distance} væk. Den har et nummer fra Verdens Meteorologiske Organisation, som kendetegner en vejrstation; den nærmere {closer}, {closerDistance} væk, har intet og måler måske kun regn.",
+      "stationsFailed": "Listen over stationer kunne ikke indlæses.",
+      "outage": "NOAA leverede ikke filen for alle stationer, så der kan af den grund mangle værdier; det er ikke et hul i rækken.",
+      "rowFailed": "Kunne ikke indlæses.",
+      "failed": "Ikke alle størrelser kunne indlæses fra NOAA."
     }
   },
   "getData": {

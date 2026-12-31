@@ -2,7 +2,7 @@ import type { SideLetter } from './compare-link'
 import type { CompareMeasure, MeasureId } from './compare-measures'
 import type { MeasureRollup, Overlap, PeriodYears } from './compare-rollup'
 import { basisKey, COMPARE_MEASURES } from './compare-measures'
-import { differenceOf, differencePairs, MIN_SHARED_YEARS } from './compare-rollup'
+import { differenceOf, differencePairs, ghcnYearsNeeded, MIN_SHARED_YEARS } from './compare-rollup'
 import { formatNumber, formatSigned, withData } from './format'
 import { distanceKm, formatDistance } from './map-tool'
 import { valuesToCsv } from './values-export'
@@ -32,6 +32,10 @@ export interface ReportContext {
   reference: number
   /** The years the first two sides have in common, then the first three, and so on: what each added side costs (GH-4871) */
   sharedByCount: readonly number[]
+  /** Where the numbers come from: DWD where none is said */
+  source?: 'dwd' | 'ghcn'
+  /** Measures whose request failed: their rows say that, and not that the records hold none */
+  failed?: readonly MeasureId[]
   period: PeriodYears
   rollups: readonly MeasureRollup[]
   overlap: Overlap
@@ -119,6 +123,14 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
   const higher = rises(context)
   for (const rise of higher)
     add('differs', higherText(rise, t, language))
+  if (context.source === 'ghcn') {
+    add('over', t('compare.ghcn.over', { from: overlap.window.from, to: overlap.window.to, needed: ghcnYearsNeeded(overlap.window), years: overlap.years }))
+    if (context.outage)
+      add('left', t('compare.ghcn.outage'))
+    add('differs', t('compare.ghcn.differsText'))
+    add('differs', t('compare.honesty.rounding'))
+    return lines
+  }
   // said where the stations differ enough in height for it to matter, and as the rough rule it is
   const steep = higher.filter(([,, rise]) => Math.abs(rise) >= 50)
   if (steep.length) {
@@ -172,6 +184,11 @@ function measureOf(id: MeasureId): CompareMeasure {
 export function briefLine(context: ReportContext): string {
   const { overlap, sides, t, language } = context
   const many = sides.length > 2
+  if (context.source === 'ghcn') {
+    const text = t('compare.ghcn.brief', { from: overlap.window.from, to: overlap.window.to, needed: ghcnYearsNeeded(overlap.window), years: overlap.years })
+    const [higher] = many ? [] : rises(context)
+    return higher ? `${text} ${higherText(higher, t, language)}` : text
+  }
   const years = overlap.shared > 0
     ? t('compare.brief.years', { from: overlap.window.from, to: overlap.window.to, shared: overlap.shared, years: overlap.years })
     : t(many ? 'compare.honesty.overNoneMany' : 'compare.honesty.overNone', { from: overlap.window.from, to: overlap.window.to })
@@ -263,6 +280,26 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       fewerThanHeading: fewer,
       note: null,
     }
+    if (context.failed?.includes(measure.id)) {
+      row.fewerThanHeading = false
+      row.note = t('compare.ghcn.rowFailed')
+      return row
+    }
+    if (rollup.commonMonthYears) {
+      const counts = rollup.commonMonthYears
+      const least = Math.min(...counts)
+      row.fewerThanHeading = false
+      const most = Math.max(...counts)
+      // the sides that have no valid month of the measure at all: said as that, which no count of years would
+      const without = sides.filter((_, at) => rollup.sideMonthYears![at]!.every(count => count === 0)).map(side => side.letter)
+      row.note = !rollup.usable && without.length
+        ? t('compare.ghcn.rowNone', { list: without.join(', ') })
+        : rollup.usable
+          ? least === most ? t('compare.ghcn.rowYearsAll', { years: least }) : t('compare.ghcn.rowYears', { min: least, max: most })
+          : t('compare.ghcn.rowTooFew', { month: monthNames(language, 'long')[counts.indexOf(least)]!, years: least, needed: rollup.needed! })
+      if (!rollup.usable)
+        return row
+    }
     if (!rollup.usable) {
       row.note = t('compare.row.tooFew', { years, min: MIN_SHARED_YEARS })
       return row
@@ -283,7 +320,8 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
         speech: none ? t('compare.row.equal', { a, b }) : t(difference > 0 ? 'compare.row.higher' : 'compare.row.lower', { a, b, size }),
       }
     })
-    if (fewer)
+    // (GHCN's rows say their years month by month, above)
+    if (fewer && !rollup.commonMonthYears)
       row.note = t('compare.row.years', { years })
     return row
   })
@@ -340,21 +378,22 @@ export function compareCsv(context: ReportContext, comments: readonly string[]):
   const columns = [measureColumn, unitColumn, scopeColumn, ...sides.map(side => side.letter), ...differences, yearsColumn]
   const months = monthNames(language, 'long')
   const rows: Record<string, string | number>[] = []
-  for (const rollup of context.rollups) {
+  // a measure whose request failed is not written as one with no years: a comment line says that something is missing
+  for (const rollup of context.rollups.filter(rollup => !context.failed?.includes(rollup.measure))) {
     const measure = measureOf(rollup.measure)
     const unit = unitOf(measure, context.units, t)
     // the unit of a difference of temperatures is another one (kelvin): said in the cell, since the file has one unit column
     const unitCell = differenceUnit(measure, unit) === unit ? unit : `${unit} (${differences.join(', ')}: ${differenceUnit(measure, unit)})`
-    const row = (scope: string, values: (number | null)[]) => rows.push({
+    const row = (scope: string, values: (number | null)[], years = rollup.commonMonthYears ? Math.min(...rollup.commonMonthYears) : rollup.sharedYears.length) => rows.push({
       [measureColumn]: t(measure.label),
       [unitColumn]: unitCell,
       [scopeColumn]: scope,
       ...Object.fromEntries(sides.map((side, index) => [side.letter, plain(values[index] ?? null)])),
       ...Object.fromEntries(pairs.map((pair, index) => [differences[index]!, plain(differenceOf(values, pair))])),
-      [yearsColumn]: rollup.sharedYears.length,
+      [yearsColumn]: years,
     })
     row(t('compare.csv.year'), rollup.year)
-    months.forEach((month, index) => row(month, rollup.months.map(side => side[index] ?? null)))
+    months.forEach((month, index) => row(month, rollup.months.map(side => side[index] ?? null), rollup.commonMonthYears?.[index]))
   }
   const body = valuesToCsv(rows, columns)
   if (!body)
