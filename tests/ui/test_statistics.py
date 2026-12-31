@@ -116,6 +116,7 @@ _REQUESTS = [
         id="the rule for a month",
     ),
     pytest.param({"aggregate": "earliest,latest", "by": "month", "having": "searched>0", "max_rows": 20}, id="capped"),
+    pytest.param({"aggregate": "longest_run,count", "by": "year", "filter": "value<8"}, id="spells"),
 ]
 
 
@@ -306,7 +307,7 @@ def test_a_sum_of_a_pressure_is_refused_with_the_allowed_aggregates(monkeypatch:
     serve_custom(monkeypatch, {"00001": readings}, parameter="pressure_air_site_mean")
     response = _rest(parameters="daily/climate_summary/pressure_air_site_mean", aggregate="sum")
     assert response.status_code == 400, response.text
-    assert "Allowed here: count, mean, min, max, earliest, latest." in response.json()["detail"]
+    assert "Allowed here: count, mean, min, max, earliest, latest, longest_run." in response.json()["detail"]
     assert "is no quantity" in response.json()["detail"]
 
 

@@ -1034,7 +1034,7 @@ def coverage(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
 #: the keys of a group of the JSON that are whole numbers, and the one that is a bool; a key ending in `_at` is a date
 #: (a text), every other key is an aggregate, a number or null
 _STATISTICS_INTEGERS = frozenset(
-    {"rank", "year", "month", "day", "hour", "count", "searched", "expected", "missing_run"}
+    {"rank", "year", "month", "day", "hour", "count", "searched", "expected", "missing_run", "longest_run"}
 )
 _STATISTICS_OPTION_INTEGERS = frozenset({"first", "year_start", "max_missing", "max_rows", "max_missing_run"})
 _STATISTICS_OPTION_LISTS = frozenset({"aggregate", "by"})

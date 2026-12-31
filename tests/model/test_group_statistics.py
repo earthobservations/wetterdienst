@@ -91,6 +91,16 @@ def _run_matrix() -> list[Case]:
     return random.Random(5367).sample(cases, 150)  # noqa: S311
 
 
+def _longest_run_matrix() -> list[Case]:
+    """Give the requests that have a condition on the value, asked for their longest run."""
+    cases = [
+        dataclasses.replace(case, aggregate="count,longest_run")
+        for case in _matrix()
+        if case.filter and "value" in case.filter
+    ]
+    return cases[:100]
+
+
 def _readings(case: Case) -> dict[str, dict[dt.date, float]]:
     """Give the readings the network holds at the moment of the case: none from the future."""
     return {
@@ -172,4 +182,16 @@ def test_every_group_of_every_request_is_what_the_oracle_works_out(case: Case, m
 )
 def test_a_limit_on_the_run_of_missing_days_is_held_to_the_oracle(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every group has the longest run of days without a value the oracle counts, and is incomplete where it is over."""
+    _compare(_run(case, monkeypatch), case)
+
+
+@pytest.mark.parametrize(
+    "case",
+    _longest_run_matrix(),
+    ids=lambda c: f"{'-'.join(c.by)}|{c.filter}|{c.year_start}|{c.max_missing}",
+)
+def test_the_longest_run_of_every_group_is_what_the_oracle_works_out(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run of the days that meet the conditions and its first day, in every group."""
     _compare(_run(case, monkeypatch), case)

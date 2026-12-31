@@ -178,7 +178,7 @@ def test_the_bounds_of_every_text_are_those_of_values_and_hold_without_delay() -
         ({"aggregate": "count", "having": "value>1"}, "having", "put it in `filter`"),
         ({"aggregate": "count", "filter": "month=13"}, "filter", "outside the range of `month`"),
         ({"aggregate": "count", "by": "season"}, "by", "not available in this version"),
-        ({"aggregate": "longest_run"}, "aggregate", "not available in this version"),
+        ({"aggregate": "median"}, "aggregate", "not available in this version"),
         ({"aggregate": "avg"}, "aggregate", "average is `mean`"),
     ],
 )
