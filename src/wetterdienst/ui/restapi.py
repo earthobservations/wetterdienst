@@ -3163,6 +3163,7 @@ _STATISTICS_OPTIONS = (
     "year_start",
     "max_missing",
     "max_missing_run",
+    "window",
     "having",
     "sort",
     "first",

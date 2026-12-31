@@ -1050,6 +1050,7 @@ _STATISTICS_OPTION_KEYS = (
     "max_missing",
     "max_rows",
     "max_missing_run",
+    "window",
 )
 _STATISTICS_TOTAL_KEYS = (
     "stations_read",

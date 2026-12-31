@@ -77,6 +77,12 @@ with `--rank` or `--distance`. Choose the time with
   Conditions on the values, such as `value<0` or `month=12|1|2,value>=25`. Every aggregate takes the values that
   meet them.
 
+- **`--window`** · text · optional
+
+  A [moving window](../restapi/statistics.md#moving-windows) the values are read through before anything else, such as
+  `sum:3d` (totals of 3 days) or `mean:7d`. A window belongs to its last step. Not with the aggregates `sum` or
+  `longest_run`.
+
 - **`--year-start`** · whole number, 1 to 12 · optional
 
   The month a year begins (default 1). Needs `year` in `--by`. With 12, December 2019 to November 2020 is 2020.

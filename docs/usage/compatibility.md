@@ -447,7 +447,7 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
 
 - the **statistics route** (`/api/v1/statistics`, the tool `statistics`, `wetterdienst statistics`,
   `values().statistics()`; [Statistics](restapi/statistics.md)): the names of its options and the grammar of their text
-  (`aggregate`, `by`, `filter`, `year_start`, `max_missing`, `max_missing_run`, `having`, `sort`, `first`, `per`,
+  (`aggregate`, `by`, `filter`, `window`, `year_start`, `max_missing`, `max_missing_run`, `having`, `sort`, `first`, `per`,
   `max_rows`), the set of `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`:
   one may be added in a minor release, none is removed or renamed), the meaning of null and of `searched`, `expected`,
   `missing_run`, `complete`, `rank` and `usable` (the thirteen rules of the completeness), the keys of the answer

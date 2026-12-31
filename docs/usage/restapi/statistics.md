@@ -5,8 +5,8 @@ the coldest winter, the wettest months.
 
 `GET /api/v1/statistics`, and `/api/statistics` is [the same route](versioning.md).
 
-It finds [the longest run](#longest-runs) of days that meet a condition (a dry spell), but has no moving windows (the
-wettest three days), percentiles or medians. For single readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
+It finds [the longest run](#longest-runs) of days that meet a condition (a dry spell) and reads the values through a
+[moving window](#moving-windows) (the wettest three days), but has no percentiles or medians. For single readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
 
 <!-- example -->
 
@@ -249,6 +249,11 @@ long and the units are those of `values`.
 
   [The grammar of `values`](choose-the-rows.md#the-grammar): `year`, `month`, `day`, `hour` say which values are looked
   at, `value` which of them count. Example: `filter=month=12|1|2,value>=25`
+
+- **`window`** · text · optional
+
+  A [moving window](#moving-windows) the values are read through before anything else: `sum:` or `mean:`, a number, and
+  `d` (days) or `h` (hours), up to 366 days. Example: `window=sum:3d`
 
 - **`year_start`** · whole number, 1 to 12 · optional
 
@@ -683,6 +688,40 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 - `having` and `sort` take `longest_run` (`sort=-longest_run&first=3`: the three years with the longest spells), and
   `over_groups` has its minimum, maximum and mean over the complete groups.
 
+## Moving windows
+
+`window=sum:3d` gives every day the total of that day and the two before it, and the options then work on these totals:
+`aggregate=max&by=year` is the wettest three days of each year, ETCCDI's Rx3day (`window=sum:5d` with `by=year,month`
+is Rx5day). The wettest three days of each year in Potsdam:
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/precipitation_amount" \
+  -d "stations=03987" \
+  -d "timestamp=1991/2020" \
+  -d "window=sum:3d" \
+  -d "aggregate=max" \
+  -d "by=year"
+```
+
+- **A window belongs to its last step.** `max_at` is the last of the three days, and the window that ends on 1 March
+  begins in February: it counts for March. Tools that date a window by its middle, as R's `climdex.rx5day` does by
+  default, can give other numbers at the edge of a month.
+- **A window with a missing step has no value.** One missing day leaves the three windows of 3 days that hold it
+  without one, so `searched`, `expected`, `max_missing` and `complete` count windows, and a month with one missing day
+  lacks three of them. Without `max_missing` such a group is not `complete`, and its `mean` is null.
+- **Only values inside `timestamp` are read**, so the first two days of the record asked for have no 3-day window.
+  Begin `timestamp` a window earlier where the first group matters.
+- `filter` applies to windows: `value>=50` counts the windows whose total is at least 50, and a time condition chooses
+  them by their last step. `filter=month=6|7|8` thus takes in the window that ends on 1 June.
+- `sum:` takes amounts alone (precipitation, sunshine, counts and the like), `mean:` whatever
+  [`mean`](#which-aggregate-for-which-parameter) does. The window is two or more whole steps of the data (`sum:6h` of
+  hourly values, not of daily ones); monthly and annual values have none. A total whose windows overlap of its own
+  (`precipitation_amount_last_3h` of hourly values) cannot be added.
+- Not with `aggregate=sum`, which would count a reading once for every window that holds it, nor with `longest_run`.
+
 ## Which aggregate for which parameter
 
 The kind of the parameter decides. A request it does not allow is a 400 that names the aggregates it does.
@@ -929,5 +968,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 
 ## Not yet
 
-`window`, percentiles, `by=decade`, `by=season` and `timezone` are not
+Percentiles, `by=decade`, `by=season` and `timezone` are not
 options yet and their names are reserved: no column, option or parameter is given another meaning.

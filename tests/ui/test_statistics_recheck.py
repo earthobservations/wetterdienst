@@ -363,11 +363,10 @@ def _statistics_tool() -> Any:  # noqa: ANN401
 
 
 def test_the_tool_says_what_statistics_cannot_do_and_not_to_estimate_it() -> None:
-    """Moving windows, percentiles and medians are not in `statistics`: the description says so, briefly."""
+    """Percentiles and medians are not in `statistics`: the description says so, briefly."""
     description = _statistics_tool().description
-    assert "cannot find moving windows (the wettest 3-day total), percentiles or medians" in description
-    assert "say so, do not estimate them, unless the values of a short window fit in one `values` answer" in description
-    assert "the wettest 3 days" not in description
+    assert "has no percentiles or medians: say so, do not estimate them." in " ".join(description.split())
+    assert "`window=sum:3d` with `aggregate=max` is the wettest 3 days" in description
     # 1,300 before the sentence that says the default is the compact text (GH-4513), 1,400 with it (1,371)
     assert len(description) < 1_400
 
@@ -379,10 +378,7 @@ def test_the_instructions_say_it_too_within_the_cap() -> None:
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     flat = " ".join(INSTRUCTIONS.split())
-    assert (
-        "`statistics` has no moving windows (the wettest 3-day total), percentiles or medians: "
-        "say so, do not estimate, unless a short window fits in one `values` answer." in flat
-    )
+    assert "`statistics` has no percentiles or medians: say so, do not estimate them." in flat
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 

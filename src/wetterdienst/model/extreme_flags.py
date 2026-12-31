@@ -363,7 +363,11 @@ def flagged_groups(
             pl.col(flags).alias("quality_flags"),
             pl.lit(resolution).alias("resolution"),
         )
-        for row in flagged(view, network).iter_rows(named=True):
+        # the extreme of a moving window holds the flags of its readings, one per line: each is judged, and the first
+        # doubtful one is told
+        view = view.with_columns(pl.col("quality_flags").str.split("\n")).explode("quality_flags")
+        found = flagged(view, network).unique(subset="timestamp", keep="first", maintain_order=True)
+        for row in found.iter_rows(named=True):
             group = ", ".join(f"{column} {row[column]}" for column in plan.by)
             told.append(
                 f"station {station_id}{', ' + group if group else ''} ({resolution}/{dataset}/{parameter}): "

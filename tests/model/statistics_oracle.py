@@ -30,6 +30,8 @@ class Case:
     year_start: int = 1
     max_missing: int = 0
     max_missing_run: int | None = None
+    #: the moving window of `window` as (function, days); None: the readings themselves
+    moving: tuple[str, int] | None = None
     window: tuple[dt.date | None, dt.date | None] = (None, None)
     #: the time conditions as predicates of a day and the value conditions as predicates of a reading
     #: a predicate of a day and of the year it is named by (the season's, with `year_start`)
@@ -134,6 +136,16 @@ def longest_match(
     return longest, first
 
 
+def moved(readings: Mapping[dt.date, float], function: str, days: int) -> dict[dt.date, float]:
+    """Give the value of each day's window of `days` days that ends with it, where each of its days has a reading."""
+    out = {}
+    for day in readings:
+        held = [readings.get(day - dt.timedelta(days=n)) for n in range(days)]
+        if None not in held:
+            out[day] = round(sum(held) if function == "sum" else sum(held) / days, 6)
+    return out
+
+
 def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Work the groups of one series out: {"groups": rows in key order, "total", "not_listed", "usable..."}."""
     w0, w1 = case.window
@@ -158,6 +170,8 @@ def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, 
         if dt.datetime(*days[0].timetuple()[:3], tzinfo=dt.UTC) <= case.now
         and any((low is None or day >= low) and (high is None or day <= high) for day in days)
     }
+    if case.moving is not None:
+        readings = moved(readings, *case.moving)
     # a value outside every cell makes its group's expectation unknown; the stub's values lie inside its window
     groups = []
     total = len(cells)

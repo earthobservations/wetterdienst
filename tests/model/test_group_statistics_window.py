@@ -1,0 +1,147 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""`window` of `statistics`, against cases worked out by hand (GH-4778).
+
+The matrix of `test_group_statistics.py` holds a moving mean of daily values to the oracle; here are totals, hours, the
+edges of a group, the flags of a window and what is refused.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import TYPE_CHECKING, Any
+
+import pytest
+
+from tests.model.statistics_stub import at, serve_custom
+from wetterdienst.model import group_statistics
+from wetterdienst.model.row_selection import RowSelectionError, RowSelectionRefusedError
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.util.response_warnings import begin_response, recorded_warnings
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from wetterdienst.model.group_statistics import StatisticsResult
+
+NOW = dt.datetime(2100, 1, 1, tzinfo=dt.UTC)
+_RAIN = "daily/climate_summary/precipitation_amount"
+_HOURLY_RAIN = "hourly/precipitation/precipitation_amount"
+
+
+def _stats(
+    monkeypatch: pytest.MonkeyPatch,
+    readings: Mapping[dt.datetime, float | None],
+    aggregate: str = "max",
+    *,
+    parameter: str = _RAIN,
+    start: dt.datetime | None = None,
+    end: dt.datetime | None = None,
+    **options: Any,  # noqa: ANN401
+) -> StatisticsResult:
+    monkeypatch.setattr(group_statistics, "_now", lambda: NOW)
+    resolution, dataset, name = parameter.split("/")
+    serve_custom(monkeypatch, {"00001": readings}, resolution=resolution, dataset=dataset, parameter=name)
+    begin_response()
+    request = DwdObservationRequest(parameters=[parameter], start=start, end=end).all()
+    return request.values().statistics(aggregate, **{"window": "sum:3d", **options})
+
+
+def _rows(result: StatisticsResult) -> list[dict[str, Any]]:
+    return result.series_dicts()[0]["groups"]
+
+
+def _days(first: dt.datetime, *values: float | None) -> dict[dt.datetime, float | None]:
+    return {first + dt.timedelta(days=n): value for n, value in enumerate(values) if value is not None}
+
+
+def test_the_wettest_three_days_of_a_month_may_begin_in_the_month_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A window belongs to the month of its last day."""
+    readings = _days(at(2020, 1, 29), 0.1, 10.0, 20.0, 30.0, 0.0, 0.0)
+    result = _stats(monkeypatch, readings, "max,count", by="year,month")
+    january, february = _rows(result)
+    assert (january["max"], january["max_at"][:10], january["count"]) == (30.1, "2020-01-31", 1)
+    assert (february["max"], february["max_at"][:10], february["count"]) == (60.0, "2020-02-01", 3)
+
+
+def test_a_day_without_a_reading_leaves_the_windows_that_hold_it_without_a_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One missing day is three windows of 3 days that are not there, and `searched` says so."""
+    readings = _days(at(2020, 1, 1), 1.0, 1.0, 1.0, 1.0, None, 1.0, 1.0, 1.0, 1.0, 1.0)
+    (group,) = _rows(_stats(monkeypatch, readings, "count,max"))
+    # 10 days: the first two have no window behind them, and three windows hold the missing day
+    assert (group["searched"], group["expected"], group["count"]) == (5, 10, 5)
+    assert group["complete"] is False
+    warned = next(w["message"] for w in recorded_warnings() if w["code"] == "incomplete-groups")
+    assert "windows" in warned
+
+
+def test_a_condition_on_the_value_is_one_on_the_total(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`value>=30` counts the windows whose total is at least 30, not the days."""
+    readings = _days(at(2020, 1, 1), 10.0, 10.0, 10.0, 0.0, 0.0, 29.0, 0.0)
+    (group,) = _rows(_stats(monkeypatch, readings, "count", filter="value>=30"))
+    assert group["count"] == 1
+
+
+def test_the_hours_of_a_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A total of 6 hours of hourly values, dated by its last hour."""
+    readings = {at(2020, 1, 1, hour): float(hour) for hour in range(12)}
+    (group,) = _rows(_stats(monkeypatch, readings, "max,earliest", parameter=_HOURLY_RAIN, window="sum:6h"))
+    assert (group["max"], group["max_at"][:13]) == (51.0, "2020-01-01T11")
+    assert (group["earliest"], group["earliest_at"][:13]) == (15.0, "2020-01-01T05")
+
+
+def test_a_day_stamped_at_local_midnight_is_one_day_across_a_change_of_the_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stamps of days differ by 23 or 25 hours where the clock changes: a window is of days, not of hours."""
+    stamps = [at(2020, 3, 27, 23), at(2020, 3, 28, 23), at(2020, 3, 29, 22), at(2020, 3, 30, 22)]
+    (group,) = _rows(_stats(monkeypatch, dict.fromkeys(stamps, 1.0), "count,max"))
+    assert (group["count"], group["max"]) == (2, 3.0)
+
+
+@pytest.mark.parametrize("window", ["sum:3", "max:3d", "sum:0d", "sum:400d", "sum:3w", "3d"])
+def test_a_window_that_cannot_be_read_is_refused(window: str) -> None:
+    """A function, a colon, a number and `d` or `h`."""
+    with pytest.raises(RowSelectionError, match="window"):
+        group_statistics.parse_statistics("max", window=window)
+
+
+@pytest.mark.parametrize("aggregate", ["sum", "longest_run"])
+def test_an_aggregate_that_overlapping_windows_have_none_of_is_refused(aggregate: str) -> None:
+    """A sum of totals that overlap counts the same rain several times."""
+    with pytest.raises(RowSelectionError, match="window"):
+        group_statistics.parse_statistics(aggregate, filter="value>0", window="sum:3d")
+
+
+@pytest.mark.parametrize(
+    ("parameter", "window", "told"),
+    [
+        ("daily/climate_summary/temperature_air_mean_2m", "sum:3d", "no amount"),
+        (_RAIN, "sum:1d", "whole steps"),
+        (_RAIN, "sum:36h", "whole steps"),
+        ("monthly/climate_summary/precipitation_amount", "sum:90d", "no window"),
+    ],
+)
+def test_a_window_a_series_cannot_have_is_refused(
+    parameter: str, window: str, told: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before any value is read."""
+    with pytest.raises(RowSelectionRefusedError, match=told):
+        _stats(monkeypatch, {at(2020, 1, 1): 1.0}, parameter=parameter, window=window)
+
+
+def test_the_answer_says_which_window_it_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The options as read."""
+    result = _stats(monkeypatch, _days(at(2020, 1, 1), 1.0, 1.0, 1.0), window=" SUM:3d ")
+    assert result.search()["options"]["window"] == "sum:3d"
+
+
+def test_a_series_coarser_than_its_resolution_has_no_window_and_is_said_to(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Three-hourly values of an hourly series: no window of 6 hours is complete, and the empty answer says why."""
+    readings = {at(2020, 1, 1, hour): 1.0 for hour in range(0, 24, 3)}
+    result = _stats(monkeypatch, readings, parameter=_HOURLY_RAIN, window="sum:6h")
+    assert _rows(result) == []
+    warned = next(w["message"] for w in recorded_warnings() if w["code"] == "completeness-unknown")
+    assert "A window needs a value at every step" in warned

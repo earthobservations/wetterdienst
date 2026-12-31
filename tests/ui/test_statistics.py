@@ -203,6 +203,7 @@ def test_the_block_says_what_was_calculated() -> None:
         "year_start": 1,
         "max_missing": 0,
         "max_missing_run": None,
+        "window": None,
         "max_rows": None,
     }
     assert metadata["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
