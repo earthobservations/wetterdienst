@@ -80,9 +80,13 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 - **Limits:** FMI limits the requests of a user ([terms](#license)). A process of wetterdienst sends at most 600 in 5
   minutes and waits for the next, which can take up to 5 minutes; an answer of the REST API or MCP server that waits
   past its timeout is a 504 or, where it is streamed, breaks off ([as for LHMT](../lhmt/index.md#requests-a-minute)). A
-  request is at most 7 days of hourly or finer data of one station, so 600 are over 11 years. A file is kept for 5
-  minutes only, so over REST or MCP repeating a request for more than 600 files may never get through: ask for a
-  shorter window.
+  request is at most 7 days of hourly or finer data of one station, so 600 are over 11 years.
+- **Cache:** the answer for a week of hourly, or a year of daily, data that ended over 30 days ago is kept for a week,
+  a newer one for 5 minutes. FMI checks observations by hand some time after they are made
+  ([metadata record](https://www.paikkatietohakemisto.fi/geonetwork/srv/api/records/bf238561-eb04-4c0b-b9dc-113fb5c6b3c4),
+  in Finnish), so a correction can show up to a week late. A long request that runs out of time over REST or MCP
+  usually gets further when it is made again, unless many of its files are newer. One year of all hourly parameters of
+  one station takes about 55 MB in the cache, of daily ones about 1 MB.
 
 ## Networks
 
@@ -117,7 +121,7 @@ contain user specific request limitations: Download Service has limit of 20000 r
 of 10000 requests per day, Download and View Services have combined limit of 600 requests per 5 minutes". The manual does
 not say what a "user" is; where an instance answers many callers from one address they probably share these limits,
 which is a reading. Wetterdienst reads the Download Service, with windows of at most 168 hours per request for the
-sub-daily data, and caches a request for five minutes.
+sub-daily data, and caches an answer for five minutes or, once its window is over 30 days old, a week.
 
 </details>
 

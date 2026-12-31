@@ -152,6 +152,11 @@ def extract_exception_text(content: bytes) -> str | None:
     return "; ".join(texts) or "unknown FMI exception"
 
 
+def is_feature_collection(content: bytes) -> bool:
+    """Tell whether `content` is what the stored queries answer with, with or without readings in it."""
+    return _local_name(parse_xml(content).tag) == "FeatureCollection"
+
+
 def extract_exception_codes(content: bytes) -> list[str]:
     """Return the `exceptionCode` of each exception of an OWS ``ExceptionReport`` in ``content``; none if it is none."""
     root = parse_xml(content)
