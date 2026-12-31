@@ -900,6 +900,7 @@ describe('the comparison of stations worldwide (GH-5367)', () => {
     // the object of a side's station stays while the years are typed
     const before = wrapper.findAllComponents(CompareSide)[1]!.props('station')
     await byId(wrapper, 'compare-first-year').setValue('1992')
+    await vi.waitFor(() => expect(queryOfRoute().period).toBe('1992/2020'))
     expect(wrapper.findAllComponents(CompareSide)[1]!.props('station')).toBe(before)
   })
 

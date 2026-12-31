@@ -177,11 +177,20 @@ watch(stationsData, (list) => {
     wholeList.value = { source: list.source, stations: list.stations }
 }, { immediate: true })
 const everyStation = computed<Station[]>(() => wholeList.value.source === source.value ? wholeList.value.stations : [])
+/** The years a place's station has to cover: the last whole ones asked for, which stay while a field is being written anew */
+const lastPeriod = ref(askedPeriod.value ?? DEFAULT_PERIOD)
+watch(askedPeriod, (now) => {
+  // what was said of a side taken away was said of the years before
+  removed.value = ''
+  if (now)
+    lastPeriod.value = now
+})
+const placePeriod = () => lastPeriod.value
 /** The stations offered: of GHCN's 133,000 those with data in the period (of any element: the list says no more). Whether a record is long enough is the place's to judge */
 const stations = computed<Station[]>(() => {
   if (source.value === 'dwd')
     return everyStation.value
-  const years = askedPeriod.value ?? DEFAULT_PERIOD
+  const years = lastPeriod.value
   return everyStation.value.filter((station) => {
     const first = station.start_timestamp ? Number(station.start_timestamp.slice(0, 4)) : null
     const last = station.end_timestamp ? Number(station.end_timestamp.slice(0, 4)) : years.to
@@ -193,10 +202,17 @@ const stationsById = computed(() => new Map(everyStation.value.map(station => [s
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
 
 const heights = ref<Record<string, number | null>>({})
-/** The sides' GHCN stations with their heights: one object each for as long as nothing of it changes, since a new one would make the side's map fit to it again */
+/** A GHCN station with its height, the same object for as long as neither changes: a new one would make the side's map fit to it again */
+const withHeight = new WeakMap<Station, Station>()
 const sideStations = computed(() => new Map(sides.value.flatMap((side) => {
   const station = side.id && source.value === 'ghcn' ? stationsById.value.get(side.id) : undefined
-  return station ? [[station.station_id, { ...station, elevation: heights.value[station.station_id] ?? null }] as const] : []
+  if (!station)
+    return []
+  const elevation = heights.value[station.station_id] ?? null
+  let shown = withHeight.get(station)
+  if (!shown || shown.elevation !== elevation)
+    withHeight.set(station, shown = { ...station, elevation })
+  return [[station.station_id, shown] as const]
 })))
 function stationOf(side: SideChoice): Station | null {
   if (!side.id)
@@ -206,15 +222,6 @@ function stationOf(side: SideChoice): Station | null {
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
 
-/** The years a place's station has to cover: those asked for, or the standard ones while the fields say none */
-const lastPeriod = ref(askedPeriod.value ?? DEFAULT_PERIOD)
-watch(askedPeriod, (now) => {
-  // what was said of a side taken away was said of the years before
-  removed.value = ''
-  if (now)
-    lastPeriod.value = now
-})
-const placePeriod = () => lastPeriod.value
 /** The station that stands for a place: of GHCN, a station with a WMO number where one is in reach, which is a weather station and reports the temperatures, unlike many rain gauges */
 function stationForPlaceOf(place: PlaceInLink) {
   const years = placePeriod()

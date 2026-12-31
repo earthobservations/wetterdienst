@@ -42,6 +42,8 @@ const emit = defineEmits<{
 
 /** What the list of the stations is asked for, for the other names of a place (GH-5108): DWD's alone, whose list is small enough to be asked */
 const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATION_LIST_PARAMETERS }
+/** The picker's selection: a list made anew only with the station, since the side's map fits to each new one */
+const selected = computed(() => props.station ? [props.station] : [])
 const network = computed(() => COMPARE_NETWORKS[props.source])
 /** Of GHCN, the position is read at a weather station, which has a WMO number, as a place is */
 const prefer = computed(() => props.source === 'ghcn' ? (station: Station) => !!station.wmo_id : undefined)
@@ -182,7 +184,7 @@ function chooseNear(station: Station) {
         tool="compare"
         :label="t('compare.pickerLabel', { letter })"
         :stations="stations"
-        :selected="station ? [station] : []"
+        :selected="selected"
         :loading="loading"
         :error="failed"
         locate="list"

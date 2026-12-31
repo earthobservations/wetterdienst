@@ -50,7 +50,7 @@ The comparison starts with 1991 to 2020, the climate normal. Change **First year
 
 One side is the reference. Every other side shows its value and how far it is from the reference. **Differences from** picks another one.
 
-**Tip:** the line above the table says how many years count and how high the stations stand (with two sides, how much higher one stands than the other). Open **Details** for the rest.
+**Tip:** the line above the table says how many years count and how high the stations stand (with two sides, how much higher one stands than the other; with three or four sides worldwide, the heights are under **Details**). Open **Details** for the rest.
 
 <picture class="docs-shot docs-shot-light">
 <img src="/shots/compare/table-light.webp" alt="The choice of the reference and the table of the first four measures on a phone, each station with its value and difference" width="374" height="684" loading="lazy" :zoom="false">
