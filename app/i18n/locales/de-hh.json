@@ -2412,7 +2412,7 @@
       "same": "Twee Sieden sünd de Schätzen för den sülven Oort. Söök för een dorvun en anner Station oder en annern Oort ut.",
       "tooMany": "Keen Schätzen för {place}: För disse Johren müssen {count} Stationen leest warrn, de Server lett {maximum} för een Anfraag to. Söök weniger Johren ut.",
       "leftOut": "{place}: De Server hett bi de Schätzen Bornweerten utlaten, en Datei, de nich ankamen is, oder en Weert, de nich ween kann, dorüm köönt Maanden fehlen.",
-      "leftOutRetry": "De Server hett bi een Schätzen Borndaten weglaten, dorüm künnt Maanden fehlen. Noch mal versöken kann helpen, wenn en Datei nich ankamen is, nich aver bi en Weert, de as nich glöövhaft wegfullen is.",
+      "leftOutRetry": "De Server hett bi een Schätzen Bornweerten utlaten, dorüm köönt Maanden fehlen. Noch mal versöken kann helpen, wenn en Datei nich ankamen is, nich aver bi en Weert, de as nich glöövhaft wegfullen is.",
       "creditNote": "De Maandweerten vun de Stationen sünd de vun den DWD; de vun en Schätzen sünd dorut interpoleert, un de Tallen maakt wetterdienst.",
       "differsText": "De Stationen un Öörd ünnerscheedt sik in Höögde un Ümgegend. Ümtöög vun en Station un niee Reedschoppen warrt nich bekeken: De Weerten vun den DWD sünd nich homogeniseert, un en Schätzen is dorut utrekent.",
       "pending": "{place} warrt mit en Schätzen ut de Stationen rundüm vergleken."
