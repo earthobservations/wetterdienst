@@ -159,3 +159,23 @@ def test_an_error_in_place_of_an_old_window_is_not_kept_a_week(server: Server, t
     server.error = None
     _read(tmp_path, start, end)
     assert len(server.asked) == 3
+
+
+_EMPTY = b'<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" numberReturned="0"/>'
+
+
+def test_an_empty_answer_for_an_old_window_is_not_kept(server: Server, tmp_path: Path) -> None:
+    """FMI has answered a list without observations and then them (GH-5406): each read asks again."""
+    end = NOW - dt.timedelta(days=100)
+    start = end - dt.timedelta(days=1)
+    server.error = _EMPTY
+    for _ in range(2):
+        with pytest.raises(AssertionError):
+            _read(tmp_path, start, end)
+    assert len(server.asked) == 2
+
+    server.error = None
+    _read(tmp_path, start, end)
+    _read(tmp_path, start, end)
+    # the answer with observations is asked once and kept
+    assert len(server.asked) == 3
