@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Zonder {station} zijn het er {count}.",
       "none": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
+      "estimatedWithout": "Geen cijfer voor de geschatte waarden: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Zonder {station} zijn het er {count}.",
+      "estimatedNone": "Geen cijfer voor de geschatte waarden: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
       "remove": "Vergelijken zonder {letter} ({station})",
       "removed": "{station} wordt niet meer vergeleken."
     },

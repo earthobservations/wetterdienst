@@ -33,7 +33,7 @@ export const estimateId = (place: { latitude: number, longitude: number }): stri
 export const isEstimateId = (id: string): boolean => id.startsWith(PREFIX)
 
 /** A station the values of an estimate were made from */
-export interface EstimateStation {
+export interface CompareEstimateStation {
   id: string
   name: string
   elevation: number | null
@@ -45,7 +45,7 @@ export interface EstimateStation {
 
 export interface EstimateFacts {
   /** The stations used in any month, the ones used in most months first, then the closest */
-  stations: EstimateStation[]
+  stations: CompareEstimateStation[]
   /** The lowest and the highest of their heights, in metres; null where none has one */
   heights: [number, number] | null
   /** The years of the period in which every month of a measure has a value: the most any of the temperature and the precipitation has */
@@ -92,7 +92,7 @@ export function estimateOfAnswer(answer: InterpolatedValuesGeoJsonResponse, peri
       months[measure.id] = monthValuesOfGroups(own.map(row => ({ year: Number(row.timestamp.slice(0, 4)), month: Number(row.timestamp.slice(5, 7)), mean: row.value, complete: row.value !== null })))
   }
   const listed = new Map((feature?.stations ?? []).map(station => [station.station_id, station]))
-  const stations: EstimateStation[] = [...monthsOfStation].map(([id, found]) => {
+  const stations: CompareEstimateStation[] = [...monthsOfStation].map(([id, found]) => {
     const station = listed.get(id)
     return { id, name: station?.name ?? id, elevation: station?.elevation ?? null, distanceKm: station?.distance ?? 0, months: found.size }
   }).sort((a, b) => b.months - a.months || a.distanceKm - b.distanceKm)
@@ -118,7 +118,7 @@ export function estimateOfAnswer(answer: InterpolatedValuesGeoJsonResponse, peri
 export const warnsOfHeights = (heights: [number, number] | null): boolean => heights !== null && heights[1] - heights[0] > ESTIMATE_HEIGHT_WARNING_M
 
 /** The closest station used, where it is within `ESTIMATE_NEARBY_KM` of the place, else null */
-export function nearbyStation(stations: readonly EstimateStation[]): EstimateStation | null {
+export function nearbyStation(stations: readonly CompareEstimateStation[]): CompareEstimateStation | null {
   return stations.filter(station => station.distanceKm <= ESTIMATE_NEARBY_KM).sort((a, b) => a.distanceKm - b.distanceKm)[0] ?? null
 }
 

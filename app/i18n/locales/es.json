@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. Sin {station} son {count}.",
       "none": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. No basta con quitar uno.",
+      "estimatedWithout": "Sin cifra para los valores estimados: se necesitan {min} años en común y estos lados tienen {shared}. Sin {station} son {count}.",
+      "estimatedNone": "Sin cifra para los valores estimados: se necesitan {min} años en común y estos lados tienen {shared}. No basta con quitar uno.",
       "remove": "Comparar sin {letter} ({station})",
       "removed": "{station} ya no se compara."
     },

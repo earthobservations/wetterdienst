@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Keen Tall: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Ahn {station} sünd dat {count}.",
       "none": "Keen Tall: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Een dorvun wegtonehmen langt nich.",
+      "estimatedWithout": "Keen Tall för de schätzten Weerten: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Ahn {station} sünd dat {count}.",
+      "estimatedNone": "Keen Tall för de schätzten Weerten: Dat warrt {min} gemeensame Johren bruukt, disse Sieden hebbt {shared}. Een dorvun wegtonehmen langt nich.",
       "remove": "Ahn {letter} ({station}) verglieken",
       "removed": "{station} warrt nich mehr vergleken."
     },

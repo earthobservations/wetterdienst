@@ -213,7 +213,8 @@ export function overlapOf(rollups: readonly MeasureRollup[], window: PeriodYears
   let best: MeasureRollup | undefined
   // a measure an estimate takes no part in says nothing of the years the sides have in common (GH-5424): only where no other is left
   const shared = rollups.filter(rollup => !rollup.notEstimated)
-  for (const rollup of shared.length ? shared : rollups) {
+  const counted = shared.length ? shared : rollups
+  for (const rollup of counted) {
     if (!best || rollup.sharedYears.length > best.sharedYears.length)
       best = rollup
   }
@@ -222,7 +223,7 @@ export function overlapOf(rollups: readonly MeasureRollup[], window: PeriodYears
     years: periodLength(window),
     shared: best?.sharedYears.length ?? 0,
     lacked: best?.sides.map(side => side.lackedYears) ?? [],
-    usable: rollups.some(rollup => rollup.usable),
+    usable: counted.some(rollup => rollup.usable),
   }
 }
 

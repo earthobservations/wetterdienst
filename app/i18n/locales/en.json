@@ -2343,6 +2343,8 @@
     "short": {
       "without": "No figure: {min} shared years are needed, and these sides have {shared}. Without {station} there are {count}.",
       "none": "No figure: {min} shared years are needed, and these sides have {shared}. Taking one of them away is not enough.",
+      "estimatedWithout": "No figure for the estimated values: {min} shared years are needed, and these sides have {shared}. Without {station} there are {count}.",
+      "estimatedNone": "No figure for the estimated values: {min} shared years are needed, and these sides have {shared}. Taking one of them away is not enough.",
       "remove": "Compare without {letter} ({station})",
       "removed": "{station} is no longer compared."
     },

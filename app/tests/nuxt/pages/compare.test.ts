@@ -1097,6 +1097,37 @@ describe('a place compared by an estimate (GH-5424)', () => {
     expect(byId(wrapper, 'compare-estimate-partial').text()).toContain('only 10 of 30 years')
   })
 
+  const SHORT_THREE = `?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/estimate&placeName=&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=&placeAt=47.7610,11.5596`
+
+  it('says of the estimated values only that they give no figure, where the stations still have counts of days', async () => {
+    estimate = { years: [2011, 2020] }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-short').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-short').text()).toContain('No figure for the estimated values: 20 shared years')
+    expect(byId(wrapper, 'compare-status').text()).toContain('No figure for the estimated values')
+  })
+
+  it('announces that nothing can be compared where two sides have too few years, whatever the station counts on its own', async () => {
+    estimate = { years: [2011, 2020] }
+    const wrapper = await mountCompare(ESTIMATE)
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-status').text()).toBe('Comparison loaded. Too few shared years for a figure: 10 of 30.')
+  })
+
+  it('blames no station for short years where the server left source data out', async () => {
+    estimate = { years: [2011, 2020], leftOut: true }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-short').exists()).toBe(false)
+  })
+
+  it('does not say there is no estimate where the server left source data out', async () => {
+    estimate = { empty: true, leftOut: true }
+    const wrapper = await mountCompare(ESTIMATE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-no-values-b').exists()).toBe(false)
+  })
+
   it('keeps two estimates of different places apart, and says so of two of one place', async () => {
     const wrapper = await mountCompare(`?side=dwd/observation/estimate&side=dwd/observation/estimate&placeName=A&placeName=A&placeAt=47.7610,11.5596&placeAt=47.7610,11.5596`)
     await vi.waitFor(() => expect(byId(wrapper, 'compare-same').text()).toContain('the estimate for the same place'))

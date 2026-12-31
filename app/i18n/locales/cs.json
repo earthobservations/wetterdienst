@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Bez {station} je jich {count}.",
       "none": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Odebrat jednu z nich nestačí.",
+      "estimatedWithout": "Žádné číslo pro odhadované hodnoty: je potřeba {min} společných let a tyto strany jich mají {shared}. Bez {station} je jich {count}.",
+      "estimatedNone": "Žádné číslo pro odhadované hodnoty: je potřeba {min} společných let a tyto strany jich mají {shared}. Odebrat jednu z nich nestačí.",
       "remove": "Porovnat bez {letter} ({station})",
       "removed": "{station} se už neporovnává."
     },

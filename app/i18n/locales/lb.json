@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Ouni {station} sinn et der {count}.",
       "none": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Eng dovun ewechzehuelen geet net duer.",
+      "estimatedWithout": "Keng Zuel fir déi geschate Wäerter: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Ouni {station} sinn et der {count}.",
+      "estimatedNone": "Keng Zuel fir déi geschate Wäerter: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Eng dovun ewechzehuelen geet net duer.",
       "remove": "Ouni {letter} ({station}) vergläichen",
       "removed": "{station} gëtt net méi verglach."
     },

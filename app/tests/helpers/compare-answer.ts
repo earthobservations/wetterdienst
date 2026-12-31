@@ -108,6 +108,8 @@ export interface EstimateOptions {
   /** The heights of the three stations used, and how far the first is from the place, in kilometres */
   heights?: [number, number, number]
   distance?: number
+  /** The server left source data out of the estimate */
+  leftOut?: boolean
 }
 
 /** The answer of `/api/interpolate` in `format=geojson` for a place: three stations, and monthly values like Hamburg's, a degree warmer */
@@ -128,7 +130,10 @@ export function interpolateAnswer(query: { timestamp?: string | null, parameters
     return rows
   })
   return {
-    metadata: { provider: PROVIDER, warnings: options.empty ? [{ code: 'point-not-surrounded', message: 'The stations do not surround the point.' }] : [] },
+    metadata: { provider: PROVIDER, warnings: [
+      ...options.empty ? [{ code: 'point-not-surrounded', message: 'The stations do not surround the point.' }] : [],
+      ...options.leftOut ? [{ code: 'source-data-left-out', message: 'Source data was left out.' }] : [],
+    ] },
     features: [{ stations: options.empty ? [] : stations, values }],
   } as unknown as InterpolatedValuesGeoJsonResponse
 }

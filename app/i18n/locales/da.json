@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Intet tal: der kræves {min} fælles år, og disse sider har {shared}. Uden {station} er der {count}.",
       "none": "Intet tal: der kræves {min} fælles år, og disse sider har {shared}. Det er ikke nok at fjerne en af dem.",
+      "estimatedWithout": "Intet tal for de anslåede værdier: der kræves {min} fælles år, og disse sider har {shared}. Uden {station} er der {count}.",
+      "estimatedNone": "Intet tal for de anslåede værdier: der kræves {min} fælles år, og disse sider har {shared}. Det er ikke nok at fjerne en af dem.",
       "remove": "Sammenlign uden {letter} ({station})",
       "removed": "{station} sammenlignes ikke længere."
     },

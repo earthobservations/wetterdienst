@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Senza {station} sono {count}.",
       "none": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Toglierne uno non basta.",
+      "estimatedWithout": "Nessun valore per i dati stimati: servono {min} anni in comune e questi lati ne hanno {shared}. Senza {station} sono {count}.",
+      "estimatedNone": "Nessun valore per i dati stimati: servono {min} anni in comune e questi lati ne hanno {shared}. Toglierne uno non basta.",
       "remove": "Confronta senza {letter} ({station})",
       "removed": "{station} non è più nel confronto."
     },

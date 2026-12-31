@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Ohne {station} sind es {count}.",
       "none": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Eine davon wegzunehmen reicht nicht.",
+      "estimatedWithout": "Keine Zahl für die geschätzten Werte: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Ohne {station} sind es {count}.",
+      "estimatedNone": "Keine Zahl für die geschätzten Werte: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Eine davon wegzunehmen reicht nicht.",
       "remove": "Ohne {letter} ({station}) vergleichen",
       "removed": "{station} wird nicht mehr verglichen."
     },

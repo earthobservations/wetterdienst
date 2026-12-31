@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. Sans {station}, il y en a {count}.",
       "none": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. En retirer un ne suffit pas.",
+      "estimatedWithout": "Aucun chiffre pour les valeurs estimées : il faut {min} années communes et ces côtés en ont {shared}. Sans {station}, il y en a {count}.",
+      "estimatedNone": "Aucun chiffre pour les valeurs estimées : il faut {min} années communes et ces côtés en ont {shared}. En retirer un ne suffit pas.",
       "remove": "Comparer sans {letter} ({station})",
       "removed": "{station} n'est plus comparée."
     },

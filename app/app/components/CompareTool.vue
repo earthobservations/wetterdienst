@@ -552,13 +552,14 @@ const context = computed(() => {
 
 /**
  * Where three or four sides have too few years in common for any figure: how many they have, and the side whose removal leaves the most, if that is enough.
- * Not where DWD did not deliver every file: the years may be missing for that reason, and no station is to blame.
+ * Not where DWD did not deliver every file, or the server left source data out of an estimate: the years may be missing for that reason, and no station
+ * is to blame. `estimated`: a count of days of the stations has a figure all the same, so what is said is said of the estimated values only (GH-5424).
  */
 const short = computed(() => {
   const read = records.value
   const years = loadedPeriod.value
   const found = facts.value
-  if (source.value === 'ghcn' || status.value !== 'done' || !read || !years || !found || !many.value || unread.value.length || hasOutage(read))
+  if (source.value === 'ghcn' || status.value !== 'done' || !read || !years || !found || !many.value || unread.value.length || hasOutage(read) || hasLeftOut(read))
     return null
   const months = found.map(side => read.months.get(side.id) ?? {})
   const sharedOf = (kept: number[]) => overlapOf(rollUpAll(kept.map(at => months[at]!), years, 'dwd', kept.map(at => !!found[at]!.estimate)), years).shared
@@ -573,7 +574,7 @@ const short = computed(() => {
     if (left >= MIN_SHARED_YEARS && left >= (best?.shared ?? 0))
       best = { slot: chosen.value[index]!.slot, letter: side.letter, name: side.name, shared: left }
   }
-  return { shared, best }
+  return { shared, best, estimated: rollUpAll(months, years, 'dwd', found.map(side => !!side.estimate)).some(rollup => rollup.usable) }
 })
 
 function removeForYears() {
@@ -660,10 +661,10 @@ const stateText = computed(() => {
   if (status.value === 'loading')
     return loadingLabel.value
   if (short.value) {
-    const { shared, best } = short.value
+    const { shared, best, estimated } = short.value
     return best
-      ? t('compare.short.without', { min: MIN_SHARED_YEARS, shared, station: sideLabel(best), count: best.shared })
-      : t('compare.short.none', { min: MIN_SHARED_YEARS, shared })
+      ? t(estimated ? 'compare.short.estimatedWithout' : 'compare.short.without', { min: MIN_SHARED_YEARS, shared, station: sideLabel(best), count: best.shared })
+      : t(estimated ? 'compare.short.estimatedNone' : 'compare.short.none', { min: MIN_SHARED_YEARS, shared })
   }
   const current = context.value
   if (!current)
@@ -903,11 +904,11 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
             </div>
             <template v-else>
-              <p v-for="side in records?.failed?.length ? [] : withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
+              <p v-for="side in records?.failed?.length ? [] : withoutValues.filter(side => !side.estimate?.leftOut)" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
                 {{ side.estimate ? t('compare.estimate.noValues', { letter: side.letter, place: side.estimate.place }) : t('compare.noValues', { letter: side.letter, station: side.name }) }}
               </p>
               <!-- a side with no values at all leaves no comparison to say this in -->
-              <CompareShort v-if="short && !context" :shared="short.shared" :best="short.best" @remove="removeForYears" />
+              <CompareShort v-if="short && !context" :shared="short.shared" :best="short.best" :estimated="short.estimated" @remove="removeForYears" />
             </template>
 
             <template v-if="context">
@@ -948,7 +949,7 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
                     {{ line.text }}
                   </li>
                 </ul>
-                <CompareShort v-if="short" :shared="short.shared" :best="short.best" @remove="removeForYears" />
+                <CompareShort v-if="short" :shared="short.shared" :best="short.best" :estimated="short.estimated" @remove="removeForYears" />
                 <div v-if="outageNow">
                   <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" data-testid="compare-outage-retry" @click="load()" />
                 </div>

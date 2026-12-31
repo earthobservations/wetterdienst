@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Bez {station} jest ich {count}.",
       "none": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
+      "estimatedWithout": "Brak liczby dla wartości szacowanych: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Bez {station} jest ich {count}.",
+      "estimatedNone": "Brak liczby dla wartości szacowanych: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
       "remove": "Porównaj bez {letter} ({station})",
       "removed": "{station} nie jest już porównywana."
     },
