@@ -652,8 +652,8 @@
       "raw": "Surowy JSON",
       "failed": "Zapytanie nie powiodło się",
       "answered": "Liczba wierszy: {count}",
-      "yesterday": {
-        "title": "Jaka była wczoraj pogoda?",
+      "day": {
+        "title": "Jaka była pogoda danego dnia?",
         "text": "Dobowe temperatury i opad na jednej stacji.",
         "empty": "Stacja nie ma wartości dla tego dnia."
       },

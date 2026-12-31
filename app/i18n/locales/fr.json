@@ -652,8 +652,8 @@
       "raw": "JSON brut",
       "failed": "La requête a échoué",
       "answered": "Lignes : {count}",
-      "yesterday": {
-        "title": "Quel temps faisait-il hier ?",
+      "day": {
+        "title": "Quel temps faisait-il un jour donné ?",
         "text": "Les températures et précipitations quotidiennes d'une station.",
         "empty": "La station n'a pas de valeur pour ce jour."
       },

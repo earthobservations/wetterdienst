@@ -652,8 +652,8 @@
       "raw": "Surový JSON",
       "failed": "Požadavek selhal",
       "answered": "Počet řádků: {count}",
-      "yesterday": {
-        "title": "Jaké bylo včera počasí?",
+      "day": {
+        "title": "Jaké bylo počasí v určitý den?",
         "text": "Denní teploty a srážky jedné stanice.",
         "empty": "Stanice pro tento den nemá hodnotu."
       },

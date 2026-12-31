@@ -652,8 +652,8 @@
       "raw": "Rohet JSON",
       "failed": "De Anfraag is fehlslaan",
       "answered": "Regen: {count}",
-      "yesterday": {
-        "title": "Woans weer dat Wedder güstern?",
+      "day": {
+        "title": "Woans weer dat Wedder an en Dag?",
         "text": "De Dagesweerten vun Temperatur un Nedderslag vun een Station.",
         "empty": "De Station hett för dissen Dag keen Weert."
       },

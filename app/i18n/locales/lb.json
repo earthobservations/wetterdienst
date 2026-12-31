@@ -652,8 +652,8 @@
       "raw": "Réit JSON",
       "failed": "D'Ufro ass feelgeschloen",
       "answered": "Zeilen: {count}",
-      "yesterday": {
-        "title": "Wéi war d'Wieder gëschter?",
+      "day": {
+        "title": "Wéi war d'Wieder un engem Dag?",
         "text": "D'Deeswäerter vun Temperatur an Nidderschlag vun enger Statioun.",
         "empty": "D'Statioun huet fir dësen Dag kee Wäert."
       },

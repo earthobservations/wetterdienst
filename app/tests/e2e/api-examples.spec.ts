@@ -150,6 +150,17 @@ test.describe('the examples of the API page', () => {
     await expect(page.getByTestId('api-example-answer').getByRole('cell', { name: '4.2' })).toHaveCount(0)
   })
 
+  // DWD publishes a day's values the next morning (about 09:00 UTC): early in the day the default must not be yesterday
+  test('asks for the day before yesterday by default, early in the morning', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-31T06:00:00Z'))
+    await page.goto('/api')
+    for (const question of ['What was the weather on a day?', 'What was it between the stations?', 'Which station is closest with a value?']) {
+      await pick(page, question)
+      await expect(page.getByLabel('Date')).toHaveValue('2026-12-29')
+      await expect(example(page).getByRole('region', { name: 'REST' })).toContainText('timestamp=2026-12-29')
+    }
+  })
+
   test('runs nothing while a field is empty', async ({ page }) => {
     await page.goto('/api')
     await page.getByLabel('Date').fill('')

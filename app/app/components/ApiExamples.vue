@@ -12,12 +12,14 @@ const selected = defineModel<string>({ required: true })
 const { t, locale } = useI18n()
 const { parameterLabel } = useParameterLabel()
 
-const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-const recent = `${new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10)}/${yesterday}`
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+const yesterday = daysAgo(1)
+const recent = `${daysAgo(31)}/${yesterday}`
 const previousYear = new Date().getUTCFullYear() - 1
 // Low German and Luxembourgish readers are given German, as the app's other pages do
 const language = () => ['de-hh', 'lb'].includes(locale.value) ? 'de' : WARNING_LANGUAGES.includes(locale.value) ? locale.value : 'en'
-const values = reactive<ExampleValues>({ station: '01975', point: '50.11,8.68', day: yesterday, recent, firstYear: previousYear - 9, lastYear: previousYear, wmo: '10381', language: language() })
+// DWD publishes a day's values the next morning, so the day asked for by default is the one before yesterday, which has them at any hour
+const values = reactive<ExampleValues>({ station: '01975', point: '50.11,8.68', day: daysAgo(2), recent, firstYear: previousYear - 9, lastYear: previousYear, wmo: '10381', language: language() })
 watch(locale, () => values.language = language())
 
 const example = computed<ApiExample>(() => API_EXAMPLES.find(entry => entry.id === selected.value) ?? API_EXAMPLES[0]!)

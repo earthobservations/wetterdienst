@@ -652,8 +652,8 @@
       "raw": "Rå JSON",
       "failed": "Forespørgslen mislykkedes",
       "answered": "Rækker: {count}",
-      "yesterday": {
-        "title": "Hvordan var vejret i går?",
+      "day": {
+        "title": "Hvordan var vejret en bestemt dag?",
         "text": "Døgnets temperaturer og nedbør ved én station.",
         "empty": "Stationen har ingen værdi for denne dag."
       },

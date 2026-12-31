@@ -652,8 +652,8 @@
       "raw": "Raw JSON",
       "failed": "The request failed",
       "answered": "Rows: {count}",
-      "yesterday": {
-        "title": "What was the weather yesterday?",
+      "day": {
+        "title": "What was the weather on a day?",
         "text": "The daily temperatures and precipitation of one station.",
         "empty": "The station has no value for this day."
       },

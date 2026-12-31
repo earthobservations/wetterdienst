@@ -652,8 +652,8 @@
       "raw": "Rohes JSON",
       "failed": "Die Anfrage ist fehlgeschlagen",
       "answered": "Zeilen: {count}",
-      "yesterday": {
-        "title": "Wie war das Wetter gestern?",
+      "day": {
+        "title": "Wie war das Wetter an einem Tag?",
         "text": "Die Tageswerte von Temperatur und Niederschlag einer Station.",
         "empty": "Die Station hat für diesen Tag keinen Wert."
       },

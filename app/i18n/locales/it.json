@@ -652,8 +652,8 @@
       "raw": "JSON grezzo",
       "failed": "La richiesta non è riuscita",
       "answered": "Righe: {count}",
-      "yesterday": {
-        "title": "Che tempo ha fatto ieri?",
+      "day": {
+        "title": "Che tempo ha fatto in un dato giorno?",
         "text": "Le temperature e le precipitazioni giornaliere di una stazione.",
         "empty": "La stazione non ha un valore per questo giorno."
       },

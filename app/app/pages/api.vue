@@ -46,7 +46,7 @@ const endpoints = [
   { name: 'glossary', path: '/api/glossary', descKey: 'api.endpoints.glossary' },
   { name: 'settings', path: '/api/settings', descKey: 'api.endpoints.settings' },
   { name: 'stations', example: 'nearest', descKey: 'api.endpoints.stations' },
-  { name: 'values', example: 'yesterday', descKey: 'api.endpoints.values' },
+  { name: 'values', example: 'day', descKey: 'api.endpoints.values' },
   { name: 'statistics', example: 'frost', descKey: 'api.endpoints.statistics' },
   { name: 'interpolate', example: 'between', descKey: 'api.endpoints.interpolate' },
   { name: 'summarize', example: 'summary', descKey: 'api.endpoints.summarize' },
@@ -67,7 +67,7 @@ const formats = [
   { names: 'html, png, jpg, svg, pdf', descKey: 'api.formatChart' },
 ]
 
-const selected = ref('yesterday')
+const selected = ref('day')
 async function open(example: string) {
   selected.value = example
   await nextTick()

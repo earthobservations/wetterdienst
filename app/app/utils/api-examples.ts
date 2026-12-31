@@ -94,7 +94,7 @@ function wide(body: { metadata?: { parameters?: { name: string, unit_symbol?: st
 
 export const API_EXAMPLES: ApiExample[] = [
   {
-    id: 'yesterday',
+    id: 'day',
     icon: 'i-ph-calendar-blank',
     inputs: ['station', 'day'],
     request: values => ({

@@ -652,8 +652,8 @@
       "raw": "Ruwe JSON",
       "failed": "Het verzoek is mislukt",
       "answered": "Rijen: {count}",
-      "yesterday": {
-        "title": "Wat voor weer was het gisteren?",
+      "day": {
+        "title": "Wat voor weer was het op een bepaalde dag?",
         "text": "De dagtemperaturen en neerslag van één station.",
         "empty": "Het station heeft geen waarde voor deze dag."
       },

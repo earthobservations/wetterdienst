@@ -652,8 +652,8 @@
       "raw": "JSON sin procesar",
       "failed": "La petición ha fallado",
       "answered": "Filas: {count}",
-      "yesterday": {
-        "title": "¿Qué tiempo hizo ayer?",
+      "day": {
+        "title": "¿Qué tiempo hizo un día concreto?",
         "text": "Las temperaturas y la precipitación diarias de una estación.",
         "empty": "La estación no tiene un valor para este día."
       },

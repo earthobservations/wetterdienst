@@ -84,7 +84,7 @@ describe('the answers of the examples', () => {
   const metadata = { parameters: [{ name: 'temperature_air_max_2m', unit_symbol: '°C' }, { name: 'precipitation_amount', unit_symbol: 'mm' }] }
 
   it('names the unit the answer gives in the table head, and one row per day', () => {
-    const answer = read('yesterday', {
+    const answer = read('day', {
       metadata,
       values: [
         { timestamp: '2026-01-15T00:00:00+00:00', parameter: 'temperature_air_max_2m', value: 4.2 },
@@ -121,7 +121,7 @@ describe('the answers of the examples', () => {
 
   it('gives no row for a value that is none, so that an answer of them reads as empty', () => {
     const row = { timestamp: '2026-01-15T00:00:00+00:00', parameter: 'temperature_air_mean_2m', value: null, taken_station_ids: [], taken_station_id: null, distance: null }
-    for (const id of ['yesterday', 'between', 'summary'])
+    for (const id of ['day', 'between', 'summary'])
       expect(read(id, { values: [row] }).rows, id).toEqual([])
   })
 
