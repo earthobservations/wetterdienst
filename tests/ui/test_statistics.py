@@ -204,6 +204,7 @@ def test_the_block_says_what_was_calculated() -> None:
         "max_missing": 0,
         "max_missing_run": None,
         "window": None,
+        "timezone": None,
         "max_rows": None,
     }
     assert metadata["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
@@ -688,3 +689,25 @@ def test_the_server_s_mode_of_a_check_holds_where_a_request_gives_none(monkeypat
     assert response.status_code == 200, response.text
     assert _only_group(response.json())["max"] == 99.0
     assert _only_group(_rest(**_JANUARY_DAYS, plausibility_range="hard").json())["max"] == 2.0
+
+
+@pytest.mark.parametrize(
+    ("params", "status", "said"),
+    [
+        ({"timezone": "Europe/Berln"}, 422, "Did you mean Europe/Berlin?"),
+        ({"timezone": "Europe/Berlin"}, 400, "Invalid `timezone`: the day a daily value covers"),
+        ({"timezone": "UTC"}, 200, "calculated per group"),
+    ],
+)
+def test_the_timezone_of_a_request_is_checked(params: dict[str, str], status: int, said: str) -> None:
+    """A name that is no zone before anything is read, a zone for daily values once their resolution is known."""
+    response = _rest(aggregate="max", **params)
+    assert response.status_code == status, response.text
+    assert said in response.text
+
+
+def test_the_command_line_takes_a_timezone() -> None:
+    """`--timezone` is the option of the other surfaces."""
+    result = _cli("--aggregate=max", "--timezone=Europe/Berln")
+    assert result.exit_code != 0
+    assert "Did you mean Europe/Berlin?" in result.output

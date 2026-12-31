@@ -4136,6 +4136,24 @@
             "description": "A moving window the values are read through before anything else: `sum:3d` (totals of 3 days, for amounts such as precipitation), `mean:7d`, `sum:6h`. A window is dated as its last step and has a value only where each of its steps has a reading; `filter`, the aggregates and a group's `searched` are of windows. Not with `sum` or `longest_run`."
           },
           {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone whose calendar `year`, `month`, `day` and `hour` are read in, by name: `Europe/Berlin`. It applies to `filter`, `by`, `sort` and `year_start`, and a `timestamp` without an offset is read in it, so that `2024` is the local year. Timestamps of the answer stay UTC. Only for values finer than daily (the day of a daily value is the provider's own). Default UTC.",
+              "title": "Timezone"
+            },
+            "description": "The time zone whose calendar `year`, `month`, `day` and `hour` are read in, by name: `Europe/Berlin`. It applies to `filter`, `by`, `sort` and `year_start`, and a `timestamp` without an offset is read in it, so that `2024` is the local year. Timestamps of the answer stay UTC. Only for values finer than daily (the day of a daily value is the provider's own). Default UTC."
+          },
+          {
             "name": "having",
             "in": "query",
             "required": false,
@@ -10567,6 +10585,18 @@
             ],
             "title": "Window",
             "description": "The moving window the values were read through, as read; null: none."
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The time zone whose calendar the groups and the conditions follow; null: UTC."
           }
         },
         "type": "object",
@@ -10582,7 +10612,8 @@
           "max_missing",
           "max_rows",
           "max_missing_run",
-          "window"
+          "window",
+          "timezone"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."

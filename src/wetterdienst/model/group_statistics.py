@@ -43,9 +43,11 @@ usage error without its cost.
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import json
 import logging
 import re
+import zoneinfo
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -69,6 +71,7 @@ from wetterdienst.model.option_grammar import (
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
 from wetterdienst.model.series_report import latest_complete
 from wetterdienst.model.unit import Unit
+from wetterdienst.util.datetime import localize
 from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,  # noqa: F401
@@ -114,6 +117,12 @@ MAX_CELLS: Final = 1_500_000
 COMPACT_GROUPS: Final = 50_000
 #: the words of the options that are kept for a later version, so that no column or aggregate takes their names
 RESERVED_BY: Final = ("decade", "season", "week", "quarter", "timezone")
+#: the names of UTC, whose calendar is the one without a `timezone`, so that a value of any resolution takes them
+_UTC_NAMES: Final = frozenset(
+    {"UTC", "Etc/UTC", "UCT", "Etc/UCT", "Universal", "Etc/Universal", "Zulu", "Etc/Zulu", "GMT", "Etc/GMT"}
+)
+#: names a system's zone database lists which are no time zone a caller can mean
+_NO_ZONE_NAMES: Final = frozenset({"Factory", "localtime", "posixrules"})
 RESERVED_AGGREGATES: Final = ("window", "std", "var")
 #: `window`: a function, a length and its unit, `sum:3d`; the longest is a leap year
 _WINDOW: Final = re.compile(r"(sum|mean):([0-9]{1,5})(d|h)")
@@ -443,6 +452,13 @@ class StatisticsPlan:
     max_rows: int | None = None
     #: the moving window the values are read through before anything else; None: the readings themselves
     window: Window | None = None
+    #: the time zone whose calendar `filter`, `by` and `year_start` follow, as asked; None: UTC
+    timezone: str | None = None
+
+    @property
+    def zone(self) -> str | None:
+        """The time zone to convert into for the calendar, None where it is that of UTC."""
+        return None if self.timezone is None or self.timezone in _UTC_NAMES else self.timezone
 
     @property
     def time_conditions(self) -> tuple[Condition, ...]:
@@ -521,6 +537,7 @@ class StatisticsPlan:
             "max_missing_run": self.max_missing_run,
             "max_rows": self.max_rows,
             "window": self.window.text() if self.window else None,
+            "timezone": self.timezone,
         }
 
 
@@ -654,6 +671,7 @@ def parse_statistics(  # noqa: C901
     per: str | None = None,
     max_rows: int | str | None = None,
     window: str | None = None,
+    timezone: str | None = None,
 ) -> StatisticsPlan:
     """Read the options of a request for statistics into a `StatisticsPlan`, or raise `RowSelectionError`.
 
@@ -801,6 +819,7 @@ def parse_statistics(  # noqa: C901
     moving = _read_window(window, aggregates)
     return StatisticsPlan(
         window=moving,
+        timezone=_read_timezone(timezone),
         aggregate=aggregates,
         by=columns,
         conditions=conditions,
@@ -812,6 +831,48 @@ def parse_statistics(  # noqa: C901
         max_missing=missing,
         max_missing_run=run,
         max_rows=cap,
+    )
+
+
+def _zone_names() -> frozenset[str]:
+    """Name the time zones: those of the system's zone database, else those of the `tzdata` package."""
+    return frozenset(zoneinfo.available_timezones()) - _NO_ZONE_NAMES
+
+
+def _known_to_polars(name: str) -> bool:
+    """Tell whether polars, which works the calendar of a zone out with rules of its own, knows it."""
+    import polars as pl  # noqa: PLC0415
+
+    try:
+        pl.Series([dt.datetime(2000, 1, 1, tzinfo=dt.UTC)]).dt.convert_time_zone(name)
+    except pl.exceptions.ComputeError:
+        return False
+    return True
+
+
+def _read_timezone(timezone: str | None) -> str | None:
+    """Read `timezone`, the name of a time zone in the case it is written in, None where none is given."""
+    if timezone is None or timezone == "":
+        return None
+    name = str(timezone).strip()
+    if name in _UTC_NAMES:
+        return name
+    names = _zone_names()
+    if name in names and _known_to_polars(name):
+        return name
+    close = next((known for known in sorted(names) if known.lower() == name.lower()), None)
+    if close is None:
+        close = next(iter(difflib.get_close_matches(name, sorted(names), n=1)), None)
+    hint = f"did you mean {close}? " if close else ""
+    if name[:1] in "+-" or name.upper().startswith(("UTC+", "UTC-", "GMT+", "GMT-")):
+        # `Etc/GMT-1` is UTC+1: the sign of these names is the other way round, so none is suggested
+        hint = "give the zone by the name of a place, which also follows its summer time. "
+    raise _refusal(
+        "timezone",
+        "not the name of a time zone",
+        found=repr(name[:40]),
+        expected="the name of a time zone of the IANA database, or UTC",
+        hint=f"{hint}Example: timezone=Europe/Berlin",
     )
 
 
@@ -1090,6 +1151,12 @@ def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[
     A sum of a pressure, a mean of a direction, `by=hour` of daily values, a `month` condition of annual ones: each is
     well written and cannot be applied to this series, so it is a `RowSelectionRefusedError`, the request's to change.
     """
+    if plan.zone is not None and resolution in ("daily", "monthly", "annual"):
+        message = (
+            f"Invalid `timezone`: the day a {resolution} value covers is the provider's own, which a time zone cannot "
+            f"move; found {plan.zone}. Leave `timezone` out, or ask for hourly or finer values."
+        )
+        raise RowSelectionRefusedError(message)
     if plan.window is not None:
         _refuse_window(plan.window, meta, resolution)
     units: dict[str, Unit | None] = {}
@@ -1159,13 +1226,48 @@ def _season_year(year: int, month: int, year_start: int) -> int:
     return year + (1 if year_start > 1 and month >= year_start else 0)
 
 
-def _season_bounds(year: int, year_start: int) -> tuple[dt.datetime, dt.datetime]:
-    """Give the first and the last instant of the year a season is named by, within the years 1 to 9999."""
+def _season_bounds(year: int, year_start: int, zone: str | None = None) -> tuple[dt.datetime, dt.datetime]:
+    """Give the first and the last instant of the year a season is named by, within the years 1 to 9999.
+
+    With a `zone` it is the year of that zone's calendar.
+    """
     year = min(max(year, 1), 9999)
     if year_start == 1:
-        return dt.datetime(year, 1, 1, tzinfo=dt.UTC), dt.datetime(year, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
-    end = dt.datetime(year, year_start, 1, tzinfo=dt.UTC) - dt.timedelta(microseconds=1)
-    return dt.datetime(max(year - 1, 1), year_start, 1, tzinfo=dt.UTC), end
+        low = dt.datetime(year, 1, 1, tzinfo=dt.UTC)
+        high = dt.datetime(year, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+    else:
+        low = dt.datetime(max(year - 1, 1), year_start, 1, tzinfo=dt.UTC)
+        high = dt.datetime(year, year_start, 1, tzinfo=dt.UTC) - dt.timedelta(microseconds=1)
+    if zone is None:
+        return low, high
+    low = localize(low.replace(tzinfo=None), zone)
+    if year < 9999 or year_start > 1:
+        after = high.replace(tzinfo=None) + dt.timedelta(microseconds=1)
+        high = localize(after, zone) - dt.timedelta(microseconds=1)
+    return low, high
+
+
+def _local_month(stamp: dt.datetime, zone: str | None) -> tuple[int, int]:
+    """Give the year and the month a stamp lies in, by the calendar of `zone` (None: UTC)."""
+    if zone is None:
+        return stamp.year, stamp.month
+    import polars as pl  # noqa: PLC0415
+
+    local = pl.Series([stamp]).dt.convert_time_zone(zone)
+    return local.dt.year().item(), local.dt.month().item()
+
+
+def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
+    """Give the first step of a sub-daily resolution at or after a stamp: where a period of another zone begins.
+
+    A day of a zone half an hour off UTC begins between two hourly steps, and the step before it is the day before's.
+    """
+    if resolution in _STEP:
+        return _on_the_clock(stamp, _STEP[resolution], up=True)
+    if resolution not in ("hourly", "6_hours"):
+        return stamp
+    floor = _floor(resolution, stamp)
+    return floor if floor == stamp else floor + dt.timedelta(hours=_RESOLUTION_HOURS[resolution])
 
 
 def _floor(resolution: str, stamp: dt.datetime) -> dt.datetime:
@@ -1389,7 +1491,7 @@ def _doubted_in_windows(
     return groups
 
 
-def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str, zone: str | None = None) -> pl.DataFrame:
     """Put the cells of the groups into stretches, within which steps follow one another, and number each stretch's.
 
     A stretch is the cells of one group in the order of time, so that no run reaches into another group. A step a
@@ -1399,7 +1501,7 @@ def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.Data
     """
     import polars as pl  # noqa: PLC0415
 
-    stamp = pl.col("timestamp")
+    stamp = pl.col("timestamp") if zone is None else pl.col("timestamp").dt.convert_time_zone(zone)
     month = stamp.dt.year().cast(pl.Int32) * 12 + stamp.dt.month()
     # months between two neighbouring cells of a stretch: one, and twelve for the years of annual values
     apart = 12 if resolution == "annual" else 1
@@ -1490,11 +1592,14 @@ def _longest_runs(stretches: pl.DataFrame, matched: pl.DataFrame, keys: list[str
     )
 
 
-def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str]) -> pl.DataFrame:
-    """Add the calendar parts a group or a condition reads as columns: UTC, the year a season ends in."""
+def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str], zone: str | None = None) -> pl.DataFrame:
+    """Add the calendar parts a group or a condition reads as columns: of `zone` (None: UTC), the year a season ends in.
+
+    The stamps themselves stay as they are.
+    """
     import polars as pl  # noqa: PLC0415
 
-    stamp = pl.col("timestamp")
+    stamp = pl.col("timestamp") if zone is None else pl.col("timestamp").dt.convert_time_zone(zone)
     parts = {
         "year": stamp.dt.year()
         if year_start == 1
@@ -1646,7 +1751,7 @@ def reduce_series(  # noqa: C901, PLR0915
         # from here on a value is a window: what is searched, counted and missing is counted in windows
         frame = _windowed(frame, plan.window, series.resolution)
 
-    looked = keep(_keyed(frame, plan.year_start, calendar), plan.time_conditions)
+    looked = keep(_keyed(frame, plan.year_start, calendar, plan.zone), plan.time_conditions)
     matched = keep(looked, plan.value_conditions)
     if not plan.by:
         looked = looked.with_columns(pl.lit(0).alias("_all"))
@@ -1660,11 +1765,14 @@ def reduce_series(  # noqa: C901, PLR0915
         plan.window is not None and not series.forecast and not _coarser(readings, series.resolution)
     )
     expected = cells = None
+    if plan.zone is not None and w0 is not None:
+        # a zone's day need not begin on a step: the steps of the window are those from the first one in it
+        w0 = _first_step(series.resolution, w0)
     if known and (first_ts is not None or w0 is not None):
         period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)
         if period is not None:
             cells = _cells(series.resolution, period[0], period[1], own_stamp=period[2])
-            cells = keep(_keyed(cells, plan.year_start, calendar), plan.time_conditions)
+            cells = keep(_keyed(cells, plan.year_start, calendar, plan.zone), plan.time_conditions)
             if not plan.by:
                 cells = cells.with_columns(pl.lit(0).alias("_all"))
             # a group is a period with a step inside the window (without one, inside the values): the months of a year
@@ -1717,7 +1825,7 @@ def reduce_series(  # noqa: C901, PLR0915
     runs = "longest_run" in plan.aggregate
     stretches = None
     if (limit is not None or runs) and expected is not None and cells is not None:
-        stretches = _stretches(cells, keys, series.resolution)
+        stretches = _stretches(cells, keys, series.resolution, plan.zone)
     if limit is not None:
         if stretches is None:
             base = base.with_columns(pl.lit(None, pl.Int64).alias("missing_run"))
@@ -1951,8 +2059,13 @@ def _period(
         start_at, end_at = (w0, w1 or now) if w0 is not None else (first_ts, last_ts)
         if start_at is None or end_at is None:
             return None
-        low = _season_bounds(_season_year(start_at.year, start_at.month, plan.year_start), plan.year_start)[0]
-        high = _season_bounds(_season_year(end_at.year, end_at.month, plan.year_start), plan.year_start)[1]
+        zone = plan.zone
+        first_season = _season_year(*_local_month(start_at, zone), plan.year_start)
+        low = _season_bounds(first_season, plan.year_start, zone)[0]
+        last_season = _season_year(*_local_month(end_at, zone), plan.year_start)
+        high = _season_bounds(last_season, plan.year_start, zone)[1]
+        if zone is not None:
+            low = _first_step(resolution, low)
         return (low, high, False) if low <= high else None
     from wetterdienst.metadata.resolution import Resolution  # noqa: PLC0415
 

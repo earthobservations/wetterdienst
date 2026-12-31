@@ -933,6 +933,10 @@ Options:
                                   step has a reading; --filter, the aggregates and a group's
                                   searched are of windows. Not with the aggregates sum or
                                   longest_run
+  --timezone TEXT                 The time zone whose calendar year, month, day and hour are read
+                                  in, by name, such as Europe/Berlin. A --timestamp without an
+                                  offset is read in it too. Timestamps of the answer stay UTC. Only
+                                  for values finer than daily. Default UTC
   --having TEXT                   Keep the groups that meet conditions on the results, written as
                                   --filter: the aggregates asked for, searched, expected, complete
                                   (the word alone is complete=1). Example: 'count>=100' or

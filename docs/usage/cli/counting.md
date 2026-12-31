@@ -84,6 +84,11 @@ with `--rank` or `--distance`. Choose the time with
   `sum:3d` (totals of 3 days) or `mean:7d`. A window belongs to its last step. Not with the aggregates `sum` or
   `longest_run`.
 
+- **`--timezone`** · text · optional
+
+  The [time zone](../restapi/statistics.md#local-time) whose calendar the groups and conditions follow, such as
+  `Europe/Berlin`. Only for values finer than daily.
+
 - **`--year-start`** · whole number, 1 to 12 · optional
 
   The month a year begins (default 1). Needs `year` in `--by`. With 12, December 2019 to November 2020 is 2020.

@@ -4115,6 +4115,15 @@ def kostra(
     ),
 )
 @click.option(
+    "--timezone",
+    type=click.STRING,
+    help=(
+        "The time zone whose calendar year, month, day and hour are read in, by name, such as Europe/Berlin. A "
+        "--timestamp without an offset is read in it too. Timestamps of the answer stay UTC. Only for values finer "
+        "than daily. Default UTC"
+    ),
+)
+@click.option(
     "--having",
     type=click.STRING,
     help=(
@@ -4192,6 +4201,7 @@ def statistics(
     max_missing: int | None,
     max_missing_run: int | None,
     window: str | None,
+    timezone: str | None,
     having: str | None,
     sort: str | None,
     first: int | None,
@@ -4246,6 +4256,7 @@ def statistics(
             "max_missing": max_missing,
             "max_missing_run": max_missing_run,
             "window": window,
+            "timezone": timezone,
             "having": having,
             "sort": sort,
             "first": first,

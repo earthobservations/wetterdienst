@@ -442,7 +442,53 @@ def parse_date_window(date_string: str) -> tuple[dt.datetime, dt.datetime]:
     return start, end_exclusive - dt.timedelta(microseconds=1)
 
 
-def parse_timestamp_window(timestamp: str) -> tuple[dt.datetime, dt.datetime]:
+def localize(wall: dt.datetime, zone: str) -> dt.datetime:
+    """Give the instant a wall clock time names in a time zone, in UTC.
+
+    A time the clock shows twice (it was set back) is the earlier of the two. A time it never shows (it was set forward
+    over it) is the instant of that change. The zone rules are polars' own, which also tells the calendar of a zoned
+    `statistics`, so that a bound and a group cannot disagree.
+
+    Args:
+        wall: a date and time without a zone
+        zone: the name of a time zone, such as `Europe/Berlin`
+
+    Returns:
+        The instant, in UTC; `wall` read as UTC where that instant is outside the years a `datetime` holds
+
+    """
+    import polars as pl  # noqa: PLC0415
+
+    probe = wall
+    try:
+        # a change of the clock skips at most a day (Samoa, 2011), in steps of no less than 15 minutes
+        for _ in range(4 * 48):
+            found = (
+                pl.Series([probe])
+                .dt.replace_time_zone(zone, ambiguous="earliest", non_existent="null")
+                .dt.convert_time_zone("UTC")
+                .item()
+            )
+            if found is not None:
+                return found
+            probe += dt.timedelta(minutes=15)
+    except (OverflowError, ValueError):
+        pass
+    return wall.replace(tzinfo=ZoneInfo("UTC"))
+
+
+def _bound_in(part: str, value: dt.datetime, zone: str) -> dt.datetime:
+    """Read a bound of a `timestamp`, parsed as UTC, in `zone` where its text names no offset."""
+    try:
+        if dt.datetime.fromisoformat(part).tzinfo is not None:
+            return value
+    except ValueError:
+        # a year or a month, which takes no offset
+        pass
+    return localize(value.replace(tzinfo=None), zone)
+
+
+def parse_timestamp_window(timestamp: str, zone: str | None = None) -> tuple[dt.datetime, dt.datetime]:
     """Read a `timestamp` of a request into the window it names, closed on both sides.
 
     The one date or the range `timestamp_parts` allows: the window opens with the span the first part names and closes
@@ -450,15 +496,28 @@ def parse_timestamp_window(timestamp: str) -> tuple[dt.datetime, dt.datetime]:
 
     Args:
         timestamp: the text of the request, e.g. `2020`, `2020-05-01T12:00:00Z` or `2020/2021`
+        zone: the time zone a bound without an offset is read in; None reads it in UTC
 
     Returns:
         The first and last instant the text covers
 
     """
     parts = timestamp_parts(timestamp)
-    start, _ = parse_date_window(parts[0])
-    _, end = parse_date_window(parts[-1])
-    return start, end
+    if zone is None:
+        start, _ = parse_date_window(parts[0])
+        _, end = parse_date_window(parts[-1])
+        return start, end
+    start, _ = parse_date_span(parts[0])
+    last, after = parse_date_span(parts[-1])
+    # the window closes on the instant before the first one after the span, which the zone places
+    end = (
+        _bound_in(parts[-1], last, zone)
+        if after is None
+        else _bound_in(parts[-1], after, zone) - dt.timedelta(microseconds=1)
+    )
+    first = _bound_in(parts[0], start, zone)
+    # a day the clock skipped whole (Samoa, 30 December 2011) is the one instant of that change
+    return first, max(first, end)
 
 
 def _parse_datetime_from_formats(string: str, formats: list[str]) -> dt.datetime:

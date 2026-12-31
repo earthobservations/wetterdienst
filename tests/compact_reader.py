@@ -1051,6 +1051,7 @@ _STATISTICS_OPTION_KEYS = (
     "max_rows",
     "max_missing_run",
     "window",
+    "timezone",
 )
 _STATISTICS_TOTAL_KEYS = (
     "stations_read",

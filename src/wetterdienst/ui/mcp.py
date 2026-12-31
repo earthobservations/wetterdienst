@@ -550,6 +550,12 @@ _TIMESTAMP_WINDOW = (
 #: text for every tool it names, and to being shorter than it
 _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _ShortDescription(
+        "timezone",
+        ("statistics",),
+        "a316d9d66884",
+        "Zone of `filter`, `by`, `sort` and a bare `timestamp`, e.g. `Europe/Berlin`; stamps stay UTC. Sub-daily only.",
+    ),
+    _ShortDescription(
         "window",
         ("statistics",),
         "18049e383559",

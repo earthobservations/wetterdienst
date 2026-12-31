@@ -48,13 +48,13 @@ def _survives(
 def _calendar_year(patch: pytest.MonkeyPatch) -> None:
     """Make a season the calendar year: `year_start` is ignored in the bounds of a group's period."""
     original = group_statistics._season_bounds  # noqa: SLF001
-    patch.setattr(group_statistics, "_season_bounds", lambda year, _start: original(year, 1))
+    patch.setattr(group_statistics, "_season_bounds", lambda year, _start, *zone: original(year, 1, *zone))
 
 
 def _year_of_the_stamp(patch: pytest.MonkeyPatch) -> None:
     """Name the `year` of a value by its calendar year, whatever `year_start` says."""
     original = group_statistics._keyed  # noqa: SLF001
-    patch.setattr(group_statistics, "_keyed", lambda frame, _start, columns: original(frame, 1, columns))
+    patch.setattr(group_statistics, "_keyed", lambda frame, _start, columns, *zone: original(frame, 1, columns, *zone))
 
 
 def _one_cell_too_few(patch: pytest.MonkeyPatch) -> None:

@@ -3164,6 +3164,7 @@ _STATISTICS_OPTIONS = (
     "max_missing",
     "max_missing_run",
     "window",
+    "timezone",
     "having",
     "sort",
     "first",
