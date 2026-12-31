@@ -147,12 +147,8 @@ These may change in a minor or a patch release, with a changelog entry where a c
   model internals, and every name that starts with an underscore;
 
 - the texts of error messages, hints (`Did you mean`), `detail` of a problem, the `message` of a warning and the log;
-<<<<<<< HEAD
-- what the server answers at `/`, and the pixels of an image: its format, its size and its data are
-=======
 
-- the HTML pages of the server (the index page), and the pixels of an image: its format, its size and its data are
->>>>>>> 31c42a44aafd698a885ba0f52c05fc38b76d558f
+- what the server answers at `/`, and the pixels of an image: its format, its size and its data are
   asked for, how it is drawn is not;
 
 - which parameters a provider offers in a dataset: a provider can gain one, and one whose upstream source has ended is
