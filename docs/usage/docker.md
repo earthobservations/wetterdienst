@@ -143,6 +143,8 @@ for a fault that a restart does not mend, such as a `.env` edited into an invali
 when that is what you want. An unwritable cache volume is not such a fault: the cache falls back to a temporary
 directory and requests work.
 
+To ask `/ready` in a Compose file:
+
 ```yaml
 services:
   backend:

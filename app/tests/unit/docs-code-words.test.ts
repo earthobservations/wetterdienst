@@ -26,6 +26,11 @@ describe('the words of inline code (GH-5029)', () => {
     expect(codePieces('daily/climate_summary').map(piece => piece.text)).toEqual(['daily/', 'climate_summary'])
   })
 
+  it('splits a long name without signs before its capitals, so it breaks between its words (GH-5104)', () => {
+    expect(codePieces('NoStationsWithElevationError').map(piece => [piece.text, piece.length])).toEqual([['No', undefined], ['Stations', 28], ['With', 28], ['Elevation', 28], ['Error', 28]])
+    expect(codePieces('StationsResult')).toEqual([{ text: 'StationsResult' }])
+  })
+
   it('joins the parts of a longer word after each sign, outside tables', () => {
     const code = 'X-Wetterdienst-Forecast-From-Now'
     expect(codePieces(code).map(piece => [piece.text, piece.join])).toEqual([['X-', undefined], ['Wetterdienst-', 'outside-tables'], ['Forecast-', 'outside-tables'], ['From-', 'outside-tables'], ['Now', 'outside-tables']])

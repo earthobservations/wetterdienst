@@ -1,8 +1,7 @@
 # Find a station by WMO, WIGOS or ICAO id
 
 One weather station often has more than one provider, each under an id of its own. Three ids name it the same way
-everywhere, and a search by one of them
-finds the station across providers.
+everywhere, and a search by one of them finds the station across providers.
 
 | Id | Example | Column |
 | --- | --- | --- |

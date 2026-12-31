@@ -138,9 +138,9 @@ At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/o
 
 #### time reference
 
-Some analog hourly air temperatures (to 2005) were written in MEZ (UTC+1) though DWD's label does not say so, and the
-East German `MEZ (MD)` periods are shifted by their label. Shifted rows carry a flag in `quality_flags`; to read the
-series as DWD wrote it, read the flagged rows one hour later.
+DWD labels the analog hourly air temperatures of 160 stations (to 2005) as MEZ (UTC+1), but most of their stamps are
+UTC. Only the months shown to be MEZ are shifted; the East German `MEZ (MD)` periods are shifted by their label. Shifted
+rows carry a flag in `quality_flags`; to read the series as DWD wrote it, read the flagged rows one hour later.
 
 | flag | rows |
 |---|---|

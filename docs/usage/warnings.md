@@ -59,7 +59,7 @@ sentence of their own (`Truncated:`, `Forecast:`, `Partial:`).
 Most warnings are a log line at level `WARNING` (some are `INFO`, and some drop to `DEBUG` after the first time a process
 logs them).
 
-The result also has `warnings`: a list of `{{"code", "message"}}`, what the call that made the result told (the stations'
+The result also has `warnings`: a list of `{"code", "message"}`, what the call that made the result told (the stations'
 warnings are at the front of those of its values). They are in the `metadata.warnings` of `to_dict(with_metadata=True)`
 too.
 
