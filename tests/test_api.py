@@ -20,6 +20,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from tests.conftest import BUFR_AVAILABLE, FROST_RESOLVER_ON_MACOS
+from tests.provider.fmi.empty_answer import record_answers, skip_if_fmi_answers_empty
 from wetterdienst import Settings
 from wetterdienst.api import Wetterdienst
 from wetterdienst.exceptions import ApiNotFoundError, MissingDependencyError
@@ -1174,7 +1175,7 @@ def test_api_smhi_observation(default_settings: Settings) -> None:
 
 
 @pytest.mark.remote
-def test_api_fmi_observation(default_settings: Settings) -> None:
+def test_api_fmi_observation(default_settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test FMI observation API."""
     request = FmiObservationRequest(
         parameters=[("daily", "data", "temperature_air_mean_2m")],
@@ -1189,7 +1190,9 @@ def test_api_fmi_observation(default_settings: Settings) -> None:
     first_date = request.df.get_column("start_timestamp").gather(0).to_list()[0]
     if first_date:
         assert first_date.tzinfo == zoneinfo.ZoneInfo(key="UTC")
-    values = next(request.values().query()).df
+    answers = record_answers(monkeypatch)
+    values = request.values().all().df
+    skip_if_fmi_answers_empty(values, answers)
     first_date = values.get_column("timestamp").gather(0).to_list()[0]
     assert first_date.tzinfo
     assert set(values.columns).issuperset(DF_VALUES_MINIMUM_COLUMNS)
