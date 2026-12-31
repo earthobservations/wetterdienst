@@ -616,7 +616,7 @@ The other errors are those of [Get values](values.md#what-can-go-wrong).
 
 ## What is not evaluated
 
-The options are no query language. For counts, sums and means use [statistics](statistics.md).
+The options are no query language. For counts, sums, means and percentiles use [statistics](statistics.md).
 
 - No `or` and no nesting.
 - No function, arithmetic or regular expression.

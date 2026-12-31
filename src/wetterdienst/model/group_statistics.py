@@ -310,10 +310,10 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
     """Write the warning about groups that lack values and are in the answer because `max_missing` allows it.
 
     `groups` of them, `most` the values the worst lacks, `lacking` what all lack. Never called for none. What the
-    caller can do depends on what was asked: a `mean` or a `sum` is of the values there are and is kept by raising
-    `max_missing` no further than a gap accepted, while `count`, `min`, `max`, `earliest`, `latest` and `longest_run`
-    do not depend on `max_missing` at all: only `complete` does, and `having=complete` with `max_missing` 0 ranks the
-    full groups alone.
+    caller can do depends on what was asked: a `mean`, a `sum` or a percentile is of the values there are and is kept
+    by raising `max_missing` no further than a gap accepted, while `count`, `min`, `max`, `earliest`, `latest` and
+    `longest_run` do not depend on `max_missing` at all: only `complete` does, and `having=complete` with `max_missing`
+    0 ranks the full groups alone.
     """
     verb = "ranked" if plan.sort else "in the answer"
     one = groups == 1
@@ -834,7 +834,7 @@ def _read_window(window: str | None, aggregates: Sequence[str]) -> Window | None
         raise _refusal(
             "aggregate",
             "a `sum` over windows that overlap counts the same readings several times",
-            hint="leave `window` out for the sum of a group; over windows ask max, min, mean or count",
+            hint="leave `window` out for the sum of a group; over windows ask max, min, mean, a percentile or count",
         )
     if "longest_run" in aggregates:
         raise _refusal(
