@@ -1777,6 +1777,10 @@ class _NotedStreamFile(HTTPStreamFile):
     read = sync_wrapper(_read)
 
 
+#: how deep below a URL `HTTPFileSystem.find` follows the directories
+_MAX_LISTING_DEPTH = 100
+
+
 class HTTPFileSystem(_HTTPFileSystem):
     """HTTPFileSystem with cache support."""
 
@@ -1998,6 +2002,61 @@ class HTTPFileSystem(_HTTPFileSystem):
     # takes effect for callers that look ``_ls`` up dynamically (``find``/``walk``). Rebind
     # it so the plain synchronous ``ls()`` goes through our implementation too.
     ls = sync_wrapper(_ls)
+
+    async def _find(
+        self,
+        path: str,
+        maxdepth: int | None = None,
+        withdirs: bool = False,  # noqa: FBT001, FBT002
+        **kwargs,  # noqa: ANN003
+    ) -> list | dict:
+        """List the files at and below a URL, sorted, without keeping an entry for each of them.
+
+        Upstream's `find` keeps the entry of every file, a dict and two strings, until the last directory is listed,
+        which for the 316,000 files of DWD's 1 minute precipitation was some hundred megabytes (GH-5410). Here an entry
+        is kept for as long as its directory is read, and the address alone after that. This is what
+        `find(url, on_error="raise")` is, which the listings are read with; anything else asked of `find` is upstream's.
+        """
+        if maxdepth is not None or withdirs or kwargs != {"on_error": "raise"}:
+            return await super()._find(path, maxdepth=maxdepth, withdirs=withdirs, **kwargs)
+        path = self._strip_protocol(path)
+        files: list[str] = []
+        directories = [(path, 0)]
+        while directories:
+            directory, depth = directories.pop()
+            # upstream's recursion ends at the interpreter's limit, say for a server that lists a directory in every one
+            if depth > _MAX_LISTING_DEPTH:
+                msg = f"the directories below {path} go deeper than {_MAX_LISTING_DEPTH}"
+                raise RecursionError(msg)
+            try:
+                entries = await self._ls(directory, detail=True)
+            except (FileNotFoundError, OSError):
+                # upstream's walk raises for the URL asked for and leaves out a directory below it that it cannot read:
+                # its `on_error` is not passed on
+                if directory == path:
+                    raise
+                continue
+            # by the last part of the address, of which upstream's walk keeps one entry of a page
+            below, page = {}, {}
+            for entry in entries:
+                pathname = entry["name"].rstrip("/")
+                if pathname == directory:
+                    page[""] = entry["name"]
+                elif entry["type"] == "directory":
+                    below[pathname[pathname.rfind("/") + 1 :]] = pathname
+                else:
+                    page[pathname[pathname.rfind("/") + 1 :]] = entry["name"]
+            files.extend(page.values())
+            # the last first, so that the directories are listed in the page's order, depth first
+            directories.extend((url, depth + 1) for url in reversed(below.values()))
+        # a URL that lists nothing may name a file, which `find` gives as the one file
+        if not files and await self._isfile(path):
+            return [path]
+        files.sort()
+        # an address once, as upstream's dict of them has it
+        return [name for index, name in enumerate(files) if not index or name != files[index - 1]]
+
+    find = sync_wrapper(_find)
 
 
 #: header names a credential is sent under. `Authorization` is the standard one -- KNMI's API key,
