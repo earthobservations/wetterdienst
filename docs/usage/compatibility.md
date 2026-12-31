@@ -545,7 +545,8 @@ the answer is the REST answer, but for the `values`, `stations`, `statistics`, `
 
   So do the 11 options that no plain request needs or a kept option covers (GH-4318): `station_end_tolerance_days`,
   `value_limits`, `estimate_nearby_radius` and the modes of the checks `consistency`, `elevation`, `floor`, `limits`,
-  `relations`, `source`, `step` and `stuck` (`plausibility_<check>`; `plausibility` and `plausibility_range` stay).
+  `relations`, `source`, `step` and `stuck` (`plausibility_<check>`; `plausibility` and `plausibility_range` of `values`
+  stay; the `statistics` tool keeps `plausibility` alone of them and treats `plausibility_range` like the others).
 
   The `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the
   `stations`, `statistics`, `interpolate`, `summarize` and `coverage` tools (GH-4513), the `station_ids`, `kostra`,
@@ -564,7 +565,6 @@ the answer is the REST answer, but for the `values`, `stations`, `statistics`, `
   `interpolate` and `summarize` since GH-4513, `station_ids`, `kostra`, `alerts` and `storm_cells` since GH-4622,
   `values` since 0.201.0; `coverage`, `glossary`, `history` and `issues` have no entry, their `format` argument being
   new, an addition): the format of an answer is documented as not frozen in [Compact format](compact.md).
-
 - The input schemas write an optional argument as its plain type (`"type": "number"`), not as `anyOf` of the type and
   `null` (GH-4318; **Breaking** in the changelog, a break of `/mcp/v1` made before 1.0.0, in 0.204.0): the server still
   answers a `null` as a missing argument, but a client that validates its arguments against the schema refuses an

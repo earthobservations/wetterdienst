@@ -422,6 +422,13 @@ _UNUSED_OPTIONS = {
     "plausibility_floor": "set the mode of the plausibility check `floor` (hard sets a value to 0.0, soft flags it)",
 }
 
+#: the options of `_UNUSED_OPTIONS` that one tool drops and another keeps: `values` takes the mode of `range`, while
+#: `statistics` has `plausibility` alone, which does what its questions need (GH-5379)
+_DROPPED_OF_ONE_TOOL = {
+    ("statistics", "plausibility_range"): "set the mode of the plausibility check `range` (hard nulls a value, soft "
+    "flags it)",
+}
+
 #: the query parameters of the REST routes that no tool takes (GH-4318): the size and scale of a chart image, which a
 #: model that reads JSON has no use for, and `pretty`, which is whitespace; the two options of `min_coverage`
 #: (GH-4471), which models did not use; and the twelve of `_UNUSED_OPTIONS` (GH-4318), which no plain request needs.
@@ -685,6 +692,14 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "(`rejected:<check>,raw:<number>`). On a forecast network every check but `floor` and `limits` is soft "
         "whatever its mode. A `plausibility_range` beside it wins for that check.",
     ),
+    _short(
+        "plausibility",
+        "statistics",
+        "935fff2b6a89",
+        "One mode for every plausibility check: `hard` leaves what a check finds out of the groups, as missing "
+        "(`floor`: counts it as 0.0); `soft` counts it as it is. On a forecast network every check but `floor` and "
+        "`limits` is soft whatever its mode.",
+    ),
     *(
         _short(f"plausibility_{check}", "values", of, _plausibility_description(check))
         for check, (of, _) in _PLAUSIBILITY_CHECKS.items()
@@ -891,7 +906,11 @@ def _routes_of_tools(spec: dict[str, Any]) -> dict[str, _Route]:
             taken = {
                 parameter["name"]
                 for parameter in operation.get("parameters", [])
-                if parameter.get("in") == "query" and parameter.get("name") in _REST_ONLY_ARGUMENTS
+                if parameter.get("in") == "query"
+                and (
+                    parameter.get("name") in _REST_ONLY_ARGUMENTS
+                    or (name, parameter.get("name")) in _DROPPED_OF_ONE_TOOL
+                )
             }
             routes[name] = _Route(path, frozenset(taken))
     return routes
@@ -1101,7 +1120,10 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
                 _slim_answer(operation, tool)
             kept = []
             for parameter in operation["parameters"]:
-                if parameter.get("in") == "query" and parameter.get("name") in _REST_ONLY_ARGUMENTS:
+                if parameter.get("in") == "query" and (
+                    parameter.get("name") in _REST_ONLY_ARGUMENTS
+                    or (tool, parameter.get("name")) in _DROPPED_OF_ONE_TOOL
+                ):
                     continue
                 if parameter.get("in") == "query" and parameter.get("name") == "format":
                     _slim_format(parameter, tool=tool)
@@ -1759,6 +1781,7 @@ def _server_options() -> dict[str, Any]:
     except (ValidationError, SettingsError):
         options = Options.model_construct()
     server: dict[str, Any] = {
+        "plausibility_range": options.plausibility.range,
         "station_end_tolerance_days": options.station_end_tolerance_days,
         "value_limits": {name: list(bounds) for name, bounds in options.value_limits.items()},
         "estimate_nearby_radius": options.estimate_nearby_radius,
@@ -1830,7 +1853,8 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
     REST API takes the
     option.
     """
-    names = [name for name in sorted(route.rest_only & _UNUSED_OPTIONS.keys()) if arguments.get(name) is not None]
+    unused = _UNUSED_OPTIONS | {name: did for (of, name), did in _DROPPED_OF_ONE_TOOL.items() if of == tool}
+    names = [name for name in sorted(route.rest_only & unused.keys()) if arguments.get(name) is not None]
     if not names:
         return []
     server = _server_options()
@@ -1847,7 +1871,8 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
         return _equals_server(given, server[name])
 
     return [
-        f"{name} is not an argument of {tool}: it {_UNUSED_OPTIONS[name]}, and the tool no longer takes it. "
+        f"{name} is not an argument of {tool}: it {unused[name]}, and the tool "
+        f"{'does not take' if tool == 'statistics' else 'no longer takes'} it. "
         f"{_unused_state(name, server, every)} "
         f"To get the result asked for, call the REST API: {route.path} takes {name}."
         for name in names

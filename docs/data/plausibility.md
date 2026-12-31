@@ -244,7 +244,7 @@ In a Python mapping the checks are listed, so the shorthand there is the bare st
 and REST have both the shorthand and the checks, and the checks win whatever the order. A value other than `soft` or
 `hard` is refused.
 
-The REST API takes `plausibility` and `plausibility_range`, `plausibility_elevation`, `plausibility_stuck`, `plausibility_consistency`, `plausibility_floor`, `plausibility_limits`, `plausibility_source`, `plausibility_step` and `plausibility_relations` on `values`, the MCP tools only `plausibility` and `plausibility_range` (a mode of another check is the server's, or that of `plausibility`); `/api/settings` reports the modes as set (a forecast network is soft in every check but `floor` and `limits` whatever they are).
+The REST API takes `plausibility` and `plausibility_range`, `plausibility_elevation`, `plausibility_stuck`, `plausibility_consistency`, `plausibility_floor`, `plausibility_limits`, `plausibility_source`, `plausibility_step` and `plausibility_relations` on `values` and `statistics`; the `values` tool only `plausibility` and `plausibility_range`, the `statistics` tool only `plausibility` (a mode of another check is the server's, or that of `plausibility`); `/api/settings` reports the modes as set (a forecast network is soft in every check but `floor` and `limits` whatever they are).
 
 A value other than `soft` or `hard` is refused.
 
@@ -318,7 +318,7 @@ curl -G "http://localhost:7890/api/v1/values" --data-urlencode "provider=dwd" --
 
 The bounds that a command or a request gives are merged into the ones the environment sets, the entry of the request winning for a name both give (as the unit targets are); `WD_TS_VALUE_LIMITS__<NAME>='[low, high]'` sets one name from the environment, and a name with a dataset (it has slashes) can only be set in the JSON of `WD_TS_VALUE_LIMITS`.
 
-The REST API takes `value_limits` (JSON) and `plausibility_limits` on `values`, and `/api/settings` reports both as set; the MCP tools take neither (a value that changes nothing is let go: the server's own, the mode the check has anyway, an empty `value_limits`; any other is refused, see [MCP](../usage/mcp/arguments.md#what-a-tool-does-not-take)).
+The REST API takes `value_limits` (JSON) and `plausibility_limits` on `values` and `statistics`, and `/api/settings` reports both as set; the MCP tools take neither (a value that changes nothing is let go: the server's own, the mode the check has anyway, an empty `value_limits`; any other is refused, see [MCP](../usage/mcp/arguments.md#what-a-tool-does-not-take)).
 
 `interpolate` and `summarize` take neither as a parameter, but read `WD_TS_VALUE_LIMITS` of the server like any option, and leave out a value that is `suspect:limits`.
 

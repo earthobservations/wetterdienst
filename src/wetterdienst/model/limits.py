@@ -54,13 +54,15 @@ _T = TypeVar("_T")
 _Bound = Annotated[float, BeforeValidator(_no_truth_value), Field(allow_inf_nan=False)]
 
 
-def limits_description(judged_by: str) -> str:
-    """Say what the option does, naming where the mode of the check `limits` is set: it differs by surface."""
+def limits_description(
+    judged_by: str, units: str = "`unit_targets`, or the source's unit with `convert_units` off"
+) -> str:
+    """Say what the option does, naming where the mode of the check `limits` and the units of the values are set."""
     return (
         "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a "
         "canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset "
         "only, which wins where both name a parameter). A bound is in the unit of the values this request returns "
-        "(`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` "
+        f"({units}), either may be null but not both, and `low` "
         f"may not exceed `high`. A value outside is judged by {judged_by}: hard (the default) nulls it and keeps the "
         "number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network "
         "follows this mode too."
@@ -71,6 +73,10 @@ def limits_description(judged_by: str) -> str:
 LIMITS_DESCRIPTION = limits_description("the mode of `plausibility.limits`")
 #: what the REST API and the tools say of it: the mode is the query parameter
 LIMITS_DESCRIPTION_REST = limits_description("`plausibility_limits`")
+#: of `statistics`, which has no parameter for the units: they are those the server converts to
+LIMITS_DESCRIPTION_STATISTICS = limits_description(
+    "`plausibility_limits`", units="the server's `WD_TS_UNIT_TARGETS`, or the source's unit where it converts none"
+)
 
 
 def _checked_pair(pair: tuple[float | None, float | None]) -> tuple[float | None, float | None]:
