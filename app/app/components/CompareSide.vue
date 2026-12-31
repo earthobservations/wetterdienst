@@ -2,6 +2,7 @@
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { CompareSource, SideLetter } from '~/utils/compare-link'
+import type { Point } from '~/utils/map-tool'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { NearStation } from '~/utils/place-stations'
 import SavePlace from '~/components/SavePlace.vue'
@@ -18,6 +19,8 @@ const props = defineProps<{
   /** Whether the side can be taken away: with more than two sides */
   removable?: boolean
   stations: Station[]
+  /** The station that stands for a position, where it is not simply the nearest */
+  standFor?: (point: Point) => Station | null
   loading: boolean
   failed: boolean
   /** The station of the side, which is the place's closest where the reader chose a place */
@@ -51,8 +54,6 @@ const selected = computed(() => {
   return props.station ? [props.station] : []
 })
 const network = computed(() => COMPARE_NETWORKS[props.source])
-/** Of GHCN, the position is read at a weather station, which has a WMO number, as a place is */
-const prefer = computed(() => props.source === 'ghcn' ? (station: Station) => !!station.wmo_id : undefined)
 
 // One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
 // has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
@@ -194,7 +195,7 @@ function chooseNear(station: Station) {
         :loading="loading"
         :error="failed"
         locate="list"
-        :prefer="prefer"
+        :stand-for="standFor"
         :hold-map-center="source === 'ghcn'"
         :name-query="source === 'dwd' ? NAME_QUERY : undefined"
         :network="network"

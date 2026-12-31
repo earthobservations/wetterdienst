@@ -79,7 +79,25 @@ export function listedNear(place: Point, stations: readonly Station[], keepIds: 
   return [...nearest, ...extra]
 }
 
-/** How far the height of the weather station that stands for a place, or a position, may be from the closest one's, in metres */
+/** How far the height of the weather station that stands for a place, or a position, may be from the closest station's, in metres */
 const WEATHER_STATION_HEIGHT_M = 150
-/** Whether a station stands too much higher or lower than the closest one to stand for the same place; a height that is not given says nothing */
-export const tooHighOrLow = (station: { elevation?: number | null }, closest?: { elevation?: number | null }) => station.elevation != null && closest?.elevation != null && Math.abs(station.elevation - closest.elevation) > WEATHER_STATION_HEIGHT_M
+
+/** How far a station's height is from another's, in metres: a height that is not given counts as not off */
+function heightOff(station: { elevation?: number | null }, reference: { elevation?: number | null }): number {
+  return station.elevation != null && reference.elevation != null ? Math.abs(station.elevation - reference.elevation) : 0
+}
+
+/**
+ * The station that stands for a place, or the reader's position, worldwide (GH-5367): the closest with a record long enough, or the closest such station with a WMO
+ * number, which is a weather station and reports the temperatures, unlike many rain gauges. The weather station is taken where its height differs from that of the
+ * closest station of all by at most 150 m (about 1 K), or by no more than the other's. Where no record is long enough, it is the closest of all.
+ */
+export function resolveWeatherPlace(place: Point, stations: readonly Station[], period: PeriodYears, now = Date.now(), needed = MIN_SHARED_YEARS): PlaceResolution | null {
+  const other = resolvePlace(place, stations, period, now, needed)
+  const weather = resolvePlace(place, stations.filter(station => station.wmo_id), period, now, needed)
+  if (!other || !weather?.enough)
+    return other
+  const reference = other.closest.station
+  const off = heightOff(weather.station.station, reference)
+  return off <= WEATHER_STATION_HEIGHT_M || off <= heightOff(other.station.station, reference) ? weather : other
+}

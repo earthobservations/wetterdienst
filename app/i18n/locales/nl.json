@@ -1336,7 +1336,8 @@
     "lookupFailed": "Het dichtstbijzijnde station kon niet worden opgezocht. Probeer het opnieuw of gebruik het zoeken.",
     "here": "De vraag gaat over {name}, het station op {distance} van je locatie.",
     "noteKostra": "Afgerond op ongeveer 1 km en gebruikt om de neerslagtabel van de bijbehorende rastercel op te zoeken en de kaart erop te centreren. Ze wordt niet in het adres van de pagina gezet en blijft alleen in deze browser staan als je het vakje aanvinkt.",
-    "nearestWeather": "Station {name}, op {distance} van je positie. Het heeft een WMO-nummer, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen."
+    "nearestWeather": "Station {name}, op {distance} van je positie. Het heeft een WMO-nummer, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen.",
+    "nearestRecord": "Station {name}, op {distance} van je positie. Het dichterbijzijnde {closer}, op {closerDistance}, heeft een te korte meetreeks voor de gevraagde jaren."
   },
   "place": {
     "fieldLabel": "Zoek een plaats",

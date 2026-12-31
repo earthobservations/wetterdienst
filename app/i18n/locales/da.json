@@ -1336,7 +1336,8 @@
     "lookupFailed": "Den nærmeste station kunne ikke slås op. Prøv igen, eller brug søgningen.",
     "here": "Der spørges om {name}, stationen {distance} fra din placering.",
     "noteKostra": "Afrundet til omkring 1 km og brugt til at slå nedbørstabellen op for dens gittercelle og til at centrere kortet på den. Den skrives ikke i sidens adresse og bliver kun i denne browser, hvis du sætter hak.",
-    "nearestWeather": "Station {name}, {distance} fra din position. Den har et WMO-nummer, som kendetegner en vejrstation; den nærmere {closer}, {closerDistance} væk, har intet og måler måske kun regn."
+    "nearestWeather": "Station {name}, {distance} fra din position. Den har et WMO-nummer, som kendetegner en vejrstation; den nærmere {closer}, {closerDistance} væk, har intet og måler måske kun regn.",
+    "nearestRecord": "Station {name}, {distance} fra din position. Den nærmere {closer}, {closerDistance} væk, har en for kort måleserie til de valgte år."
   },
   "place": {
     "fieldLabel": "Find et sted",

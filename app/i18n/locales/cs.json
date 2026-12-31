@@ -1336,7 +1336,8 @@
     "lookupFailed": "Nejbližší stanici se nepodařilo vyhledat. Zkus to znovu nebo použij vyhledávání.",
     "here": "Dotaz se týká místa {name}, stanice {distance} od tvé polohy.",
     "noteKostra": "Zaokrouhlená na zhruba 1 km a použitá k vyhledání tabulky srážek její buňky a k vystředění mapy na ni. Nezapisuje se do adresy stránky a v tomto prohlížeči zůstane, jen když zaškrtneš políčko.",
-    "nearestWeather": "Stanice {name}, {distance} od tvé polohy. Má číslo WMO, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť."
+    "nearestWeather": "Stanice {name}, {distance} od tvé polohy. Má číslo WMO, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť.",
+    "nearestRecord": "Stanice {name}, {distance} od tvé polohy. Bližší {closer}, {closerDistance} daleko, má pro zadané roky příliš krátkou řadu měření."
   },
   "place": {
     "fieldLabel": "Najít místo",

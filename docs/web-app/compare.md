@@ -96,7 +96,7 @@ The figure of a station is the mean of these yearly figures. A frost day has a m
 
 ## Stations worldwide
 
-With **Worldwide (NOAA)**, pick any station of NOAA's GHCN daily, or a town. A town stands for the closest station within 50 km that has a number of the World Meteorological Organization, which marks a weather station. Where there is none, or it stands more than 150 m higher or lower than the closest station, the closest station is used. The first load of a station can take up to 20 seconds.
+With **Worldwide (NOAA)**, pick any station of NOAA's GHCN daily, or a town. A town, or your position, stands for the closest station within 50 km whose record is long enough for the years you ask for. The closest such station with a number of the World Meteorological Organization, which marks a weather station, is taken instead if its height differs from that of the closest station of all by at most 150 m, or by no more than the other one's; where no record is long enough, the closest station is used. The first load of a station can take up to 20 seconds.
 
 The daily values have gaps, so the rules differ from DWD's. They follow WMO-No. 1203, section 4.4:
 

@@ -6,6 +6,7 @@ import type { GhcnStep } from '~/utils/compare-ghcn'
 import type { CompareLink, CompareSideLink, CompareSource, CompareView, SideLetter } from '~/utils/compare-link'
 import type { SideFacts } from '~/utils/compare-report'
 import type { CompareFetch, CompareRecords } from '~/utils/compare-source'
+import type { Point } from '~/utils/map-tool'
 import type { PlaceInLink } from '~/utils/place-link'
 import LoadingProgress from '~/components/LoadingProgress.vue'
 import { API_FETCH } from '~/utils/api-answer'
@@ -14,7 +15,7 @@ import { downloadBlob } from '~/utils/chart-image'
 import { fetchGhcnRecords } from '~/utils/compare-ghcn'
 import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
-import { listedNear, resolvePlace, tooHighOrLow } from '~/utils/compare-place'
+import { listedNear, resolvePlace, resolveWeatherPlace } from '~/utils/compare-place'
 import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
 import { differencePairs, ghcnYearsNeeded, MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
@@ -205,21 +206,16 @@ const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.v
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
 
-/** The station that stands for a place: of GHCN, a station with a WMO number where one is in reach, which is a weather station and reports the temperatures, unlike many rain gauges */
-function stationForPlaceOf(place: PlaceInLink) {
+/** The station that stands for a place, or the reader's position */
+function stationForPlaceOf(place: Point) {
   const years = placePeriod()
   if (source.value === 'dwd')
     return resolvePlace(place, candidates.value, years)
   // a record is long enough as a month's average needs it: 80 % of the years
-  const resolve = (stations: Station[]) => resolvePlace(place, stations, years, Date.now(), ghcnYearsNeeded(years))
-  const weather = resolve(candidates.value.filter(station => station.wmo_id))
-  // where no record is long enough, this is the closest of all, which is what the page then calls it
-  const any = resolve(candidates.value)
-  // a weather station much higher or lower than the closest one has another climate than the town (about 1 K for 150 m): the closest stands for it
-  // (where the closest one's record is too short, another stands for it, which has to be nearer to its height for the weather station to be given up)
-  const off = (station?: Station) => tooHighOrLow(station ?? {}, any?.closest.station)
-  return weather?.enough && (!off(weather.station.station) || off(any?.station.station)) ? weather : any
+  return resolveWeatherPlace(place, candidates.value, years, Date.now(), ghcnYearsNeeded(years))
 }
+/** Of GHCN, the position takes the station a town there would take */
+const stationAtPosition = (point: Point) => stationForPlaceOf(point)?.station.station ?? null
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
 // A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
@@ -718,6 +714,7 @@ const sameStation = computed(() => {
               :stations="stations"
               :loading="stationsPending"
               :failed="listFailed"
+              :stand-for="source === 'ghcn' ? stationAtPosition : undefined"
               :station="stationOf(side)"
               :place="side.place"
               :near="near[index]!"

@@ -1,6 +1,6 @@
 import type { Station } from '../../shared/types/api'
 import { describe, expect, it } from 'vitest'
-import { fullYearsInPeriod, listedNear, resolvePlace } from '../../app/utils/compare-place'
+import { fullYearsInPeriod, listedNear, resolvePlace, resolveWeatherPlace } from '../../app/utils/compare-place'
 
 // Which station stands for a place (GH-4826): the closest within 50 km that still reports and has 20 full years of the period
 
@@ -103,5 +103,29 @@ describe('the station that stands for a place', () => {
     const stations = [station('new', at(5), 11, '2005-01-01T00:00:00+00:00'), station('old', at(20), 11, '1950-01-01T00:00:00+00:00', '1990-12-31T00:00:00+00:00'), station('both', at(30), 11, '1950-01-01T00:00:00+00:00')]
     expect(resolvePlace(PLACE, stations, { from: 2005, to: 2024 }, NOW)!.station.station.station_id).toBe('new')
     expect(resolvePlace(PLACE, stations, PERIOD, NOW)!.station.station.station_id).toBe('both')
+  })
+})
+
+describe('the station that stands for a place or a position worldwide (GH-5367)', () => {
+  // [kilometres north of the place, height, first year of the record, has a WMO number]
+  type Row = [km: number, elevation: number | null, from: number, wmo: boolean]
+  const list = (rows: Record<string, Row>) => Object.entries(rows).map(([id, [km, elevation, from, wmo]]) => ({ ...station(id, at(km), 11, `${from}-01-01T00:00:00+00:00`), elevation, wmo_id: wmo ? id : null }))
+
+  it.each<[string, Record<string, Row>, string]>([
+    ['the weather station within 150 m of the closest', { gauge: [1, 500, 1950, false], weather: [10, 640, 1950, true] }, 'weather'],
+    ['the closest where the weather station is farther off in height', { gauge: [1, 500, 1950, false], weather: [10, 800, 1950, true] }, 'gauge'],
+    ['the stand-in where it is nearer in height than the weather station', { recent: [1, 500, 2015, false], older: [4.3, 700, 1950, false], weather: [27, 2500, 1950, true] }, 'older'],
+    ['the weather station where the stand-in is as far off', { recent: [1, 500, 2015, false], older: [4, 800, 1950, false], weather: [16, 790, 1950, true] }, 'weather'],
+    ['the older gauge where the weather station has too short a record', { recent: [1, 100, 2015, false], older: [4, 100, 1950, false], weather: [16, 100, 2015, true] }, 'older'],
+    ['a weather station with no height', { gauge: [1, 500, 1950, false], weather: [10, null, 1950, true] }, 'weather'],
+    ['a weather station where the closest has no height', { gauge: [1, null, 1950, false], weather: [10, 2500, 1950, true] }, 'weather'],
+    ['the closest where no weather station is in reach', { gauge: [1, 100, 1950, false], weather: [60, 100, 1950, true] }, 'gauge'],
+    ['the closest of all where no record is long enough', { gauge: [1, 100, 2015, false], weather: [10, 100, 2015, true] }, 'gauge'],
+  ])('takes %s', (_, rows, taken) => {
+    expect(resolveWeatherPlace(PLACE, list(rows), PERIOD, NOW)?.station.station.station_id).toBe(taken)
+  })
+
+  it('takes none where no station is within reach', () => {
+    expect(resolveWeatherPlace(PLACE, list({ weather: [60, 100, 1950, true] }), PERIOD, NOW)).toBeNull()
   })
 })
