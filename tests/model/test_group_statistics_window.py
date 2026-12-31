@@ -215,3 +215,47 @@ def test_a_window_of_nothing_is_not_minus_zero(monkeypatch: pytest.MonkeyPatch) 
     readings = _days(at(2020, 1, 1), 0.3, 0.1, 0.2, 0.0, 0.0, 0.0, 0.0)
     (group,) = _rows(_stats(monkeypatch, readings, "min"))
     assert str(group["min"]) == "0.0"
+
+
+_MINUTES = "1_minute/precipitation/precipitation_amount"
+
+
+@pytest.mark.parametrize("day", [dt.datetime(2023, 6, 30, tzinfo=dt.UTC), dt.datetime(2023, 12, 31, tzinfo=dt.UTC)])
+def test_a_day_cut_inside_an_hour_is_incomplete_at_the_end_of_a_year_too(
+    monkeypatch: pytest.MonkeyPatch, day: dt.datetime
+) -> None:
+    """Hold the last hour of a year like every other: its cell is stamped at its first step (GH-5412)."""
+    readings = {day.replace(hour=23, minute=minute): 1.0 for minute in range(50, 59)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count,mean",
+        parameter=_MINUTES,
+        start=day.replace(hour=23, minute=50),
+        end=day.replace(hour=23, minute=58),
+        window=None,
+        by="year,month,day",
+    )
+    (row,) = _rows(result)
+    assert (row["count"], row["expected"], row["complete"], row["mean"]) == (9, 1440, 0, None)
+
+
+def test_the_hour_of_the_first_reading_is_a_group_with_a_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """List the hour a record begins in as incomplete, where no window of it is whole (GH-5412)."""
+    first = dt.datetime(2024, 2, 23, 11, 5, tzinfo=dt.UTC)
+    readings = {first + dt.timedelta(minutes=5 * step): 1.0 for step in range(35)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="5_minutes/precipitation/precipitation_amount",
+        start=dt.datetime(2024, 2, 23, tzinfo=dt.UTC),
+        end=dt.datetime(2024, 2, 23, 23, 55, tzinfo=dt.UTC),
+        window="mean:3h",
+        by="hour",
+    )
+    assert [(row["hour"], row["searched"], row["expected"], row["complete"]) for row in _rows(result)] == [
+        (11, 0, 12, 0),
+        (12, 0, 12, 0),
+        (13, 0, 12, 0),
+    ]
