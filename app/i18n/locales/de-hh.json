@@ -2396,7 +2396,7 @@
       "useStation": "Neegste Station bruken",
       "nearbySide": "De Station {station} is {distance} vun {place} weg: Wo se Weerten hett, is de Schätzen ehr egen Weert.",
       "heightWarning": "De bruukten Stationen liggt twischen {low} un {high} m hooch. De Höögde vun {place} is nich bekannt, dorüm köönt de Temperaturen mehr afwieken as sünst.",
-      "partial": "De Schätzen för {place} hett blots in {count} vun {years} Johren för elk Maand en Weert; in de annern Maanden liggt de Stationen nich rund üm den Oort. För en Tall warrt {min} bruukt.",
+      "partial": "De Schätzen för {place} hett blots in {count} vun {years} Johren elk Maand vun en Johr; en Johr mit en Maand, de noch nich vörbi is oder in den de Stationen nich rund üm den Oort liggt, telt nich. För en Tall warrt {min} bruukt.",
       "stations": "Bruukte Stationen ({count})",
       "stationsLabel": "Stationen vun de Schätzen för {place}",
       "months": "Maanden: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "Frostdaag un Sommerdaag warrt nich schätzt: En Tall vun Daag lett sik nich interpoleren.",
       "rowTooFew": "Keen Tall: De Schätzen för {letter} hett blots in {years} Johren alle Maanden, mindestens {min} warrt bruukt.",
       "noValues": "{letter}: För {place} gifft dat in disse Johren keen Schätzen.",
-      "same": "Beide Sieden sünd de Schätzen för den sülven Oort. Söök för een vun de beiden en anner Station oder en annern Oort ut."
+      "same": "Beide Sieden sünd de Schätzen för den sülven Oort. Söök för een vun de beiden en anner Station oder en annern Oort ut.",
+      "tooMany": "Keen Schätzen för {place}: För disse Johren müssen {count} Stationen leest warrn, de Server lett {maximum} för een Anfraag to. Söök weniger Johren ut.",
+      "leftOut": "{place}: De Server hett bi de Schätzen Bornweerten utlaten, en Datei, de nich ankamen is, oder en Weert, de nich ween kann, dorüm köönt Maanden fehlen.",
+      "leftOutRetry": "De Server hett bi en Schätzen Bornweerten utlaten, dorüm köönt Maanden fehlen. Versöök dat later noch eenmal.",
+      "creditNote": "De Maandweerten vun de Stationen sünd de vun den DWD; de vun en Schätzen sünd dorut interpoleert, un de Tallen maakt wetterdienst.",
+      "differsText": "De Stationen un Öörd ünnerscheedt sik in Höögde un Ümgegend. Ümtöög vun en Station un niee Reedschoppen warrt nich bekeken: De Weerten vun den DWD sünd nich homogeniseert, un en Schätzen is dorut utrekent.",
+      "pending": "{place} warrt mit en Schätzen ut de Stationen rundüm vergleken."
     }
   },
   "getData": {

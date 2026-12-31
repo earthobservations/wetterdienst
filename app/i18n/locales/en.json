@@ -2396,7 +2396,7 @@
       "useStation": "Use the closest station",
       "nearbySide": "The station {station} is {distance} from {place}: where it has values, the estimate is that station's own.",
       "heightWarning": "The stations used stand between {low} and {high} m. The height of {place} is not known, so the temperatures can be off by more than usual.",
-      "partial": "The estimate for {place} has a value for every month of a year in only {count} of {years} years; in the other months the stations do not surround the place. A figure needs {min}.",
+      "partial": "The estimate for {place} has every month of a year in only {count} of {years} years; a year with a month that is not over, or in which the stations do not surround the place, does not count. A figure needs {min}.",
       "stations": "Stations used ({count})",
       "stationsLabel": "Stations used for the estimate for {place}",
       "months": "months: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "Frost days and summer days are not estimated: counts of days cannot be interpolated.",
       "rowTooFew": "No figure: the estimate for {letter} has every month in only {years} years, at least {min} are needed.",
       "noValues": "{letter}: there is no estimate for {place} in these years.",
-      "same": "Both sides are the estimate for the same place. Choose another station or place for one of them."
+      "same": "Both sides are the estimate for the same place. Choose another station or place for one of them.",
+      "tooMany": "No estimate for {place}: for these years it would read {count} stations, and the server allows {maximum} for one request. Choose fewer years.",
+      "leftOut": "{place}: the server left source data out of the estimate, a file that did not arrive or a value that is implausible, so months may be missing.",
+      "leftOutRetry": "The server left source data out of an estimate, so months may be missing. Try again later.",
+      "creditNote": "The monthly values of stations are DWD's own; those of an estimate are interpolated from them, and the figures are made by wetterdienst.",
+      "differsText": "The stations and places differ in height and surroundings. Moves of a station and changes of instruments are not looked at: DWD's values are not homogenised, and an estimate is calculated from them.",
+      "pending": "{place} is compared by an estimate from the stations around it."
     }
   },
   "getData": {

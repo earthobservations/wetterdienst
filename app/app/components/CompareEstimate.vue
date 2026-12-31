@@ -26,14 +26,18 @@ const nearby = computed(() => props.facts ? nearbyStation(props.facts.stations) 
 
 <template>
   <div class="flex flex-col gap-2" data-testid="compare-estimate">
-    <p v-if="facts?.empty" class="text-sm text-toned" role="status" data-testid="compare-no-estimate">
-      {{ t('compare.estimate.none', { place, reach: ESTIMATE_RADIUS_KM }) }}
+    <p v-if="facts?.tooMany" class="text-sm text-toned" role="status" data-testid="compare-estimate-too-many">
+      {{ t('compare.estimate.tooMany', { place, count: facts.tooMany.count, maximum: facts.tooMany.maximum }) }}
+    </p>
+    <p v-else-if="facts?.empty" class="text-sm text-toned" role="status" data-testid="compare-no-estimate">
+      {{ facts.leftOut ? t('compare.estimate.leftOut', { place }) : t('compare.estimate.none', { place, reach: ESTIMATE_RADIUS_KM }) }}
     </p>
     <p v-else class="text-sm text-muted" role="status">
       <UBadge color="warning" variant="subtle" size="md" class="me-1">
         {{ t('compare.estimate.badge') }}
       </UBadge>
-      {{ t('compare.estimate.intro', { place }) }}
+      <!-- nothing is said to be calculated before there is an answer -->
+      {{ t(facts ? 'compare.estimate.intro' : 'compare.estimate.pending', { place }) }}
     </p>
     <UButton v-if="facts?.empty" :label="t('compare.estimate.useStation')" size="md" color="neutral" variant="outline" class="self-start" data-testid="compare-estimate-back" @click="$emit('useStation')" />
     <template v-if="facts && !facts.empty">

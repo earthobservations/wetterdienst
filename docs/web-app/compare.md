@@ -152,6 +152,7 @@ The place search works as in the other tools: see [Places in the tools](search-a
 - The page does not know the height of a town, and nothing is corrected for height. It warns where the stations used stand more than 300 m apart. In deep valleys and on mountains the temperature can be off by several degrees.
 - Where the stations do not lie all around the town, as often on a coast or at a border, there is no estimate, and the page offers the closest station.
 - Where an estimate has every month of a year in fewer than 20 years, there is no figure, and the page says why.
+- Over very long periods an estimate may reach more stations than the server reads for one request; the page says so, and fewer years help.
 - A station within 1 km that has a value gives the estimate its own.
 - **Use my location** and a saved place take a station; they have no estimate.
 

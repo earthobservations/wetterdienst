@@ -2396,7 +2396,7 @@
       "useStation": "Nächste Station verwenden",
       "nearbySide": "Die Station {station} ist {distance} von {place} entfernt: Wo sie Werte hat, ist die Schätzung deren eigener Wert.",
       "heightWarning": "Die verwendeten Stationen liegen zwischen {low} und {high} m hoch. Die Höhe von {place} ist nicht bekannt, die Temperaturen können daher stärker als üblich abweichen.",
-      "partial": "Die Schätzung für {place} hat nur in {count} von {years} Jahren für jeden Monat einen Wert; in den übrigen Monaten umschließen die Stationen den Ort nicht. Für eine Zahl sind {min} nötig.",
+      "partial": "Die Schätzung für {place} hat nur in {count} von {years} Jahren jeden Monat eines Jahres; ein Jahr mit einem Monat, der noch nicht vorbei ist oder in dem die Stationen den Ort nicht umschließen, zählt nicht. Für eine Zahl sind {min} nötig.",
       "stations": "Verwendete Stationen ({count})",
       "stationsLabel": "Stationen der Schätzung für {place}",
       "months": "Monate: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "Frost- und Sommertage werden nicht geschätzt: Anzahlen von Tagen lassen sich nicht interpolieren.",
       "rowTooFew": "Keine Zahl: Die Schätzung für {letter} hat nur in {years} Jahren jeden Monat, nötig sind mindestens {min}.",
       "noValues": "{letter}: Für {place} gibt es in diesen Jahren keine Schätzung.",
-      "same": "Beide Seiten sind die Schätzung für denselben Ort. Wähle für eine eine andere Station oder einen anderen Ort."
+      "same": "Beide Seiten sind die Schätzung für denselben Ort. Wähle für eine eine andere Station oder einen anderen Ort.",
+      "tooMany": "Keine Schätzung für {place}: Für diese Jahre müssten {count} Stationen gelesen werden, der Server erlaubt {maximum} je Anfrage. Wähle weniger Jahre.",
+      "leftOut": "{place}: Der Server hat bei der Schätzung Quelldaten ausgelassen, eine Datei, die nicht ankam, oder einen unplausiblen Wert, daher können Monate fehlen.",
+      "leftOutRetry": "Der Server hat bei einer Schätzung Quelldaten ausgelassen, daher können Monate fehlen. Versuche es später noch einmal.",
+      "creditNote": "Die Monatswerte der Stationen sind die des DWD; die einer Schätzung sind daraus interpoliert, und die Zahlen bildet wetterdienst.",
+      "differsText": "Die Stationen und Orte unterscheiden sich in Höhe und Umgebung. Umzüge einer Station und Wechsel der Geräte werden nicht betrachtet: Die Werte des DWD sind nicht homogenisiert, und eine Schätzung ist daraus berechnet.",
+      "pending": "{place} wird mit einer Schätzung aus den Stationen ringsum verglichen."
     }
   },
   "getData": {

@@ -336,3 +336,21 @@ describe('a side that is an estimate for a place (GH-5424)', () => {
     expect(summaryRows(mixed(KIEL, [2011, 2020])).find(entry => entry.measure === 'frostDays')!.values).toEqual(['60', ''])
   })
 })
+
+describe('a side that is an estimate, what the heading and the lines say (GH-5424)', () => {
+  const KIEL: SideFacts = { letter: 'B', id: 'estimate_54.3230_10.1390', name: 'Estimate for Kiel', elevation: null, latitude: 54.323, longitude: 10.139, place: null, estimate: { place: 'Kiel', stations: 3, heights: [10, 900], nearby: null } }
+  function short(): ReportContext {
+    const rollups = rollUpAll([{ temperatureMean: months(1991, 2020, () => 10), frostDays: months(1991, 2020, () => 5) }, { temperatureMean: months(2011, 2020, () => 9) }], WINDOW, 'dwd', [false, true])
+    return { sides: [MUNICH, KIEL], reference: 0, sharedByCount: [overlapOf(rollups, WINDOW).shared], period: WINDOW, rollups, overlap: overlapOf(rollups, WINDOW), units: {}, outage: false, language: 'en', t }
+  }
+
+  it('counts the shared years by the measures the estimate takes part in, not by the frost days', () => {
+    expect(short().overlap.shared).toBe(10)
+  })
+
+  it('keeps the warning of heights out from behind the control, and does not call the estimate measured', () => {
+    const lines = honestyLines(short())
+    expect(lines.find(line => line.text.includes('can be off by more than usual'))?.group).toBe('left')
+    expect(lines.some(line => line.text.includes('as measured'))).toBe(false)
+  })
+})

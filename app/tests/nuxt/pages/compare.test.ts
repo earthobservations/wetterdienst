@@ -1103,3 +1103,17 @@ describe('a place compared by an estimate (GH-5424)', () => {
     expect(estimated).toEqual([])
   })
 })
+
+describe('a place with no answer on a phone (GH-5424)', () => {
+  it('stays open after the way back to the closest station, and offers no Done that does nothing', async () => {
+    const restore = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({ matches: query.includes('max-width: 639px'), media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }) as MediaQueryList)
+    onTestFinished(() => restore.mockRestore())
+    estimate = { empty: true }
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/estimate&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-no-estimate').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-done-b').exists()).toBe(false)
+    await byId(wrapper, 'compare-estimate-back').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-done-b').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-side-b-fields').attributes('style') ?? '').not.toContain('display: none')
+  })
+})

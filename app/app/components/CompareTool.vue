@@ -368,6 +368,8 @@ const asked = computed(() => {
 /** Whether DWD did not deliver every file or station of the answer: an outage, which is no gap in the record and is asked for again, not kept */
 const hasOutage = (read: CompareRecords) => read.warnings.some(warning => warning.code === 'file-skipped')
 
+const hasLeftOut = (read: CompareRecords) => [...read.estimates?.values() ?? []].some(estimate => estimate.leftOut)
+
 const records = shallowRef<CompareRecords | null>(null)
 const status = ref<Status>('idle')
 const failure = ref('')
@@ -429,7 +431,8 @@ async function load(keep = false, compared = false) {
     if (mine !== generation || (keep && (read.notRead.length || read.failed?.length || (compared && hasOutage(read)))))
       return
     // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
-    if (!read.notRead.length && !read.failed?.length && !hasOutage(read))
+    // nor is an estimate the server left source data out of
+    if (!read.notRead.length && !read.failed?.length && !hasOutage(read) && !hasLeftOut(read))
       answers.set(key, read)
     records.value = read
     loadedPeriod.value = years
@@ -492,7 +495,7 @@ function factsOf(index: number): SideFacts | null {
     longitude: station.longitude ?? null,
     place,
     ...(estimated
-      ? { estimate: { place: side.place!.name, stations: found?.stations.length ?? 0, heights: found?.heights ?? null, nearby: nearbyStation(found?.stations ?? []) } }
+      ? { estimate: { place: side.place!.name, stations: found?.stations.length ?? 0, heights: found?.heights ?? null, nearby: nearbyStation(found?.stations ?? []), leftOut: found?.leftOut } }
       : {}),
   }
 }
@@ -583,6 +586,7 @@ function removeForYears() {
   focusHeading()
 }
 
+const leftOutNow = computed(() => status.value === 'done' && !!records.value && hasLeftOut(records.value))
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
 // a comparison that failed, or left something unread, is asked for again when the connection returns (GH-4866); one on the screen is not taken away for it
 useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value || !!records.value?.failed?.length)), () => load(status.value === 'done', complete.value))
@@ -690,7 +694,7 @@ function csvComments(): string[] {
     creditLine(provider?.attribution),
     licence ? t('credit.licence', { name: licence.name, url: licence.url }) : '',
     processingNote(t, true),
-    t(current.source === 'ghcn' ? 'compare.ghcn.creditNote' : 'compare.creditNote'),
+    t(current.source === 'ghcn' ? 'compare.ghcn.creditNote' : current.sides.some(side => side.estimate) ? 'compare.estimate.creditNote' : 'compare.creditNote'),
   ]
 }
 
@@ -885,6 +889,12 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
             </div>
+            <div v-if="leftOutNow" class="flex flex-col items-start gap-2" data-testid="compare-left-out">
+              <p role="alert" class="text-sm text-toned">
+                {{ t('compare.estimate.leftOutRetry') }}
+              </p>
+              <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+            </div>
             <!-- a side with no series may have none because DWD did not deliver its files: that is told as the outage it is, with Retry, and not as no values -->
             <div v-if="outageNow && withoutValues.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-outage">
               <p class="text-sm text-red-600 dark:text-red-400">
@@ -1072,7 +1082,7 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
 
               <ProviderCredit :terms="records?.provider" derived class="mt-2" data-testid="compare-credit" />
               <p class="text-xs text-muted">
-                {{ t(source === 'ghcn' ? 'compare.ghcn.creditNote' : 'compare.creditNote') }}
+                {{ t(source === 'ghcn' ? 'compare.ghcn.creditNote' : context.sides.some(side => side.estimate) ? 'compare.estimate.creditNote' : 'compare.creditNote') }}
               </p>
 
               <div class="flex flex-wrap gap-2">

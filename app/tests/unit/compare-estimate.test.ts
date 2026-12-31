@@ -1,6 +1,6 @@
 import type { CompareFetch } from '../../app/utils/compare-source'
 import { describe, expect, it } from 'vitest'
-import { estimateId, estimateOfAnswer, estimateQuery, fetchSideRecords, nearbyStation, warnsOfHeights } from '../../app/utils/compare-estimate'
+import { estimateId, estimateOfAnswer, estimateQuery, fetchSideRecords, nearbyStation, stationLimitOf, warnsOfHeights } from '../../app/utils/compare-estimate'
 import { monthKey } from '../../app/utils/compare-rollup'
 import { interpolateAnswer, statisticsAnswer } from '../helpers/compare-answer'
 
@@ -70,5 +70,35 @@ describe('the records of the sides', () => {
     expect(alone.months.size).toBe(0)
     expect(alone.estimates!.get(none)!.empty).toBe(true)
     expect(alone.provider?.attribution).toBe('Source: Deutscher Wetterdienst')
+  })
+})
+
+describe('an estimate the server did not make or made in part', () => {
+  const refusal = { statusCode: 400, data: { limit: 'stations', maximum: 100, requested: 108 } }
+
+  it('is no failure where it reaches more stations than the server allows: the stations are read, and the estimate says why it has none', async () => {
+    const fetch = (async (url: string, options?: { query?: Record<string, string> }) => {
+      if (url === '/api/interpolate')
+        throw refusal
+      return statisticsAnswer(options!.query!.stations!.split(','), { timestamp: options!.query!.timestamp! })
+    }) as CompareFetch
+    const read = await fetchSideRecords(fetch, ['01975', ID], PERIOD)
+    expect([...read.months.keys()]).toEqual(['01975'])
+    expect(read.estimates!.get(ID)).toMatchObject({ empty: true, tooMany: { count: 108, maximum: 100 } })
+  })
+
+  it('is thrown for any other failure', async () => {
+    expect(stationLimitOf({ statusCode: 500 })).toBeNull()
+    expect(stationLimitOf({ statusCode: 400, data: { limit: 'files', maximum: 1, requested: 2 } })).toBeNull()
+    await expect(fetchSideRecords((async () => {
+      throw new Error('down')
+    }) as CompareFetch, [ID], PERIOD)).rejects.toThrow('down')
+  })
+
+  it('says where the server left source data out', () => {
+    const answer = interpolateAnswer(estimateQuery(ID, PERIOD))
+    answer.metadata.warnings = [{ code: 'source-data-left-out', message: 'a file' }] as typeof answer.metadata.warnings
+    expect(estimateOfAnswer(answer, PERIOD).facts.leftOut).toBe(true)
+    expect(asked().facts.leftOut).toBeUndefined()
   })
 })

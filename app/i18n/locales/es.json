@@ -2396,7 +2396,7 @@
       "useStation": "Usar la estación más cercana",
       "nearbySide": "La estación {station} está a {distance} de {place}: donde tiene valores, la estimación es la de la estación.",
       "heightWarning": "Las estaciones usadas están entre {low} y {high} m. La altitud de {place} no se conoce, así que las temperaturas pueden desviarse más de lo habitual.",
-      "partial": "La estimación para {place} tiene un valor para cada mes solo en {count} de {years} años; en los demás meses las estaciones no rodean el lugar. Para una cifra se necesitan {min}.",
+      "partial": "La estimación para {place} tiene todos los meses de un año solo en {count} de {years} años; un año con un mes que no ha terminado, o en el que las estaciones no rodean el lugar, no cuenta. Para una cifra se necesitan {min}.",
       "stations": "Estaciones usadas ({count})",
       "stationsLabel": "Estaciones usadas para la estimación para {place}",
       "months": "meses: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "Los días de helada y los días de verano no se estiman: un recuento de días no se puede interpolar.",
       "rowTooFew": "Sin cifra: la estimación para {letter} tiene todos los meses solo en {years} años; se necesitan al menos {min}.",
       "noValues": "{letter}: no hay estimación para {place} en estos años.",
-      "same": "Los dos lados son la estimación para el mismo lugar. Elige otra estación u otro lugar para uno de ellos."
+      "same": "Los dos lados son la estimación para el mismo lugar. Elige otra estación u otro lugar para uno de ellos.",
+      "tooMany": "No hay estimación para {place}: para estos años habría que leer {count} estaciones, y el servidor permite {maximum} por consulta. Elige menos años.",
+      "leftOut": "{place}: el servidor dejó fuera datos de origen de la estimación, un archivo que no llegó o un valor inverosímil, así que pueden faltar meses.",
+      "leftOutRetry": "El servidor dejó fuera datos de origen de una estimación, así que pueden faltar meses. Inténtalo más tarde.",
+      "creditNote": "Los valores mensuales de las estaciones son los del DWD; los de una estimación se interpolan a partir de ellos, y las cifras las calcula wetterdienst.",
+      "differsText": "Las estaciones y los lugares difieren en altitud y entorno. No se tienen en cuenta los traslados de una estación ni los cambios de instrumentos: los valores del DWD no están homogeneizados y una estimación se calcula a partir de ellos.",
+      "pending": "{place} se compara con una estimación a partir de las estaciones de alrededor."
     }
   },
   "getData": {

@@ -32,12 +32,12 @@ const props = defineProps<{
   near: NearStation<Station>[]
   /** A station of a link that has no monthly values: said beside the picker */
   unknown?: string | null
-  /** What was made of the place: the station in use is not the closest because its record is too short, or none has a record long enough (GH-4826) */
   /** For a place of DWD's: whether it is compared by its closest station or by an estimate (GH-5424) */
   method?: 'station' | 'estimate'
   estimate?: EstimateFacts | null
   /** The years of the period */
   years?: number
+  /** What was made of the place: the station in use is not the closest because its record is too short, or none has a record long enough (GH-4826) */
   note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | { kind: 'wmo', closer: NearStation<Station> } | null
 }>()
 
@@ -132,7 +132,8 @@ const picker = useTemplateRef<{ choseByHand: () => void, told: () => string }>('
 const narrow = useMediaQuery('(max-width: 639px)')
 const expanded = ref(false)
 // (a side with no estimate stays open, where why and the way back are)
-const folded = computed(() => narrow.value && !!props.station && !expanded.value && !(estimated.value && props.estimate?.empty))
+const noEstimate = computed(() => estimated.value && !!props.estimate?.empty)
+const folded = computed(() => narrow.value && !!props.station && !expanded.value && !noEstimate.value)
 const foldedHeight = computed(() => estimated.value ? '' : props.station?.elevation == null ? t('compare.honesty.heightUnknown') : `${Math.round(props.station.elevation)} m`)
 
 const root = useTemplateRef<HTMLElement>('root')
@@ -166,9 +167,14 @@ function onPickedPlace(place: PlaceMatch) {
 }
 
 const methodItems = computed(() => [{ value: 'station' as const, label: t('compare.estimate.closest') }, { value: 'estimate' as const, label: t('compare.estimate.estimate') }])
+/** The side stays open on a phone while the reader switches: the switch is in it */
+function choose(method: 'station' | 'estimate') {
+  expanded.value = true
+  emit('method', method)
+}
 /** The way back from no estimate: its button goes with it, so the focus goes to the switch */
 function useClosest() {
-  emit('method', 'station')
+  choose('station')
   focusIn('[data-testid="compare-way"] [aria-checked="true"]')
 }
 
@@ -201,7 +207,7 @@ function chooseNear(station: Station) {
         <h3 :id="headingId" class="flex-1 font-bold">
           <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
         </h3>
-        <UButton v-if="narrow && station" :label="t('compare.done')" size="sm" color="neutral" variant="outline" :data-testid="`compare-done-${letter.toLowerCase()}`" @click="fold(false)" />
+        <UButton v-if="narrow && station && !noEstimate" :label="t('compare.done')" size="sm" color="neutral" variant="outline" :data-testid="`compare-done-${letter.toLowerCase()}`" @click="fold(false)" />
         <UButton
           v-if="removable" icon="i-ph-x" color="neutral" variant="ghost" size="sm" :aria-label="t('compare.removeSide', { letter })"
           :data-testid="`compare-remove-${letter.toLowerCase()}`" @click="emit('remove')"
@@ -239,7 +245,7 @@ function chooseNear(station: Station) {
         </p>
         <SegmentedControl
           v-if="source === 'dwd'" :model-value="method ?? 'station'" :options="methodItems" :label="t('compare.estimate.switchLabel', { place: place.name })" class="self-start" data-testid="compare-way"
-          @update:model-value="emit('method', $event)"
+          @update:model-value="choose($event)"
         />
         <CompareEstimate v-if="estimated" :place="place.name" :facts="estimate ?? null" :years="years ?? 0" @use-station="useClosest" />
         <p v-else class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">

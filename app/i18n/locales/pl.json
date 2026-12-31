@@ -2396,7 +2396,7 @@
       "useStation": "Użyj najbliższej stacji",
       "nearbySide": "Stacja {station} leży {distance} od miejsca {place}: tam, gdzie ma wartości, szacunek jest jej własną wartością.",
       "heightWarning": "Użyte stacje leżą na wysokości od {low} do {high} m. Wysokość miejsca {place} nie jest znana, więc temperatury mogą odbiegać bardziej niż zwykle.",
-      "partial": "Liczba lat, w których szacunek dla miejsca {place} ma wartość dla każdego miesiąca: {count} z {years}; w pozostałych miesiącach stacje nie otaczają miejsca. Do liczby potrzeba {min}.",
+      "partial": "Liczba lat, w których szacunek dla miejsca {place} ma każdy miesiąc roku: {count} z {years}; rok z miesiącem, który jeszcze nie minął albo w którym stacje nie otaczają miejsca, się nie liczy. Do liczby potrzeba {min}.",
       "stations": "Użyte stacje ({count})",
       "stationsLabel": "Stacje użyte do szacunku: {place}",
       "months": "miesiące: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "Dni mroźne i letnie nie są szacowane: liczby dni nie da się interpolować.",
       "rowTooFew": "Brak liczby: szacunek dla {letter} ma wszystkie miesiące tylko w tylu latach: {years}; potrzeba co najmniej {min}.",
       "noValues": "{letter}: dla miejsca {place} nie ma szacunku w tych latach.",
-      "same": "Obie strony to szacunek dla tego samego miejsca. Wybierz dla jednej inną stację lub inne miejsce."
+      "same": "Obie strony to szacunek dla tego samego miejsca. Wybierz dla jednej inną stację lub inne miejsce.",
+      "tooMany": "Brak szacunku dla miejsca {place}: dla tych lat trzeba by odczytać tyle stacji: {count}, a serwer pozwala na {maximum} w jednym zapytaniu. Wybierz mniej lat.",
+      "leftOut": "{place}: serwer pominął w szacunku dane źródłowe, plik, który nie dotarł, lub nieprawdopodobną wartość, więc mogą brakować miesiące.",
+      "leftOutRetry": "Serwer pominął w szacunku dane źródłowe, więc mogą brakować miesiące. Spróbuj później.",
+      "creditNote": "Miesięczne wartości stacji pochodzą z DWD; wartości szacunku są z nich interpolowane, a liczby tworzy wetterdienst.",
+      "differsText": "Stacje i miejsca różnią się wysokością i otoczeniem. Przeniesienia stacji i zmiany przyrządów nie są uwzględniane: wartości DWD nie są homogenizowane, a szacunek jest z nich obliczony.",
+      "pending": "{place} jest porównywane za pomocą szacunku ze stacji wokół."
     }
   },
   "getData": {

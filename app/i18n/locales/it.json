@@ -2396,7 +2396,7 @@
       "useStation": "Usa la stazione più vicina",
       "nearbySide": "La stazione {station} dista {distance} da {place}: dove ha valori, la stima è quella della stazione.",
       "heightWarning": "Le stazioni usate si trovano tra {low} e {high} m. L'altitudine di {place} non è nota, quindi le temperature possono scostarsi più del solito.",
-      "partial": "La stima per {place} ha un valore per ogni mese solo in {count} anni su {years}; negli altri mesi le stazioni non circondano il luogo. Per una cifra ne servono {min}.",
+      "partial": "La stima per {place} ha tutti i mesi di un anno solo in {count} anni su {years}; un anno con un mese non ancora concluso, o in cui le stazioni non circondano il luogo, non conta. Per una cifra ne servono {min}.",
       "stations": "Stazioni usate ({count})",
       "stationsLabel": "Stazioni usate per la stima per {place}",
       "months": "mesi: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "I giorni di gelo e i giorni estivi non vengono stimati: un conteggio di giorni non si può interpolare.",
       "rowTooFew": "Nessuna cifra: la stima per {letter} ha tutti i mesi solo in {years} anni, ne servono almeno {min}.",
       "noValues": "{letter}: non c'è una stima per {place} in questi anni.",
-      "same": "Entrambi i lati sono la stima per lo stesso luogo. Scegli un'altra stazione o un altro luogo per uno dei due."
+      "same": "Entrambi i lati sono la stima per lo stesso luogo. Scegli un'altra stazione o un altro luogo per uno dei due.",
+      "tooMany": "Nessuna stima per {place}: per questi anni si dovrebbero leggere {count} stazioni, e il server ne consente {maximum} per richiesta. Scegli meno anni.",
+      "leftOut": "{place}: il server ha escluso dati di origine dalla stima, un file non arrivato o un valore inverosimile, quindi possono mancare dei mesi.",
+      "leftOutRetry": "Il server ha escluso dati di origine da una stima, quindi possono mancare dei mesi. Riprova più tardi.",
+      "creditNote": "I valori mensili delle stazioni sono quelli del DWD; quelli di una stima ne sono interpolati, e le cifre sono calcolate da wetterdienst.",
+      "differsText": "Le stazioni e i luoghi differiscono per altitudine e dintorni. Spostamenti di una stazione e cambi di strumenti non sono considerati: i valori del DWD non sono omogeneizzati e una stima è calcolata da essi.",
+      "pending": "{place} viene confrontato con una stima dalle stazioni intorno."
     }
   },
   "getData": {

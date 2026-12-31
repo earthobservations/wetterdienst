@@ -25,7 +25,7 @@ export interface SideFacts {
   /** The place the station stands for, and how far the station is from it, in kilometres */
   place: { name: string, distanceKm: number } | null
   /** Set where the side is an estimate for a place and no station (GH-5424) */
-  estimate?: { place: string, stations: number, heights: [number, number] | null, nearby: { name: string, distanceKm: number } | null }
+  estimate?: { place: string, stations: number, heights: [number, number] | null, nearby: { name: string, distanceKm: number } | null, leftOut?: boolean }
 }
 
 export interface ReportContext {
@@ -153,7 +153,10 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
     if (!estimate)
       continue
     if (estimate.heights)
-      add('differs', t(warnsOfHeights(estimate.heights) ? 'compare.estimate.heightsWarning' : 'compare.estimate.heights', { letter: side.letter, place: estimate.place, low: formatNumber(estimate.heights[0], language, 0), high: formatNumber(estimate.heights[1], language, 0) }))
+      // a warning is not behind the control
+      add(warnsOfHeights(estimate.heights) ? 'left' : 'differs', t(warnsOfHeights(estimate.heights) ? 'compare.estimate.heightsWarning' : 'compare.estimate.heights', { letter: side.letter, place: estimate.place, low: formatNumber(estimate.heights[0], language, 0), high: formatNumber(estimate.heights[1], language, 0) }))
+    if (estimate.leftOut)
+      add('left', t('compare.estimate.leftOut', { place: estimate.place }))
     if (estimate.nearby)
       add('what', t('compare.estimate.nearby', { letter: side.letter, station: estimate.nearby.name, distance: formatDistance(estimate.nearby.distanceKm, language) }))
   }
@@ -187,7 +190,7 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
     lines.push({ group: 'left', id: 'noFigure', text: t('compare.honesty.noFigure', { measures: few.map(rollup => t(measureOf(rollup.measure).label)).join(', '), min: MIN_SHARED_YEARS }) })
   if (context.outage)
     add('left', t('compare.honesty.outage'))
-  add('differs', t('compare.honesty.differsText'))
+  add('differs', t(sides.some(side => side.estimate) ? 'compare.estimate.differsText' : 'compare.honesty.differsText'))
   add('differs', t('compare.honesty.rounding'))
   return lines
 }
@@ -331,8 +334,11 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       }
     }
     if (!rollup.usable) {
-      // an estimate that has every month in too few years is what takes the figure away: said as that
-      const partial = sides.findIndex((side, at) => side.estimate && rollup.sides[at]!.completeYears.length < MIN_SHARED_YEARS && !rollup.notEstimated)
+      // an estimate that has every month in too few years, where every station has enough, is what takes the figure away: said as that
+      const few = (at: number) => rollup.sides[at]!.completeYears.length < MIN_SHARED_YEARS
+      const partial = rollup.notEstimated || sides.some((side, at) => !side.estimate && few(at))
+        ? -1
+        : sides.findIndex((side, at) => side.estimate && few(at))
       row.note = partial >= 0
         ? t('compare.estimate.rowTooFew', { letter: sides[partial]!.letter, years: rollup.sides[partial]!.completeYears.length, min: MIN_SHARED_YEARS })
         : t('compare.row.tooFew', { years, min: MIN_SHARED_YEARS })

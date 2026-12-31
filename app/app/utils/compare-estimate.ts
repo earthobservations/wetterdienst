@@ -52,6 +52,10 @@ export interface EstimateFacts {
   completeYears: number
   /** No month of any measure has a value: the stations within reach do not lie all around the place */
   empty: boolean
+  /** The server did not make the estimate, as it would read more stations than it allows for a request: how many, and the most */
+  tooMany?: { count: number, maximum: number }
+  /** The server says that source data was left out: a file that did not arrive or a value that is implausible */
+  leftOut?: boolean
 }
 
 export function estimateQuery(id: string, period: PeriodYears): Record<string, string> {
@@ -105,6 +109,7 @@ export function estimateOfAnswer(answer: InterpolatedValuesGeoJsonResponse, peri
       heights: heights.length ? [Math.round(Math.min(...heights)), Math.round(Math.max(...heights))] : null,
       completeYears,
       empty: Object.keys(months).length === 0,
+      ...(answer.metadata.warnings?.some(warning => warning.code === 'source-data-left-out') ? { leftOut: true } : {}),
     },
   }
 }
@@ -119,17 +124,41 @@ export function nearbyStation(stations: readonly EstimateStation[]): EstimateSta
 
 const noRecords = (): CompareRecords => ({ months: new Map(), names: new Map(), units: {}, provider: null, warnings: [], notRead: [] })
 
+/** What the server says of a request that reads more stations than it allows for one (its radius counts every station of the years), else null */
+export function stationLimitOf(error: unknown): { count: number, maximum: number } | null {
+  const failed = error as { statusCode?: number, data?: { limit?: unknown, maximum?: unknown, requested?: unknown } } | null
+  const { limit, maximum, requested } = failed?.data ?? {}
+  return failed?.statusCode === 400 && limit === 'stations' && typeof maximum === 'number' && typeof requested === 'number' ? { count: requested, maximum } : null
+}
+
+/** An estimate, or what the server says of why it made none; any other failure is thrown */
+async function readEstimate(fetch: CompareFetch, id: string, period: PeriodYears) {
+  try {
+    return { id, answer: await fetch<InterpolatedValuesGeoJsonResponse>('/api/interpolate', { query: estimateQuery(id, period) }) }
+  }
+  catch (error) {
+    const tooMany = stationLimitOf(error)
+    if (!tooMany)
+      throw error
+    return { id, tooMany }
+  }
+}
+
 /** The records of the sides of DWD's source: the stations by `statistics`, each estimate by its own `interpolate` */
 export async function fetchSideRecords(fetch: CompareFetch, ids: readonly string[], period: PeriodYears): Promise<CompareRecords> {
   const stations = ids.filter(id => !isEstimateId(id))
   const [records, ...estimates] = await Promise.all([
     stations.length ? fetchCompareRecords(fetch, stations, period) : Promise.resolve(noRecords()),
-    ...ids.filter(isEstimateId).map(async id => ({ id, answer: await fetch<InterpolatedValuesGeoJsonResponse>('/api/interpolate', { query: estimateQuery(id, period) }) })),
+    ...ids.filter(isEstimateId).map(id => readEstimate(fetch, id, period)),
   ])
   if (!estimates.length)
     return records
   const read: CompareRecords = { ...records, months: new Map(records.months), warnings: [...records.warnings], estimates: new Map() }
-  for (const { id, answer } of estimates) {
+  for (const { id, answer, tooMany } of estimates) {
+    if (!answer) {
+      read.estimates!.set(id, { stations: [], heights: null, completeYears: 0, empty: true, tooMany })
+      continue
+    }
     const { months, facts } = estimateOfAnswer(answer, period)
     if (!facts.empty)
       read.months.set(id, months)

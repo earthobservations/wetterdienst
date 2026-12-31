@@ -2396,7 +2396,7 @@
       "useStation": "Použít nejbližší stanici",
       "nearbySide": "Stanice {station} leží {distance} od místa {place}: kde má hodnoty, je odhad její vlastní hodnotou.",
       "heightWarning": "Použité stanice leží ve výšce od {low} do {high} m. Výška místa {place} není známa, teploty se proto mohou lišit více než obvykle.",
-      "partial": "Počet let, v nichž má odhad pro místo {place} hodnotu pro každý měsíc: {count} z {years}; v ostatních měsících stanice místo neobklopují. Pro číslo je potřeba {min}.",
+      "partial": "Počet let, v nichž má odhad pro místo {place} všechny měsíce roku: {count} z {years}; rok s měsícem, který ještě neskončil nebo v němž stanice místo neobklopují, se nepočítá. Pro číslo je potřeba {min}.",
       "stations": "Použité stanice ({count})",
       "stationsLabel": "Stanice použité pro odhad: {place}",
       "months": "měsíce: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "Mrazové a letní dny se neodhadují: počty dnů nelze interpolovat.",
       "rowTooFew": "Bez čísla: odhad pro {letter} má všechny měsíce jen v tomto počtu let: {years}; potřeba je alespoň {min}.",
       "noValues": "{letter}: pro místo {place} v těchto letech odhad není.",
-      "same": "Obě strany jsou odhadem pro totéž místo. Pro jednu z nich zvol jinou stanici nebo místo."
+      "same": "Obě strany jsou odhadem pro totéž místo. Pro jednu z nich zvol jinou stanici nebo místo.",
+      "tooMany": "Pro místo {place} není odhad: pro tyto roky by se četl tento počet stanic: {count}, server jich na jeden požadavek dovoluje {maximum}. Zvol méně let.",
+      "leftOut": "{place}: server z odhadu vynechal zdrojová data, soubor, který nedorazil, nebo nepravděpodobnou hodnotu, takže mohou chybět měsíce.",
+      "leftOutRetry": "Server z odhadu vynechal zdrojová data, takže mohou chybět měsíce. Zkus to později.",
+      "creditNote": "Měsíční hodnoty stanic jsou od DWD; hodnoty odhadu jsou z nich interpolovány a čísla vytváří wetterdienst.",
+      "differsText": "Stanice a místa se liší výškou a okolím. Přesuny stanic a výměny přístrojů se neberou v úvahu: hodnoty DWD nejsou homogenizovány a odhad je z nich vypočten.",
+      "pending": "{place} se porovnává odhadem ze stanic v okolí."
     }
   },
   "getData": {

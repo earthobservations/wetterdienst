@@ -2396,7 +2396,7 @@
       "useStation": "Brug nærmeste station",
       "nearbySide": "Stationen {station} ligger {distance} fra {place}: hvor den har værdier, er estimatet stationens egne.",
       "heightWarning": "De anvendte stationer ligger mellem {low} og {high} m. Højden for {place} kendes ikke, så temperaturerne kan afvige mere end normalt.",
-      "partial": "Estimatet for {place} har kun en værdi for hver måned i {count} af {years} år; i de øvrige måneder omgiver stationerne ikke stedet. Et tal kræver {min}.",
+      "partial": "Estimatet for {place} har kun alle måneder i et år i {count} af {years} år; et år med en måned, der ikke er gået, eller hvor stationerne ikke omgiver stedet, tæller ikke. Et tal kræver {min}.",
       "stations": "Anvendte stationer ({count})",
       "stationsLabel": "Stationer anvendt til estimatet for {place}",
       "months": "måneder: {count}",
@@ -2407,7 +2407,13 @@
       "noDayCounts": "Frostdøgn og sommerdage estimeres ikke: et antal dage kan ikke interpoleres.",
       "rowTooFew": "Intet tal: estimatet for {letter} har kun alle måneder i {years} år, der kræves mindst {min}.",
       "noValues": "{letter}: der er intet estimat for {place} i disse år.",
-      "same": "Begge sider er estimatet for samme sted. Vælg en anden station eller et andet sted til en af dem."
+      "same": "Begge sider er estimatet for samme sted. Vælg en anden station eller et andet sted til en af dem.",
+      "tooMany": "Intet estimat for {place}: for disse år skulle der læses {count} stationer, og serveren tillader {maximum} pr. forespørgsel. Vælg færre år.",
+      "leftOut": "{place}: serveren har udeladt kildedata fra estimatet, en fil, der ikke ankom, eller en usandsynlig værdi, så der kan mangle måneder.",
+      "leftOutRetry": "Serveren har udeladt kildedata fra et estimat, så der kan mangle måneder. Prøv igen senere.",
+      "creditNote": "Stationernes månedsværdier er DWD's egne; estimatets er interpoleret ud fra dem, og tallene laves af wetterdienst.",
+      "differsText": "Stationerne og stederne adskiller sig i højde og omgivelser. Flytninger af en station og skift af instrumenter er ikke set på: DWD's værdier er ikke homogeniseret, og et estimat beregnes ud fra dem.",
+      "pending": "{place} sammenlignes med et estimat ud fra stationerne omkring."
     }
   },
   "getData": {

@@ -211,7 +211,9 @@ export interface Overlap {
 /** The overlap the heading states: from the measure with the most shared years (the first one, where several have as many) */
 export function overlapOf(rollups: readonly MeasureRollup[], window: PeriodYears): Overlap {
   let best: MeasureRollup | undefined
-  for (const rollup of rollups) {
+  // a measure an estimate takes no part in says nothing of the years the sides have in common (GH-5424): only where no other is left
+  const shared = rollups.filter(rollup => !rollup.notEstimated)
+  for (const rollup of shared.length ? shared : rollups) {
     if (!best || rollup.sharedYears.length > best.sharedYears.length)
       best = rollup
   }
