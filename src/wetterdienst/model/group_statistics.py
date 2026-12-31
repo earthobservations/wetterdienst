@@ -71,7 +71,7 @@ from wetterdienst.model.option_grammar import (
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
 from wetterdienst.model.series_report import latest_complete
 from wetterdienst.model.unit import Unit
-from wetterdienst.util.datetime import localize
+from wetterdienst.util.datetime import localize, wall_clock
 from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,  # noqa: F401
@@ -845,17 +845,6 @@ def _zone_names() -> frozenset[str]:
     return frozenset(zoneinfo.available_timezones()) - _NO_ZONE_NAMES
 
 
-def _known_to_polars(name: str) -> bool:
-    """Tell whether polars, which works the calendar of a zone out with rules of its own, knows it."""
-    import polars as pl  # noqa: PLC0415
-
-    try:
-        pl.Series([dt.datetime(2000, 1, 1, tzinfo=dt.UTC)]).dt.convert_time_zone(name)
-    except pl.exceptions.ComputeError:
-        return False
-    return True
-
-
 def _read_timezone(timezone: str | None) -> str | None:
     """Read `timezone`, the name of a time zone in the case it is written in, None where none is given."""
     if timezone is None or timezone == "":
@@ -864,7 +853,7 @@ def _read_timezone(timezone: str | None) -> str | None:
     if name in _UTC_NAMES:
         return name
     names = _zone_names()
-    if name in names and _known_to_polars(name):
+    if name in names:
         return name
     close = next((known for known in sorted(names) if known.lower() == name.lower()), None)
     if close is None:
@@ -1260,7 +1249,7 @@ def _local_month(stamp: dt.datetime, zone: str | None) -> tuple[int, int]:
         return stamp.year, stamp.month
     import polars as pl  # noqa: PLC0415
 
-    local = pl.Series([stamp]).dt.convert_time_zone(zone)
+    local = wall_clock(pl.Series([stamp], dtype=pl.Datetime("us", "UTC")), zone)
     return local.dt.year().item(), local.dt.month().item()
 
 
@@ -1509,6 +1498,16 @@ def _doubted_in_windows(
     return groups
 
 
+def _local_stamp(zone: str | None) -> pl.Expr:
+    """Give the column `timestamp` as the calendar of `zone` reads it (None: as it is, in UTC)."""
+    import polars as pl  # noqa: PLC0415
+
+    stamp = pl.col("timestamp")
+    if zone is None:
+        return stamp
+    return stamp.map_batches(lambda stamps: wall_clock(stamps, zone), return_dtype=pl.Datetime("us"))
+
+
 def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str, zone: str | None = None) -> pl.DataFrame:
     """Put the cells of the groups into stretches, within which steps follow one another, and number each stretch's.
 
@@ -1519,7 +1518,7 @@ def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str, zone: str 
     """
     import polars as pl  # noqa: PLC0415
 
-    stamp = pl.col("timestamp") if zone is None else pl.col("timestamp").dt.convert_time_zone(zone)
+    stamp = _local_stamp(zone)
     month = stamp.dt.year().cast(pl.Int32) * 12 + stamp.dt.month()
     # months between two neighbouring cells of a stretch: one, and twelve for the years of annual values
     apart = 12 if resolution == "annual" else 1
@@ -1623,7 +1622,7 @@ def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str], zone: s
     """
     import polars as pl  # noqa: PLC0415
 
-    stamp = pl.col("timestamp") if zone is None else pl.col("timestamp").dt.convert_time_zone(zone)
+    stamp = _local_stamp(zone)
     parts = {
         "year": stamp.dt.year()
         if year_start == 1

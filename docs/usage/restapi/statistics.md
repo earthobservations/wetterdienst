@@ -672,7 +672,8 @@ and `year_start`. The rain of each local day of June:
 ```
 
 - **The name** is one of the IANA database, such as `Europe/Berlin` or `America/New_York`, or `UTC`, written as it is
-  there. An offset such as `+01:00` is not taken. One zone holds for all stations of a request.
+  there. An offset such as `+01:00` is not taken. One zone holds for all stations of a request. Its rules are
+  those of the server's zone database (the system's, else the `tzdata` package).
 - **`timestamp`** without an offset is read in the zone: `2024` is the local year, from 31 December 2023 23:00 UTC in
   Berlin. A bound with an offset keeps its instant. In Python, give `start` and `end` with a time zone.
 - **Timestamps of the answer stay UTC**, `min_at` and `longest_run_at` included. Only the group keys are local, so a

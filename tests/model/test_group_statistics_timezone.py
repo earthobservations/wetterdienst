@@ -13,6 +13,7 @@ import random
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+import polars as pl
 import pytest
 
 from tests.model.statistics_stub import serve_custom
@@ -20,7 +21,7 @@ from wetterdienst.model import group_statistics
 from wetterdienst.model.group_statistics import parse_statistics
 from wetterdienst.model.option_grammar import RowSelectionError, RowSelectionRefusedError
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
-from wetterdienst.util.datetime import localize, parse_timestamp_window
+from wetterdienst.util.datetime import localize, parse_timestamp_window, wall_clock
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -379,6 +380,19 @@ def test_a_group_the_window_begins_in_the_last_quarter_of_is_incomplete(
     first = result.series_dicts()[0]["groups"][0]
     assert first["expected"] > first["searched"]
     assert (first["complete"], first["sum"]) == (False, None)
+
+
+@pytest.mark.parametrize(
+    "zone",
+    ["America/Vancouver", "America/Edmonton", "America/Havana", "Africa/Casablanca", "Europe/Berlin", "Asia/Kolkata"],
+)
+def test_the_calendar_follows_the_zone_database_as_it_is_today(zone: str) -> None:
+    """The rules are `zoneinfo`'s, which are newer than those polars was built with, in 2026 and after too."""
+    stamps = [dt.datetime(year, month, 15, 6, tzinfo=dt.UTC) for year in (1970, 2026, 2030) for month in (1, 7, 12)]
+    got = wall_clock(pl.Series(stamps, dtype=pl.Datetime("us", "UTC")), zone).to_list()
+    assert got == [stamp.astimezone(ZoneInfo(zone)).replace(tzinfo=None) for stamp in stamps]
+    for wall in got:
+        assert localize(wall, zone).astimezone(ZoneInfo(zone)).replace(tzinfo=None) == wall
 
 
 def _steps(low: dt.datetime, high: dt.datetime, step: dt.timedelta) -> list[dt.datetime]:
