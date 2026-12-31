@@ -200,6 +200,9 @@ readings: they are equal in about 20 % of the hours even at the right lag.
 <details>
 <summary>The batch of 1973-01 to 1975-12</summary>
 
+The scan, its two methods (the ISD fit and the phase test) and the 996 months that both call MEZ are described in the fold
+"The two methods and the rule".
+
 **The batch of 1973-01 to 1975-12.** At 13 stations (Berlin-Alexanderplatz, Bremen, Feldberg/Schwarzwald, Freiburg,
 Garmisch-Partenkirchen, Hannover, Kiel-Kronshagen, Lüchow, Norderney, Nürnberg, Osnabrück, Bad Salzuflen and Bocholt)
 at least 12 of the 36 months are MEZ by both methods in the base run of the scan (before the cut to the robust core,
@@ -215,6 +218,9 @@ analog year. The rows are flagged `zone:mez-1973-75` instead of `zone:mez`, so t
 
 <details>
 <summary>What stays as served</summary>
+
+The scan, its two methods (the ISD fit and the phase test) and the 996 months that both call MEZ are described in the fold
+"The two methods and the rule".
 
 **What stays as served.** These months are returned as written, UTC:
 
