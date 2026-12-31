@@ -529,8 +529,9 @@ A minute that is not among the wet ones is dry or missing. `metadata.search.tota
 
 | The totals | What it means |
 | --- | --- |
-| `searched` equals `expected` | every minute that is not in the answer was dry |
+| `searched` equals `expected`, and is not 0 | every minute that is not in the answer was dry |
 | `searched` is lower | `expected` minus `searched` minutes have no value; the answer does not say which |
+| both are 0 | the station has no value in this time span, so nothing is known |
 
 `gaps` counts the missing minutes between the first and the last value. A CSV does not carry this report; a Parquet file
 has it in its [key-value metadata](values.md#parquet).
