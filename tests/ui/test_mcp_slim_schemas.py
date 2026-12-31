@@ -37,6 +37,7 @@ from wetterdienst.ui import restapi
 from wetterdienst.ui.mcp import (
     _CHART_FORMATS,
     _CHART_TOOLS,
+    _DROPPED_OF_ONE_TOOL,
     _REST_ONLY_ARGUMENTS,
     _TOOL_NAMES,
     _UNUSED_OPTIONS,
@@ -124,11 +125,16 @@ def test_no_tool_takes_an_option_that_only_rest_needs() -> None:
     assert set(tools["values"].input_schema["properties"]["format"]["enum"]) == VALUES_FORMATS
 
 
+def _dropped_from(tool: str) -> set[str]:
+    """Give the names a tool drops: those no tool takes, and those this one alone does not (GH-5379)."""
+    return set(_REST_ONLY_ARGUMENTS) | {name for of, name in _DROPPED_OF_ONE_TOOL if of == tool}
+
+
 def test_the_tools_keep_every_other_option_of_their_route() -> None:
     """A tool is its route without the options above, and without the formats of a chart: nothing else is dropped."""
     for name, tool in _tools().items():
         route = _query_parameters(name)
-        assert set(tool.input_schema.get("properties", {})) == set(route) - _REST_ONLY_ARGUMENTS, name
+        assert set(tool.input_schema.get("properties", {})) == set(route) - _dropped_from(name), name
         if "format" in route:
             assert set(tool.input_schema["properties"]["format"]["enum"]) == set(
                 route["format"]["schema"]["enum"]
@@ -208,7 +214,12 @@ _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
     "alerts": {"pretty"},
     "storm_cells": {"pretty"},
     "kostra": {"pretty"},
-    "statistics": {"pretty", "value_limits", *(f"plausibility_{check}" for check in _UNUSED_CHECKS)},
+    "statistics": {
+        "pretty",
+        "value_limits",
+        "plausibility_range",
+        *(f"plausibility_{check}" for check in _UNUSED_CHECKS),
+    },
     "auth": set(),
     "glossary": set(),
     "issues": set(),
@@ -229,7 +240,7 @@ _MEANING = {
     "min_gain_of_value_pairs": "Ignored, and removed in 1.0",
     "num_additional_stations": "Ignored, and removed in 1.0",
     "with_progress": "With format=ndjson: also write a line",
-    **{f"plausibility_{check}": f"What the check `{check}` does to " for check in _UNUSED_CHECKS},
+    **{f"plausibility_{check}": f"What the check `{check}` does to " for check in (*_UNUSED_CHECKS, "range")},
 }
 
 
@@ -242,7 +253,7 @@ def test_the_names_are_dropped_where_the_table_says_and_mean_what_they_did() -> 
     assert set(_OLD_OPTIONS_OF_TOOL) == set(_TOOL_NAMES.values())
     for name, expected in _OLD_OPTIONS_OF_TOOL.items():
         route = _query_parameters(name)
-        assert set(route) & _REST_ONLY_ARGUMENTS == expected, name
+        assert set(route) & _dropped_from(name) == expected, name
         for option in expected:
             assert route[option]["description"].startswith(_MEANING[option]), (name, option)
     routes = _routes_of_tools(restapi.app.openapi())
@@ -1358,7 +1369,7 @@ def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
         with_titles = asyncio.run(listed())
 
     # the stand-in for the old behaviour does hold the titles, so the comparison means something
-    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 187
+    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 186
     assert {name: _stripped(schema) for name, schema in with_titles.items()} == {
         name: tool.input_schema for name, tool in _tools().items()
     }
@@ -1399,7 +1410,7 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
     (GH-5106), 40,177 with `elevation` naming station pressure (GH-5153), 40,021 with the names of GH-5183,
     39,681 without the two options of an estimate that are gone (GH-5191), 39,611 without the unit types of the river
     gauges (GH-5282), 39,787 with `max_missing_run` of `statistics`
-    (GH-5367), 39,881 with its `longest_run` (GH-4778), 40,543 with its `plausibility` and `plausibility_range`
+    (GH-5367), 39,881 with its `longest_run` (GH-4778), 40,267 with its `plausibility`
     (GH-5379).
     """
     sizes = {
@@ -1407,7 +1418,7 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 40_543, sizes
+    assert sum(sizes.values()) == 40_267, sizes
 
 
 @pytest.mark.parametrize("tool", ["interpolate", "summarize"])

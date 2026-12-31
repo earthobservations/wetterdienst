@@ -474,8 +474,8 @@ def test_the_tool_definition_is_short() -> None:
     # 7,869 when measured at this change, 8,033 with the time zone of `timestamp` and that a `csv` carries no unit,
     # which is 164 more (GH-4319); 8,284 with the compact text as the default of the tool: the sentence of the
     # description and the `format` option, 351 more (GH-4513); 8,300 measured with the clause on `mean(°C)`;
-    # 8,167 at the reference after GH-4622, 7,742 without titles (GH-4318); 8,018 with `plausibility` and
-    # `plausibility_range`, as `values` takes them (GH-5379)
+    # 8,167 at the reference after GH-4622, 7,742 without titles (GH-4318); more with `plausibility`, as `values`
+    # takes it (GH-5379)
     assert size < 8100, size
     assert tool["title"] == "Count, average or add up values per year, month, day or hour"
     properties = tool["input_schema"]["properties"]
@@ -658,17 +658,15 @@ def test_statistics_takes_the_plausibility_checks(
 
 
 @pytest.mark.synthetic_values
-def test_the_tool_takes_the_two_plausibility_arguments_of_values(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The tool takes `plausibility` and `plausibility_range`, and refuses the others, as `values` does."""
+def test_the_tool_takes_plausibility_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tool takes `plausibility` and refuses the mode of `range`, pointing to REST."""
     serve_custom(monkeypatch, _ONE_IMPOSSIBLE, parameter="temperature_air_mean_2m")
-    for argument in ("plausibility", "plausibility_range"):
-        result = _tool({**_JANUARY_DAYS, "stations": "00001", argument: "soft"})
-        assert not result.is_error, result.content
-        assert _only_group(_structured(result))["max"] == 99.0
-    refused = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility_step": "hard"})
+    result = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility": "soft"})
+    assert not result.is_error, result.content
+    assert _only_group(_structured(result))["max"] == 99.0
+    refused = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility_range": "soft"})
     assert refused.is_error
-    assert "statistics" in refused.content[0].text
-    assert "/api/v1/statistics takes plausibility_step" in refused.content[0].text
+    assert "/api/v1/statistics takes plausibility_range" in refused.content[0].text
 
 
 @pytest.mark.synthetic_values

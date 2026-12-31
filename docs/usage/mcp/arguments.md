@@ -98,7 +98,7 @@ A tool leaves out some options, to keep the tool list small. The REST API, the c
 
 <!-- /not-taken -->
 
-`plausibility` (one mode for every check), `plausibility_range`, `convert_units`, the station
+`plausibility` (one mode for every check), `plausibility_range` (not by `statistics`), `convert_units`, the station
 distances, the `left`, `right`, `top` and `bottom` of a box, and `wigos_id` are kept.
 
 <details>
