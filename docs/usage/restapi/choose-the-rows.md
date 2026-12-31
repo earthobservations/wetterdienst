@@ -532,12 +532,13 @@ A minute that is not among the wet ones is dry or missing. `metadata.search.tota
 | `searched` equals `expected` | every minute that is not in the answer was dry |
 | `searched` is lower | `expected` minus `searched` minutes have no value; the answer does not say which |
 
-`gaps` counts the missing minutes between the first and the last value. CSV and Parquet do not carry this report.
+`gaps` counts the missing minutes between the first and the last value. A CSV does not carry this report; a Parquet file
+has it in its [key-value metadata](values.md#parquet).
 
 <details>
 <summary>What was measured, and how to find the missing minutes</summary>
 
-Two real months at Hamburg-Fuhlsbüttel (June and July 2025), repeated six times to make a year of 525,600 minutes:
+Two real months at Hamburg-Fuhlsbüttel (June and July 2025), repeated six times and cut to a year of 525,600 minutes:
 
 | Request | Rows | Size | gzipped |
 | --- | --- | --- | --- |
