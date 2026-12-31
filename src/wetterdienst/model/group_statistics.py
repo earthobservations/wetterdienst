@@ -309,6 +309,7 @@ COMPLETENESS_UNKNOWN_MESSAGE = (
     "fixed step, or a series whose step is coarser than its resolution): their groups count as complete."
 )
 TIES_NOT_SHOWN = "ties-not-shown"
+SOURCE_FLAGS_UNKNOWN = "source-flags-unknown"
 
 
 class GroupsOverLimitError(RequestError):
@@ -2056,6 +2057,30 @@ class StatisticsResult:
         ]
         return timestamps_to_string(s.frame.select(columns), [c for c in _group_fields(self.plan) if c in dated])
 
+    def _warn_source_flags_unknown(self) -> None:
+        """Say where the check `source` is hard and no flag of the source can be read (GH-5391).
+
+        A dataset without codes in `model/source_flags.py` has nothing the check withholds, so its values are all
+        counted, and an answer without a word would read as if they had been checked.
+        """
+        from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+        from wetterdienst.model.source_flags import flags_of  # noqa: PLC0415
+
+        if self.stations.options.plausibility.source != "hard":
+            return
+        network = Wetterdienst._network_of(type(getattr(self.stations, "request", None)))  # noqa: SLF001
+        datasets = dict.fromkeys(f"{p.dataset.resolution.name}/{p.dataset.name}" for p in self.stations.parameters)
+        unknown = [dataset for dataset in datasets if not flags_of(network, dataset)]
+        if not unknown:
+            return
+        warn_response(
+            log,
+            SOURCE_FLAGS_UNKNOWN,
+            f"The check `source` in the mode `hard` leaves out nothing in {', '.join(unknown)} of {network}: no flag "
+            "of the source that says a value failed its check is read there, so whether a value is suspect cannot be "
+            "told.",
+        )
+
     def warn(self) -> None:
         """Tell what the answer leaves open as the warnings of the request being served (once per answer)."""
         if self.warnings_made:
@@ -2104,6 +2129,7 @@ class StatisticsResult:
                 count_response_warning(
                     COMPLETENESS_UNKNOWN, 1, COMPLETENESS_UNKNOWN_MESSAGE, station=s.station_id, station_name=name
                 )
+        self._warn_source_flags_unknown()
         self._warn_flagged_extremes()
         if self.tied:
             warn_response(
