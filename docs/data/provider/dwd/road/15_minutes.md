@@ -179,9 +179,10 @@ in fog, is returned.
 - One rule (the section "readings inside every range that are no reading") nulls a value as well, and keeps the number
   the same way.
 
-Which of the impossible road surface and air temperatures are marked depends on the sensor rather than the value: the
-cold outliers are marked where the sensor that took them has stopped, and the warm ones are not marked at all, 79.8 °C
-on a road in September being implausible rather than impossible.
+Inside the ranges, which of the impossible road surface and air temperatures are marked depends on the sensor and, for
+a warm road surface, on the hour: a cold outlier is marked where the sensor that took it has stopped, and a warm road
+surface is null by night where it is more than 20 K above its air. By day, 79.8 °C on a road in September is returned,
+implausible rather than impossible.
 
 </details>
 
