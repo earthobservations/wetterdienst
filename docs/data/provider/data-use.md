@@ -30,7 +30,7 @@ What the requests of the library do, whichever provider they go to:
 | retries a failure that may pass, and not an answer | a `429 Too Many Requests` is not asked again, except by AEMET |
 | fetches ahead for six networks | the files of the next four stations; `WD_FETCH_AHEAD=0` switches it off |
 | keeps what it downloaded | for a lifetime of its own ([what it keeps](#what-it-keeps)) |
-| does not count or queue your requests against a provider's limit | a request for many stations over a long window is many requests |
+| waits to stay under three limits | LHMT's, FMI's and GeoSphere Austria's ([which](#the-three-limits-it-waits-for)); it counts no other limit |
 
 The providers whose terms give a number or a rule about use are in this table; each row links the License section of
 the provider, which quotes the terms.
@@ -59,6 +59,9 @@ the provider, which quotes the terms.
 
 Our reading is that a server that answers many callers is one user to each of these limits, so the hosted instance and any
 instance you run for others share them among everyone who asks it (see [the hosted instance](#the-hosted-instance)).
+
+The library keeps three of them by waiting, with one count for each server process, so one caller's long request can
+make others wait. It counts none of the other limits.
 
 <details>
 <summary>
@@ -143,8 +146,23 @@ The lifetime of a download is wetterdienst's own, which it does not take from th
 (`Cache-Control`, `Expires`). It uses `ETag` and `Last-Modified` to ask whether an expired file has changed.
 
 It reads a provider's wait from the headers of a 429 (`Retry-After`, `RateLimit-Reset`, `X-RateLimit-Reset`) to tell
-you, but does not count your requests against a limit, or queue them to stay under it. Nothing in the library asks
-whether the provider allows as many requests as a request for many stations over a long window makes.
+you.
+
+</details>
+
+<details>
+<summary>
+
+### The three limits it waits for
+
+</summary>
+
+For `api.meteo.lt` (180 requests a minute), FMI (600 in 5 minutes) and GeoSphere Austria (5 a second), a process holds
+back a request that would be one too many in the window, and logs a warning where that is 2 seconds or more. Every
+attempt counts, a copy from the cache does not.
+
+It counts no other limit, of these providers (none per hour or day) or of others. A request for many stations over a long
+window is many requests, and nothing in the library asks whether the provider allows that many.
 
 </details>
 
@@ -239,8 +257,8 @@ without an account. What that means for the data:
   licence, the credit line and the processing note.
 - **It caches for everyone.** One cache serves all callers, so where a network keeps its values (above), a file is
   downloaded once per lifetime however many ask.
-- **It limits what costs something.** The web app counts requests per client; there is no limit that follows a
-  provider's own limit.
+- **It limits what costs something.** The web app counts requests per client; of a provider's own limits it keeps
+  [the three above](#the-three-limits-it-waits-for), one count for each server process.
 - **It holds the keys of the four providers that need one**, and keeps serving them
   ([keys and credentials](#keys-and-credentials)).
 - **Its logs and the data protection of its users** are in the privacy policy of the app, not here.

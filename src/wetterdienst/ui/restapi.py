@@ -965,7 +965,7 @@ class _StatisticsSeries(TypedDict):
     gaps: int | None
     over_groups: dict[str, _StatisticsOverGroups]
     # `rank` (`per=none`), the columns of `by`, each aggregate (and `<aggregate>_at` for `min`, `max`, `earliest`,
-    # `latest`), then `searched`, `expected` and `complete`
+    # `latest`), then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`
     groups: list[dict[str, Any]]
 
 
@@ -3290,6 +3290,7 @@ _STATISTICS_OPTIONS = (
     "filter",
     "year_start",
     "max_missing",
+    "max_missing_run",
     "having",
     "sort",
     "first",
@@ -3314,7 +3315,7 @@ def _refuse_repeated_row_options(http_request: Request, names: tuple[str, ...] =
                     f"join the conditions of `{name}` with a comma, as in {_JOINED_EXAMPLE[name]}"
                     if name in {"filter", "having"}
                     else f"give one number to `{name}`"
-                    if name in {"first", "max_rows", "year_start", "max_missing"}
+                    if name in {"first", "max_rows", "year_start", "max_missing", "max_missing_run"}
                     else f"give one value of `{name}`, columns joined by commas where it takes several"
                 )
             ),

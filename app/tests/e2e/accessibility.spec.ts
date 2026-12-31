@@ -223,6 +223,21 @@ const STRIPES_NEAR_BERLIN: Handlers = {
 }
 
 const STATES: State[] = [
+  // the API page with an example run (GH-5368): the chart, the table and the credit under it, the parts opened, and the same on a narrow phone
+  ...[undefined, { width: 320, height: 844 }].map((viewport): State => ({
+    page: 'api',
+    state: viewport ? 'answer-narrow' : 'answer',
+    path: '/api',
+    handlers: { 'v1/statistics': () => ({ series: [{ groups: [{ year: 2024, count: 40, complete: true }, { year: 2025, count: 12, complete: false }] }] }) },
+    viewport,
+    reach: async (page) => {
+      await page.locator('button[aria-pressed]').nth(2).click()
+      await page.locator('#api-example summary').click()
+      await page.locator('#api-example details + div button').first().click()
+      await expect(page.getByTestId('api-example-answer').locator('svg').first()).toBeVisible()
+      await backAtTop(page)
+    },
+  })),
   {
     // a table of the documentation on a narrow phone: its box scrolls sideways, so it is a focusable, named group (2.1.1, GH-5037, GH-5058)
     page: 'docs-observation',
@@ -781,6 +796,11 @@ const STATES: State[] = [
       await page.keyboard.type('10381')
       const option = page.getByRole('option', { name: message(locale, 'shell.searchAllNetworks').replace('{id}', '10381') })
       await expect(option).toBeVisible()
+      // a station of a list that has the number comes in above the option, and is then what Enter takes: move to the option, where the mark then stays
+      await page.keyboard.press('ArrowDown')
+      for (let moves = 0; moves < 20 && await option.getAttribute('aria-selected') !== 'true'; moves++)
+        await page.keyboard.press('ArrowDown')
+      await expect(option).toHaveAttribute('aria-selected', 'true')
       await page.keyboard.press('Enter')
       await expect(page.getByRole('group', { name: message(locale, 'shell.stationsWithId').replace('{id}', '10381'), exact: true })).toBeVisible()
       await expect(page.getByRole('option', { name: /AEMET/ })).toBeVisible()
