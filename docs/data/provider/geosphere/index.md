@@ -77,7 +77,8 @@ The [MCP](../../../usage/mcp.md) tool `values`:
 ## What to watch for
 
 - **No key** is needed.
-- **Limits:** 5 requests a second and 240 an hour ([terms](#license)).
+- **Limits:** 5 requests a second and 240 an hour ([terms](#license)). A process of wetterdienst keeps the first, by
+  waiting; the second it does not count.
 
 ## Networks
 

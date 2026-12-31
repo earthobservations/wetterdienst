@@ -181,6 +181,7 @@ web-app/forecast.md
 web-app/explorer.md
 web-app/climate-stripes.md
 web-app/radar.md
+web-app/compare.md
 web-app/history.md
 web-app/map.md
 web-app/heavy-rainfall.md
@@ -192,7 +193,6 @@ web-app/query.md
 :caption: Using the app
 
 web-app/ask-the-weather.md
-web-app/compare.md
 web-app/search-and-settings.md
 web-app/reference-pages.md
 web-app/embedding.md
