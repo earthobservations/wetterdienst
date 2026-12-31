@@ -1689,14 +1689,16 @@ _StatisticsByField = Annotated[
     str | None,
     Field(
         description="The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, "
-        "`hour` (UTC), comma-separated; none is one group per series. `month` puts every January together. "
+        "`hour` (UTC, or of `timezone`), comma-separated; none is one group "
+        "per series. `month` puts every January together. "
         "Example: `year`, `year,month`.",
     ),
 ]
 _StatisticsFilterField = Annotated[
     str | None,
     Field(
-        description="Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say "
+        description="Conditions joined by commas: column, operator, number. `year`, "
+        "`month`, `day`, `hour` (UTC, or of `timezone`) say "
         "which values are looked at, `value` (in its unit) which of them count; a group with values and no match has "
         "a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, "
         "`month=12|1|2,value>=25`.",
@@ -1920,6 +1922,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
         "max_missing",
         "max_missing_run",
         "window",
+        "timezone",
         "first",
         "max_rows",
         mode="before",
@@ -1928,6 +1931,12 @@ class StatisticsRequest(_RefusesRenamedParameters):
     def validate_option_is_given(cls, v: object) -> object:
         """Read an option left empty as none given, as an empty query parameter is."""
         return None if isinstance(v, str) and not v.strip() else v
+
+    @field_validator("timezone", mode="before")
+    @classmethod
+    def strip_timezone(cls, v: object) -> object:
+        """Take the blanks off the name of a zone, which the reading of `timestamp` takes as it is."""
+        return v.strip() if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def check_statistics_options(self) -> StatisticsRequest:

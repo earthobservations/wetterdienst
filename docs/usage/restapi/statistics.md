@@ -664,7 +664,7 @@ a `sum` and percentiles are given. A total of precipitation needs every day: lea
 ## Local time
 
 `timezone=Europe/Berlin` reads `year`, `month`, `day` and `hour` by the clock of that zone, in `filter`, `by`, `sort`
-and `year_start`. The hours of each local day with rain in them:
+and `year_start`. The rain of each local day of June:
 
 ```text
 /api/v1/statistics?provider=dwd&network=observation&parameters=hourly/precipitation/precipitation_amount&stations=01048&timestamp=2024-06&aggregate=sum&by=month,day&timezone=Europe/Berlin
@@ -680,7 +680,9 @@ and `year_start`. The hours of each local day with rain in them:
   on the day the clock skips it and two on the day it shows it twice.
 - **Runs and windows** are of the hours that passed. A window belongs to the local group of its last step.
 - **The timestamp decides the group.** An hourly total that is stamped at the end of its hour belongs to the hour it is
-  stamped with, so the rain of 23:00 to 00:00 counts for the new day. On the UTC calendar it is the same.
+  stamped with, so the rain of 23:00 to 00:00 counts for the new day. On the UTC calendar it is the same. A reading
+  stamped between two steps (18:40) belongs where its step does, which matters only in a zone off UTC by a part of
+  an hour.
 - **Daily, monthly and annual values** are refused: the day such a value covers is the provider's own, often 06 to 06
   UTC, and no zone can move it. A total of hourly values per local day need not equal the provider's daily value.
 

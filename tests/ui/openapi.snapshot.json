@@ -3720,7 +3720,7 @@
           "Values"
         ],
         "summary": "Statistics",
-        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,\n`day`, `hour` (UTC). `filter=value<0` counts values below 0, and `longest_run` with it is the most steps in a row\nbelow 0. A group says how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a\ngap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`\nallows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest\nyears; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete groups. For\nsingle readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
+        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,\n`day`, `hour` (UTC, or of `timezone`). `filter=value<0` counts values below 0, and `longest_run` with it is\nthe most steps in a row below 0. A group says how many values it has (`searched`) and should have\n(`expected`) and is `complete` or not: a\ngap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`\nallows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest\nyears; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete groups. For\nsingle readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
         "operationId": "statistics_api_statistics_get",
         "parameters": [
           {
@@ -4034,10 +4034,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`.",
+              "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC, or of `timezone`), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`.",
               "title": "By"
             },
-            "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`."
+            "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC, or of `timezone`), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`."
           },
           {
             "name": "filter",
@@ -4052,10 +4052,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`.",
+              "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC, or of `timezone`) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`.",
               "title": "Filter"
             },
-            "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`."
+            "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC, or of `timezone`) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`."
           },
           {
             "name": "year_start",

@@ -70,7 +70,7 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--by`** · text · optional
 
-  The groups: `year`, `month`, `day`, `hour` (UTC), comma-separated. Without it there is one result per station and
+  The groups: `year`, `month`, `day`, `hour` (UTC, or of `--timezone`), comma-separated. Without it there is one result per station and
   parameter.
 
 - **`--filter`** · text · optional
@@ -87,7 +87,7 @@ with `--rank` or `--distance`. Choose the time with
 - **`--timezone`** · text · optional
 
   The [time zone](../restapi/statistics.md#local-time) whose calendar the groups and conditions follow, such as
-  `Europe/Berlin`. Only for values finer than daily.
+  `Europe/Berlin`. A `--timestamp` without an offset is read in it. Only for values finer than daily.
 
 - **`--year-start`** · whole number, 1 to 12 · optional
 

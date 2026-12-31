@@ -711,3 +711,17 @@ def test_the_command_line_takes_a_timezone() -> None:
     result = _cli("--aggregate=max", "--timezone=Europe/Berln")
     assert result.exit_code != 0
     assert "Did you mean Europe/Berlin?" in result.output
+
+
+@pytest.mark.parametrize(("name", "status"), [(" UTC ", 200), ("  ", 200), (" Europe/Berlin ", 400)])
+def test_blanks_around_the_name_of_a_zone_are_taken_off(name: str, status: int) -> None:
+    """With a `timestamp`, which is read in the zone before the statistics are."""
+    response = _rest(aggregate="max", timezone=name, timestamp="2019")
+    assert response.status_code == status, response.text
+
+
+def test_a_reversed_range_is_refused_in_a_zone_too() -> None:
+    """As without one."""
+    response = _rest(aggregate="max", timezone="Europe/Berlin", timestamp="2020/2019")
+    assert response.status_code == 400, response.text
+    assert "reversed" in response.text

@@ -53,12 +53,18 @@ _FILTERS: dict[str | None, tuple[Callable[[dt.datetime], bool], Callable[[float]
 _BY = ((), ("day",), ("month", "day"), ("hour",), ("year",), ("year", "month"))
 
 
-def _readings(low: dt.datetime, high: dt.datetime, seed: int) -> dict[dt.datetime, float]:
-    """Give hourly readings from `low` to `high` with gaps, some of them several hours long."""
-    draw = random.Random(seed)  # noqa: S311
+def _first(low: dt.datetime, step: dt.timedelta) -> dt.datetime:
+    """Give the first step of the clock at or after `low`."""
     stamp = low.replace(minute=0, second=0, microsecond=0)
-    if stamp < low:
-        stamp += _HOUR
+    while stamp < low:
+        stamp += step
+    return stamp
+
+
+def _readings(low: dt.datetime, high: dt.datetime, seed: int, step: dt.timedelta = _HOUR) -> dict[dt.datetime, float]:
+    """Give readings from `low` to `high` with gaps, some of them several hours long."""
+    draw = random.Random(seed)  # noqa: S311
+    stamp = _first(low, step)
     readings = {}
     gap = 0
     while stamp <= high:
@@ -68,7 +74,7 @@ def _readings(low: dt.datetime, high: dt.datetime, seed: int) -> dict[dt.datetim
             gap -= 1
         else:
             readings[stamp] = float(draw.randint(-5, 5))
-        stamp += _HOUR
+        stamp += step
     return readings
 
 
@@ -94,8 +100,9 @@ def _oracle(
     by: tuple[str, ...],
     text: str | None,
     max_missing: int,
+    step: dt.timedelta = _HOUR,
 ) -> list[dict[str, Any]]:
-    """Work the groups out hour by hour."""
+    """Work the groups out step by step."""
     zone = ZoneInfo(zone_name)
     time, value = _FILTERS[text]
     w0, w1 = window
@@ -104,15 +111,13 @@ def _oracle(
         # the years of the zone's calendar, whole
         low = dt.datetime(w0.astimezone(zone).year, 1, 1, tzinfo=zone).astimezone(dt.UTC)
         high = dt.datetime(w1.astimezone(zone).year + 1, 1, 1, tzinfo=zone).astimezone(dt.UTC) - dt.timedelta.resolution
-    stamp = low.replace(minute=0, second=0, microsecond=0)
-    if stamp < low:
-        stamp += _HOUR
+    stamp = _first(low, step)
     cells: dict[tuple[int, ...], list[dt.datetime]] = {}
     while stamp <= high:
         local = stamp.astimezone(zone)
         if time(local):
             cells.setdefault(tuple(getattr(local, column) for column in by), []).append(stamp)
-        stamp += _HOUR
+        stamp += step
     first, last = min(readings), max(readings)
     groups = []
     for key in sorted(cells):
@@ -143,11 +148,14 @@ def _run(
     readings: dict[dt.datetime, float],
     span: tuple[dt.datetime, dt.datetime],
     aggregate: str,
+    resolution: str = "hourly",
     **options: Any,  # noqa: ANN401
 ) -> StatisticsResult:
     monkeypatch.setattr(group_statistics, "_now", lambda: _NOW)
-    serve_custom(monkeypatch, {"01048": readings}, resolution="hourly", dataset="temperature_air", parameter=_NAME)
-    request = DwdObservationRequest(parameters=[("hourly", "temperature_air", _NAME)], start=span[0], end=span[1]).all()
+    serve_custom(monkeypatch, {"01048": readings}, resolution=resolution, dataset="temperature_air", parameter=_NAME)
+    request = DwdObservationRequest(
+        parameters=[(resolution, "temperature_air", _NAME)], start=span[0], end=span[1]
+    ).all()
     return request.values().statistics(aggregate, **options)
 
 
@@ -292,3 +300,79 @@ def test_a_bound_without_an_offset_is_read_in_the_zone(timestamp: str, zone: str
 def test_a_wall_time_at_the_edge_of_the_calendar_does_not_overflow() -> None:
     """Year 1 of a zone east of Greenwich has no instant in UTC: it is read as UTC."""
     assert localize(dt.datetime(1, 1, 1), "Europe/Berlin") == dt.datetime(1, 1, 1, tzinfo=dt.UTC)  # noqa: DTZ001
+
+
+@pytest.mark.parametrize("by", [("day",), ("hour",), ("month", "day"), ("year",)], ids="-".join)
+@pytest.mark.parametrize(
+    "place",
+    [
+        ("Europe/Berlin", "2024-03-30", "2024-04-01"),
+        ("Asia/Kolkata", "2023-12-30", "2024-01-02"),
+        ("Asia/Kathmandu", "2024-06-01", "2024-06-03"),
+        ("Australia/Lord_Howe", "2024-04-05", "2024-04-08"),
+    ],
+    ids=lambda p: p[0],
+)
+def test_steps_finer_than_an_hour_fall_on_their_own_side_of_a_local_midnight(
+    place: tuple[str, str, str], by: tuple[str, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A zone half or three quarters of an hour off UTC splits an hour of UTC between two local hours."""
+    zone_name, first, last = place
+    low, high = parse_timestamp_window(f"{first}/{last}", zone_name)
+    step = dt.timedelta(minutes=10)
+    for readings in (_readings(low, high, seed=low.day, step=step), dict.fromkeys(_steps(low, high, step), 1.0)):
+        for text, max_missing in ((None, 0), ("value>=0", 60)):
+            result = _run(
+                monkeypatch,
+                readings,
+                (low, high),
+                "count,max,mean,longest_run" if text else "count,max,mean",
+                resolution="10_minutes",
+                by=",".join(by),
+                filter=text,
+                timezone=zone_name,
+                max_missing=max_missing or None,
+            )
+            got = result.series_dicts()[0]["groups"]
+            want = _oracle(readings, zone_name, (low, high), by, text, max_missing, step)
+            assert len(got) == len(want), (text, got, want)
+            for found, expected in zip(got, want, strict=True):
+                for name, number in expected.items():
+                    if name in found:
+                        assert found[name] == pytest.approx(number), (text, name, found, expected)
+
+
+def _steps(low: dt.datetime, high: dt.datetime, step: dt.timedelta) -> list[dt.datetime]:
+    stamps = []
+    stamp = _first(low, step)
+    while stamp <= high:
+        stamps.append(stamp)
+        stamp += step
+    return stamps
+
+
+def test_a_reading_between_two_steps_is_grouped_as_the_step_it_is_counted_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Readings at 40 past in India: each belongs to the local day its hour of UTC begins in, as `expected` counts."""
+    low, high = parse_timestamp_window("2024-06-01/2024-06-03", "Asia/Kolkata")
+    readings = {stamp + dt.timedelta(minutes=40): 1.0 for stamp in _steps(low - _HOUR, high - _HOUR, _HOUR)}
+    result = _run(
+        monkeypatch, readings, (low, high), "count,longest_run", by="day", filter="value>0", timezone="Asia/Kolkata"
+    )
+    for row in result.series_dicts()[0]["groups"][:2]:
+        assert (row["count"], row["expected"], row["longest_run"]) == (24, 24, 24)
+
+
+@pytest.mark.parametrize(
+    "timestamp",
+    ["2021/2020", "2024-06-02/2024-06-01", "2024-06-02T10:00/2024-06-01T10:00", "2024-06-02T10:00Z/2024-06-02T11:00"],
+)
+def test_a_range_the_wrong_way_round_stays_so(timestamp: str) -> None:
+    """A `timezone` does not make one instant of it: the request refuses it as it does without a zone."""
+    low, high = parse_timestamp_window(timestamp, "Europe/Berlin")
+    assert low > high
+
+
+def test_a_time_the_clock_skipped_is_the_instant_of_the_change() -> None:
+    """02:20 did not happen in Berlin on 31 March 2024: it is 01:00 UTC, when the clock went from 02:00 to 03:00."""
+    low, _ = parse_timestamp_window("2024-03-31T02:20/2024-03-31T04:00", "Europe/Berlin")
+    assert low == dt.datetime(2024, 3, 31, 1, tzinfo=dt.UTC)

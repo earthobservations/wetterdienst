@@ -172,8 +172,8 @@ def test_the_first_and_the_last_hour_of_a_period_are_counted_by_the_steps_in_the
     """Weighing the first and the last hour whole (the cells of a minute station as they were) is caught."""
     original = group_statistics._sub_hourly_cells  # noqa: SLF001
 
-    def whole(minutes: int, low: Any, high: Any) -> Any:  # noqa: ANN401
-        cells = original(minutes, low, high)
+    def whole(minutes: int, low: Any, high: Any, *block: int) -> Any:  # noqa: ANN401
+        cells = original(minutes, low, high, *block)
         full = 60 // minutes
         return cells.with_columns(pl.lit(full, pl.Int64).alias("_w"))
 

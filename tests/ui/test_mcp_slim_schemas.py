@@ -1412,14 +1412,14 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
     39,681 without the two options of an estimate that are gone (GH-5191), 39,611 without the unit types of the river
     gauges (GH-5282), 39,787 with `max_missing_run` of `statistics`
     (GH-5367), 39,881 with its `longest_run` (GH-4778), 40,197 with its `plausibility`
-    (GH-5379), 40,397 with its median and percentiles (GH-4778), 40,552 with its `timezone` (GH-4779).
+    (GH-5379), 40,397 with its median and percentiles (GH-4778), 40,588 with its `timezone` (GH-4779).
     """
     sizes = {
         name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 40_552, sizes
+    assert sum(sizes.values()) == 40_588, sizes
 
 
 @pytest.mark.parametrize("tool", ["interpolate", "summarize"])

@@ -4060,7 +4060,8 @@ def kostra(
     "--by",
     type=click.STRING,
     help=(
-        "The groups, besides the series (a station and a parameter, never merged): year, month, day, hour (UTC), "
+        "The groups, besides the series (a station and a parameter, never "
+        "merged): year, month, day, hour (UTC, or of --timezone), "
         "comma-separated; none is one group per series. year,month is a group a month, month puts every January "
         "together. Example: year"
     ),
@@ -4070,7 +4071,8 @@ def kostra(
     "filter_",
     type=click.STRING,
     help=(
-        "Conditions joined by commas: column, operator, number. year, month, day, hour (UTC) say which values are "
+        "Conditions joined by commas: column, operator, number. year, month, "
+        "day, hour (UTC, or of --timezone) say which values are "
         "looked at, value (in its unit) which of them count. Operators = != < <= > >=; a list a|b with = and !=. A "
         "time condition changes expected, a value condition does not: a group with values and no match has a count "
         "of 0. Example: 'value<0' or 'month=12|1|2,value>=25' (quote it: < and | are the shell's)"

@@ -460,6 +460,8 @@ def localize(wall: dt.datetime, zone: str) -> dt.datetime:
     import polars as pl  # noqa: PLC0415
 
     probe = wall
+    # a clock skips from one quarter of an hour to another, so that steps from the quarter before land on the end
+    skipped_from = wall.replace(minute=wall.minute - wall.minute % 15, second=0, microsecond=0)
     try:
         # a change of the clock skips at most a day (Samoa, 2011), in steps of no less than 15 minutes
         for _ in range(4 * 48):
@@ -471,7 +473,7 @@ def localize(wall: dt.datetime, zone: str) -> dt.datetime:
             )
             if found is not None:
                 return found
-            probe += dt.timedelta(minutes=15)
+            probe = skipped_from = skipped_from + dt.timedelta(minutes=15)
     except (OverflowError, ValueError):
         pass
     return wall.replace(tzinfo=ZoneInfo("UTC"))
@@ -516,8 +518,11 @@ def parse_timestamp_window(timestamp: str, zone: str | None = None) -> tuple[dt.
         else _bound_in(parts[-1], after, zone) - dt.timedelta(microseconds=1)
     )
     first = _bound_in(parts[0], start, zone)
-    # a day the clock skipped whole (Samoa, 30 December 2011) is the one instant of that change
-    return first, max(first, end)
+    # a day the clock skipped whole (Samoa, 30 December 2011) is the one instant of that change; a range that is
+    # written the wrong way round stays so, and is refused
+    if first - end == dt.timedelta(microseconds=1) and after is not None and start < after:
+        end = first
+    return first, end
 
 
 def _parse_datetime_from_formats(string: str, formats: list[str]) -> dt.datetime:
