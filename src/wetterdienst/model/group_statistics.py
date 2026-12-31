@@ -1595,7 +1595,13 @@ def reduce_series(  # noqa: C901, PLR0915
         matched = matched.with_columns(pl.lit(0).alias("_all"))
 
     # ---- expected, per group: the steps of the resolution in the group's period -------------------------------------
-    known = row["expected"] is not None
+    # more readings than steps make `expected` unknown; with `window` a step with two readings is left out, so what is
+    # expected is known again, and the windows that reach it are missing rather than counted as complete
+    known = row["expected"] is not None or (
+        plan.window is not None
+        and not series.forecast
+        and _stepped(readings, series.resolution).height < readings.height
+    )
     expected = cells = None
     if known and (first_ts is not None or w0 is not None):
         period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)

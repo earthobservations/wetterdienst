@@ -172,3 +172,21 @@ def test_a_flagged_reading_inside_the_window_of_an_extreme_is_named(
     if told:
         assert "max 49 at 2020-06-07, a window with the reading 45 at 2020-06-05" in warned[0]
         assert "`value_limits`" in warned[0]
+
+
+def test_a_doubled_step_does_not_leave_a_group_complete(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With more readings than steps `expected` is unknown without a window; with one, the windows are missed."""
+    readings = {at(2020, 1, 1, hour): 1.0 for hour in range(24)}
+    readings[dt.datetime(2020, 1, 1, 5, 20, tzinfo=dt.UTC)] = 50.0
+    (group,) = _rows(
+        _stats(
+            monkeypatch,
+            readings,
+            "count,mean",
+            parameter=_HOURLY_RAIN,
+            window="sum:3h",
+            start=at(2020, 1, 1),
+            end=at(2020, 1, 1, 23),
+        )
+    )
+    assert (group["searched"], group["expected"], group["complete"], group["mean"]) == (19, 24, False, None)

@@ -552,7 +552,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _ShortDescription(
         "window",
         ("statistics",),
-        "630bb7db32a8",
+        "18049e383559",
         "Moving window read first: `sum:3d` (amounts), `mean:7d`, `sum:6h`; dated by last step. No `sum` aggregate.",
     ),
     # `provider`, `network` and `parameters` keep their REST texts: with short ones (without "List valid combinations
@@ -1459,7 +1459,7 @@ how many values it has (`searched`) and should have (`expected`) and is `complet
 window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, `sort` \
 and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over the \
 complete groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible \
-values out with `filter`, under `window` with `value_limits`.
+values out with `filter` (`window`: `plausibility=hard`).
 
 `window=sum:3d` with `aggregate=max` is the wettest 3 days, dated by the last. It has no percentiles or medians: \
 say so, do not estimate them. An answer over 40,000 characters keeps the first groups (`answer-truncated`).""",

@@ -71,8 +71,8 @@ def _every_group_is_complete(patch: pytest.MonkeyPatch) -> None:
     """Allow a gap whatever its size: an incomplete group gets its mean and its sum."""
     original = group_statistics.reduce_series
 
-    def lenient(plan: Any, *args: Any) -> Any:  # noqa: ANN401
-        return original(dataclasses.replace(plan, max_missing=10**6), *args)
+    def lenient(plan: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        return original(dataclasses.replace(plan, max_missing=10**6), *args, **kwargs)
 
     patch.setattr(group_statistics, "reduce_series", lenient)
 

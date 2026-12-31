@@ -236,7 +236,10 @@ def warn(
     advice = f"{more} or leave it out with `filter` on `{key}`" if more else f"leave it out with `filter` on `{key}`"
     if window:
         # `filter` acts on the windows: a reading is left out before them
-        advice = "leave such a reading out with `value_limits`, which acts before the window"
+        advice = (
+            "leave such a reading out before the window: `plausibility=hard` for a `suspect` one, or `value_limits` "
+            "(REST, command line, Python)"
+        )
         advice = f"{more} or {advice}" if more else advice
     warn_response(
         log,
