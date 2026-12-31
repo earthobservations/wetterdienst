@@ -4,6 +4,7 @@ import type { GhcnStationColumns } from '#shared/types/ghcn-stations'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { GhcnStep } from '~/utils/compare-ghcn'
 import type { CompareLink, CompareSideLink, CompareSource, CompareView, SideLetter } from '~/utils/compare-link'
+import type { PlaceResolution } from '~/utils/compare-place'
 import type { SideFacts } from '~/utils/compare-report'
 import type { CompareFetch, CompareRecords } from '~/utils/compare-source'
 import type { Point } from '~/utils/map-tool'
@@ -15,7 +16,7 @@ import { downloadBlob } from '~/utils/chart-image'
 import { fetchGhcnRecords } from '~/utils/compare-ghcn'
 import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
-import { listedNear, resolvePlace, resolveWeatherPlace } from '~/utils/compare-place'
+import { listedNear, placeNote, resolvePlace, resolveWeatherPlace } from '~/utils/compare-place'
 import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
 import { differencePairs, ghcnYearsNeeded, MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
@@ -214,8 +215,22 @@ function stationForPlaceOf(place: Point) {
   // a record is long enough as a month's average needs it: 80 % of the years
   return resolveWeatherPlace(place, candidates.value, years, Date.now(), ghcnYearsNeeded(years))
 }
-/** Of GHCN, the position takes the station a town there would take */
-const stationAtPosition = (point: Point) => stationForPlaceOf(point)?.station.station ?? null
+/** Why a place or a position takes the station it takes */
+function noteOf(place: Point, found: PlaceResolution) {
+  const years = placePeriod()
+  return placeNote(found, source.value === 'ghcn' ? resolvePlace(place, candidates.value, years, Date.now(), ghcnYearsNeeded(years)) : null)
+}
+/** Of GHCN, the position takes the station a town there would take, and names the closer one passed over */
+function stationAtPosition(point: Point) {
+  const found = stationForPlaceOf(point)
+  if (!found)
+    return null
+  const note = noteOf(point, found)
+  return {
+    station: found.station.station,
+    closer: note && note.kind !== 'short' ? { station: note.closer.station, why: note.kind === 'wmo' ? 'wmo' as const : 'record' as const } : undefined,
+  }
+}
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
 // A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
@@ -261,15 +276,10 @@ const placeNotes = computed(() => sides.value.map((side) => {
   const years = placePeriod()
   if (!found || found.station.station.station_id !== side.id)
     return null
-  // a GHCN station was preferred for its WMO number: the closer one is named as passed over for that, or the page would not say why
-  const nearer = source.value === 'ghcn' && found.enough && !found.passedOver ? resolvePlace(side.place!, candidates.value, years, Date.now(), ghcnYearsNeeded(years)) : null
-  if (nearer && nearer.station.station.station_id !== found.station.station.station_id && !nearer.station.station.wmo_id)
-    return { kind: 'wmo' as const, closer: nearer.station }
-  if (!found.enough)
-    return { kind: 'short' as const, from: years.from, to: years.to }
-  // the closer one may be passed over for its short record with no WMO number to tell it by: the look at all of them says so
-  const passed = found.passedOver ? found : nearer?.passedOver ? nearer : null
-  return passed ? { kind: 'closer' as const, closer: passed.closest, from: years.from, to: years.to } : null
+  const note = noteOf(side.place!, found)
+  if (!note)
+    return null
+  return note.kind === 'wmo' ? { kind: note.kind, closer: note.closer } : { ...note, from: years.from, to: years.to }
 }))
 
 function setSide(index: number, choice: Omit<SideChoice, 'key'>) {

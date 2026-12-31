@@ -101,3 +101,22 @@ export function resolveWeatherPlace(place: Point, stations: readonly Station[], 
   const off = heightOff(weather.station.station, reference)
   return off <= WEATHER_STATION_HEIGHT_M || off <= heightOff(other.station.station, reference) ? weather : other
 }
+
+/** Why the station that stands for a place is not a closer one: that one has no WMO number, or too short a record; or no record is long enough */
+export type PlaceNote = { kind: 'wmo' | 'closer', closer: NearStation<Station> } | { kind: 'short' } | null
+
+/**
+ * What is said of the station that stands for a place or a position, so that both say the same. `all` is what all stations make of it, where the one found was
+ * looked for among a part of them (worldwide, GH-5367)
+ */
+export function placeNote(found: PlaceResolution, all: PlaceResolution | null): PlaceNote {
+  // a station was preferred for its WMO number: the closer one is named as passed over for that, or nothing would say why
+  const nearer = found.enough && !found.passedOver ? all : null
+  if (nearer && nearer.station.station.station_id !== found.station.station.station_id && !nearer.station.station.wmo_id)
+    return { kind: 'wmo', closer: nearer.station }
+  if (!found.enough)
+    return { kind: 'short' }
+  // the closer one may be passed over for its short record with no WMO number to tell it by: the look at all of them says so
+  const passed = found.passedOver ? found : nearer?.passedOver ? nearer : null
+  return passed ? { kind: 'closer', closer: passed.closest } : null
+}

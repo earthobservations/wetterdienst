@@ -729,7 +729,7 @@ describe('a station chosen under a place while the browser is still asked for th
 describe('the position of the reader, worldwide', () => {
   const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number, from = 1950) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })
 
-  async function locateSideB() {
+  async function locateSideB(sideA = 'GM000010963') {
     respond = query => ghcnStatisticsAnswer(query)
     Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => success({ coords: { latitude: 47.76, longitude: 11.56 } }) } })
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
@@ -738,7 +738,7 @@ describe('the position of the reader, worldwide', () => {
       delete (navigator as any).permissions
       clearNuxtState(['wd-location-position', 'wd-location-busy'])
     })
-    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010963&period=1991/2020')
+    const wrapper = await mountCompare(`?side=noaa/ghcn/${sideA}&period=1991/2020`)
     await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(3))
     await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
     return wrapper
@@ -755,6 +755,13 @@ describe('the position of the reader, worldwide', () => {
     const wrapper = await locateSideB()
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['noaa/ghcn/GM000010963', 'noaa/ghcn/GME00000001']), { timeout: 5000 })
     await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'))
+  })
+
+  it('says the record, not the WMO number, where the weather station taken is the closest with a long enough record', async () => {
+    ghcnStations = [station('GME00000002', 'NEWGAUGE', 47.77, null, 500, 2015), station('GM000010963', 'WEATHER', 47.85, '10963', 510), station('GM000010964', 'FAR', 48.1, null, 500)]
+    const wrapper = await locateSideB('GM000010964')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-side-b').text()).not.toContain('rain only')
   })
 })
 
