@@ -35,7 +35,7 @@ from wetterdienst.provider.fmi.observation.parser import (
     parse_fmi_observations,
     parse_fmi_stations,
 )
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import download_file, drop_cached_file
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
@@ -87,6 +87,27 @@ _RESOLUTION_CONFIG: dict[Resolution, dict[str, object]] = {
         "window": dt.timedelta(days=365),
     },
 }
+
+
+#: how long after a window has ended its answer is still fetched again after five minutes. Our choice (GH-5387): FMI
+#: checks observations automatically as they arrive and by hand some time later, correcting what is wrong, and states no
+#: time by which that is done
+_SETTLED_AFTER = dt.timedelta(days=30)
+
+
+def _now() -> dt.datetime:
+    """Give the time the age of a window is taken against (a seam for a test, which pins it)."""
+    return dt.datetime.now(dt.UTC)
+
+
+def _window_expiry(end: dt.datetime) -> CacheExpiry:
+    """Say how long the answer for a window is kept: a week once it ended `_SETTLED_AFTER` ago, else five minutes.
+
+    FMI sends no `ETag` and, as `Last-Modified`, the time of the answer, so an expired copy is fetched whole again
+    (GH-5365). With five minutes, the time over which FMI counts its requests, a request for more than 600 windows
+    could not finish when repeated (GH-5387).
+    """
+    return CacheExpiry.ONE_WEEK if end < _now() - _SETTLED_AFTER else CacheExpiry.FIVE_MINUTES
 
 
 #: the year the oldest series begins, at most: what is asked from where the station list gives a station no start
@@ -203,10 +224,11 @@ class FmiObservationValues(TimeseriesValues):
         if timestep is not None:
             query["timestep"] = timestep
         url = f"{_BASE_URL}?{urlencode(query)}"
+        ttl = _window_expiry(end)
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
-            ttl=CacheExpiry.FIVE_MINUTES,
+            ttl=ttl,
             client_kwargs=settings.fsspec_client_kwargs,
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
@@ -234,6 +256,17 @@ class FmiObservationValues(TimeseriesValues):
             codes = set(extract_exception_codes(content))
             note_skipped_download(SkipCause.REFUSED if codes & _REQUEST_ERROR_CODES else SkipCause.MAINTENANCE)
             log.warning(f"FMI returned an exception for station {station_id}: {extract_exception_text(content)}")
+            # the report is in the cache as any answer is: not for a week
+            if ttl is not CacheExpiry.FIVE_MINUTES:
+                drop_cached_file(
+                    url,
+                    settings.cache_dir,
+                    ttl,
+                    settings.fsspec_client_kwargs,
+                    cache_disable=settings.cache_disable,
+                    use_certifi=settings.use_certifi,
+                    cooldown=False,
+                )
         return df
 
 
