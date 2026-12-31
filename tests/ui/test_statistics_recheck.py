@@ -430,6 +430,17 @@ def test_the_warning_of_a_cut_tool_answer_counts_the_groups_it_still_holds(monke
     assert sum(len(s["groups"]) for s in answer["series"]) < answer["metadata"]["search"]["totals"]["groups"]
 
 
+def test_the_warning_of_a_cut_answer_over_windows_still_says_that_windows_are_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With `window`, the restated `gaps-allowed` of a cut answer keeps the sentence on windows."""
+    serve(monkeypatch, count=6)
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 20_000)
+    answer = _tool({"aggregate": "mean", "by": "year,month", "max_missing": 400, "window": "mean:3d"})
+    assert _warning(answer, "answer-truncated") is not None
+    assert "With `window`, the values counted here are windows" in (_warning(answer, "gaps-allowed") or "")
+
+
 def test_the_warning_is_dropped_from_a_cut_that_holds_no_such_group(monkeypatch: pytest.MonkeyPatch) -> None:
     """Only the first groups of the cut are kept: where none lacks a value the warning is not told."""
     serve(monkeypatch, count=6)
