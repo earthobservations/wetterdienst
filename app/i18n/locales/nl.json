@@ -2383,6 +2383,31 @@
       "outage": "De NOAA heeft niet het bestand van elk station geleverd, dus daardoor kunnen waarden ontbreken; dat is geen gat in de reeks.",
       "rowFailed": "Kon niet worden geladen.",
       "failed": "Niet elke grootheid kon bij de NOAA worden geladen."
+    },
+    "estimate": {
+      "switchLabel": "Hoe {place} wordt vergeleken",
+      "closest": "Dichtstbijzijnde station",
+      "estimate": "Schatting voor deze plaats",
+      "badge": "Schatting",
+      "intro": "Berekend voor {place} uit de stations eromheen. Daar is niets gemeten.",
+      "name": "Schatting voor {place}",
+      "cell": "Geen schatting",
+      "none": "Geen schatting voor {place}: de DWD-stations binnen {reach} km liggen er niet rondom.",
+      "useStation": "Dichtstbijzijnde station gebruiken",
+      "nearbySide": "Station {station} ligt {distance} van {place}: waar het waarden heeft, is de schatting die van dit station.",
+      "heightWarning": "De gebruikte stations liggen tussen {low} en {high} m hoog. De hoogte van {place} is niet bekend, dus de temperaturen kunnen meer afwijken dan gewoonlijk.",
+      "partial": "De schatting voor {place} heeft in slechts {count} van {years} jaar een waarde voor elke maand; in de andere maanden omringen de stations de plaats niet. Voor een cijfer zijn er {min} nodig.",
+      "stations": "Gebruikte stations ({count})",
+      "stationsLabel": "Stations voor de schatting voor {place}",
+      "months": "maanden: {count}",
+      "what": "{letter}: {place}, een schatting en geen meting, berekend uit de maandwaarden van DWD-stations binnen {reach} km. Gebruikte stations: {count}; welke meetellen verschilt van maand tot maand.",
+      "heights": "{letter}: de voor {place} gebruikte stations liggen tussen {low} en {high} m boven zeeniveau. De hoogte van de plaats is niet bekend en er wordt niet voor hoogte gecorrigeerd.",
+      "heightsWarning": "{letter}: de voor {place} gebruikte stations liggen tussen {low} en {high} m boven zeeniveau. De hoogte van de plaats is niet bekend en er wordt niet voor hoogte gecorrigeerd, dus de temperaturen kunnen meer afwijken dan gewoonlijk.",
+      "nearby": "{letter}: station {station} ligt {distance} van de plaats: waar het waarden heeft, is de schatting die van dit station.",
+      "noDayCounts": "Vorstdagen en zomerse dagen worden niet geschat: aantallen dagen kunnen niet worden geïnterpoleerd.",
+      "rowTooFew": "Geen cijfer: de schatting voor {letter} heeft in slechts {years} jaar elke maand, minstens {min} zijn nodig.",
+      "noValues": "{letter}: voor {place} is er in deze jaren geen schatting.",
+      "same": "Beide kanten zijn de schatting voor dezelfde plaats. Kies voor een ervan een ander station of een andere plaats."
     }
   },
   "getData": {

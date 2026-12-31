@@ -3,7 +3,7 @@
  * `monthly/climate_indices`) and `/api/statistics` by year and month, written as the API writes them. The values are made up, but have the
  * shape of the real ones: a seasonal curve, a station's own offset, the counts and sums that are zero where they must be.
  */
-import type { Station, StatisticsGroup, StatisticsResponse } from '../../shared/types/api'
+import type { InterpolatedValuesGeoJsonResponse, Station, StatisticsGroup, StatisticsResponse } from '../../shared/types/api'
 import { COMPARE_MEASURES, measureParameter } from '../../app/utils/compare-measures'
 
 const RUNNING_END = new Date(Date.now() - 2 * 86_400_000).toISOString().replace(/T.*$/, 'T00:00:00+00:00')
@@ -98,6 +98,39 @@ export function statisticsAnswer(stations: string[], options: StatisticsOptions)
     },
     series,
   } as unknown as StatisticsResponse
+}
+
+export interface EstimateOptions {
+  /** No station lies all around the place: no value */
+  empty?: boolean
+  /** The years the stations surround the place in; all of the window's where none is said */
+  years?: [number, number]
+  /** The heights of the three stations used, and how far the first is from the place, in kilometres */
+  heights?: [number, number, number]
+  distance?: number
+}
+
+/** The answer of `/api/interpolate` in `format=geojson` for a place: three stations, and monthly values like Hamburg's, a degree warmer */
+export function interpolateAnswer(query: { timestamp?: string | null, parameters?: string | null }, options: EstimateOptions = {}): InterpolatedValuesGeoJsonResponse {
+  const [from, to] = (query.timestamp ?? '1991/2020').split('/').map(Number) as [number, number]
+  const [first, last] = options.years ?? [from, to]
+  const heights = options.heights ?? [20, 60, 90]
+  const stations = [['00001', 'Nord', options.distance ?? 12], ['00002', 'Ost', 25], ['00003', 'Süd', 31]].map(([station_id, name, distance], index) => ({ station_id: station_id as string, name: name as string, distance: distance as number, elevation: heights[index]! }))
+  const asked = (query.parameters ?? '').split(',').map(parameter => parameter.split('/').at(-1))
+  const values = COMPARE_MEASURES.filter(measure => asked.includes(measure.parameter)).flatMap((measure) => {
+    const rows: InterpolatedValuesGeoJsonResponse['features'][number]['values'] = []
+    for (let year = from; year <= to; year++) {
+      for (let month = 1; month <= 12; month++) {
+        const has = !options.empty && year >= first && year <= last
+        rows.push({ parameter: measure.parameter, timestamp: `${year}-${String(month).padStart(2, '0')}-01T00:00:00.000000+00:00`, value: has ? monthlyValue('01975', measure, year, month) + (measure.temperature ? 1 : 0) : null, taken_station_ids: has ? stations.map(station => station.station_id) : [] })
+      }
+    }
+    return rows
+  })
+  return {
+    metadata: { provider: PROVIDER, warnings: options.empty ? [{ code: 'point-not-surrounded', message: 'The stations do not surround the point.' }] : [] },
+    features: [{ stations: options.empty ? [] : stations, values }],
+  } as unknown as InterpolatedValuesGeoJsonResponse
 }
 
 /** The parameters a request names, as `monthly/<dataset>/<parameter>` (what the page asks for) */

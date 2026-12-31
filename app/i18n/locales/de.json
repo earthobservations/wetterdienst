@@ -2383,6 +2383,31 @@
       "outage": "Die NOAA hat nicht die Datei jeder Station geliefert, daher können aus diesem Grund Werte fehlen; das ist keine Lücke in der Reihe.",
       "rowFailed": "Konnte nicht geladen werden.",
       "failed": "Nicht jede Messgröße konnte von der NOAA geladen werden."
+    },
+    "estimate": {
+      "switchLabel": "Wie {place} verglichen wird",
+      "closest": "Nächste Station",
+      "estimate": "Schätzwert für diesen Ort",
+      "badge": "Schätzung",
+      "intro": "Für {place} aus den Stationen ringsum berechnet. Dort wurde nichts gemessen.",
+      "name": "Schätzung für {place}",
+      "cell": "Keine Schätzung",
+      "none": "Keine Schätzung für {place}: Die DWD-Stationen im Umkreis von {reach} km liegen nicht rings um den Ort.",
+      "useStation": "Nächste Station verwenden",
+      "nearbySide": "Die Station {station} ist {distance} von {place} entfernt: Wo sie Werte hat, ist die Schätzung deren eigener Wert.",
+      "heightWarning": "Die verwendeten Stationen liegen zwischen {low} und {high} m hoch. Die Höhe von {place} ist nicht bekannt, die Temperaturen können daher stärker als üblich abweichen.",
+      "partial": "Die Schätzung für {place} hat nur in {count} von {years} Jahren für jeden Monat einen Wert; in den übrigen Monaten umschließen die Stationen den Ort nicht. Für eine Zahl sind {min} nötig.",
+      "stations": "Verwendete Stationen ({count})",
+      "stationsLabel": "Stationen der Schätzung für {place}",
+      "months": "Monate: {count}",
+      "what": "{letter}: {place}, eine Schätzung und keine Messung, berechnet aus den Monatswerten von DWD-Stationen im Umkreis von {reach} km. Verwendete Stationen: {count}; welche davon zählen, wechselt von Monat zu Monat.",
+      "heights": "{letter}: Die für {place} verwendeten Stationen liegen zwischen {low} und {high} m über dem Meer. Die Höhe des Orts ist nicht bekannt, nichts wird nach der Höhe korrigiert.",
+      "heightsWarning": "{letter}: Die für {place} verwendeten Stationen liegen zwischen {low} und {high} m über dem Meer. Die Höhe des Orts ist nicht bekannt, nichts wird nach der Höhe korrigiert, die Temperaturen können daher stärker als üblich abweichen.",
+      "nearby": "{letter}: Die Station {station} ist {distance} vom Ort entfernt: Wo sie Werte hat, ist die Schätzung deren eigener Wert.",
+      "noDayCounts": "Frost- und Sommertage werden nicht geschätzt: Anzahlen von Tagen lassen sich nicht interpolieren.",
+      "rowTooFew": "Keine Zahl: Die Schätzung für {letter} hat nur in {years} Jahren jeden Monat, nötig sind mindestens {min}.",
+      "noValues": "{letter}: Für {place} gibt es in diesen Jahren keine Schätzung.",
+      "same": "Beide Seiten sind die Schätzung für denselben Ort. Wähle für eine eine andere Station oder einen anderen Ort."
     }
   },
   "getData": {

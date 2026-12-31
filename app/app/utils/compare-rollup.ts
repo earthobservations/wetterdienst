@@ -67,6 +67,8 @@ export interface MeasureRollup {
   commonMonthYears?: number[]
   /** GHCN only: the years a month needs */
   needed?: number
+  /** By side, whether the measure cannot be estimated and the side is an estimate (GH-5424): it takes no part and has no figure */
+  notEstimated?: boolean[]
 }
 
 /** Which sides a difference is taken between, as `[minuend, subtrahend]` indices: every other side minus the reference, which is its difference from it (GH-4871) */
@@ -161,9 +163,36 @@ export type SideMonths = Partial<Record<MeasureId, MonthValues>>
 const NO_MONTHS: MonthValues = new Map()
 
 /** The roll-up of every measure of the page, in its order */
-export function rollUpAll(sides: readonly SideMonths[], window: PeriodYears, source: 'dwd' | 'ghcn' = 'dwd'): MeasureRollup[] {
+export function rollUpAll(sides: readonly SideMonths[], window: PeriodYears, source: 'dwd' | 'ghcn' = 'dwd', estimated: readonly boolean[] = []): MeasureRollup[] {
   const roll = source === 'ghcn' ? rollUpGhcn : rollUp
-  return measuresOf(source).map(measure => roll(measure, sides.map(side => side[measure.id] ?? NO_MONTHS), window))
+  return measuresOf(source).map((measure) => {
+    const values = sides.map(side => side[measure.id] ?? NO_MONTHS)
+    // the counts of days are not estimated: the figures of the stations rest on the stations alone, and an estimate has none
+    return measure.dataset === 'climate_indices' && estimated.some(Boolean)
+      ? rollUpWithout(measure, values, window, sides.map((_, index) => !!estimated[index]))
+      : roll(measure, values, window)
+  })
+}
+
+/** The roll-up of the sides that are not left out, with null and no years for those that are */
+function rollUpWithout(measure: CompareMeasure, values: readonly MonthValues[], window: PeriodYears, leftOut: boolean[]): MeasureRollup {
+  const kept = values.filter((_, index) => !leftOut[index])
+  const rolled = kept.length ? rollUp(measure, kept, window) : null
+  let at = 0
+  const place = <T>(found: readonly T[] | undefined, without: () => T): T[] => {
+    at = 0
+    return leftOut.map(out => out || !found ? without() : found[at++]!)
+  }
+  return {
+    measure: measure.id,
+    window,
+    sharedYears: rolled?.sharedYears ?? [],
+    usable: rolled?.usable ?? false,
+    sides: place(rolled?.sides, () => ({ completeYears: [], lackedYears: [] })),
+    year: place(rolled?.year, () => null),
+    months: place(rolled?.months, () => Array.from<number | null>({ length: 12 }).fill(null)),
+    notEstimated: leftOut,
+  }
 }
 
 /** What the heading of a comparison says of the years: the measure that has the most shared years stands for the rest */

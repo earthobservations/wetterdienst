@@ -133,9 +133,29 @@ A figure needs at least 20 shared years. With fewer the row shows a dash. Where 
 
 </summary>
 
-A town has no measurements of its own, and neither has your position. The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height. Under a town it also lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so. If none has that many years, the closest is used and the page says that most figures will be missing. If no station is within 50 km, the page names the nearest and leaves the choice to you.
+A town has no measurements of its own, and neither has your position. Under a town in Germany you can choose between **Closest station**, the default, and **Estimate for this place** (see below). The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height. Under a town it also lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so. If none has that many years, the closest is used and the page says that most figures will be missing. If no station is within 50 km, the page names the nearest and leaves the choice to you.
 
 The place search works as in the other tools: see [Places in the tools](search-and-settings.md#places-in-the-tools). For **Save place**, see [Saved places](search-and-settings.md#saved-places).
+
+</details>
+
+<details>
+<summary>
+
+### An estimate for a place (Germany)
+
+</summary>
+
+**Estimate for this place** calculates the values at the town itself from the monthly values of the DWD stations up to 80 km around it ([interpolation](../usage/interpolation.md)). Nothing was measured there: the side is marked **Estimate**, and **Stations used** lists what it was made from. You can put it beside a station or beside another estimate.
+
+- Temperatures, precipitation and sunshine are estimated. Frost days and summer days are not: the estimate's cell says **No estimate** and has no difference, while the stations keep theirs.
+- The page does not know the height of a town, and nothing is corrected for height. It warns where the stations used stand more than 300 m apart. In deep valleys and on mountains the temperature can be off by several degrees.
+- Where the stations do not lie all around the town, as often on a coast or at a border, there is no estimate, and the page offers the closest station.
+- Where an estimate has every month of a year in fewer than 20 years, there is no figure, and the page says why.
+- A station within 1 km that has a value gives the estimate its own.
+- **Use my location** and a saved place take a station; they have no estimate.
+
+With each station left out in turn and estimated from the others, the median error of the yearly mean temperature was 0.4 K (closest other station: 0.5 K) and the largest 6.9 K, at Garmisch-Partenkirchen, over 31 stations with an estimate. The [method](/methods#compare-estimate) has the rest.
 
 </details>
 

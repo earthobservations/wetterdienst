@@ -1,5 +1,6 @@
 import type { PeriodYears } from './compare-rollup'
 import type { PlaceInLink } from './place-link'
+import { ESTIMATE } from './compare-estimate'
 import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS } from './compare-rollup'
 import { PLACE_LINK_TEXT_MAX } from './place-link'
 
@@ -54,7 +55,7 @@ type QueryValue = string | null | undefined | (string | null)[]
 const list = (value: QueryValue): string[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).map(item => item ?? '')
 
 /** A DWD station's number is five digits; a GHCN station's id is its country's two letters and nine more characters */
-const STATION_IDS: Record<CompareSource, RegExp> = { dwd: /^\d{5}$/, ghcn: /^[A-Z]{2}[A-Z0-9_-]{9}$/ }
+const STATION_IDS: Record<CompareSource, RegExp> = { dwd: /^(?:\d{5}|estimate)$/, ghcn: /^[A-Z]{2}[A-Z0-9_-]{9}$/ }
 
 /** The id of the station a `side` names, or null for a side that is not a station of the source */
 export function stationOfSide(side: string, source: CompareSource = 'dwd'): string | null {
@@ -101,7 +102,9 @@ export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date
       return null
     const name = placeName(names[index])
     const position = placePosition(positions[index])
-    return { id, place: name && position ? { name, region: null, ...position } : null }
+    const place = name && position ? { name, region: null, ...position } : null
+    // an estimate is one for a place: without the place it is no side
+    return id === ESTIMATE && !place ? null : { id, place }
   }
   // as many sides as the link names up to the last that is one, so that each keeps its letter, and never fewer than two
   const all = Array.from({ length: MAX_SIDES }, (_, index) => side(index))

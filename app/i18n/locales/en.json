@@ -2383,6 +2383,31 @@
       "outage": "NOAA did not deliver the file of every station, so figures may be missing for that reason, which is no gap in the record.",
       "rowFailed": "Could not be loaded.",
       "failed": "Not every measure could be loaded from NOAA."
+    },
+    "estimate": {
+      "switchLabel": "How {place} is compared",
+      "closest": "Closest station",
+      "estimate": "Estimate for this place",
+      "badge": "Estimate",
+      "intro": "Calculated for {place} from the stations around it. Nothing was measured there.",
+      "name": "Estimate for {place}",
+      "cell": "No estimate",
+      "none": "No estimate for {place}: the DWD stations within {reach} km do not lie all around it.",
+      "useStation": "Use the closest station",
+      "nearbySide": "The station {station} is {distance} from {place}: where it has values, the estimate is that station's own.",
+      "heightWarning": "The stations used stand between {low} and {high} m. The height of {place} is not known, so the temperatures can be off by more than usual.",
+      "partial": "The estimate for {place} has a value for every month of a year in only {count} of {years} years; in the other months the stations do not surround the place. A figure needs {min}.",
+      "stations": "Stations used ({count})",
+      "stationsLabel": "Stations used for the estimate for {place}",
+      "months": "months: {count}",
+      "what": "{letter}: {place}, an estimate and not a measurement, calculated from the monthly values of DWD stations within {reach} km. Stations used: {count}; which of them count changes from month to month.",
+      "heights": "{letter}: the stations used for {place} stand between {low} and {high} m above sea level. The height of the place is not known and nothing is corrected for height.",
+      "heightsWarning": "{letter}: the stations used for {place} stand between {low} and {high} m above sea level. The height of the place is not known and nothing is corrected for height, so the temperatures can be off by more than usual.",
+      "nearby": "{letter}: the station {station} is {distance} from the place: where it has values, the estimate is that station's own.",
+      "noDayCounts": "Frost days and summer days are not estimated: counts of days cannot be interpolated.",
+      "rowTooFew": "No figure: the estimate for {letter} has every month in only {years} years, at least {min} are needed.",
+      "noValues": "{letter}: there is no estimate for {place} in these years.",
+      "same": "Both sides are the estimate for the same place. Choose another station or place for one of them."
     }
   },
   "getData": {

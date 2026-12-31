@@ -2383,6 +2383,31 @@
       "outage": "De NOAA hett nich de Datei vun elk Station levert, dorüm köönt Weerten fehlen; dat is keen Lock in de Reeg.",
       "rowFailed": "Kunn nich laadt warrn.",
       "failed": "Nich elke Meetgrött kunn vun de NOAA laadt warrn."
+    },
+    "estimate": {
+      "switchLabel": "Woans {place} vergleken warrt",
+      "closest": "Neegste Station",
+      "estimate": "Schätzen för dissen Oort",
+      "badge": "Schätzen",
+      "intro": "För {place} ut de Stationen rundüm utrekent. Dor is nix meten worrn.",
+      "name": "Schätzen för {place}",
+      "cell": "Keen Schätzen",
+      "none": "Keen Schätzen för {place}: De DWD-Stationen binnen {reach} km liggt nich rund üm den Oort.",
+      "useStation": "Neegste Station bruken",
+      "nearbySide": "De Station {station} is {distance} vun {place} weg: Wo se Weerten hett, is de Schätzen ehr egen Weert.",
+      "heightWarning": "De bruukten Stationen liggt twischen {low} un {high} m hooch. De Höögde vun {place} is nich bekannt, dorüm köönt de Temperaturen mehr afwieken as sünst.",
+      "partial": "De Schätzen för {place} hett blots in {count} vun {years} Johren för elk Maand en Weert; in de annern Maanden liggt de Stationen nich rund üm den Oort. För en Tall warrt {min} bruukt.",
+      "stations": "Bruukte Stationen ({count})",
+      "stationsLabel": "Stationen vun de Schätzen för {place}",
+      "months": "Maanden: {count}",
+      "what": "{letter}: {place}, en Schätzen un keen Meten, utrekent ut de Maandweerten vun DWD-Stationen binnen {reach} km. Bruukte Stationen: {count}; wücke dorvun telt, wesselt vun Maand to Maand.",
+      "heights": "{letter}: De för {place} bruukten Stationen liggt twischen {low} un {high} m över dat Meer. De Höögde vun den Oort is nich bekannt, un nix warrt na de Höögde anpasst.",
+      "heightsWarning": "{letter}: De för {place} bruukten Stationen liggt twischen {low} un {high} m över dat Meer. De Höögde vun den Oort is nich bekannt, un nix warrt na de Höögde anpasst, dorüm köönt de Temperaturen mehr afwieken as sünst.",
+      "nearby": "{letter}: De Station {station} is {distance} vun den Oort weg: Wo se Weerten hett, is de Schätzen ehr egen Weert.",
+      "noDayCounts": "Frostdaag un Sommerdaag warrt nich schätzt: En Tall vun Daag lett sik nich interpoleren.",
+      "rowTooFew": "Keen Tall: De Schätzen för {letter} hett blots in {years} Johren alle Maanden, mindestens {min} warrt bruukt.",
+      "noValues": "{letter}: För {place} gifft dat in disse Johren keen Schätzen.",
+      "same": "Beide Sieden sünd de Schätzen för den sülven Oort. Söök för een vun de beiden en anner Station oder en annern Oort ut."
     }
   },
   "getData": {

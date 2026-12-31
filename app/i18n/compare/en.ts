@@ -2,7 +2,7 @@ import type { CompareMethodTexts } from './types'
 
 export const compareMethod: CompareMethodTexts = {
   title: 'Comparing stations or places',
-  summary: 'The comparison puts two to four stations side by side over the years they share, and says what differs besides the weather. It has two sources, which are not mixed: the monthly values of the German Weather Service (DWD) for Germany, which it starts with, and months made from NOAA\'s daily values for stations anywhere. It makes no value of its own for a place and adjusts none for height. What follows is about DWD\'s values unless it says otherwise; the part Worldwide says what differs there.',
+  summary: 'The comparison puts two to four stations side by side over the years they share, and says what differs besides the weather. It has two sources, which are not mixed: the monthly values of the German Weather Service (DWD) for Germany, which it starts with, and months made from NOAA\'s daily values for stations anywhere. It adjusts no value for height. For a place in Germany it can also calculate an estimate at the place itself, which is always marked as one. What follows is about DWD\'s values unless it says otherwise; the part Worldwide says what differs there.',
   sections: [
     {
       id: 'compare-data',
@@ -16,6 +16,15 @@ export const compareMethod: CompareMethodTexts = {
       title: 'A place',
       paragraphs: [
         'A place is no station and has no measurements of its own. Where you choose a place, or use your position, the closest station within {reach} km that still reports and whose record covers at least {min} full years of the years you ask for stands for it, and the page names it with its distance and its height. Where a closer station was passed over because its record is too short, the page says so and names it; where no station within reach has enough years, the closest is used and most of its figures are missing, which the page says. The record is judged by the temperatures and the counts of frost and summer days: a station with a longer record of rain is not taken for one that has the years. A station you choose from the list under the place, or a link names, is never replaced when the years change. For a place with no station within reach the page says so, names the nearest one and does not use it. You can choose another of the stations near the place. A station may lack one of the seven measures over the years you ask for: its row then has no figure.',
+      ],
+    },
+    {
+      id: 'compare-estimate',
+      title: 'An estimate for a place',
+      paragraphs: [
+        'For a place in Germany you can choose \'Estimate for this place\' in place of \'Closest station\', which stays the default. The server then interpolates DWD\'s monthly values of the stations up to {radius} km around the place at the place itself. Nothing is measured there, and the page marks such a side as an estimate and lists the stations it used; which of them count changes from month to month. Where a station lies within 1 km and has a value, the estimate is that station\'s value. Temperatures, precipitation and sunshine are estimated; frost days and summer days are not, as counts of days cannot be interpolated. Where the stations do not lie all around the place, as often on a coast or at a border, there is no estimate.',
+        'The height of a place is not known to the page, so no value is corrected for height. Where the stations used stand more than {warn} m apart in height, the page warns. In deep valleys and on mountains the temperature of an estimate can be off by several degrees.',
+        'How far off it is was measured with 43 DWD stations (20 chosen for their height and surroundings, 24 drawn at random, one in both), each left out in turn: the estimate at its position, made without a height, was compared with its own values of 1991 to 2020. 31 stations got an estimate, the other 12 did not have stations all around them. The median error of the mean temperature of the year was 0.4 K, against 0.5 K for the closest other station; the largest was 6.9 K, at Garmisch-Partenkirchen in its valley, where the closest other station, the Zugspitze, was 11.5 K off. The median error of the total precipitation of the year was 56 mm (7.7 %), against 95 mm for the closest other station; the largest was 635 mm. On the five mountain tops among them the estimate was worse than the closest station: a median of 2.6 K against 1.6 K. A station is not a town, and the daily maximum, the daily minimum and sunshine were not measured this way.',
       ],
     },
     {

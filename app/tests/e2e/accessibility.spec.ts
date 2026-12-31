@@ -551,6 +551,16 @@ const STATES: State[] = [
     },
   },
   {
+    // a place compared by an estimate (GH-5424): the switch, what is said of the estimate with its list of stations open, and the mixed rows of the table
+    page: 'compare',
+    state: 'estimate',
+    path: '/compare?side=dwd/observation/01975&side=dwd/observation/estimate&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596',
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-table')).toBeVisible()
+      await page.getByTestId('compare-estimate-stations').locator('summary').click()
+    },
+  },
+  {
     // a place that stands for a station, with the stations near it
     page: 'compare',
     state: 'place-chosen',

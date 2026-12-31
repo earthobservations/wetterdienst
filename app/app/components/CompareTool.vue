@@ -13,13 +13,14 @@ import LoadingProgress from '~/components/LoadingProgress.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
+import { ESTIMATE, estimateId, fetchSideRecords, isEstimateId, nearbyStation } from '~/utils/compare-estimate'
 import { fetchGhcnRecords } from '~/utils/compare-ghcn'
 import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
 import { listedNear, placeNote, resolvePlace, resolveWeatherPlace } from '~/utils/compare-place'
 import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
-import { differencePairs, ghcnYearsNeeded, MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
-import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
+import { differencePairs, ghcnYearsNeeded, MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, periodLength, rollUpAll } from '~/utils/compare-rollup'
+import { fetchCompareStations } from '~/utils/compare-source'
 import { GHCN_STATIONS_ROUTE, stationsOfColumns } from '~/utils/ghcn-stations'
 import { distanceKm } from '~/utils/map-tool'
 import { isReporting } from '~/utils/place-stations'
@@ -204,9 +205,15 @@ const stationsById = computed(() => new Map(everyStation.value.map(station => [s
 /** The stations a place may stand for: the ones that still report (a closed one has no weather now) */
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
 
-const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.value.get(side.id) ?? null : null
+/** An estimate for a place stands in a side like a station, at the place, with no height (GH-5424) */
+const estimateStation = (place: PlaceInLink): Station => ({ station_id: estimateId(place), name: t('compare.estimate.name', { place: place.name }), latitude: place.latitude, longitude: place.longitude, elevation: null, region: place.region } as Station)
+function stationOf(side: SideChoice): Station | null {
+  if (side.id === ESTIMATE)
+    return side.place ? estimateStation(side.place) : null
+  return side.id ? stationsById.value.get(side.id) ?? null : null
+}
 /** A station of a link that the list has not: told beside its side, once the list is in */
-const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
+const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && side.id !== ESTIMATE && !stationsById.value.has(side.id) ? side.id : null))
 
 /** The station that stands for a place, or the reader's position */
 function stationForPlaceOf(place: Point) {
@@ -309,6 +316,14 @@ function onPickPlace(index: number, match: PlaceMatch) {
   setSide(index, { id: found?.station.station.station_id ?? null, place, auto: true })
 }
 
+/** Whether a place is compared by its closest station or by an estimate */
+function onMethod(index: number, method: 'station' | 'estimate') {
+  const place = sides.value[index]!.place!
+  if (method === 'estimate')
+    setSide(index, { id: ESTIMATE, place })
+  else
+    setSide(index, { id: stationForPlaceOf(place)?.station.station.station_id ?? null, place, auto: true })
+}
 function swap() {
   removed.value = ''
   sides.value = [sides.value[1]!, sides.value[0]!]
@@ -410,7 +425,7 @@ async function load(keep = false, compared = false) {
           if (mine === generation)
             step.value = now
         }, signal)
-      : await fetchCompareRecords(request, [...ids].sort(), years)
+      : await fetchSideRecords(request, [...ids].sort(), years)
     if (mine !== generation || (keep && (read.notRead.length || read.failed?.length || (compared && hasOutage(read)))))
       return
     // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
@@ -463,7 +478,9 @@ function factsOf(index: number): SideFacts | null {
   const station = stationOf(side)
   if (!station)
     return null
-  const place = side.place && station.latitude != null && station.longitude != null
+  const estimated = side.id === ESTIMATE
+  const found = estimated ? records.value?.estimates?.get(station.station_id) : undefined
+  const place = !estimated && side.place && station.latitude != null && station.longitude != null
     ? { name: side.place.name, distanceKm: distanceKm(side.place, { latitude: station.latitude, longitude: station.longitude }) }
     : null
   return {
@@ -474,6 +491,9 @@ function factsOf(index: number): SideFacts | null {
     latitude: station.latitude ?? null,
     longitude: station.longitude ?? null,
     place,
+    ...(estimated
+      ? { estimate: { place: side.place!.name, stations: found?.stations.length ?? 0, heights: found?.heights ?? null, nearby: nearbyStation(found?.stations ?? []) } }
+      : {}),
   }
 }
 
@@ -482,6 +502,13 @@ const facts = computed(() => asked.value ? chosen.value.map(entry => factsOf(ent
 /** The place of the reference among them: the first, where its slot has no station */
 const referenceIndex = computed(() => Math.max(0, chosen.value.findIndex(entry => entry.slot === reference.value)))
 const many = computed(() => (facts.value?.length ?? 0) > MIN_SIDES)
+
+/** What the answer on the screen says of the estimate of a side, or null */
+function estimateOf(side: SideChoice) {
+  if (side.id !== ESTIMATE || !side.place || status.value !== 'done')
+    return null
+  return records.value?.estimates?.get(estimateId(side.place)) ?? null
+}
 
 /** The sides that have no monthly values in these years, as the answer has none for them */
 const withoutValues = computed(() => {
@@ -501,7 +528,8 @@ const context = computed(() => {
   if (!complete.value || !read || !years || !sidesFacts)
     return null
   const months = sidesFacts.map(side => read.months.get(side.id) ?? {})
-  const rollups = rollUpAll(months, years, source.value)
+  const estimated = sidesFacts.map(side => !!side.estimate)
+  const rollups = rollUpAll(months, years, source.value, estimated)
   return {
     source: source.value,
     sides: sidesFacts,
@@ -510,7 +538,7 @@ const context = computed(() => {
     rollups,
     overlap: overlapOf(rollups, years),
     // what the first two have in common, then with each side added: what an added side costs
-    sharedByCount: months.slice(1).map((_, index) => overlapOf(rollUpAll(months.slice(0, index + 2), years, source.value), years).shared),
+    sharedByCount: months.slice(1).map((_, index) => overlapOf(rollUpAll(months.slice(0, index + 2), years, source.value, estimated.slice(0, index + 2)), years).shared),
     units: read.units,
     failed: read.failed,
     outage: hasOutage(read),
@@ -530,13 +558,14 @@ const short = computed(() => {
   if (source.value === 'ghcn' || status.value !== 'done' || !read || !years || !found || !many.value || unread.value.length || hasOutage(read))
     return null
   const months = found.map(side => read.months.get(side.id) ?? {})
-  const sharedOf = (kept: typeof months) => overlapOf(rollUpAll(kept, years), years).shared
-  const shared = sharedOf(months)
+  const sharedOf = (kept: number[]) => overlapOf(rollUpAll(kept.map(at => months[at]!), years, 'dwd', kept.map(at => !!found[at]!.estimate)), years).shared
+  const all = found.map((_, index) => index)
+  const shared = sharedOf(all)
   if (shared >= MIN_SHARED_YEARS)
     return null
   let best: { slot: number, letter: SideLetter, name: string, shared: number } | null = null
   for (const [index, side] of found.entries()) {
-    const left = sharedOf(months.filter((_, at) => at !== index))
+    const left = sharedOf(all.filter(at => at !== index))
     // of two that leave as many, the later one, which was the one added
     if (left >= MIN_SHARED_YEARS && left >= (best?.shared ?? 0))
       best = { slot: chosen.value[index]!.slot, letter: side.letter, name: side.name, shared: left }
@@ -692,11 +721,13 @@ const emptyText = computed(() => {
   return t('compare.empty')
 })
 const emptyTitle = computed(() => sides.value.filter(side => side.id !== null).length >= MIN_SIDES ? t(sides.value.length > MIN_SIDES ? 'compare.sidesTitleMany' : 'compare.sidesTitle') : t('compare.emptyTitle'))
-/** Two sides with one station: nothing to compare */
-const sameStation = computed(() => {
-  const ids = sides.value.map(side => side.id).filter(id => id !== null)
-  return new Set(ids).size < ids.length
+/** Two sides with one station, or with the estimate for one place: nothing to compare */
+const sameIds = computed(() => {
+  const ids = sides.value.map(side => side.id === ESTIMATE ? stationOf(side)?.station_id ?? null : side.id).filter(id => id !== null)
+  return ids.filter((id, at) => ids.indexOf(id) !== at)
 })
+const sameStation = computed(() => sameIds.value.length > 0)
+const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
 </script>
 
 <template>
@@ -736,7 +767,11 @@ const sameStation = computed(() => {
               :place="side.place"
               :near="near[index]!"
               :note="placeNotes[index]"
+              :method="side.id === ESTIMATE ? 'estimate' : 'station'"
+              :estimate="estimateOf(side)"
+              :years="periodLength(lastPeriod)"
               :unknown="unknownIds[index]"
+              @method="onMethod(index, $event)"
               @pick-station="onPickStation(index, $event)"
               @pick-near="onPickNear(index, $event)"
               @pick-place="onPickPlace(index, $event)"
@@ -787,7 +822,7 @@ const sameStation = computed(() => {
         </p>
 
         <div v-if="sameStation" class="rounded-xl border-2 border-dashed border-default p-8 text-center text-sm text-muted" role="status" data-testid="compare-same">
-          {{ t(sides.length > MIN_SIDES ? 'compare.sameStationMany' : 'compare.sameStation') }}
+          {{ t(sameEstimate ? 'compare.estimate.same' : sides.length > MIN_SIDES ? 'compare.sameStationMany' : 'compare.sameStation') }}
         </div>
 
         <div v-else-if="!asked && stationsPending && sides.some(side => side.id !== null)" class="flex h-48 items-center justify-center gap-2 text-muted" role="status" data-testid="compare-stations-loading">
@@ -859,7 +894,7 @@ const sameStation = computed(() => {
             </div>
             <template v-else>
               <p v-for="side in records?.failed?.length ? [] : withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
-                {{ t('compare.noValues', { letter: side.letter, station: side.name }) }}
+                {{ side.estimate ? t('compare.estimate.noValues', { letter: side.letter, place: side.estimate.place }) : t('compare.noValues', { letter: side.letter, station: side.name }) }}
               </p>
               <!-- a side with no values at all leaves no comparison to say this in -->
               <CompareShort v-if="short && !context" :shared="short.shared" :best="short.best" @remove="removeForYears" />
@@ -969,15 +1004,20 @@ const sameStation = computed(() => {
                           <span v-if="row.note && (row.values || source === 'dwd')" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
                         </th>
                         <template v-if="row.values">
-                          <td class="px-2 py-2 text-right tabular-nums" data-testid="compare-cell-a">
-                            {{ row.values[0] }}
-                          </td>
-                          <td class="px-2 py-2 text-right tabular-nums" data-testid="compare-cell-b">
-                            {{ row.values[1] }}
+                          <td v-for="(side, at) in context.sides" :key="side.letter" class="px-2 py-2 text-right tabular-nums" :data-testid="`compare-cell-${side.letter.toLowerCase()}`">
+                            <span v-if="row.noEstimate?.[at]" class="text-xs text-toned">{{ t('compare.estimate.cell') }}</span>
+                            <template v-else>
+                              {{ row.values[at] }}
+                            </template>
                           </td>
                           <td class="ps-2 py-2 text-right tabular-nums font-medium" data-testid="compare-cell-difference">
-                            <span aria-hidden="true">{{ row.differences[0]!.text }}<template v-if="row.differenceUnit !== row.unit">{{ '\u00A0' }}{{ row.differenceUnit }}</template></span>
-                            <span class="sr-only">{{ row.differences[0]!.speech }}</span>
+                            <template v-if="row.differences[0]">
+                              <span aria-hidden="true">{{ row.differences[0].text }}<template v-if="row.differenceUnit !== row.unit">{{ '\u00A0' }}{{ row.differenceUnit }}</template></span>
+                              <span class="sr-only">{{ row.differences[0].speech }}</span>
+                            </template>
+                            <template v-else>
+                              <span aria-hidden="true" class="font-normal text-muted">–</span><span class="sr-only">{{ t('compare.row.noFigure') }}</span>
+                            </template>
                           </td>
                         </template>
                         <td v-else-if="source === 'ghcn'" colspan="3" class="ps-2 py-2 text-right text-xs text-toned" :data-testid="`compare-note-${row.measure}`">
@@ -985,7 +1025,10 @@ const sameStation = computed(() => {
                         </td>
                         <template v-else>
                           <td v-for="cell in 3" :key="cell" class="px-2 py-2 text-right text-muted" data-testid="compare-cell-none">
-                            <span aria-hidden="true">–</span><span class="sr-only">{{ t('compare.row.noFigure') }}</span>
+                            <span v-if="row.noEstimate?.[cell - 1]" class="text-xs text-toned">{{ t('compare.estimate.cell') }}</span>
+                            <template v-else>
+                              <span aria-hidden="true">–</span><span class="sr-only">{{ t('compare.row.noFigure') }}</span>
+                            </template>
                           </td>
                         </template>
                       </tr>
