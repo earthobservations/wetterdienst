@@ -12,7 +12,7 @@ import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
 import { fetchGhcnRecords } from '~/utils/compare-ghcn'
-import { COMPARE_NETWORKS, compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
+import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
 import { listedNear, resolvePlace } from '~/utils/compare-place'
 import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
@@ -201,27 +201,13 @@ const stationsById = computed(() => new Map(everyStation.value.map(station => [s
 /** The stations a place may stand for: the ones that still report (a closed one has no weather now) */
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
 
-const heights = ref<Record<string, number | null>>({})
-/** A GHCN station with its height, the same object for as long as neither changes: a new one would make the side's map fit to it again */
-const withHeight = new WeakMap<Station, Station>()
-const sideStations = computed(() => new Map(sides.value.flatMap((side) => {
-  const station = side.id && source.value === 'ghcn' ? stationsById.value.get(side.id) : undefined
-  if (!station)
-    return []
-  const elevation = heights.value[station.station_id] ?? null
-  let shown = withHeight.get(station)
-  if (!shown || shown.elevation !== elevation)
-    withHeight.set(station, shown = { ...station, elevation })
-  return [[station.station_id, shown] as const]
-})))
-function stationOf(side: SideChoice): Station | null {
-  if (!side.id)
-    return null
-  return (source.value === 'ghcn' ? sideStations.value.get(side.id) : stationsById.value.get(side.id)) ?? null
-}
+const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.value.get(side.id) ?? null : null
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => sides.value.map(side => stationsData.value?.source === source.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
 
+/** How far the height of the weather station of a place may be from the closest one's, in metres */
+const WEATHER_STATION_HEIGHT_M = 150
+const tooHighOrLow = (station: Station, closest?: Station) => station.elevation != null && closest?.elevation != null && Math.abs(station.elevation - closest.elevation) > WEATHER_STATION_HEIGHT_M
 /** The station that stands for a place: of GHCN, a station with a WMO number where one is in reach, which is a weather station and reports the temperatures, unlike many rain gauges */
 function stationForPlaceOf(place: PlaceInLink) {
   const years = placePeriod()
@@ -230,10 +216,10 @@ function stationForPlaceOf(place: PlaceInLink) {
   // a record is long enough as a month's average needs it: 80 % of the years
   const resolve = (stations: Station[]) => resolvePlace(place, stations, years, Date.now(), ghcnYearsNeeded(years))
   const weather = resolve(candidates.value.filter(station => station.wmo_id))
-  if (weather?.enough)
-    return weather
   // where no record is long enough, this is the closest of all, which is what the page then calls it
-  return resolve(candidates.value)
+  const any = resolve(candidates.value)
+  // a weather station much higher or lower than the closest one has another climate than the town (about 1 K for 150 m): the closest stands for it
+  return weather?.enough && !tooHighOrLow(weather.station.station, any?.station.station) ? weather : any
 }
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
@@ -273,39 +259,7 @@ watch(askedPeriod, (now) => {
 })
 
 /** The stations under a place: the nearest five, and the one in use and the one the page would choose where they are farther */
-const nearFound = computed(() => sides.value.map(side => side.place ? listedNear(side.place, candidates.value, [side.id, resolutionOf(side)?.station.station.station_id]) : []))
-/** The heights of the GHCN stations the page names, which the list of all of them does not hold */
-const missingHeights = computed(() => source.value === 'ghcn' ? [...sides.value.map(side => side.id), ...nearFound.value.flat().map(entry => entry.station.station_id)].filter((id): id is string => !!id && !(id in heights.value)).join(',') : '')
-/** The request for them failed: it is made again with the next load, and when the connection returns */
-const heightsFailed = ref(false)
-async function readHeights() {
-  const ids = missingHeights.value
-  if (!ids)
-    return
-  heightsFailed.value = false
-  try {
-    const answer = await compareFetch<{ stations: Station[] }>('/api/stations', { query: { ...COMPARE_NETWORKS.ghcn, parameters: 'daily/data', stations: ids } })
-    heights.value = { ...heights.value, ...Object.fromEntries(answer.stations.map(station => [station.station_id, station.elevation ?? null])) }
-  }
-  catch {
-    // the height is meanwhile said not to be given
-    heightsFailed.value = true
-  }
-}
-watch(missingHeights, () => void readHeights(), { immediate: true })
-useRetryWhenOnline(() => heightsFailed.value, () => readHeights())
-/** The same with the heights GHCN's list of all stations does not hold */
-const near = computed(() => source.value === 'dwd'
-  ? nearFound.value
-  : nearFound.value.map((entries) => {
-      const of = (station: Station) => heights.value[station.station_id] ?? null
-      const closest = entries[0] ? of(entries[0].station) : null
-      return entries.map((entry, at) => {
-        const elevation = of(entry.station)
-        return { ...entry, station: { ...entry.station, elevation }, heightDifference: at === 0 || closest === null || elevation === null ? null : Math.round(elevation - closest) }
-      })
-    }))
-
+const near = computed(() => sides.value.map(side => side.place ? listedNear(side.place, candidates.value, [side.id, resolutionOf(side)?.station.station.station_id]) : []))
 /** What the page made of each place: the closer station it passed over for its short record, or that none has a record long enough (only where the station in use is the one it found) */
 const placeNotes = computed(() => sides.value.map((side) => {
   const found = resolutionOf(side)
@@ -417,8 +371,6 @@ async function load(keep = false, compared = false) {
   const years = askedPeriod.value
   const key = requestKey.value
   const mine = ++generation
-  if (heightsFailed.value)
-    void readHeights()
   // whatever was asked for before is read by nobody: it is stopped, so that the server does not read on for it
   loading?.abort()
   loading = null

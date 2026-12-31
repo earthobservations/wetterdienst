@@ -21,7 +21,7 @@ mockNuxtImport('useLMarkerCluster', () => markerCluster)
 vi.mock('@vue-leaflet/vue-leaflet', async () => {
   const { defineComponent, h } = await import('vue')
   return {
-    LMap: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+    LMap: defineComponent({ name: 'LMap', setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     LTileLayer: defineComponent({ setup: () => () => null }),
   }
 })
@@ -54,6 +54,24 @@ describe('mapStations', () => {
     ])
     // Leaflet names a marker for a screen reader by its `alt`, "Marker" unless it is given one
     expect(markers.map(m => m.options.alt)).toEqual(markers.map(m => m.options.title))
+  })
+})
+
+describe('mapStations centre', () => {
+  const at = (latitude: number) => ({ station_id: String(latitude), name: 'Test Station', region: null, latitude, longitude: 10 })
+  let wrapper: Awaited<ReturnType<typeof mountSuspended>> | undefined
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = undefined
+  })
+
+  it.each([[true, 40], [false, 60]])('with holdCenter %s is at latitude %s once the list has changed', async (holdCenter, latitude) => {
+    wrapper = await mountSuspended(MapStations, { props: { stations: [], selectedStations: [], holdCenter } })
+    // the first list moves the map either way
+    await wrapper.setProps({ stations: [at(30), at(50)] })
+    await wrapper.setProps({ stations: [at(50), at(70)] })
+    expect((wrapper.findComponent({ name: 'LMap' }).vm.$attrs.center as number[])[0]).toBe(latitude)
   })
 })
 

@@ -123,6 +123,7 @@ export function ghcnColumnsAnswer(stations: Station[] = GHCN_COMPARE_STATIONS) {
     last_year: stations.map(station => year(station.end_timestamp)),
     name: stations.map(station => station.name),
     wmo_id: stations.map(station => station.wmo_id),
+    elevation: stations.map(station => station.elevation),
   }
 }
 

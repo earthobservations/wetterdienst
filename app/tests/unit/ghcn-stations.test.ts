@@ -100,6 +100,7 @@ describe('the columns of the stations of GHCN daily', () => {
       last_year: [1949, null, null],
       name: ['ST JOHNS COOLIDGE FLD', 'ST JOHNS', 'HAMBURG-FUHLSBUETTEL'],
       wmo_id: [null, null, '10147'],
+      elevation: [10.1, 10.1, 10.1],
     })
   })
 

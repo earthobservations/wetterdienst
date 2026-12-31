@@ -876,6 +876,17 @@ describe('the comparison of stations worldwide (GH-5367)', () => {
     expect(byId(wrapper, 'compare-place-b').text()).toContain('the closer GAUGE')
   })
 
+  it('takes the closest station where the weather station stands more than 150 m higher or lower', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, elevation: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation, wmo_id, start_timestamp: '1950-01-01T00:00:00+00:00', end_timestamp: null })
+    ghcnStations = [station('GME00000001', 'TOWN', 47.8, null, 685), station('GM000010962', 'MOUNTAIN', 48.0, '10962', 977)]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('station TOWN'))
+    expect(byId(wrapper, 'compare-place-b').text()).not.toContain('World Meteorological')
+  })
+
   it('judges a record by 80 % of the years, and takes a station with no WMO number where the weather station has too few', async () => {
     respond = query => ghcnStatisticsAnswer(query)
     const station = (station_id: string, name: string, latitude: number, wmo_id: string | null, from: number) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation: null, wmo_id, start_timestamp: `${from}-01-01T00:00:00+00:00`, end_timestamp: null })

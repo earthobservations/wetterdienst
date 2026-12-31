@@ -82,6 +82,8 @@ const props = defineProps<{
   locate?: Record<string, string | undefined> | 'list'
   /** Of a list the picker holds (`locate` is `'list'`): the nearest of these is picked where one is within reach (GH-5367) */
   prefer?: (station: S) => boolean
+  /** The list is filtered by what the reader types: the map stays where it is when it changes */
+  holdMapCenter?: boolean
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
   /** The heading of the stations beside the places: "Forecast stations" where the caller says nothing else (GH-4850) */
@@ -777,6 +779,7 @@ async function clearAll() {
               :stations="stations"
               :selected-stations="selected"
               :multiple="multiple"
+              :hold-center="holdMapCenter"
               @update:selected-stations="onMapSelected"
               @ready="onMapReady"
             />

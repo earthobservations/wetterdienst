@@ -14,8 +14,8 @@ export const GHCN_STATIONS_ROUTE = '/_ghcn/map-stations'
  * @throws Error where a column is not as long as the list says, which an answer of another form would be
  */
 export function stationsOfColumns(columns: GhcnStationColumns): PlacedStation[] {
-  const { count, station_id: ids, latitude, longitude, first_year: first, last_year: last, name, wmo_id: wmo } = columns
-  if (![ids, latitude, longitude, first, last, name, wmo].every(column => Array.isArray(column) && column.length === count))
+  const { count, station_id: ids, latitude, longitude, first_year: first, last_year: last, name, wmo_id: wmo, elevation } = columns
+  if (![ids, latitude, longitude, first, last, name, wmo].every(column => Array.isArray(column) && column.length === count) || (elevation && elevation.length !== count))
     throw new Error('The list of the stations of NOAA GHCN daily has columns of unequal length.')
   const starts = new Map<number, string>()
   const ends = new Map<number, string>()
@@ -37,7 +37,7 @@ export function stationsOfColumns(columns: GhcnStationColumns): PlacedStation[] 
       region: null,
       latitude: latitude[index]!,
       longitude: longitude[index]!,
-      elevation: null,
+      elevation: elevation?.[index] ?? null,
       wmo_id: wmo[index]!,
       start_timestamp: from === null ? null : stamp(starts, from, '-01-01T00:00:00+00:00'),
       end_timestamp: to === null ? null : stamp(ends, to, '-12-31T00:00:00+00:00'),

@@ -195,6 +195,7 @@ function chooseNear(station: Station) {
         :error="failed"
         locate="list"
         :prefer="prefer"
+        :hold-map-center="source === 'ghcn'"
         :name-query="source === 'dwd' ? NAME_QUERY : undefined"
         :network="network"
         places

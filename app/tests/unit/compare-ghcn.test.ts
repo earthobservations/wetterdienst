@@ -90,6 +90,17 @@ describe('a station that is too slow on its own', () => {
   })
 })
 
+describe('the requests', () => {
+  it('all four count a value NOAA flags as suspect as missing', async () => {
+    const asked: Record<string, string>[] = []
+    await fetchGhcnRecords((async (_url: string, options: { query: Record<string, string> }) => {
+      asked.push(options.query)
+      return ghcnStatisticsAnswer(options.query)
+    }) as never, ['GM000010147'], PERIOD, () => {})
+    expect(asked.map(query => query.plausibility_source)).toEqual(['hard', 'hard', 'hard', 'hard'])
+  })
+})
+
 describe('a later request', () => {
   const answerOf = (query: Record<string, string>) => ghcnStatisticsAnswer(query)
 
