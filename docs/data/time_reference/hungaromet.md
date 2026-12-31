@@ -58,17 +58,17 @@ HungaroMet timestamps in UTC. 10-minute and hourly sums and means end at the tim
 
   Source time zone: UTC. Verified: yes.
 
-  In full: differs (end: r, ta, tn, tx, sr, fs, fsd, f, fd, fx, fxd; instant: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz; found by comparing the data: r, ta, tn, tx, f, sr and fx are over the hour (H-1 h, H] at every date, 13704, 13711, 14805, 38605; the instant values equal the 10 minute value of the timestamp from 2020-12-01 00:00 UTC and that of the timestamp minus 20 minutes before it)
+  In full: differs (end: r, ta, tn, tx, sr, fs, fsd, f, fd, fx, fxd; instant: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz, we; found by comparing the data: r, ta, tn, tx, f, sr and fx are over the hour (H-1 h, H] at every date, 13704, 13711, 14805, 38605; the instant values equal the 10 minute value of the timestamp from 2020-12-01 00:00 UTC and that of the timestamp minus 20 minutes before it)
 
   Source: "Time mérési időpont (UTC)", "r órás csapadékösszeg" \[hourly precipitation total\], "ta elmúlt óra átlaghőmérséklete" \[mean temperature of the last hour\], "t órás pillanatnyi hőmérséklet" \[hourly instantaneous temperature\], "p órás pillanatnyi műszerszinti légnyomás" \[hourly instantaneous station pressure\] (https://odp.met.hu/climate/observations_hungary/hourly/historical/Leiras_automata_oras-HABP_1H_hist-hu.pdf, read 2026-12-21).
 
-  Measured on 2026-12-21 against the 10 minute files of 13704 (2002 to 2004), 38605 (2002 to 2025), 14805 (2014 to 2025), 55502 and 46303 (2004): `r`, `ta`, `tn`, `tx`, `fx`, `f` and `sr` (0.36 times the mean of the six W/m² values) are over the hour that ends at the timestamp, at every date. The instantaneous values (`t`, `p`, `u`, `v`, `fs`, `fsd`, `et5` to `et100`) equal the 10 minute value of the same timestamp from the timestamp 2020-12-01 00:00 UTC on and, before it, the 10 minute value timestamped 20 minutes before the timestamp (the last day with the shift is 2020-11-30 at 14805 and 38605); the library does not move them, so before that date an hourly instant value is the one of 20 minutes earlier than its timestamp says.
+  Measured on 2026-12-21 against the 10 minute files of 13704 (2002 to 2004), 38605 (2002 to 2025), 14805 (2014 to 2025), 55502 and 46303 (2004): `r`, `ta`, `tn`, `tx`, `fx`, `f` and `sr` (0.36 times the mean of the six W/m² values) are over the hour that ends at the timestamp, at every date. The instantaneous values (`t`, `p`, `u`, `v`, `fs`, `fsd`, `et5` to `et100`) equal the 10 minute value of the same timestamp from the timestamp 2020-12-01 00:00 UTC on and, before it, the 10 minute value timestamped 20 minutes before the timestamp (the last day with the shift is 2020-11-30 at 14805 and 38605); the library does not move them, so before that date an hourly instant value is the one of 20 minutes earlier than its timestamp says. `we` ("pillanatnyi időkép kódja") has no 10 minute value, so whether it lags in the same way is not known.
 
   Rows: interval values; instantaneous values.
 
   Parameters, interval values: r, ta, tn, tx, sr, fs, fsd, f, fd, fx, fxd.
 
-  Parameters, instantaneous values: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz.
+  Parameters, instantaneous values: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz, we.
 
 #### daily: data
 
