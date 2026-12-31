@@ -500,23 +500,20 @@ JSON has these parts:
 ## Parquet
 
 `format=parquet` gives the rows as one Parquet file, which for thousands of rows is a fraction of the size of the JSON or
-CSV. The column types are
-kept: `timestamp` is a UTC datetime and `value` a number.
+CSV. The column types are kept: `timestamp` is a UTC datetime and `value` a number.
 
-```python
-from io import BytesIO
-from urllib.request import urlopen
-
-import polars as pl
-
-url = (
-    "https://wetterdienst.eobs.org/api/v1/values?provider=dwd&network=observation"
-    "&parameters=daily/kl&stations=01048&timestamp=2020&format=parquet"
-)
-body = urlopen(url).read()
-df = pl.read_parquet(BytesIO(body))
-pl.read_parquet_metadata(BytesIO(body))["license"]  # 'CC-BY-4.0'
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" -o values.parquet \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/kl" \
+  -d "stations=01048" \
+  -d "timestamp=2020" \
+  -d "format=parquet"
 ```
+
+In Python, `pl.read_parquet("values.parquet")` of polars reads the rows, and
+`pl.read_parquet_metadata("values.parquet")["license"]` gives `CC-BY-4.0`.
 
 pandas (`pd.read_parquet`) and DuckDB (`read_parquet` of a saved file, `parquet_kv_metadata` for what follows) read it
 too.
