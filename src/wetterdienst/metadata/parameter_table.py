@@ -833,6 +833,14 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="sum",
     ),
     CanonicalParameter(
+        "evaporation_amount_potential",
+        "precipitation",
+        "Depth of water that would evaporate where there is no shortage of it (potential evaporation), totalled over "
+        "the period. `evaporation_amount` is what did evaporate.",
+        interpolation="homogeneous",
+        aggregation="sum",
+    ),
+    CanonicalParameter(
         "evaporation_amount_winter_cereals_loamy_silt",
         "precipitation",
         "Depth of water evaporated from loamy silt under winter cereals.",
@@ -1362,6 +1370,22 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "precipitation_form",
         "dimensionless",
         "Coded form of the precipitation, such as rain, snow or freezing rain.",
+        aggregation="code",
+        summary="heterogeneous",
+    ),
+    CanonicalParameter(
+        "precipitation_form_observer",
+        "dimensionless",
+        "Coded form of the precipitation of the day as the observer of a rain gauge records it, in HungaroMet's codes "
+        "(0 drizzle, 1 rain, 2 freezing rain, ... 10 dry thunderstorm), which are not those of `precipitation_form`.",
+        aggregation="code",
+        summary="heterogeneous",
+    ),
+    CanonicalParameter(
+        "precipitation_form_secondary_observer",
+        "dimensionless",
+        "Coded second form of the precipitation of the day as the observer of a rain gauge records it, in the codes of "
+        "`precipitation_form_observer`.",
         aggregation="code",
         summary="heterogeneous",
     ),

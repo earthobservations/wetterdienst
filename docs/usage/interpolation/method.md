@@ -247,6 +247,7 @@ Neither `interpolate` nor `summarize` covers what says nothing about a point whe
 - soil temperatures of an unrecorded cover (`temperature_soil_*_unknown_*`), leaf wetness and the optical density of
   a cloud.
 
-**Summarized only**, never averaged: `precipitation_form`, `precipitation_index`, `precipitation_type_flags`,
+**Summarized only**, never averaged: `precipitation_form`, `precipitation_form_observer`,
+`precipitation_form_secondary_observer`, `precipitation_index`, `precipitation_type_flags`,
 `weather_significant*`, `weather_last_6h`, `visibility_index`, `soil_state_index`, the `count_days_*`,
 `count_weather_type_*` and `count_hours_cooling_degree` of a station, `phenology_*` and `uv_index_max`.

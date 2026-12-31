@@ -150,9 +150,7 @@ Not read, with the reason:
 | `fxm`, `fxs` | the minute and second of the 10-minute gust (`fxdat` for the hourly one: hour and minute) | a time of day, no value |
 | `fud` | the prevailing wind direction of the day, as a text (`NyÉNy`) | a text of the wind rose |
 | `fs` (daily, monthly) | the mean wind of the day as the hourly synoptic values | the same wind as `f` |
-| `upe` | the potential evaporation of the day | the library has no name for it yet |
 | `tsn`, `tsn24` | the minimum of the temperature near the surface | the height above the ground is not stated |
-| `rf1`, `rf2` | the form of the precipitation (a code) | no canonical parameter for a code of form |
 | `Q_*` | the quality code of each value | "fejlesztésre fenntartva" (reserved for development): empty in every file |
 
 #### Missing values
@@ -175,6 +173,10 @@ instantaneous values of the hour too, which could not be measured against the 10
 
 `weather` is HungaroMet's code of the weather picture, from 1 (clear) to 601 (thunder), listed in the parameter's
 description. It is not a WMO code table, so its numbers do not mean what those of other providers' `weather` mean.
+
+The form of the precipitation at the rain stations (`rf1`, `rf2`) is `precipitation_form_observer` and
+`precipitation_form_secondary_observer`: HungaroMet's own list from 0 (drizzle) to 10 (dry thunderstorm), listed in
+the descriptions. Its codes are not those of `precipitation_form`, where 6 is liquid precipitation and here hail.
 
 #### Request pattern
 

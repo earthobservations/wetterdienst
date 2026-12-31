@@ -264,6 +264,7 @@ def test_daily_extremes_and_gusts_and_the_soil_are_named_for_what_they_are() -> 
         "wind_speed_mean": 5.4,
         "wind_gust_max": 12.5,
         "wind_direction_gust_max": 127.0,
+        "evaporation_amount_potential": 0.9,
         "temperature_soil_mean_0_1m": 2.3,
         "temperature_soil_mean_0_2m": 3.0,
         "temperature_soil_mean_0_5m": 5.6,
@@ -820,6 +821,15 @@ def test_rain_precipitation_is_in_millimetres_of_the_day() -> None:
         "2009-01-29 00:00": 2.6,
         "2009-01-30 00:00": 0.0,
     }
+
+
+def test_the_form_of_the_precipitation_of_a_rain_station_is_the_source_s_code_and_minus_999_is_none() -> None:
+    """13600 2009-01-14: snow or sleet (`rf1` 4) and freezing rain (`rf2` 2); no code is recorded the day before."""
+    names = ["precipitation_form_observer", "precipitation_form_secondary_observer"]
+    df = _values([("daily", "rain", name) for name in names], "2009-01-13", "2009-01-14", "13600")
+
+    assert dict(_series(df, names[0]))["2009-01-14 00:00"] == 4.0
+    assert dict(_series(df, names[1])) == {"2009-01-14 00:00": 2.0}
 
 
 def test_the_historical_archive_of_each_period_of_a_station_is_read_for_its_days(served: list[str]) -> None:

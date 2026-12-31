@@ -385,6 +385,10 @@ _HM_DAILY = {
     ),
     "tviz": 'Daily mean water temperature ("napi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations only '
     "(Siófok, 36100), -999 elsewhere." + _HM_DAILY_DAY,
+    "upe": (
+        'Potential evaporation of the day ("potenciális párolgás napi összege"), in mm. The source states neither the '
+        "method nor the hours of the day it covers."
+    ),
 }
 _HM_MONTHLY = {
     "rau": 'Monthly precipitation sum ("havi csapadékösszeg"), in mm.' + _HM_MONTH,
@@ -407,6 +411,10 @@ _HM_MONTHLY = {
     ),
     "tviz": 'Monthly mean water temperature ("havi átlagos vízhőmérséklet"), in degrees Celsius, at a few stations '
     "only (Siófok, 36100), -999 elsewhere." + _HM_MONTH,
+    "upe": (
+        'Potential evaporation of the month ("potenciális párolgás havi összege"), in mm. The source states no '
+        "method. The stamp is the first day of the month and the value covers that month."
+    ),
 }
 _HM_RAIN = {
     "r": 'Daily precipitation sum ("napi csapadékösszeg"), in mm, of the window 06:45 of the date to 06:45 of the next '
@@ -417,6 +425,17 @@ _HM_RAIN = {
     "reading of the day. The source writes codes beside the depth: -3 patches of snow (not connected), -2 a film under "
     "0.5 cm, -1 a depth that cannot be measured or is inaccurate (all three are no depth, and read as null with the "
     "code as `raw:`), and 0 no snow or unknown (read as 0.0, which is not always no snow).",
+    "rf1": (
+        'Code of the form of the precipitation of the day ("napi csapadékalak"), from 06:45 of the date to 06:45 of '
+        'the next day in local time ("HLT"), of HungaroMet\'s own list: 0 drizzle or freezing fog drizzle, 1 rain, 2 '
+        "freezing rain or freezing drizzle, 3 shower, 4 snow or sleet, 5 snow shower, 6 hail or ice pellets, 7 "
+        "thunderstorm, 8 thunderstorm with snow, 9 thunderstorm with hail, 10 thunder, a dry thunderstorm (lightning, "
+        "no precipitation). -999 where none is recorded."
+    ),
+    "rf2": (
+        'Code of the secondary form of the precipitation of the day ("napi másodlagos csapadékalak"), of the same '
+        "window and list of codes as `rf1`, -999 where none is recorded."
+    ),
 }
 _HUNGAROMET = {
     **{("10_minutes", "data", name): text for name, text in {**_HM_10M, **_HM_WIND}.items()},
