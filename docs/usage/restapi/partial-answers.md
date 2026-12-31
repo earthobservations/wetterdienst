@@ -93,6 +93,7 @@ The `message` then says what you can do. In compact text `next` is a header line
 | [`no-values-in-groups`](../warnings.md#no-values-in-groups) | groups outside the series |
 | [`completeness-unknown`](../warnings.md#completeness-unknown) | the expected count is unknown |
 | [`ties-not-shown`](../warnings.md#ties-not-shown) | tied groups are cut off |
+| [`source-flags-unknown`](../warnings.md#source-flags-unknown) | the check `source` reads no verdict there |
 | [`extreme-flagged`](../warnings.md#extreme-flagged) | the extreme is a doubtful reading |
 | [`source-data-left-out`](../warnings.md#source-data-left-out) | an estimate lacks source data |
 | [`no-station-within-distance`](../warnings.md#no-station-within-distance) | no station near enough |
