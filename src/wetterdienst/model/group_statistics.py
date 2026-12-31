@@ -314,6 +314,7 @@ COMPLETENESS_UNKNOWN_MESSAGE = (
     "fixed step, or a series whose step is coarser than its resolution): their groups count as complete."
 )
 TIES_NOT_SHOWN = "ties-not-shown"
+SOURCE_FLAGS_UNKNOWN = "source-flags-unknown"
 
 
 class GroupsOverLimitError(RequestError):
@@ -2129,6 +2130,44 @@ class StatisticsResult:
         ]
         return timestamps_to_string(s.frame.select(columns), [c for c in _group_fields(self.plan) if c in dated])
 
+    def _warn_source_flags_unknown(self) -> None:
+        """Say where the check `source` is hard and no flag of the source can be read (GH-5391).
+
+        A parameter without codes in `model/source_flags.py` has nothing the check withholds, so its values are all
+        counted, and an answer without a word would read as if they had been checked. A dataset none of whose
+        parameters asked for has codes is named as a whole.
+        """
+        from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+        from wetterdienst.model.source_flags import flags_of  # noqa: PLC0415
+
+        if self.stations.options.plausibility.source != "hard":
+            return
+        request = getattr(self.stations, "request", None)
+        network = Wetterdienst._network_of(type(request)) or type(request).__name__  # noqa: SLF001
+        asked: dict[str, dict[str, bool]] = {}
+        for parameter in self.stations.parameters:
+            dataset = f"{parameter.dataset.resolution.name}/{parameter.dataset.name}"
+            covered = any(
+                rule.parameters is None or parameter.name in rule.parameters for rule in flags_of(network, dataset)
+            )
+            asked.setdefault(dataset, {})[parameter.name] = covered
+        unknown: list[str] = []
+        for dataset, parameters in asked.items():
+            without = [name for name, covered in parameters.items() if not covered]
+            if len(without) == len(parameters):
+                unknown.append(dataset)
+            else:
+                unknown += [f"{dataset}/{name}" for name in without]
+        if not unknown:
+            return
+        warn_response(
+            log,
+            SOURCE_FLAGS_UNKNOWN,
+            f"The check `source` in the mode `hard` leaves out nothing in {', '.join(unknown)} of {network}: no flag "
+            "of the source that says a value failed its check is read there, so a value the source doubts is not left "
+            "out by this check.",
+        )
+
     def warn(self) -> None:
         """Tell what the answer leaves open as the warnings of the request being served (once per answer)."""
         if self.warnings_made:
@@ -2181,6 +2220,7 @@ class StatisticsResult:
                         "another is not known there."
                     )
                 count_response_warning(COMPLETENESS_UNKNOWN, 1, unknown, station=s.station_id, station_name=name)
+        self._warn_source_flags_unknown()
         self._warn_flagged_extremes()
         if self.tied:
             warn_response(

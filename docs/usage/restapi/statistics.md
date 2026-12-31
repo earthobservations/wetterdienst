@@ -405,6 +405,7 @@ tool answers it where a call gives no `format`.
 | `completeness-unknown` | for how many series how many values a group should have is not known |
 | `ties-not-shown` | how many more groups tie with the last one `first` shows |
 | `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
+| `source-flags-unknown` | the check `source` is `hard` on a dataset or a parameter for which no verdict of the source is read, so it leaves out nothing there |
 | `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max` |
 | `answer-truncated` | a tool's answer was cut to the budget (below) |
 
@@ -564,7 +565,8 @@ and a `sum` are given. A total of precipitation needs every day: leave both opti
   `plausibility="hard"` in the `Options` of a Python request, or `WD_TS_PLAUSIBILITY=hard` for the command line or a
   server of your own; `statistics` takes no such parameter over REST or MCP, nor as a command line option. Even then a
   `floor` value is set to 0 rather than withheld, and the lower "suspect" level some sources have (GHCNh, CHMI, MADIS)
-  stays flagged and counts.
+  stays flagged and counts. Where no verdict of the source is read at all, as for DWD observations, the warning
+  `source-flags-unknown` says so.
 - The days to come of a running month are missing days, so it turns complete once at most four are left (with no other
   gap). The same holds for a month that the window or the start of the record cuts by up to four days. Leave the running
   month out, or compare `searched` with `expected`.
