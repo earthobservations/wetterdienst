@@ -11,8 +11,8 @@ Data Repository (https://odp.met.hu/), as one zip archive of one CSV file for ea
 - ``10_minutes_wind``: the 24 wind stations (the ``wind`` dataset, ``10MWIND``), the wind only, five of which are in the
   list of the automatic stations too;
 - ``daily`` and ``monthly``: the daily and monthly values of the automatic stations (``1D``, ``1MO``);
-- ``daily_rain``: the daily precipitation and snow depth of the manual rain gauge stations, 1,001 of them, 426 in
-  service (``1RD``, the ``rain`` dataset).
+- ``daily_rain``: the daily precipitation, its form and the snow depth of the manual rain gauge stations, 1,001 of
+  them, 426 in service (``1RD``, the ``rain`` dataset).
 
 Each product has three releases, which are the periods: ``historical`` (the record up to 31 December of the previous
 year, updated once a year, several archives for a station that has a long record), ``recent`` (1 January of this year
@@ -146,6 +146,7 @@ _DAILY_DATA = [
     _p("wind_speed_mean", "f", "meter_per_second", "start"),
     _p("wind_gust_max", "fx", "meter_per_second", "start"),
     _p("wind_direction_gust_max", "fxd", "degree", "start"),
+    _p("evaporation_amount_potential", "upe", "millimeter", "start"),
     *_soil("temperature_soil_mean_", "start"),
     _p("temperature_water_mean", "tviz", CELSIUS, "start"),
 ]
@@ -155,6 +156,9 @@ _DAILY_DATA = [
 _DAILY_RAIN = [
     _p("precipitation_amount", "r", "millimeter", "start"),
     _p("snow_depth", "rh", "centimeter", "instant", instant=True),
+    # HungaroMet's own list of codes (0 drizzle to 10 dry thunderstorm), which is not DWD's `precipitation_form`
+    _p("precipitation_form_observer", "rf1", "dimensionless", "start"),
+    _p("precipitation_form_secondary_observer", "rf2", "dimensionless", "start"),
 ]
 
 _MONTHLY_DATA = [
@@ -170,6 +174,7 @@ _MONTHLY_DATA = [
     _p("wind_speed_mean", "f", "meter_per_second"),
     _p("wind_gust_max", "fx", "meter_per_second"),
     _p("wind_direction_gust_max", "fxd", "degree"),
+    _p("evaporation_amount_potential", "upe", "millimeter"),
     *_soil("temperature_soil_mean_", None),
     _p("temperature_water_mean", "tviz", CELSIUS),
 ]

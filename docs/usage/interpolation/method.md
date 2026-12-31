@@ -238,7 +238,8 @@ Neither `interpolate` nor `summarize` covers what says nothing about a point whe
   station farther out;
 - events and codes a source writes only where they happened (`weather_type_*`, `count_days_multiday_*` of NOAA GHCN,
   the observed `weather`, `weather_past`, `weather_secondary_past`; `weather` also where a source writes a code
-  for clear sky, as HungaroMet does, since a code of one station says nothing of a point);
+  for clear sky, as HungaroMet does, since a code of one station says nothing of a point), and
+  `precipitation_form_observer` and `precipitation_form_secondary_observer`, which have no code for a dry day;
 - the classes of pollen load, which are given for regions without a position;
 - values computed from a station's position or kept for the record (`sun_zenith_angle`, `true_local_time_offset`,
   `count_days_valid_*`, `count_days_in_month`, `count_hours_in_month`, `*_measurement_method`,

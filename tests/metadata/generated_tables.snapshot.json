@@ -1899,6 +1899,7 @@
     "wind_speed_mean | meter_per_second | f",
     "wind_gust_max | meter_per_second | fx",
     "wind_direction_gust_max | degree | fxd",
+    "evaporation_amount_potential | millimeter | upe",
     "temperature_soil_mean_0_05m | degree_celsius | et5",
     "temperature_soil_mean_0_1m | degree_celsius | et10",
     "temperature_soil_mean_0_2m | degree_celsius | et20",
@@ -1908,7 +1909,9 @@
   ],
   "hungaromet/observation/daily/rain": [
     "precipitation_amount | millimeter | r",
-    "snow_depth | centimeter | rh"
+    "snow_depth | centimeter | rh",
+    "precipitation_form_observer | dimensionless | rf1",
+    "precipitation_form_secondary_observer | dimensionless | rf2"
   ],
   "hungaromet/observation/hourly/data": [
     "precipitation_amount | millimeter | r",
@@ -1948,6 +1951,7 @@
     "wind_speed_mean | meter_per_second | f",
     "wind_gust_max | meter_per_second | fx",
     "wind_direction_gust_max | degree | fxd",
+    "evaporation_amount_potential | millimeter | upe",
     "temperature_soil_mean_0_05m | degree_celsius | et5",
     "temperature_soil_mean_0_1m | degree_celsius | et10",
     "temperature_soil_mean_0_2m | degree_celsius | et20",

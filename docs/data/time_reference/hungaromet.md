@@ -19,7 +19,7 @@ HungaroMet timestamps in UTC. 10-minute and hourly sums and means end at the tim
 | daily: data (rau) | start: 05:40 UTC of D to 05:40 UTC of D+1 |
 | daily: data (tn, tx) | end: 18:00 UTC of D-1 to 18:00 UTC of D |
 | daily: data (other parameters) | start of the CET day D |
-| daily: rain (r) | start: the 24 hours from 06:45 of date D |
+| daily: rain (r, rf1, rf2) | start: the 24 hours from 06:45 of date D |
 | daily: rain (rh) | instant: the snow depth at 06:45 of date D |
 | monthly | start of the month, at 00:00 UTC of its first day; aggregates its days |
 
@@ -76,15 +76,15 @@ HungaroMet timestamps in UTC. 10-minute and hourly sums and means end at the tim
 
   Source time zone: UTC. Verified: partly.
 
-  In full: differs (start: rau, t, v, p, p0, u, sr, f, fx, fxd, et5, et10, et20, et50, et100, tviz; end: tn, tx; the day D of the timestamp is the CET day (D-1 23:00, D 23:00] UTC for the means, sums and gusts, the window of rau is D 05:40 to D+1 05:40 UTC, and the window of tn and tx is D-1 18:00 to D 18:00 UTC)
+  In full: differs (start: rau, t, v, p, p0, u, sr, f, fx, fxd, upe, et5, et10, et20, et50, et100, tviz; end: tn, tx; the day D of the timestamp is the CET day (D-1 23:00, D 23:00] UTC for the means, sums and gusts, the window of rau is D 05:40 to D+1 05:40 UTC, and the window of tn and tx is D-1 18:00 to D 18:00 UTC)
 
   Source: the table lists the "vonatkozási időszak (UTC)" \[period of reference (UTC)\] of the columns: "rau napi csapadékösszeg: adott nap 06 óra - következő nap 06 óra", "tn napi minimumhőmérséklet: előző nap 18 óra - adott nap 18 óra", "tx napi maximumhőmérséklet: előző nap 18 óra - adott nap 18 óra" \[rau: 06 of the day to 06 of the next day; tn, tx: 18 of the day before to 18 of the day\] (https://odp.met.hu/climate/observations_hungary/daily/historical/Leiras_automata_napi-HABP_1D_hist-hu.pdf, read 2026-12-21); the other columns state no window.
 
-  Measured on 2026-12-21 at 13704 (2005 to 2025) against the hourly files: `t` is the mean of the 24 hourly `ta` timestamped 00:00 to 23:00 UTC of the date and `p`, `p0`, `u`, `et5` are the means of the 24 hourly values of those timestamps (100 %, `v` 98.7 %); `sg`, `fs`, `f`, `fx` and `tsn24` cover (D-1 23:00, D 23:00] UTC, a CET day without daylight saving time, so the day D is the source's own and the date is its start; `sr` is the sum of the 24 hourly values. `rau` covers D 05:40 to D+1 05:40 UTC, not the 06:00 of the documentation (06:00 matches 90 to 95 % of the days, 05:40 all of them), so it starts on the date. `tn` and `tx` cover D-1 18:00 to D 18:00 UTC and end on the date.
+  Measured on 2026-12-21 at 13704 (2005 to 2025) against the hourly files: `t` is the mean of the 24 hourly `ta` timestamped 00:00 to 23:00 UTC of the date and `p`, `p0`, `u`, `et5` are the means of the 24 hourly values of those timestamps (100 %, `v` 98.7 %); `sg`, `fs`, `f`, `fx` and `tsn24` cover (D-1 23:00, D 23:00] UTC, a CET day without daylight saving time, so the day D is the source's own and the date is its start; `upe` (potential evaporation) has no hourly column to measure its day against and is taken as the others; `sr` is the sum of the 24 hourly values. `rau` covers D 05:40 to D+1 05:40 UTC, not the 06:00 of the documentation (06:00 matches 90 to 95 % of the days, 05:40 all of them), so it starts on the date. `tn` and `tx` cover D-1 18:00 to D 18:00 UTC and end on the date.
 
   Rows: rau; tn, tx; other parameters.
 
-  Parameters, other parameters: t, v, p, p0, u, sr, f, fx, fxd, et5, et10, et20, et50, et100, tviz.
+  Parameters, other parameters: t, v, p, p0, u, sr, f, fx, fxd, upe, et5, et10, et20, et50, et100, tviz.
 
 #### daily: rain
 
@@ -92,11 +92,11 @@ HungaroMet timestamps in UTC. 10-minute and hourly sums and means end at the tim
 
   Source time zone: local time (HLT). Verified: yes.
 
-  Source: "vonatkozási időszak (HLT)" \[period of reference (HLT, the local time)\], "r napi csapadékösszeg: adott nap 06:45 - következő nap 06:45", "rh pillanatnyi hóvastagság: adott nap 06:45" \[r: daily total from 06:45 of the day to 06:45 of the next; rh: snow depth now, at 06:45 of the day\] (https://odp.met.hu/climate/observations_hungary/daily_rain/historical/Leiras_napi_csapakekmero-HABP_1RD_hist-hu.pdf, read 2026-12-21). The window is given in local time (the documentation does not say whether it follows daylight saving time) and is kept as the date's own. `rh` is a depth in centimetres or a code (-3 patches, -2 under 0.5 cm, -1 not measurable), which is null with its text in `quality_flags`.
+  Source: "vonatkozási időszak (HLT)" \[period of reference (HLT, the local time)\], "r napi csapadékösszeg: adott nap 06:45 - következő nap 06:45", "rh pillanatnyi hóvastagság: adott nap 06:45", "rf1 napi csapadékalak: adott nap 06:45 - következő nap 06:45", "rf2 napi másodlagos csapadékalak: adott nap 06:45 - következő nap 06:45" \[r: daily total from 06:45 of the day to 06:45 of the next; rh: snow depth now, at 06:45 of the day; rf1, rf2: form and secondary form of the precipitation of the same window\] (https://odp.met.hu/climate/observations_hungary/daily_rain/historical/Leiras_napi_csapakekmero-HABP_1RD_hist-hu.pdf, read 2026-12-21). The window is given in local time (the documentation does not say whether it follows daylight saving time) and is kept as the date's own. `rh` is a depth in centimetres or a code (-3 patches, -2 under 0.5 cm, -1 not measurable), which is null with its text in `quality_flags`.
 
-  Rows: r; rh.
+  Rows: r, rf1, rf2; rh.
 
-  In full: differs (start: r, the 24 hours from 06:45 of the date; instant: rh, the snow depth at 06:45 of the date).
+  In full: differs (start: r, rf1, rf2, the 24 hours from 06:45 of the date; instant: rh, the snow depth at 06:45 of the date).
 
 #### monthly
 
