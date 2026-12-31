@@ -1086,7 +1086,7 @@ describe('a place compared by an estimate (GH-5424)', () => {
   it('starts with the closest station, and compares by the estimate where the reader chooses it', async () => {
     const wrapper = await mountCompare(`?side=dwd/observation/01975&side=dwd/observation/03379${PLACE}`)
     await shown(wrapper)
-    expect(checked(wrapper)).toBe('Closest station')
+    expect(checked(wrapper)).toBe('Nearby station')
     expect(estimated).toEqual([])
     await choose(wrapper, 'Estimate for this place')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-table').text()).toContain('Estimate for Bad Tölz'))
@@ -1099,7 +1099,7 @@ describe('a place compared by an estimate (GH-5424)', () => {
     expect(frost.find('[data-testid="compare-cell-difference"]').text()).toContain('No figure')
     expect(byId(wrapper, 'compare-estimate-stations').text()).toContain('Stations used (3)')
 
-    await choose(wrapper, 'Closest station')
+    await choose(wrapper, 'Nearby station')
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
   })
 
@@ -1107,7 +1107,7 @@ describe('a place compared by an estimate (GH-5424)', () => {
     // Hamburg is not the closest station of the place: a link, or the reader, chose it
     const wrapper = await mountCompare(`?side=dwd/observation/00433&side=dwd/observation/01975${PLACE}`)
     await shown(wrapper)
-    await choose(wrapper, 'Closest station')
+    await choose(wrapper, 'Nearby station')
     await new Promise(resolve => setTimeout(resolve, 700))
     expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/01975'])
   })
@@ -1151,7 +1151,7 @@ describe('a place compared by an estimate (GH-5424)', () => {
     await shown(wrapper)
     await choose(wrapper, 'Estimate for this place')
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/estimate']), { timeout: 5000 })
-    await choose(wrapper, 'Closest station')
+    await choose(wrapper, 'Nearby station')
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(picked), { timeout: 5000 })
     await choose(wrapper, 'Estimate for this place')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-estimate-back').exists()).toBe(true), { timeout: 5000 })
@@ -1176,7 +1176,7 @@ describe('a place compared by an estimate (GH-5424)', () => {
     expect(byId(wrapper, 'compare-no-values-b').text()).toBe('B: there is no estimate for Bad Tölz in these years.')
     await byId(wrapper, 'compare-estimate-back').trigger('click')
     await shown(wrapper)
-    expect(checked(wrapper)).toBe('Closest station')
+    expect(checked(wrapper)).toBe('Nearby station')
   })
 
   it('warns of heights far apart, and explains a record with too few years', async () => {

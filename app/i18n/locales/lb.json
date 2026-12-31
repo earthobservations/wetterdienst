@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "Wéi {place} verglach gëtt",
-      "closest": "Nooste Statioun",
+      "closest": "Statioun an der Géigend",
       "estimate": "Schätzung fir dës Plaz",
       "badge": "Schätzung",
       "intro": "Fir {place} aus de Statioune ronderëm berechent. Do gouf näischt gemooss.",

@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "Jak porównywane jest miejsce {place}",
-      "closest": "Najbliższa stacja",
+      "closest": "Stacja w pobliżu",
       "estimate": "Szacunek dla tego miejsca",
       "badge": "Szacunek",
       "intro": "Obliczone dla miejsca {place} ze stacji wokół niego. Nic tam nie zmierzono.",

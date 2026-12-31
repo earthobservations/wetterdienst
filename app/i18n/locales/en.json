@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "How {place} is compared",
-      "closest": "Closest station",
+      "closest": "Nearby station",
       "estimate": "Estimate for this place",
       "badge": "Estimate",
       "intro": "Calculated for {place} from the stations around it. Nothing was measured there.",

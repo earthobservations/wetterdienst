@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "Jak se porovnává místo {place}",
-      "closest": "Nejbližší stanice",
+      "closest": "Stanice v okolí",
       "estimate": "Odhad pro toto místo",
       "badge": "Odhad",
       "intro": "Vypočteno pro místo {place} ze stanic kolem něj. Nic se tam neměřilo.",

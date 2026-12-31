@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "Hoe {place} wordt vergeleken",
-      "closest": "Dichtstbijzijnde station",
+      "closest": "Station in de buurt",
       "estimate": "Schatting voor deze plaats",
       "badge": "Schatting",
       "intro": "Berekend voor {place} uit de stations eromheen. Daar is niets gemeten.",

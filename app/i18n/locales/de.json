@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "Wie {place} verglichen wird",
-      "closest": "Nächste Station",
+      "closest": "Station in der Nähe",
       "estimate": "Schätzwert für diesen Ort",
       "badge": "Schätzung",
       "intro": "Für {place} aus den Stationen ringsum berechnet. Dort wurde nichts gemessen.",

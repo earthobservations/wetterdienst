@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "Cómo se compara {place}",
-      "closest": "Estación más cercana",
+      "closest": "Estación cercana",
       "estimate": "Estimación para este lugar",
       "badge": "Estimación",
       "intro": "Calculado para {place} a partir de las estaciones de alrededor. Allí no se ha medido nada.",

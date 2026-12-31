@@ -2388,7 +2388,7 @@
     },
     "estimate": {
       "switchLabel": "Hvordan {place} sammenlignes",
-      "closest": "Nærmeste station",
+      "closest": "Station i nærheden",
       "estimate": "Estimat for dette sted",
       "badge": "Estimat",
       "intro": "Beregnet for {place} ud fra stationerne omkring. Intet er målt der.",
