@@ -792,7 +792,11 @@ describe('the position of the reader, with DWD (GH-5415)', () => {
     const wrapper = await locateSideB(47.76, station('90001', 'Neu', 47.77, 2015), station('90002', 'Alt', 47.8, 1950))
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/90002']), { timeout: 5000 })
     await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'))
-    // what was told is of the years it was asked for: it goes with them
+    // what was told is of the years it was asked for: it stays where they are written again, and goes with other years
+    await byId(wrapper, 'compare-first-year').setValue('')
+    await byId(wrapper, 'compare-first-year').setValue('1991')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record')
     await byId(wrapper, 'compare-first-year').setValue('2001')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).not.toContain('too short a record'))
   })

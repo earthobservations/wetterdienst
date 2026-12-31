@@ -481,8 +481,8 @@ watch(() => JSON.stringify(props.locate), () => {
   savedProblem.value = ''
 })
 
-// another network, list of stations or rule for a position: what was told of the position was about the one before (`locate` stays `'list'` where the source changes)
-watch([() => props.network?.provider, () => props.network?.network, () => props.stations, () => props.standFor], () => {
+// another network, or another list of stations: what was told of the position was about the one before (`locate` stays `'list'` where the source changes)
+watch([() => props.network?.provider, () => props.network?.network, () => props.stations], () => {
   lookupProblem.value = ''
   // the station named as nearest, to the position or to a saved place, was the nearest of the list before (GH-5078). A list the page does not hold itself is
   // not what a ranked request looks through, and what waits for the list is told when it is in
@@ -491,6 +491,12 @@ watch([() => props.network?.provider, () => props.network?.network, () => props.
   found.value = ''
   savedStatus.value = ''
   savedProblem.value = ''
+})
+
+// Another rule for a position (the years it goes by changed): what was told of the station it took was said under the one before. Nothing else was
+watch(() => props.standFor, () => {
+  if (!waitingPosition)
+    found.value = ''
 })
 
 // "Forget my position" (GH-4014): a lookup still on its way is dropped, with what was told of it, so that its late answer

@@ -232,9 +232,11 @@ function atPosition(point: Point) {
     short: note?.kind === 'short' ? { from: placePeriod().from, to: placePeriod().to } : undefined,
   }
 }
+/** The years by their values: the object is new with every edit of a field, also where the years are the same */
+const lastYears = computed(() => `${lastPeriod.value.from}/${lastPeriod.value.to}`)
 /** Made anew with the years: what the picker told of a position was said of the years before */
 const stationAtPosition = computed(() => {
-  void lastPeriod.value
+  void lastYears.value
   return (point: Point) => atPosition(point)
 })
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
