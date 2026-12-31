@@ -12,6 +12,7 @@ running year incomplete.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import itertools
 import random
@@ -80,6 +81,16 @@ def _matrix() -> list[Case]:
     return random.Random(4412).sample(cases, 250)  # noqa: S311
 
 
+def _run_matrix() -> list[Case]:
+    """Give requests with a limit on the run of missing days beside `max_missing`."""
+    cases = [
+        dataclasses.replace(case, max_missing=missing, max_missing_run=run)
+        for case in _matrix()
+        for missing, run in ((7, 0), (7, 1), (400, 1), (400, 3), (400, 40))
+    ]
+    return random.Random(5367).sample(cases, 150)  # noqa: S311
+
+
 def _readings(case: Case) -> dict[str, dict[dt.date, float]]:
     """Give the readings the network holds at the moment of the case: none from the future."""
     return {
@@ -107,6 +118,7 @@ def _run(case: Case, monkeypatch: pytest.MonkeyPatch) -> StatisticsResult:
         filter=case.filter,
         year_start=case.year_start if case.year_start != 1 else None,
         max_missing=case.max_missing or None,
+        max_missing_run=case.max_missing_run,
     )
 
 
@@ -150,4 +162,14 @@ def _compare(result: StatisticsResult, case: Case) -> None:
 @pytest.mark.parametrize("case", _matrix(), ids=lambda c: f"{c.aggregate}|{'-'.join(c.by)}|{c.filter}|{c.year_start}")
 def test_every_group_of_every_request_is_what_the_oracle_works_out(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every group of every request is what the oracle works out by hand: keys, numbers, dates and counts."""
+    _compare(_run(case, monkeypatch), case)
+
+
+@pytest.mark.parametrize(
+    "case",
+    _run_matrix(),
+    ids=lambda c: f"{'-'.join(c.by)}|{c.filter}|{c.year_start}|{c.max_missing}|{c.max_missing_run}",
+)
+def test_a_limit_on_the_run_of_missing_days_is_held_to_the_oracle(case: Case, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every group has the longest run of days without a value the oracle counts, and is incomplete where it is over."""
     _compare(_run(case, monkeypatch), case)

@@ -1254,6 +1254,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         filter: str | None = None,  # noqa: A002
         year_start: int | str | None = None,
         max_missing: int | str | None = None,
+        max_missing_run: int | str | None = None,
         having: str | None = None,
         sort: str | None = None,
         first: int | str | None = None,
@@ -1282,6 +1283,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
             filter=filter,
             year_start=year_start,
             max_missing=max_missing,
+            max_missing_run=max_missing_run,
             having=having,
             sort=sort,
             first=first,

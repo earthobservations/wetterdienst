@@ -640,6 +640,7 @@ class StatisticsOptions(BaseModel):
     year_start: int = Field(description="The month a `year` began: 1 is the calendar year.")
     max_missing: int = Field(description="How many values a group could lack and still get a `mean` and a `sum`.")
     max_rows: int | None = Field(description="The most groups the answer was cut to, as the last step.")
+    max_missing_run: int | None = Field(description="The most values a group could lack in a row; null: no limit.")
 
 
 class StatisticsTotals(BaseModel):

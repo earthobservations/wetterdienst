@@ -2,6 +2,33 @@
 
 Three things of the app can be put on another page: the forecast of a station, as a frame or as an image, the climate stripes of a station, as an image, and the DWD weather warnings of a place, as a badge. An image needs no script and no frame, so it works in a README, a wiki, an e-mail or a chat message.
 
+<p><a class="docs-open-tool" href="/meteogram?station=10147">Open the Forecast of Hamburg</a></p>
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-light.webp" width="780" height="968">
+<img src="/shots/embedding/result-wide-light.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="903" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/embedding/result-narrow-dark.webp" width="780" height="968">
+<img src="/shots/embedding/result-wide-dark.webp" alt="The widget: the forecast of Hamburg-Fuhlsbüttel as another site shows it in a frame" width="1100" height="903" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The frame with the forecast of Hamburg-Fuhlsbüttel. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
+
+## What you can do
+
+Three steps put the weather of a station on your page.
+
+### 1. Choose what to put there
+
+The forecast of a station can be put on another page in two ways: as a **frame** (`/widget`) on a website, and as an
+**image** (`/meteogram.svg`) everywhere else.
+
+The stripes and the warnings are images too.
+
+### 2. Copy its address
+
 The app hands you the address of each image, for what is on your screen:
 
 | Image | Where the button is |
@@ -10,10 +37,11 @@ The app hands you the address of each image, for what is on your screen:
 | Climate stripes, `/stripes.svg` | on the Climate stripes page, **Copy image address** in the **Download image** menu under the stripes (**Copy address of the stripes image** in the views with bars), once they are drawn, with their kind and window (not in the table view) |
 | Weather warnings, `/warnings.svg` | on the Map, **Copy address of the warnings image** under the warnings of the place, while **Warnings** is on and the address names a place (`lat` and `lon`) in the area the Map shows warnings for (Germany and its surroundings): a point clicked on the map away from its station, or one a link names. A station clicked on the map has no place in the address, and your own position is never in it |
 
-## Embed the forecast on another site
+### 3. Put it on your page
 
-The forecast of a station can be put on another page in two ways: as a **frame** (`/widget`) on a website, and as an
-**image** (`/meteogram.svg`) everywhere else.
+Paste the frame, or the image, with the snippet of its section below.
+
+## Embed the forecast on another site
 
 | | The frame, `/widget` | The image, `/meteogram.svg` |
 |---|---|---|
@@ -27,13 +55,9 @@ The forecast of a station can be put on another page in two ways: as a **frame**
 
 ### The forecast in a frame
 
-`/widget` is the one page of the app that another site may put in a frame; every other page answers
-`frame-ancestors 'self'`. It shows the MOSMIX forecast of one station and nothing else: it reads the data, and the
-only things in it that can be clicked are its two links (the full forecast and the project), which open in a new tab,
-and the buttons that draw the chart again or reload the frame if it could not be drawn. Pick the station on the
-Forecast page: its address ends in `?station=<station-id>`. Then put this on your page, with the address of your
-instance in place of the hosted one if you run your own (`/widget` is open to every site on any instance, there is no
-setting for it):
+`/widget` shows the MOSMIX forecast of one station, for a website that may put another page in a frame. Pick the
+station on the Forecast page, whose address ends in `?station=<station-id>`, and put this on your page, with the
+address of your instance in place of the hosted one if you run your own:
 
 ```html
 <iframe
@@ -44,6 +68,33 @@ setting for it):
   loading="lazy"
   referrerpolicy="strict-origin-when-cross-origin"></iframe>
 ```
+
+| Parameter | |
+|---|---|
+| `station` | The id of the station. Required. |
+| `theme` | `light` or `dark`; leave it out to follow the visitor's setting. |
+
+<details>
+<summary>
+
+#### What the frame holds
+
+</summary>
+
+`/widget` is the one page of the app that another site may put in a frame; every other page answers
+`frame-ancestors 'self'`. It shows the forecast of one station and nothing else: it reads the data. Its links
+(the full forecast, the project, and the credits of the data and of the weather symbols) open in a new tab, and its
+buttons show the chart as a table, repeat a request that failed, draw the chart again or reload the frame.
+`/widget` is open to every site on any instance, there is no setting for it.
+
+</details>
+
+<details>
+<summary>
+
+#### Height, theme and the site's policies
+
+</summary>
 
 - The height of the frame depends on what the forecast shows. In a frame wider than 40 rem (640 px at the usual text
   size) the widget draws the chart, whose height is that of the panels it shows: 674 px for the wind, the
@@ -58,9 +109,7 @@ setting for it):
   more lines. The widget picks the chart or the cards once, when it loads, and keeps
   them when the frame is resized later, so a frame whose width can change (a phone turned) needs the chart's height.
   A larger text size in the visitor's browser makes the text under the chart taller.
-- `theme=dark` or `theme=light` sets the colours; leave it out to follow the visitor's setting. The browser keeps the
-  colours it was last given in the frame's own storage, so a visitor who has seen `theme=dark` keeps it until a
-  `theme` says otherwise, even if you drop the parameter later.
+- `theme=dark` or `theme=light` sets the colours; leave it out to follow the visitor's setting.
 - If your page has a Content Security Policy of its own, it has to allow the app's origin in `frame-src` (or
   `child-src`).
 - If you add `sandbox`, give it `allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox`. Without
@@ -79,30 +128,14 @@ If a reverse proxy in front of the app rewrites the path before it forwards it (
 `/widget` while it is framed by another site (by any ancestor of another origin, not only the top window), so such an
 address shows a blank frame.
 
+</details>
+
 ### The forecast as an image
 
-`GET /meteogram.svg?station=10147` answers the chart of the Forecast page for a station of MOSMIX-L as an SVG image, for a
-place that can show an image and not a page or a frame. It is the page's chart, not a second drawing of it: the model, the
-frame, the panels and the ECharts option are those the page builds (`app/app/utils/meteogram-chart.ts`), and the server
-draws that option with ECharts' own SVG renderer, in the process, with no browser and no canvas. A test holds the SVG it
-makes to the SVG of the page's chart for the same forecast, in the light and the dark scheme, to be the same one. The weather
-symbols of Yr are inline SVG (each is defined once and placed where it is used), so the image loads nothing, and a heading
-with the station, the provider's credit line, the model run and the credit that Yr's licence asks for are in the image.
-
-| Parameter | |
-|---|---|
-| `station` | The id of the station, as the Forecast page's address ends in it (`?station=10147`). Required. |
-| `theme` | `light` (the default) or `dark`: the colours of the page's own chart in that scheme, on the paper of it. An image has no page behind it that is known to be light or dark, so the paper is part of it. |
-| `width` | The most the image may be wide, in px: 800 by default, 320 to 2,400. The panels have a fixed height and each hour a width of 10 to 22 px, as on the page, so the chart is as wide as its hours need up to this: 48 hours fill 800 px and are no wider than 1,130 px (22 px for each hour) in a larger image. |
-| `hours` | How many hours of the run, from its start, the chart shows: 48 by default, 6 to 264 (a run is 247 hours long). The page's `horizon`. All of them are in the image, however narrow it is: the page opens on as many hours as its plot holds at its spacing and scrolls to the rest, an image cannot scroll, so more hours than `width` holds at 10 px each are drawn closer, as on the page zoomed right out, and their labels, symbols and wind barbs thin out. |
-| `language` | `en` (the default) or another language of the app (`de`, `fr`, `es`, `it`, `pl`, `nl`, `cs`, `da`, `lb`, `de-hh`): the words of the chart and its credits, and how days, hours and numbers are written. |
-| `panels` | The panels shown, a list of `temp`, `wind`, `precip`, `cloud` and `pressure`; all of them by default. The thunderstorm band is drawn with the precipitation where a thunderstorm has a probability of 10 % or more. The snow forecast (MOSMIX-SNOW) is not drawn: it is a request of its own for a few stations in the Alps, which the widget does not make either. |
-
-The height is that of the panels, as on the page: 674 px for the five panels with the symbols (744 px with the thunderstorm
-band), and a heading above and two lines of credit below. The chart starts at the run's first hour and has no line for
-the moment it is, so the image is the same until the next run, and shows the hours that have passed since the run was issued, as the page's chart does.
-The default image is about 70 kB of SVG, and the whole run (240 hours) at 1,400 px about 200 kB. To show it in Markdown (the README of a repository, a wiki) or in HTML, and
-in the dark theme for a reader whose setting is dark (GitHub's READMEs follow `prefers-color-scheme` in a `<picture>`):
+`GET /meteogram.svg?station=10147` answers the chart of the Forecast page for a station of MOSMIX-L as an SVG image,
+for a place that can show an image and not a page or a frame. To show it in Markdown (the README of a repository, a
+wiki) or in HTML, and in the dark theme for a reader whose setting is dark (GitHub's READMEs follow
+`prefers-color-scheme` in a `<picture>`):
 
 ```markdown
 ![Weather forecast for Hamburg-Fuhlsbüttel](https://wetterdienst.eobs.org/meteogram.svg?station=10147)
@@ -114,6 +147,49 @@ in the dark theme for a reader whose setting is dark (GitHub's READMEs follow `p
   <img src="https://wetterdienst.eobs.org/meteogram.svg?station=10147" alt="Weather forecast for Hamburg-Fuhlsbüttel" width="800"/>
 </picture>
 ```
+
+| Parameter | |
+|---|---|
+| `station` | The id of the station. Required. |
+| `theme` | `light` (the default) or `dark`. |
+| `width` | The most the image may be wide, in px: 800 by default, 320 to 2,400. |
+| `hours` | How many hours of the run it shows: 48 by default, 6 to 264. |
+| `language` | `en` (the default), `de`, `fr`, `es`, `it`, `pl`, `nl`, `cs`, `da`, `lb` or `de-hh`. |
+| `panels` | A list of `temp`, `wind`, `precip`, `cloud` and `pressure`; all of them by default. |
+
+<details>
+<summary>
+
+#### The parameters in detail
+
+</summary>
+
+| Parameter | |
+|---|---|
+| `station` | The id of the station, as the Forecast page's address ends in it (`?station=10147`). Required. |
+| `theme` | `light` (the default) or `dark`: the colours of the page's own chart in that scheme, on the paper of it. An image has no page behind it that is known to be light or dark, so the paper is part of it. |
+| `width` | The most the image may be wide, in px: 800 by default, 320 to 2,400. The panels have a fixed height and each hour a width of 10 to 22 px, as on the page, so the chart is as wide as its hours need up to this: 48 hours fill 800 px and are no wider than 1,130 px (22 px for each hour) in a larger image. |
+| `hours` | How many hours of the run, from its start, the chart shows: 48 by default, 6 to 264 (a run is 247 hours long). The page's `horizon`. All of them are in the image, however narrow it is: the page opens on as many hours as its plot holds at its spacing and scrolls to the rest, an image cannot scroll, so more hours than `width` holds at 10 px each are drawn closer, as on the page zoomed right out, and their labels, symbols and wind barbs thin out. |
+| `language` | `en` (the default) or another language of the app (`de`, `fr`, `es`, `it`, `pl`, `nl`, `cs`, `da`, `lb`, `de-hh`): the words of the chart and its credits, and how days, hours and numbers are written. |
+| `panels` | The panels shown, a list of `temp`, `wind`, `precip`, `cloud` and `pressure`; all of them by default. The thunderstorm band is drawn with the precipitation where a thunderstorm has a probability of 10 % or more. The snow forecast (MOSMIX-SNOW) is not drawn: it is a request of its own for a few stations in the Alps, which the widget does not make either. |
+
+</details>
+
+<details>
+<summary>
+
+#### Drawing, freshness and failures
+
+</summary>
+
+It is the page's chart, drawn once by the app's server, with no browser. The weather symbols of Yr are inline SVG
+(each is defined once and placed where it is used), so the image loads nothing, and a heading with the station, the
+provider's credit line, the model run and the credit that Yr's licence asks for are in the image.
+
+The height is that of the panels, as on the page: 674 px for the five panels with the symbols (744 px with the thunderstorm
+band), and a heading above and two lines of credit below. The chart starts at the run's first hour and has no line for
+the moment it is, so the image is the same until the next run, and shows the hours that have passed since the run was issued, as the page's chart does.
+The default image is about 70 kB of SVG, and the whole run (240 hours) at 1,400 px about 200 kB.
 
 MOSMIX-L has a run every 6 hours (03, 09, 15 and 21 UTC), and `data_updated_at` in the metadata of the backend's answer is the run's issue.
 The server keeps what it read of a station until the **next run is due**, six hours after the issue, and no longer, and keeps the images it drew of it for
@@ -127,7 +203,7 @@ as a failure and read again by the next request, and a station that is not there
 
 Each image takes two reads of the backend, the station (its name and position, which the time zone and the bands of daylight are worked out from) and its values, made side by side, each in a place of
 a queue of the route's own, apart from the queues of the other image routes and the `/_ghcn` routes: two run at a time (that is what protects the backend) and 32 wait, for 30 seconds at the most (a waiting read holds a closure and nothing else), and a read beyond that is a `503`
-image with a `Retry-After` of 10 seconds. A page that shows up to 17 different stations at once is thus drawn whole on a cold server (a cold image is two reads), and any number of sizes of one station is one read. A read whose client has closed the connection is given up, unless another client waits for the same station. The drawing has a queue of its own as well, one image at a time (it is synchronous work, some 20 ms, and holds the chart's model and option while it runs) with 32 waiting for 10 seconds at the most, and the model and option are built inside its place, after a turn of the event loop that lets what arrived meanwhile in (the cheap requests, and the refusals of a full queue): a client that asks for many distinct images (a width, hours, language and panels each) of a station that is kept gets the `503` image with a `Retry-After` of 10 seconds for what does not fit, while an image that is kept, and every other route, is answered at once (on the built app, 200 distinct images asked for at once are answered in 1.7 s, 34 drawn and 166 refused, and a cheap request sent meanwhile in 0.2 s; without the queue the same flood took 6.5 s and held that request for 5.6 s). The route is not counted by the limit per client
+image with a `Retry-After` of 10 seconds. A page that shows up to 17 different stations at once is thus drawn whole on a cold server (a cold image is two reads), and any number of sizes of one station is one read. A read whose client has closed the connection is given up, unless another client waits for the same station. The drawing has a queue of its own as well, one image at a time (it is synchronous work, some 20 ms, and holds the chart's model and option while it runs) with 32 waiting for 10 seconds at the most, and the model and option are built inside its place, after a turn of the event loop that lets what arrived meanwhile in (the cheap requests, and the refusals of a full queue): a client that asks for many distinct images (a width, hours, language and panels each) of a station that is kept gets the `503` image with a `Retry-After` of 10 seconds for what does not fit, while an image that is kept, and every other route, is answered at once. The route is not counted by the limit per client
 (a refusal would be a `429` with a JSON body where an image stands). Every answer, a failure and a `304` too, carries
 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`, `X-Content-Type-Options: nosniff` and the `X-Request-ID` of the request.
 
@@ -137,20 +213,12 @@ and `502`, `503`, `504` or `429` for a backend that failed, answered something t
 (`Cache-Control: no-store` and a `Retry-After`; a `404` and a `422` are kept for five minutes). The first image after the server starts loads ECharts (about 100 MB more resident
 memory than a server that has drawn none, measured; it is not loaded before), and an image of 800 px is drawn in some 20 ms. Like the other routes of the app's server it is not part of the backend's API.
 
+</details>
+
 ## Climate stripes as an image
 
-The stripes of a station are also an image, for a page that can show an image and not a page of the app (a README, a blog, a
-chat): `GET /stripes.svg?station=02290` answers SVG, drawn from the same years, the same colours (the palette of the page,
-whole-pixel edges, a year with no value left blank) and the same reference as the Climate stripes page, made by the app's
-server and nothing else (no browser, no chart library). The query names what the page's link does: `station` (required: DWD's
-number, or the id of a station of GHCN daily with `provider=noaa&network=ghcn`), `kind` (`temperature`, the default, or
-`precipitation`), `start_year` and `end_year` (the window; the colours are the whole record's whatever it is), and `width` and
-`height` in px (1600 by 200 by default, 100 to 4000 by 20 to 2000) and `label`, a line of up to 120 characters under the stripes.
-Without an `end_year` the stripes end with the last complete year (the year before the current one), so a picture follows the data
-as the years end and never shows a running year; an `end_year` that is asked for is taken as it is.
-The image names the station, the years, what the colours are relative to and the provider's credit in its title and description.
-
-To show it in Markdown (the README of a repository, a wiki) or in HTML:
+`GET /stripes.svg?station=02290` answers the stripes of a station as SVG, for a page that can show an image and not a
+page of the app (a README, a blog, a chat). To show it in Markdown or in HTML:
 
 ```markdown
 ![Warming stripes for Hohenpeißenberg, 1781 to the last complete year](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)
@@ -159,6 +227,29 @@ To show it in Markdown (the README of a repository, a wiki) or in HTML:
 ```html
 <img src="https://wetterdienst.eobs.org/stripes.svg?station=02290&amp;start_year=1781" alt="Warming stripes for Hohenpeißenberg" width="640" height="80"/>
 ```
+
+| Parameter | |
+|---|---|
+| `station` | DWD's station number, or the id of a station of GHCN daily with `provider=noaa&network=ghcn`. Required. |
+| `kind` | `temperature` (the default) or `precipitation`. |
+| `start_year`, `end_year` | The window of years. |
+| `width`, `height` | In px: 1600 by 200 by default, 100 to 4000 by 20 to 2000. |
+| `label` | A line of up to 120 characters under the stripes. |
+
+<details>
+<summary>
+
+### Drawing, freshness and failures of the stripes
+
+</summary>
+
+The stripes are drawn from the same years, the same colours (the palette of the page, whole-pixel edges, a year with
+no value left blank) and the same reference as the Climate stripes page, made by the app's server and nothing else
+(no browser, no chart library). The query names what the page's link does. The colours are the whole record's
+whatever the window is. Without an `end_year` the stripes end with the last complete year (the year before the
+current one), so a picture follows the data as the years end and never shows a running year; an `end_year` that is
+asked for is taken as it is. The image names the station, the years, what the colours are relative to and the
+provider's credit in its title and description.
 
 It is answered with `Cache-Control: public, max-age=86400` and an `ETag` (a request that holds it is a `304`), since GitHub's image
 proxy fetches the address again now and then, and with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`
@@ -175,16 +266,40 @@ backend that failed, answered something that is no answer, or is busy (`Cache-Co
 minutes. The route is not counted by the limit per client (a refusal would be a `429` with a JSON body where an image stands).
 Like the other routes of the app's server it is not part of the backend's API.
 
+</details>
+
 ## Weather warnings as a badge
 
-DWD's weather warnings for a place are a badge too, for a page that can show an image and no script (a README, a wiki, a status
-page, an e-mail): `GET /warnings.svg?lat=53.55&lon=9.99` answers a small SVG in the style of a badge of shields.io, 20 px high,
-the label on the left and the answer on the right. It asks the backend's `GET /api/alerts` (the community product, as the
-[Weather warnings](map.md#weather-warnings) of the app do) with the rules of the API: a point (`lat` and `lon`, both or none, rounded to
-four decimals, 11 m, from any decimal), a `name` as `alerts` takes it (DWD's German names, matched as words in the areas of the warnings in force, or a
-warn cell id), or both, and `language` (`en`, the default, `de`, `es`, `fr` or `mul`: the language of DWD's names of the events in the
-description; the words of the badge are English). `label` replaces the left part, which is "DWD" and the name (or the point) otherwise,
-up to 32 characters.
+`GET /warnings.svg?lat=53.55&lon=9.99` answers DWD's weather warnings for a place as a small SVG badge, 20 px high in
+the style of shields.io, for a page that can show an image and no script (a README, a wiki, a status page, an e-mail).
+To show it in Markdown or in HTML:
+
+```markdown
+![DWD weather warnings for Hamburg](https://wetterdienst.eobs.org/warnings.svg?lat=53.55&lon=9.99&label=Hamburg)
+```
+
+```html
+<img src="https://wetterdienst.eobs.org/warnings.svg?lat=53.55&amp;lon=9.99&amp;label=Hamburg" alt="DWD weather warnings for Hamburg" height="20"/>
+```
+
+| Parameter | |
+|---|---|
+| `lat`, `lon` | The point; both or none, rounded to four decimals (11 m). |
+| `name` | A name as `alerts` takes it (DWD's German names, or a warn cell id); with or instead of the point. |
+| `language` | `en` (the default), `de`, `es`, `fr` or `mul`: the language of DWD's names of the events in the description. |
+| `label` | Replaces the left part, up to 32 characters. |
+
+<details>
+<summary>
+
+### What the badge says, and when
+
+</summary>
+
+The label is on the left and the answer on the right. The badge asks the backend's `GET /api/alerts` (the community
+product, as the [Weather warnings](map.md#weather-warnings) of the app do) with the rules of the API: a `lat` and
+`lon` are rounded from any decimal, and a `name` is matched as words in the areas of the warnings in force. The words
+of the badge are English. The left part is "DWD" and the name (or the point) where no `label` is given.
 
 | The badge says | Fill | When |
 |---|---|---|
@@ -222,24 +337,20 @@ so three points in one area cost three reads for the points and one for the area
 as Cuxhaven or Norddeich, stays on the land rule. Water outside the outlines is told by the zone of the lookup: the open sea where it is `Etc/GMT` (the German Bight beyond them) is still blue while any warning
 with no polygon is in force, and water outside them whose zone is `Europe/Berlin` (`54.002, 7.498` and `54.4, 7.898`, just outside Helgoland's area) stays on the land rule
 and is green where nothing matched. The outlines are in the app, not asked for: they are the layer `Warngebiete_Kueste` of DWD's geoserver
-(`https://maps.dwd.de/geoserver/dwd/ows`, WFS, GeoJSON), 8 areas and about 1,300 points (24 kB) as DWD serves them, at four decimals (about 10 m), turned from
-longitude, latitude to latitude, longitude and not simplified or moved, in `app/app/utils/coastal-waters-data.ts`. DWD's open data are CC BY 4.0
-(<https://www.dwd.de/copyright>), and the outlines' own credit is "© Deutscher Wetterdienst, GeoBasis-DE / BKG 2021 (data modified)". The file is
-generated: `node scripts/refresh-coastal-waters.mjs` (in `app/`, with the network) writes it and the recorded answer that `tests/unit/coastal-waters.test.ts`
-builds it from again, byte for byte; `--check` fetches and fails if DWD serves something else. DWD's outlines of small islands are coarse: a point on a dune or a
+(`https://maps.dwd.de/geoserver/dwd/ows`, WFS, GeoJSON), 8 areas and about 1,300 points (24 kB) as DWD serves them. DWD's open data are CC BY 4.0
+(<https://www.dwd.de/copyright>), and the outlines' own credit is "© Deutscher Wetterdienst, GeoBasis-DE / BKG 2021 (data modified)". DWD's outlines of small islands are coarse: a point on a dune or a
 sandbank that the outline does not cut out reads as in the water, and so do island towns inside the outlines (Baltrum, Vitte on Hiddensee, the island of Scharhörn),
 which errs towards more warnings, and the outlines end at the shore line, so a point within a kilometre of it is in or out as DWD's
 outline says (Norddeich's centre, `53.6247, 7.1608`, is land; the same place rounded to `53.63, 7.16` is in the Ostfriesische Küste: give four decimals).
 
-To show it in Markdown (the README of a repository, a wiki) or in HTML:
+</details>
 
-```markdown
-![DWD weather warnings for Hamburg](https://wetterdienst.eobs.org/warnings.svg?lat=53.55&lon=9.99&label=Hamburg)
-```
+<details>
+<summary>
 
-```html
-<img src="https://wetterdienst.eobs.org/warnings.svg?lat=53.55&amp;lon=9.99&amp;label=Hamburg" alt="DWD weather warnings for Hamburg" height="20"/>
-```
+### Freshness and failures of the badge
+
+</summary>
 
 Warnings change within minutes, and DWD renews its snapshot every five: the server keeps what it read of a place for five minutes and no
 longer, so that many views of one badge ask the backend once (at most 500 places, the one used longest ago going first; what is kept is the
@@ -255,3 +366,5 @@ As the stripes' image, the route is not counted by the limit per client (a refus
 stands); its reads wait in a queue of its own, two at a time with eight waiting (a read beyond that is a `503` badge with a
 `Retry-After` of 10 seconds), apart from the queues of the stripes and the `/_ghcn` routes. Like them it is not part of the
 backend's API.
+
+</details>
