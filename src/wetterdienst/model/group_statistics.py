@@ -1965,6 +1965,10 @@ def _period(
     if has_window and w0 is not None and latest is not None:
         low = min(w0, first_ts)
         high = max(min(w1 or latest, latest), last_ts)
+    minutes = _STEP.get(resolution)
+    if minutes:
+        # the step the first value is in counts too where it begins before the window does
+        return low, high, _on_the_clock(first_ts, minutes, up=False) <= low
     return low, high, low == first_ts
 
 

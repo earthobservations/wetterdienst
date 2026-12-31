@@ -303,3 +303,27 @@ def test_a_first_group_that_lacks_a_step_after_a_value_between_two_is_incomplete
     )
     (row,) = _rows(result)
     assert (row["searched"], row["expected"], row["complete"], row["mean"]) == (72, 73, 0, None)
+
+
+@pytest.mark.parametrize("minute", [50, 52, 57])
+def test_a_window_that_starts_in_the_step_of_the_first_value_counts_that_step(
+    monkeypatch: pytest.MonkeyPatch, minute: int
+) -> None:
+    """One minute of `timestamp` must not decide whether the missing 00:10 is seen (GH-5422)."""
+    day = dt.datetime(2024, 6, 30, tzinfo=dt.UTC)
+    first = day.replace(hour=23, minute=57)
+    readings = {first: 1.0}
+    readings |= {day + dt.timedelta(days=1, minutes=10 * step): 1.0 for step in (0, 2, 3, 4, 5)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=day.replace(hour=23, minute=minute),
+        end=day + dt.timedelta(days=1, minutes=50),
+        window=None,
+    )
+    (row,) = _rows(result)
+    assert (row["searched"], row["expected"], row["complete"]) == (6, 7, 0)
+    (series,) = result.series_dicts()
+    assert (series["expected"], series["gaps"]) == (7, 1)
