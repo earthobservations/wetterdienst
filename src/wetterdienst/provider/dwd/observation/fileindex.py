@@ -207,16 +207,11 @@ def create_file_index_for_climate_observations(
     # within https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/extreme_wind/now/
     # which are not valid files
     df_files = df_files.filter(
-        pl.col("filename").str.split("/").list.last().str.starts_with("_").not_(),
+        pl.col("filename").str.starts_with("_").not_(),
         pl.col("filename").str.ends_with(Extension.ZIP.value),
     )
     df_files = df_files.with_columns(
-        pl.col("filename")
-        .str.split("/")
-        .list.last()
-        .str.extract(STATION_ID_REGEX, 1)
-        .str.pad_start(5, "0")
-        .alias("station_id"),
+        pl.col("filename").str.extract(STATION_ID_REGEX, 1).str.pad_start(5, "0").alias("station_id"),
     )
     df_files = df_files.filter(pl.col("station_id").is_not_null() & pl.col("station_id").ne("00000"))
     if dataset.resolution.value in HIGH_RESOLUTIONS and period == Period.HISTORICAL:
@@ -517,8 +512,11 @@ def _create_file_index_for_dwd_server(
         empty.add(url)
         raise EmptyListingError(url)
     df = pl.DataFrame({"url": urls}, schema={"url": pl.String}, orient="col")
+    # the frame holds the addresses now: the list of them is as large again (GH-5410)
+    del urls
     df = df.with_columns(
-        pl.col("url").str.split("/").list.last().alias("filename"),
+        # not `split("/")`, which makes a list of every part of every address first
+        pl.col("url").str.replace(r"^.*/", "").alias("filename"),
     )
     return df.lazy()
 

@@ -1999,6 +1999,43 @@ class HTTPFileSystem(_HTTPFileSystem):
     # it so the plain synchronous ``ls()`` goes through our implementation too.
     ls = sync_wrapper(_ls)
 
+    async def _find(
+        self,
+        path: str,
+        maxdepth: int | None = None,
+        withdirs: bool = False,  # noqa: FBT001, FBT002
+        **kwargs,  # noqa: ANN003
+    ) -> list | dict:
+        """List the files at and below a URL, sorted, without keeping an entry for each of them.
+
+        Upstream's `find` keeps the entry of every file, a dict and two strings, until the last directory is listed,
+        which for the 316,000 files of DWD's 1 minute precipitation was some hundred megabytes (GH-5410). Here an entry
+        is kept for as long as its directory is read, and the address alone after that. This is what
+        `find(url, on_error="raise")` is, which the listings are read with; anything else asked of `find` is upstream's.
+        """
+        if maxdepth is not None or withdirs or kwargs != {"on_error": "raise"}:
+            return await super()._find(path, maxdepth=maxdepth, withdirs=withdirs, **kwargs)
+        path = self._strip_protocol(path)
+        files: list[str] = []
+        directories = [path]
+        while directories:
+            directory = directories.pop()
+            below = {}
+            for entry in await self._ls(directory, detail=True):
+                pathname = entry["name"].rstrip("/")
+                if entry["type"] == "directory" and pathname != directory:
+                    below[pathname] = None
+                else:
+                    files.append(entry["name"])
+            directories.extend(below)
+        # a URL that lists nothing may name a file, which `find` gives as the one file
+        if not files and await self._isfile(path):
+            return [path]
+        files.sort()
+        return files
+
+    find = sync_wrapper(_find)
+
 
 #: header names a credential is sent under. `Authorization` is the standard one -- KNMI's API key,
 #: met.no Frost's basic auth and Met Office's bearer token all go there -- but AEMET wants `api_key`,
