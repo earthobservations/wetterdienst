@@ -373,7 +373,7 @@ def test_a_zip_damaged_at_any_bit_of_its_end_is_unreadable_or_read_and_never_a_r
 
 
 def test_the_weather_code_is_read_as_it_is_written_and_minus_999_is_none() -> None:
-    """`we` is HungaroMet's own code; rows of Siófok (36100) and of Budapest (44121), which has none (GH-4954)."""
+    """`we` is HungaroMet's own code, above 99 too, and -999 is none: rows made up for it (GH-4954)."""
     body = _csv_zip(
         [
             "        36100;202608010000;  1;    ",

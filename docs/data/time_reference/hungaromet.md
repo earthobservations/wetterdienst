@@ -68,7 +68,7 @@ HungaroMet timestamps in UTC. 10-minute and hourly sums and means end at the tim
 
   Parameters, interval values: r, ta, tn, tx, sr, fs, fsd, f, fd, fx, fxd.
 
-  Parameters, instantaneous values: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz.
+  Parameters, instantaneous values: t, v, p, p0, u, et5, et10, et20, et50, et100, tviz, we.
 
 #### daily: data
 

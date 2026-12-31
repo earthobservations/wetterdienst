@@ -341,7 +341,7 @@ _HM_HOURLY = {
     "we": (
         'Code of the weather picture at the time ("pillanatnyi időkép kódja"), of HungaroMet\'s own list, which is no '
         "WMO code table: 1 clear, 2 slightly cloudy, 3 moderately cloudy, 4 heavily cloudy, 5 overcast, 6 veil "
-        "clouds, 7 foggy, 9 clear and hazy, 10 moderately cloudy and hazy, 11 overcast and hazy, 12 thick veil "
+        "clouds, 7 foggy, 9 clear and misty, 10 moderately cloudy and misty, 11 overcast and misty, 12 thick veil "
         "clouds, 101 drizzle, 102 rain, 103 shower, 104 thunderstorm with rain, 105 freezing drizzle, 106 freezing "
         "rain, 107 snow flurries, 108 snowfall, 109 snow shower, 110 sleet, 112 thundersnow, 202 heavy rain, 203 "
         "heavy shower, 208 heavy snowfall, 209 heavy snow shower, 304 thunderstorm with showers, 310 sleet shower, "
