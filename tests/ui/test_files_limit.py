@@ -52,6 +52,8 @@ def urls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     monkeypatch.setattr(FmiObservationRequest, "_all", stations)
     monkeypatch.setattr(fmi_api, "download_file", download_file)
+    # an empty answer is asked for once more after a pause, which no test of the count waits for
+    monkeypatch.setattr(fmi_api, "_AGAIN_AFTER_SECONDS", 0.0)
     return asked
 
 
@@ -89,7 +91,8 @@ def test_the_window_the_refusal_names_fits(urls: list[str]) -> None:
     response = client.get("/api/values", params=params | {"timestamp": window})
 
     assert response.status_code == 200, response.text
-    assert 990 <= len(urls) <= 1000
+    # the files of the request: a few empty answers are asked for twice, under one address
+    assert 990 <= len(set(urls)) <= 1000
 
 
 @pytest.mark.parametrize("route", ["interpolate", "summarize"])

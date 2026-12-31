@@ -76,6 +76,7 @@ def test_fmi_asks_for_no_window_outside_the_record(monkeypatch: pytest.MonkeyPat
     """A window of thousands of years is the windows of the record."""
     body = b'<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0"></wfs:FeatureCollection>'
     urls = _downloads(monkeypatch, fmi_api, lambda _: body)
+    monkeypatch.setattr(fmi_api, "_AGAIN_AFTER_SECONDS", 0.0)
     request = _request(FmiObservationRequest, [("daily", "data")])
 
     stations_result(request, "daily", "data", "100971").values().all()

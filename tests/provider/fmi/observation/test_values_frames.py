@@ -64,6 +64,7 @@ def _serve(monkeypatch: pytest.MonkeyPatch, answer: bytes | Exception, *, status
         return File(url=url, content=content, status=status)
 
     monkeypatch.setattr(fmi_api, "download_file", download_file)
+    monkeypatch.setattr(fmi_api, "_AGAIN_AFTER_SECONDS", 0.0)
     return asked
 
 

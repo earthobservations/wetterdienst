@@ -181,6 +181,8 @@ class FmiObservationValues(TimeseriesValues):
 
     def _in_operation(self, station_id: str, start: dt.datetime, end: dt.datetime) -> bool:
         """Tell whether a window meets the station's operating period, as far as the station list has it."""
+        if "start_timestamp" not in self._sr.df.columns or "end_timestamp" not in self._sr.df.columns:
+            return True
         station = self._sr.df.filter(pl.col("station_id") == station_id)
         began = cast("dt.datetime | None", station.get_column("start_timestamp").min())
         ended = station.get_column("end_timestamp")
