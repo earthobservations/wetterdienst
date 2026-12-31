@@ -12,7 +12,7 @@ import LoadingProgress from '~/components/LoadingProgress.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
-import { COMPARE_NETWORK, comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
+import { comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
 import { recordsWithinFiles, startWithinFiles } from '~/utils/file-window'
 import { placeOfQuery } from '~/utils/place-link'
@@ -556,7 +556,7 @@ const modeOptions = computed(() => [
 const compareStationIds = computed(() => {
   const picked = stationSelectionState.value
   const { provider, network, dataset } = parameterSelectionState.value.selection
-  if (picked.mode !== 'station' || `${provider}/${network}` !== COMPARE_NETWORK || dataset !== 'climate_summary')
+  if (picked.mode !== 'station' || `${provider}/${network}` !== 'dwd/observation' || dataset !== 'climate_summary')
     return null
   const ids = picked.selection.stations.map(station => station.station_id)
   return ids.length >= MIN_SIDES && ids.length <= MAX_SIDES ? ids : null

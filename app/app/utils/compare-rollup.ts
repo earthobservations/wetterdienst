@@ -1,5 +1,5 @@
 import type { CompareMeasure, MeasureId } from './compare-measures'
-import { COMPARE_MEASURES } from './compare-measures'
+import { measuresOf } from './compare-measures'
 
 // The roll-up of a comparison of two to four stations (GH-4826, GH-4871): from the monthly values of each side to a month and a year over the years that
 // all have. Pure: numbers in, numbers out, no request and no text, so that every rule of it is held by a test that works a case out by hand.
@@ -62,6 +62,11 @@ export interface MeasureRollup {
   year: (number | null)[]
   /** The figure of each side for each of the twelve months (January first); all null where the measure is not usable */
   months: (number | null)[][]
+  /** GHCN only, for each of the twelve months: the years in which each side has a valid month (by side), and those in which all have */
+  sideMonthYears?: number[][]
+  commonMonthYears?: number[]
+  /** GHCN only: the years a month needs */
+  needed?: number
 }
 
 /** Which sides a difference is taken between, as `[minuend, subtrahend]` indices: every other side minus the reference, which is its difference from it (GH-4871) */
@@ -119,14 +124,46 @@ export function rollUp(measure: CompareMeasure, values: readonly MonthValues[], 
   }
 }
 
+/** The share of the years of the period that a month's average needs (WMO-No. 1203, 4.4.2) */
+export const GHCN_YEARS_SHARE = 0.8
+
+export const ghcnYearsNeeded = (window: PeriodYears): number => Math.ceil(periodLength(window) * GHCN_YEARS_SHARE)
+
+/**
+ * The roll-up of the months made from GHCN's daily values (GH-5367), by WMO-No. 1203: a month's figure is the mean of that month over the years in
+ * which every side has a valid one, which must be 80 % of the period's, and the year's figure is made from the twelve monthly figures, not from single years
+ */
+export function rollUpGhcn(measure: CompareMeasure, values: readonly MonthValues[], window: PeriodYears): MeasureRollup {
+  const needed = ghcnYearsNeeded(window)
+  const years = Array.from({ length: periodLength(window) }, (_, index) => window.from + index)
+  const has = (side: MonthValues, year: number, month: number) => Number.isFinite(side.get(monthKey(year, month)))
+  const sideMonthYears = values.map(side => Array.from({ length: 12 }, (_, month) => years.filter(year => has(side, year, month + 1)).length))
+  const common = Array.from({ length: 12 }, (_, month) => years.filter(year => values.every(side => has(side, year, month + 1))))
+  const months = values.map(side => common.map((found, month) => found.length >= needed ? mean(found.map(year => side.get(monthKey(year, month + 1))!)) : null))
+  const usable = common.every(found => found.length >= needed)
+  return {
+    measure: measure.id,
+    window,
+    sharedYears: years.filter(year => common.some(found => found.includes(year))),
+    sides: values.map(() => ({ completeYears: [], lackedYears: [] })),
+    usable,
+    year: months.map(side => usable ? yearFigure(measure, side as number[]) : null),
+    months,
+    sideMonthYears,
+    commonMonthYears: common.map(found => found.length),
+    needed,
+  }
+}
+
 /** One side of a comparison, as the roll-up reads it: its months of every measure */
 export type SideMonths = Partial<Record<MeasureId, MonthValues>>
 
 const NO_MONTHS: MonthValues = new Map()
 
 /** The roll-up of every measure of the page, in its order */
-export function rollUpAll(sides: readonly SideMonths[], window: PeriodYears): MeasureRollup[] {
-  return COMPARE_MEASURES.map(measure => rollUp(measure, sides.map(side => side[measure.id] ?? NO_MONTHS), window))
+export function rollUpAll(sides: readonly SideMonths[], window: PeriodYears, source: 'dwd' | 'ghcn' = 'dwd'): MeasureRollup[] {
+  const roll = source === 'ghcn' ? rollUpGhcn : rollUp
+  return measuresOf(source).map(measure => roll(measure, sides.map(side => side[measure.id] ?? NO_MONTHS), window))
 }
 
 /** What the heading of a comparison says of the years: the measure that has the most shared years stands for the rest */

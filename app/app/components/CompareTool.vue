@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { Station } from '#shared/types/api'
+import type { GhcnStationColumns } from '#shared/types/ghcn-stations'
 import type { PlaceMatch } from '#shared/utils/places'
-import type { CompareLink, CompareSideLink, CompareView, SideLetter } from '~/utils/compare-link'
+import type { GhcnStep } from '~/utils/compare-ghcn'
+import type { CompareLink, CompareSideLink, CompareSource, CompareView, SideLetter } from '~/utils/compare-link'
 import type { SideFacts } from '~/utils/compare-report'
 import type { CompareFetch, CompareRecords } from '~/utils/compare-source'
 import type { PlaceInLink } from '~/utils/place-link'
@@ -9,12 +11,14 @@ import LoadingProgress from '~/components/LoadingProgress.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
-import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
+import { fetchGhcnRecords } from '~/utils/compare-ghcn'
+import { COMPARE_NETWORKS, compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, MIN_SIDES, queryOfCompareLink, SIDE_LETTERS } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
 import { listedNear, resolvePlace } from '~/utils/compare-place'
 import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
-import { differencePairs, MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
+import { differencePairs, ghcnYearsNeeded, MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
+import { GHCN_STATIONS_ROUTE, stationsOfColumns } from '~/utils/ghcn-stations'
 import { distanceKm } from '~/utils/map-tool'
 import { isReporting } from '~/utils/place-stations'
 import { processingNote } from '~/utils/processing-note'
@@ -34,6 +38,8 @@ const route = useRoute()
 const router = useRouter()
 
 const MAX_YEAR = new Date().getUTCFullYear()
+/** How long the list of GHCN's 133,000 stations may take: the app's server reads it from the backend the first time */
+const GHCN_LIST_TIMEOUT_MS = 120_000
 
 // ---- the link ---------------------------------------------------------------------------------------------------------------
 
@@ -58,6 +64,22 @@ const removed = ref('')
 /** The slot of the side the differences are taken from */
 const reference = ref(initial.reference)
 const view = ref<CompareView>(initial.view)
+const source = ref<CompareSource>(initial.source ?? 'dwd')
+/** What was said when the source was changed, which empties the sides, until one is chosen */
+const switched = ref(false)
+const sourceItems = computed(() => [
+  { value: 'dwd' as const, label: t('compare.ghcn.sourceDwd'), icon: 'i-ph-map-pin' },
+  { value: 'ghcn' as const, label: t('compare.ghcn.sourceGhcn'), icon: 'i-ph-globe-hemisphere-west' },
+])
+function changeSource(next: CompareSource) {
+  if (next === source.value)
+    return
+  switched.value = sides.value.some(side => side.id !== null || side.place !== null)
+  removed.value = switched.value ? t('compare.ghcn.switched') : ''
+  source.value = next
+  reference.value = 0
+  sides.value = [choiceOf(null), choiceOf(null)]
+}
 const firstYear = ref<number | null>(initial.period.from)
 const lastYear = ref<number | null>(initial.period.to)
 
@@ -85,7 +107,7 @@ function resetPeriod() {
 
 function linkOf(): CompareLink {
   const sideOf = (side: SideChoice): CompareSideLink | null => side.id !== null ? { id: side.id, place: side.place } : null
-  return { sides: sides.value.map(sideOf), reference: reference.value, view: view.value, period: period.value ?? DEFAULT_PERIOD }
+  return { source: source.value, sides: sides.value.map(sideOf), reference: reference.value, view: view.value, period: period.value ?? DEFAULT_PERIOD }
 }
 
 // A link that arrives while the page is open (the search's "Compare", the back button) is the comparison the page shows now: what the page wrote itself is the
@@ -103,6 +125,7 @@ watch(() => route.query, (query) => {
   })
   reference.value = link.reference
   view.value = link.view
+  source.value = link.source ?? 'dwd'
   firstYear.value = link.period.from
   lastYear.value = link.period.to
   // a link is no edit of a field: its years are asked for at once, with its stations
@@ -111,7 +134,7 @@ watch(() => route.query, (query) => {
 
 /** The writes of the address that are on their way: the address does not say yet what an earlier write will make it say */
 let writing = 0
-watch([sides, reference, view, period], () => {
+watch([sides, reference, view, period, source], () => {
   const query = queryOfCompareLink(linkOf())
   // an address that says it already is not written again: a navigation the reader has started is cancelled by a write, even by one that changes nothing
   if (!writing && JSON.stringify(query) === JSON.stringify(queryOfCompareLink(compareLinkOfQuery(route.query))))
@@ -128,24 +151,59 @@ const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...opt
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
   'compare-stations',
   // a list that no answer comes to is given up, and is a failure like any other (GH-5094)
-  () => withinDeadline(signal => fetchCompareStations((url, options) => compareFetch(url, { ...options, signal }))),
+  async () => {
+    const of = source.value
+    const list = await withinDeadline(async signal => of === 'dwd'
+      ? await fetchCompareStations((url, options) => compareFetch(url, { ...options, signal }))
+      : { stations: stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })) as Station[], outage: false }, of === 'dwd' ? undefined : GHCN_LIST_TIMEOUT_MS)
+    return { ...list, source: of }
+  },
+  { watch: [source] },
 )
 /** The list could not be had, or DWD did not deliver all of it: no station is then said not to be in it, and none is said to be missing near a place */
 const listFailed = computed(() => !!stationsError.value || !!stationsData.value?.outage)
 // asked again when the connection returns, as the Retry would (GH-4866)
 useRetryWhenOnline(() => listFailed.value && !stationsPending.value, () => refreshStations())
 /** The last whole list: a list that may be partial is no list (a place would take a station of the part there is, and keep it), and a failed Retry does not take away the one the page has */
-const wholeList = shallowRef<Station[]>([])
+const wholeList = shallowRef<{ source: CompareSource, stations: Station[] }>({ source: initial.source ?? 'dwd', stations: [] })
 watch(stationsData, (list) => {
   if (list && !list.outage)
-    wholeList.value = list.stations
+    wholeList.value = { source: list.source, stations: list.stations }
 }, { immediate: true })
-const stations = computed<Station[]>(() => wholeList.value)
-const stationsById = computed(() => new Map(stations.value.map(station => [station.station_id, station])))
+const everyStation = computed<Station[]>(() => wholeList.value.source === source.value ? wholeList.value.stations : [])
+/** The stations offered: of GHCN's 133,000 those whose record has as many years of the period as a month's average needs (of any element: the list says no more) */
+const stations = computed<Station[]>(() => {
+  if (source.value === 'dwd')
+    return everyStation.value
+  const years = askedPeriod.value ?? DEFAULT_PERIOD
+  const needed = ghcnYearsNeeded(years)
+  return everyStation.value.filter((station) => {
+    const first = station.start_timestamp ? Number(station.start_timestamp.slice(0, 4)) : null
+    const last = station.end_timestamp ? Number(station.end_timestamp.slice(0, 4)) : years.to
+    return first !== null && Math.min(last, years.to) - Math.max(first, years.from) + 1 >= needed
+  })
+})
+const stationsById = computed(() => new Map(everyStation.value.map(station => [station.station_id, station])))
+/** The heights of the chosen GHCN stations, which the list of all of them does not hold */
+const heights = ref<Record<string, number | null>>({})
+watch(() => source.value === 'ghcn' ? sides.value.map(side => side.id).filter((id): id is string => !!id && !(id in heights.value)).join(',') : '', async (ids) => {
+  if (!ids)
+    return
+  try {
+    const answer = await compareFetch<{ stations: Station[] }>('/api/stations', { query: { ...COMPARE_NETWORKS.ghcn, parameters: 'daily/data', stations: ids } })
+    heights.value = { ...heights.value, ...Object.fromEntries(answer.stations.map(station => [station.station_id, station.elevation ?? null])) }
+  }
+  catch {
+    // the height is then said not to be given
+  }
+}, { immediate: true })
 /** The stations a place may stand for: the ones that still report (a closed one has no weather now) */
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
 
-const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.value.get(side.id) ?? null : null
+function stationOf(side: SideChoice): Station | null {
+  const station = side.id ? stationsById.value.get(side.id) ?? null : null
+  return station && source.value === 'ghcn' ? { ...station, elevation: heights.value[station.station_id] ?? null } : station
+}
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => sides.value.map(side => stationsData.value && !listFailed.value && side.id && !stationsById.value.has(side.id) ? side.id : null))
 
@@ -158,7 +216,9 @@ watch(askedPeriod, (now) => {
     lastPeriod.value = now
 })
 const placePeriod = () => lastPeriod.value
-const resolutionOf = (side: SideChoice) => side.place ? resolvePlace(side.place, candidates.value, placePeriod()) : null
+/** The station that stands for a place: of GHCN, a station with a WMO number where one is in reach, which is a weather station and reports the temperatures, unlike many rain gauges */
+const stationForPlaceOf = (place: PlaceInLink) => (source.value === 'ghcn' ? resolvePlace(place, candidates.value.filter(station => station.wmo_id), placePeriod()) : null) ?? resolvePlace(place, candidates.value, placePeriod())
+const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
 // A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
 watch(candidates, () => {
@@ -211,6 +271,7 @@ const placeNotes = computed(() => sides.value.map((side) => {
 
 function setSide(index: number, choice: Omit<SideChoice, 'key'>) {
   removed.value = ''
+  switched.value = false
   sides.value = sides.value.map((side, at) => at === index ? { ...choice, key: side.key } : side)
 }
 
@@ -224,7 +285,7 @@ function onPickNear(index: number, station: Station) {
 
 function onPickPlace(index: number, match: PlaceMatch) {
   const place: PlaceInLink = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
-  const found = resolvePlace(place, candidates.value, placePeriod())
+  const found = stationForPlaceOf(place)
   setSide(index, { id: found?.station.station.station_id ?? null, place, auto: true })
 }
 
@@ -275,13 +336,21 @@ const hasOutage = (read: CompareRecords) => read.warnings.some(warning => warnin
 const records = shallowRef<CompareRecords | null>(null)
 const status = ref<Status>('idle')
 const failure = ref('')
+/** What of a GHCN comparison is being read */
+const step = ref<GhcnStep>('temperatures')
+const loadingLabel = computed(() => {
+  if (source.value === 'dwd')
+    return t('compare.loading')
+  const names = chosen.value.map(entry => entry.station.name ?? entry.station.station_id).join(', ')
+  return t(step.value === 'temperatures' ? 'compare.ghcn.loadingTemperatures' : 'compare.ghcn.loadingRest', { stations: names })
+})
 /** The answers kept for the visit, by the stations and the years: a swap, a switch of the view or a return to a pair shown before asks nothing */
 const answers = new Map<string, CompareRecords>()
 let generation = 0
 /** The request of the latest load, which Cancel and the next load give up, one that asks for nothing as well (GH-5213) */
 let loading: AbortController | null = null
 
-const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
+const requestKey = computed(() => asked.value && askedPeriod.value ? `${source.value}|${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
 /** The years the records in hand were read for: the roll-up is made over them, not over what the fields say now */
 const loadedPeriod = ref<{ from: number, to: number } | null>(null)
 
@@ -314,8 +383,11 @@ async function load(keep = false, compared = false) {
     failure.value = ''
   }
   const { signal } = loading = new AbortController()
+  const request: CompareFetch = (url, options) => compareFetch(url, { ...options, signal })
   try {
-    const read = await fetchCompareRecords((url, options) => compareFetch(url, { ...options, signal }), [...ids].sort(), years)
+    const read = source.value === 'ghcn'
+      ? await fetchGhcnRecords(request, [...ids].sort(), years, (now) => { step.value = now })
+      : await fetchCompareRecords(request, [...ids].sort(), years)
     if (mine !== generation || (keep && (read.notRead.length || (compared && hasOutage(read)))))
       return
     // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
@@ -406,15 +478,16 @@ const context = computed(() => {
   if (!complete.value || !read || !years || !sidesFacts)
     return null
   const months = sidesFacts.map(side => read.months.get(side.id) ?? {})
-  const rollups = rollUpAll(months, years)
+  const rollups = rollUpAll(months, years, source.value)
   return {
+    source: source.value,
     sides: sidesFacts,
     reference: referenceIndex.value,
     period: years,
     rollups,
     overlap: overlapOf(rollups, years),
     // what the first two have in common, then with each side added: what an added side costs
-    sharedByCount: months.slice(1).map((_, index) => overlapOf(rollUpAll(months.slice(0, index + 2), years), years).shared),
+    sharedByCount: months.slice(1).map((_, index) => overlapOf(rollUpAll(months.slice(0, index + 2), years, source.value), years).shared),
     units: read.units,
     outage: hasOutage(read),
     language: formatLanguage.value,
@@ -430,7 +503,7 @@ const short = computed(() => {
   const read = records.value
   const years = loadedPeriod.value
   const found = facts.value
-  if (status.value !== 'done' || !read || !years || !found || !many.value || unread.value.length || hasOutage(read))
+  if (source.value === 'ghcn' || status.value !== 'done' || !read || !years || !found || !many.value || unread.value.length || hasOutage(read))
     return null
   const months = found.map(side => read.months.get(side.id) ?? {})
   const sharedOf = (kept: typeof months) => overlapOf(rollUpAll(kept, years), years).shared
@@ -480,7 +553,7 @@ const charts = computed(() => {
   const differences = differencePairs(current.sides.length, current.reference).map(([first, second]) => `${letters[first]} − ${letters[second]}`)
   const bars = current.sides.length === MIN_SIDES ? 'bar' as const : 'point' as const
   // a measure with no figure has no chart: a blank frame would say nothing
-  return current.rollups.filter(rollup => rollup.usable).map((rollup) => {
+  return current.rollups.filter(rollup => rollup.months.some(side => side.some(value => value !== null))).map((rollup) => {
     const measure = COMPARE_MEASURES.find(entry => entry.id === rollup.measure)!
     const unit = unitOf(measure, current.units, t)
     const name = measureLabel(measure, t, 'month')
@@ -526,7 +599,7 @@ const referenceSlot = computed({
 const sideLabel = (side: { letter: SideLetter, name: string }) => `${side.letter} (${side.name})`
 const stateText = computed(() => {
   if (status.value === 'loading')
-    return t('compare.loading')
+    return loadingLabel.value
   if (short.value) {
     const { shared, best } = short.value
     return best
@@ -536,6 +609,8 @@ const stateText = computed(() => {
   const current = context.value
   if (!current)
     return ''
+  if (current.source === 'ghcn')
+    return t('compare.ghcn.announceDone')
   const done = current.sides.length > MIN_SIDES ? 'compare.announceDoneMany' : 'compare.announceDone'
   return t(current.overlap.usable ? done : 'compare.announceNoFigures', { shared: current.overlap.shared, years: current.overlap.years })
 })
@@ -557,7 +632,7 @@ function csvComments(): string[] {
     creditLine(provider?.attribution),
     licence ? t('credit.licence', { name: licence.name, url: licence.url }) : '',
     processingNote(t, true),
-    t('compare.creditNote'),
+    t(current.source === 'ghcn' ? 'compare.ghcn.creditNote' : 'compare.creditNote'),
   ]
 }
 
@@ -609,9 +684,19 @@ const sameStation = computed(() => {
             </div>
           </template>
           <div ref="setupCard" class="space-y-4">
+            <div class="flex flex-col gap-2">
+              <SegmentedControl :model-value="source" :options="sourceItems" :label="t('compare.ghcn.sourceLabel')" data-testid="compare-source" @update:model-value="changeSource($event)" />
+              <p v-if="source === 'ghcn'" class="text-sm text-muted">
+                {{ t('compare.ghcn.sourceHint') }}
+              </p>
+              <p v-if="switched" class="text-sm text-toned" data-testid="compare-switched">
+                {{ t('compare.ghcn.switched') }}
+              </p>
+            </div>
             <CompareSide
               v-for="(side, index) in sides"
               :key="side.key"
+              :source="source"
               :letter="SIDE_LETTERS[index]!"
               :removable="sides.length > MIN_SIDES"
               :stations="stations"
@@ -702,7 +787,7 @@ const sameStation = computed(() => {
 
           <!-- outside the chain below, so that its live region is still there to say a load was cancelled -->
           <div :class="period && isLoading ? 'flex min-h-48 items-center justify-center' : 'contents'" :data-testid="period && isLoading ? 'compare-loading' : undefined">
-            <LoadingProgress :active="!!period && isLoading" :label="t('compare.loading')" :run="requestKey" @cancel="cancelLoad" @focus-lost="focusHeading" />
+            <LoadingProgress :active="!!period && isLoading" :label="loadingLabel" :run="requestKey" @cancel="cancelLoad" @focus-lost="focusHeading" />
           </div>
 
           <div v-if="!period" class="text-sm text-muted" data-testid="compare-no-period">
@@ -725,7 +810,7 @@ const sameStation = computed(() => {
           <template v-else-if="status === 'done'">
             <div v-if="unread.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-partial">
               <p class="text-sm text-red-600 dark:text-red-400">
-                {{ t('compare.notRead', { stations: unread.map(sideLabel).join(', ') }) }}
+                {{ t(source === 'ghcn' ? 'compare.ghcn.notRead' : 'compare.notRead', { stations: unread.map(sideLabel).join(', ') }) }}
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
             </div>
@@ -745,6 +830,20 @@ const sameStation = computed(() => {
             </template>
 
             <template v-if="context">
+              <div v-if="source === 'ghcn'" class="flex flex-col gap-1 rounded-lg bg-elevated/60 p-3 text-sm text-toned" data-testid="compare-ghcn-left-out">
+                <p class="font-medium text-highlighted">
+                  {{ t('compare.ghcn.leftOutTitle') }}
+                </p>
+                <ul class="ms-4 list-disc">
+                  <li>{{ t('compare.ghcn.leftSunshine') }}</li>
+                  <li>{{ t('compare.ghcn.leftMean') }}</li>
+                  <li>{{ t('compare.ghcn.leftMonths', { needed: ghcnYearsNeeded(context.period), years: context.overlap.years }) }}</li>
+                  <li>{{ t('compare.ghcn.definitions') }}</li>
+                </ul>
+                <NuxtLink :to="localePath('/methods#compare')" class="text-primary-700 underline hover:no-underline dark:text-primary-500">
+                  {{ t('compare.method.link') }}
+                </NuxtLink>
+              </div>
               <section aria-labelledby="compare-honesty-title" class="flex flex-col gap-2" data-testid="compare-honesty">
                 <h3 id="compare-honesty-title" class="sr-only">
                   {{ t('compare.honesty.title') }}
@@ -853,6 +952,8 @@ const sameStation = computed(() => {
 
                 <CompareTableMany v-else :caption="tableCaption" :sides="context.sides" :reference="context.reference" :rows="rows" />
 
+                <CompareYears v-if="source === 'ghcn'" :key="context.sides.map(side => side.id).join()" :sides="context.sides" :rollups="context.rollups" />
+
                 <p v-if="!charts.length && !short" class="text-sm text-muted" data-testid="compare-no-charts">
                   {{ t('compare.chart.none') }}
                 </p>
@@ -885,7 +986,7 @@ const sameStation = computed(() => {
 
               <ProviderCredit :terms="records?.provider" derived class="mt-2" data-testid="compare-credit" />
               <p class="text-xs text-muted">
-                {{ t('compare.creditNote') }}
+                {{ t(source === 'ghcn' ? 'compare.ghcn.creditNote' : 'compare.creditNote') }}
               </p>
 
               <div class="flex flex-wrap gap-2">

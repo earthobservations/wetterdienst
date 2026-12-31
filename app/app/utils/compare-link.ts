@@ -11,8 +11,15 @@ import { PLACE_LINK_TEXT_MAX } from './place-link'
 
 export type CompareView = 'summary' | 'table'
 
-/** The network the first version of the page compares: DWD's observations, whose monthly values are rolled up */
-export const COMPARE_NETWORK = 'dwd/observation'
+/**
+ * Where the numbers of a comparison come from (GH-5367): DWD's monthly values, or the months made from the daily values of NOAA's GHCN, for stations anywhere.
+ * All sides of a comparison are of one source
+ */
+export type CompareSource = 'dwd' | 'ghcn'
+
+/** The network of each source */
+export const COMPARE_NETWORKS = { dwd: { provider: 'dwd', network: 'observation' }, ghcn: { provider: 'noaa', network: 'ghcn' } } as const
+const networkPath = (source: CompareSource) => `${COMPARE_NETWORKS[source].provider}/${COMPARE_NETWORKS[source].network}`
 
 /** The sides there always are, and the most there can be: a link that names more is cut to the first four */
 export const MIN_SIDES = 2
@@ -32,6 +39,8 @@ export interface CompareSideLink {
 }
 
 export interface CompareLink {
+  /** GHCN, or unset for DWD's observations */
+  source?: CompareSource
   /** Two to four sides, each null where the link names none (or names what is none of DWD's observations) */
   sides: (CompareSideLink | null)[]
   /** The index of the side the differences are taken from */
@@ -44,13 +53,13 @@ type QueryValue = string | null | undefined | (string | null)[]
 
 const list = (value: QueryValue): string[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).map(item => item ?? '')
 
-/** A DWD station's number: five digits */
-const STATION_ID = /^\d{5}$/
+/** A DWD station's number is five digits; a GHCN station's id is its country's two letters and nine more characters */
+const STATION_IDS: Record<CompareSource, RegExp> = { dwd: /^\d{5}$/, ghcn: /^[A-Z]{2}[A-Z0-9_-]{9}$/ }
 
-/** The id of the station a `side` names, or null for a side that is not a station of DWD's observations */
-export function stationOfSide(side: string): string | null {
+/** The id of the station a `side` names, or null for a side that is not a station of the source */
+export function stationOfSide(side: string, source: CompareSource = 'dwd'): string | null {
   const [provider, network, id] = side.split('/')
-  return `${provider}/${network}` === COMPARE_NETWORK && id !== undefined && STATION_ID.test(id) && side.split('/').length === 3 ? id : null
+  return `${provider}/${network}` === networkPath(source) && id !== undefined && STATION_IDS[source].test(id) && side.split('/').length === 3 ? id : null
 }
 
 /** The text of a place's name, which a link carries as text and never as markup, or null where it is none */
@@ -82,8 +91,12 @@ export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date
   const names = list(query.placeName)
   const positions = list(query.placeAt)
   const entries = list(query.side)
+  // the source is that of the first side that is a station; `source` says it for a comparison that has none yet
+  const source: CompareSource = entries.some(entry => stationOfSide(entry, 'dwd') !== null)
+    ? 'dwd'
+    : list(query.source)[0] === 'ghcn' || entries.some(entry => stationOfSide(entry, 'ghcn') !== null) ? 'ghcn' : 'dwd'
   const side = (index: number): CompareSideLink | null => {
-    const id = stationOfSide(entries[index] ?? '')
+    const id = stationOfSide(entries[index] ?? '', source)
     if (id === null)
       return null
     const name = placeName(names[index])
@@ -96,6 +109,7 @@ export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date
   const letter = list(query.ref)[0]?.toUpperCase()
   const reference = SIDE_LETTERS.findIndex(entry => entry === letter)
   return {
+    ...(source === 'ghcn' ? { source } : {}),
     sides,
     reference: reference > 0 && reference < sides.length ? reference : 0,
     view: list(query.view)[0] === 'table' ? 'table' : 'summary',
@@ -109,12 +123,14 @@ export function queryOfCompareLink(link: CompareLink): Record<string, string | s
   // an empty side is written before one that is not, so that each keeps its letter when the link is read
   const written = link.sides.slice(0, link.sides.findLastIndex(side => side !== null) + 1)
   if (written.length) {
-    query.side = written.map(side => side ? `${COMPARE_NETWORK}/${side.id}` : '')
+    query.side = written.map(side => side ? `${networkPath(link.source ?? 'dwd')}/${side.id}` : '')
     if (written.some(side => side?.place)) {
       query.placeName = written.map(side => side?.place?.name ?? '')
       query.placeAt = written.map(side => side?.place ? `${side.place.latitude.toFixed(4)},${side.place.longitude.toFixed(4)}` : '')
     }
   }
+  if (link.source === 'ghcn' && !written.length)
+    query.source = 'ghcn'
   if (link.reference > 0 && link.reference < written.length)
     query.ref = SIDE_LETTERS[link.reference]!.toLowerCase()
   if (link.view === 'table')
@@ -126,6 +142,6 @@ export function queryOfCompareLink(link: CompareLink): Record<string, string | s
 
 /** The address of a comparison of stations, as the pages that lead to it write it (the Explorer's, the map's, the stripes'): the sides in the order given, the first four */
 export function comparePath(stationIds: readonly string[]): string {
-  const sides = stationIds.slice(0, MAX_SIDES).map(id => `side=${encodeURIComponent(`${COMPARE_NETWORK}/${id}`).replaceAll('%2F', '/')}`)
+  const sides = stationIds.slice(0, MAX_SIDES).map(id => `side=${encodeURIComponent(`${networkPath('dwd')}/${id}`).replaceAll('%2F', '/')}`)
   return sides.length ? `/compare?${sides.join('&')}` : '/compare'
 }

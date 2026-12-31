@@ -53,3 +53,6 @@ export function measureOfSeries(series: { dataset: string, parameter: string }):
  * the list may still lack a measure over the years asked for (one that never measured the sunshine): its row then has no figure, and the page says so.
  */
 export const STATION_LIST_PARAMETERS = 'monthly/climate_indices'
+
+/** The measures of a source: GHCN has no sunshine to compare, which few of its stations record (GH-5367) */
+export const measuresOf = (source: 'dwd' | 'ghcn'): readonly CompareMeasure[] => source === 'dwd' ? COMPARE_MEASURES : COMPARE_MEASURES.filter(measure => measure.id !== 'sunshine')
