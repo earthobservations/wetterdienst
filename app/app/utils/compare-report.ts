@@ -285,11 +285,6 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       row.note = t('compare.ghcn.rowFailed')
       return row
     }
-    if (context.failed?.includes(measure.id)) {
-      row.fewerThanHeading = false
-      row.note = t('compare.ghcn.rowFailed')
-      return row
-    }
     if (rollup.commonMonthYears) {
       const counts = rollup.commonMonthYears
       const least = Math.min(...counts)
@@ -383,7 +378,8 @@ export function compareCsv(context: ReportContext, comments: readonly string[]):
   const columns = [measureColumn, unitColumn, scopeColumn, ...sides.map(side => side.letter), ...differences, yearsColumn]
   const months = monthNames(language, 'long')
   const rows: Record<string, string | number>[] = []
-  for (const rollup of context.rollups) {
+  // a measure whose request failed is not written as one with no years: a comment line says that something is missing
+  for (const rollup of context.rollups.filter(rollup => !context.failed?.includes(rollup.measure))) {
     const measure = measureOf(rollup.measure)
     const unit = unitOf(measure, context.units, t)
     // the unit of a difference of temperatures is another one (kelvin): said in the cell, since the file has one unit column

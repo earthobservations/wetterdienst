@@ -43,6 +43,13 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
   const records: CompareRecords = { months: new Map(), names: new Map(), units: { frostDays: '', summerDays: '' }, provider: null, warnings: [], notRead: [] }
   const notRead = new Set<string>()
   const failed = new Set<MeasureId>()
+  /** Stations a request could not be answered for: of the temperatures they are not read, of a later request its measures are missing */
+  function giveUp(ids: readonly string[], request: GhcnRequest, later: boolean) {
+    if (later)
+      Object.values(request.parameters).forEach(measure => failed.add(measure))
+    else
+      ids.forEach(station => notRead.add(station))
+  }
   async function read(request: GhcnRequest, stations: readonly string[] = stationIds, later = false) {
     let ids = [...stations]
     let repeated = false
@@ -61,17 +68,14 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
         },
       })
       // a station too slow to be answered even alone is a failure and no partial answer: the ones that did arrive are kept
-      // the same for a later request, whose measures alone are then missing; a load given up is neither, and ends here
+      // of a later request only its measures are then missing, however far it got; a load given up is neither, and ends here
       const answer = await asking.catch((error: unknown) => {
         if (signal?.aborted || !(repeated || later))
           throw error
         return null
       })
       if (!answer) {
-        if (repeated)
-          ids.forEach(station => notRead.add(station))
-        else
-          Object.values(request.parameters).forEach(measure => failed.add(measure))
+        giveUp(ids, request, later)
         return
       }
       repeated = true
@@ -102,7 +106,7 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
       if (!left.length)
         return
       if (left.length === ids.length) {
-        left.forEach(station => notRead.add(station))
+        giveUp(left, request, later)
         return
       }
       ids = left

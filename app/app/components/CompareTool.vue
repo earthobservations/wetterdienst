@@ -154,11 +154,12 @@ const { data: stationsData, pending: stationsPending, error: stationsError, refr
   // a list that no answer comes to is given up, and is a failure like any other (GH-5094)
   async () => {
     const of = source.value
-    failedSource.value = null
     const list = await withinDeadline(async signal => of === 'dwd'
       ? await fetchCompareStations((url, options) => compareFetch(url, { ...options, signal }))
       : { stations: stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })) as Station[], outage: false }, of === 'dwd' ? undefined : GHCN_LIST_TIMEOUT_MS).catch((error: unknown) => {
-      failedSource.value = of
+      // a late failure of the list of the source left behind takes no notice away from the one chosen
+      if (of === source.value)
+        failedSource.value = of
       throw error
     })
     return { ...list, source: of }
@@ -566,7 +567,7 @@ function removeForYears() {
 
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
 // a comparison that failed, or left something unread, is asked for again when the connection returns (GH-4866); one on the screen is not taken away for it
-useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value)), () => load(status.value === 'done', complete.value))
+useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value || !!records.value?.failed?.length)), () => load(status.value === 'done', complete.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
 // where the page says above the table why there is no figure, the rows keep their dash and say no more
 const rows = computed(() => context.value ? summaryRows(context.value).map(row => short.value ? { ...row, note: null } : row) : [])
@@ -665,6 +666,7 @@ function csvComments(): string[] {
   return [
     t('compare.title'),
     ...honesty.value.map(line => line.text),
+    ...(current.failed?.length ? [t('compare.ghcn.failed')] : []),
     // what is left out of GHCN, which the page says in a box of its own, goes with the file too
     ...(current.source === 'ghcn' ? [t('compare.ghcn.leftSunshine'), t('compare.ghcn.leftMean'), t('compare.ghcn.leftMonths', { needed: ghcnYearsNeeded(current.period), years: current.overlap.years }), t('compare.ghcn.leftSuspect'), t('compare.ghcn.definitions')] : []),
     creditLine(provider?.attribution),
@@ -866,7 +868,7 @@ const sameStation = computed(() => {
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
             </div>
             <template v-else>
-              <p v-for="side in withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
+              <p v-for="side in records?.failed?.length ? [] : withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
                 {{ t('compare.noValues', { letter: side.letter, station: side.name }) }}
               </p>
               <!-- a side with no values at all leaves no comparison to say this in -->
@@ -1003,7 +1005,7 @@ const sameStation = computed(() => {
 
                 <CompareTableMany v-else :short-gaps="source === 'ghcn'" :caption="tableCaption" :sides="context.sides" :reference="context.reference" :rows="rows" />
 
-                <CompareYears v-if="source === 'ghcn'" :key="context.sides.map(side => side.id).join()" :sides="context.sides" :rollups="context.rollups" />
+                <CompareYears v-if="source === 'ghcn'" :key="context.sides.map(side => side.id).join()" :sides="context.sides" :rollups="context.rollups.filter(rollup => !context!.failed?.includes(rollup.measure))" />
 
                 <p v-if="!charts.length && !short" class="text-sm text-muted" data-testid="compare-no-charts">
                   {{ t('compare.chart.none') }}

@@ -104,6 +104,20 @@ describe('a later request', () => {
     expect(records.months.get('GM000010147')).toHaveProperty('temperatureMean')
   })
 
+  it('whose repeat fails costs its measure and no station', async () => {
+    let sums = 0
+    const records = await fetchGhcnRecords((async (_url: string, options: { query: Record<string, string> }) => {
+      if (options.query.aggregate !== 'sum')
+        return answerOf(options.query)
+      if (++sums > 1)
+        throw new Error('504')
+      const answer = answerOf({ ...options.query, stations: 'GM000010147' })
+      return { ...answer, metadata: { ...answer.metadata, warnings: [{ code: 'timeout-partial', message: 'x', stations: ['JA000047662'] }] } }
+    }) as never, ['GM000010147', 'JA000047662'], PERIOD, () => {})
+    expect(records.failed).toEqual(['precipitation'])
+    expect(records.notRead).toEqual([])
+  })
+
   it('of a load that was given up ends it, and no next step is told', async () => {
     const controller = new AbortController()
     const steps: string[] = []
