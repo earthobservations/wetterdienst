@@ -104,6 +104,8 @@ def _now() -> dt.datetime:
 def _window_expiry(end: dt.datetime) -> CacheExpiry:
     """Say how long the answer for a window is kept: a week once it ended `_SETTLED_AFTER` ago, else five minutes.
 
+    An answer of an old window without observations is dropped after it is read (`_collect_window`).
+
     FMI sends no `ETag` and, as `Last-Modified`, the time of the answer, so an expired copy is fetched whole again
     (GH-5365). With five minutes, the time over which FMI counts its requests, a request for more than 600 windows
     could not finish when repeated (GH-5387).
@@ -270,6 +272,18 @@ class FmiObservationValues(TimeseriesValues):
                     cache_disable=settings.cache_disable,
                     use_certifi=settings.use_certifi,
                 )
+        elif df.is_empty() and ttl is not CacheExpiry.FIVE_MINUTES:
+            # FMI has answered a list without observations for a window it had them for minutes later (GH-5406), so
+            # such an answer is not kept at all; without a cooldown, which would keep the second one for the week
+            drop_cached_file(
+                url,
+                settings.cache_dir,
+                ttl,
+                settings.fsspec_client_kwargs,
+                cache_disable=settings.cache_disable,
+                use_certifi=settings.use_certifi,
+                cooldown=False,
+            )
         return df
 
 
