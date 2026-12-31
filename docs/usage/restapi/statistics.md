@@ -632,12 +632,14 @@ and a `sum` are given. A total of precipitation needs every day: leave both opti
   observed in January read as 21, not 31. The WMO turns such a count into a share of the days observed and states the
   number of days to expect from it: `count / searched * expected`.
 - The WMO also treats a value that quality control finds suspect as missing. By default `statistics` counts the values
-  flagged `suspect:` in `quality_flags`; only those a check withholds are missing. To withhold what the checks find, pass
-  [`plausibility=hard`](#plausibility) (`--plausibility=hard` on the command line, `Options(plausibility="hard")` in
-  Python), or `plausibility_source=hard` to withhold only what the source itself flags (not in the MCP tool, which
-  takes `plausibility` alone). Even then a `floor` value is set to 0 rather than withheld, and the lower "suspect" level
-  some sources have (GHCNh, CHMI, MADIS) stays flagged and counts. Where no verdict of the source is read at all, as for
-  DWD observations, the warning `source-flags-unknown` says so.
+  flagged `suspect:` in `quality_flags`; only those a check withholds are missing.
+  - To withhold what the checks find, pass [`plausibility=hard`](#plausibility) (`--plausibility=hard` on the command
+    line, `Options(plausibility="hard")` in Python).
+  - `plausibility_source=hard` withholds only what the source itself flags (not in the MCP tool, which takes
+    `plausibility` alone).
+  - Even then a `floor` value is set to 0 rather than withheld, and the lower "suspect" level some sources have
+    (GHCNh, CHMI, MADIS) stays flagged and counts.
+  - Where no verdict of the source is read at all, as for DWD observations, the warning `source-flags-unknown` says so.
 - The days to come of a running month are missing days, so it turns complete once at most four are left (with no other
   gap). The same holds for a month that the window or the start of the record cuts by up to four days. Leave the running
   month out, or compare `searched` with `expected`.
@@ -665,13 +667,14 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 - A run is counted in steps of the data: days for daily values, hours for hourly ones, 10 minutes each for 10-minute
   values. It takes every parameter, a direction or a weather code too (`filter=value=61`).
 - **A run is cut at the edge of its group**, so a dry spell from 20 December to 10 January counts 12 days in the one
-  year and 10 in the next. To keep winters whole, begin the year in summer (`year_start=7`); without `by`, the whole record
-  is one group and no group's edge cuts it. Tools that let a spell run over New Year, as R's `climdex.pcic` does by
-  default, give other numbers there.
+  year and 10 in the next.
+  - To keep winters whole, begin the year in summer (`year_start=7`); without `by`, the whole record is one group and
+    no group's edge cuts it.
+  - Tools that let a spell run over New Year, as R's `climdex.pcic` does by default, give other numbers there.
 - A missing value ends a run, as does one that does not meet the conditions (a source that gives several values for a
-  step counts it where one of them meets them). **The run can therefore be longer than
-  told** where values are missing, even in a group that is `complete` because `max_missing` allows the gap. Keep
-  `max_missing` at 0 where it matters.
+  step counts it where one of them meets them).
+  - **The run can therefore be longer than told** where values are missing, even in a group that is `complete` because
+    `max_missing` allows the gap. Keep `max_missing` at 0 where it matters.
 - A time condition of `filter` leaves steps out, which neither count nor end a run (with `filter=month=6|7|8,value<1`
   a summer's run is of its days); a whole calendar month between two steps of a group does end it, as for
   [`max_missing_run`](#how-complete-a-group-is). Steps of neighbouring months follow one another: with `by=day` or

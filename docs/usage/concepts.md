@@ -31,12 +31,16 @@ request  ->  stations result  ->  values result
 
 1. A **request** says what you want: the `parameters` and, optionally, `periods`, `start` and `end`. Nothing is
    downloaded yet. Python: `DwdObservationRequest(parameters=..., start=..., end=...)`.
-2. You **select the stations**: by id, by WMO number, WIGOS identifier or ICAO code (the ids a station has besides
-   its own), by name (a fuzzy match), by region (the state or province the provider lists a station under), by distance from a point, by rank (the nearest ones), by a bounding box, with an
-   SQL condition, or all. The answer is a **stations result** whose frame lists the stations with the span of their
-   record. Python: `request.filter_by_station_id(...)`, `request.filter_by_wmo_id(...)`,
-   `request.filter_by_wigos_id(...)`, `request.filter_by_icao_id(...)`, `request.filter_by_name(...)`,
-   `request.filter_by_region(...)`, `request.filter_by_distance(...)`, `request.filter_by_rank(...)`, `request.filter_by_bbox(...)`, `request.all()`.
+2. You **select the stations**. The answer is a **stations result** whose frame lists the stations with the span of
+   their record. You can select them:
+   - by id, or by WMO number, WIGOS identifier or ICAO code (the ids a station has besides its own);
+   - by name (a fuzzy match), or by region (the state or province the provider lists a station under);
+   - by distance from a point, by rank (the nearest ones) or by a bounding box;
+   - with an SQL condition, or all.
+
+   Python: `request.filter_by_station_id(...)`, `request.filter_by_wmo_id(...)`, `request.filter_by_wigos_id(...)`,
+   `request.filter_by_icao_id(...)`, `request.filter_by_name(...)`, `request.filter_by_region(...)`,
+   `request.filter_by_distance(...)`, `request.filter_by_rank(...)`, `request.filter_by_bbox(...)`, `request.all()`.
 3. You read the **values** of the selected stations, one frame in the long shape (a row per station, parameter and
    timestamp) or the wide one. Python: `stations.values().all()` for all at once or `stations.values().query()`
    station by station. Each row has a `quality_flags` column with what the source says about the reading.
@@ -70,7 +74,9 @@ see [Troubleshooting](troubleshooting.md).
 ## Where the data comes from
 
 The library downloads from the providers' own open-data servers when you ask, and keeps what it downloaded in a
-[cache](python-api/exceptions.md#cache). It holds no data of its own. The terms the data is published under differ per provider
+[cache](python-api/exceptions.md#cache). It holds no data of its own.
+
+The terms the data is published under differ per provider
 and are part of every answer of the REST API (`metadata.provider.license` and `attribution`),
 with a `processing_note` that says wetterdienst reshaped the data and converted its units; they are listed on
 [licences and credit lines](../data/provider/licenses.md), and the [provider pages](../data/index.md) give them.

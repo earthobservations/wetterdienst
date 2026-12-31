@@ -56,8 +56,12 @@ longest window that would fit (about 19 years of hourly `fmi` data for one stati
 
 Counted are `aemet`, `chmi`, `dmi`, `eccc`, `fmi`, `geosphere`, `knmi`, `lhmt`, `metoffice`, `nrcs/snotel` and `rmi`,
 over all stations, datasets and parameters of the request; for `interpolate` and `summarize` the nearest stations they
-need at least. Where a file holds a station's whole record, no shorter window helps: the `chmi` dataset `daily/data` is
-11 files per station, so 91 or more stations of the whole dataset are refused. A file is what is asked for one period:
+need at least.
+
+Where a file holds a station's whole record, no shorter window helps: the `chmi` dataset `daily/data` is
+11 files per station, so 91 or more stations of the whole dataset are refused.
+
+A file is what is asked for one period:
 `aemet` takes two requests for each, counted as one, and `metoffice` a second one for a station's year that has no
 quality-controlled file.
 The other providers are not counted: what they ask for is only known from a listing of their files.
@@ -178,7 +182,9 @@ A request has to be answered within `WD_RESTAPI_TIMEOUT` seconds (60). One that 
 ## An answer in part
 
 A `values` or `statistics` request that answers in one body does not wait for the 504 once it has read some stations. It
-is a **200** with the rows so far and the warning `timeout-partial`. A wait for a provider's rate limit
+is a **200** with the rows so far and the warning `timeout-partial`.
+
+A wait for a provider's rate limit
 ([`lhmt`](../../data/provider/lhmt/index.md#requests-a-minute), `fmi`) comes in the middle of a station, not between
 two, and such a request can end in the 504 all the same. Check `metadata.warnings` before you take an answer
 for the whole one.

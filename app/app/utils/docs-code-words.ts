@@ -37,9 +37,10 @@ export function codePieces(code: string): CodePiece[] {
   }
   for (const word of code.split(/(\s+)/)) {
     // letters, digits, `_` and `.` give a browser no place to break. A part of them that is too long for a short word is
-    // split after `_` and `.` as well, for the lines too narrow for the part (`codeWordCss`)
+    // split after `_` and `.` and before a capital that follows a small letter as well, for the lines too narrow for the
+    // part (`codeWordCss`): `NoStationsWithElevation` `Error`, not `Erro` `r`
     const parts = word.split(/(?<=[^\p{L}\p{N}_.\s])/u).flatMap((part) => {
-      const [head = '', ...tails] = part.length > LONGEST_SHORT_WORD ? part.split(/(?<=[_.])/u) : [part]
+      const [head = '', ...tails] = part.length > LONGEST_SHORT_WORD ? part.split(/(?<=[_.])|(?<=\p{Ll})(?=\p{Lu})/u) : [part]
       return [{ text: head, holds: word.length }, ...tails.map(text => ({ text, holds: part.length }))]
     })
     const [first, ...rest] = parts

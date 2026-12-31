@@ -32,7 +32,9 @@ the 12 nearest stations listed for it. So a point those 12 do not surround is no
 
 **Summary** reads the stations nearest first and takes, at each timestamp, the value of the nearest one that has one. It
 stops reading once every
-timestamp has a value. While one is missing it reads as many stations as below, and further only while the station
+timestamp has a value.
+
+While one is missing it reads as many stations as below, and further only while the station
 list's dates, end dates with the `station_end_tolerance_days` allowance, say that one may have it. It does not read on
 for the future, for unpublished recent values, or for `subdaily` times of day that no value read has.
 
@@ -120,7 +122,9 @@ Berlin, in the Harz and around Garmisch, 95,099 station days). Mean error in mm 
 By region, the library's error was 0.37 around Berlin, 0.65 in the Harz and 1.04 around Garmisch.
 
 The totals over the period were 0.5 % higher than measured. Precipitation depends on the terrain, and the library does
-not adjust for it: scaling the amounts by long-term averages lowered the error by some 0.04 mm (tried with the method
+not adjust for it.
+
+Scaling the amounts by long-term averages lowered the error by some 0.04 mm (tried with the method
 before 0.211.0), but that test used the left-out station's own average, which a point without a station does not
 have, so the real gain would be smaller
 ([#5154](https://github.com/earthobservations/wetterdienst/issues/5154)). That test was made for daily values only.
@@ -180,8 +184,12 @@ vapour pressure. The answer says what was done in `metadata.request.elevation` a
 
 A station of unknown height is left out for these quantities. So is a `noaa/ghcn` station listed at 0.0, which GHCN
 writes for an unknown height. If that leaves a parameter with no station, and nothing else in the request can be
-answered, the request fails with `NoStationsWithElevationError`. An `elevation-unknown` warning names a parameter
-with no value and fewer stations left than it needs (one for a summary, three for an interpolation). With three or more
+answered, the request fails with `NoStationsWithElevationError`.
+
+An `elevation-unknown` warning names a parameter
+with no value and fewer stations left than it needs (one for a summary, three for an interpolation).
+
+With three or more
 left that do not surround the point, the warning is `point-not-surrounded`, or `elevation-unknown` where a station
 within 1 km was left out. Before 0.211.0 some of these cases gave an empty or null interpolation without an error or a
 warning. For pressure, a height outside -500 to 9000 m is refused.
@@ -219,7 +227,9 @@ that one read, in winter 2022/23 and summer 2023. Mean error, and the error 95 %
 | over 2000 m | 5.6 (14) | 8.1 (16) | 235 |
 
 Beyond about 1000 m it is off by several hPa, as much as a change of the weather, so it then tells the level and not
-small differences from day to day. An interpolation from the surrounding stations, as computed before 0.211.0, was off by 1.6 hPa (winter) and
+small differences from day to day.
+
+An interpolation from the surrounding stations, as computed before 0.211.0, was off by 1.6 hPa (winter) and
 2.4 hPa (summer), and by 1.3 hPa where all stations are within a few hundred metres of one another, as around Berlin.
 The height is the ground's: a barometer mounted higher or lower is off by about 1 hPa per 10 m. To compare places,
 ask for pressure reduced to sea level.

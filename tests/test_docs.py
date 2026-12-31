@@ -1923,7 +1923,8 @@ def test_docs_name_only_extras_that_exist() -> None:
     dockerfile = (ROOT / "docker" / "Dockerfile").read_text(encoding="utf8")
     installed = {name for line in dockerfile.splitlines() for name in re.findall(r"--extra (\w+)", line)}
     docker_page = (DOCS / "usage" / "docker.md").read_text(encoding="utf8")
-    listed = set(re.findall(r"^- (\w+)$", docker_page.split("## Acquire image")[0], flags=re.MULTILINE))
+    extras_fold = docker_page.split("#### The extras in the image")[1].split("</details>")[0]
+    listed = set(re.findall(r"^- (\w+)$", extras_fold, flags=re.MULTILINE))
     assert listed == installed
 
 

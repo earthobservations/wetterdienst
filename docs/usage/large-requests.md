@@ -336,6 +336,8 @@ A `rank` has no offset (it is the nearest N, at most the limit), so the batches 
 listing is held to its rows, not to the station limit, and with a `timestamp` it names only stations with a record in
 the window. Each batch cuts its own windows, so every call fits both limits.
 
+The listing can be partial too: its `file-skipped` warning says that stations may be missing, so the code stops on it.
+
 ```python
 # needs a server on localhost:7890, and what the example above defines
 parameters = ["daily/climate_summary/temperature_air_mean_2m"]
@@ -352,6 +354,9 @@ listing = get(
     rank="250",
     timestamp=f"{first}/{last}",
 )
+for warning in listing["metadata"]["warnings"]:
+    if warning["code"] == "file-skipped":
+        raise RuntimeError(f"stations may be missing from the list: {warning['message']}")
 ids = [station["station_id"] for station in listing["stations"]]
 
 size = limits["max_stations"] or len(ids)  # 0 is no limit
