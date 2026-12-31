@@ -372,6 +372,22 @@ def test_a_zip_damaged_at_any_bit_of_its_end_is_unreadable_or_read_and_never_a_r
                 parse_values(bytes(damaged), ["t"], resolution="daily")
 
 
+def test_the_weather_code_is_read_as_it_is_written_and_minus_999_is_none() -> None:
+    """`we` is HungaroMet's own code; rows of Siófok (36100) and of Budapest (44121), which has none (GH-4954)."""
+    body = _csv_zip(
+        [
+            "        36100;202608010000;  1;    ",
+            "        36100;202608010100;104;    ",
+            "        36100;202608010200;-999;    ",
+        ],
+        header="StationNumber;        Time; we;Q_we",
+    )
+
+    df = parse_values(body, ["we"], resolution="hourly")
+
+    assert df.select("value", "quality_flags").rows() == [("1", None), ("104", None), (None, "raw:-999")]
+
+
 def _csv_zip(rows: list[str], header: str = "StationNumber;Time;t;Q_t") -> bytes:
     """Give the zip of a CSV of the repository with the rows, as it writes them (CRLF)."""
     buffer = io.BytesIO()

@@ -1932,7 +1932,8 @@
     "temperature_soil_0_2m | degree_celsius | et20",
     "temperature_soil_0_5m | degree_celsius | et50",
     "temperature_soil_1m | degree_celsius | et100",
-    "temperature_water | degree_celsius | tviz"
+    "temperature_water | degree_celsius | tviz",
+    "weather | dimensionless | we"
   ],
   "hungaromet/observation/monthly/data": [
     "precipitation_amount | millimeter | rau",

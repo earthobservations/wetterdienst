@@ -147,7 +147,6 @@ Not read, with the reason:
 | --- | --- | --- |
 | `sg` | gamma dose rate, nSv/h | the library has no quantity for it |
 | `suv` | UV radiation, MED/h | the library has no unit for it |
-| `we` | the code of the instantaneous weather picture ("időkép") | no canonical parameter holds a code list of weather pictures (the codes are in the description of the files, 1 clear to 601 thunder) |
 | `fxm`, `fxs` | the minute and second of the 10-minute gust (`fxdat` for the hourly one: hour and minute) | a time of day, no value |
 | `fud` | the prevailing wind direction of the day, as a text (`NyÉNy`) | a text of the wind rose |
 | `fs` (daily, monthly) | the mean wind of the day as the hourly synoptic values | the same wind as `f` |
@@ -171,7 +170,11 @@ stamp, and from the stamp 2020-12-01 00:00 UTC on the 10-minute value of the sam
 switch is exact at two). The library does not move them: the stamp is HungaroMet's, and the hour an instantaneous value
 belongs to is 20 minutes earlier than the stamp for the older data. The sea level pressure `p0` and the water temperature `tviz` are
 instantaneous values of the hour too, which could not be measured against the 10-minute files before 2020-12-01 (`p0` has no
-10-minute value, `tviz` is read at one station), so the shift is not stated for them.
+10-minute value, `tviz` is read at one station), so the shift is not stated for them. The same holds for `weather`
+(`we`), which has no 10-minute value either.
+
+`weather` is HungaroMet's code of the weather picture, from 1 (clear) to 601 (thunder), listed in the parameter's
+description. It is not a WMO code table, so its numbers do not mean what those of other providers' `weather` mean.
 
 #### Request pattern
 

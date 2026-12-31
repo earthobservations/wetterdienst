@@ -7,7 +7,7 @@ Data Repository (https://odp.met.hu/), as one zip archive of one CSV file for ea
 ``climate/observations_hungary/``:
 
 - ``10_minutes`` and ``hourly``: the automatic stations (``HABP``, the 296 in service of 342 listed), 10-minute and
-  hourly values (``10M``, ``1H``), of whose columns 19 and 22 are read (the others are named in the provider page);
+  hourly values (``10M``, ``1H``), of whose columns 19 and 23 are read (the others are named in the provider page);
 - ``10_minutes_wind``: the 24 wind stations (the ``wind`` dataset, ``10MWIND``), the wind only, five of which are in the
   list of the automatic stations too;
 - ``daily`` and ``monthly``: the daily and monthly values of the automatic stations (``1D``, ``1MO``);
@@ -126,6 +126,8 @@ _HOURLY_DATA = [
     _p("wind_direction_gust_max", "fxd", "degree", "end"),
     *_soil("temperature_soil_", "instant", instant=True),
     _p("temperature_water", "tviz", CELSIUS, "instant", instant=True),
+    # HungaroMet's own list of codes (1 clear to 601 thunder), as other sources have theirs under this name
+    _p("weather", "we", "dimensionless", "instant"),
 ]
 
 # the daily values: the date is the day the window of most elements begins on (the day of the fixed UTC+1 clock, the
