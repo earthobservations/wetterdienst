@@ -166,7 +166,7 @@ def _build_multipolygon(areas: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 # The `<info>` children that are one text each, by the column they are in; the languages of a message differ in these
-# (event, headline, description, instruction) and, in every feed measured, in these alone (GH-3801).
+# (event, headline, description, instruction) and now and then in `parameters` (GH-3801, GH-5428).
 _SIMPLE_FIELDS = {
     "language": "language",
     "category": "category",
@@ -218,9 +218,11 @@ def _parse_info(info: _Element) -> dict[str, Any]:
 def _translation(info: dict[str, Any], first: dict[str, Any]) -> dict[str, Any]:
     """Give a further ``<info>`` as its ``language`` and the fields in which it differs from the first one.
 
-    The languages of a ``mul`` message repeat everything but four texts (event, headline, description, instruction): the
-    times, codes, parameters and areas are the same in each. Keeping only what differs keeps an answer small and drops
-    no field an alert has, since one that is not here is the first one's. What the parser does not read of a block (an
+    The languages of a ``mul`` message differ in four texts (event, headline, description, instruction) and now and then
+    in ``parameters``, where DWD writes a unit in the language's script (``<2 [см]`` for hail in Russian); the times,
+    codes and areas are the same in each. Keeping only what differs keeps an answer small and drops no field an alert
+    has, since one that is not here is the first one's. A field that differs is given whole, the list of all
+    ``parameters`` included. What the parser does not read of a block (an
     ``altitude``, the ``audience``, the ``LICENSE`` code, the description of a polygon area) is not compared, and in
     DWD's messages is the same in each. A time is written as the library writes it.
     """

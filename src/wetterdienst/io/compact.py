@@ -2499,7 +2499,7 @@ _ALERT_PER_ROW = frozenset(
 )
 #: the columns of a warning that hold a time, written in UTC to the minute (and the seconds where there are some)
 _ALERT_STAMPS = frozenset({"effective", "onset", "expires", "sent"})
-#: the texts of a translation that its table always writes (the four of the JSON that differ between languages)
+#: the texts of a translation that its table always writes (the four that each language has of its own)
 _TRANSLATED = ("event", "headline", "description", "instruction")
 #: what the header says of the snapshot of a request that gave no `timestamp`
 SNAPSHOT_LATEST = "latest"
@@ -2588,7 +2588,8 @@ def _translations_table(number: int, alert: Mapping[str, Any]) -> Table | None:
 
     The columns are `language` and the four texts that differ between the languages (`_TRANSLATED`), each written whole:
     where the JSON leaves one out, since it is the first block's, the text is the warning's own. A field besides those
-    four that a translation has (none in DWD's messages) is a column of its own, empty where the translation lacks it.
+    four that a translation has (`parameters`, where DWD writes a unit in the language's script) is a column of its own,
+    as JSON text, empty where the translation lacks it.
     """
     translations = alert.get("translations") or []
     if not translations:

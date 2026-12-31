@@ -375,6 +375,18 @@ def test_a_field_besides_the_four_texts_that_a_translation_has_is_a_column_of_it
     _holds(block, answer, ASKED, read)
 
 
+def test_the_parameters_of_a_translation_are_written_where_it_has_them() -> None:
+    """The Russian text of a unit differs, so that translation has the `parameters`: they are not dropped (GH-5428)."""
+    parameters = [{"name": "hail", "value": "<2 [см]"}]
+    alert = _alert(translations=[{"language": "en", "event": "x"}, {"language": "ru", "parameters": parameters}])
+    block, answer = _block(), _answer(alert)
+    text, _ = _round_trip(block, answer)
+
+    table = parse(text).table("translations alert=1")
+    column = table.columns.index("parameters")
+    assert [row[column] for row in table.rows] == [None, '[{"name":"hail","value":"<2 [см]"}]']
+
+
 def test_the_request_says_a_point_and_a_name_as_the_call_gives_them() -> None:
     """Granularity and language always, the point and the name where the request had them; a name may need quotes."""
     block, answer = _block(), _answer(_alert())

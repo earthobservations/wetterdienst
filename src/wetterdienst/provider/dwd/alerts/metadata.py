@@ -48,7 +48,8 @@ class DwdWeatherAlertLanguage(Enum):
 
     ``multi`` (``MUL``) bundles every language into one file: eight ``<info>`` blocks per alert, ``de-DE`` first. The
     row of an alert is the first block's, and the other seven are its ``translations``: each its ``language`` and
-    the texts that differ (``event``, ``headline``, ``description``, ``instruction``).
+    the fields that differ: the texts (``event``, ``headline``, ``description``, ``instruction``) and, where DWD writes
+    a unit in the language's script, ``parameters``.
     """
 
     GERMAN = "de"

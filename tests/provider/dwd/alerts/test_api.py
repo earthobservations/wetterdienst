@@ -30,7 +30,7 @@ from wetterdienst.provider.dwd.alerts import (
 )
 from wetterdienst.provider.dwd.alerts.api import _SCHEMA
 
-from .stubs import CAP_MUL, CAP_MUL_LANGUAGES, serve_snapshot
+from .stubs import CAP_MUL, CAP_MUL_LANGUAGES, CAP_MUL_PARAMETERS, serve_snapshot
 from .test_parser import CAP_XML
 
 if TYPE_CHECKING:
@@ -468,16 +468,38 @@ def test_a_single_language_snapshot_has_empty_translations(monkeypatch: pytest.M
     assert csv["translations"].to_list() == ["[]"]
 
 
+def test_a_translation_with_other_parameters_has_them_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A unit DWD writes in the language's script: that translation has the `parameters`, all of them (GH-5428)."""
+    serve_snapshot(monkeypatch, CAP_MUL_PARAMETERS)
+    alert = DwdWeatherAlertRequest(granularity="district", language="mul").query().to_dict()["alerts"][0]
+
+    assert alert["parameters"] == [
+        {"name": "gusts", "value": "~65 [km/h]"},
+        {"name": "hail", "value": "<2 [cm]"},
+        {"name": "direction of approach", "value": "west"},
+    ]
+    assert {t["language"]: t["parameters"] for t in alert["translations"] if "parameters" in t} == {
+        "ru": [
+            {"name": "gusts", "value": "~65 [km/h]"},
+            {"name": "hail", "value": "<2 [см]"},
+            {"name": "direction of approach", "value": "west"},
+        ]
+    }
+
+
 @pytest.mark.remote
 def test_query_live_mul_snapshot() -> None:
-    """Verify the live `mul` product gives each alert the seven further languages, which differ in text only."""
+    """Verify the live `mul` product gives each alert the seven further languages.
+
+    They differ in the texts, and now and then in `parameters`, where DWD writes a unit in the language's script.
+    """
     result = DwdWeatherAlertRequest(granularity="district", language="mul").query()
     assert result.df.schema == pl.Schema(_SCHEMA)
     for alert in result.to_dict()["alerts"]:
         assert alert["language"] == CAP_MUL_LANGUAGES[0]
         assert [t["language"] for t in alert["translations"]] == CAP_MUL_LANGUAGES[1:]
         for translation in alert["translations"]:
-            assert set(translation) <= {"language", "event", "headline", "description", "instruction"}
+            assert set(translation) <= {"language", "event", "headline", "description", "instruction", "parameters"}
 
 
 def test_resolve_snapshot_a_200_page_that_is_no_index_is_a_download_error_not_no_snapshot(

@@ -173,13 +173,14 @@ snapshot with no warning has none.
 `de`, `en`, `es` and `fr` are products of one language: each CAP message has one `<info>` block, in `de-DE`, `en`,
 `es` or `fr`. The `mul` product bundles eight in one message, `de-DE` first and then `en`, `fr`, `es`, `ar`, `ru`,
 `tr` and `pl`. Measured on the live products (2026-11-06, both granularities, every message of each): the blocks of a
-`mul` message differ in **four texts only**, `event`, `headline`, `description` and `instruction`. The times, the event
-code, the groups, the parameters and the areas are the same in all eight.
+`mul` message differ in four texts, `event`, `headline`, `description` and `instruction`, and now and then in the
+`parameters`, where DWD writes a unit in the language's script (`<2 [см]` for the size of hail in Russian, seen
+2026-12-31). The times, the event code, the groups and the areas are the same in all eight.
 
 So an alert of `mul` is **one row, the first block's** (German), as for the single languages, and the other seven blocks
 are its `translations`: a list, in the order of the message, of the `language` of the block and the fields in which it
-differs from the first block, which for DWD's messages are those four texts. A field that is not in a translation is the
-row's. `translations` is `[]` for a message of one block, so the answer for `de`, `en`, `es` and `fr` holds `"translations": []`
+differs from the first block: those texts, and `parameters` (the whole list) where one of its entries differs. A field
+that is not in a translation is the row's. `translations` is `[]` for a message of one block, so the answer for `de`, `en`, `es` and `fr` holds `"translations": []`
 and is 20 bytes an alert larger.
 
 ```json
@@ -197,8 +198,7 @@ and is 20 bytes an alert larger.
 ```
 
 (The real answer has all the fields of an alert and the seven translations; two are shown, cut.) A block that DWD
-should ever let differ in more than text would show that too, in the fields an alert has: the field is then in its
-translation. (What the parser does not read of a block, such as an `altitude`, the `audience`, the `LICENSE` code or the
+lets differ in any other field an alert has shows that too: the field is then in its translation. (What the parser does not read of a block, such as an `altitude`, the `audience`, the `LICENSE` code or the
 description of a polygon area, is not compared; in DWD's messages it is the same in every block.) A text a block lacks
 and the first one has is `null` in its translation. `translations` is `[]` on every row, also for a message without any
 `<info>`.
@@ -310,7 +310,7 @@ of areas it covers. Its columns are the 29 of `df`, in its order (`alert_id`, `s
   from two names, so read the ids, or use JSON, which keeps both as lists;
 - `groups` joined with a comma in the same way;
 - `parameters` (the ordered `{name, value}` list, which repeats a name such as `wind direction` where DWD does),
-  `translations` (the further languages of a `mul` alert: a list of the `language` and the texts that differ, `[]` for
+  `translations` (the further languages of a `mul` alert: a list of the `language` and the fields that differ, `[]` for
   a single language) and `geometry` (the `MultiPolygon` of all the polygon areas, empty for an alert of warn cells
   alone) as JSON text in one field, which `json.loads` reads. A geometry is long: that of a large warning passes the 32,767 characters that
   Excel keeps of a cell (4 of the 11 on one district snapshot), and the 131,072 that Python's `csv` module reads of a

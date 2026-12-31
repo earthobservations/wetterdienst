@@ -1731,7 +1731,8 @@ where `n` is the number of the warning's row in `alerts` (1 for the first):
 - `translations alert=<n>`: with `language=mul` the further languages of the message: `language` and the four texts that
   differ between them, `event`, `headline`, `description` and `instruction`, each written whole (where the JSON leaves
   one out, as it is the first block's, the text is that of the warning's row); a field of a translation besides the four
-  (none in DWD's messages) is a column of its own, empty where it does not differ
+  (`parameters`, where DWD writes a unit in the language's script) is a column of its own, the JSON text of the whole
+  list, empty where it does not differ
 
 - `geometry alert=<n>`: the polygon of the warning, one cell: the JSON text of its GeoJSON `MultiPolygon` (a quoted
   cell, `\"` for each quote: the six of the three strings of the GeoJSON, `type`, `MultiPolygon` and `coordinates`),

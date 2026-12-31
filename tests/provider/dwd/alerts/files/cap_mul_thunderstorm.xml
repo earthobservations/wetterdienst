@@ -1,0 +1,954 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.0.276.0.DWD.PVW.1798745520000.a7b083e3-8f6d-4e5c-8af8-af99100c4af7.MUL</identifier>
+  <sender>opendata@dwd.de</sender>
+  <sent>2026-12-31T20:32:00+01:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <source>PVW</source>
+  <scope>Public</scope>
+  <code>id:2.49.0.0.276.0.DWD.PVW.1798745520000.a7b083e3-8f6d-4e5c-8af8-af99100c4af7</code>
+  <info>
+    <language>de-DE</language>
+    <category>Met</category>
+    <event>STARKES GEWITTER</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>Amtliche WARNUNG vor STARKEM GEWITTER</headline>
+    <description>Von Westen ziehen Gewitter auf. Dabei gibt es Sturmböen mit Geschwindigkeiten um 65 km/h (18 m/s, 35 kn, Bft 8) und kleinkörnigen Hagel.</description>
+    <instruction>Gefahr durch: Blitzschlag (Lebensgefahr!); einzelne herabstürzende Äste; umherfliegende Gegenstände; Hagelschlag. 
+Handlungsempfehlungen: 
+Aufenthalt im Freien vermeiden oder Schutz suchen (z.B. in Gebäuden); Gewässer meiden; frei stehende Objekte sichern (z.B. Leinwände und Möbel); z.B. Zelte und Abdeckungen befestigen; im Freien auf herabfallende Gegenstände (z.B. Äste) achten</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [cm]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>en</language>
+    <category>Met</category>
+    <event>heavy thunderstorms with gale- or storm-force gusts</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>Official WARNING of HEAVY THUNDERSTORMS</headline>
+    <description>There is a risk of heavy thunderstorms with gale- or storm-force gusts (level 2 of 4).
+Approaching from: west; Max. gusts: ~ 65 km/h; Hail: small grains</description>
+    <instruction>Hazard(s) caused by: lightning (danger to life!); single branches falling; objects flying through the air; hail. 
+Recommendations for what to do: 
+Avoid staying outdoors and seek shelter (e.g. in buildings). Avoid being near lakes and rivers Secure free-standing objects (e.g. screens and furniture). For example, fasten tents and coverings. Watch out for falling objects outdoors (e.g. branches).</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [cm]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>fr</language>
+    <category>Met</category>
+    <event>Forts orages avec rafales de force fort coup de vent ou tempête</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>ALERTE officielle INTEMPÉRIES PRONONCÉES pour FORTS ORAGES</headline>
+    <description>Il y a un risque de forts orages avec rafales de force fort coup de vent ou tempête (Niveau 2 sur 4).
+Direction d'ascenseur: ouest ; Rafale maximale: ~ 65 km/h ; Grêle: petits grêlons</description>
+    <instruction>Danger en raison de : foudre (danger de mort !) ; chute isolée de branches ; objets emportés par le vent ; chutes de grêle. 
+Recommandations d'action : 
+Évitez toutes activités en plein air ou mettez-vous à l'abri (p. ex. dans un bâtiment) ; Évitez les plans ou les cours d'eau ; Rangez ou fixez les objets isolés (écrans, meubles, etc.) ; Fixez p. ex. les tentes et les bâches ; Faites attention à l'extérieur aux chutes d'objets (branches, etc.)</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [cm]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>es</language>
+    <category>Met</category>
+    <event>Tormentas fuertes con turbonadas o turbonadas violentas</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>AVISO oficial de TORMENTA FUERTE</headline>
+    <description>Existe el riesgo de que se produzca tormentas fuertes con turbonadas o turbonadas violentas. (Nivel 2 de 4)
+Dirección de aproximación: oeste; Rachas máximas de viento: ~ 65 km/h; Granizo: de grano fino </description>
+    <instruction>Peligro por: caída de rayos (¡peligro de muerte!); caídas puntuales de ramas; objetos que vuelan por el aire; granizo. 
+Recomendaciones de acción: 
+evitar estar al aire libre; buscar refugio (p. ej. en edificios); alejarse de cuerpos de agua; asegurar objetos sueltos (p. ej. pantallas o muebles); p. ej. fijar las tiendas de campaña y lonas; al aire libre, estar atentos a la caída de objetos (p. ej. ramas)</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [cm]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>ar</language>
+    <category>Met</category>
+    <event>عواصف رعدية قوية مع هبوب عواصف قد تكون عنيفة </event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>تحذير رسمي من عاصفة رعدية قوية</headline>
+    <description>هناك خطر من حدوث  عواصف رعدية قوية مع هبوب عواصف قد تكون عنيفة  (الدرجة 2 من 4)
+آت من: الغرب; عصفات قسوة: ~ 65 كم/ساعة; حبات جليدية: صغيرة الحجم</description>
+    <instruction>الخطر (المخاطر) الناجمة عن: البرق (خطر على الحياة!); سقوط الأغصان بشكل فردي; تطاير الأجسام في الهواء; برد. 
+التوصيات التي يجب اتباعها: 
+تجنب البقاء في الخارج مهما تطلب الأمر، ثم ابحث عن ملجأ. (داخل المباني مثلًا); تجنب البقاء قريبًا من البحيرات والأنهار; قم بتأمين الأجسام القائمة بذاتها (الشاشات والأثاث مثلًا).; على سبيل المثال ، ربط الخيام والأغطية; انتبه من الأجسام المتساقطة (أغصان الأشجار).</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [cm]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>ru</language>
+    <category>Met</category>
+    <event>Сильная гроза со шквалами штормового ветра или шквалами сильного штормового ветра</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>Официальное предупреждение о значительных погодных явлениях: Сильная гроза </headline>
+    <description>Существует риск от: Сильная гроза со шквалами штормового ветра или шквалами сильного штормового ветра (уровень 2 из 4).
+Направление перемещения: западное; Максимальные порывы ветра: ~ 65 км / ч; Град: мелкий</description>
+    <instruction>Опасность из-за: ударов молнии (опасность для жизни!); отдельных падающих ветвей; летающих предметов; града. 
+Поведенческие рекомендации: 
+избегать нахождения на открытом воздухе или находиться в укрытии (напр., в здании); избегать водоемов; обеспечить надежность свободно стоящих объектов (напр., полотен, мебели); укрепить, напр., палатки или защитные покрытия; следить на открытом воздухе за падающими предметами (напр., ветками)</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [см]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>tr</language>
+    <category>Met</category>
+    <event>fırtına esintilerine sahip güçlü kötü hava koşulları veya şiddetli fırtına esintileri</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>GÜÇLÜ KÖTÜ HAVA KOŞULLARINA karşı resmi UYARI</headline>
+    <description>Fırtına esintilerine sahip güçlü kötü hava koşulları veya şiddetli fırtına esintileri bekleniyor (Seviye 2 / 4).
+Yaklaşma yönü: Batı; Maksimum rüzgar: ~ 65 km/s; Dolu yağışı: küçük grenli</description>
+    <instruction>…kaynaklı tehlike(ler): Yıldırım (Hayati Tehlike); Birkaç dal kopması; Havada uçuşan nesneler; Dolu. 
+Ne yapılması gerektiğine dair tavsiyeler: 
+Açık havada kalmaktan kaçının ve sığınak arayın (örn. binalarda). Göllerin ve nehirlerin yakınında olmaktan kaçının. Bağımsız duran nesneleri (örn. monitörler ve mobilyalar) emniyete alın. Örneğin, çadırları ve örtüleri sabitleyin. Dışarıda düşen nesnelere dikkat edin (örn. dallar).</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [cm]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+  <info>
+    <language>pl</language>
+    <category>Met</category>
+    <event>Silne burze z wichurami lub gwałtownymi wichurami </event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>PROFILE_VERSION</valueName>
+      <value>2.1.14</value>
+    </eventCode>
+    <eventCode>
+      <valueName>LICENSE</valueName>
+      <value>© GeoBasis-DE / BKG 2021 (Daten modifiziert)</value>
+    </eventCode>
+    <eventCode>
+      <valueName>II</valueName>
+      <value>33</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>THUNDERSTORM</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>WIND</value>
+    </eventCode>
+    <eventCode>
+      <valueName>GROUP</valueName>
+      <value>HAIL</value>
+    </eventCode>
+    <eventCode>
+      <valueName>AREA_COLOR</valueName>
+      <value>251 140 0</value>
+    </eventCode>
+    <effective>2026-12-31T20:32:00+01:00</effective>
+    <onset>2026-12-31T20:32:00+01:00</onset>
+    <expires>2026-12-31T22:00:00+01:00</expires>
+    <senderName>Deutscher Wetterdienst</senderName>
+    <headline>Oficjalne OSTRZEŻENIE METEOROLOGICZNE (2. STOPNIA) przed SILNĄ BURZĄ</headline>
+    <description>Istnieje ryzyko wystąpienia: silne burze z wichurami lub gwałtownymi wichurami (stopień 2 z 4).
+Kierunek nadejścia: zachodni ; Maksymalne porywy wiatru: ~ 65 km/h; Grad: drobny</description>
+    <instruction>Zagrożenie: uderzenie piorunów (zagrożenie życia!); pojedyncze spadające gałęzie; latające w powietrzu przedmioty; gradobicie. 
+Zalecenia, jak się zachować: 
+Unikaj przebywania na zewnątrz i poszukaj schronienia (np. w budynkach). Unikaj przebywania w pobliżu zbiorników wodnych i rzek. Zabezpiecz wolnostojące obiekty (np. ekrany i meble). Np. zabezpiecz namioty i pokrywy. Uważaj na zewnątrz na spadające przedmioty (np. gałęzie).</instruction>
+    <web>https://dwd.de/warnungen</web>
+    <contact>Deutscher Wetterdienst</contact>
+    <parameter>
+      <valueName>gusts</valueName>
+      <value>~65 [km/h]</value>
+    </parameter>
+    <parameter>
+      <valueName>hail</valueName>
+      <value>&lt;2 [cm]</value>
+    </parameter>
+    <parameter>
+      <valueName>direction of approach</valueName>
+      <value>west</value>
+    </parameter>
+    <area>
+      <areaDesc>Insel Borkum</areaDesc>
+      <polygon>53.593227,6.875252 53.584722,6.865479 53.589967,6.852693 53.596728,6.863725 53.593227,6.875252 53.593227,6.875252</polygon>
+      <polygon>53.584279,6.719525 53.556722,6.740508 53.568347,6.707378 53.58559,6.656202 53.604443,6.812073 53.584279,6.719525</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903457002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Insel Helgoland</areaDesc>
+      <polygon>54.180256,7.909102 54.172252,7.889149 54.18791,7.869404 54.189534,7.919221 54.181188,7.917959 54.180256,7.909102</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>901056002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Stadt Emden</areaDesc>
+      <polygon>53.40689,7.276083 53.350206,7.309467 53.36028,6.998629 53.387005,7.100293 53.402625,7.22162 53.40689,7.276083</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>103402000</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Aurich - Küste</areaDesc>
+      <polygon>53.641711,6.906972 53.625489,6.891767 53.62953,6.875511 53.64111,6.865194 53.653871,6.898536 53.641711,6.906972</polygon>
+      <polygon>53.683328,7.480504 53.551163,7.42091 53.467613,7.24379 53.388411,7.174375 53.545064,7.033326 53.683328,7.480504</polygon>
+      <polygon>53.679364,7.097156 53.662652,6.851934 53.671095,6.867998 53.685167,7.026979 53.687411,7.084589 53.679364,7.097156</polygon>
+      <polygon>53.726011,7.341087 53.704611,7.270835 53.698655,7.194395 53.705883,7.137838 53.723262,7.187707 53.726011,7.341087</polygon>
+      <polygon>53.732204,7.430946 53.720188,7.428475 53.721523,7.368306 53.727292,7.363001 53.73504,7.382707 53.732204,7.430946</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903452002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+    <area>
+      <areaDesc>Kreis Wittmund - Küste</areaDesc>
+      <polygon>53.711643,7.811398 53.536766,7.830938 53.501109,7.678391 53.542502,7.412293 53.627962,7.51326 53.711643,7.811398</polygon>
+      <polygon>53.742922,7.513353 53.721985,7.500393 53.740836,7.464855 53.758831,7.590616 53.748771,7.631183 53.742922,7.513353</polygon>
+      <polygon>53.774842,7.81399 53.762942,7.695724 53.753906,7.668771 53.777486,7.685665 53.781371,7.814697 53.774842,7.81399</polygon>
+      <geocode>
+        <valueName>WARNCELLID</valueName>
+        <value>903462002</value>
+      </geocode>
+      <altitude>0.0</altitude>
+      <ceiling>9842.5197</ceiling>
+    </area>
+  </info>
+</alert>
