@@ -2412,7 +2412,7 @@
       "same": "Dos lados son la estimación para el mismo lugar. Elige otra estación u otro lugar para uno de ellos.",
       "tooMany": "No hay estimación para {place}: para estos años habría que leer {count} estaciones, y el servidor permite {maximum} por consulta. Elige menos años.",
       "leftOut": "{place}: el servidor dejó fuera datos de origen de la estimación, un archivo que no llegó o un valor inverosímil, así que pueden faltar meses.",
-      "leftOutRetry": "El servidor dejó fuera datos de origen de una estimación, así que pueden faltar meses. Inténtalo más tarde.",
+      "leftOutRetry": "El servidor ha dejado fuera datos de origen de una estimación, así que pueden faltar meses. Reintentar puede ayudar si no llegó un archivo, pero no si un valor se descartó por inverosímil.",
       "creditNote": "Los valores mensuales de las estaciones son los del DWD; los de una estimación se interpolan a partir de ellos, y las cifras las calcula wetterdienst.",
       "differsText": "Las estaciones y los lugares difieren en altitud y entorno. No se tienen en cuenta los traslados de una estación ni los cambios de instrumentos: los valores del DWD no están homogeneizados y una estimación se calcula a partir de ellos.",
       "pending": "{place} se compara con una estimación a partir de las estaciones de alrededor."

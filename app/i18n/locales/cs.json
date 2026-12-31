@@ -2412,7 +2412,7 @@
       "same": "Dvě strany jsou odhadem pro totéž místo. Pro jednu z nich zvol jinou stanici nebo místo.",
       "tooMany": "Pro místo {place} není odhad: pro tyto roky by se četl tento počet stanic: {count}, server jich na jeden požadavek dovoluje {maximum}. Zvol méně let.",
       "leftOut": "{place}: server z odhadu vynechal zdrojová data, soubor, který nedorazil, nebo nepravděpodobnou hodnotu, takže mohou chybět měsíce.",
-      "leftOutRetry": "Server z odhadu vynechal zdrojová data, takže mohou chybět měsíce. Zkus to později.",
+      "leftOutRetry": "Server z odhadu vynechal zdrojová data, proto mohou chybět měsíce. Opakování může pomoci, když nedorazil soubor, ne však u hodnoty vyřazené jako nevěrohodná.",
       "creditNote": "Měsíční hodnoty stanic jsou od DWD; hodnoty odhadu jsou z nich interpolovány a čísla vytváří wetterdienst.",
       "differsText": "Stanice a místa se liší výškou a okolím. Přesuny stanic a výměny přístrojů se neberou v úvahu: hodnoty DWD nejsou homogenizovány a odhad je z nich vypočten.",
       "pending": "{place} se porovnává odhadem ze stanic v okolí."

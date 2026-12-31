@@ -48,7 +48,7 @@ const emit = defineEmits<{
   pickNear: [station: Station]
   pickPlace: [place: PlaceMatch]
   remove: []
-  method: [method: 'station' | 'estimate']
+  method: [method: 'station' | 'estimate', closest?: boolean]
 }>()
 
 const estimated = computed(() => props.method === 'estimate')
@@ -168,18 +168,19 @@ function onPickedPlace(place: PlaceMatch) {
 
 const methodItems = computed(() => [{ value: 'station' as const, label: t('compare.estimate.closest') }, { value: 'estimate' as const, label: t('compare.estimate.estimate') }])
 /** The side stays open on a phone while the reader switches: the switch is in it */
-function choose(method: 'station' | 'estimate') {
+function choose(method: 'station' | 'estimate', closest = false) {
   // chosen outside the picker: a position it is still waiting for is not used (GH-5229). A click on what is already chosen chooses nothing
   if (method !== (props.method ?? 'station'))
     picker.value?.choseByHand()
   expanded.value = true
-  emit('method', method)
+  emit('method', method, closest)
 }
 /** The way back from no estimate: its button goes with it, so the focus goes to the switch */
 function useClosest() {
-  choose('station')
+  choose('station', true)
   focusIn('[data-testid="compare-way"] [aria-checked="true"]')
 }
+defineExpose({ useClosest })
 
 const list = useTemplateRef<HTMLElement>('list')
 /** A station chosen under the place: its button is gone for the badge, so the focus goes to its row, which a screen reader reads as the one in use */

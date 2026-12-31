@@ -2412,7 +2412,7 @@
       "same": "Deux côtés sont l'estimation pour le même lieu. Choisis une autre station ou un autre lieu pour l'un d'eux.",
       "tooMany": "Pas d'estimation pour {place} : pour ces années il faudrait lire {count} stations, et le serveur en autorise {maximum} par requête. Choisis moins d'années.",
       "leftOut": "{place} : le serveur a écarté des données source de l'estimation, un fichier qui n'est pas arrivé ou une valeur invraisemblable ; des mois peuvent donc manquer.",
-      "leftOutRetry": "Le serveur a écarté des données source d'une estimation ; des mois peuvent donc manquer. Réessaie plus tard.",
+      "leftOutRetry": "Le serveur a laissé de côté des données sources d'une estimation, des mois peuvent donc manquer. Réessayer peut aider si un fichier n'est pas arrivé, mais pas si une valeur a été rejetée comme invraisemblable.",
       "creditNote": "Les valeurs mensuelles des stations sont celles du DWD ; celles d'une estimation en sont interpolées, et les chiffres sont calculés par wetterdienst.",
       "differsText": "Les stations et les lieux diffèrent par l'altitude et les environs. Les déplacements d'une station et les changements d'instruments ne sont pas pris en compte : les valeurs du DWD ne sont pas homogénéisées et une estimation en est calculée.",
       "pending": "{place} est comparé par une estimation à partir des stations autour."

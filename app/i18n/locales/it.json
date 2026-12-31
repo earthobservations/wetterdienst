@@ -2412,7 +2412,7 @@
       "same": "Due lati sono la stima per lo stesso luogo. Scegli un'altra stazione o un altro luogo per uno dei due.",
       "tooMany": "Nessuna stima per {place}: per questi anni si dovrebbero leggere {count} stazioni, e il server ne consente {maximum} per richiesta. Scegli meno anni.",
       "leftOut": "{place}: il server ha escluso dati di origine dalla stima, un file non arrivato o un valore inverosimile, quindi possono mancare dei mesi.",
-      "leftOutRetry": "Il server ha escluso dati di origine da una stima, quindi possono mancare dei mesi. Riprova più tardi.",
+      "leftOutRetry": "Il server ha escluso dati di origine da una stima, quindi possono mancare dei mesi. Riprovare può servire se un file non è arrivato, non se un valore è stato scartato perché inverosimile.",
       "creditNote": "I valori mensili delle stazioni sono quelli del DWD; quelli di una stima ne sono interpolati, e le cifre sono calcolate da wetterdienst.",
       "differsText": "Le stazioni e i luoghi differiscono per altitudine e dintorni. Spostamenti di una stazione e cambi di strumenti non sono considerati: i valori del DWD non sono omogeneizzati e una stima è calcolata da essi.",
       "pending": "{place} viene confrontato con una stima dalle stazioni intorno."

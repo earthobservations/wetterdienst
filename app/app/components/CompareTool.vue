@@ -54,6 +54,8 @@ interface SideChoice {
   place: PlaceInLink | null
   /** Whether the station was found for the place by the page and not chosen by the reader or named by a link: only such a station follows a change of the years */
   auto?: boolean
+  /** Of a side that is an estimate: the station the reader had picked for the place before, which the way back returns to */
+  before?: string | null
 }
 
 let lastKey = 0
@@ -316,17 +318,28 @@ function onPickPlace(index: number, match: PlaceMatch) {
   setSide(index, { id: found?.station.station.station_id ?? null, place, auto: true })
 }
 
-/** Whether a place is compared by its closest station or by an estimate */
-function onMethod(index: number, method: 'station' | 'estimate') {
+/** Whether a place is compared by a station or by an estimate; `closest` asks for the closest station, whatever was picked before */
+function onMethod(index: number, method: 'station' | 'estimate', closest = false) {
   const side = sides.value[index]!
   // the control also tells of a click on what is already chosen: that keeps the station the reader or a link chose
   if (method === (side.id === ESTIMATE ? 'estimate' : 'station'))
     return
   const place = side.place!
   if (method === 'estimate')
-    setSide(index, { id: ESTIMATE, place })
+    setSide(index, { id: ESTIMATE, place, before: side.auto ? null : side.id })
+  else if (side.before && !closest)
+    setSide(index, { id: side.before, place, auto: false })
   else
     setSide(index, { id: stationForPlaceOf(place)?.station.station.station_id ?? null, place, auto: true })
+}
+
+/** The sides as they are shown, by their key: the way back to the closest station is offered beside the result too, and is the side's own */
+const sideViews = new Map<number, { useClosest: () => void }>()
+function keepSide(key: number, view: unknown) {
+  if (view)
+    sideViews.set(key, view as { useClosest: () => void })
+  else
+    sideViews.delete(key)
 }
 function swap() {
   removed.value = ''
@@ -597,6 +610,11 @@ function removeForYears() {
 }
 
 const leftOutNow = computed(() => status.value === 'done' && !!records.value && hasLeftOut(records.value))
+/** The sides whose estimate lacks source data and still has values: one with none offers the closest station itself */
+const leftOutSides = computed(() => sides.value.flatMap((side, index) => {
+  const estimate = side.id === ESTIMATE ? estimateOf(side) : null
+  return estimate?.leftOut && !estimate.empty ? [{ key: side.key, letter: SIDE_LETTERS[index]! }] : []
+}))
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
 // a comparison that failed, or left something unread, is asked for again when the connection returns (GH-4866); one on the screen is not taken away for it
 useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value || !!records.value?.failed?.length)), () => load(status.value === 'done', complete.value))
@@ -770,6 +788,7 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
             <CompareSide
               v-for="(side, index) in sides"
               :key="side.key"
+              :ref="view => keepSide(side.key, view)"
               :source="source"
               :letter="SIDE_LETTERS[index]!"
               :removable="sides.length > MIN_SIDES"
@@ -785,7 +804,7 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
               :estimate="estimateOf(side)"
               :years="periodLength(lastPeriod)"
               :unknown="unknownIds[index]"
-              @method="onMethod(index, $event)"
+              @method="(method, closest) => onMethod(index, method, closest)"
               @pick-station="onPickStation(index, $event)"
               @pick-near="onPickNear(index, $event)"
               @pick-place="onPickPlace(index, $event)"
@@ -903,7 +922,13 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
               <p role="alert" class="text-sm text-toned">
                 {{ t('compare.estimate.leftOutRetry') }}
               </p>
-              <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+              <div class="flex flex-wrap gap-2">
+                <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+                <UButton
+                  v-for="side in leftOutSides" :key="side.key" :label="leftOutSides.length > 1 ? `${side.letter}: ${t('compare.estimate.useStation')}` : t('compare.estimate.useStation')"
+                  size="sm" color="neutral" variant="outline" :data-testid="`compare-left-out-closest-${side.letter.toLowerCase()}`" @click="sideViews.get(side.key)?.useClosest()"
+                />
+              </div>
             </div>
             <!-- a side with no series may have none because DWD did not deliver its files: that is told as the outage it is, with Retry, and not as no values -->
             <div v-if="outageNow && withoutValues.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-outage">

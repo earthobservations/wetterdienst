@@ -2412,7 +2412,7 @@
       "same": "To sider er estimatet for samme sted. Vælg en anden station eller et andet sted til en af dem.",
       "tooMany": "Intet estimat for {place}: for disse år skulle der læses {count} stationer, og serveren tillader {maximum} pr. forespørgsel. Vælg færre år.",
       "leftOut": "{place}: serveren har udeladt kildedata fra estimatet, en fil, der ikke ankom, eller en usandsynlig værdi, så der kan mangle måneder.",
-      "leftOutRetry": "Serveren har udeladt kildedata fra et estimat, så der kan mangle måneder. Prøv igen senere.",
+      "leftOutRetry": "Serveren udelod kildedata fra et estimat, så der kan mangle måneder. Et nyt forsøg kan hjælpe, hvis en fil ikke kom frem, men ikke ved en værdi, der er afvist som usandsynlig.",
       "creditNote": "Stationernes månedsværdier er DWD's egne; estimatets er interpoleret ud fra dem, og tallene laves af wetterdienst.",
       "differsText": "Stationerne og stederne adskiller sig i højde og omgivelser. Flytninger af en station og skift af instrumenter er ikke set på: DWD's værdier er ikke homogeniseret, og et estimat beregnes ud fra dem.",
       "pending": "{place} sammenlignes med et estimat ud fra stationerne omkring."

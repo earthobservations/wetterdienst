@@ -2412,7 +2412,7 @@
       "same": "Dwie strony to szacunek dla tego samego miejsca. Wybierz dla jednej z nich inną stację lub inne miejsce.",
       "tooMany": "Brak szacunku dla miejsca {place}: dla tych lat trzeba by odczytać tyle stacji: {count}, a serwer pozwala na {maximum} w jednym zapytaniu. Wybierz mniej lat.",
       "leftOut": "{place}: serwer pominął w szacunku dane źródłowe, plik, który nie dotarł, lub nieprawdopodobną wartość, więc może brakować miesięcy.",
-      "leftOutRetry": "Serwer pominął w szacunku dane źródłowe, więc może brakować miesięcy. Spróbuj później.",
+      "leftOutRetry": "Serwer pominął w szacunku dane źródłowe, więc może brakować miesięcy. Ponowna próba może pomóc, gdy nie dotarł plik, ale nie przy wartości odrzuconej jako nieprawdopodobna.",
       "creditNote": "Miesięczne wartości stacji pochodzą z DWD; wartości szacunku są z nich interpolowane, a liczby tworzy wetterdienst.",
       "differsText": "Stacje i miejsca różnią się wysokością i otoczeniem. Przeniesienia stacji i zmiany przyrządów nie są uwzględniane: wartości DWD nie są homogenizowane, a szacunek jest z nich obliczony.",
       "pending": "{place} jest porównywane za pomocą szacunku ze stacji wokół."

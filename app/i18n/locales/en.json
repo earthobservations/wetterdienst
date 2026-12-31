@@ -2412,7 +2412,7 @@
       "same": "Two sides are the estimate for the same place. Choose another station or place for one of them.",
       "tooMany": "No estimate for {place}: for these years it would read {count} stations, and the server allows {maximum} for one request. Choose fewer years.",
       "leftOut": "{place}: the server left source data out of the estimate, a file that did not arrive or a value that is implausible, so months may be missing.",
-      "leftOutRetry": "The server left source data out of an estimate, so months may be missing. Try again later.",
+      "leftOutRetry": "The server left source data out of an estimate, so months may be missing. Trying again can help where a file did not arrive, but not where a value was rejected as implausible.",
       "creditNote": "The monthly values of stations are DWD's own; those of an estimate are interpolated from them, and the figures are made by wetterdienst.",
       "differsText": "The stations and places differ in height and surroundings. Moves of a station and changes of instruments are not looked at: DWD's values are not homogenised, and an estimate is calculated from them.",
       "pending": "{place} is compared by an estimate from the stations around it."

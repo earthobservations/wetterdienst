@@ -2412,7 +2412,7 @@
       "same": "Zwou Säiten sinn d'Schätzung fir déiselwecht Plaz. Wiel fir eng dovun eng aner Statioun oder Plaz.",
       "tooMany": "Keng Schätzung fir {place}: fir dës Joren misste {count} Statioune gelies ginn, an de Server erlaabt {maximum} pro Ufro. Wiel manner Joren.",
       "leftOut": "{place}: de Server huet Quelldaten aus der Schätzung ewechgelooss, eng Datei, déi net ukoum, oder en onwahrscheinleche Wäert, dofir kënne Méint feelen.",
-      "leftOutRetry": "De Server huet Quelldaten aus enger Schätzung ewechgelooss, dofir kënne Méint feelen. Probéier et méi spéit nach eng Kéier.",
+      "leftOutRetry": "De Server huet bei enger Schätzung Quelldaten ewechgelooss, dofir kënne Méint feelen. Nach eng Kéier probéiere kann hëllefen, wann e Fichier net ukomm ass, awer net bei engem Wäert, deen als onplausibel verworf gouf.",
       "creditNote": "D'Mountswäerter vun de Statioune sinn déi vum DWD; déi vun enger Schätzung sinn dovun interpoléiert, an d'Zuele mécht wetterdienst.",
       "differsText": "D'Statiounen an d'Plaze sinn ënnerschiddlech an der Héicht an an der Ëmgéigend. Ëmzich vun enger Statioun a nei Apparater ginn net kuckt: D'Wäerter vum DWD sinn net homogeniséiert, an eng Schätzung gëtt dovun berechent.",
       "pending": "{place} gëtt mat enger Schätzung aus de Statioune ronderëm verglach."

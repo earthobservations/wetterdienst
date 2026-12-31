@@ -1143,6 +1143,32 @@ describe('a place compared by an estimate (GH-5424)', () => {
     expect(byId(wrapper, 'compare-table').exists()).toBe(false)
   })
 
+  it('returns to the station the reader had picked, and to the closest where that is asked for', async () => {
+    estimate = { empty: true }
+    // Hamburg is not the closest station of the place: a link, or the reader, chose it
+    const picked = ['dwd/observation/00433', 'dwd/observation/01975']
+    const wrapper = await mountCompare(`?side=dwd/observation/00433&side=dwd/observation/01975${PLACE}`)
+    await shown(wrapper)
+    await choose(wrapper, 'Estimate for this place')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/estimate']), { timeout: 5000 })
+    await choose(wrapper, 'Closest station')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(picked), { timeout: 5000 })
+    await choose(wrapper, 'Estimate for this place')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-estimate-back').exists()).toBe(true), { timeout: 5000 })
+    await byId(wrapper, 'compare-estimate-back').trigger('click')
+    await vi.waitFor(() => expect((queryOfRoute().side as string[])[1]).not.toMatch(/estimate|01975/), { timeout: 5000 })
+  })
+
+  it('offers the closest station beside the result where the server left source data out of an estimate', async () => {
+    estimate = { leftOut: true }
+    const wrapper = await mountCompare(ESTIMATE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-left-out').text()).toContain('not where a value was rejected as implausible')
+    await byId(wrapper, 'compare-left-out-closest-b').trigger('click')
+    await vi.waitFor(() => expect((queryOfRoute().side as string[])[1]).not.toContain('estimate'), { timeout: 5000 })
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(false), { timeout: 5000 })
+  })
+
   it('says that there is no estimate where the stations do not surround the place, and offers the closest station', async () => {
     estimate = { empty: true }
     const wrapper = await mountCompare(ESTIMATE)
