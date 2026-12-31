@@ -691,8 +691,8 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 ## Moving windows
 
 `window=sum:3d` gives every day the total of that day and the two before it, and the options then work on these totals:
-`aggregate=max&by=year` is the wettest three days of each year, ETCCDI's Rx3day (`window=sum:5d` with `by=year,month`
-is Rx5day). The wettest three days of each year in Potsdam:
+`aggregate=max&by=year` is the wettest three days of each year, and `window=sum:5d` with `by=year,month` is
+ETCCDI's Rx5day. The wettest three days of each year in Potsdam:
 
 ```bash
 curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
@@ -760,7 +760,8 @@ of the series: `2007-03-24` for daily and coarser values, `2026-11-23T13:00Z` fo
 two units, refused with the hint to name one parameter. The name of the request's one parameter is `value` too
 (`filter=temperature_air_min_2m<0` with that parameter alone); with several, a name is no column. `sum` and `mean` are
 rounded to 6 decimals where they are made, so that two sums that differ in the last bit of a float tie; `min`, `max`,
-`earliest` and `latest` are readings and are not rounded, and `count` and `longest_run` are whole numbers.
+`earliest` and `latest` are readings and are not rounded (over a `window` they are values of windows, rounded as
+sums are), and `count` and `longest_run` are whole numbers.
 
 </details>
 

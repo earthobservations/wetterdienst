@@ -237,7 +237,7 @@ def warn(
     if window:
         # `filter` acts on the windows: a reading is left out before them
         advice = (
-            "leave such a reading out before the window: `plausibility=hard` for a `suspect` one, or `value_limits` "
+            "leave such a reading out before the window: `plausibility=hard` (most `suspect` ones) or `value_limits` "
             "(REST, command line, Python)"
         )
         advice = f"{more} or {advice}" if more else advice

@@ -190,3 +190,21 @@ def test_a_doubled_step_does_not_leave_a_group_complete(monkeypatch: pytest.Monk
         )
     )
     assert (group["searched"], group["expected"], group["complete"], group["mean"]) == (19, 24, False, None)
+
+
+def test_a_coarser_series_with_a_doubled_step_stays_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One doubled reading does not make a three-hourly series an hourly one that lacks two hours of three."""
+    readings = {at(2020, 1, day, hour): 1.0 for day in range(1, 6) for hour in range(0, 24, 3)}
+    readings[dt.datetime(2020, 1, 3, 6, 20, tzinfo=dt.UTC)] = 1.0
+    result = _stats(monkeypatch, readings, parameter=_HOURLY_RAIN, window="sum:6h")
+    assert _rows(result) == []
+    assert "completeness-unknown" in {w["code"] for w in recorded_warnings()}
+
+
+def test_days_stamped_at_local_midnight_that_lack_their_first_windows_are_not_complete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The change of the clock makes `expected` of the series unknown, not that of the groups of windows."""
+    stamps = [at(2020, 3, 27, 23), at(2020, 3, 28, 23), at(2020, 3, 29, 22), at(2020, 3, 30, 22), at(2020, 3, 31, 22)]
+    (group,) = _rows(_stats(monkeypatch, dict.fromkeys(stamps, 1.0), "count,mean"))
+    assert (group["count"], group["complete"], group["mean"]) == (3, False, None)

@@ -1253,6 +1253,23 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
     )
 
 
+def _step_of(resolution: str) -> str:
+    """Name the step of a resolution as polars cuts a stamp to it."""
+    minutes = _STEP.get(resolution)
+    return f"{minutes}m" if minutes else _INTERVAL[resolution]
+
+
+def _coarser(readings: pl.DataFrame, resolution: str) -> bool:
+    """Tell whether a series is coarser than its resolution, as `searched_of` does, of the steps its readings are in.
+
+    Of the steps, not of the stamps: two readings of one step, or days stamped an hour apart across a change of the
+    clock, say nothing about how coarse a series is.
+    """
+    steps = readings.get_column("timestamp").dt.truncate(_step_of(resolution)).unique().sort()
+    usual = steps.diff().dt.total_seconds().quantile(0.05, interpolation="lower")
+    return usual is not None and usual > _RESOLUTION_HOURS[resolution] * 3600 * 1.5
+
+
 def _stepped(frame: pl.DataFrame, resolution: str) -> pl.DataFrame:
     """Give the readings that are the only one of their step, their stamp cut to it and kept beside it as `_stamp`.
 
@@ -1262,8 +1279,7 @@ def _stepped(frame: pl.DataFrame, resolution: str) -> pl.DataFrame:
     """
     import polars as pl  # noqa: PLC0415
 
-    minutes = _STEP.get(resolution)
-    every = f"{minutes}m" if minutes else _INTERVAL[resolution]
+    every = _step_of(resolution)
     return frame.with_columns(pl.col("timestamp").alias("_stamp"), pl.col("timestamp").dt.truncate(every)).filter(
         pl.len().over("timestamp") == 1
     )
@@ -1595,12 +1611,11 @@ def reduce_series(  # noqa: C901, PLR0915
         matched = matched.with_columns(pl.lit(0).alias("_all"))
 
     # ---- expected, per group: the steps of the resolution in the group's period -------------------------------------
-    # more readings than steps make `expected` unknown; with `window` a step with two readings is left out, so what is
-    # expected is known again, and the windows that reach it are missing rather than counted as complete
+    # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
+    # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
+    # are missing rather than counted as complete; a coarser series has no window and stays unknown
     known = row["expected"] is not None or (
-        plan.window is not None
-        and not series.forecast
-        and _stepped(readings, series.resolution).height < readings.height
+        plan.window is not None and not series.forecast and not _coarser(readings, series.resolution)
     )
     expected = cells = None
     if known and (first_ts is not None or w0 is not None):
