@@ -667,6 +667,12 @@ def test_the_tool_takes_plausibility_alone(monkeypatch: pytest.MonkeyPatch) -> N
     refused = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility_range": "soft"})
     assert refused.is_error
     assert "/api/v1/statistics takes plausibility_range" in refused.content[0].text
+    assert "the tool does not take it" in refused.content[0].text
+    # a value that changes nothing is let go: none, and the mode the check has
+    for value in (None, "hard"):
+        let_go = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility_range": value})
+        assert not let_go.is_error, let_go.content
+        assert _only_group(_structured(let_go))["max"] == 2.0
 
 
 @pytest.mark.synthetic_values
