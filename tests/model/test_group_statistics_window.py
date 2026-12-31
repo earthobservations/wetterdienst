@@ -259,3 +259,14 @@ def test_the_hour_of_the_first_reading_is_a_group_with_a_window(monkeypatch: pyt
         (12, 0, 12, 0),
         (13, 0, 12, 0),
     ]
+
+
+def test_the_month_of_the_first_day_is_a_group_whatever_time_the_day_is_stamped_at(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """List January for days stamped at 06:00 as for days stamped at 00:00 (GH-5412)."""
+    first = dt.datetime(2020, 1, 31, 6, tzinfo=dt.UTC)
+    readings = {first + dt.timedelta(days=step): 1.0 for step in range(6)}
+    result = _stats(monkeypatch, readings, "count", window="sum:3d", by="year,month")
+    january = _rows(result)[0]
+    assert (january["month"], january["searched"], january["expected"], january["complete"]) == (1, 0, 31, 0)
