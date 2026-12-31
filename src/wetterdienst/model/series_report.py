@@ -69,6 +69,14 @@ def _usual_step(resolution: Resolution) -> dt.timedelta | None:
     return reading_step(resolution)
 
 
+def _step_begins(resolution: Resolution, stamp: dt.datetime) -> dt.datetime:
+    """Give the start of the step a stamp lies in, for steps finer than an hour; any other stamp as it is."""
+    step = _usual_step(resolution)
+    if step is None or step >= dt.timedelta(hours=1):
+        return stamp
+    return stamp - (stamp - stamp.replace(minute=0, second=0, microsecond=0)) % step
+
+
 def searched_of(
     frame: pl.DataFrame,
     window: tuple[dt.datetime | None, dt.datetime | None] = (None, None),
@@ -160,13 +168,15 @@ def searched_of(
             if coarser:
                 pass
             elif row["first"] is not None:
-                span = count_readings(resolution, row["first"], row["last"], own_stamp=stamped_on_the_day)
+                # for statistics a record begins with the step its first value is in, as its groups count it
+                begins = _step_begins(resolution, row["first"]) if stamped_on_the_day else row["first"]
+                span = count_readings(resolution, begins, row["last"], own_stamp=stamped_on_the_day)
                 covered = span
                 if has_window:
                     until = min(end or latest, latest)
                     covered = count_readings(
                         resolution,
-                        min(start, row["first"]),
+                        begins if row["first"] <= start else start,
                         max(until, row["last"]),
                         own_stamp=stamped_on_the_day and row["first"] <= start,
                     )

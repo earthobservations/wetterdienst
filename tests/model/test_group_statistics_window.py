@@ -270,3 +270,36 @@ def test_the_month_of_the_first_day_is_a_group_whatever_time_the_day_is_stamped_
     result = _stats(monkeypatch, readings, "count", window="sum:3d", by="year,month")
     january = _rows(result)[0]
     assert (january["month"], january["searched"], january["expected"], january["complete"]) == (1, 0, 31, 0)
+
+
+@pytest.mark.parametrize("minute", [50, 57])
+def test_a_record_that_begins_between_two_steps_counts_the_step_it_is_in(
+    monkeypatch: pytest.MonkeyPatch, minute: int
+) -> None:
+    """Count 23:50 to 23:59 for a first value at 23:57 as for one at 23:50, in the series too (GH-5422)."""
+    day = dt.datetime(2024, 6, 30, tzinfo=dt.UTC)
+    readings = {day.replace(hour=23, minute=minute): 1.0}
+    readings |= {day + dt.timedelta(days=1, hours=1, minutes=10 * step): 1.0 for step in range(100)}
+    parameter = "10_minutes/temperature_air/temperature_air_2m"
+    result = _stats(monkeypatch, readings, "count", parameter=parameter, window=None, by="month,day")
+    assert [(row["searched"], row["expected"]) for row in _rows(result)] == [(1, 1), (100, 106)]
+    assert result.series_dicts()[0]["expected"] == 107
+
+
+def test_a_first_group_that_lacks_a_step_after_a_value_between_two_is_incomplete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A value at 11:57 does not stand for the missing 12:10 (GH-5422)."""
+    day = dt.datetime(2024, 6, 30, tzinfo=dt.UTC)
+    readings = {day.replace(hour=11, minute=57): 1.0}
+    readings |= {day.replace(hour=12) + dt.timedelta(minutes=10 * step): 1.0 for step in range(72) if step != 1}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "mean",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        window=None,
+        by="month,day",
+    )
+    (row,) = _rows(result)
+    assert (row["searched"], row["expected"], row["complete"], row["mean"]) == (72, 73, 0, None)

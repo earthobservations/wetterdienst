@@ -1224,6 +1224,9 @@ def _cells(resolution: str, low: dt.datetime, high: dt.datetime, *, own_stamp: b
     import polars as pl  # noqa: PLC0415
 
     if resolution in _STEP:
+        # a record begins with the step its first value is in, one stamped between two steps too
+        if own_stamp:
+            low = _on_the_clock(low, _STEP[resolution], up=False)
         return _sub_hourly_cells(_STEP[resolution], low, high)
     if resolution not in _INTERVAL:
         message = f"`{resolution}` has no fixed step to count the values of a group by"
