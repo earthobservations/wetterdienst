@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING
 
 import pytest
+from fsspec.asyn import AsyncFileSystem
 from fsspec.implementations.http import HTTPFileSystem as UpstreamHTTPFileSystem
 
 from wetterdienst.util.network import HTTPFileSystem
@@ -26,7 +28,7 @@ class _Quiet(SimpleHTTPRequestHandler):
 
 @pytest.fixture
 def base(tmp_path: Path) -> Generator[str]:
-    """Serve a tree with files at two depths, a directory of the same name as a file elsewhere and an empty one."""
+    """Serve a tree with files at two depths and an empty directory."""
     for name in ["a.zip", "list.txt", "2000/b.zip", "2000/a.zip", "1999/deep/c.zip", "1999/a.zip"]:
         path = tmp_path / "tree" / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -104,3 +106,35 @@ def test_a_file_linked_twice_is_listed_once(base: str, tmp_path: Path) -> None:
     """By its directory and by itself."""
     (tmp_path / "tree" / "index.html").write_text('<a href="1999/">1999/</a> <a href="1999/a.zip">a.zip</a>')
     assert _find(f"{base}/tree/") == _upstream(f"{base}/tree/")
+
+
+@pytest.mark.parametrize(
+    "links",
+    [
+        ("a.zip", "./a.zip"),
+        ("a.zip", "1999/a.zip"),
+        ("2000/deep/", "1999/deep/"),
+    ],
+)
+def test_links_of_a_page_with_the_same_last_part(base: str, tmp_path: Path, links: tuple[str, str]) -> None:
+    """One of them is listed, the later one, as `find` has it."""
+    (tmp_path / "tree" / "2000" / "deep").mkdir()
+    (tmp_path / "tree" / "2000" / "deep" / "d.zip").write_bytes(b"x")
+    (tmp_path / "tree" / "index.html").write_text(" ".join(f'<a href="{link}">{link}</a>' for link in links))
+    # `find` reads the page's links from a set: the listing is read once and both are given its order
+    fs = HTTPFileSystem(use_listings_cache=True, listings_expiry_time=60, listings_cache_location=tmp_path / "cache")
+    ours = fs.find(f"{base}/tree/", on_error="raise")
+    theirs = asyncio.run_coroutine_threadsafe(AsyncFileSystem._find(fs, f"{base}/tree/", on_error="raise"), fs.loop)  # noqa: SLF001
+    assert ours == theirs.result()
+    assert len(ours) == 1
+
+
+def test_directories_without_an_end(base: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """As a server makes them that lists a directory in every one: the listing ends."""
+
+    async def deeper(_: HTTPFileSystem, url: str, **__: object) -> list:
+        return [{"name": f"{url.rstrip('/')}/status/", "size": None, "type": "directory"}]
+
+    monkeypatch.setattr(HTTPFileSystem, "_ls", deeper)
+    with pytest.raises(RecursionError):
+        _find(f"{base}/tree/")

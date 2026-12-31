@@ -1777,6 +1777,10 @@ class _NotedStreamFile(HTTPStreamFile):
     read = sync_wrapper(_read)
 
 
+#: how deep below a URL `HTTPFileSystem.find` follows the directories
+_MAX_LISTING_DEPTH = 100
+
+
 class HTTPFileSystem(_HTTPFileSystem):
     """HTTPFileSystem with cache support."""
 
@@ -2017,9 +2021,13 @@ class HTTPFileSystem(_HTTPFileSystem):
             return await super()._find(path, maxdepth=maxdepth, withdirs=withdirs, **kwargs)
         path = self._strip_protocol(path)
         files: list[str] = []
-        directories = [path]
+        directories = [(path, 0)]
         while directories:
-            directory = directories.pop()
+            directory, depth = directories.pop()
+            # upstream's recursion ends at the interpreter's limit, say for a server that lists a directory in every one
+            if depth > _MAX_LISTING_DEPTH:
+                msg = f"the directories below {path} go deeper than {_MAX_LISTING_DEPTH}"
+                raise RecursionError(msg)
             try:
                 entries = await self._ls(directory, detail=True)
             except (FileNotFoundError, OSError):
@@ -2028,14 +2036,19 @@ class HTTPFileSystem(_HTTPFileSystem):
                 if directory == path:
                     raise
                 continue
-            below = {}
+            # by the last part of the address, of which upstream's walk keeps one entry of a page
+            below, page = {}, {}
             for entry in entries:
                 pathname = entry["name"].rstrip("/")
-                if entry["type"] == "directory" and pathname != directory:
-                    below[pathname] = None
+                if pathname == directory:
+                    page[""] = entry["name"]
+                elif entry["type"] == "directory":
+                    below[pathname[pathname.rfind("/") + 1 :]] = pathname
                 else:
-                    files.append(entry["name"])
-            directories.extend(below)
+                    page[pathname[pathname.rfind("/") + 1 :]] = entry["name"]
+            files.extend(page.values())
+            # the last first, so that the directories are listed in the page's order, depth first
+            directories.extend((url, depth + 1) for url in reversed(below.values()))
         # a URL that lists nothing may name a file, which `find` gives as the one file
         if not files and await self._isfile(path):
             return [path]
