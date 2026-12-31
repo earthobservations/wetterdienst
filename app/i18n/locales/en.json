@@ -2363,12 +2363,18 @@
       "over": "Years {from}–{to}. Each month rests on the years in which all stations have it; it needs {needed} of {years}. The year is made from the twelve monthly figures.",
       "differsText": "The stations differ in height, surroundings and instruments, and countries read the day at different hours. The values are as measured, not homogenised.",
       "rowYears": "Years per month: {min} to {max}",
-      "rowTooFew": "No figure: {needed} years with a valid month at all stations are needed, {month} has {years}.",
+      "rowTooFew": "No figure: {month} has {years} of the {needed} years needed.",
       "yearsTitle": "Years behind each figure",
       "yearsText": "Years with a valid month at each station, and in all of them together. A figure needs {needed} years in common.",
       "common": "In common",
       "creditNote": "The daily values are NOAA's GHCN; the months and figures are made by wetterdienst.",
-      "rowYearsAll": "Years per month: {years}"
+      "rowYearsAll": "Years per month: {years}",
+      "rowNone": "No figure: no valid month for {list}.",
+      "leftSuspect": "Values NOAA has flagged as suspect count as missing.",
+      "noStationAtAll": "No station with daily values was found near {place}.",
+      "noStationNear": "No station with daily values is within {reach} km of {place}. The nearest, {station}, is {distance} away: choose it below or another place.",
+      "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a record for {from}–{to}.",
+      "placeWmo": "{place}: station {station}, {distance} away. It has a number of the World Meteorological Organization, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only."
     }
   },
   "getData": {

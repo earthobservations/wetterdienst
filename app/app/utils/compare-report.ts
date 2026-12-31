@@ -283,9 +283,13 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       const least = Math.min(...counts)
       row.fewerThanHeading = false
       const most = Math.max(...counts)
-      row.note = rollup.usable
-        ? least === most ? t('compare.ghcn.rowYearsAll', { years: least }) : t('compare.ghcn.rowYears', { min: least, max: most })
-        : t('compare.ghcn.rowTooFew', { month: monthNames(language, 'long')[counts.indexOf(least)]!, years: least, needed: rollup.needed! })
+      // the sides that have no valid month of the measure at all: said as that, which no count of years would
+      const without = sides.filter((_, at) => rollup.sideMonthYears![at]!.every(count => count === 0)).map(side => side.letter)
+      row.note = !rollup.usable && without.length
+        ? t('compare.ghcn.rowNone', { list: without.join(', ') })
+        : rollup.usable
+          ? least === most ? t('compare.ghcn.rowYearsAll', { years: least }) : t('compare.ghcn.rowYears', { min: least, max: most })
+          : t('compare.ghcn.rowTooFew', { month: monthNames(language, 'long')[counts.indexOf(least)]!, years: least, needed: rollup.needed! })
       if (!rollup.usable)
         return row
     }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { localizedPath } from '../../shared/utils/locales'
+import { GHCN_COMPARE_STATIONS, ghcnColumnsAnswer, ghcnStatisticsAnswer } from '../helpers/compare-answer'
 import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
@@ -255,3 +256,53 @@ for (const language of ['de', 'de-hh', 'lb', 'pl', 'cs', 'fr', 'nl'] as const) {
     expect(box!.x + box!.width).toBeLessThanOrEqual(320)
   })
 }
+
+/** The backend's answers for the worldwide comparison (GH-5367) */
+const GHCN_BACKEND = {
+  '_ghcn/map-stations': () => ghcnColumnsAnswer(),
+  'stations': () => ({ stations: GHCN_COMPARE_STATIONS }),
+  'statistics': (url: URL) => ghcnStatisticsAnswer(Object.fromEntries(url.searchParams)),
+}
+const THREE_GHCN = '/compare?side=noaa/ghcn/GM000010147&side=noaa/ghcn/USW00094728&side=noaa/ghcn/JA000047662'
+const FOUR_GHCN = `${THREE_GHCN}&side=noaa/ghcn/GM000010147`
+
+test.describe('the comparison of stations worldwide', () => {
+  test('shows GHCN stations from a link, with the years behind each figure and the file', async ({ page, baseURL }) => {
+    const backend = await mockBackend(page, baseURL!, GHCN_BACKEND)
+    await page.goto('/compare?side=noaa/ghcn/GM000010147&side=noaa/ghcn/USW00094728')
+    await expect(page.getByTestId('compare-table')).toBeVisible()
+    await backend.idle()
+    expect(backend.unanswered).toEqual([])
+    await expect(page.getByTestId('compare-ghcn-left-out')).toHaveAttribute('open', '')
+    await expect(page.getByTestId('compare-note-temperatureMean')).toHaveText('No figure: no valid month for B.')
+    await page.getByTestId('compare-years-behind').locator('summary').click()
+    await expect(page.getByTestId('compare-years-behind').locator('tbody tr')).toHaveCount(12)
+    const saved = page.waitForEvent('download')
+    await page.getByTestId('compare-download').click()
+    const download = await saved
+    expect(download.suggestedFilename()).toBe('compare_GM000010147_USW00094728_1991-2020.csv')
+    const csv = readFileSync((await download.path())!, 'utf8')
+    expect(csv).toContain('NOAA National Centers for Environmental Information')
+    expect(csv).toContain('Measure,Unit,Year or month,A,B,B - A,Shared years')
+  })
+
+  test('shows three stations in one table, and on a phone folds what is left out', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!, GHCN_BACKEND)
+    await page.goto(THREE_GHCN)
+    await expect(page.getByTestId('compare-table')).toBeVisible()
+    await expect(page.getByTestId('compare-row-temperatureMax').getByTestId('compare-cell-c')).toBeVisible()
+    await page.setViewportSize({ width: 320, height: 800 })
+    await expect(page.getByTestId('compare-ghcn-left-out')).not.toHaveAttribute('open', '')
+    await page.getByTestId('compare-years-behind').locator('summary').click()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  })
+
+  test('takes a fourth side, which may be chosen after the others', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!, GHCN_BACKEND)
+    await page.goto(FOUR_GHCN)
+    // two sides with one station: nothing to compare
+    await expect(page.getByTestId('compare-same')).toBeVisible()
+    await page.getByTestId('compare-remove-d').click()
+    await expect(page.getByTestId('compare-table')).toBeVisible()
+  })
+})

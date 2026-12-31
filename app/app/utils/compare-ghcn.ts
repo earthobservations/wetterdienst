@@ -21,6 +21,9 @@ interface GhcnRequest {
 interface Group { year: number, month: number, complete: boolean, searched: number, expected: number, mean?: number | null, sum?: number | null, count?: number | null }
 
 const GAPS = { max_missing: '10', max_missing_run: '4' }
+// TODO(GH-5367): the option of `statistics` that lets a value NOAA flags as suspect count as missing, which is being added in a backend PR of its own; the page
+// says it does, so this must be set before the change is pushed
+const SUSPECT: Record<string, string> = {}
 const finite = (value: number | null | undefined) => typeof value === 'number' && Number.isFinite(value) ? value : null
 /** A count of days of the days observed, as the number to be expected of the whole month (WMO-No. 1203, 4.4.1 d) */
 export const scaledCount = (group: Pick<Group, 'count' | 'searched' | 'expected'>) => group.searched > 0 && finite(group.count) !== null ? group.count! * group.expected / group.searched : null
@@ -51,6 +54,7 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
           timestamp: `${period.from}-01-01/${period.to}-12-31`,
           by: 'year,month',
           format: 'json',
+          ...SUSPECT,
           ...request.query,
         },
       })

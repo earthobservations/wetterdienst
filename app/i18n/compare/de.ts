@@ -2,7 +2,7 @@ import type { CompareMethodTexts } from './types'
 
 export const compareMethod: CompareMethodTexts = {
   title: 'Stationen oder Orte vergleichen',
-  summary: 'Der Vergleich stellt die Monatswerte von zwei bis vier Stationen des Deutschen Wetterdienstes (DWD) für die Jahre nebeneinander, in denen alle lückenlose Werte haben, und sagt, was sich außer dem Wetter unterscheidet. Für einen Ort bildet er keinen eigenen Wert und rechnet nichts auf die Höhe um.',
+  summary: 'Der Vergleich stellt zwei bis vier Stationen über die gemeinsamen Jahre nebeneinander und sagt, was sich außer dem Wetter unterscheidet. Er hat zwei Quellen, die nicht gemischt werden: die Monatswerte des Deutschen Wetterdienstes (DWD) für Deutschland, mit denen er beginnt, und aus den Tageswerten der NOAA gebildete Monate für Stationen weltweit. Er bildet keinen eigenen Wert für einen Ort und rechnet keinen auf eine andere Höhe um. Das Folgende gilt für die Werte des DWD, wenn nichts anderes gesagt ist; der Abschnitt Weltweit sagt, was dort anders ist.',
   sections: [
     {
       id: 'compare-data',
@@ -39,6 +39,16 @@ export const compareMethod: CompareMethodTexts = {
       title: 'Wenn es keine Zahl gibt',
       paragraphs: [
         'Eine Zahl braucht mindestens {min} gemeinsame Jahre. Bei weniger zeigt die Tabelle einen Strich, und die Seite nennt die Zahl der gemeinsamen Jahre. Nimmt eine von drei oder vier Seiten die Jahre weg, nennt die Seite sie und bietet an, ohne sie zu vergleichen: Aus weniger wird keine Zahl gebildet. Standard ist die Klimanormalperiode 1991 bis 2020. Du kannst andere Jahre wählen, mindestens {min} und höchstens {max}; das laufende Jahr ist nie vollständig und zählt nie.',
+      ],
+    },
+    {
+      id: 'compare-worldwide',
+      title: 'Weltweit, mit GHCN der NOAA',
+      paragraphs: [
+        'Mit der Quelle Weltweit sind die Stationen die des Global Historical Climatology Network, daily, der NOAA. Die NOAA liefert Tageswerte, also bildet wetterdienst die Monate selbst, nach den Regeln der Weltorganisation für Meteorologie für Klimanormalwerte (WMO-No. 1203, Abschnitt 4.4). Ein Monat einer mittleren Temperatur oder einer Zahl von Tagen zählt, wenn höchstens 10 Tage fehlen und nicht mehr als 4 hintereinander. Eine Zahl von Tagen wird von den beobachteten Tagen auf die Tage des Monats hochgerechnet: 7 Frosttage an 21 beobachteten Tagen eines Monats mit 30 Tagen zählen als 10. Eine Niederschlagssumme braucht jeden Tag.',
+        'Der Wert eines Monats ist das Mittel dieses Monats über die Jahre, in denen alle Stationen ihn haben; das müssen mindestens 80 % der gewählten Jahre sein, 24 von 30. Der Wert eines Jahres wird aus den zwölf Monatswerten gebildet. Ein Frosttag hat ein Minimum unter 0 °C, ein Sommertag ein Maximum von 25 °C oder mehr.',
+        'Sonnenschein gibt es nicht, weil wenige Stationen ihn messen, und keine mittlere Temperatur wird aus den Extremen des Tages geschätzt. Ein Wert, den die Qualitätskontrolle der NOAA als verdächtig gekennzeichnet hat, gilt als fehlend.',
+        'Für einen Ort steht die nächste Station in Reichweite mit einer Nummer der Weltorganisation für Meteorologie, die eine Wetterstation kennzeichnet, wo es eine gibt, sonst die nächste Station überhaupt. Die Liste der NOAA nennt das erste und letzte Jahr einer Station für irgendeine Messgröße, nicht für jede, sodass eine Station keine Temperaturen haben kann.',
       ],
     },
     {

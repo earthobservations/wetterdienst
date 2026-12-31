@@ -28,7 +28,7 @@ const props = defineProps<{
   /** A station of a link that has no monthly values: said beside the picker */
   unknown?: string | null
   /** What was made of the place: the station in use is not the closest because its record is too short, or none has a record long enough (GH-4826) */
-  note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | null
+  note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | { kind: 'wmo', closer: NearStation<Station> } | null
 }>()
 
 const emit = defineEmits<{
@@ -83,17 +83,19 @@ const summary = computed(() => {
     // the stations are on their way, or could not be loaded: the place gets its station when they are in
     if (props.failed)
       return t('compare.stationsFailed')
-    return props.loading ? t('compare.stationsPending') : t('compare.noStationAtAll', { place: props.place.name })
+    return props.loading ? t('compare.stationsPending') : t(props.source === 'dwd' ? 'compare.noStationAtAll' : 'compare.ghcn.noStationAtAll', { place: props.place.name })
   }
   // the station in use is named whatever the reach: a reader who chose the nearest one beyond it has chosen it
   if (props.station && props.note?.kind === 'closer')
-    return t('compare.placeCloser', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value), closer: stationShortLabel(props.note.closer.station), closerDistance: distance(props.note.closer.distanceKm), from: props.note.from, to: props.note.to })
+    return t(props.source === 'dwd' ? 'compare.placeCloser' : 'compare.ghcn.placeCloser', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value), closer: stationShortLabel(props.note.closer.station), closerDistance: distance(props.note.closer.distanceKm), from: props.note.from, to: props.note.to })
+  if (props.station && props.note?.kind === 'wmo')
+    return t('compare.ghcn.placeWmo', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value), closer: stationShortLabel(props.note.closer.station), closerDistance: distance(props.note.closer.distanceKm) })
   if (props.station && props.note?.kind === 'short')
     return t('compare.placeTooShort', { place: props.place.name, reach: PLACE_REACH_KM, station: stationShortLabel(props.station), distance: distance(stationDistance.value), from: props.note.from, to: props.note.to })
   if (props.station)
     return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value) })
   if (!closest.value)
-    return t('compare.noStationNear', { reach: PLACE_REACH_KM, place: props.place.name, station: stationShortLabel(nearest.value.station), distance: distance(nearest.value.distanceKm) })
+    return t(props.source === 'dwd' ? 'compare.noStationNear' : 'compare.ghcn.noStationNear', { reach: PLACE_REACH_KM, place: props.place.name, station: stationShortLabel(nearest.value.station), distance: distance(nearest.value.distanceKm) })
   return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(closest.value.station), distance: distance(closest.value.distanceKm) })
 })
 

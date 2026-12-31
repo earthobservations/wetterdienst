@@ -184,22 +184,10 @@ const stations = computed<Station[]>(() => {
   })
 })
 const stationsById = computed(() => new Map(everyStation.value.map(station => [station.station_id, station])))
-/** The heights of the chosen GHCN stations, which the list of all of them does not hold */
-const heights = ref<Record<string, number | null>>({})
-watch(() => source.value === 'ghcn' ? sides.value.map(side => side.id).filter((id): id is string => !!id && !(id in heights.value)).join(',') : '', async (ids) => {
-  if (!ids)
-    return
-  try {
-    const answer = await compareFetch<{ stations: Station[] }>('/api/stations', { query: { ...COMPARE_NETWORKS.ghcn, parameters: 'daily/data', stations: ids } })
-    heights.value = { ...heights.value, ...Object.fromEntries(answer.stations.map(station => [station.station_id, station.elevation ?? null])) }
-  }
-  catch {
-    // the height is then said not to be given
-  }
-}, { immediate: true })
 /** The stations a place may stand for: the ones that still report (a closed one has no weather now) */
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
 
+const heights = ref<Record<string, number | null>>({})
 function stationOf(side: SideChoice): Station | null {
   const station = side.id ? stationsById.value.get(side.id) ?? null : null
   return station && source.value === 'ghcn' ? { ...station, elevation: heights.value[station.station_id] ?? null } : station
@@ -256,7 +244,21 @@ watch(askedPeriod, (now) => {
 })
 
 /** The stations under a place: the nearest five, and the one in use and the one the page would choose where they are farther */
-const near = computed(() => sides.value.map(side => side.place ? listedNear(side.place, candidates.value, [side.id, resolutionOf(side)?.station.station.station_id]) : []))
+const nearFound = computed(() => sides.value.map(side => side.place ? listedNear(side.place, candidates.value, [side.id, resolutionOf(side)?.station.station.station_id]) : []))
+/** The heights of the GHCN stations the page names, which the list of all of them does not hold */
+watch(() => source.value === 'ghcn' ? [...sides.value.map(side => side.id), ...nearFound.value.flat().map(entry => entry.station.station_id)].filter((id): id is string => !!id && !(id in heights.value)).join(',') : '', async (ids) => {
+  if (!ids)
+    return
+  try {
+    const answer = await compareFetch<{ stations: Station[] }>('/api/stations', { query: { ...COMPARE_NETWORKS.ghcn, parameters: 'daily/data', stations: ids } })
+    heights.value = { ...heights.value, ...Object.fromEntries(answer.stations.map(station => [station.station_id, station.elevation ?? null])) }
+  }
+  catch {
+    // the height is then said not to be given
+  }
+}, { immediate: true })
+/** The same with the heights GHCN's list of all stations does not hold */
+const near = computed(() => source.value === 'dwd' ? nearFound.value : nearFound.value.map(entries => entries.map(entry => ({ ...entry, station: { ...entry.station, elevation: heights.value[entry.station.station_id] ?? null } }))))
 
 /** What the page made of each place: the closer station it passed over for its short record, or that none has a record long enough (only where the station in use is the one it found) */
 const placeNotes = computed(() => sides.value.map((side) => {
@@ -264,6 +266,10 @@ const placeNotes = computed(() => sides.value.map((side) => {
   const years = placePeriod()
   if (!found || found.station.station.station_id !== side.id)
     return null
+  // a GHCN station was preferred for its WMO number: the closer one is named as passed over for that, or the page would not say why
+  const nearer = source.value === 'ghcn' && found.enough && !found.passedOver ? resolvePlace(side.place!, candidates.value, years) : null
+  if (nearer && nearer.station.station.station_id !== found.station.station.station_id && !nearer.station.station.wmo_id)
+    return { kind: 'wmo' as const, closer: nearer.station }
   if (!found.enough)
     return { kind: 'short' as const, from: years.from, to: years.to }
   return found.passedOver ? { kind: 'closer' as const, closer: found.closest, from: years.from, to: years.to } : null
@@ -579,6 +585,8 @@ const viewItems = computed(() => [
   { value: 'table' as const, label: t('compare.view.table'), icon: 'i-ph-table' },
 ])
 const resultId = useId()
+/** On a phone the box of what is left out of GHCN is folded, so that the figures are not a screen away */
+const narrow = useMediaQuery('(max-width: 639px)')
 
 const tableCaption = computed(() => {
   const found = facts.value
@@ -629,6 +637,8 @@ function csvComments(): string[] {
   return [
     t('compare.title'),
     ...honesty.value.map(line => line.text),
+    // what is left out of GHCN, which the page says in a box of its own, goes with the file too
+    ...(current.source === 'ghcn' ? [t('compare.ghcn.leftSunshine'), t('compare.ghcn.leftMean'), t('compare.ghcn.leftMonths', { needed: ghcnYearsNeeded(current.period), years: current.overlap.years }), t('compare.ghcn.leftSuspect'), t('compare.ghcn.definitions')] : []),
     creditLine(provider?.attribution),
     licence ? t('credit.licence', { name: licence.name, url: licence.url }) : '',
     processingNote(t, true),
@@ -830,20 +840,24 @@ const sameStation = computed(() => {
             </template>
 
             <template v-if="context">
-              <div v-if="source === 'ghcn'" class="flex flex-col gap-1 rounded-lg bg-elevated/60 p-3 text-sm text-toned" data-testid="compare-ghcn-left-out">
-                <p class="font-medium text-highlighted">
+              <details v-if="source === 'ghcn'" :key="String(narrow)" :open="!narrow" class="compare-details rounded-lg bg-elevated/60 text-sm text-toned" data-testid="compare-ghcn-left-out">
+                <summary class="flex min-h-11 cursor-pointer items-center gap-2 px-3 font-medium text-highlighted">
+                  <UIcon name="i-ph-caret-right" class="compare-details-caret size-4 shrink-0" aria-hidden="true" />
                   {{ t('compare.ghcn.leftOutTitle') }}
-                </p>
-                <ul class="ms-4 list-disc">
-                  <li>{{ t('compare.ghcn.leftSunshine') }}</li>
-                  <li>{{ t('compare.ghcn.leftMean') }}</li>
-                  <li>{{ t('compare.ghcn.leftMonths', { needed: ghcnYearsNeeded(context.period), years: context.overlap.years }) }}</li>
-                  <li>{{ t('compare.ghcn.definitions') }}</li>
-                </ul>
-                <NuxtLink :to="localePath('/methods#compare')" class="text-primary-700 underline hover:no-underline dark:text-primary-500">
-                  {{ t('compare.method.link') }}
-                </NuxtLink>
-              </div>
+                </summary>
+                <div class="flex flex-col gap-1 px-3 pb-3">
+                  <ul class="ms-4 list-disc">
+                    <li>{{ t('compare.ghcn.leftSunshine') }}</li>
+                    <li>{{ t('compare.ghcn.leftMean') }}</li>
+                    <li>{{ t('compare.ghcn.leftMonths', { needed: ghcnYearsNeeded(context.period), years: context.overlap.years }) }}</li>
+                    <li>{{ t('compare.ghcn.leftSuspect') }}</li>
+                    <li>{{ t('compare.ghcn.definitions') }}</li>
+                  </ul>
+                  <NuxtLink :to="localePath('/methods#compare')" class="text-primary-700 underline hover:no-underline dark:text-primary-500">
+                    {{ t('compare.method.link') }}
+                  </NuxtLink>
+                </div>
+              </details>
               <section aria-labelledby="compare-honesty-title" class="flex flex-col gap-2" data-testid="compare-honesty">
                 <h3 id="compare-honesty-title" class="sr-only">
                   {{ t('compare.honesty.title') }}
@@ -925,8 +939,8 @@ const sameStation = computed(() => {
                       <tr v-for="row in rows" :key="row.measure" class="border-b border-default align-top" :data-testid="`compare-row-${row.measure}`">
                         <th scope="row" class="py-2 pe-2 text-left font-normal [hyphens:auto] [overflow-wrap:anywhere]">
                           <span class="block font-medium">{{ row.label }}</span>
-                          <span class="block text-xs text-muted">{{ row.unit }}</span>
-                          <span v-if="row.note" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
+                          <span v-if="row.values || source === 'dwd'" class="block text-xs text-muted">{{ row.unit }}</span>
+                          <span v-if="row.note && (row.values || source === 'dwd')" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
                         </th>
                         <template v-if="row.values">
                           <td class="px-2 py-2 text-right tabular-nums" data-testid="compare-cell-a">
@@ -940,6 +954,9 @@ const sameStation = computed(() => {
                             <span class="sr-only">{{ row.differences[0]!.speech }}</span>
                           </td>
                         </template>
+                        <td v-else-if="source === 'ghcn'" colspan="3" class="ps-2 py-2 text-right text-xs text-toned" :data-testid="`compare-note-${row.measure}`">
+                          {{ row.note }}
+                        </td>
                         <template v-else>
                           <td v-for="cell in 3" :key="cell" class="px-2 py-2 text-right text-muted" data-testid="compare-cell-none">
                             <span aria-hidden="true">–</span><span class="sr-only">{{ t('compare.row.noFigure') }}</span>
@@ -950,7 +967,7 @@ const sameStation = computed(() => {
                   </table>
                 </div>
 
-                <CompareTableMany v-else :caption="tableCaption" :sides="context.sides" :reference="context.reference" :rows="rows" />
+                <CompareTableMany v-else :short-gaps="source === 'ghcn'" :caption="tableCaption" :sides="context.sides" :reference="context.reference" :rows="rows" />
 
                 <CompareYears v-if="source === 'ghcn'" :key="context.sides.map(side => side.id).join()" :sides="context.sides" :rollups="context.rollups" />
 

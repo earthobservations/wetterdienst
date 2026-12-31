@@ -102,3 +102,62 @@ export function statisticsAnswer(stations: string[], options: StatisticsOptions)
 
 /** The parameters a request names, as `monthly/<dataset>/<parameter>` (what the page asks for) */
 export const REQUESTED_PARAMETERS = COMPARE_MEASURES.map(measureParameter).join(',')
+
+/** Three stations of GHCN for the worldwide comparison (GH-5367): Hamburg is complete, New York reports no mean temperature, Tokyo few daily minima */
+export const GHCN_COMPARE_STATIONS: Station[] = [
+  { station_id: 'GM000010147', name: 'HAMBURG FUHLSBUETTEL', region: null, latitude: 53.6331, longitude: 9.9881, elevation: 11, wmo_id: '10147', start_timestamp: '1891-01-01T00:00:00+00:00', end_timestamp: null },
+  { station_id: 'USW00094728', name: 'NY CITY CNTRL PARK', region: null, latitude: 40.7789, longitude: -73.9692, elevation: 43, wmo_id: '72506', start_timestamp: '1869-01-01T00:00:00+00:00', end_timestamp: null },
+  { station_id: 'JA000047662', name: 'TOKYO', region: null, latitude: 35.6833, longitude: 139.7667, elevation: 36, wmo_id: '47662', start_timestamp: '1875-01-01T00:00:00+00:00', end_timestamp: null },
+]
+
+/** The list of the stations of GHCN as the app's server hands it out, as columns */
+export function ghcnColumnsAnswer(stations: Station[] = GHCN_COMPARE_STATIONS) {
+  const year = (timestamp: string | null | undefined) => timestamp ? Number(timestamp.slice(0, 4)) : null
+  return {
+    count: stations.length,
+    retrieved_at: null,
+    station_id: stations.map(station => station.station_id),
+    latitude: stations.map(station => station.latitude),
+    longitude: stations.map(station => station.longitude),
+    first_year: stations.map(station => year(station.start_timestamp)),
+    last_year: stations.map(station => year(station.end_timestamp)),
+    name: stations.map(station => station.name),
+    wmo_id: stations.map(station => station.wmo_id),
+  }
+}
+
+const GHCN_OFFSET: Record<string, number> = { GM000010147: 0, USW00094728: 3, JA000047662: 6 }
+const GHCN_MEASURE: Record<string, string> = { temperature_air_mean_2m: 'temperatureMean', temperature_air_max_2m: 'temperatureMax', temperature_air_min_2m: 'temperatureMin', precipitation_amount: 'precipitation' }
+
+/** The answer of `/api/statistics` for one of the four requests of the worldwide comparison */
+export function ghcnStatisticsAnswer(query: { stations?: string | null, parameters?: string | null, timestamp?: string | null, aggregate?: string | null }): StatisticsResponse {
+  const [from, to] = (query.timestamp ?? '').split('/').map(date => Number(date.slice(0, 4))) as [number, number]
+  const aggregate = query.aggregate ?? 'mean'
+  const names = (query.parameters ?? '').split(',').map(parameter => parameter.split('/').pop()!)
+  const series = (query.stations ?? '').split(',').filter(Boolean).flatMap(id => names.flatMap((parameter) => {
+    // New York reports no mean temperature: it has no series of it
+    if (id === 'USW00094728' && parameter === 'temperature_air_mean_2m')
+      return []
+    const measure = COMPARE_MEASURES.find(entry => entry.id === GHCN_MEASURE[parameter])
+    const groups = []
+    for (let year = from; year <= to; year++) {
+      for (let month = 1; month <= 12; month++) {
+        // Tokyo's daily minimum is there in the first five years only
+        const complete = !(id === 'JA000047662' && parameter === 'temperature_air_min_2m' && year >= from + 5)
+        const offset = GHCN_OFFSET[id] ?? 0
+        const warm = -Math.cos(((month - 0.5) / 12) * 2 * Math.PI)
+        const value = aggregate === 'count'
+          ? Math.max(0, Math.round(parameter === 'temperature_air_min_2m' ? 8 - 9 * warm - offset / 2 : 14 * (warm - 0.2) + offset))
+          : measure?.id === 'precipitation' ? 60 + offset * 5 : 9 + offset + 9 * warm
+        groups.push({ year, month, [aggregate]: complete ? Number(value.toFixed(2)) : null, searched: complete ? 30 : 12, expected: 30, complete })
+      }
+    }
+    const unit = aggregate === 'count' ? '-' : parameter === 'precipitation_amount' ? 'mm' : '°C'
+    const name = GHCN_COMPARE_STATIONS.find(station => station.station_id === id)?.name ?? id
+    return [{ station_id: id, name, resolution: 'daily', dataset: 'data', parameter, unit: 'unit', unit_symbol: unit, groups }]
+  }))
+  return {
+    metadata: { provider: { attribution: 'NOAA National Centers for Environmental Information', license: { spdx_id: 'CC0-1.0', name: 'Creative Commons Zero v1.0 Universal', url: 'https://creativecommons.org/publicdomain/zero/1.0/' } }, warnings: [] },
+    series,
+  } as unknown as StatisticsResponse
+}

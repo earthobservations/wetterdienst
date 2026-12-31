@@ -1,6 +1,6 @@
 # Compare
 
-Put up to four stations or places side by side and see how their climates differ: temperature, rain, sunshine, frost days and summer days, over the years for which all of them have a complete record. The values are the monthly values of the German Weather Service (DWD).
+Put up to four stations or places side by side and see how their climates differ: temperature, rain, sunshine, frost days and summer days, over the years that they share. For Germany the values are the monthly values of the German Weather Service (DWD). For the rest of the world they are made from the daily values of NOAA's GHCN.
 
 <p><a class="docs-open-tool" href="/compare?side=dwd/observation/01975&amp;side=dwd/observation/03379&amp;side=dwd/observation/05792">Open the comparison</a></p>
 
@@ -20,11 +20,13 @@ Put up to four stations or places side by side and see how their climates differ
 
 Three steps take you from an empty page to a comparison you can pass on.
 
-### 1. Choose the sides
+### 1. Choose the source and the sides
+
+The switch at the top chooses **Germany (DWD)**, which the page starts with, or **Worldwide (NOAA)**. One comparison uses one source, so switching empties the sides.
 
 Under **Side A** and **Side B**, search by the name or number of a station, or by the name of a town. **Add a station or place** brings a third and a fourth side.
 
-**Tip:** you can also start where you are. The [Explorer](explorer.md) opens two to four chosen DWD stations of the climate summary here (**Open in Compare**). The [Map](map.md) and the temperature [stripes](climate-stripes.md) of a DWD station lead here with that station as side A (**Compare with another station**).
+**Tip:** you can also start where you are. The [Explorer](explorer.md) opens two to four chosen stations here (**Open in Compare**): DWD stations of the climate summary, or stations of NOAA GHCN's daily data. The [Map](map.md) leads here from a DWD or a NOAA GHCN station, and the temperature [stripes](climate-stripes.md) of a DWD station do too (**Compare with another station**).
 
 <picture class="docs-shot docs-shot-light">
 <img src="/shots/compare/sides-light.webp" alt="Three stations chosen as sides A, B and C, and the button that adds another" width="382" height="184" loading="lazy" :zoom="false">
@@ -92,12 +94,27 @@ Munich is only a little warmer than Hamburg over the year, but has many more sum
 
 The figure of a station is the mean of these yearly figures. A frost day has a minimum below 0 °C, a summer day a maximum of at least 25 °C. Temperature differences are given in kelvin (K), where 1 K is a step of 1 °C. The values come in °C, mm and hours, whatever the Settings page says.
 
+## Stations worldwide
+
+With **Worldwide (NOAA)**, pick any station of NOAA's GHCN daily, or a town. A town stands for the closest station within 50 km that has a number of the World Meteorological Organization, which marks a weather station, or else the closest station. The first load of a station can take up to 20 seconds.
+
+The daily values have gaps, so the rules differ from DWD's. They follow WMO-No. 1203, section 4.4:
+
+- A month of a mean temperature, frost days or summer days counts if at most 10 days are missing, and no more than 4 in a row. A count of days is scaled from the days observed to the whole month.
+- A month of precipitation needs every day.
+- A value NOAA has flagged as suspect counts as missing.
+- The figure of a month is its mean over the years in which all stations have it, at least 80 % of the years you ask for (24 of 30). The figure of a year is made from the twelve monthly figures.
+
+**Years behind each figure** shows, for every month, how many years each station has and how many they have in common. A row without a figure says why.
+
+There is no sunshine, and no mean temperature is estimated where a station reports none. NOAA's list does not say which station measures what, so a station may turn out to have no temperatures.
+
 ## More details
 
 <details>
 <summary>
 
-### Which years count
+### Which years count (Germany)
 
 </summary>
 
@@ -175,7 +192,7 @@ No. The stations also differ in height and surroundings, and a station may have 
 
 </summary>
 
-Not here. The comparison uses the monthly values of DWD's stations, and leaves out the few that have no monthly counts of frost and summer days: the page says so where a link names one. The [Explorer](explorer.md) reads the data of the other weather services.
+Yes: choose **Worldwide (NOAA)** above the sides. With **Germany (DWD)**, the few stations that have no monthly counts of frost and summer days are left out, and the page says so where a link names one.
 
 </details>
 

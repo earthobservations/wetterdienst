@@ -1399,7 +1399,10 @@ defineExpose({
                     · {{ measuredFor(selected) }}
                   </template>
                 </p>
-                <UButton :to="localePath(measurementsLink(GHCN_SOURCE, selected.station_id, GHCN_NETWORK))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                <div class="flex flex-col items-start">
+                  <UButton :to="localePath(measurementsLink(GHCN_SOURCE, selected.station_id, GHCN_NETWORK))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton :to="localePath(comparePath([selected.station_id], 'ghcn'))" :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-compare" />
+                </div>
               </template>
               <template v-else-if="measuredPoint">
                 <p class="map-card-note">

@@ -12,7 +12,7 @@ import { overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { recordsOfAnswer } from '~/utils/compare-source'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
-import { compareStationsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
+import { compareStationsAnswer, ghcnColumnsAnswer, ghcnStatisticsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
 import { providersAnswer } from '../fixtures/providers'
 
 // The comparison of two stations (GH-4826), through the page: the link, the request, the table, the honesty block, the states of a short record, a station that
@@ -44,6 +44,8 @@ registerEndpoint('/api/stations', async (event) => {
   return stationsOutage ? { ...compareStationsAnswer(), metadata: { warnings: [{ code: 'file-skipped', message: 'DWD did not deliver a directory.' }] } } : compareStationsAnswer()
 })
 registerEndpoint('/api/providers', () => providersAnswer())
+let ghcnStations: Parameters<typeof ghcnColumnsAnswer>[0]
+registerEndpoint('/_ghcn/map-stations', () => ghcnColumnsAnswer(ghcnStations))
 
 const mounted: Array<{ unmount: () => void }> = []
 async function mountCompare(query = '') {
@@ -68,6 +70,7 @@ afterEach(() => {
   stationsStatus = 200
   stationsOutage = false
   gate = null
+  ghcnStations = undefined
   clearNuxtData()
 })
 
@@ -845,5 +848,40 @@ describe('the differences of two sides, and a short record that would leave none
     await shown(wrapper)
     expect(byId(wrapper, 'compare-short').text()).toContain('Taking one of them away is not enough.')
     expect(byId(wrapper, 'compare-short-remove').exists()).toBe(false)
+  })
+})
+
+describe('the comparison of stations worldwide (GH-5367)', () => {
+  const HAMBURG_TOKYO = '?side=noaa/ghcn/GM000010147&side=noaa/ghcn/JA000047662'
+
+  it('shows the months made from GHCN, says what is left out, and why a measure has no figure', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const wrapper = await mountCompare(HAMBURG_TOKYO)
+    await shown(wrapper)
+    expect(asked.map(query => query.provider)).toEqual(['noaa', 'noaa', 'noaa', 'noaa'])
+    expect(byId(wrapper, 'compare-ghcn-left-out').text()).toContain('Sunshine')
+    expect(byId(wrapper, 'compare-row-sunshine').exists()).toBe(false)
+    expect(byId(wrapper, 'compare-note-temperatureMin').text()).toBe('No figure: January has 5 of the 24 years needed.')
+    expect(byId(wrapper, 'compare-years-behind').exists()).toBe(true)
+  })
+
+  it('takes a weather station for a place before a closer one with no WMO number, and says so', async () => {
+    respond = query => ghcnStatisticsAnswer(query)
+    const station = (station_id: string, name: string, latitude: number, wmo_id: string | null) => ({ station_id, name, region: null, latitude, longitude: 11.5596, elevation: null, wmo_id, start_timestamp: '1950-01-01T00:00:00+00:00', end_timestamp: null })
+    ghcnStations = [station('GME00000001', 'GAUGE', 47.8, null), station('GM000010962', 'WEATHER', 48.1, '10962')]
+    const wrapper = await mountCompare('?side=noaa/ghcn/GM000010962')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.props('stations')).toHaveLength(2))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').text()).toContain('It has a number of the World Meteorological Organization'))
+    expect(byId(wrapper, 'compare-place-b').text()).toContain('the closer GAUGE')
+  })
+
+  it('empties the sides when the source is changed, and says so', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-source').findAll('[role="radio"]')[1]!.trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute()).toEqual({ source: 'ghcn' }))
+    expect(byId(wrapper, 'compare-switched').text()).toBe('The sides were emptied: one comparison uses one source.')
+    expect(byId(wrapper, 'compare-empty').exists()).toBe(true)
   })
 })

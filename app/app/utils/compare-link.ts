@@ -141,7 +141,7 @@ export function queryOfCompareLink(link: CompareLink): Record<string, string | s
 }
 
 /** The address of a comparison of stations, as the pages that lead to it write it (the Explorer's, the map's, the stripes'): the sides in the order given, the first four */
-export function comparePath(stationIds: readonly string[]): string {
-  const sides = stationIds.slice(0, MAX_SIDES).map(id => `side=${encodeURIComponent(`${networkPath('dwd')}/${id}`).replaceAll('%2F', '/')}`)
+export function comparePath(stationIds: readonly string[], source: CompareSource = 'dwd'): string {
+  const sides = stationIds.slice(0, MAX_SIDES).map(id => `side=${encodeURIComponent(`${networkPath(source)}/${id}`).replaceAll('%2F', '/')}`)
   return sides.length ? `/compare?${sides.join('&')}` : '/compare'
 }
