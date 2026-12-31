@@ -448,18 +448,18 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
 - the **statistics route** (`/api/v1/statistics`, the tool `statistics`, `wetterdienst statistics`,
   `values().statistics()`; [Statistics](restapi/statistics.md)): the names of its options and the grammar of their text
   (`aggregate`, `by`, `filter`, `year_start`, `max_missing`, `max_missing_run`, `having`, `sort`, `first`, `per`,
-  `max_rows`), the set of `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`: one may be
-  added in a minor release, none is removed or renamed), the meaning of null and of `searched`, `expected`,
+  `max_rows`), the set of `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`:
+  one may be added in a minor release, none is removed or renamed), the meaning of null and of `searched`, `expected`,
   `missing_run`, `complete`, `rank` and `usable` (the thirteen rules of the completeness), the keys of the answer
   (`series`, `first_timestamp`, `last_timestamp`, `over_groups`, `groups`, each aggregate and its `<aggregate>_at`,
-  `metadata.search.totals.groups*`), the codes of its warnings (`incomplete-groups`, `no-values-in-groups`,
-  `completeness-unknown`, `ties-not-shown`, and `rows-capped`, `extreme-flagged` and `answer-truncated` as for `values`)
+  `metadata.search.totals.groups*`), the codes of its warnings (`incomplete-groups`, `gaps-allowed`, `no-values-in-groups`,
+  `completeness-unknown`, `ties-not-shown`, `source-flags-unknown`, and `rows-capped`, `extreme-flagged` and `answer-truncated` as for `values`)
   and the status of each refusal (422 for a text, 400 for a request that does not fit its series).
 
   The texts of its messages, the limits (settings) and the 40,000 characters of a tool's answer are not frozen.
-  `longest_run`, `window`, percentiles, `by=decade`, `by=season` and `timezone` are kept for later options and are added
-  without a change of what is here. `tests/model/test_group_statistics.py` and
-  `tests/model/test_group_statistics_rules.py` hold the rules.
+  `window`, percentiles, `by=decade`, `by=season` and `timezone` are kept for later options and are added without a
+  change of what is here. `tests/model/test_group_statistics.py` and `tests/model/test_group_statistics_rules.py` hold
+  the rules.
 
 </details>
 
@@ -545,7 +545,8 @@ the answer is the REST answer, but for the `values`, `stations`, `statistics`, `
 
   So do the 11 options that no plain request needs or a kept option covers (GH-4318): `station_end_tolerance_days`,
   `value_limits`, `estimate_nearby_radius` and the modes of the checks `consistency`, `elevation`, `floor`, `limits`,
-  `relations`, `source`, `step` and `stuck` (`plausibility_<check>`; `plausibility` and `plausibility_range` stay).
+  `relations`, `source`, `step` and `stuck` (`plausibility_<check>`; `plausibility` and `plausibility_range` of `values`
+  stay; the `statistics` tool keeps `plausibility` alone of them and treats `plausibility_range` like the others).
 
   The `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the
   `stations`, `statistics`, `interpolate`, `summarize` and `coverage` tools (GH-4513), the `station_ids`, `kostra`,
@@ -564,7 +565,6 @@ the answer is the REST answer, but for the `values`, `stations`, `statistics`, `
   `interpolate` and `summarize` since GH-4513, `station_ids`, `kostra`, `alerts` and `storm_cells` since GH-4622,
   `values` since 0.201.0; `coverage`, `glossary`, `history` and `issues` have no entry, their `format` argument being
   new, an addition): the format of an answer is documented as not frozen in [Compact format](compact.md).
-
 - The input schemas write an optional argument as its plain type (`"type": "number"`), not as `anyOf` of the type and
   `null` (GH-4318; **Breaking** in the changelog, a break of `/mcp/v1` made before 1.0.0, in 0.204.0): the server still
   answers a `null` as a missing argument, but a client that validates its arguments against the schema refuses an

@@ -359,10 +359,10 @@ inaccuracy and are opt-in. Use them ONLY when the user explicitly asks for an in
 between-stations estimate, or when `stations` -> `values` genuinely returns no station with data near \
 the location. They are not a plain-language "summary".
 
-For counts, sums or means per year, month or day (frost days, the coldest winter) use `statistics`; \
-for a record or the hottest days, `values` with `sort` and `first`. `statistics` has no runs (dry spells), \
-moving windows (the wettest 3-day total), percentiles or medians: say so, do not estimate, unless a short \
-window fits in one `values` answer.
+For counts, sums, means or spells (`aggregate=longest_run`) per year, month or day use `statistics`; \
+for a record or the hottest days, `values` with `sort` and `first`. `statistics` has no moving windows \
+(the wettest 3-day total), percentiles or medians: say so, do not estimate, unless a short window fits in one \
+`values` answer.
 
 Also: `alerts` (DWD warnings; give a point), `kostra` (design rainfall at a point in Germany: depth by duration \
 and return period), `station_ids` (for a WMO, WIGOS or ICAO id), \
@@ -420,6 +420,13 @@ _UNUSED_OPTIONS = {
         for check in ("elevation", "stuck", "consistency", "source", "step", "relations")
     },
     "plausibility_floor": "set the mode of the plausibility check `floor` (hard sets a value to 0.0, soft flags it)",
+}
+
+#: the options of `_UNUSED_OPTIONS` that one tool drops and another keeps: `values` takes the mode of `range`, while
+#: `statistics` has `plausibility` alone, which does what its questions need (GH-5379)
+_DROPPED_OF_ONE_TOOL = {
+    ("statistics", "plausibility_range"): "set the mode of the plausibility check `range` (hard nulls a value, soft "
+    "flags it)",
 }
 
 #: the query parameters of the REST routes that no tool takes (GH-4318): the size and scale of a chart image, which a
@@ -685,6 +692,14 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "(`rejected:<check>,raw:<number>`). On a forecast network every check but `floor` and `limits` is soft "
         "whatever its mode. A `plausibility_range` beside it wins for that check.",
     ),
+    _short(
+        "plausibility",
+        "statistics",
+        "935fff2b6a89",
+        "One mode for every plausibility check: `hard` leaves what a check finds out of the groups, as missing "
+        "(`floor`: counts it as 0.0); `soft` counts it as it is. On a forecast network every check but `floor` and "
+        "`limits` is soft whatever its mode.",
+    ),
     *(
         _short(f"plausibility_{check}", "values", of, _plausibility_description(check))
         for check, (of, _) in _PLAUSIBILITY_CHECKS.items()
@@ -761,11 +776,12 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "aggregate",
         "statistics",
-        "4143b34ab0dd",
+        "df10be7d7473",
         "What to compute per group, comma-separated: one to five of `count`, `mean`, `sum`, `min`, `max`, "
-        "`earliest`, `latest`. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come "
-        "with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, daily "
-        "or hourly, temperatures (degree days). Example: `mean,max`.",
+        "`earliest`, `latest`, `longest_run`. `count` is the values that meet `filter`; `min`, `max`, `earliest` and "
+        "`latest` come with their date (`min_at`); `longest_run` is the most steps in a row that `filter`, which it "
+        "needs, keeps. A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, "
+        "temperatures (degree days). Example: `mean,max`.",
     ),
     _short(
         "filter",
@@ -890,7 +906,11 @@ def _routes_of_tools(spec: dict[str, Any]) -> dict[str, _Route]:
             taken = {
                 parameter["name"]
                 for parameter in operation.get("parameters", [])
-                if parameter.get("in") == "query" and parameter.get("name") in _REST_ONLY_ARGUMENTS
+                if parameter.get("in") == "query"
+                and (
+                    parameter.get("name") in _REST_ONLY_ARGUMENTS
+                    or (name, parameter.get("name")) in _DROPPED_OF_ONE_TOOL
+                )
             }
             routes[name] = _Route(path, frozenset(taken))
     return routes
@@ -1100,7 +1120,10 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
                 _slim_answer(operation, tool)
             kept = []
             for parameter in operation["parameters"]:
-                if parameter.get("in") == "query" and parameter.get("name") in _REST_ONLY_ARGUMENTS:
+                if parameter.get("in") == "query" and (
+                    parameter.get("name") in _REST_ONLY_ARGUMENTS
+                    or (tool, parameter.get("name")) in _DROPPED_OF_ONE_TOOL
+                ):
                     continue
                 if parameter.get("in") == "query" and parameter.get("name") == "format":
                     _slim_format(parameter, tool=tool)
@@ -1416,7 +1439,7 @@ for `values` (`hourly/small/a`).""",
     ),
     _ToolDescription(
         "statistics",
-        "28e03f1359ba",
+        "555bef5b94a0",
         """\
 Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 
@@ -1425,14 +1448,15 @@ Compact text (in the JSON the groups are `series[].groups`): a table \
 span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` in its unit (`sort=-mean`). A \
 `# column: value` line is what every row has, not a filter.
 
-Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0. A group says \
+Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0; \
+`aggregate=longest_run` is the most steps in a row that `filter` keeps (`value<1`: dry). A group says \
 how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a year the \
 window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, `sort` \
 and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over the \
 complete groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible \
 values out with `filter`.
 
-It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians: say \
+It cannot find moving windows (the wettest 3-day total), percentiles or medians: say \
 so, do not estimate them, unless the values of a short window fit in one `values` answer. An answer over 40,000 \
 characters keeps the first groups (`answer-truncated`).""",
     ),
@@ -1755,6 +1779,7 @@ def _server_options() -> dict[str, Any]:
     except (ValidationError, SettingsError):
         options = Options.model_construct()
     server: dict[str, Any] = {
+        "plausibility_range": options.plausibility.range,
         "station_end_tolerance_days": options.station_end_tolerance_days,
         "value_limits": {name: list(bounds) for name, bounds in options.value_limits.items()},
         "estimate_nearby_radius": options.estimate_nearby_radius,
@@ -1826,7 +1851,8 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
     REST API takes the
     option.
     """
-    names = [name for name in sorted(route.rest_only & _UNUSED_OPTIONS.keys()) if arguments.get(name) is not None]
+    unused = _UNUSED_OPTIONS | {name: did for (of, name), did in _DROPPED_OF_ONE_TOOL.items() if of == tool}
+    names = [name for name in sorted(route.rest_only & unused.keys()) if arguments.get(name) is not None]
     if not names:
         return []
     server = _server_options()
@@ -1843,7 +1869,8 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
         return _equals_server(given, server[name])
 
     return [
-        f"{name} is not an argument of {tool}: it {_UNUSED_OPTIONS[name]}, and the tool no longer takes it. "
+        f"{name} is not an argument of {tool}: it {unused[name]}, and the tool "
+        f"{'does not take' if tool == 'statistics' else 'no longer takes'} it. "
         f"{_unused_state(name, server, every)} "
         f"To get the result asked for, call the REST API: {route.path} takes {name}."
         for name in names

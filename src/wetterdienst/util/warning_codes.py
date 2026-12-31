@@ -436,7 +436,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`max_missing` values lack (and at most `max_missing_run` in a row). The message gives how many groups, the "
         "most one lacks and what all lack.",
         "With `mean` or `sum`, keep `max_missing` at 0 to rank only groups that have every value. For `count`, "
-        "`min`, `max`, `earliest` and `latest`, which do not depend on `max_missing`, use `having=complete` with "
+        "`min`, `max`, `earliest`, `latest` and `longest_run`, which do not depend on `max_missing`, use "
+        "`having=complete` with "
         "`max_missing` 0. Leave `max_missing_run` out then: it is refused with `max_missing` 0.",
         "`statistics`, with a `max_missing` above 0.",
         see=(("How complete a group is", "usage/restapi/statistics.md#how-complete-a-group-is"),),
@@ -465,6 +466,14 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "keeps exactly N, in the order of `by` and then of the station.",
         "Add a second `sort` column, or raise `first`.",
         "`statistics`, with `first`.",
+    ),
+    WarningCode(
+        "source-flags-unknown",
+        "statistics",
+        "The plausibility check `source` is `hard` for a dataset or a parameter in which no flag of the source that "
+        "says a value failed its check is read, so it leaves out nothing there.",
+        "Do not read the values as quality controlled by the source; its own documentation says what was checked.",
+        "`statistics`, with the check `source` in the mode `hard`.",
     ),
     WarningCode(
         "extreme-flagged",

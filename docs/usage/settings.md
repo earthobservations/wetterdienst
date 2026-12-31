@@ -226,7 +226,7 @@ The names are the same in Python, on the REST API and, written with dashes, on t
 
 On the command line and the REST API, the options of the first three groups belong to `values`. `interpolate` and
 `summarize` take only `humanize`, `convert_units` and `unit_targets` of them, and `stations` only
-`station_end_tolerance_days`. In Python and the environment, `value_limits`, `plausibility`, `min_coverage` and
+`station_end_tolerance_days`. `statistics` takes `value_limits` and `plausibility` of them. In Python and the environment, `value_limits`, `plausibility`, `min_coverage` and
 `station_end_tolerance_days` act on an interpolation and a summary as well.
 
 ## Renamed options

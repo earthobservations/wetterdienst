@@ -116,6 +116,7 @@ _REQUESTS = [
         id="the rule for a month",
     ),
     pytest.param({"aggregate": "earliest,latest", "by": "month", "having": "searched>0", "max_rows": 20}, id="capped"),
+    pytest.param({"aggregate": "longest_run,count", "by": "year", "filter": "value<8"}, id="spells"),
 ]
 
 
@@ -306,7 +307,7 @@ def test_a_sum_of_a_pressure_is_refused_with_the_allowed_aggregates(monkeypatch:
     serve_custom(monkeypatch, {"00001": readings}, parameter="pressure_air_site_mean")
     response = _rest(parameters="daily/climate_summary/pressure_air_site_mean", aggregate="sum")
     assert response.status_code == 400, response.text
-    assert "Allowed here: count, mean, min, max, earliest, latest." in response.json()["detail"]
+    assert "Allowed here: count, mean, min, max, earliest, latest, longest_run." in response.json()["detail"]
     assert "is no quantity" in response.json()["detail"]
 
 
@@ -473,8 +474,9 @@ def test_the_tool_definition_is_short() -> None:
     # 7,869 when measured at this change, 8,033 with the time zone of `timestamp` and that a `csv` carries no unit,
     # which is 164 more (GH-4319); 8,284 with the compact text as the default of the tool: the sentence of the
     # description and the `format` option, 351 more (GH-4513); 8,300 measured with the clause on `mean(°C)`;
-    # 8,167 at the reference after GH-4622, 7,742 without titles (GH-4318)
-    assert size < 7800, size
+    # 8,167 at the reference after GH-4622, 7,742 without titles (GH-4318); more with `plausibility`, as `values`
+    # takes it (GH-5379)
+    assert size < 8100, size
     assert tool["title"] == "Count, average or add up values per year, month, day or hour"
     properties = tool["input_schema"]["properties"]
     assert "aggregate" in tool["input_schema"]["required"]
@@ -589,3 +591,96 @@ def test_the_walk_stops_between_stations_when_the_answer_is_given_up(monkeypatch
     with pytest.raises(cancellation.WorkAbandoned):
         _python("count", by="year")
     assert calls["n"] == 2
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# the plausibility checks, as `values` takes them (GH-5379)
+# ----------------------------------------------------------------------------------------------------------------
+
+#: four readings that pass every check, and one of 99 °C, which the check `range` rejects
+_ONE_IMPOSSIBLE = {"00001": {at(2018, 1, day): value for day, value in enumerate((1.0, 99.0, 2.0, 0.5, 0.25), 1)}}
+_JANUARY_DAYS = {
+    "parameters": "daily/climate_summary/temperature_air_mean_2m",
+    "timestamp": "2018-01-01/2018-01-05",
+    "aggregate": "count,max",
+}
+
+
+def _only_group(answer: dict[str, Any]) -> dict[str, Any]:
+    (series,) = answer["series"]
+    (group,) = series["groups"]
+    return group
+
+
+@pytest.mark.synthetic_values
+@pytest.mark.parametrize(
+    ("options", "count", "maximum"),
+    [
+        pytest.param({}, 4, 2.0, id="range is hard as it stands"),
+        pytest.param({"plausibility": "soft"}, 5, 99.0, id="every check soft"),
+        pytest.param({"plausibility_range": "soft"}, 5, 99.0, id="one check soft"),
+        pytest.param({"plausibility": "soft", "plausibility_range": "hard"}, 4, 2.0, id="a check beside the mode"),
+        pytest.param({"value_limits": '{"temperature_air_mean_2m": [null, 1.5]}'}, 3, 1.0, id="own bounds"),
+        pytest.param(
+            {"value_limits": '{"temperature_air_mean_2m": [null, 1.5]}', "plausibility_limits": "soft"},
+            4,
+            2.0,
+            id="own bounds, soft",
+        ),
+    ],
+)
+def test_statistics_takes_the_plausibility_checks(
+    monkeypatch: pytest.MonkeyPatch, options: dict[str, str], count: int, maximum: float
+) -> None:
+    """What a `hard` check withholds is missing in the group, over REST and on the command line."""
+    serve_custom(monkeypatch, _ONE_IMPOSSIBLE, parameter="temperature_air_mean_2m")
+    response = _rest(**_JANUARY_DAYS, **options)
+    assert response.status_code == 200, response.text
+    group = _only_group(response.json())
+    assert (group["count"], group["max"], group["searched"], group["expected"]) == (count, maximum, count, 5)
+
+    flags = [f"--{k.replace('_', '-')}={v}" for k, v in options.items()]
+    result = CliRunner().invoke(
+        cli,
+        [
+            "statistics",
+            "--provider=dwd",
+            "--network=observation",
+            f"--parameters={_JANUARY_DAYS['parameters']}",
+            f"--timestamp={_JANUARY_DAYS['timestamp']}",
+            "--aggregate=count,max",
+            "--all",
+            *flags,
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert _only_group(json.loads(result.stdout)) == group
+
+
+@pytest.mark.synthetic_values
+def test_the_tool_takes_plausibility_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tool takes `plausibility` and refuses the mode of `range`, pointing to REST."""
+    serve_custom(monkeypatch, _ONE_IMPOSSIBLE, parameter="temperature_air_mean_2m")
+    result = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility": "soft"})
+    assert not result.is_error, result.content
+    assert _only_group(_structured(result))["max"] == 99.0
+    refused = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility_range": "soft"})
+    assert refused.is_error
+    assert "/api/v1/statistics takes plausibility_range" in refused.content[0].text
+    assert "the tool does not take it" in refused.content[0].text
+    # a value that changes nothing is let go: none, and the mode the check has
+    for value in (None, "hard"):
+        let_go = _tool({**_JANUARY_DAYS, "stations": "00001", "plausibility_range": value})
+        assert not let_go.is_error, let_go.content
+        assert _only_group(_structured(let_go))["max"] == 2.0
+
+
+@pytest.mark.synthetic_values
+def test_the_server_s_mode_of_a_check_holds_where_a_request_gives_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`statistics` follows `WD_TS_PLAUSIBILITY__RANGE`; the schema's default is held in `test_restapi.py`."""
+    serve_custom(monkeypatch, _ONE_IMPOSSIBLE, parameter="temperature_air_mean_2m")
+    monkeypatch.setenv("WD_TS_PLAUSIBILITY__RANGE", "soft")
+    response = _rest(**_JANUARY_DAYS)
+    assert response.status_code == 200, response.text
+    assert _only_group(response.json())["max"] == 99.0
+    assert _only_group(_rest(**_JANUARY_DAYS, plausibility_range="hard").json())["max"] == 2.0

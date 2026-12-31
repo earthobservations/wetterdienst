@@ -50,7 +50,13 @@ from wetterdienst.metadata.parameter_table import Aggregation  # noqa: TC001, ne
 from wetterdienst.metadata.renamed_options import COVERAGE_OPTIONS, RENAMED_OPTION_PARAMETERS, ROUTES_WITH_COVERAGE
 from wetterdienst.metadata.unit_type import UnitType  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.model.group_statistics import MAX_MISSING, parse_statistics
-from wetterdienst.model.limits import LIMITS_DESCRIPTION_REST, Limit, with_aliases_resolved, with_normal_names
+from wetterdienst.model.limits import (
+    LIMITS_DESCRIPTION_REST,
+    LIMITS_DESCRIPTION_STATISTICS,
+    Limit,
+    with_aliases_resolved,
+    with_normal_names,
+)
 from wetterdienst.model.metadata import parse_parameters, unknown_parameter_hint, whole_datasets_kept
 from wetterdienst.model.plausibility import CHECKS, Mode, default_mode, forecast_note, hard_means
 from wetterdienst.model.request import (
@@ -623,6 +629,15 @@ _ValueLimitsField = Annotated[
     dict[str, Limit] | None,
     Field(
         description=LIMITS_DESCRIPTION_REST + ' Given as a JSON object, e.g. {"temperature_air_mean_2m": [-30, 45], '
+        '"precipitation_amount": [null, 200]}. A name it leaves out keeps the server\'s WD_TS_VALUE_LIMITS '
+        "entry, if set."
+    ),
+]
+_StatisticsValueLimitsField = Annotated[
+    dict[str, Limit] | None,
+    Field(
+        description=LIMITS_DESCRIPTION_STATISTICS
+        + ' Given as a JSON object, e.g. {"temperature_air_mean_2m": [-30, 45], '
         '"precipitation_amount": [null, 200]}. A name it leaves out keeps the server\'s WD_TS_VALUE_LIMITS '
         "entry, if set."
     ),
@@ -1657,9 +1672,10 @@ _AggregateField = Annotated[
     str,
     Field(
         description="What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, "
-        "`latest`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` "
-        "come with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, "
-        "daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
+        "`latest`, `longest_run`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` "
+        "and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets "
+        "`filter`, which it needs, with its first date. A direction or a code has no mean or extreme; `sum` is for "
+        "amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
     ),
 ]
 _StatisticsByField = Annotated[
@@ -1840,6 +1856,29 @@ class StatisticsRequest(_RefusesRenamedParameters):
     first: _StatisticsFirstField = None
     per: _PerField = "station"
     max_rows: _StatisticsMaxRowsField = None
+
+    # the plausibility checks, as `values` takes them: what a `hard` check withholds is missing in a group
+    plausibility: _PlausibilityField = None
+    plausibility_range: _PlausibilityRangeField = "hard"
+    plausibility_elevation: _PlausibilityElevationField = "hard"
+    plausibility_stuck: _PlausibilityStuckField = "soft"
+    plausibility_consistency: _PlausibilityConsistencyField = "hard"
+    plausibility_floor: _PlausibilityFloorField = "hard"
+    plausibility_limits: _PlausibilityLimitsField = "hard"
+    plausibility_source: _PlausibilitySourceField = "soft"
+    plausibility_step: _PlausibilityStepField = "soft"
+    plausibility_relations: _PlausibilityRelationsField = "soft"
+    value_limits: _StatisticsValueLimitsField = None
+
+    @field_validator("value_limits", mode="before")
+    @classmethod
+    def validate_value_limits(cls, v: str | dict | None) -> dict | None:
+        """Validate the value limits: a mapping, or the JSON text of one."""
+        if not v:
+            return None
+        if isinstance(v, dict):
+            return v
+        return _load_json(v)
 
     format: _StatisticsFormatField = "json"
     pretty: _PrettyField = False

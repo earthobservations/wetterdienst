@@ -64,8 +64,8 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--aggregate`** · text · required
 
-  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` counts the values
-  that meet `--filter`.
+  One to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count`
+  counts the values that meet `--filter`, `longest_run` the most of them in a row (it needs a condition on `value`).
 
 - **`--by`** · text · optional
 
@@ -111,10 +111,26 @@ with `--rank` or `--distance`. Choose the time with
 
   At most this many groups in the whole answer (up to 10000), after `--first`.
 
+- **`--plausibility`** · one of `hard`, `soft` · optional
+
+  The mode of all checks. An option for a single check takes precedence.
+
+- **`--plausibility-range`**, **`--plausibility-elevation`**, **`--plausibility-consistency`**, **`--plausibility-floor`**, **`--plausibility-limits`** · one of `hard`, `soft` · default `hard`
+
+  The mode of one check.
+
+- **`--plausibility-stuck`**, **`--plausibility-step`**, **`--plausibility-source`**, **`--plausibility-relations`** · one of `hard`, `soft` · default `soft`
+
+  The mode of one check.
+
+- **`--value-limits`** · text · optional
+
+  Your own bounds, judged by the check `limits`, as `name=low:high`. Repeat the option for more parameters.
+
 <!-- /parameters -->
 <!-- /options -->
 
-`min`, `max`, `earliest` and `latest` come with their date (`min_at`, `latest_at`). Wind directions and weather codes
+`min`, `max`, `earliest`, `latest` and `longest_run` come with their date (`min_at`, `longest_run_at`). Wind directions and weather codes
 have no `mean`, `min` or `max`. `sum` works for amounts such as rain, and for daily or hourly temperatures. See
 [which aggregate for which parameter](../restapi/statistics.md#which-aggregate-for-which-parameter).
 

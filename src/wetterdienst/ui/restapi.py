@@ -965,7 +965,7 @@ class _StatisticsSeries(TypedDict):
     gaps: int | None
     over_groups: dict[str, _StatisticsOverGroups]
     # `rank` (`per=none`), the columns of `by`, each aggregate (and `<aggregate>_at` for `min`, `max`, `earliest`,
-    # `latest`), then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`
+    # `latest`, `longest_run`), then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`
     groups: list[dict[str, Any]]
 
 
@@ -1815,6 +1815,12 @@ def _openapi() -> dict[str, Any]:
         for endpoint, taking, applied in _ENDPOINT_SETTINGS
     }
     defaults[f"{API_PREFIX}/values"]["drop_nulls"] = server.drop_nulls
+    # `statistics` takes the modes of the checks as `values` does, which `/api/settings` reports under `values`
+    defaults[f"{API_PREFIX}/statistics"] = {
+        field: value
+        for field, value in defaults[f"{API_PREFIX}/values"].items()
+        if field in StatisticsRequest.model_fields and field.startswith("plausibility_")
+    }
     # a parameter several endpoints take sets one setting, which each reports alike
     defaults[f"{API_PREFIX}/settings"] = {
         field: value
@@ -3238,14 +3244,14 @@ def statistics(
 ) -> Response:
     """Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 
-    Stations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,
-    `mean`, `sum`, `min`, `max`, `earliest`, `latest`; `by`: `year`, `month`, `day`, `hour` (UTC). `filter=value<0`
-    counts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is
-    `complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless
-    `max_missing` allows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the
-    five warmest years; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete
-    groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out
-    with `filter`.
+    Stations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of
+    `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`; `by`: `year`, `month`, `day`, `hour`
+    (UTC). `filter=value<0` counts values below 0, and `longest_run` with it is the most steps in a row below 0. A
+    group says how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a
+    year the window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`,
+    `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest years; `per=none`
+    ranks across stations). `over_groups` is the min, max and mean over the complete groups. For single readings use
+    `values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.
 
     With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
     provider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each
@@ -3263,7 +3269,9 @@ def statistics(
     # outside the handlers: nothing of the caller's reaches the server's settings
     settings = Settings()
     # the shape is always long, whatever the server's default says
-    options = overlay_options(Options(), {"shape": "long"})
+    # the fields of the plausibility checks are those of `values`, so they are laid over the server's as there
+    options = _request_options(request, http_request.query_params.keys(), ValuesSettings)
+    options = overlay_options(options, {"shape": "long"})
     limits = limits_of(settings)
 
     result = _statistics(api, request, settings, options, limits)
