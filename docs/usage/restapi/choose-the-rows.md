@@ -474,6 +474,81 @@ the rows chosen before `max_rows`; a tool's answer that is cut to its budget kee
 
 </details>
 
+## A year of 1-minute rain
+
+A year has 525,600 minutes, more than the 500,000 rows of one JSON answer on the hosted server. Most minutes are dry,
+so ask for the wet ones, or take every minute as CSV.
+
+<!-- tabs -->
+
+**REST**
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=1_minute/precipitation/precipitation_amount" \
+  -d "stations=01975" \
+  -d "timestamp=2023-01-01/2023-12-31T23:59" \
+  -d "filter=value>0"
+```
+
+**Python**
+
+```python
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+request = DwdObservationRequest(
+    parameters=[
+        "1_minute/precipitation/precipitation_amount",
+    ],
+    start="2023-01-01",
+    end="2023-12-31T23:59",
+)
+result = request.filter_by_station_id("01975").values().all(filter="value>0")
+print(result.df)
+print(result.search.series.select("searched", "expected", "gaps"))
+```
+
+<!-- /tabs -->
+
+Every minute of the year, dry ones included, comes as CSV:
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=1_minute/precipitation/precipitation_amount" \
+  -d "stations=01975" \
+  -d "timestamp=2023-01-01/2023-12-31T23:59" \
+  -d "format=csv" \
+  -o rain-2023.csv
+```
+
+A minute that is not among the wet ones is dry or missing. `metadata.search.totals` tells which:
+
+| The totals | What it means |
+| --- | --- |
+| `searched` equals `expected` | every minute that is not in the answer was dry |
+| `searched` is lower | `expected` minus `searched` minutes have no value; the answer does not say which |
+
+`gaps` counts the missing minutes between the first and the last value. CSV and Parquet do not carry this report.
+
+<details>
+<summary>What was measured, and how to find the missing minutes</summary>
+
+Two real months at Hamburg-Fuhlsbüttel (June and July 2025), repeated six times to make a year of 525,600 minutes:
+
+| Request | Rows | Size | gzipped |
+| --- | --- | --- | --- |
+| `filter=value>0`, JSON | 23,197 | 4.7 MB | 108 KB |
+| `format=csv` | 525,600 | 46.8 MB | 1.5 MB |
+
+To see which minutes are missing, ask without the `filter`, for example as CSV, and look for the timestamps that are
+not there.
+
+</details>
+
 ## The grammar
 
 A condition is a column, an operator (`=`, `!=`, `<`, `<=`, `>`, `>=`) and a number. All conditions must hold: there

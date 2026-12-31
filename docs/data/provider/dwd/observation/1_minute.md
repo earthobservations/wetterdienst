@@ -5,6 +5,9 @@
 
 At the source: [source folder](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/1_minute/)
 
+A year of rain has more minutes than one JSON answer holds:
+[ask for the wet ones, or for CSV](../../../../usage/restapi/choose-the-rows.md#a-year-of-1-minute-rain).
+
 ## Datasets
 
 ### precipitation
