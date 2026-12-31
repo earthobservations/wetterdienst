@@ -16,6 +16,8 @@ let the others pass.
 - **JSON, GeoJSON and NDJSON** (REST, MCP, the command line): the `warnings` of the `metadata` block, in the `end` line of a
   stream. See [partial answers](restapi/partial-answers.md).
 - **Compact** (`format=compact`, and what an MCP tool answers unless asked otherwise): a line of the header for each warning.
+- **Parquet** (`format=parquet` of `values`): the `warnings` of the block in the file, and the `X-Wetterdienst-Warnings`
+  header.
 - **CSV and charts over REST**: no place for them, so the `X-Wetterdienst-Warnings` header has the codes, comma-separated.
   A streamed CSV sends its headers once the first station is read, so they hold only the warnings raised up to then:
   one that is raised as the walk goes on or when it ends (such as `station-without-rows`, `parameter-without-rows`,

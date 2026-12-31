@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 
 from tests.conftest import is_no_such_option
 from wetterdienst.exceptions import StationNotFoundError
+from wetterdienst.io.formats import BINARY_FORMATS
 from wetterdienst.model.request import DEFAULT_NAME_RANK, DEFAULT_NAME_RANK_LISTING
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
@@ -877,7 +878,9 @@ def test_every_field_of_a_request_is_an_option_and_an_mcp_argument(model: type[B
         # a choice of the command line is the choice of the request
         choices = next((o["enum"] for o in schema[name].get("anyOf", [schema[name]]) if "enum" in o), None)
         if isinstance(param.type, click.Choice) and choices is not None:
-            assert {c.lower() for c in param.type.choices} == {c.lower() for c in choices}, name
+            # but for a format that is a file (GH-4781): the command line writes it with `--target`
+            written = set(BINARY_FORMATS) if name == "format" else set()
+            assert {c.lower() for c in param.type.choices} == {c.lower() for c in choices} - written, name
 
 
 def test_every_cli_only_entry_is_an_option_some_command_has_without_a_field() -> None:

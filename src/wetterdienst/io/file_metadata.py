@@ -18,6 +18,7 @@ recorded since the command or request began (`begin_response`), and for a librar
 from __future__ import annotations
 
 import os
+from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -26,6 +27,8 @@ from wetterdienst.util.json_util import dumps_json
 from wetterdienst.util.response_warnings import warnings_of
 
 if TYPE_CHECKING:
+    import polars as pl
+
     from wetterdienst.io.export import ExportMixin
     from wetterdienst.model.group_statistics import StatisticsResult
     from wetterdienst.model.result import HistoryResult
@@ -126,6 +129,13 @@ def block_attributes(block: dict[str, Any]) -> dict[str, str]:
         **{key: value for key, value in parts.items() if value},
         BLOCK_KEY: dumps_json(block, ensure_ascii=False),
     }
+
+
+def parquet_bytes(df: pl.DataFrame, block: dict[str, Any] | None) -> bytes:
+    """Write a frame as a Parquet file in memory, with the `block` in its key-value metadata where there is one."""
+    buffer = BytesIO()
+    df.write_parquet(buffer, metadata=None if block is None else block_attributes(block))
+    return buffer.getvalue()
 
 
 def sidecar_path(filepath: str | os.PathLike[str]) -> Path:

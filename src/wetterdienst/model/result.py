@@ -599,8 +599,8 @@ class StationsResult(_EqualByFields, ExportMixin):
     #: Empty for a result built by hand
     warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
 
-    #: renders every format, the compact one included (GH-4513)
-    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
+    #: renders every format but Parquet, the compact one included (GH-4513)
+    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset({"parquet"})
 
     @property
     def settings(self) -> Settings:
@@ -1327,6 +1327,32 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
             return self.df
         return self._lengthen(self.df, with_flags=True)
 
+    def to_parquet(self, *, with_metadata: bool = False) -> bytes:
+        """Write the rows as a Parquet file, with the licence, the credit line and the date in its key-value metadata.
+
+        What `to_target` writes for a `.parquet` file. The keys are `attribution`, `license`, `license_url`,
+        `provider`, `processing_note`, `retrieved_at`, `data_updated_at` (each where there is one) and
+        `wetterdienst_metadata`, the whole `metadata` block of the REST API as JSON.
+
+        Args:
+            with_metadata: Add to the block the unit of every parameter and what `quality_flags` holds.
+
+        Returns:
+            The bytes of the file
+
+        Raises:
+            ExportRefusedError: `with_metadata` for a request that the `Wetterdienst` registry does not name, which has
+                no provider to describe. Without it, such a file is written with no metadata.
+
+        """
+        from wetterdienst.io.file_metadata import metadata_block, parquet_bytes, require_block  # noqa: PLC0415
+
+        if with_metadata:
+            block = require_block(self, heavy=True, beside="the Parquet file")
+        else:
+            block = metadata_block(self, heavy=False)
+        return parquet_bytes(self.df, block)
+
     def to_compact(self, *, with_metadata: bool = False) -> str:
         """Write the values as compact text: a header, the stations and a table of values for each series (GH-4445).
 
@@ -1987,8 +2013,8 @@ class InterpolatedValuesResult(_ValuesResult[list[_InterpolatedValuesItemDict], 
     """Result class for interpolated values."""
 
     _derived: ClassVar[bool] = True
-    #: renders every format, the compact one included (GH-4513)
-    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
+    #: renders every format but Parquet, the compact one included (GH-4513)
+    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset({"parquet"})
 
     stations: StationsResult
     df: pl.DataFrame
@@ -2147,8 +2173,8 @@ class SummarizedValuesResult(_ValuesResult[list[_SummarizedValuesItemDict], _Sum
     """Calculate summary of stations and parameters."""
 
     _derived: ClassVar[bool] = True
-    #: renders every format, the compact one included (GH-4513)
-    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
+    #: renders every format but Parquet, the compact one included (GH-4513)
+    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset({"parquet"})
 
     stations: StationsResult
     df: pl.DataFrame

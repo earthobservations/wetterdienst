@@ -14,7 +14,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/values" \
   -d "format=ndjson"
 ```
 
-`json` and `geojson` are one body. To read a stream in Python, with polars or into a file, see
+`json`, `geojson`, `compact` and `parquet` are one body. To read a stream in Python, with polars or into a file, see
 [Getting more than the limit](../large-requests.md#stream-it).
 
 ## NDJSON
