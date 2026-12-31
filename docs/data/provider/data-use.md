@@ -90,6 +90,7 @@ cache.
   five minutes, so a second question within that time is not a second download. Exceptions:
   - twelve hours: the files of CHMI and of the Met Office, DWD's road, phenology and RADOLAN radar files, and the runs
     of a DWD forecast that no longer change;
+  - one week for FMI's answers for windows that ended over 30 days ago, five minutes for newer ones;
   - no expiry for a period that no longer changes (the days before today of LHMT, the years before last of
     Météo-France's observations, the years before this one of its synop), five minutes for the current one;
   - one week for the historical archives of HungaroMet, one hour for its `recent` ones and five minutes for its `now` ones;

@@ -296,7 +296,7 @@ def test_a_repeat_is_not_promised_to_get_further_where_the_copies_expire_first()
     """FMI keeps what is recent 5 minutes and counts 600 over 5 minutes."""
     detail = timeout_detail(60, waits_for="opendata.fmi.fi")
     assert "made again" not in detail
-    assert "windows that ended over 30 days ago is kept for a week" in detail
+    assert "older than 30 days is mostly kept for a week" in detail
     assert "made again within 5 minutes" in timeout_detail(60, waits_for="dataset.api.hub.geosphere.at")
 
 

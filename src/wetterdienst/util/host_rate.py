@@ -59,8 +59,7 @@ LIMITS: dict[str, RateLimit] = {
         301.0,
         "FMI (opendata.fmi.fi)",
         "600 requests in 5 minutes",
-        "What was read for windows that ended over 30 days ago is kept for a week, so a repeat need not ask "
-        "for it again.",
+        "What was read of data older than 30 days is mostly kept for a week, so a repeat asks for less.",
     ),
     # their 240 an hour is not held: it would be a wait of up to an hour
     "dataset.api.hub.geosphere.at": RateLimit(

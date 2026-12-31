@@ -251,15 +251,16 @@ class FmiObservationValues(TimeseriesValues):
         df = parse_fmi_observations(content)
         # an empty result is normally a station reporting no data; distinguish a genuine server
         # error (returned as an ExceptionReport with HTTP 200, or some other page) so it is not silently swallowed.
-        if df.is_empty() and not is_feature_collection(content):
+        if df.is_empty() and (not is_feature_collection(content) or b"ExceptionReport" in content):
             # a request the server turns down (a parameter or a query it does not have) is the same at the next
             # request; any other exception, a rate limit or a failure of its own, may be gone
             codes = set(extract_exception_codes(content))
             note_skipped_download(SkipCause.REFUSED if codes & _REQUEST_ERROR_CODES else SkipCause.MAINTENANCE)
             said = extract_exception_text(content) or "an answer that is no list of observations"
             log.warning(f"FMI returned an exception for station {station_id}: {said}")
-            # the answer is in the cache as any other is: not for a week. Dropped at most once in a cooldown, so
-            # that an exception FMI goes on reporting is not asked for again by every request
+            # the answer is in the cache as any other is, and is not to stay a week. Dropped as any body that cannot
+            # be used, at most once in a cooldown, so that FMI is not asked for an error it goes on reporting by every
+            # request: a second one within the cooldown stays until a later read, itself answered from it, drops it
             if ttl is not CacheExpiry.FIVE_MINUTES:
                 drop_cached_file(
                     url,

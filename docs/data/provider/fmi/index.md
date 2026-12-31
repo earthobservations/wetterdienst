@@ -82,10 +82,11 @@ The [MCP](../../../usage/mcp.md) tool `values`:
   past its timeout is a 504 or, where it is streamed, breaks off ([as for LHMT](../lhmt/index.md#requests-a-minute)). A
   request is at most 7 days of hourly or finer data of one station, so 600 are over 11 years.
 - **Cache:** the answer for a week of hourly, or a year of daily, data that ended over 30 days ago is kept for a week,
-  a newer one for 5 minutes. FMI checks observations by hand some time after they are made, so a correction can show up
-  to a week late. A long request that runs out of time over REST or MCP gets further when it is made again, unless more
-  than 600 of its files are newer. One year of all hourly parameters of one station takes about 55 MB in the cache, of
-  daily ones about 1 MB.
+  a newer one for 5 minutes. FMI checks observations by hand some time after they are made
+  ([metadata record](https://www.paikkatietohakemisto.fi/geonetwork/srv/api/records/bf238561-eb04-4c0b-b9dc-113fb5c6b3c4),
+  in Finnish), so a correction can show up to a week late. A long request that runs out of time over REST or MCP
+  usually gets further when it is made again, unless many of its files are newer. One year of all hourly parameters of
+  one station takes about 55 MB in the cache, of daily ones about 1 MB.
 
 ## Networks
 
