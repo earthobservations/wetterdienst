@@ -18,7 +18,7 @@ docker run -it --rm --publish=7890:7890 ghcr.io/earthobservations/wetterdienst
 
 | Address | Answers |
 | --- | --- |
-| <http://localhost:7890> | the version and links to the pages below, as JSON |
+| <http://localhost:7890> | the version and links to the reference, the MCP server and the documentation, as JSON |
 | <http://localhost:7890/docs> | the reference of the [REST API](restapi.md), whose routes start with `/api/v1` |
 | <http://localhost:7890/mcp/v1> | the [MCP server](mcp.md) |
 | <http://localhost:7890/health> | whether the server runs |
@@ -29,7 +29,7 @@ Run a command of the command line:
 docker run -it --rm ghcr.io/earthobservations/wetterdienst wetterdienst --version
 ```
 
-The image has wetterdienst's extras installed, so most features work without installing anything more.
+The image has several of wetterdienst's extras installed, so most features work without installing anything more.
 
 <details>
 <summary>
