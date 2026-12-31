@@ -1335,7 +1335,8 @@
     "tooFar": "Binnen {reach} km vun dien Standort liggt keen Station. De neegste, {station}, is {distance} weg un warrt dorüm nich utsöcht.",
     "lookupFailed": "De neegste Station leet sik nich afropen. Versöök dat noch mal oder bruuk dat Söken.",
     "here": "Fraagt warrt na {name}, de Station {distance} vun dien Standort af.",
-    "noteKostra": "Op ungefähr 1 km rundt un bruukt, üm de Regentabell vun siene Rasterzell optoropen un de Kaart dorop to zentreren. He steiht nich in de Adress vun de Siet un blifft blots in disse Browser bewahrt, wenn du dat Höken sett'st."
+    "noteKostra": "Op ungefähr 1 km rundt un bruukt, üm de Regentabell vun siene Rasterzell optoropen un de Kaart dorop to zentreren. He steiht nich in de Adress vun de Siet un blifft blots in disse Browser bewahrt, wenn du dat Höken sett'st.",
+    "nearestWeather": "Station {name}, {distance} vun dien Position. Se hett en WMO-Nummer, de en Wetterstation kennteken deit; de neegere {closer}, {closerDistance} weg, hett keen un meet villicht blots Regen."
   },
   "place": {
     "fieldLabel": "Oort söken",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Reeg.",
       "placeWmo": "{place}: Station {station}, {distance} weg. Se hett en Nummer vun de Weltorganisatschoon för Meteorologie, de en Wetterstation kennteken deit; de neegere {closer}, {closerDistance} weg, hett keen un meet villicht blots Regen.",
       "stationsFailed": "De List vun de Stationen kunn nich laadt warrn.",
-      "outage": "De NOAA hett nich de Datei vun elk Station levert, dorüm köönt Weerten fehlen; dat is keen Lock in de Reeg."
+      "outage": "De NOAA hett nich de Datei vun elk Station levert, dorüm köönt Weerten fehlen; dat is keen Lock in de Reeg.",
+      "rowFailed": "Kunn nich laadt warrn.",
+      "failed": "Nich elke Meetgrött kunn vun de NOAA laadt warrn."
     }
   },
   "getData": {

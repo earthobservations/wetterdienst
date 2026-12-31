@@ -34,6 +34,8 @@ export interface ReportContext {
   sharedByCount: readonly number[]
   /** Where the numbers come from: DWD where none is said */
   source?: 'dwd' | 'ghcn'
+  /** Measures whose request failed: their rows say that, and not that the records hold none */
+  failed?: readonly MeasureId[]
   period: PeriodYears
   rollups: readonly MeasureRollup[]
   overlap: Overlap
@@ -278,6 +280,16 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       fewerThanHeading: fewer,
       note: null,
     }
+    if (context.failed?.includes(measure.id)) {
+      row.fewerThanHeading = false
+      row.note = t('compare.ghcn.rowFailed')
+      return row
+    }
+    if (context.failed?.includes(measure.id)) {
+      row.fewerThanHeading = false
+      row.note = t('compare.ghcn.rowFailed')
+      return row
+    }
     if (rollup.commonMonthYears) {
       const counts = rollup.commonMonthYears
       const least = Math.min(...counts)
@@ -313,7 +325,8 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
         speech: none ? t('compare.row.equal', { a, b }) : t(difference > 0 ? 'compare.row.higher' : 'compare.row.lower', { a, b, size }),
       }
     })
-    if (fewer)
+    // (GHCN's rows say their years month by month, above)
+    if (fewer && !rollup.commonMonthYears)
       row.note = t('compare.row.years', { years })
     return row
   })

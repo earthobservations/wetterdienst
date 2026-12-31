@@ -1335,7 +1335,8 @@
     "tooFar": "Ingen station ligger inden for {reach} km af din placering. Den nærmeste, {station}, er {distance} væk og vælges derfor ikke.",
     "lookupFailed": "Den nærmeste station kunne ikke slås op. Prøv igen, eller brug søgningen.",
     "here": "Der spørges om {name}, stationen {distance} fra din placering.",
-    "noteKostra": "Afrundet til omkring 1 km og brugt til at slå nedbørstabellen op for dens gittercelle og til at centrere kortet på den. Den skrives ikke i sidens adresse og bliver kun i denne browser, hvis du sætter hak."
+    "noteKostra": "Afrundet til omkring 1 km og brugt til at slå nedbørstabellen op for dens gittercelle og til at centrere kortet på den. Den skrives ikke i sidens adresse og bliver kun i denne browser, hvis du sætter hak.",
+    "nearestWeather": "Station {name}, {distance} fra din position. Den har et WMO-nummer, som kendetegner en vejrstation; den nærmere {closer}, {closerDistance} væk, har intet og måler måske kun regn."
   },
   "place": {
     "fieldLabel": "Find et sted",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: station {station}, {distance} væk. Den nærmere station {closer}, {closerDistance} væk, har en for kort række til {from}–{to}.",
       "placeWmo": "{place}: station {station}, {distance} væk. Den har et nummer fra Verdens Meteorologiske Organisation, som kendetegner en vejrstation; den nærmere {closer}, {closerDistance} væk, har intet og måler måske kun regn.",
       "stationsFailed": "Listen over stationer kunne ikke indlæses.",
-      "outage": "NOAA leverede ikke filen for alle stationer, så der kan af den grund mangle værdier; det er ikke et hul i rækken."
+      "outage": "NOAA leverede ikke filen for alle stationer, så der kan af den grund mangle værdier; det er ikke et hul i rækken.",
+      "rowFailed": "Kunne ikke indlæses.",
+      "failed": "Ikke alle størrelser kunne indlæses fra NOAA."
     }
   },
   "getData": {

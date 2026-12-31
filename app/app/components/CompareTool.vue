@@ -147,20 +147,26 @@ watch([sides, reference, view, period, source], () => {
 // ---- the stations -----------------------------------------------------------------------------------------------------------
 
 const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...options, ...API_FETCH })
+/** The source whose list failed: the error and the list of the one before stand until the new one is in */
+const failedSource = ref<CompareSource | null>(null)
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
   'compare-stations',
   // a list that no answer comes to is given up, and is a failure like any other (GH-5094)
   async () => {
     const of = source.value
+    failedSource.value = null
     const list = await withinDeadline(async signal => of === 'dwd'
       ? await fetchCompareStations((url, options) => compareFetch(url, { ...options, signal }))
-      : { stations: stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })) as Station[], outage: false }, of === 'dwd' ? undefined : GHCN_LIST_TIMEOUT_MS)
+      : { stations: stationsOfColumns(await $fetch<GhcnStationColumns>(GHCN_STATIONS_ROUTE, { ...API_FETCH, signal })) as Station[], outage: false }, of === 'dwd' ? undefined : GHCN_LIST_TIMEOUT_MS).catch((error: unknown) => {
+      failedSource.value = of
+      throw error
+    })
     return { ...list, source: of }
   },
   { watch: [source] },
 )
 /** The list could not be had, or DWD did not deliver all of it: no station is then said not to be in it, and none is said to be missing near a place */
-const listFailed = computed(() => !!stationsError.value || !!stationsData.value?.outage)
+const listFailed = computed(() => (!!stationsError.value && failedSource.value === source.value) || (!!stationsData.value?.outage && stationsData.value.source === source.value))
 // asked again when the connection returns, as the Retry would (GH-4866)
 useRetryWhenOnline(() => listFailed.value && !stationsPending.value, () => refreshStations())
 /** The last whole list: a list that may be partial is no list (a place would take a station of the part there is, and keep it), and a failed Retry does not take away the one the page has */
@@ -212,8 +218,8 @@ function stationForPlaceOf(place: PlaceInLink) {
   const weather = resolve(candidates.value.filter(station => station.wmo_id))
   if (weather?.enough)
     return weather
-  const any = resolve(candidates.value)
-  return any?.enough ? any : weather ?? any
+  // where no record is long enough, this is the closest of all, which is what the page then calls it
+  return resolve(candidates.value)
 }
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
@@ -267,7 +273,16 @@ watch(() => source.value === 'ghcn' ? [...sides.value.map(side => side.id), ...n
   }
 }, { immediate: true })
 /** The same with the heights GHCN's list of all stations does not hold */
-const near = computed(() => source.value === 'dwd' ? nearFound.value : nearFound.value.map(entries => entries.map(entry => ({ ...entry, station: { ...entry.station, elevation: heights.value[entry.station.station_id] ?? null } }))))
+const near = computed(() => source.value === 'dwd'
+  ? nearFound.value
+  : nearFound.value.map((entries) => {
+      const of = (station: Station) => heights.value[station.station_id] ?? null
+      const closest = entries[0] ? of(entries[0].station) : null
+      return entries.map((entry, at) => {
+        const elevation = of(entry.station)
+        return { ...entry, station: { ...entry.station, elevation }, heightDifference: at === 0 || closest === null || elevation === null ? null : Math.round(elevation - closest) }
+      })
+    }))
 
 /** What the page made of each place: the closer station it passed over for its short record, or that none has a record long enough (only where the station in use is the one it found) */
 const placeNotes = computed(() => sides.value.map((side) => {
@@ -401,12 +416,15 @@ async function load(keep = false, compared = false) {
   const request: CompareFetch = (url, options) => compareFetch(url, { ...options, signal })
   try {
     const read = source.value === 'ghcn'
-      ? await fetchGhcnRecords(request, [...ids].sort(), years, (now) => { step.value = now })
+      ? await fetchGhcnRecords(request, [...ids].sort(), years, (now) => {
+          if (mine === generation)
+            step.value = now
+        }, signal)
       : await fetchCompareRecords(request, [...ids].sort(), years)
-    if (mine !== generation || (keep && (read.notRead.length || (compared && hasOutage(read)))))
+    if (mine !== generation || (keep && (read.notRead.length || read.failed?.length || (compared && hasOutage(read)))))
       return
     // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
-    if (!read.notRead.length && !hasOutage(read))
+    if (!read.notRead.length && !read.failed?.length && !hasOutage(read))
       answers.set(key, read)
     records.value = read
     loadedPeriod.value = years
@@ -504,6 +522,7 @@ const context = computed(() => {
     // what the first two have in common, then with each side added: what an added side costs
     sharedByCount: months.slice(1).map((_, index) => overlapOf(rollUpAll(months.slice(0, index + 2), years, source.value), years).shared),
     units: read.units,
+    failed: read.failed,
     outage: hasOutage(read),
     language: formatLanguage.value,
     t,
@@ -830,6 +849,12 @@ const sameStation = computed(() => {
             <div v-if="unread.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-partial">
               <p class="text-sm text-red-600 dark:text-red-400">
                 {{ t(source === 'ghcn' ? 'compare.ghcn.notRead' : 'compare.notRead', { stations: unread.map(sideLabel).join(', ') }) }}
+              </p>
+              <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+            </div>
+            <div v-if="records?.failed?.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-failed-measures">
+              <p class="text-sm text-red-600 dark:text-red-400">
+                {{ t('compare.ghcn.failed') }}
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
             </div>

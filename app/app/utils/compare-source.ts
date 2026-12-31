@@ -52,6 +52,8 @@ export interface CompareRecords {
   warnings: ResponseWarning[]
   /** The stations asked for whose turn did not come before the answer was due (`timeout-partial`), asked for again once */
   notRead: string[]
+  /** Measures whose request failed, of GHCN, whose measures take several requests */
+  failed?: MeasureId[]
 }
 
 /** The code of the warning of an answer that was cut short by the time it may take: the stations it did not read are the ones with no series */

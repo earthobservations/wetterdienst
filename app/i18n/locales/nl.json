@@ -1335,7 +1335,8 @@
     "tooFar": "Er ligt geen station binnen {reach} km van je locatie. Het dichtstbijzijnde, {station}, ligt op {distance} en wordt daarom niet gekozen.",
     "lookupFailed": "Het dichtstbijzijnde station kon niet worden opgezocht. Probeer het opnieuw of gebruik het zoeken.",
     "here": "De vraag gaat over {name}, het station op {distance} van je locatie.",
-    "noteKostra": "Afgerond op ongeveer 1 km en gebruikt om de neerslagtabel van de bijbehorende rastercel op te zoeken en de kaart erop te centreren. Ze wordt niet in het adres van de pagina gezet en blijft alleen in deze browser staan als je het vakje aanvinkt."
+    "noteKostra": "Afgerond op ongeveer 1 km en gebruikt om de neerslagtabel van de bijbehorende rastercel op te zoeken en de kaart erop te centreren. Ze wordt niet in het adres van de pagina gezet en blijft alleen in deze browser staan als je het vakje aanvinkt.",
+    "nearestWeather": "Station {name}, op {distance} van je positie. Het heeft een WMO-nummer, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen."
   },
   "place": {
     "fieldLabel": "Zoek een plaats",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte reeks voor {from}–{to}.",
       "placeWmo": "{place}: station {station}, op {distance}. Het heeft een nummer van de Wereld Meteorologische Organisatie, dat een weerstation aanduidt; het dichterbijzijnde {closer}, op {closerDistance}, heeft er geen en meet misschien alleen regen.",
       "stationsFailed": "De lijst met stations kon niet worden geladen.",
-      "outage": "De NOAA heeft niet het bestand van elk station geleverd, dus daardoor kunnen waarden ontbreken; dat is geen gat in de reeks."
+      "outage": "De NOAA heeft niet het bestand van elk station geleverd, dus daardoor kunnen waarden ontbreken; dat is geen gat in de reeks.",
+      "rowFailed": "Kon niet worden geladen.",
+      "failed": "Niet elke grootheid kon bij de NOAA worden geladen."
     }
   },
   "getData": {

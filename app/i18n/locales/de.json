@@ -1335,7 +1335,8 @@
     "tooFar": "Keine Station liegt innerhalb von {reach} km um deinen Standort. Die nächste, {station}, ist {distance} entfernt und wird deshalb nicht gewählt.",
     "lookupFailed": "Die nächste Station konnte nicht abgefragt werden. Versuche es erneut oder nutze die Suche.",
     "here": "Gefragt wird nach {name}, der Station {distance} von deinem Standort entfernt.",
-    "noteKostra": "Auf etwa 1 km gerundet und genutzt, um die Niederschlagstabelle seiner Rasterzelle abzurufen und die Karte auf ihn zu zentrieren. Er steht nicht in der Adresse der Seite und bleibt nur in diesem Browser, wenn du das Häkchen setzt."
+    "noteKostra": "Auf etwa 1 km gerundet und genutzt, um die Niederschlagstabelle seiner Rasterzelle abzurufen und die Karte auf ihn zu zentrieren. Er steht nicht in der Adresse der Seite und bleibt nur in diesem Browser, wenn du das Häkchen setzt.",
+    "nearestWeather": "Station {name}, {distance} von deiner Position. Die Station hat eine WMO-Nummer, die eine Wetterstation kennzeichnet; die nähere {closer}, {closerDistance} entfernt, hat keine und misst vielleicht nur Regen."
   },
   "place": {
     "fieldLabel": "Ort suchen",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: Station {station}, {distance} entfernt. Die nähere Station {closer}, {closerDistance} entfernt, hat für {from}–{to} eine zu kurze Reihe.",
       "placeWmo": "{place}: Station {station}, {distance} entfernt. Die Station hat eine Nummer der Weltorganisation für Meteorologie, die eine Wetterstation kennzeichnet; die nähere {closer}, {closerDistance} entfernt, hat keine und misst vielleicht nur Regen.",
       "stationsFailed": "Die Liste der Stationen konnte nicht geladen werden.",
-      "outage": "Die NOAA hat nicht die Datei jeder Station geliefert, daher können aus diesem Grund Werte fehlen; das ist keine Lücke in der Reihe."
+      "outage": "Die NOAA hat nicht die Datei jeder Station geliefert, daher können aus diesem Grund Werte fehlen; das ist keine Lücke in der Reihe.",
+      "rowFailed": "Konnte nicht geladen werden.",
+      "failed": "Nicht jede Messgröße konnte von der NOAA geladen werden."
     }
   },
   "getData": {

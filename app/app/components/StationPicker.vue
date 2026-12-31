@@ -563,7 +563,11 @@ async function onPosition(point: Point) {
       return
     }
     addPick(station)
-    found.value = t('location.nearest', { name: stationShortLabel(station), distance: away })
+    // a preferred station that is not the nearest is not called that: the nearer one is named as passed over
+    const nearer = props.locate === 'list' && props.prefer ? nearestReporting(point, props.stations)?.station : undefined
+    found.value = nearer && nearer.station_id !== station.station_id
+      ? t('location.nearestWeather', { name: stationShortLabel(station), distance: away, closer: stationShortLabel(nearer), closerDistance: formatDistance(distanceKm(point, nearer as Point), locale.value) })
+      : t('location.nearest', { name: stationShortLabel(station), distance: away })
   }
   catch {
     if (mine === lookup)

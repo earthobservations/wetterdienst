@@ -39,10 +39,11 @@ export const GHCN_REQUESTS: readonly GhcnRequest[] = [
 export type GhcnStep = 'temperatures' | 'rest'
 
 /** The records of GHCN stations over the period; a station whose turn did not come before an answer was due is asked for again */
-export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly string[], period: PeriodYears, onStep: (step: GhcnStep) => void): Promise<CompareRecords> {
+export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly string[], period: PeriodYears, onStep: (step: GhcnStep) => void, signal?: AbortSignal): Promise<CompareRecords> {
   const records: CompareRecords = { months: new Map(), names: new Map(), units: { frostDays: '', summerDays: '' }, provider: null, warnings: [], notRead: [] }
   const notRead = new Set<string>()
-  async function read(request: GhcnRequest, stations: readonly string[] = stationIds) {
+  const failed = new Set<MeasureId>()
+  async function read(request: GhcnRequest, stations: readonly string[] = stationIds, later = false) {
     let ids = [...stations]
     let repeated = false
     while (ids.length) {
@@ -60,9 +61,17 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
         },
       })
       // a station too slow to be answered even alone is a failure and no partial answer: the ones that did arrive are kept
-      const answer = await (repeated ? asking.catch(() => null) : asking)
+      // the same for a later request, whose measures alone are then missing; a load given up is neither, and ends here
+      const answer = await asking.catch((error: unknown) => {
+        if (signal?.aborted || !(repeated || later))
+          throw error
+        return null
+      })
       if (!answer) {
-        ids.forEach(station => notRead.add(station))
+        if (repeated)
+          ids.forEach(station => notRead.add(station))
+        else
+          Object.values(request.parameters).forEach(measure => failed.add(measure))
         return
       }
       repeated = true
@@ -85,9 +94,13 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
         records.provider = { attribution: provider.attribution ?? null, license: provider.license ?? null }
       const warnings: ResponseWarning[] = answer.metadata?.warnings ?? []
       records.warnings.push(...warnings)
-      if (!warnings.some(warning => warning.code === TIMEOUT_PARTIAL))
+      const partial = warnings.find(warning => warning.code === TIMEOUT_PARTIAL)
+      if (!partial)
         return
-      const left = ids.filter(station => !seen.has(station))
+      // the warning names the stations not read: a station read and found empty has no series either
+      const left = ids.filter(station => partial.stations ? partial.stations.includes(station) : !seen.has(station))
+      if (!left.length)
+        return
       if (left.length === ids.length) {
         left.forEach(station => notRead.add(station))
         return
@@ -101,7 +114,8 @@ export async function fetchGhcnRecords(fetch: CompareFetch, stationIds: readonly
   onStep('rest')
   // a station the temperatures could not be read for is not asked for again
   const arrived = stationIds.filter(station => !notRead.has(station))
-  await Promise.all(rest.map(request => read(request, arrived)))
+  await Promise.all(rest.map(request => read(request, arrived, true)))
   records.notRead = [...notRead]
+  records.failed = [...failed]
   return records
 }

@@ -1335,7 +1335,8 @@
     "tooFar": "No hay ninguna estación a menos de {reach} km de tu ubicación. La más cercana, {station}, está a {distance}, por eso no se elige.",
     "lookupFailed": "No se pudo buscar la estación más cercana. Inténtalo de nuevo o usa la búsqueda.",
     "here": "Se pregunta por {name}, la estación a {distance} de tu ubicación.",
-    "noteKostra": "Redondeada a aproximadamente 1 km y usada para consultar la tabla de lluvia de su celda y centrar el mapa en ella. No se escribe en la dirección de la página y solo se queda en este navegador si marcas la casilla."
+    "noteKostra": "Redondeada a aproximadamente 1 km y usada para consultar la tabla de lluvia de su celda y centrar el mapa en ella. No se escribe en la dirección de la página y solo se queda en este navegador si marcas la casilla.",
+    "nearestWeather": "Estación {name}, a {distance} de tu posición. Tiene un número OMM, que distingue a una estación meteorológica; {closer}, más cercana, a {closerDistance}, no lo tiene y quizá solo mida la lluvia."
   },
   "place": {
     "fieldLabel": "Buscar un lugar",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: estación {station}, a {distance}. La estación más cercana {closer}, a {closerDistance}, tiene un registro demasiado corto para {from}–{to}.",
       "placeWmo": "{place}: estación {station}, a {distance}. Tiene un número de la Organización Meteorológica Mundial, que distingue a una estación meteorológica; {closer}, más cercana, a {closerDistance}, no lo tiene y quizá solo mida la lluvia.",
       "stationsFailed": "No se pudo cargar la lista de estaciones.",
-      "outage": "La NOAA no entregó el archivo de todas las estaciones, por lo que pueden faltar cifras por ese motivo, lo que no es un hueco en el registro."
+      "outage": "La NOAA no entregó el archivo de todas las estaciones, por lo que pueden faltar cifras por ese motivo, lo que no es un hueco en el registro.",
+      "rowFailed": "No se pudo cargar.",
+      "failed": "No se pudieron cargar todas las medidas de la NOAA."
     }
   },
   "getData": {

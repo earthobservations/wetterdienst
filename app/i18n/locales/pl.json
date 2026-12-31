@@ -1335,7 +1335,8 @@
     "tooFar": "W promieniu {reach} km od Twojej lokalizacji nie ma żadnej stacji. Najbliższa, {station}, jest oddalona o {distance}, więc nie zostaje wybrana.",
     "lookupFailed": "Nie udało się wyszukać najbliższej stacji. Spróbuj ponownie lub użyj wyszukiwania.",
     "here": "Pytanie dotyczy miejsca {name}, stacji oddalonej o {distance} od Twojej lokalizacji.",
-    "noteKostra": "Zaokrąglona do około 1 km i używana do wyszukania tabeli opadów jej komórki siatki oraz do wyśrodkowania mapy na niej. Nie trafia do adresu strony i zostaje w tej przeglądarce tylko wtedy, gdy zaznaczysz pole."
+    "noteKostra": "Zaokrąglona do około 1 km i używana do wyszukania tabeli opadów jej komórki siatki oraz do wyśrodkowania mapy na niej. Nie trafia do adresu strony i zostaje w tej przeglądarce tylko wtedy, gdy zaznaczysz pole.",
+    "nearestWeather": "Stacja {name}, {distance} od Twojej pozycji. Ma numer WMO, który oznacza stację meteorologiczną; bliższa {closer}, {closerDistance} stąd, go nie ma i może mierzyć tylko deszcz."
   },
   "place": {
     "fieldLabel": "Znajdź miejsce",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: stacja {station}, {distance} stąd. Bliższa stacja {closer}, {closerDistance} stąd, ma zbyt krótką serię dla {from}–{to}.",
       "placeWmo": "{place}: stacja {station}, {distance} stąd. Ma numer Światowej Organizacji Meteorologicznej, który oznacza stację meteorologiczną; bliższa {closer}, {closerDistance} stąd, go nie ma i może mierzyć tylko deszcz.",
       "stationsFailed": "Nie udało się wczytać listy stacji.",
-      "outage": "NOAA nie dostarczyła pliku każdej stacji, więc z tego powodu może brakować wartości; to nie jest luka w serii."
+      "outage": "NOAA nie dostarczyła pliku każdej stacji, więc z tego powodu może brakować wartości; to nie jest luka w serii.",
+      "rowFailed": "Nie udało się wczytać.",
+      "failed": "Nie udało się wczytać z NOAA wszystkich wielkości."
     }
   },
   "getData": {

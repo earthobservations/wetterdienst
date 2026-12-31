@@ -1335,7 +1335,8 @@
     "tooFar": "V okruhu {reach} km od tvé polohy není žádná stanice. Nejbližší, {station}, je vzdálená {distance}, proto se nevybírá.",
     "lookupFailed": "Nejbližší stanici se nepodařilo vyhledat. Zkus to znovu nebo použij vyhledávání.",
     "here": "Dotaz se týká místa {name}, stanice {distance} od tvé polohy.",
-    "noteKostra": "Zaokrouhlená na zhruba 1 km a použitá k vyhledání tabulky srážek její buňky a k vystředění mapy na ni. Nezapisuje se do adresy stránky a v tomto prohlížeči zůstane, jen když zaškrtneš políčko."
+    "noteKostra": "Zaokrouhlená na zhruba 1 km a použitá k vyhledání tabulky srážek její buňky a k vystředění mapy na ni. Nezapisuje se do adresy stránky a v tomto prohlížeči zůstane, jen když zaškrtneš políčko.",
+    "nearestWeather": "Stanice {name}, {distance} od tvé polohy. Má číslo WMO, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť."
   },
   "place": {
     "fieldLabel": "Najít místo",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu.",
       "placeWmo": "{place}: stanice {station}, {distance} daleko. Má číslo Světové meteorologické organizace, které označuje meteorologickou stanici; bližší {closer}, {closerDistance} daleko, ho nemá a možná měří jen déšť.",
       "stationsFailed": "Seznam stanic se nepodařilo načíst.",
-      "outage": "NOAA nedodala soubor každé stanice, proto mohou hodnoty chybět; nejde o mezeru v řadě."
+      "outage": "NOAA nedodala soubor každé stanice, proto mohou hodnoty chybět; nejde o mezeru v řadě.",
+      "rowFailed": "Nepodařilo se načíst.",
+      "failed": "Ne všechny veličiny se podařilo z NOAA načíst."
     }
   },
   "getData": {

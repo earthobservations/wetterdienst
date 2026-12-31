@@ -1335,7 +1335,8 @@
     "tooFar": "No station is within {reach} km of your position. The nearest, {station}, is {distance} away, so it is not picked.",
     "lookupFailed": "The nearest station could not be looked up. Try again, or use the search.",
     "here": "Asking about {name}, the station {distance} from your position.",
-    "noteKostra": "Rounded to about 1 km and used to look up the rainfall table of its grid cell and to centre the map on it. It is not written to the address of the page, and stays in this browser only if you tick the box."
+    "noteKostra": "Rounded to about 1 km and used to look up the rainfall table of its grid cell and to centre the map on it. It is not written to the address of the page, and stays in this browser only if you tick the box.",
+    "nearestWeather": "Station {name}, {distance} from your position. It has a WMO number, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only."
   },
   "place": {
     "fieldLabel": "Find a place",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a record for {from}–{to}.",
       "placeWmo": "{place}: station {station}, {distance} away. It has a number of the World Meteorological Organization, which marks a weather station; the closer {closer}, {closerDistance} away, has none and may measure rain only.",
       "stationsFailed": "The list of stations could not be loaded.",
-      "outage": "NOAA did not deliver the file of every station, so figures may be missing for that reason, which is no gap in the record."
+      "outage": "NOAA did not deliver the file of every station, so figures may be missing for that reason, which is no gap in the record.",
+      "rowFailed": "Could not be loaded.",
+      "failed": "Not every measure could be loaded from NOAA."
     }
   },
   "getData": {

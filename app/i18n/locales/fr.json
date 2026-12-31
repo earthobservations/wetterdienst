@@ -1335,7 +1335,8 @@
     "tooFar": "Aucune station n'est à moins de {reach} km de ta position. La plus proche, {station}, est à {distance} et n'est donc pas choisie.",
     "lookupFailed": "La station la plus proche n'a pas pu être recherchée. Réessaie ou utilise la recherche.",
     "here": "La question porte sur {name}, la station à {distance} de ta position.",
-    "noteKostra": "Arrondie à environ 1 km et utilisée pour retrouver le tableau de pluie de sa maille et centrer la carte dessus. Elle n'est pas écrite dans l'adresse de la page et ne reste dans ce navigateur que si tu coches la case."
+    "noteKostra": "Arrondie à environ 1 km et utilisée pour retrouver le tableau de pluie de sa maille et centrer la carte dessus. Elle n'est pas écrite dans l'adresse de la page et ne reste dans ce navigateur que si tu coches la case.",
+    "nearestWeather": "Station {name}, à {distance} de ta position. Elle a un numéro OMM, qui désigne une station météorologique ; {closer}, plus proche, à {closerDistance}, n'en a pas et ne mesure peut-être que la pluie."
   },
   "place": {
     "fieldLabel": "Trouver un lieu",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place} : station {station}, à {distance}. La station plus proche {closer}, à {closerDistance}, a une série trop courte pour {from}–{to}.",
       "placeWmo": "{place} : station {station}, à {distance}. Elle a un numéro de l'Organisation météorologique mondiale, qui désigne une station météorologique ; {closer}, plus proche, à {closerDistance}, n'en a pas et ne mesure peut-être que la pluie.",
       "stationsFailed": "La liste des stations n'a pas pu être chargée.",
-      "outage": "La NOAA n'a pas livré le fichier de chaque station : des valeurs peuvent manquer pour cette raison, ce qui n'est pas une lacune de la série."
+      "outage": "La NOAA n'a pas livré le fichier de chaque station : des valeurs peuvent manquer pour cette raison, ce qui n'est pas une lacune de la série.",
+      "rowFailed": "Chargement impossible.",
+      "failed": "Toutes les mesures n'ont pas pu être chargées depuis la NOAA."
     }
   },
   "getData": {

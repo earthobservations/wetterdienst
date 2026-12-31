@@ -90,6 +90,44 @@ describe('a station that is too slow on its own', () => {
   })
 })
 
+describe('a later request', () => {
+  const answerOf = (query: Record<string, string>) => ghcnStatisticsAnswer(query)
+
+  it('that fails leaves the other measures, and names its own as failed', async () => {
+    const records = await fetchGhcnRecords((async (_url: string, options: { query: Record<string, string> }) => {
+      if (options.query.aggregate === 'sum')
+        throw new Error('503')
+      return answerOf(options.query)
+    }) as never, ['GM000010147'], PERIOD, () => {})
+    expect(records.failed).toEqual(['precipitation'])
+    expect(records.notRead).toEqual([])
+    expect(records.months.get('GM000010147')).toHaveProperty('temperatureMean')
+  })
+
+  it('of a load that was given up ends it, and no next step is told', async () => {
+    const controller = new AbortController()
+    const steps: string[] = []
+    await expect(fetchGhcnRecords((async () => {
+      controller.abort()
+      throw new Error('aborted')
+    }) as never, ['GM000010147'], PERIOD, step => steps.push(step), controller.signal)).rejects.toThrow()
+    expect(steps).toEqual(['temperatures'])
+  })
+
+  it('asks again for the stations the warning names, not for one that was read and is empty', async () => {
+    const asked: string[] = []
+    const records = await fetchGhcnRecords((async (_url: string, options: { query: Record<string, string> }) => {
+      asked.push(options.query.stations!)
+      const answer = answerOf({ ...options.query, stations: 'GM000010147' })
+      if (!options.query.stations!.includes(','))
+        return answerOf(options.query)
+      return { ...answer, series: [], metadata: { ...answer.metadata, warnings: [{ code: 'timeout-partial', message: 'x', stations: ['GM000010147'] }] } }
+    }) as never, ['GME00000001', 'GM000010147'], PERIOD, () => {})
+    expect(asked.slice(0, 2)).toEqual(['GME00000001,GM000010147', 'GM000010147'])
+    expect(records.notRead).toEqual([])
+  })
+})
+
 describe('the roll-up', () => {
   it('needs 80 % of the years of the period, for each month, in every side', () => {
     expect(ghcnYearsNeeded(PERIOD)).toBe(24)

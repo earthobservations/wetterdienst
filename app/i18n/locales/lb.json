@@ -1335,7 +1335,8 @@
     "tooFar": "Bannent {reach} km vun denger Positioun läit keng Statioun. Déi nootst, {station}, ass {distance} ewech a gëtt dofir net gewielt.",
     "lookupFailed": "Déi nootst Statioun konnt net nogeschloe ginn. Probéier et nach eng Kéier oder benotz d'Sich.",
     "here": "D'Fro geet iwwer {name}, d'Statioun {distance} vun denger Positioun ewech.",
-    "noteKostra": "Op ongeféier 1 km ofgerënnt a benotzt, fir d'Reentabell vu senger Rasterzell nozekucken an d'Kaart drop ze zentréieren. Si gëtt net an d'Adress vun der Säit geschriwwen a bleift nëmmen an dësem Browser, wann du d'Këscht ukräizs."
+    "noteKostra": "Op ongeféier 1 km ofgerënnt a benotzt, fir d'Reentabell vu senger Rasterzell nozekucken an d'Kaart drop ze zentréieren. Si gëtt net an d'Adress vun der Säit geschriwwen a bleift nëmmen an dësem Browser, wann du d'Këscht ukräizs.",
+    "nearestWeather": "Statioun {name}, {distance} vun denger Positioun. Si huet eng WMO-Nummer, déi eng Wiederstatioun kennzeechent; déi méi no {closer}, {closerDistance} ewech, huet keng a moosst vläicht nëmmen de Reen."
   },
   "place": {
     "fieldLabel": "Eng Plaz sichen",
@@ -2376,7 +2377,9 @@
       "placeCloser": "{place}: Statioun {station}, {distance} ewech. Déi méi no Statioun {closer}, {closerDistance} ewech, huet eng ze kuerz Reih fir {from}–{to}.",
       "placeWmo": "{place}: Statioun {station}, {distance} ewech. Si huet eng Nummer vun der Weltorganisatioun fir Meteorologie, déi eng Wiederstatioun kennzeechent; déi méi no {closer}, {closerDistance} ewech, huet keng a moosst vläicht nëmmen de Reen.",
       "stationsFailed": "D'Lëscht vun de Statioune konnt net geluede ginn.",
-      "outage": "D'NOAA huet net de Fichier vun all Statioun geliwwert, dofir kënne Wäerter feelen; dat ass keng Lück an der Reih."
+      "outage": "D'NOAA huet net de Fichier vun all Statioun geliwwert, dofir kënne Wäerter feelen; dat ass keng Lück an der Reih.",
+      "rowFailed": "Konnt net geluede ginn.",
+      "failed": "Net all Moossgréisst konnt vun der NOAA geluede ginn."
     }
   },
   "getData": {
