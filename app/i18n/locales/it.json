@@ -2409,7 +2409,7 @@
       "noDayCounts": "I giorni di gelo e i giorni estivi non vengono stimati: un conteggio di giorni non si può interpolare.",
       "rowTooFew": "Nessuna cifra: la stima per {letter} ha tutti i mesi solo in {years} anni, ne servono almeno {min}.",
       "noValues": "{letter}: non c'è una stima per {place} in questi anni.",
-      "same": "Entrambi i lati sono la stima per lo stesso luogo. Scegli un'altra stazione o un altro luogo per uno dei due.",
+      "same": "Due lati sono la stima per lo stesso luogo. Scegli un'altra stazione o un altro luogo per uno dei due.",
       "tooMany": "Nessuna stima per {place}: per questi anni si dovrebbero leggere {count} stazioni, e il server ne consente {maximum} per richiesta. Scegli meno anni.",
       "leftOut": "{place}: il server ha escluso dati di origine dalla stima, un file non arrivato o un valore inverosimile, quindi possono mancare dei mesi.",
       "leftOutRetry": "Il server ha escluso dati di origine da una stima, quindi possono mancare dei mesi. Riprova più tardi.",

@@ -2409,7 +2409,7 @@
       "noDayCounts": "Frostdøgn og sommerdage estimeres ikke: et antal dage kan ikke interpoleres.",
       "rowTooFew": "Intet tal: estimatet for {letter} har kun alle måneder i {years} år, der kræves mindst {min}.",
       "noValues": "{letter}: der er intet estimat for {place} i disse år.",
-      "same": "Begge sider er estimatet for samme sted. Vælg en anden station eller et andet sted til en af dem.",
+      "same": "To sider er estimatet for samme sted. Vælg en anden station eller et andet sted til en af dem.",
       "tooMany": "Intet estimat for {place}: for disse år skulle der læses {count} stationer, og serveren tillader {maximum} pr. forespørgsel. Vælg færre år.",
       "leftOut": "{place}: serveren har udeladt kildedata fra estimatet, en fil, der ikke ankom, eller en usandsynlig værdi, så der kan mangle måneder.",
       "leftOutRetry": "Serveren har udeladt kildedata fra et estimat, så der kan mangle måneder. Prøv igen senere.",

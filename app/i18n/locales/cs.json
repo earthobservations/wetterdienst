@@ -2409,7 +2409,7 @@
       "noDayCounts": "Mrazové a letní dny se neodhadují: počty dnů nelze interpolovat.",
       "rowTooFew": "Bez čísla: odhad pro {letter} má všechny měsíce jen v tomto počtu let: {years}; potřeba je alespoň {min}.",
       "noValues": "{letter}: pro místo {place} v těchto letech odhad není.",
-      "same": "Obě strany jsou odhadem pro totéž místo. Pro jednu z nich zvol jinou stanici nebo místo.",
+      "same": "Dvě strany jsou odhadem pro totéž místo. Pro jednu z nich zvol jinou stanici nebo místo.",
       "tooMany": "Pro místo {place} není odhad: pro tyto roky by se četl tento počet stanic: {count}, server jich na jeden požadavek dovoluje {maximum}. Zvol méně let.",
       "leftOut": "{place}: server z odhadu vynechal zdrojová data, soubor, který nedorazil, nebo nepravděpodobnou hodnotu, takže mohou chybět měsíce.",
       "leftOutRetry": "Server z odhadu vynechal zdrojová data, takže mohou chybět měsíce. Zkus to později.",

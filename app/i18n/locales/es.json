@@ -2409,7 +2409,7 @@
       "noDayCounts": "Los días de helada y los días de verano no se estiman: un recuento de días no se puede interpolar.",
       "rowTooFew": "Sin cifra: la estimación para {letter} tiene todos los meses solo en {years} años; se necesitan al menos {min}.",
       "noValues": "{letter}: no hay estimación para {place} en estos años.",
-      "same": "Los dos lados son la estimación para el mismo lugar. Elige otra estación u otro lugar para uno de ellos.",
+      "same": "Dos lados son la estimación para el mismo lugar. Elige otra estación u otro lugar para uno de ellos.",
       "tooMany": "No hay estimación para {place}: para estos años habría que leer {count} estaciones, y el servidor permite {maximum} por consulta. Elige menos años.",
       "leftOut": "{place}: el servidor dejó fuera datos de origen de la estimación, un archivo que no llegó o un valor inverosímil, así que pueden faltar meses.",
       "leftOutRetry": "El servidor dejó fuera datos de origen de una estimación, así que pueden faltar meses. Inténtalo más tarde.",

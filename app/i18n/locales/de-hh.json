@@ -2409,7 +2409,7 @@
       "noDayCounts": "Frostdaag un Sommerdaag warrt nich schätzt: En Tall vun Daag lett sik nich interpoleren.",
       "rowTooFew": "Keen Tall: De Schätzen för {letter} hett blots in {years} Johren alle Maanden, mindestens {min} warrt bruukt.",
       "noValues": "{letter}: För {place} gifft dat in disse Johren keen Schätzen.",
-      "same": "Beide Sieden sünd de Schätzen för den sülven Oort. Söök för een vun de beiden en anner Station oder en annern Oort ut.",
+      "same": "Twee Sieden sünd de Schätzen för den sülven Oort. Söök för een dorvun en anner Station oder en annern Oort ut.",
       "tooMany": "Keen Schätzen för {place}: För disse Johren müssen {count} Stationen leest warrn, de Server lett {maximum} för een Anfraag to. Söök weniger Johren ut.",
       "leftOut": "{place}: De Server hett bi de Schätzen Bornweerten utlaten, en Datei, de nich ankamen is, oder en Weert, de nich ween kann, dorüm köönt Maanden fehlen.",
       "leftOutRetry": "De Server hett bi en Schätzen Bornweerten utlaten, dorüm köönt Maanden fehlen. Versöök dat later noch eenmal.",

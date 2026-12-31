@@ -2409,7 +2409,7 @@
       "noDayCounts": "Vorstdagen en zomerse dagen worden niet geschat: aantallen dagen kunnen niet worden geïnterpoleerd.",
       "rowTooFew": "Geen cijfer: de schatting voor {letter} heeft in slechts {years} jaar elke maand, minstens {min} zijn nodig.",
       "noValues": "{letter}: voor {place} is er in deze jaren geen schatting.",
-      "same": "Beide kanten zijn de schatting voor dezelfde plaats. Kies voor een ervan een ander station of een andere plaats.",
+      "same": "Twee kanten zijn de schatting voor dezelfde plaats. Kies voor een ervan een ander station of een andere plaats.",
       "tooMany": "Geen schatting voor {place}: voor deze jaren zouden {count} stations gelezen worden en de server staat er {maximum} per verzoek toe. Kies minder jaren.",
       "leftOut": "{place}: de server heeft brongegevens uit de schatting weggelaten, een bestand dat niet aankwam of een onwaarschijnlijke waarde, dus er kunnen maanden ontbreken.",
       "leftOutRetry": "De server heeft brongegevens uit een schatting weggelaten, dus er kunnen maanden ontbreken. Probeer het later opnieuw.",

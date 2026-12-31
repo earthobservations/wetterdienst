@@ -2409,7 +2409,7 @@
       "noDayCounts": "Frost- und Sommertage werden nicht geschätzt: Anzahlen von Tagen lassen sich nicht interpolieren.",
       "rowTooFew": "Keine Zahl: Die Schätzung für {letter} hat nur in {years} Jahren jeden Monat, nötig sind mindestens {min}.",
       "noValues": "{letter}: Für {place} gibt es in diesen Jahren keine Schätzung.",
-      "same": "Beide Seiten sind die Schätzung für denselben Ort. Wähle für eine eine andere Station oder einen anderen Ort.",
+      "same": "Zwei Seiten sind die Schätzung für denselben Ort. Wähle für eine davon eine andere Station oder einen anderen Ort.",
       "tooMany": "Keine Schätzung für {place}: Für diese Jahre müssten {count} Stationen gelesen werden, der Server erlaubt {maximum} je Anfrage. Wähle weniger Jahre.",
       "leftOut": "{place}: Der Server hat bei der Schätzung Quelldaten ausgelassen, eine Datei, die nicht ankam, oder einen unplausiblen Wert, daher können Monate fehlen.",
       "leftOutRetry": "Der Server hat bei einer Schätzung Quelldaten ausgelassen, daher können Monate fehlen. Versuche es später noch einmal.",

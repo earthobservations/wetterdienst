@@ -574,7 +574,7 @@ const short = computed(() => {
     if (left >= MIN_SHARED_YEARS && left >= (best?.shared ?? 0))
       best = { slot: chosen.value[index]!.slot, letter: side.letter, name: side.name, shared: left }
   }
-  return { shared, best, estimated: rollUpAll(months, years, 'dwd', found.map(side => !!side.estimate)).some(rollup => rollup.usable) }
+  return { shared, best, estimated: !!context.value && rollUpAll(months, years, 'dwd', found.map(side => !!side.estimate)).some(rollup => rollup.usable) }
 })
 
 function removeForYears() {

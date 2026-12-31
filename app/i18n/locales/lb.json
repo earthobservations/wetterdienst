@@ -2409,7 +2409,7 @@
       "noDayCounts": "Frascht- a Summerdeeg gi net geschat: eng Unzuel vun Deeg léisst sech net interpoléieren.",
       "rowTooFew": "Keng Zuel: D'Schätzung fir {letter} huet nëmmen an {years} Joer all Mount, néideg sinn der op d'mannst {min}.",
       "noValues": "{letter}: Fir {place} gëtt et an dëse Joren keng Schätzung.",
-      "same": "Béid Säiten sinn d'Schätzung fir déiselwecht Plaz. Wiel fir eng eng aner Statioun oder Plaz.",
+      "same": "Zwou Säiten sinn d'Schätzung fir déiselwecht Plaz. Wiel fir eng dovun eng aner Statioun oder Plaz.",
       "tooMany": "Keng Schätzung fir {place}: fir dës Joren misste {count} Statioune gelies ginn, an de Server erlaabt {maximum} pro Ufro. Wiel manner Joren.",
       "leftOut": "{place}: de Server huet Quelldaten aus der Schätzung ewechgelooss, eng Datei, déi net ukoum, oder en onwahrscheinleche Wäert, dofir kënne Méint feelen.",
       "leftOutRetry": "De Server huet Quelldaten aus enger Schätzung ewechgelooss, dofir kënne Méint feelen. Probéier et méi spéit nach eng Kéier.",

@@ -1107,6 +1107,14 @@ describe('a place compared by an estimate (GH-5424)', () => {
     expect(byId(wrapper, 'compare-status').text()).toContain('No figure for the estimated values')
   })
 
+  it('says plainly that there is no figure where the empty estimate leaves no comparison to show', async () => {
+    estimate = { empty: true }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-short').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-short').text()).toContain('No figure: 20 shared years')
+    expect(byId(wrapper, 'compare-table').exists()).toBe(false)
+  })
+
   it('announces that nothing can be compared where two sides have too few years, whatever the station counts on its own', async () => {
     estimate = { years: [2011, 2020] }
     const wrapper = await mountCompare(ESTIMATE)

@@ -2409,7 +2409,7 @@
       "noDayCounts": "Frost days and summer days are not estimated: counts of days cannot be interpolated.",
       "rowTooFew": "No figure: the estimate for {letter} has every month in only {years} years, at least {min} are needed.",
       "noValues": "{letter}: there is no estimate for {place} in these years.",
-      "same": "Both sides are the estimate for the same place. Choose another station or place for one of them.",
+      "same": "Two sides are the estimate for the same place. Choose another station or place for one of them.",
       "tooMany": "No estimate for {place}: for these years it would read {count} stations, and the server allows {maximum} for one request. Choose fewer years.",
       "leftOut": "{place}: the server left source data out of the estimate, a file that did not arrive or a value that is implausible, so months may be missing.",
       "leftOutRetry": "The server left source data out of an estimate, so months may be missing. Try again later.",

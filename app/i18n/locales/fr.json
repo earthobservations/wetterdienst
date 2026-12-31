@@ -2409,7 +2409,7 @@
       "noDayCounts": "Les jours de gel et les jours d'été ne sont pas estimés : un nombre de jours ne s'interpole pas.",
       "rowTooFew": "Pas de chiffre : l'estimation pour {letter} n'a tous les mois que pendant {years} années ; il en faut au moins {min}.",
       "noValues": "{letter} : il n'y a pas d'estimation pour {place} pour ces années.",
-      "same": "Les deux côtés sont l'estimation pour le même lieu. Choisis une autre station ou un autre lieu pour l'un d'eux.",
+      "same": "Deux côtés sont l'estimation pour le même lieu. Choisis une autre station ou un autre lieu pour l'un d'eux.",
       "tooMany": "Pas d'estimation pour {place} : pour ces années il faudrait lire {count} stations, et le serveur en autorise {maximum} par requête. Choisis moins d'années.",
       "leftOut": "{place} : le serveur a écarté des données source de l'estimation, un fichier qui n'est pas arrivé ou une valeur invraisemblable ; des mois peuvent donc manquer.",
       "leftOutRetry": "Le serveur a écarté des données source d'une estimation ; des mois peuvent donc manquer. Réessaie plus tard.",
