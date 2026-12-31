@@ -4091,6 +4091,26 @@
             "description": "How many values a group may lack and still be `complete`, with a `mean` and a `sum` (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in)."
           },
           {
+            "name": "max_missing_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`.",
+              "title": "Max Missing Run"
+            },
+            "description": "Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`."
+          },
+          {
             "name": "having",
             "in": "query",
             "required": false,
@@ -10230,6 +10250,18 @@
             ],
             "title": "Max Rows",
             "description": "The most groups the answer was cut to, as the last step."
+          },
+          "max_missing_run": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Missing Run",
+            "description": "The most values a group could lack in a row; null: no limit."
           }
         },
         "type": "object",
@@ -10243,7 +10275,8 @@
           "first",
           "year_start",
           "max_missing",
-          "max_rows"
+          "max_rows",
+          "max_missing_run"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."

@@ -920,6 +920,10 @@ Options:
                                   over or a year the window cuts has none). Keep it 0 to rank; raise
                                   it only for a gap you accept: the warning gaps-allowed counts what
                                   it lets in  [0<=x<=10000]
+  --max-missing-run INTEGER RANGE
+                                  The most values a group may lack in a row and still be complete.
+                                  Needs --max-missing, the most in all. Each group then has
+                                  missing_run, its longest run  [0<=x<=10000]
   --having TEXT                   Keep the groups that meet conditions on the results, written as
                                   --filter: the aggregates asked for, searched, expected, complete
                                   (the word alone is complete=1). Example: 'count>=100' or

@@ -920,10 +920,10 @@ the warnings) with four lines of the answer's own, before the warnings: `selecti
 `all`, `by_station_id`, `by_name`, ..., and how many: `count`), `parameters` (what the request resolved, whole, as in
 `stations`: `<resolution>/<dataset>: <name>, ...`, so that a name copied into the next call is the one the answer used),
 `search` (the options as read, those that are not null: `aggregate`, `by`, `per`, `year_start`, `max_missing`, and
-`filter`, `having`, `sort`, `first`, `max_rows` where given; `metadata.search.options` of the JSON) and `search_totals`
-(what the whole answer searched and made, summed over all its series, those it does not list included:
-`metadata.search.totals`; `groups_returned` is the rows of the tables, fewer than `groups` where `first`, `having`,
-`max_rows` or the budget of a tool left some out).
+`filter`, `having`, `sort`, `first`, `max_rows`, `max_missing_run` where given; `metadata.search.options` of the JSON)
+and `search_totals` (what the whole answer searched and made, summed over all its series, those it does not list
+included: `metadata.search.totals`; `groups_returned` is the rows of the tables, fewer than `groups` where `first`,
+`having`, `max_rows` or the budget of a tool left some out).
 
 A `search_window` line follows only where the window searched is not the request's.
 
@@ -943,14 +943,15 @@ The heading is the parameter as `parameters` takes it.
 
 The columns are those of a group of the JSON: `station_id` in front, `rank` (`per=none`) and the columns of `by`
 (`year`, `month`, `day`, `hour`), each aggregate in the order asked for (a `min`, `max`, `earliest` or `latest` followed
-by its date, `min_at`), then `searched`, `expected` and `complete` (`true` or `false`).
+by its date, `min_at`), then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete` (`true`
+or `false`).
 
 **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in degree days
 (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` has none.
 
 **A null is an empty cell**: the `mean` and the `sum` of a group that is not `complete` are empty (the completeness
-rules are those of [Statistics](restapi/statistics.md): a gap, a year the window cuts or that is not over,
-`max_missing`), whereas its `min`, `max` and `count` are there.
+rules are those of [Statistics](restapi/statistics.md): a gap, a year the window cuts or that is not over, `max_missing`
+and `max_missing_run`), whereas its `min`, `max` and `count` are there.
 
 `station_id`, the columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more
 are said once as an attribute `# column: value` under the heading, which is that column's value in every row, never a

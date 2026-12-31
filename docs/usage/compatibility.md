@@ -435,8 +435,9 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
   none is taken by accident); one is not removed or given another meaning. `rows-capped` and `extreme-flagged` are its
   warning codes.
 
-  `window`, `year_start`, `timezone`, `aggregate`, `having`, `per`, `max_missing`, `earliest`, `latest`, `complete` and
-  `rank` are reserved for later options: no option, column or parameter is given them for another meaning.
+  `window`, `year_start`, `timezone`, `aggregate`, `having`, `per`, `max_missing`, `max_missing_run`, `missing_run`,
+  `earliest`, `latest`, `complete` and `rank` are reserved for later options: no option, column or parameter is given
+  them for another meaning.
 
   A parameter's name is a column of `filter` and `sort` ([Parameters as
   columns](restapi/choose-the-rows.md#parameters-as-columns)), so no parameter of any provider is given the name of a
@@ -446,14 +447,14 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
 
 - the **statistics route** (`/api/v1/statistics`, the tool `statistics`, `wetterdienst statistics`,
   `values().statistics()`; [Statistics](restapi/statistics.md)): the names of its options and the grammar of their text
-  (`aggregate`, `by`, `filter`, `year_start`, `max_missing`, `having`, `sort`, `first`, `per`, `max_rows`), the set of
-  `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`: one may be added in a minor release,
-  none is removed or renamed), the meaning of null and of `searched`, `expected`, `complete`, `rank` and `usable` (the
-  twelve rules of the completeness), the keys of the answer (`series`, `first_timestamp`, `last_timestamp`,
-  `over_groups`, `groups`, each aggregate and its `<aggregate>_at`, `metadata.search.totals.groups*`), the codes of its
-  warnings (`incomplete-groups`, `no-values-in-groups`, `completeness-unknown`, `ties-not-shown`, and `rows-capped`,
-  `extreme-flagged` and `answer-truncated` as for `values`) and the status of each refusal (422 for a text, 400 for a
-  request that does not fit its series).
+  (`aggregate`, `by`, `filter`, `year_start`, `max_missing`, `max_missing_run`, `having`, `sort`, `first`, `per`,
+  `max_rows`), the set of `aggregate` names (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`: one may be
+  added in a minor release, none is removed or renamed), the meaning of null and of `searched`, `expected`,
+  `missing_run`, `complete`, `rank` and `usable` (the thirteen rules of the completeness), the keys of the answer
+  (`series`, `first_timestamp`, `last_timestamp`, `over_groups`, `groups`, each aggregate and its `<aggregate>_at`,
+  `metadata.search.totals.groups*`), the codes of its warnings (`incomplete-groups`, `no-values-in-groups`,
+  `completeness-unknown`, `ties-not-shown`, and `rows-capped`, `extreme-flagged` and `answer-truncated` as for `values`)
+  and the status of each refusal (422 for a text, 400 for a request that does not fit its series).
 
   The texts of its messages, the limits (settings) and the 40,000 characters of a tool's answer are not frozen.
   `longest_run`, `window`, percentiles, `by=decade`, `by=season` and `timezone` are kept for later options and are added

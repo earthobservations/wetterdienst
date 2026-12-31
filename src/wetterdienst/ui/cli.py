@@ -4085,6 +4085,15 @@ def kostra(
     ),
 )
 @click.option(
+    "--max-missing-run",
+    "max_missing_run",
+    type=click.IntRange(0, 10000),
+    help=(
+        "The most values a group may lack in a row and still be complete. Needs --max-missing, the most in all. Each "
+        "group then has missing_run, its longest run"
+    ),
+)
+@click.option(
     "--having",
     type=click.STRING,
     help=(
@@ -4158,6 +4167,7 @@ def statistics(
     filter_: str | None,
     year_start: int | None,
     max_missing: int | None,
+    max_missing_run: int | None,
     having: str | None,
     sort: str | None,
     first: int | None,
@@ -4199,6 +4209,7 @@ def statistics(
             "filter": filter_,
             "year_start": year_start,
             "max_missing": max_missing,
+            "max_missing_run": max_missing_run,
             "having": having,
             "sort": sort,
             "first": first,

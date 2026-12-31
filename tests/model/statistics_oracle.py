@@ -29,6 +29,7 @@ class Case:
     filter: str | None = None
     year_start: int = 1
     max_missing: int = 0
+    max_missing_run: int | None = None
     window: tuple[dt.date | None, dt.date | None] = (None, None)
     #: the time conditions as predicates of a day and the value conditions as predicates of a reading
     #: a predicate of a day and of the year it is named by (the season's, with `year_start`)
@@ -98,6 +99,20 @@ def period(case: Case, first: dt.date | None, last: dt.date | None) -> tuple[dt.
     return low, high
 
 
+def longest_run(days: Sequence[dt.date], readings: Mapping[dt.date, float]) -> int:
+    """Count the days without a value that follow one another; a calendar month between two days ends a run."""
+    longest = run = 0
+    month = None
+    for day in days:
+        here = day.year * 12 + day.month
+        if month is not None and here - month > 1:
+            run = 0
+        month = here
+        run = 0 if day in readings else run + 1
+        longest = max(longest, run)
+    return longest
+
+
 def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, Any]:  # noqa: C901, PLR0915
     """Work the groups of one series out: {"groups": rows in key order, "total", "not_listed", "usable..."}."""
     w0, w1 = case.window
@@ -139,6 +154,9 @@ def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, 
             continue
         # rule 5 (GH-4614): a group with no value is never complete, whatever `max_missing` is
         incomplete = searched == 0 or expected - searched > case.max_missing
+        missing_run = longest_run(days, readings)
+        if case.max_missing_run is not None:
+            incomplete = incomplete or missing_run > case.max_missing_run
         row: dict[str, Any] = dict(zip(case.by, key, strict=True))
         values = [readings[day] for day in counted]
         low = min(values) if values else None
@@ -162,6 +180,8 @@ def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, 
                 row["latest_at"] = full_stamp(counted[-1]) if counted else None
         row["searched"] = searched
         row["expected"] = expected
+        if case.max_missing_run is not None:
+            row["missing_run"] = missing_run
         row["complete"] = not incomplete
         row["_incomplete"] = incomplete
         groups.append(row)
