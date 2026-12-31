@@ -481,7 +481,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "An extreme the answer puts first is a reading whose `quality_flags` mark it as doubtful: `suspect:<check>`, "
         "`completeness:Incomplete`, or a code the provider words as an estimate or an incomplete value. That is a "
         "row that `sort` (by `value` or a parameter's name) and `first` of `values` chose (also the first row of each "
-        "series for such a `sort` alone), or the `min` or `max` of a group of `statistics`. The message "
+        "series for such a `sort` alone), or the `min` or `max` of a group of `statistics` (with `window`, a "
+        "reading inside the extreme's window). The message "
         "names the station, the date, the value and the flag. It does not depend on the completeness of a group.",
         "Read the flag before you use the value as a record.",
         "`values` with a `sort` by `value` or a parameter's name, and `statistics` where `min` or `max` is among "

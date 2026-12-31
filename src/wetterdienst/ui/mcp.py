@@ -359,10 +359,9 @@ inaccuracy and are opt-in. Use them ONLY when the user explicitly asks for an in
 between-stations estimate, or when `stations` -> `values` genuinely returns no station with data near \
 the location. They are not a plain-language "summary".
 
-For counts, sums, means or spells (`aggregate=longest_run`) per year, month or day use `statistics`; \
-for a record or the hottest days, `values` with `sort` and `first`. `statistics` has no moving windows \
-(the wettest 3-day total), percentiles or medians: say so, do not estimate, unless a short window fits in one \
-`values` answer.
+For counts, sums, means, spells (`aggregate=longest_run`) or N-day totals (`window=sum:3d`) per year, \
+month or day use `statistics`; for a record or the hottest days, `values` with `sort` and `first`. \
+`statistics` has no percentiles or medians: say so, do not estimate them.
 
 Also: `alerts` (DWD warnings; give a point), `kostra` (design rainfall at a point in Germany: depth by duration \
 and return period), `station_ids` (for a WMO, WIGOS or ICAO id), \
@@ -550,6 +549,12 @@ _TIMESTAMP_WINDOW = (
 #: full text. `tests/ui/test_mcp_short_descriptions.py` holds each entry to an option the tool has, to the same long
 #: text for every tool it names, and to being shorter than it
 _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
+    _ShortDescription(
+        "window",
+        ("statistics",),
+        "18049e383559",
+        "Moving window read first: `sum:3d` (amounts), `mean:7d`, `sum:6h`; dated by last step. No `sum` aggregate.",
+    ),
     # `provider`, `network` and `parameters` keep their REST texts: with short ones (without "List valid combinations
     # via providers", without "Parameters as ... multiple allowed"), Sonnet wrote the value of `parameters`, the key
     # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318).
@@ -1454,11 +1459,10 @@ how many values it has (`searched`) and should have (`expected`) and is `complet
 window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, `sort` \
 and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over the \
 complete groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible \
-values out with `filter`.
+values out with `filter` (`window`: `plausibility=hard`).
 
-It cannot find moving windows (the wettest 3-day total), percentiles or medians: say \
-so, do not estimate them, unless the values of a short window fit in one `values` answer. An answer over 40,000 \
-characters keeps the first groups (`answer-truncated`).""",
+`window=sum:3d` with `aggregate=max` is the wettest 3 days, dated by the last. It has no percentiles or medians: \
+say so, do not estimate them. An answer over 40,000 characters keeps the first groups (`answer-truncated`).""",
     ),
     _ToolDescription(
         "interpolate",

@@ -4118,6 +4118,24 @@
             "description": "Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`."
           },
           {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A moving window the values are read through before anything else: `sum:3d` (totals of 3 days, for amounts such as precipitation), `mean:7d`, `sum:6h`. A window is dated as its last step and has a value only where each of its steps has a reading; `filter`, the aggregates and a group's `searched` are of windows. Not with `sum` or `longest_run`.",
+              "title": "Window"
+            },
+            "description": "A moving window the values are read through before anything else: `sum:3d` (totals of 3 days, for amounts such as precipitation), `mean:7d`, `sum:6h`. A window is dated as its last step and has a value only where each of its steps has a reading; `filter`, the aggregates and a group's `searched` are of windows. Not with `sum` or `longest_run`."
+          },
+          {
             "name": "having",
             "in": "query",
             "required": false,
@@ -10537,6 +10555,18 @@
             ],
             "title": "Max Missing Run",
             "description": "The most values a group could lack in a row; null: no limit."
+          },
+          "window": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window",
+            "description": "The moving window the values were read through, as read; null: none."
           }
         },
         "type": "object",
@@ -10551,7 +10581,8 @@
           "year_start",
           "max_missing",
           "max_rows",
-          "max_missing_run"
+          "max_missing_run",
+          "window"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."

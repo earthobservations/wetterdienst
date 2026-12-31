@@ -1290,6 +1290,7 @@ def _restated_warnings(
     from wetterdienst.model.group_statistics import (  # noqa: PLC0415
         GAPS_ALLOWED,
         INCOMPLETE_GROUPS,
+        _of_windows,
         gaps_allowed_message,
         gaps_allowed_of,
         restate_incomplete,
@@ -1306,7 +1307,7 @@ def _restated_warnings(
             # the groups that are left in the answer, which may be none of them
             if not allowed[0]:
                 continue
-            message = gaps_allowed_message(*allowed, plan)
+            message = gaps_allowed_message(*allowed, plan) + _of_windows(plan)
             w = ResponseWarning(**{**warning, "message": message})
         restated.append(w)
     return restated

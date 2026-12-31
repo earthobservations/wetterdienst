@@ -869,7 +869,7 @@ own.
 # license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
 # attribution: Source: Deutscher Wetterdienst
 # source: https://opendata.dwd.de/climate_environment/CDC/
-# processing: Processed by wetterdienst: ... `searched` and `expected` say how many readings each group rests on.
+# processing: Processed by wetterdienst: ... `searched` and `expected` say how many readings (with `window`, windows) each group rests on.
 # window: 2018-01-01T00:00Z/2020-12-31T23:59:59Z
 # time: UTC
 # retrieved: 2026-12-04T03:31Z
@@ -920,7 +920,7 @@ the warnings) with four lines of the answer's own, before the warnings: `selecti
 `all`, `by_station_id`, `by_name`, ..., and how many: `count`), `parameters` (what the request resolved, whole, as in
 `stations`: `<resolution>/<dataset>: <name>, ...`, so that a name copied into the next call is the one the answer used),
 `search` (the options as read, those that are not null: `aggregate`, `by`, `per`, `year_start`, `max_missing`, and
-`filter`, `having`, `sort`, `first`, `max_rows`, `max_missing_run` where given; `metadata.search.options` of the JSON)
+`filter`, `having`, `sort`, `first`, `max_rows`, `max_missing_run`, `window` where given; `metadata.search.options` of the JSON)
 and `search_totals` (what the whole answer searched and made, summed over all its series, those it does not list
 included: `metadata.search.totals`; `groups_returned` is the rows of the tables, fewer than `groups` where `first`,
 `having`, `max_rows` or the budget of a tool left some out).

@@ -2029,6 +2029,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         year_start: int | str | None = None,
         max_missing: int | str | None = None,
         max_missing_run: int | str | None = None,
+        window: str | None = None,
         having: str | None = None,
         sort: str | None = None,
         first: int | str | None = None,
@@ -2043,6 +2044,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         at, `value` which of them count); `year_start` the month a `year` begins; `max_missing` how many missing
         values a group may have and still get a `mean` and a `sum` (keep it 0 to rank: `gaps-allowed` counts the
         groups it lets in); `max_missing_run` how many of them may follow one another (needs `max_missing`);
+        `window` (`sum:3d`, `mean:7d`) reads the values through a moving window before anything else;
         `having` and `sort` choose and order the groups by what was calculated, `first` keeps the first N of them
         (exactly N: `ties-not-shown` says how many more tie) per series or, with `per="none"`, over the stations of
         a parameter; `max_rows` cuts the answer. See `group_statistics`.
@@ -2066,6 +2068,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             year_start=year_start,
             max_missing=max_missing,
             max_missing_run=max_missing_run,
+            window=window,
             having=having,
             sort=sort,
             first=first,

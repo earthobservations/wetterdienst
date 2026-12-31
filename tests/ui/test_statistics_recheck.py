@@ -363,11 +363,10 @@ def _statistics_tool() -> Any:  # noqa: ANN401
 
 
 def test_the_tool_says_what_statistics_cannot_do_and_not_to_estimate_it() -> None:
-    """Moving windows, percentiles and medians are not in `statistics`: the description says so, briefly."""
+    """Percentiles and medians are not in `statistics`: the description says so, briefly."""
     description = _statistics_tool().description
-    assert "cannot find moving windows (the wettest 3-day total), percentiles or medians" in description
-    assert "say so, do not estimate them, unless the values of a short window fit in one `values` answer" in description
-    assert "the wettest 3 days" not in description
+    assert "has no percentiles or medians: say so, do not estimate them." in " ".join(description.split())
+    assert "`window=sum:3d` with `aggregate=max` is the wettest 3 days" in description
     # 1,300 before the sentence that says the default is the compact text (GH-4513), 1,400 with it (1,371)
     assert len(description) < 1_400
 
@@ -379,10 +378,7 @@ def test_the_instructions_say_it_too_within_the_cap() -> None:
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     flat = " ".join(INSTRUCTIONS.split())
-    assert (
-        "`statistics` has no moving windows (the wettest 3-day total), percentiles or medians: "
-        "say so, do not estimate, unless a short window fits in one `values` answer." in flat
-    )
+    assert "`statistics` has no percentiles or medians: say so, do not estimate them." in flat
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 
@@ -432,6 +428,17 @@ def test_the_warning_of_a_cut_tool_answer_counts_the_groups_it_still_holds(monke
     assert held
     assert message.startswith(f"{len(held):,} groups lack up to {max(held):,} values ({sum(held):,} in all)")
     assert sum(len(s["groups"]) for s in answer["series"]) < answer["metadata"]["search"]["totals"]["groups"]
+
+
+def test_the_warning_of_a_cut_answer_over_windows_still_says_that_windows_are_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With `window`, the restated `gaps-allowed` of a cut answer keeps the sentence on windows."""
+    serve(monkeypatch, count=6)
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 20_000)
+    answer = _tool({"aggregate": "mean", "by": "year,month", "max_missing": 400, "window": "mean:3d"})
+    assert _warning(answer, "answer-truncated") is not None
+    assert "With `window`, the values counted here are windows" in (_warning(answer, "gaps-allowed") or "")
 
 
 def test_the_warning_is_dropped_from_a_cut_that_holds_no_such_group(monkeypatch: pytest.MonkeyPatch) -> None:

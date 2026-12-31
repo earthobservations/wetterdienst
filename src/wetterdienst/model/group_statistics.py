@@ -11,6 +11,8 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 
 - `aggregate`: one to five of `count mean sum min max earliest latest longest_run`, joined by `,`
 - `by`: the groups besides the series, any of `year month day hour`, each once; none is one group per series
+- `window`: `sum:3d`, `mean:7d`: each value is read through a moving window before anything else; a window is dated
+  by its last step, has no value where a step has none or several readings, and is what all below counts
 - `filter`: `year month day hour` say which values are looked at, `value` which of them count
 - `year_start`: the month a `year` begins (1 to 12); the year is named by the year it ends in (winter 2023/24 is 2024)
 - `max_missing` and `max_missing_run`: how many missing values a group may have, in all and in a row, and still be
@@ -21,7 +23,7 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 - `per`: over what `first` counts: `station` (each series) or `none` (all stations of one parameter)
 - `max_rows`: the most groups of the whole answer, the last step
 
-The order is fixed: `filter` (the time conditions, then the value conditions), the groups, the aggregates,
+The order is fixed: `window`, `filter` (the time conditions, then the value conditions), the groups, the aggregates,
 completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over yet is incomplete: its `mean` and `sum`
 are null unless `max_missing` allows the gap, and its `count`, `min`, `max`, `earliest`, `latest` and `longest_run`
 are of the values there are, with
@@ -110,6 +112,11 @@ COMPACT_GROUPS: Final = 50_000
 #: the words of the options that are kept for a later version, so that no column or aggregate takes their names
 RESERVED_BY: Final = ("decade", "season", "week", "quarter", "timezone")
 RESERVED_AGGREGATES: Final = ("window", "median", "percentile", "std", "var")
+#: `window`: a function, a length and its unit, `sum:3d`; the longest is a leap year
+_WINDOW: Final = re.compile(r"(sum|mean):([0-9]{1,5})(d|h)")
+_WINDOW_HOURS: Final = {"d": 24, "h": 1}
+MAX_WINDOW_HOURS: Final = 366 * 24
+_WINDOW_EXAMPLE = "Example: window=sum:3d (totals of 3 days), window=mean:7d, window=sum:6h"
 
 _AGGREGATE_EXAMPLE = "Example: aggregate=count or aggregate=mean,max"
 _BY_EXAMPLE = "Example: by=year (a group a year), by=year,month, by=month (every January together)"
@@ -246,6 +253,26 @@ def incomplete_groups_message(
     return f"{head}): {clause}{tail}"
 
 
+def _of_windows(plan: StatisticsPlan) -> str:
+    """Say, for a warning about missing values, that with `window` the values counted are windows."""
+    if plan.window is None:
+        return ""
+    return " With `window`, the values counted here are windows: one missing reading leaves several without one."
+
+
+def _unknown_message(plan: StatisticsPlan) -> str:
+    """Write the warning about series whose groups have no `expected`."""
+    message = COMPLETENESS_UNKNOWN_MESSAGE
+    if "longest_run" in plan.aggregate:
+        message += (
+            " `longest_run` is null in the groups whose `expected` is null: which values follow one another is not "
+            "known there."
+        )
+    if plan.window is not None:
+        message += " A window needs a value at every step of the resolution: where a source is coarser, there is none."
+    return message
+
+
 def _values_text(count: int) -> str:
     """Write a number of values, with the noun in its number: `1 value`, `37 values`."""
     return f"{count:,} value{'' if count == 1 else 's'}"
@@ -347,6 +374,24 @@ class GroupsOverLimitError(RequestError):
 
 
 @dataclass(frozen=True)
+class Window:
+    """A moving window: the sum or the mean of the readings of so many days or hours, read at every step."""
+
+    function: str
+    length: int
+    unit: str
+
+    @property
+    def minutes(self) -> int:
+        """The length of the window in minutes."""
+        return self.length * _WINDOW_HOURS[self.unit] * 60
+
+    def text(self) -> str:
+        """Write the window as the option does."""
+        return f"{self.function}:{self.length}{self.unit}"
+
+
+@dataclass(frozen=True)
 class StatisticsPlan:
     """What the options of a request say, read and checked: immutable, holds no frame and knows no series."""
 
@@ -363,6 +408,8 @@ class StatisticsPlan:
     #: the longest run of missing values a complete group may have; None: no limit of its own
     max_missing_run: int | None = None
     max_rows: int | None = None
+    #: the moving window the values are read through before anything else; None: the readings themselves
+    window: Window | None = None
 
     @property
     def time_conditions(self) -> tuple[Condition, ...]:
@@ -440,6 +487,7 @@ class StatisticsPlan:
             "max_missing": self.max_missing,
             "max_missing_run": self.max_missing_run,
             "max_rows": self.max_rows,
+            "window": self.window.text() if self.window else None,
         }
 
 
@@ -572,6 +620,7 @@ def parse_statistics(  # noqa: C901
     first: int | str | None = None,
     per: str | None = None,
     max_rows: int | str | None = None,
+    window: str | None = None,
 ) -> StatisticsPlan:
     """Read the options of a request for statistics into a `StatisticsPlan`, or raise `RowSelectionError`.
 
@@ -711,7 +760,9 @@ def parse_statistics(  # noqa: C901
             "`max_missing_run` limits the gaps that `max_missing` allows, and `max_missing` is 0",
             hint="add max_missing=N, the most values a group may lack in all",
         )
+    moving = _read_window(window, aggregates)
     return StatisticsPlan(
+        window=moving,
         aggregate=aggregates,
         by=columns,
         conditions=conditions,
@@ -724,6 +775,36 @@ def parse_statistics(  # noqa: C901
         max_missing_run=run,
         max_rows=cap,
     )
+
+
+def _read_window(window: str | None, aggregates: Sequence[str]) -> Window | None:
+    """Read `window`, and refuse the aggregates that have no meaning over windows that overlap."""
+    if window is None or not str(window).strip():
+        return None
+    found = _WINDOW.fullmatch(str(window).strip().lower())
+    if found is None:
+        raise _refusal(
+            "window",
+            f"`{window}` is not a window",
+            expected="sum or mean, a colon and a number of days (d) or hours (h)",
+            hint=_WINDOW_EXAMPLE,
+        )
+    moving = Window(found.group(1), int(found.group(2)), found.group(3))
+    if not 0 < moving.minutes <= MAX_WINDOW_HOURS * 60:
+        raise _refusal("window", f"`{window}` is not between 1 hour and 366 days long", hint=_WINDOW_EXAMPLE)
+    if "sum" in aggregates:
+        raise _refusal(
+            "aggregate",
+            "a `sum` over windows that overlap counts the same readings several times",
+            hint="leave `window` out for the sum of a group; over windows ask max, min, mean or count",
+        )
+    if "longest_run" in aggregates:
+        raise _refusal(
+            "aggregate",
+            "`longest_run` of windows is not available in this version",
+            hint="leave `window` out, or ask for count, max or min",
+        )
+    return moving
 
 
 _FIRST_LARGE = "ask for fewer groups, or narrow the request with `having` or `filter`"
@@ -790,7 +871,15 @@ def _aggregate_hints() -> dict[str, str]:
         "last": "the last value in time is `latest`",
         "minimum": "the lowest value is `min`",
         "maximum": "the highest value is `max`",
+        "window": "`window` is an option of its own: window=sum:3d with aggregate=max",
     }
+
+
+def _network_of(stations: StationsResult) -> str:
+    """Name the network of the stations, by which the codes of its flags are read."""
+    from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+
+    return Wetterdienst._network_of(type(getattr(stations, "request", None)))  # noqa: SLF001
 
 
 def _by_hints() -> dict[str, str]:
@@ -959,6 +1048,8 @@ def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[
     A sum of a pressure, a mean of a direction, `by=hour` of daily values, a `month` condition of annual ones: each is
     well written and cannot be applied to this series, so it is a `RowSelectionRefusedError`, the request's to change.
     """
+    if plan.window is not None:
+        _refuse_window(plan.window, meta, resolution)
     units: dict[str, Unit | None] = {}
     for name in plan.aggregate:
         reason, unit = _refusal_of(name, meta, resolution)
@@ -986,6 +1077,33 @@ def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[
             f"Invalid `year_start`: the annual values of `{meta.name}` have no seasons; leave `year_start` out."
         )
     return units
+
+
+def _refuse_window(window: Window, meta: SeriesMeta, resolution: str) -> None:
+    """Refuse a window a series cannot have: a step it does not divide into, or a function its quantity has none of."""
+    hours = _RESOLUTION_HOURS.get(resolution)
+    if hours is None or resolution in ("monthly", "annual"):
+        raise RowSelectionRefusedError(
+            f"Invalid `window`: the {resolution} values of `{meta.name}` have no window of days or hours."
+        )
+    step = round(hours * 60)
+    if window.minutes % step or window.minutes < 2 * step:
+        raise RowSelectionRefusedError(
+            f"Invalid `window`: {window.text()} is not two or more whole steps of the {resolution} values of "
+            f"`{meta.name}`."
+        )
+    reason, _ = _refusal_of("mean", meta, resolution)
+    if reason is not None:
+        # the aggregates it names instead are not what helps a window
+        reason = reason.split("; use ")[0] + "; leave `window` out"
+    if window.function == "sum":
+        reason = None
+        if meta.aggregation not in _SUMMABLE:
+            reason = f"`{meta.name}` is no amount: only amounts (precipitation, sunshine, counts) are added in a window"
+        elif _overlaps(meta.name, resolution):
+            reason = f"`{meta.name}` is a total over a window of its own, whose rows cannot be added"
+    if reason is not None:
+        raise RowSelectionRefusedError(f"Invalid `window`: {reason}; found {window.text()}.")
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -1135,6 +1253,101 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
         pl.when(row == 0).then(in_first).when(row == end).then(in_last).otherwise(full).cast(pl.Int64).alias("_w"),
         pl.when(row == 0).then(from_first).otherwise(0).cast(pl.Int64).alias("_from"),
     )
+
+
+def _step_of(resolution: str) -> str:
+    """Name the step of a resolution as polars cuts a stamp to it."""
+    minutes = _STEP.get(resolution)
+    return f"{minutes}m" if minutes else _INTERVAL[resolution]
+
+
+def _coarser(readings: pl.DataFrame, resolution: str) -> bool:
+    """Tell whether a series is coarser than its resolution, as `searched_of` does, of the steps its readings are in.
+
+    Of the steps, not of the stamps: two readings of one step, or days stamped an hour apart across a change of the
+    clock, say nothing about how coarse a series is.
+    """
+    steps = readings.get_column("timestamp").dt.truncate(_step_of(resolution)).unique().sort()
+    usual = steps.diff().dt.total_seconds().quantile(0.05, interpolation="lower")
+    return usual is not None and usual > _RESOLUTION_HOURS[resolution] * 3600 * 1.5
+
+
+def _stepped(frame: pl.DataFrame, resolution: str) -> pl.DataFrame:
+    """Give the readings that are the only one of their step, their stamp cut to it and kept beside it as `_stamp`.
+
+    Steps are told by the step they fall in, as the cells are, so a day stamped at local midnight is one day across a
+    change of the clock. A step with several readings is left out: which of them a window would hold is not known, so
+    the windows that reach it have no value rather than a total that drops one.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    every = _step_of(resolution)
+    return frame.with_columns(pl.col("timestamp").alias("_stamp"), pl.col("timestamp").dt.truncate(every)).filter(
+        pl.len().over("timestamp") == 1
+    )
+
+
+def _windowed(frame: pl.DataFrame, window: Window, resolution: str) -> pl.DataFrame:
+    """Read the values through a moving window: the value of a step is that of the window that ends with it.
+
+    `frame` has the readings with a value in the order of time. A window has a value only where every one of its steps
+    has a reading, and one alone; it is dated as its last one.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    step = _STEP.get(resolution) or round(_RESOLUTION_HOURS[resolution] * 60)
+    value = pl.col("value").sum() if window.function == "sum" else pl.col("value").mean()
+    return (
+        _stepped(frame, resolution)
+        .rolling(index_column="timestamp", period=f"{window.minutes}m")
+        # a total of nothing can be left as a float's -0.0 by the readings that have gone out of the window
+        .agg(pl.len().alias("_n"), without_negative_zero(value.round(6)).alias("value"), pl.col("_stamp").last())
+        .filter(pl.col("_n") == window.minutes // step)
+        .select(pl.col("_stamp").alias("timestamp"), "value")
+    )
+
+
+def _doubted_in_windows(
+    groups: pl.DataFrame, readings: pl.DataFrame, plan: StatisticsPlan, resolution: str, network: str
+) -> pl.DataFrame:
+    """Put beside each `min` and `max` of windows the last reading of that window that is flagged as doubtful.
+
+    A window has no flags of its own: `_max_flags` is that reading's, `_max_of` its value and `_max_of_at` its stamp,
+    all null where the window holds no such reading.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.model.extreme_flags import flagged  # noqa: PLC0415
+
+    window = plan.window
+    assert window is not None  # noqa: S101
+    view = _stepped(readings, resolution).with_columns(pl.lit(resolution).alias("resolution"))
+    bad = flagged(view, network).select(
+        pl.col("timestamp").alias("_bad_step"),
+        pl.col("_stamp").alias("_of_at"),
+        pl.col("value").alias("_of"),
+        pl.col("quality_flags").alias("_flags"),
+    )
+    steps = _stepped(readings, resolution).select(pl.col("timestamp").alias("_step"), pl.col("_stamp").alias("_at"))
+    for name in plan.aggregate:
+        if name not in ("min", "max"):
+            continue
+        found = (
+            groups.select(pl.col(f"{name}_at").alias("_at"))
+            .with_row_index("_row")
+            .join(steps, on="_at", how="left")
+            .sort("_step")
+            .join_asof(bad, left_on="_step", right_on="_bad_step", strategy="backward")
+            .sort("_row")
+        )
+        inside = (found["_step"] - found["_bad_step"]).dt.total_minutes() < window.minutes
+        found = found.select(
+            pl.when(inside).then(pl.col("_flags")).alias(_flags_of(name)),
+            pl.when(inside).then(pl.col("_of")).alias(f"_{name}_of"),
+            pl.when(inside).then(pl.col("_of_at")).alias(f"_{name}_of_at"),
+        )
+        groups = groups.drop(_flags_of(name), strict=False).hstack(found)
+    return groups
 
 
 def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
@@ -1369,6 +1582,8 @@ def reduce_series(  # noqa: C901, PLR0915
     report: Mapping[str, Any] | None,
     window: tuple[dt.datetime | None, dt.datetime | None],
     now: dt.datetime,
+    *,
+    network: str = "",
 ) -> SeriesStatistics:
     """Make the groups of a series and their aggregates, with the completeness of each, as the rules say.
 
@@ -1387,6 +1602,10 @@ def reduce_series(  # noqa: C901, PLR0915
     keys = list(plan.by) or ["_all"]
     calendar = {*plan.by, *(c.column for c in plan.time_conditions)}
     frame = series.frame.drop_nulls("value").sort("timestamp")
+    readings = frame
+    if plan.window is not None:
+        # from here on a value is a window: what is searched, counted and missing is counted in windows
+        frame = _windowed(frame, plan.window, series.resolution)
 
     looked = keep(_keyed(frame, plan.year_start, calendar), plan.time_conditions)
     matched = keep(looked, plan.value_conditions)
@@ -1395,7 +1614,12 @@ def reduce_series(  # noqa: C901, PLR0915
         matched = matched.with_columns(pl.lit(0).alias("_all"))
 
     # ---- expected, per group: the steps of the resolution in the group's period -------------------------------------
-    known = row["expected"] is not None
+    # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
+    # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
+    # are missing rather than counted as complete; a coarser series has no window and stays unknown
+    known = row["expected"] is not None or (
+        plan.window is not None and not series.forecast and not _coarser(readings, series.resolution)
+    )
     expected = cells = None
     if known and (first_ts is not None or w0 is not None):
         period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)
@@ -1469,9 +1693,11 @@ def reduce_series(  # noqa: C901, PLR0915
         if column not in base.columns:
             dtype = pl.Datetime("us", "UTC") if column.endswith("_at") else pl.Float64
             base = base.with_columns(pl.lit(None, pl.UInt32 if column == "_matched" else dtype).alias(column))
-    for column in _hidden_columns(plan):
+    if plan.window is not None and "quality_flags" in readings.columns:
+        base = _doubted_in_windows(base, readings, plan, series.resolution, network)
+    for column, dtype in _hidden_columns(plan).items():
         if column not in base.columns:
-            base = base.with_columns(pl.lit(None, pl.String).alias(column))
+            base = base.with_columns(pl.lit(None, dtype).alias(column))
     base = base.with_columns(pl.col("_matched").fill_null(0))
 
     # ---- completeness: an incomplete group has no mean and no sum --------------------------------------------------
@@ -1554,7 +1780,10 @@ def reduce_series(  # noqa: C901, PLR0915
         largest_gap=largest_gap,
         gap_over_limit=gap_over_limit,
         matched=base.height,
-        unknown_completeness=bool(base.filter(pl.col("expected").is_null() & (pl.col("searched") > 0)).height),
+        # a series with values of which no window is complete has no group to say so: without it the answer of a source
+        # coarser than its resolution would be empty without a word
+        unknown_completeness=bool(base.filter(pl.col("expected").is_null() & (pl.col("searched") > 0)).height)
+        or (plan.window is not None and not known and first_ts is not None and frame.is_empty()),
     )
 
 
@@ -1585,9 +1814,21 @@ def _run_columns(plan: StatisticsPlan) -> list[str]:
     return [] if plan.max_missing_run is None else ["missing_run"]
 
 
-def _hidden_columns(plan: StatisticsPlan) -> list[str]:
-    """Name the hidden columns of a group: the flags of the readings its `min` and `max` are attained at."""
-    return [_flags_of(name) for name in plan.aggregate if name in ("min", "max")]
+def _hidden_columns(plan: StatisticsPlan) -> dict[str, type[pl.DataType] | pl.DataType]:
+    """Name the hidden columns of a group: the flags of the readings its `min` and `max` are attained at.
+
+    With `window`, the flags are those of one reading of the window, and its value and stamp are kept beside them.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    columns: dict[str, type[pl.DataType] | pl.DataType] = {}
+    for name in plan.aggregate:
+        if name in ("min", "max"):
+            columns[_flags_of(name)] = pl.String
+            if plan.window is not None:
+                columns[f"_{name}_of"] = pl.Float64
+                columns[f"_{name}_of_at"] = pl.Datetime("us", "UTC")
+    return columns
 
 
 def _aggregate_columns(plan: StatisticsPlan) -> list[str]:
@@ -1758,6 +1999,7 @@ class StatisticsRun:
         forecast: bool = False,
         held_groups_limit: int | None = None,
         names: Mapping[str, str | None] | None = None,
+        network: str = "",
     ) -> None:
         """Hold the plan, the parameters by (resolution, dataset, parameter), the window and the held-groups limit."""
         self.plan = plan
@@ -1766,6 +2008,7 @@ class StatisticsRun:
         self.forecast = forecast
         self.limit = held_groups_limit
         self.names = names
+        self.network = network
         self.series: list[SeriesStatistics] = []
         self.now = _now()
         self._held = 0
@@ -1817,6 +2060,7 @@ class StatisticsRun:
             forecast=stations.request.metadata.kind == "forecast",
             held_groups_limit=held_groups_limit,
             names=station_names(stations.df),
+            network=_network_of(stations),
         )
 
     def meta_of(self, resolution: str, dataset: str, parameter: str) -> SeriesMeta:
@@ -1853,7 +2097,7 @@ class StatisticsRun:
                 frame.select("timestamp", "value", *(["quality_flags"] if "quality_flags" in frame.columns else [])),
                 forecast=self.forecast,
             )
-            stats = reduce_series(self.plan, series, reports.get(key), self.window, self.now)
+            stats = reduce_series(self.plan, series, reports.get(key), self.window, self.now, network=self.network)
             self._keep(stats)
         if self.limit and self._held > self.limit and not self.plan.per_station and self.plan.first:
             # the candidates are cut to the first N before the limit says they are too many: only what cannot be among
@@ -2179,7 +2423,7 @@ class StatisticsResult:
             count_response_warning(
                 GAPS_ALLOWED,
                 groups,
-                gaps_allowed_message(groups, most, lacking, plan),
+                gaps_allowed_message(groups, most, lacking, plan) + _of_windows(plan),
             )
         every = [*self.series, *self.left_out]
         in_answer = sum(int(s.frame.get_column("_incomplete").sum()) for s in self.series)
@@ -2193,7 +2437,7 @@ class StatisticsResult:
             over_limit=any(s.gap_over_limit for s in every),
             empty=sum(s.incomplete_empty for s in every),
             run=plan.max_missing_run,
-        )
+        ) + _of_windows(plan)
         for s in every:
             name = s.name
             if s.incomplete:
@@ -2213,12 +2457,7 @@ class StatisticsResult:
                     station_name=name,
                 )
             if s.unknown_completeness:
-                unknown = COMPLETENESS_UNKNOWN_MESSAGE
-                if "longest_run" in plan.aggregate:
-                    unknown += (
-                        " `longest_run` is null in the groups whose `expected` is null: which values follow one "
-                        "another is not known there."
-                    )
+                unknown = _unknown_message(plan)
                 count_response_warning(COMPLETENESS_UNKNOWN, 1, unknown, station=s.station_id, station_name=name)
         self._warn_source_flags_unknown()
         self._warn_flagged_extremes()
@@ -2251,12 +2490,11 @@ class StatisticsResult:
         still reports its extremes (only its `mean` and `sum` are null), so this does not depend on `incomplete-groups`
         and both are told. Nothing for an `aggregate` without `min` or `max`.
         """
-        from wetterdienst.api import Wetterdienst  # noqa: PLC0415
         from wetterdienst.model.extreme_flags import flagged_groups, warn  # noqa: PLC0415
 
         if not {"min", "max"} & set(self.plan.aggregate):
             return
-        network = Wetterdienst._network_of(type(getattr(self.stations, "request", None)))  # noqa: SLF001
+        network = _network_of(self.stations)
         told: list[str] = []
         series: list[tuple[str, str, str]] = []
         stations: list[str] = []
@@ -2273,7 +2511,14 @@ class StatisticsResult:
             stations += [s.station_id] * len(items)
         if told:
             more = "look at the next groups (a larger `first`)" if self.plan.first is not None else None
-            warn(told, series, stations, what="the extremes of the groups", more=more)
+            warn(
+                told,
+                series,
+                stations,
+                what="the extremes of the groups",
+                more=more,
+                window=self.plan.window is not None,
+            )
 
     # -- the answer ------------------------------------------------------------------------------------------------
 

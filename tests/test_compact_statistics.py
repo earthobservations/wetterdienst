@@ -34,6 +34,7 @@ _OPTIONS = {
     "max_missing": 0,
     "max_rows": None,
     "max_missing_run": None,
+    "window": None,
 }
 _TOTALS = {
     "stations_read": 2,

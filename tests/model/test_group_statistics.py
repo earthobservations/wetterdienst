@@ -129,6 +129,7 @@ def _run(case: Case, monkeypatch: pytest.MonkeyPatch) -> StatisticsResult:
         year_start=case.year_start if case.year_start != 1 else None,
         max_missing=case.max_missing or None,
         max_missing_run=case.max_missing_run,
+        window=f"{case.moving[0]}:{case.moving[1]}d" if case.moving else None,
     )
 
 
@@ -194,4 +195,26 @@ def test_the_longest_run_of_every_group_is_what_the_oracle_works_out(
     case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The run of the days that meet the conditions and its first day, in every group."""
+    _compare(_run(case, monkeypatch), case)
+
+
+def _window_matrix() -> list[Case]:
+    """Give requests of the matrix read through a mean of 3 or 10 days."""
+    cases = [
+        dataclasses.replace(case, aggregate="count,mean,min,max", moving=("mean", days))
+        for case in _matrix()
+        for days in (3, 10)
+    ]
+    return cases[::4][:80]
+
+
+@pytest.mark.parametrize(
+    "case",
+    _window_matrix(),
+    ids=lambda c: f"{'-'.join(c.by)}|{c.filter}|{c.year_start}|{c.max_missing}|{c.moving[1]}",
+)
+def test_the_groups_of_moving_windows_are_what_the_oracle_works_out(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The count, the mean and the extremes of the windows that end in each group, and how complete it is."""
     _compare(_run(case, monkeypatch), case)

@@ -1337,7 +1337,7 @@ def _stripped(node: Any) -> Any:  # noqa: ANN401
 
 
 def test_no_input_schema_of_a_tool_has_a_title_at_any_depth() -> None:
-    """Every option's `title` only repeated its name: 186 of them, 3,678 characters of every client's context."""
+    """Every option's `title` only repeated its name: 187 of them, 3,700 characters of every client's context."""
     for name, tool in _tools().items():
         assert _titles(tool.input_schema) == [], name
 
@@ -1347,10 +1347,10 @@ def test_the_rest_document_keeps_the_title_of_every_option() -> None:
     assert _query_parameters("stations")["latitude"]["schema"]["title"] == "Latitude"
     assert _query_parameters("stations")["wmo_id"]["schema"]["title"] == "Wmo Id"
     # the document is the one the tools are made from, and making them did not touch it: the query parameters
-    # of the 15 tools' routes hold the 186 titles the tools lost
+    # of the 15 tools' routes hold the 187 titles the tools lost
     assert _tools()
     held = sum(len(_titles(_query_parameters(name))) for name in _tools())
-    assert held >= 186, held
+    assert held >= 187, held
 
 
 def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
@@ -1370,7 +1370,7 @@ def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
         with_titles = asyncio.run(listed())
 
     # the stand-in for the old behaviour does hold the titles, so the comparison means something
-    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 186
+    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 187
     assert {name: _stripped(schema) for name, schema in with_titles.items()} == {
         name: tool.input_schema for name, tool in _tools().items()
     }
@@ -1419,7 +1419,7 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 40_197, sizes
+    assert sum(sizes.values()) == 40_347, sizes
 
 
 @pytest.mark.parametrize("tool", ["interpolate", "summarize"])

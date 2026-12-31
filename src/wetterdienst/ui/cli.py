@@ -4104,6 +4104,15 @@ def kostra(
     ),
 )
 @click.option(
+    "--window",
+    type=click.STRING,
+    help=(
+        "A moving window the values are read through before anything else: sum:3d (totals of 3 days, for amounts), "
+        "mean:7d or sum:6h. A window is dated as its last step and has a value only where each step has a reading; "
+        "--filter, the aggregates and a group's searched are of windows. Not with the aggregates sum or longest_run"
+    ),
+)
+@click.option(
     "--having",
     type=click.STRING,
     help=(
@@ -4180,6 +4189,7 @@ def statistics(
     year_start: int | None,
     max_missing: int | None,
     max_missing_run: int | None,
+    window: str | None,
     having: str | None,
     sort: str | None,
     first: int | None,
@@ -4233,6 +4243,7 @@ def statistics(
             "year_start": year_start,
             "max_missing": max_missing,
             "max_missing_run": max_missing_run,
+            "window": window,
             "having": having,
             "sort": sort,
             "first": first,

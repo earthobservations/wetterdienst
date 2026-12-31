@@ -1719,6 +1719,15 @@ _MaxMissingField = Annotated[
         "Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in).",
     ),
 ]
+_WindowField = Annotated[
+    str | None,
+    Field(
+        description="A moving window the values are read through before anything else: `sum:3d` (totals of 3 days, "
+        "for amounts such as precipitation), `mean:7d`, `sum:6h`. A window is dated as its last step and has a value "
+        "only where each of its steps has a reading; `filter`, the aggregates and a group's `searched` are of windows. "
+        "Not with `sum` or `longest_run`."
+    ),
+]
 _MaxMissingRunField = Annotated[
     int | None,
     Field(
@@ -1857,6 +1866,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
     year_start: _YearStartField = None
     max_missing: _MaxMissingField = None
     max_missing_run: _MaxMissingRunField = None
+    window: _WindowField = None
     having: _HavingField = None
     sort: _StatisticsSortField = None
     first: _StatisticsFirstField = None
@@ -1897,6 +1907,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
         "year_start",
         "max_missing",
         "max_missing_run",
+        "window",
         "first",
         "max_rows",
         mode="before",
@@ -1917,6 +1928,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
                 year_start=self.year_start,
                 max_missing=self.max_missing,
                 max_missing_run=self.max_missing_run,
+                window=self.window,
                 having=self.having,
                 sort=self.sort,
                 first=self.first,
@@ -3713,6 +3725,7 @@ def statistics_options_of(request: StatisticsRequest) -> dict[str, Any]:
         "year_start": request.year_start,
         "max_missing": request.max_missing,
         "max_missing_run": request.max_missing_run,
+        "window": request.window,
         "having": request.having,
         "sort": request.sort,
         "first": request.first,
