@@ -221,7 +221,7 @@ function noteOf(place: Point, found: PlaceResolution) {
   return placeNote(found, source.value === 'ghcn' ? resolvePlace(place, candidates.value, years, Date.now(), ghcnYearsNeeded(years)) : null)
 }
 /** A position takes the station a town there would take, and is told what a town is told of it */
-function stationAtPosition(point: Point) {
+function atPosition(point: Point) {
   const found = stationForPlaceOf(point)
   if (!found)
     return null
@@ -232,6 +232,11 @@ function stationAtPosition(point: Point) {
     short: note?.kind === 'short' ? { from: placePeriod().from, to: placePeriod().to } : undefined,
   }
 }
+/** Made anew with the years: what the picker told of a position was said of the years before */
+const stationAtPosition = computed(() => {
+  void lastPeriod.value
+  return (point: Point) => atPosition(point)
+})
 const resolutionOf = (side: SideChoice) => side.place ? stationForPlaceOf(side.place) : null
 
 // A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
