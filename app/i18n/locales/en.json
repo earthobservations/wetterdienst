@@ -744,6 +744,7 @@
     },
     "formatCompact": "Compact text: a short table under its header lines",
     "formatNdjson": "One JSON object per line",
+    "formatParquet": "Apache Parquet file, which keeps the column types (values only)",
     "formatChart": "A chart, as a page, a picture or a document, where the server has charts switched on"
   },
   "glossary": {

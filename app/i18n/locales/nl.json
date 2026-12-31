@@ -744,6 +744,7 @@
     },
     "formatCompact": "Compacte tekst: een korte tabel onder zijn kopregels",
     "formatNdjson": "Eén JSON-object per regel",
+    "formatParquet": "Apache Parquet-bestand, dat de kolomtypen behoudt (alleen values)",
     "formatChart": "Een grafiek, als pagina, afbeelding of document, als de server grafieken heeft ingeschakeld"
   },
   "glossary": {

@@ -744,6 +744,7 @@
     },
     "formatCompact": "Texto compacto: una tabla breve bajo sus líneas de cabecera",
     "formatNdjson": "Un objeto JSON por línea",
+    "formatParquet": "Archivo Apache Parquet, que conserva los tipos de las columnas (solo values)",
     "formatChart": "Un gráfico, como página, imagen o documento, si el servidor tiene los gráficos activados"
   },
   "glossary": {
