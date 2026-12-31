@@ -1853,7 +1853,15 @@ def reduce_series(  # noqa: C901, PLR0915
         # step the first value is in where that begins before the window, as without a timezone (GH-5422)
         begins = _first_step(series.resolution, w0)
         if series.resolution in _STEP and first_ts is not None and first_ts >= w0:
-            begins = min(begins, _on_the_clock(first_ts, _STEP[series.resolution], up=False))
+            step = _on_the_clock(first_ts, _STEP[series.resolution], up=False)
+            # not where the step is of another day than the value (or hour, where hours are told apart): the window
+            # would reach into a group before it
+            told = {"year", "month", "day", *({"hour"} & calendar)}
+            of_step, of_value = (
+                _keyed(pl.DataFrame({"timestamp": [step, first_ts]}), 1, told, plan.zone).drop("timestamp").rows()
+            )
+            if of_step == of_value:
+                begins = min(begins, step)
         w0 = begins
     known = not _split_from_steps(frame, plan, series.resolution, w0) and (
         row["expected"] is not None

@@ -418,3 +418,22 @@ def test_a_condition_on_the_hour_that_a_reading_and_its_step_both_pass_leaves_th
     )
     (row,) = _rows(result)
     assert row["expected"] is not None
+
+
+def test_a_first_step_of_the_day_before_does_not_bring_in_the_year_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    """00:02 on 1 January in Kathmandu is in a step of 31 December: no group of that year (GH-4779)."""
+    first = dt.datetime(2023, 12, 31, 18, 17, tzinfo=dt.UTC)
+    readings = {first: 1.0}
+    readings |= {first.replace(minute=20) + dt.timedelta(minutes=10 * step): 1.0 for step in range(30)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=first.replace(minute=15),
+        end=first.replace(hour=23, minute=10),
+        window="mean:1h",
+        by="year",
+        timezone="Asia/Kathmandu",
+    )
+    assert [row["year"] for row in _rows(result)] == [2024]
