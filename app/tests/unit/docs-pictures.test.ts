@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-// The pictures of the documentation's tool pages (GH-5032), which `pnpm docs:pictures` makes: each is there, and the page states its size, so that nothing
+// The pictures of the documentation's pages of the web app (GH-5032), which `pnpm docs:pictures` makes: each is there, and the page states its size, so that nothing
 // jumps while it loads
 
 const at = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url))
@@ -18,7 +18,7 @@ function size(bytes: Buffer): [number, number] {
   return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1]
 }
 
-const PAGES = ['explorer', 'forecast', 'climate-stripes', 'history', 'map', 'radar', 'heavy-rainfall', 'query', 'ask-the-weather', 'compare']
+const PAGES = ['explorer', 'forecast', 'climate-stripes', 'history', 'map', 'radar', 'heavy-rainfall', 'query', 'ask-the-weather', 'compare', 'index', 'search-and-settings', 'reference-pages', 'embedding', 'run-your-own']
 
 // the narrow layout's own pictures, which the page shows at their size in points, have no screen in their name
 const SMALL = /^(?!.*-(?:wide|narrow)-)/

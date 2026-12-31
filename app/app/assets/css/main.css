@@ -2652,13 +2652,13 @@ html[data-docs] body:has(.docs-home) {
 
 /* a fold whose title is a heading (the address of an old section, and an entry of the list of the page): the heading
    stands in the line of the title, and a press on it opens the fold as one beside it does */
-.docs-prose summary :where(h3) {
+.docs-prose summary :where(h3, h4) {
   display: inline;
   margin: 0;
   font-size: 1rem;
 }
 
-.docs-prose summary :where(h3 a) {
+.docs-prose summary :where(h3 a, h4 a) {
   pointer-events: none;
 }
 

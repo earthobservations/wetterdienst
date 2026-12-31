@@ -417,10 +417,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "statistics",
         "Groups of `statistics` have fewer values than expected. Their `complete` is false, `searched` and "
         "`expected` say how many values there are and should be, their `mean` and `sum` are null (a gap that "
-        "`max_missing` allows makes the group complete instead, which is `gaps-allowed`), and the other aggregates "
+        "`max_missing` (and `max_missing_run`, where given) allows makes the group complete instead, which is "
+        "`gaps-allowed`), and the other aggregates "
         "are of the values there are. A group with no value has none of the aggregates. "
         "It is always told when a group is incomplete, whatever is asked.",
-        "To have `mean` and `sum` of the values there are, pass the `max_missing` the message names. Groups that "
+        "To have `mean` and `sum` of the values there are, pass the `max_missing` the message names (with "
+        "`max_missing_run` it names none: raise the limit you accept). Groups that "
         "lack more than the limit keep none whatever it is; ask for fewer values with a narrower `by` or a shorter "
         "window.",
         "`statistics`.",
@@ -429,12 +431,13 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "gaps-allowed",
         "statistics",
-        "Groups of `statistics` lack values and are in the answer, or ranked, because `max_missing` allows it. "
-        "Their `complete` is true, which says only that at most `max_missing` values lack. The message gives how "
-        "many groups, the most one lacks and what all lack.",
+        "Groups of `statistics` lack values and are in the answer, or ranked, because `max_missing` (and "
+        "`max_missing_run`, where given) allows it. Their `complete` is true, which says only that at most "
+        "`max_missing` values lack (and at most `max_missing_run` in a row). The message gives how many groups, the "
+        "most one lacks and what all lack.",
         "With `mean` or `sum`, keep `max_missing` at 0 to rank only groups that have every value. For `count`, "
         "`min`, `max`, `earliest` and `latest`, which do not depend on `max_missing`, use `having=complete` with "
-        "`max_missing` 0.",
+        "`max_missing` 0. Leave `max_missing_run` out then: it is refused with `max_missing` 0.",
         "`statistics`, with a `max_missing` above 0.",
         see=(("How complete a group is", "usage/restapi/statistics.md#how-complete-a-group-is"),),
     ),

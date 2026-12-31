@@ -33,6 +33,7 @@ _OPTIONS = {
     "year_start": 1,
     "max_missing": 0,
     "max_rows": None,
+    "max_missing_run": None,
 }
 _TOTALS = {
     "stations_read": 2,

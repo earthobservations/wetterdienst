@@ -39,23 +39,42 @@ const mcpClientConfig = computed(() => JSON.stringify(
   2,
 ))
 
+// An endpoint that needs parameters opens the example that has them (GH-5368): no button leads to an error
 const endpoints = [
   { name: 'providers', path: '/api/providers', descKey: 'api.endpoints.providers' },
   { name: 'coverage', path: '/api/coverage?provider=dwd&network=observation', descKey: 'api.endpoints.coverage' },
-  { name: 'stations', path: '/api/stations', descKey: 'api.endpoints.stations' },
-  { name: 'history', path: '/api/history', descKey: 'api.endpoints.history' },
-  { name: 'values', path: '/api/values', descKey: 'api.endpoints.values' },
-  { name: 'interpolate', path: '/api/interpolate', descKey: 'api.endpoints.interpolate' },
-  { name: 'summarize', path: '/api/summarize', descKey: 'api.endpoints.summarize' },
+  { name: 'glossary', path: '/api/glossary', descKey: 'api.endpoints.glossary' },
+  { name: 'settings', path: '/api/settings', descKey: 'api.endpoints.settings' },
+  { name: 'stations', example: 'nearest', descKey: 'api.endpoints.stations' },
+  { name: 'values', example: 'day', descKey: 'api.endpoints.values' },
+  { name: 'statistics', example: 'frost', descKey: 'api.endpoints.statistics' },
+  { name: 'interpolate', example: 'between', descKey: 'api.endpoints.interpolate' },
+  { name: 'summarize', example: 'summary', descKey: 'api.endpoints.summarize' },
+  { name: 'history', example: 'history', descKey: 'api.endpoints.history' },
+  { name: 'alerts', example: 'warnings', descKey: 'api.endpoints.alerts' },
+  { name: 'storm-cells', example: 'storms', descKey: 'api.endpoints.stormCells' },
+  { name: 'kostra', example: 'rainfall', descKey: 'api.endpoints.kostra' },
+  { name: 'station-ids', example: 'everywhere', descKey: 'api.endpoints.stationIds' },
 ]
 
-const examples = [
-  { nameKey: 'api.examples.stationsDwd', path: '/api/stations?provider=dwd&network=observation&parameters=daily/kl&periods=recent&all=true' },
-  { nameKey: 'api.examples.historyDwd', path: '/api/history?provider=dwd&network=observation&parameters=daily/kl&stations=00011' },
-  { nameKey: 'api.examples.valuesDwd', path: '/api/values?provider=dwd&network=observation&parameters=daily/kl&periods=recent&stations=00011' },
-  { nameKey: 'api.examples.interpolateDwd', path: '/api/interpolate?provider=dwd&network=observation&parameters=daily/kl/temperature_air_mean_2m&station=00071&timestamp=1986-10-31/1986-11-01' },
-  { nameKey: 'api.examples.summarizeDwd', path: '/api/summarize?provider=dwd&network=observation&parameters=daily/kl/temperature_air_mean_2m&station=00071&timestamp=1986-10-31/1986-11-01' },
+// what `format` takes, of the routes that answer data (`tests/ui/openapi.snapshot.json`)
+const formats = [
+  { names: 'json', descKey: 'api.formatJson' },
+  { names: 'compact', descKey: 'api.formatCompact' },
+  { names: 'csv', descKey: 'api.formatCsv' },
+  { names: 'ndjson', descKey: 'api.formatNdjson' },
+  { names: 'geojson', descKey: 'api.formatGeojson' },
+  { names: 'html, png, jpg, svg, pdf', descKey: 'api.formatChart' },
 ]
+
+const selected = ref('day')
+async function open(example: string) {
+  selected.value = example
+  await nextTick()
+  document.getElementById('api-example')?.scrollIntoView({ block: 'start' })
+  // the button may be far down the page: the keyboard and a screen reader go where the eye does
+  document.getElementById('api-example-heading')?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -81,6 +100,10 @@ const examples = [
         </i18n-t>
       </UCard>
 
+      <ClientOnly>
+        <ApiExamples v-model="selected" :mcp="mcpEnabled" :origin="origin" />
+      </ClientOnly>
+
       <UCard>
         <template #header>
           <div class="flex items-center gap-2">
@@ -93,39 +116,25 @@ const examples = [
         <div class="space-y-3">
           <div v-for="endpoint in endpoints" :key="endpoint.name" class="flex items-start gap-3">
             <UButton
+              v-if="endpoint.path"
               :to="endpoint.path"
+              external
               target="_blank"
               size="sm"
               variant="outline"
-              class="font-mono shrink-0"
-            >
-              {{ endpoint.name }}
-            </UButton>
-            <span class="text-sm text-gray-600 dark:text-gray-400 pt-1">{{ t(endpoint.descKey) }}</span>
-          </div>
-        </div>
-      </UCard>
-
-      <UCard>
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-ph-terminal-window" class="text-primary-600 dark:text-primary-500 shrink-0" />
-            <h2 class="text-lg font-bold">
-              {{ t('api.examplesTitle') }}
-            </h2>
-          </div>
-        </template>
-        <div class="space-y-2">
-          <div v-for="example in examples" :key="example.nameKey">
+              trailing-icon="i-ph-arrow-square-out"
+              class="font-mono shrink-0 w-36"
+              :label="endpoint.name"
+            />
             <UButton
-              :to="example.path"
-              target="_blank"
+              v-else
               size="sm"
-              variant="link"
-              class="text-left"
-            >
-              {{ t(example.nameKey) }}
-            </UButton>
+              variant="outline"
+              class="font-mono shrink-0 w-36"
+              :label="endpoint.name"
+              @click="open(endpoint.example!)"
+            />
+            <span class="text-sm text-gray-600 dark:text-gray-400 pt-1">{{ t(endpoint.descKey) }}</span>
           </div>
         </div>
       </UCard>
@@ -145,9 +154,9 @@ const examples = [
           </template>
         </i18n-t>
         <ul class="list-disc list-inside space-y-1 text-gray-600 dark:text-gray-400">
-          <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">json</code> - {{ t('api.formatJson') }}</li>
-          <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">csv</code> - {{ t('api.formatCsv') }}</li>
-          <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">geojson</code> - {{ t('api.formatGeojson') }}</li>
+          <li v-for="format in formats" :key="format.names">
+            <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">{{ format.names }}</code> - {{ t(format.descKey) }}
+          </li>
         </ul>
       </UCard>
 
@@ -203,81 +212,6 @@ const examples = [
         >
           {{ t('api.mcpDocs') }}
         </UButton>
-      </UCard>
-
-      <UCard>
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-ph-list-bullets" class="text-primary-600 dark:text-primary-500 shrink-0" />
-            <h2 class="text-lg font-bold">
-              {{ t('api.commonParamsTitle') }}
-            </h2>
-          </div>
-        </template>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="border-b dark:border-gray-700">
-                <th class="text-left py-2 pr-4">
-                  {{ t('api.paramHeader') }}
-                </th>
-                <th class="text-left py-2">
-                  {{ t('api.descHeader') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody class="text-gray-600 dark:text-gray-400">
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">provider</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.provider') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">network</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.network') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">parameters</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.parameters') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">stations</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.stations') }}
-                </td>
-              </tr>
-              <tr class="border-b dark:border-gray-700">
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">timestamp</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.timestamp') }}
-                </td>
-              </tr>
-              <tr>
-                <td class="py-2 pr-4">
-                  <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">format</code>
-                </td>
-                <td class="py-2">
-                  {{ t('api.params.format') }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
       </UCard>
     </div>
   </div>
