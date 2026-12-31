@@ -375,13 +375,14 @@ only flags a value, which then counts like any other. A check left out has the s
 
 The steps run in one order, and nothing is chained:
 
-1. `filter`: the time conditions, then the value conditions.
-2. The groups of `by` and their aggregates.
-3. Completeness (`max_missing`, `max_missing_run`).
-4. `having`, then `sort`, then `first` (in each series, or over the stations with `per=none`).
-5. `max_rows`.
+1. `window`: each value is read through the [moving window](#moving-windows).
+2. `filter`: the time conditions, then the value conditions.
+3. The groups of `by` and their aggregates.
+4. Completeness (`max_missing`, `max_missing_run`).
+5. `having`, then `sort`, then `first` (in each series, or over the stations with `per=none`).
+6. `max_rows`.
 
-The statistics over the groups (`over_groups`) are made before step 4, so `first=5` still gives the mean of all the
+The statistics over the groups (`over_groups`) are made before step 5, so `first=5` still gives the mean of all the
 years.
 
 <details>
