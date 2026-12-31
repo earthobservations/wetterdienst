@@ -638,7 +638,9 @@ class StatisticsOptions(BaseModel):
     sort: str | None = Field(description="The sort keys, as read.")
     first: int | None = Field(description="How many groups were kept, exactly, in the `sort` order.")
     year_start: int = Field(description="The month a `year` began: 1 is the calendar year.")
-    max_missing: int = Field(description="How many values a group could lack and still get a `mean` and a `sum`.")
+    max_missing: int = Field(
+        description="How many values a group could lack and still get a `mean`, a `sum` and percentiles."
+    )
     max_rows: int | None = Field(description="The most groups the answer was cut to, as the last step.")
     max_missing_run: int | None = Field(description="The most values a group could lack in a row; null: no limit.")
     window: str | None = Field(description="The moving window the values were read through, as read; null: none.")

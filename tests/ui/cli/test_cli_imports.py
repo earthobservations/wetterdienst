@@ -371,9 +371,9 @@ _KL = ["--parameters", "daily/kl"]
         pytest.param(["values", *_DWD, *_KL], 2, "Missing option: one of", id="values"),
         pytest.param(["statistics", *_DWD, *_KL, "--aggregate", "count"], 2, "Missing option: one of", id="statistics"),
         pytest.param(
-            ["statistics", *_DWD, *_KL, "--aggregate", "median", "--all"],
+            ["statistics", *_DWD, *_KL, "--aggregate", "std", "--all"],
             2,
-            "`median` is not an aggregate",
+            "`std` is not an aggregate",
             id="aggregate",
         ),
         pytest.param(["values", "--provider", "nowhere", "--network", "x", *_KL, "--all"], 2, "nowhere", id="api"),

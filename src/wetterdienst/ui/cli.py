@@ -4090,7 +4090,8 @@ def kostra(
     "max_missing",
     type=click.IntRange(0, 10000),
     help=(
-        "How many values a group may lack and still be complete, with a mean and a sum (default 0: a group with a "
+        "How many values a group may lack and still be complete, with a mean, a sum and percentiles (default 0: "
+        "a group with a "
         "gap, a year that is not over or a year the window cuts has none). Keep it 0 to rank; raise it only for a gap "
         "you accept: the warning gaps-allowed counts what it lets in"
     ),
@@ -4215,8 +4216,8 @@ def statistics(
 
     Select the stations with exactly one of --all, --stations, --region, --name, or --latitude/--longitude with --rank
     or --distance. Each group says how many values it has (searched) and should have (expected): a group with a gap,
-    and a year that is not over, has no mean or sum unless --max-missing allows it. --having, --sort and --first choose
-    among the groups, and over_groups has the minimum, maximum and mean over a series' complete groups.
+    and a year that is not over, has no mean, sum or percentile unless --max-missing allows it. --having, --sort and
+    --first choose among the groups, and over_groups has the minimum, maximum and mean over a series' complete groups.
     """
     from wetterdienst import Settings
     from wetterdienst.ui.core import PLAUSIBILITY_OPTIONS, StatisticsRequest, get_statistics

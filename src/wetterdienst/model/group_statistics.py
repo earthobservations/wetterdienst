@@ -181,7 +181,8 @@ def incomplete_groups_message(
     JSON is an empty cell of the compact text. With neither, there is no such clause. `gap` is the most values an
     incomplete group with values lacks among those `max_missing` can take (at most `MAX_MISSING`; always more than
     `maximum`, or the group would be complete), `over_limit` whether another lacks more than that. With a `gap` the
-    clause says what to pass: the `max_missing` that gives those groups their `mean` and `sum` (GH-4611), and that the
+    clause says what to pass: the `max_missing` that gives those groups their `mean`, `sum` and percentiles
+    (GH-4611), and that the
     others keep none. With only groups over the limit no `max_missing` helps and it says so, naming what does. With
     neither (the groups have no value at all) it names nothing to pass.
 
@@ -667,7 +668,9 @@ def parse_statistics(  # noqa: C901
     names = _read_names("aggregate", aggregate)
     if not names:
         raise _refusal(
-            "aggregate", "no aggregate is given", hint=f"{_AGGREGATE_EXAMPLE}. One to five of {_or(AGGREGATES)}"
+            "aggregate",
+            "no aggregate is given",
+            hint=f"{_AGGREGATE_EXAMPLE}. One to five of {_or((*AGGREGATES, 'p1..p99'))}",
         )
     # the percentiles asked for are allowed beside the listed names; a refusal names them as one, `p1` to `p99`
     words = (word.strip().lower() for word in ",".join(names).split(","))
@@ -1740,7 +1743,7 @@ def reduce_series(  # noqa: C901, PLR0915
             base = base.with_columns(pl.lit(None, dtype).alias(column))
     base = base.with_columns(pl.col("_matched").fill_null(0))
 
-    # ---- completeness: an incomplete group has no mean and no sum --------------------------------------------------
+    # ---- completeness: an incomplete group has no statistic --------------------------------------------------
     # a group with no value at all is never complete, whatever `max_missing` is (rule 5, GH-4614): nothing was looked
     # at. Otherwise a group whose `expected` is null counts as complete; none of them has no value (a group of an
     # unknown `expected` is made of values), so the two rules do not meet
@@ -1830,7 +1833,7 @@ def reduce_series(  # noqa: C901, PLR0915
 def _largest_gap(base: pl.DataFrame) -> tuple[int | None, bool]:
     """Give the most values an incomplete group with values lacks that `max_missing` takes, and whether one lacks more.
 
-    The first is `None` where there is none. A group with no value at all has no `mean` and no `sum` whatever
+    The first is `None` where there is none. A group with no value at all has no `mean`, `sum` or percentile whatever
     `max_missing` is, so it is not asked about; an incomplete group has a known `expected` (a group whose `expected` is
     not known counts as complete, and has a value). A gap over `MAX_MISSING` is no gap a `max_missing` allows.
     """
@@ -2530,8 +2533,8 @@ class StatisticsResult:
         """Tell the groups of the answer whose `min` or `max` is a reading that is flagged as doubtful (GH-4574).
 
         Of the groups the answer holds, after `having`, `sort`, `first` and `max_rows`: a group that is not `complete`
-        still reports its extremes (only its `mean` and `sum` are null), so this does not depend on `incomplete-groups`
-        and both are told. Nothing for an `aggregate` without `min` or `max`.
+        still reports its extremes (only its `mean`, `sum` and percentiles are null), so this does not depend on
+        `incomplete-groups` and both are told. Nothing for an `aggregate` without `min` or `max`.
         """
         from wetterdienst.model.extreme_flags import flagged_groups, warn  # noqa: PLC0415
 

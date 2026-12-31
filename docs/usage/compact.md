@@ -928,7 +928,7 @@ included: `metadata.search.totals`; `groups_returned` is the rows of the tables,
 A `search_window` line follows only where the window searched is not the request's.
 
 **Every warning of the JSON is a line of the header with its whole text**: `incomplete-groups` and `gaps-allowed` (a
-group that lacks values, its `mean` and `sum`, what `max_missing` let in), `extreme-flagged` (a `min` or a `max` that is
+group that lacks values, its `mean`, `sum` and percentiles, what `max_missing` let in), `extreme-flagged` (a `min` or a `max` that is
 a reading the checks or the provider flag as doubtful, with its station, date, value and flag), `ties-not-shown` (how
 many more groups tie with the last one `first` shows), `rows-capped` and, in a tool's answer, `answer-truncated`.
 

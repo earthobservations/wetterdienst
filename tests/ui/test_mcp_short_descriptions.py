@@ -56,9 +56,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: tool: compact; pass json only when the JSON is needed", which the server's instructions say once: 821 fewer,
 #: GH-4622; 25,385 once the `timestamp` of five tools said in 206 characters what took 373: 835 fewer, GH-4318).
 #: 25,486 with `plausibility` of `statistics`, a text of its own about its groups, GH-5379.
-#: 25,629 with the median and the percentiles of `aggregate`, GH-4778.
+#: 25,642 with the median and the percentiles of `aggregate` and of `max_missing`, GH-4778.
 #: Raise it only for a text a model needs
-CEILING = 25_629
+CEILING = 25_642
 
 
 def _rest_description(tool: str, option: str) -> str:

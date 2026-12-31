@@ -2050,9 +2050,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         a parameter; `max_rows` cuts the answer. See `group_statistics`.
 
         Each station is reduced to its groups as it is read and its rows let go, so that what is held is the groups
-        and not the readings. A group that is not over yet is incomplete: its `mean` and `sum` are null unless
-        `max_missing` allows it, and `searched` and `expected` say how many values it has and should have. Series are
-        never merged.
+        and not the readings. A group that is not over yet is incomplete: its `mean`, `sum` and percentiles are null
+        unless `max_missing` allows it, and `searched` and `expected` say how many values it has and should have.
+        Series are never merged.
 
         Raises:
             RowSelectionError: an option whose text cannot be read, before any station is.

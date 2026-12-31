@@ -90,11 +90,11 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--max-missing`** · whole number, 0 to 10000 · optional
 
-  How many values a group may lack and still have a mean and a sum (default 0). Keep 0 when you rank groups.
+  How many values a group may lack and still have a mean, a sum and percentiles (default 0). Keep 0 when you rank groups.
 
 - **`--max-missing-run`** · whole number, 0 to 10000 · optional
 
-  The most values a group may lack in a row and still have a mean and a sum. Needs `--max-missing` above 0, the most
+  The most values a group may lack in a row and still have a mean, a sum and percentiles. Needs `--max-missing` above 0, the most
   in all. Each group then has `missing_run`, its longest run.
 
 - **`--having`** · text · optional
@@ -146,5 +146,5 @@ have no `mean`, `median`, percentile, `min` or `max`. `sum` works for amounts su
 | What you see | Why | Exit |
 | --- | --- | --- |
 | `--aggregate` missing or unknown | it is required | `2` |
-| `mean` is null | the group has a gap: see `searched` and `expected`, and `--max-missing` (and `--max-missing-run`) | `0` |
+| `mean` or a percentile is null | the group has a gap: see `searched` and `expected`, and `--max-missing` (and `--max-missing-run`) | `0` |
 | an empty answer | no values in the window | `0` |
