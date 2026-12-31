@@ -601,8 +601,8 @@ const outageNow = computed(() => !!records.value && hasOutage(records.value))
 // a comparison that failed, or left something unread, is asked for again when the connection returns (GH-4866); one on the screen is not taken away for it
 useRetryWhenOnline(() => status.value === 'failed' || (status.value === 'done' && (unread.value.length > 0 || outageNow.value || !!records.value?.failed?.length)), () => load(status.value === 'done', complete.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
-// where the page says above the table why there is no figure, the rows keep their dash and say no more
-const rows = computed(() => context.value ? summaryRows(context.value).map(row => short.value && !row.values ? { ...row, note: null } : row) : [])
+// where the page says above the table why there is no figure, the rows keep their dash and say no more; a count of days it does not speak of says why itself
+const rows = computed(() => context.value ? summaryRows(context.value).map(row => short.value && !row.values && !(short.value.estimated && row.noEstimate) ? { ...row, note: null } : row) : [])
 /** The short line above the table: the years, the period and the height; the rest is behind "Details" */
 const brief = computed(() => context.value ? briefLine(context.value) : '')
 /** What changes how the numbers may be read stays in sight: the years a side lacks, the measures with too few years, an outage */

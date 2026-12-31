@@ -739,6 +739,29 @@ describe('a station chosen under a place while the browser is still asked for th
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(queryOfRoute().side).toEqual(chosen)
   })
+
+  it('leaves an estimate chosen meanwhile', async () => {
+    let fix: (() => void) | undefined
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.63, longitude: 9.99 } })
+    } } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountCompare('?side=dwd/observation/00433&side=dwd/observation/03379&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await shown(wrapper)
+    await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await byId(wrapper, 'compare-way').findAll('[role="radio"]').find(radio => radio.text() === 'Estimate for this place')!.trigger('click')
+    const chosen = ['dwd/observation/00433', 'dwd/observation/estimate']
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(chosen), { timeout: 5000 })
+    fix!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(queryOfRoute().side).toEqual(chosen)
+  })
 })
 
 describe('the position of the reader, worldwide', () => {

@@ -169,6 +169,9 @@ function onPickedPlace(place: PlaceMatch) {
 const methodItems = computed(() => [{ value: 'station' as const, label: t('compare.estimate.closest') }, { value: 'estimate' as const, label: t('compare.estimate.estimate') }])
 /** The side stays open on a phone while the reader switches: the switch is in it */
 function choose(method: 'station' | 'estimate') {
+  // chosen outside the picker: a position it is still waiting for is not used (GH-5229). A click on what is already chosen chooses nothing
+  if (method !== (props.method ?? 'station'))
+    picker.value?.choseByHand()
   expanded.value = true
   emit('method', method)
 }
