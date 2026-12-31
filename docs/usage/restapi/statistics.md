@@ -6,7 +6,8 @@ the coldest winter, the wettest months.
 `GET /api/v1/statistics`, and `/api/statistics` is [the same route](versioning.md).
 
 It finds [the longest run](#longest-runs) of days that meet a condition (a dry spell) and reads the values through a
-[moving window](#moving-windows) (the wettest three days), and gives [medians and percentiles](#medians-and-percentiles). For single readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
+[moving window](#moving-windows) (the wettest three days), and gives [medians and percentiles](#medians-and-percentiles).
+For single readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
 
 <!-- example -->
 
@@ -363,8 +364,8 @@ only flags a value, which then counts like any other. A check left out has the s
 
 - **`max_missing`** · whole number, 0 to 10000 · optional
 
-  How many values a group may lack and still be `complete`, with a `mean`, a `sum` and percentiles. Left out, none; a group with
-  no value is never complete. Keep it 0 to rank. Example: `max_missing=40`
+  How many values a group may lack and still be `complete`, with a `mean`, a `sum` and percentiles. Left out, none;
+  a group with no value is never complete. Keep it 0 to rank. Example: `max_missing=40`
 
 - **`max_missing_run`** · whole number, 0 to 10000 · optional
 
@@ -526,8 +527,8 @@ after the last value of a series is no row, but is counted (`groups_not_listed`)
 ## How complete a group is
 
 Every group says how many values it has (`searched`) and how many it should have (`expected`). A group that lacks more
-than `max_missing` values, or more than `max_missing_run` in a row, or has none, is incomplete: it has no `mean`, `sum` or percentile, and `complete` is false. A year is
-taken whole, so the running year and a year that the window cuts are incomplete.
+than `max_missing` values, or more than `max_missing_run` in a row, or has none, is incomplete: it has no `mean`, `sum`
+or percentile, and `complete` is false. A year is taken whole, so the running year and a year that the window cuts are incomplete.
 
 <details>
 <summary>The thirteen rules</summary>
@@ -732,22 +733,29 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 ## Medians and percentiles
 
 `aggregate=median` is the middle value of a group and `p1` to `p99` are its percentiles: `p90` is the value that 90 in
-100 of the values do not exceed. There is one definition: of `n` values in order, the percentile `p` is the value at
-rank `1 + p/100 × (n − 1)`, linear between the two values beside it where that is no whole number, as the WMO
-recommends for quintile boundaries (WMO-No. 1203, *Guidelines on the Calculation of Climate Normals*, 4.5).
-`median` is `p50`.
-Other programs and climate indices can use another definition and differ a little, most for a small group.
+100 of the values do not exceed. The median and the 90th percentile of the daily maximum of each year:
 
 ```text
 /api/v1/statistics?provider=dwd&network=observation&parameters=daily/kl/temperature_air_max_2m&stations=01048&timestamp=1991/2020&aggregate=median,p90&by=year
 ```
 
-- They are of the values that meet `filter`: `aggregate=p95&filter=value>=1` of daily precipitation is the 95th
+- **They are of the values that meet `filter`.** `aggregate=p95&filter=value>=1` of daily precipitation is the 95th
   percentile of the wet days. With no such value they are null.
-- Like a `mean`, they need a `complete` group, and are null otherwise.
-- With `window`, they are percentiles of the windows.
-- There is no smallest number of values. A `p99` of 20 values lies between the two highest: read `searched`, or
+- **They need a `complete` group**, like a `mean`, and are null otherwise.
+- **With `window`** they are percentiles of the windows.
+- **There is no smallest number of values.** A `p99` of 20 values lies between the two highest: read `searched`, or
   `count` for the values that meet `filter`.
+
+<details>
+<summary>The definition</summary>
+
+- Of `n` values in order, the percentile `p` is the value at rank `1 + p/100 × (n − 1)`, linear between the two values
+  beside it where that is no whole number. `median` is `p50`.
+- The WMO recommends this for quintile boundaries (WMO-No. 1203, *Guidelines on the Calculation of Climate Normals*,
+  4.5).
+- Other programs and climate indices can use another definition and differ a little, most for a small group.
+
+</details>
 
 ## Which aggregate for which parameter
 
