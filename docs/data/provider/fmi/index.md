@@ -85,7 +85,7 @@ The [MCP](../../../usage/mcp.md) tool `values`:
   a newer one for 5 minutes. An older one without observations is not kept: FMI has sent such an answer for a week it
   had observations of. For the same reason a first answer without observations, within the station's operating period,
   is not kept either and is asked for once more after a second, until five windows of a request have stayed empty.
-  Where that second request cannot be made, the request fails. FMI checks observations by hand some time after they are
+  Where that second request fails, the request fails. FMI checks observations by hand some time after they are
   made
   ([metadata record](https://www.paikkatietohakemisto.fi/geonetwork/srv/api/records/bf238561-eb04-4c0b-b9dc-113fb5c6b3c4),
   in Finnish), so a correction can show up to a week late. A long request that runs out of time over REST or MCP
