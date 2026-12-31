@@ -767,6 +767,11 @@ describe('the position of the reader, worldwide', () => {
     const wrapper = await locateSideB('GM000010964')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record'), { timeout: 5000 })
     expect(byId(wrapper, 'compare-side-b').text()).not.toContain('rain only')
+    // the same years written again are no other years
+    await byId(wrapper, 'compare-first-year').setValue('')
+    await byId(wrapper, 'compare-first-year').setValue('1991')
+    await new Promise(resolve => setTimeout(resolve, 600))
+    expect(byId(wrapper, 'compare-side-b').text()).toContain('has too short a record')
   })
 })
 
