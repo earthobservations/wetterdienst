@@ -904,6 +904,17 @@ describe('the comparison of stations worldwide (GH-5367)', () => {
     expect(wrapper.findAllComponents(CompareSide)[1]!.props('station')).toBe(before)
   })
 
+  it('tells the picker its station anew for another place, though the station is the same', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/03379')
+    const side = () => wrapper.findAllComponents(CompareSide)[1]!
+    const selected = () => side().findComponent({ name: 'StationPicker' }).props('selected')
+    const before = selected()
+    side().vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(side().props('place')).not.toBeNull())
+    await vi.waitFor(() => expect(selected()).not.toBe(before))
+    expect(selected()[0]!.station_id).toBe('03379')
+  })
+
   it('empties the sides when the source is changed, and says so', async () => {
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await shown(wrapper)

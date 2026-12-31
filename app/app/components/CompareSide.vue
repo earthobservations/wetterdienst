@@ -42,8 +42,14 @@ const emit = defineEmits<{
 
 /** What the list of the stations is asked for, for the other names of a place (GH-5108): DWD's alone, whose list is small enough to be asked */
 const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATION_LIST_PARAMETERS }
-/** The picker's selection: a list made anew only with the station, since the side's map fits to each new one */
-const selected = computed(() => props.station ? [props.station] : [])
+/**
+ * The picker's selection: a list made anew with the station and with the place alone, since the side's map fits to each new one. With the place too: the
+ * picker's field keeps the place that was clicked until the selection is told anew, also where its station is the one the side has
+ */
+const selected = computed(() => {
+  void props.place
+  return props.station ? [props.station] : []
+})
 const network = computed(() => COMPARE_NETWORKS[props.source])
 /** Of GHCN, the position is read at a weather station, which has a WMO number, as a place is */
 const prefer = computed(() => props.source === 'ghcn' ? (station: Station) => !!station.wmo_id : undefined)
