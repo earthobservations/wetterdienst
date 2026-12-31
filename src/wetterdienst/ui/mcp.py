@@ -359,9 +359,9 @@ inaccuracy and are opt-in. Use them ONLY when the user explicitly asks for an in
 between-stations estimate, or when `stations` -> `values` genuinely returns no station with data near \
 the location. They are not a plain-language "summary".
 
-For counts, sums, means, spells (`aggregate=longest_run`) or N-day totals (`window=sum:3d`) per year, \
-month or day use `statistics`; for a record or the hottest days, `values` with `sort` and `first`. \
-`statistics` has no percentiles or medians: say so, do not estimate them.
+For counts, sums, means, percentiles (`median`, `p90`), spells (`longest_run`) or N-day totals \
+(`window=sum:3d`) per year, month or day use `statistics`; for a record or the hottest days, `values` with \
+`sort` and `first`.
 
 Also: `alerts` (DWD warnings; give a point), `kostra` (design rainfall at a point in Germany: depth by duration \
 and return period), `station_ids` (for a WMO, WIGOS or ICAO id), \
@@ -781,11 +781,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "aggregate",
         "statistics",
-        "df10be7d7473",
+        "e2556984f0c7",
         "What to compute per group, comma-separated: one to five of `count`, `mean`, `sum`, `min`, `max`, "
-        "`earliest`, `latest`, `longest_run`. `count` is the values that meet `filter`; `min`, `max`, `earliest` and "
+        "`earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`. "
+        "`count` is the values that meet `filter`; `min`, `max`, `earliest` and "
         "`latest` come with their date (`min_at`); `longest_run` is the most steps in a row that `filter`, which it "
-        "needs, keeps. A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, "
+        "needs, keeps. A direction or a code has no mean, percentile or extreme; `sum` is for amounts "
+        "and, daily or hourly, "
         "temperatures (degree days). Example: `mean,max`.",
     ),
     _short(
@@ -1444,7 +1446,7 @@ for `values` (`hourly/small/a`).""",
     ),
     _ToolDescription(
         "statistics",
-        "555bef5b94a0",
+        "5b9bd3839ee2",
         """\
 Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 
@@ -1456,13 +1458,14 @@ span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` i
 Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0; \
 `aggregate=longest_run` is the most steps in a row that `filter` keeps (`value<1`: dry). A group says \
 how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a year the \
-window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, `sort` \
+window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing` allows it. \
+`having`, `sort` \
 and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over the \
 complete groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible \
 values out with `filter` (`window`: `plausibility=hard`).
 
-`window=sum:3d` with `aggregate=max` is the wettest 3 days, dated by the last. It has no percentiles or medians: \
-say so, do not estimate them. An answer over 40,000 characters keeps the first groups (`answer-truncated`).""",
+`window=sum:3d` with `aggregate=max` is the wettest 3 days, dated by the last. \
+An answer over 40,000 characters keeps the first groups (`answer-truncated`).""",
     ),
     _ToolDescription(
         "interpolate",

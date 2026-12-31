@@ -928,9 +928,10 @@ included: `metadata.search.totals`; `groups_returned` is the rows of the tables,
 A `search_window` line follows only where the window searched is not the request's.
 
 **Every warning of the JSON is a line of the header with its whole text**: `incomplete-groups` and `gaps-allowed` (a
-group that lacks values, its `mean` and `sum`, what `max_missing` let in), `extreme-flagged` (a `min` or a `max` that is
-a reading the checks or the provider flag as doubtful, with its station, date, value and flag), `ties-not-shown` (how
-many more groups tie with the last one `first` shows), `rows-capped` and, in a tool's answer, `answer-truncated`.
+group that lacks values, its `mean`, `sum` and percentiles, what `max_missing` let in), `extreme-flagged` (a `min` or a
+`max` that is a reading the checks or the provider flag as doubtful, with its station, date, value and flag),
+`ties-not-shown` (how many more groups tie with the last one `first` shows), `rows-capped` and, in a tool's answer,
+`answer-truncated`.
 
 </details>
 
@@ -949,9 +950,9 @@ and `complete` (`true` or `false`).
 **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in degree days
 (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` and a `longest_run` have none.
 
-**A null is an empty cell**: the `mean` and the `sum` of a group that is not `complete` are empty (the completeness
-rules are those of [Statistics](restapi/statistics.md): a gap, a year the window cuts or that is not over, `max_missing`
-and `max_missing_run`), whereas its `min`, `max` and `count` are there.
+**A null is an empty cell**: the `mean`, the `sum` and the percentiles of a group that is not `complete` are empty (the
+completeness rules are those of [Statistics](restapi/statistics.md): a gap, a year the window cuts or that is not over,
+`max_missing` and `max_missing_run`), whereas its `min`, `max` and `count` are there.
 
 `station_id`, the columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more
 are said once as an attribute `# column: value` under the heading, which is that column's value in every row, never a

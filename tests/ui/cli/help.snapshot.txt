@@ -859,8 +859,8 @@ Usage: wetterdienst statistics [OPTIONS]
   Select the stations with exactly one of --all, --stations, --region, --name, or
   --latitude/--longitude with --rank or --distance. Each group says how many values it has
   (searched) and should have (expected): a group with a gap, and a year that is not over, has no
-  mean or sum unless --max-missing allows it. --having, --sort and --first choose among the groups,
-  and over_groups has the minimum, maximum and mean over a series' complete groups.
+  mean, sum or percentile unless --max-missing allows it. --having, --sort and --first choose among
+  the groups, and over_groups has the minimum, maximum and mean over a series' complete groups.
 
 Options:
   --provider TEXT                 Data provider/organisation. List the provider/network combinations
@@ -895,13 +895,14 @@ Options:
                                   or the N best --name matches, best first.
   --distance FLOAT                The stations within this many km of --latitude/--longitude.
   --aggregate TEXT                What to compute per group: one to five of count, mean, sum, min,
-                                  max, earliest, latest, longest_run, comma-separated. count is the
-                                  values that meet --filter, earliest and latest the first and last
-                                  of them in time; min, max, earliest and latest come with their
-                                  date (min_at). longest_run is the most steps in a row whose value
-                                  meets --filter, which it needs, with its first date. A direction
-                                  or a code has no mean or extreme; sum is for amounts and, daily or
-                                  hourly, temperatures (degree days). Example: count or mean,max
+                                  max, earliest, latest, longest_run, median and p1 to p99
+                                  (percentiles), comma-separated. count is the values that meet
+                                  --filter, earliest and latest the first and last of them in time;
+                                  min, max, earliest and latest come with their date (min_at).
+                                  longest_run is the most steps in a row whose value meets --filter,
+                                  which it needs, with its first date. A direction or a code has no
+                                  mean, percentile or extreme; sum is for amounts and, daily or
+                                  hourly, temperatures (degree days). Example: count or mean,p90
                                   [required]
   --by TEXT                       The groups, besides the series (a station and a parameter, never
                                   merged): year, month, day, hour (UTC), comma-separated; none is
@@ -918,10 +919,10 @@ Options:
                                   the year it ends in: 12 makes the winter 2023/24 the year 2024, in
                                   --by, --filter and --sort. Needs year in --by  [1<=x<=12]
   --max-missing INTEGER RANGE     How many values a group may lack and still be complete, with a
-                                  mean and a sum (default 0: a group with a gap, a year that is not
-                                  over or a year the window cuts has none). Keep it 0 to rank; raise
-                                  it only for a gap you accept: the warning gaps-allowed counts what
-                                  it lets in  [0<=x<=10000]
+                                  mean, a sum and percentiles (default 0: a group with a gap, a year
+                                  that is not over or a year the window cuts has none). Keep it 0 to
+                                  rank; raise it only for a gap you accept: the warning gaps-allowed
+                                  counts what it lets in  [0<=x<=10000]
   --max-missing-run INTEGER RANGE
                                   The most values a group may lack in a row and still be complete.
                                   Needs --max-missing, the most in all. Each group then has

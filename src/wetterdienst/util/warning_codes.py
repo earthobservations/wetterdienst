@@ -416,12 +416,13 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "incomplete-groups",
         "statistics",
         "Groups of `statistics` have fewer values than expected. Their `complete` is false, `searched` and "
-        "`expected` say how many values there are and should be, their `mean` and `sum` are null (a gap that "
+        "`expected` say how many values there are and should be, their `mean`, `sum` and percentiles are null (a gap "
+        "that "
         "`max_missing` (and `max_missing_run`, where given) allows makes the group complete instead, which is "
         "`gaps-allowed`), and the other aggregates "
         "are of the values there are. A group with no value has none of the aggregates. "
         "It is always told when a group is incomplete, whatever is asked.",
-        "To have `mean` and `sum` of the values there are, pass the `max_missing` the message names (with "
+        "To have `mean`, `sum` and percentiles of the values there are, pass the `max_missing` the message names (with "
         "`max_missing_run` it names none: raise the limit you accept). Groups that "
         "lack more than the limit keep none whatever it is; ask for fewer values with a narrower `by` or a shorter "
         "window.",
@@ -435,7 +436,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`max_missing_run`, where given) allows it. Their `complete` is true, which says only that at most "
         "`max_missing` values lack (and at most `max_missing_run` in a row). The message gives how many groups, the "
         "most one lacks and what all lack.",
-        "With `mean` or `sum`, keep `max_missing` at 0 to rank only groups that have every value. For `count`, "
+        "With `mean`, `sum` or a percentile, keep `max_missing` at 0 to rank only groups that have every value. "
+        "For `count`, "
         "`min`, `max`, `earliest`, `latest` and `longest_run`, which do not depend on `max_missing`, use "
         "`having=complete` with "
         "`max_missing` 0. Leave `max_missing_run` out then: it is refused with `max_missing` 0.",

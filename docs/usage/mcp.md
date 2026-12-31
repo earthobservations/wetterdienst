@@ -105,7 +105,7 @@ source, the licence and the [warnings](warnings.md), see [What a tool answers](m
 | Find a station | [`station_ids`](restapi/station-ids.md) | by a WMO, WIGOS or ICAO id, across providers |
 | Find a station | [`history`](restapi/history.md) | how a station changed: name, place, instruments. Not weather |
 | Read weather | [`values`](restapi/values.md) | measurements or forecasts of stations: "what was the weather" |
-| Read weather | [`statistics`](restapi/statistics.md) | counts, sums and means per year, month, day or hour |
+| Read weather | [`statistics`](restapi/statistics.md) | counts, sums, means and percentiles per year, month, day or hour |
 | Estimate a point | [`interpolate`](restapi/interpolate.md) | an estimate between stations. Only when asked for |
 | Estimate a point | [`summarize`](restapi/summarize.md) | the nearest station with data at each time. Only when asked for |
 | Warnings and rain | [`alerts`](restapi/alerts.md) | DWD weather warnings |

@@ -3720,7 +3720,7 @@
           "Values"
         ],
         "summary": "Statistics",
-        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of\n`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`; `by`: `year`, `month`, `day`, `hour`\n(UTC). `filter=value<0` counts values below 0, and `longest_run` with it is the most steps in a row below 0. A\ngroup says how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a\nyear the window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`,\n`sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest years; `per=none`\nranks across stations). `over_groups` is the min, max and mean over the complete groups. For single readings use\n`values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
+        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,\n`day`, `hour` (UTC). `filter=value<0` counts values below 0, and `longest_run` with it is the most steps in a row\nbelow 0. A group says how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a\ngap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`\nallows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest\nyears; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete groups. For\nsingle readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
         "operationId": "statistics_api_statistics_get",
         "parameters": [
           {
@@ -4016,10 +4016,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
+              "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99` (percentiles), comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean, percentile or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,p90`.",
               "title": "Aggregate"
             },
-            "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`."
+            "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99` (percentiles), comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean, percentile or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,p90`."
           },
           {
             "name": "by",
@@ -4092,10 +4092,10 @@
                   "type": "null"
                 }
               ],
-              "description": "How many values a group may lack and still be `complete`, with a `mean` and a `sum` (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in).",
+              "description": "How many values a group may lack and still be `complete`, with a `mean`, a `sum` and percentiles (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in).",
               "title": "Max Missing"
             },
-            "description": "How many values a group may lack and still be `complete`, with a `mean` and a `sum` (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in)."
+            "description": "How many values a group may lack and still be `complete`, with a `mean`, a `sum` and percentiles (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in)."
           },
           {
             "name": "max_missing_run",
@@ -10530,7 +10530,7 @@
           "max_missing": {
             "type": "integer",
             "title": "Max Missing",
-            "description": "How many values a group could lack and still get a `mean` and a `sum`."
+            "description": "How many values a group could lack and still get a `mean`, a `sum` and percentiles."
           },
           "max_rows": {
             "anyOf": [

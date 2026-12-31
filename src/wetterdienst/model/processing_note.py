@@ -35,7 +35,8 @@ STATION_IDS_NOTE = (
 #: what the answer of `statistics` says besides: the numbers are calculated per group, and are no readings
 STATISTICS_NOTE = (
     "The values were calculated per group (year, month, day or hour) from the provider's readings: counts, means, "
-    "sums, extremes and runs, which are no readings; `searched` and `expected` say how many readings (with "
+    "sums, extremes, "
+    "percentiles and runs, which are no readings; `searched` and `expected` say how many readings (with "
     "`window`, windows) each group rests on."
 )
 

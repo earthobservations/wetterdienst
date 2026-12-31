@@ -1577,7 +1577,10 @@ _OVER_LIFTED = frozenset({"parameter", "aggregate"})
 _GROUPS_LIFTED = frozenset({"station_id", "year", "month", "day", "hour", "expected", "complete"})
 #: the aggregates of a request (`group_statistics.AGGREGATES`), which the columns of a group are named by: each is
 #: written with the unit of its values in the column line, `count` (a number of values) with none
-AGGREGATE_NAMES = frozenset({"count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run"})
+AGGREGATE_NAMES = frozenset(
+    {"count", "mean", "sum", "min", "max", "earliest", "latest", "longest_run", "median"}
+    | {f"p{n}" for n in range(1, 100)}
+)
 
 
 def _stat_cell(value: object) -> str:

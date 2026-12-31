@@ -411,7 +411,7 @@ so. Not in it:
 
 The list is `EXTREME_FLAGS` in `wetterdienst.model.extreme_flags`, and `tests/model/test_extreme_flags.py` holds it
 to the legends. The warning is told independently of the completeness rules of `statistics`: a group with missing
-values has no `mean` and no `sum`, but its `min` and `max` are reported, so `incomplete-groups` and `extreme-flagged`
+values has no `mean`, `sum` or percentile, but its `min` and `max` are reported, so `incomplete-groups` and `extreme-flagged`
 are both told for it.
 
 </details>

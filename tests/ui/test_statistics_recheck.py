@@ -362,23 +362,25 @@ def _statistics_tool() -> Any:  # noqa: ANN401
     return asyncio.run(read())
 
 
-def test_the_tool_says_what_statistics_cannot_do_and_not_to_estimate_it() -> None:
-    """Percentiles and medians are not in `statistics`: the description says so, briefly."""
-    description = _statistics_tool().description
-    assert "has no percentiles or medians: say so, do not estimate them." in " ".join(description.split())
+def test_the_tool_offers_percentiles_and_stays_short() -> None:
+    """The tool's `aggregate` names the median and the percentiles; the description is short."""
+    tool = _statistics_tool()
+    description = tool.description
+    assert "`median`, `p1` to `p99`" in tool.parameters["properties"]["aggregate"]["description"]
     assert "`window=sum:3d` with `aggregate=max` is the wettest 3 days" in description
     # 1,300 before the sentence that says the default is the compact text (GH-4513), 1,400 with it (1,371)
     assert len(description) < 1_400
 
 
-def test_the_instructions_say_it_too_within_the_cap() -> None:
-    """One sentence of the server's instructions, which stay under the cap."""
+def test_the_instructions_name_percentiles_within_the_cap() -> None:
+    """The server's instructions send a percentile to `statistics` and stay under the cap."""
     pytest.importorskip("fastmcp")
     from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS  # noqa: PLC0415
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     flat = " ".join(INSTRUCTIONS.split())
-    assert "`statistics` has no percentiles or medians: say so, do not estimate them." in flat
+    assert "percentiles (`median`, `p90`)" in flat
+    assert "no percentiles" not in flat
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 
