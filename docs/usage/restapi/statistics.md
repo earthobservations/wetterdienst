@@ -680,6 +680,8 @@ and `year_start`. The rain of each local day of June:
   `min_at` of `2024-06-30T23:00` can be in the group of 1 July.
 - **A change of the clock** makes a day of 23 or 25 hours, and `expected` counts the hours it had. `hour=2` has no value
   on the day the clock skips it and two on the day it shows it twice.
+  Up to 2010 `America/St_Johns` set its clock back at 00:01: a date there begins at the first of the two midnights, so
+  the hour of the day before that follows it counts with the later date's `timestamp`.
 - **Runs and windows** are of the hours that passed. A window belongs to the local group of its last step.
 - **The timestamp decides the group.** An hourly total that is stamped at the end of its hour belongs to the hour it is
   stamped with, so the rain of 23:00 to 00:00 counts for the new day. On the UTC calendar it is the same. Where readings
