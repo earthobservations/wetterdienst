@@ -84,8 +84,11 @@ overrides:
   # no difference with `dot: true` or in full-match mode. The 3.x and 5.x copies are outside
   # the advisory and stay. GHSA-3924-r96c-gp9w (low), fixed in 11.0.10, affects 11.0.6 to
   # 11.0.9; GHSA-2mvf-44v5-7m6v, GHSA-49wm-jrhm-7jr8 (low, cache keys) and GHSA-x3pc-7mcg-p4r2
-  # (medium, cache weight) are fixed in 11.0.11, 11.0.12 and 11.0.14, so the floor is 11.0.14.
-  minimatch@>=7.0.0 <11.0.14: ^11.0.14
+  # (medium, cache weight) are fixed in 11.0.11, 11.0.12 and 11.0.14, and GHSA-69rp-mmxg-f33g and
+  # GHSA-p9q2-3w37-w9wr (medium, cache retention and pattern compile time) in 11.0.23 and 11.0.25,
+  # so the floor is 11.0.25. GHSA-j45f-28x4-x885 (low) is fixed in 11.0.31, admitted from
+  # 2027-01-01: raise the floor then.
+  minimatch@>=7.0.0 <11.0.25: ^11.0.25
   # modern-tar (build time: nuxt, which unpacks template archives), GHSA-j623-49p3-cqv8
   # (medium): a member dated before 1970 makes the reader take its body for archive entries.
   # The advisory names no patched version; it lists 0.7.0 to 0.8.6 as affected, so 0.8.7
@@ -94,9 +97,12 @@ overrides:
   # node-forge (via nitropack > listhen, the development server's self-signed certificate):
   # GHSA-rhr8-3pm8-cq29, GHSA-6qrw-m8cv-hcxf, GHSA-7wch-p9px-956x, GHSA-jc66-7q78-782g and
   # more, all fixed in 1.4.3, GHSA-w73w-hhm4-q25p, fixed in 1.4.4, and sixteen more of 14
-  # December (name constraints bypass, ASN.1 parsing time and others), fixed in 1.4.5; listhen
-  # asks for ^1.4.0, which admits the vulnerable 1.4.x.
-  node-forge@<1.4.5: ^1.4.5
+  # December (name constraints bypass, ASN.1 parsing time and others), fixed in 1.4.5, and fourteen
+  # of 27 December (GHSA-6jp5-wpxx-g65c, high, and others), fixed in 1.4.6 and 1.5.0; listhen
+  # asks for ^1.4.0, which admits the vulnerable 1.4.x. Eight medium ones of 29 and 30 December
+  # are fixed in 1.6.0 and 1.7.0, which the cooldown above admits from 2027-01-01 and
+  # 2027-01-02: raise the floor then.
+  node-forge@<1.5.0: ^1.5.0
   # path-scurry (glob's walker; build and lint tooling), GHSA-86h8-372j-hxmj (low): `stream()`
   # and `iterate()` follow symlinks despite `follow: false`; fixed in 3.0.2.
   path-scurry@<3.0.2: ^3.0.2
@@ -116,16 +122,19 @@ overrides:
   # babel 8 (which finally moved to semver ^7.x) is too fresh for
   # unplugin-remove to have picked up yet. Revisit once it does.
   semver: ^7.8.2
-  # serialize-javascript (build tooling, nuxt > nitropack > @rollup/plugin-terser): fixed in
-  # 7.1.3; the parent asks for ^7.0.3, which admits the vulnerable 7.1.2 as well.
-  serialize-javascript@<7.1.3: ^7.1.3
+  # serialize-javascript (build tooling, nuxt > nitropack > @rollup/plugin-terser): advisories of
+  # 28 December, GHSA-pvwm-frj8-54gg (high, fixed in 7.1.5) and seven more, the last
+  # GHSA-vjpf-h2p4-v7m5 (low), fixed in 7.1.7; the parent asks for ^7.0.3, which admits the
+  # vulnerable ones.
+  serialize-javascript@<7.1.7: ^7.1.7
   # seroval (build time: @nuxt/vite-builder, which only serializes with it), advisories of
-  # December (deserializers that call a registered function, an unbounded RegExp budget and others,
-  # several of them high), the last GHSA-973r-whhp-p5hg (high, slow crafted reference ids), fixed
-  # in 1.9.5. GHSA-2fpr-qhh5-vhx3 (medium) is fixed in 1.9.6 (published 2026-12-24, so the cooldown
-  # above admits it from 2026-12-27): raise the floor then. @nuxt/vite-builder asks for ^1.8.2,
-  # which one floor covers: of two selectors that both match that range, pnpm applies one only.
-  seroval@<1.9.5: ^1.9.5
+  # December (deserializers that call a registered function, unbounded work and others, several
+  # of them high), the last GHSA-3xm9-25fc-7m57 (high, repeated data that plugins process), fixed
+  # in 1.9.11. GHSA-qw9h-hfjr-8p69 and GHSA-q288-vvxp-fvww (high, binary mode) are fixed in 1.9.12
+  # (published 2026-12-29, so the cooldown above admits it from 2027-01-01): raise the floor then.
+  # @nuxt/vite-builder asks for ^1.8.2, which one floor covers: of two selectors that both match
+  # that range, pnpm applies one only.
+  seroval@<1.9.11: ^1.9.11
   # srvx (dev server and lint tooling: @nuxt/cli, @nuxt/nitro-v3-server, @nuxt/vite-server,
   # crossws, h3 2), GHSA-9wvx-gmp5-6r74 and GHSA-w2h4-3wg9-55gj (medium, path guards in front of
   # srvx or of its static middleware bypassed): fixed in 1.0.9. @nuxt/vite-server 4.7.x pins 1.0.8
@@ -139,8 +148,9 @@ overrides:
   # for ^7.4.0, which admits only the vulnerable 7.5.x. tar 8 is a major release (ESM, Node 22
   # or later); `pnpm build` is the check. Drop this once node-pre-gyp admits tar 8. Five more
   # of December (GHSA-qxp6-2fh7-hvwj, high, an extract() that throws from a stream handler,
-  # up to GHSA-4fq2-59rh-c7cw, a symlink out of the extraction directory) are fixed by 8.1.9.
-  tar@<8.1.9: ^8.1.9
+  # up to GHSA-4fq2-59rh-c7cw, a symlink out of the extraction directory) are fixed by 8.1.9, and
+  # GHSA-q375-c72j-q2hj and GHSA-h4px-73qx-fmc4 (low, Windows path handling) by 8.2.1 and 8.2.2.
+  tar@<8.2.2: ^8.2.2
   # terser (build tooling only: vite and @rollup/plugin-terser minify the bundle), GHSA-6jpm-p5cq-9q44:
   # fixed in 5.51.3; the parents ask for ranges that admit the vulnerable 5.51.2.
   terser@>=5.0.0 <5.51.3: ^5.51.3
