@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import polars as pl
 import pytest
 
+from tests.provider.fmi.empty_answer import record_answers, skip_if_fmi_answers_empty
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.model.schema import STATIONS_SCHEMA
 from wetterdienst.provider.fmi.observation import FmiObservationRequest
@@ -297,8 +298,9 @@ def test_fmi_observation_stations() -> None:
 
 
 @pytest.mark.remote
-def test_fmi_observation_values_hourly() -> None:
+def test_fmi_observation_values_hourly(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hourly values at Helsinki Kaisaniemi for 2024-01-01 00:00 match the FMI reference values."""
+    answers = record_answers(monkeypatch)
     df = (
         FmiObservationRequest(
             parameters=[("hourly", "data")],
@@ -310,6 +312,7 @@ def test_fmi_observation_values_hourly() -> None:
         .all()
         .df
     )
+    skip_if_fmi_answers_empty(df, answers)
     assert df["station_id"].unique().to_list() == [HELSINKI_KAISANIEMI]
     assert df["resolution"].unique().to_list() == ["hourly"]
 
@@ -331,8 +334,9 @@ def test_fmi_observation_values_hourly() -> None:
 
 
 @pytest.mark.remote
-def test_fmi_observation_values_daily() -> None:
+def test_fmi_observation_values_daily(monkeypatch: pytest.MonkeyPatch) -> None:
     """Daily values at Helsinki Kaisaniemi for 2024-01-01 match the FMI reference values."""
+    answers = record_answers(monkeypatch)
     df = (
         FmiObservationRequest(
             parameters=[("daily", "data")],
@@ -344,6 +348,7 @@ def test_fmi_observation_values_daily() -> None:
         .all()
         .df
     )
+    skip_if_fmi_answers_empty(df, answers)
     assert df["station_id"].unique().to_list() == [HELSINKI_KAISANIEMI]
     assert df["resolution"].unique().to_list() == ["daily"]
     assert df["timestamp"].unique().to_list() == [dt.datetime(2024, 1, 1, tzinfo=UTC)]
