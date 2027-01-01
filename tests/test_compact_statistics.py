@@ -21,6 +21,7 @@ import pytest
 from tests.compact_reader import FormatError, parse, statistics
 from tests.test_compact import BLOCK, NASTY, structural
 from wetterdienst.io import compact
+from wetterdienst.model.plausibility_modes import CHECKS, default_mode
 
 _OPTIONS = {
     "aggregate": ["mean", "max", "count"],
@@ -36,6 +37,8 @@ _OPTIONS = {
     "max_missing_run": None,
     "window": None,
     "timezone": None,
+    "plausibility": {check: default_mode(check) for check in CHECKS},
+    "value_limits": None,
 }
 _TOTALS = {
     "stations_read": 2,
@@ -137,6 +140,26 @@ def test_a_series_with_a_null_mean_and_the_unit_in_the_column_line_comes_back() 
     assert "station_id,year,mean(°C),max(°C),max_at,count,searched,expected,complete" in text
     # a null is an empty cell, and `complete` is not lifted where it differs
     assert "00001,2025,,33,2025-08-13,300,334,365,false\n" in text
+
+
+def test_plausibility_modes_off_their_default_and_value_limits_come_back() -> None:
+    """The `search` line has the checks set otherwise than by default, and the bounds on a line of their own."""
+    options = {
+        "plausibility": {**_OPTIONS["plausibility"], "range": "soft", "stuck": "hard"},
+        "value_limits": {
+            "daily/climate_summary/temperature_air_mean_2m": [-30.0, None],
+            "daily/data/max(air_temperature p1d)": [None, 40.0],
+        },
+    }
+
+    text, read = _round_trip([_series()], **options)
+
+    assert read["search"]["options"] == {**_OPTIONS, **options}
+    assert "plausibility=range:soft,stuck:hard" in text
+    assert (
+        '# search_value_limits: {"daily/climate_summary/temperature_air_mean_2m":[-30.0,null],'
+        '"daily/data/max(air_temperature p1d)":[null,40.0]}\n'
+    ) in text
 
 
 def test_the_text_has_what_the_grammar_says_of_it() -> None:

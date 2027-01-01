@@ -34,6 +34,8 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
+from wetterdienst.model.plausibility_modes import default_mode
+
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
@@ -1704,6 +1706,18 @@ def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
     return Table(heading, columns, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)
 
 
+def _statistics_option(key: str, value: Any) -> str | None:  # noqa: ANN401
+    """Write an option of `statistics` as its `search` line has it, None where the line leaves it out.
+
+    Of `plausibility` the line has only the checks that ran in a mode other than their default (`range:soft`).
+    """
+    if key == "plausibility":
+        value = [f"{check}:{mode}" for check, mode in value.items() if mode != default_mode(check)]
+    if value is None or value == []:
+        return None
+    return ",".join(value) if isinstance(value, list) else str(value)
+
+
 def _search_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     """Write what `statistics` searched: the options as read, the window where it is not the request's, the totals.
 
@@ -1714,11 +1728,14 @@ def _search_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     if not search:
         return []
     options = " ".join(
-        f"{key}={','.join(value) if isinstance(value, list) else value}"
+        f"{key}={written}"
         for key, value in search["options"].items()
-        if value is not None and value != []
+        if key != "value_limits" and (written := _statistics_option(key, value)) is not None
     )
     lines = [("search", text_value(options or "none"))]
+    if limits := search["options"].get("value_limits"):
+        # a line of its own, as JSON: a key may be a source's name with spaces in it
+        lines.append(("search_value_limits", json.dumps(limits, ensure_ascii=False, separators=(",", ":"))))
     window, request = search.get("window") or {}, block["request"]
     if (window.get("start"), window.get("end")) != (request.get("start"), request.get("end")):
         lines.append(("search_window", f"{_window_bound(window.get('start'))}/{_window_bound(window.get('end'))}"))

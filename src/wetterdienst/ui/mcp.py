@@ -430,7 +430,7 @@ _DROPPED_OF_ONE_TOOL = {
 
 #: the query parameters of the REST routes that no tool takes (GH-4318): the size and scale of a chart image, which a
 #: model that reads JSON has no use for, and `pretty`, which is whitespace; the two options of `min_coverage`
-#: (GH-4471), which models did not use; and the twelve of `_UNUSED_OPTIONS` (GH-4318), which no plain request needs.
+#: (GH-4471), which models did not use; and the eleven of `_UNUSED_OPTIONS` (GH-4318), which no plain request needs.
 #: A call that sends one is let go only where it means nothing (`pretty` at any value, the image options as `null`,
 #: the default they had) and only by a tool whose route took it (`_Route.rest_only`); a `width`, `height` or `scale`
 #: with a value is refused, since it may mean something else to the model (`height` for `elevation`), and a chart
@@ -1957,7 +1957,7 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
 
     GH-4471 took `min_coverage` and `min_coverage_by` out of `values` the same way: let go as `null` or
     at the value the server uses, refused at any other, with what to do instead (`_refused_skip_options`). So did
-    GH-4318 with twelve options no plain request needs (`_UNUSED_OPTIONS`, `_refused_unused_options`).
+    GH-4318 with eleven options no plain request needs (`_UNUSED_OPTIONS`, `_refused_unused_options`).
 
     So is an object (or a list that holds one) for an argument that is no object (GH-4453): FastMCP sends it as one
     query parameter for each key, so `shape={"format": "png"}` asked the route for `format=png`, past the refusal of
@@ -1994,7 +1994,7 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
                 refused += _refused_image_options(tool.name, arguments, taken, route)
                 # and those of GH-4471, where they are what the server does
                 refused += _refused_skip_options(tool.name, arguments, route)
-                # and the twelve options no plain request needs (GH-4318)
+                # and the eleven options no plain request needs (GH-4318)
                 refused += _refused_unused_options(tool.name, arguments, route)
                 # `format` has its refusal; an argument that is an object is sent as its JSON (`_send_objects_as_json`)
                 objects = _object_arguments(tool.parameters)
