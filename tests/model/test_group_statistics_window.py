@@ -561,3 +561,45 @@ def test_a_forecast_lists_no_day_without_a_window_value(monkeypatch: pytest.Monk
     result = _stats(monkeypatch, readings, "count", parameter=_HOURLY_RAIN, window="sum:24h", by="day")
     assert [(row["day"], row["expected"]) for row in _rows(result)] == [(2, None)]
     assert "incomplete-groups" not in [w["code"] for w in recorded_warnings()]
+
+
+def test_hourly_data_from_off_the_hour_counts_from_the_first_step_in_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """From 00:05 to 03:06 the steps are 01:00, 02:00 and 03:00: complete, in the series and its group (GH-5445)."""
+    readings = {at(2024, 6, 1) + dt.timedelta(hours=step): 1.0 for step in range(6)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "sum",
+        parameter=_HOURLY_RAIN,
+        start=at(2024, 6, 1).replace(minute=5),
+        end=at(2024, 6, 1).replace(hour=3, minute=6),
+        window=None,
+    )
+    (series,) = result.series_dicts()
+    assert series["expected"] == 3
+    (row,) = series["groups"]
+    assert (row["searched"], row["expected"], row["complete"], row["sum"]) == (3, 3, True, 3.0)
+
+
+def test_an_hourly_reading_off_the_hour_counts_its_step_as_finer_data_does(monkeypatch: pytest.MonkeyPatch) -> None:
+    """00:53 from 00:05 is in the step from 00:00, which the series and the group both count (GH-5445)."""
+    readings = {at(2024, 6, 1).replace(minute=53) + dt.timedelta(hours=step): 1.0 for step in range(3)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter=_HOURLY_RAIN,
+        start=at(2024, 6, 1).replace(minute=5),
+        end=at(2024, 6, 1).replace(hour=3, minute=6),
+        window=None,
+        by="hour",
+    )
+    (series,) = result.series_dicts()
+    assert series["expected"] == 4
+    assert [(row["hour"], row["searched"], row["expected"]) for row in series["groups"]] == [
+        (0, 1, 1),
+        (1, 1, 1),
+        (2, 1, 1),
+    ]

@@ -1099,7 +1099,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             names=self._names,
             forecast=self._sr.request.metadata.kind == "forecast",
             stamped_on_the_day=statistics is not None,
-            first_step=None if statistics is None else statistics.plan.first_step,
+            zone=statistics is not None and statistics.plan.zone is not None,
         )
 
     def _choose_rows(

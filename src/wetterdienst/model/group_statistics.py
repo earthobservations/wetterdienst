@@ -69,7 +69,7 @@ from wetterdienst.model.option_grammar import (
     _read_count as read_count,
 )
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
-from wetterdienst.model.series_report import latest_complete
+from wetterdienst.model.series_report import first_step, latest_complete
 from wetterdienst.model.unit import Unit
 from wetterdienst.util.datetime import localize, wall_clock
 from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
@@ -455,14 +455,6 @@ class StatisticsPlan:
     window: Window | None = None
     #: the time zone whose calendar `filter`, `by` and `year_start` follow, as asked; None: UTC
     timezone: str | None = None
-
-    def first_step(self, resolution: str, start: dt.datetime) -> dt.datetime:
-        """Give where the steps of a window begin, for the count of a series and of its groups alike.
-
-        At its first step where the steps are finer than an hour, with a time zone for the hourly and 6-hourly ones
-        too; any other window is taken to begin where it says.
-        """
-        return _first_step(resolution, start) if self.zone or resolution in _STEP else start
 
     @property
     def zone(self) -> str | None:
@@ -1256,21 +1248,6 @@ def _local_month(stamp: dt.datetime, zone: str | None) -> tuple[int, int]:
     return local.dt.year().item(), local.dt.month().item()
 
 
-def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
-    """Give the first step of a sub-daily resolution at or after a stamp: where a period of another zone begins.
-
-    A day of a zone half an hour off UTC begins between two hourly steps, and the step before it is the day before's.
-    """
-    if resolution in _STEP:
-        return _on_the_clock(stamp, _STEP[resolution], up=True)
-    if resolution not in ("hourly", "6_hours"):
-        return stamp
-    floor = _floor(resolution, stamp)
-    step = dt.timedelta(hours=_RESOLUTION_HOURS[resolution])
-    # after the last step there is (31 December 9999, 23:00) there is no next one to round up to
-    return floor if floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step else floor + step
-
-
 def _counted_step(plan: StatisticsPlan, resolution: str, first_ts: dt.datetime) -> dt.datetime | None:
     """Give the step of the clock the first value is in, which a record begins with, one stamped between two steps too.
 
@@ -1874,8 +1851,10 @@ def reduce_series(  # noqa: C901, PLR0915
     if w0 is not None:
         # a window, like a zone's day, need not begin on a step: its steps are those from the first one in it, and the
         # step the first value is in where that begins before it (GH-5422)
-        begins = plan.first_step(series.resolution, w0)
-        if series.resolution in _STEP and first_ts is not None and first_ts >= w0:
+        begins = first_step(series.resolution, w0, zone=plan.zone is not None)
+        # with a time zone an hourly step before the window is not brought in: `expected` is then unknown
+        brought_in = series.resolution in _STEP or (series.resolution == "hourly" and plan.zone is None)
+        if brought_in and first_ts is not None and first_ts >= w0:
             step = _counted_step(plan, series.resolution, first_ts)
             if step is not None:
                 begins = min(begins, step)
@@ -2206,7 +2185,7 @@ def _period(
         last_season = _season_year(*_local_month(end_at, zone), plan.year_start)
         high = _season_bounds(last_season, plan.year_start, zone)[1]
         if zone is not None:
-            low = _first_step(resolution, low)
+            low = first_step(resolution, low, zone=True)
         return (low, high, False) if low <= high else None
     from wetterdienst.metadata.resolution import Resolution  # noqa: PLC0415
 
@@ -3069,7 +3048,7 @@ def statistics_of_frame(
                 names=names,
                 forecast=run.forecast,
                 stamped_on_the_day=True,
-                first_step=plan.first_step,
+                zone=plan.zone is not None,
             )
             run.add_station(station, report)
     return run.finish(stations, stations_read=read)
