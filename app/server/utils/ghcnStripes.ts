@@ -321,9 +321,10 @@ export function stripesStationsOf(kind: AnnualKind, lists: StationLists, thisYea
       const other = highest.get(station.station_id)
       if (!span || !other)
         continue
-      // the years TMAX and TMIN have in common, none where they do not meet
+      // the years TMAX and TMIN have in common, none where they do not meet. Where both still report and have the running year
+      // alone in common there are no complete years yet, but the record is open, which TAVG's years are combined with
       const common = { first: Math.max(span.first, other.span.first), last: Math.min(span.last, other.span.last), open: span.open && other.span.open }
-      if (common.first <= common.last)
+      if (common.first <= common.last || common.open)
         keep(other.station, common)
     }
   }

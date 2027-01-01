@@ -679,6 +679,14 @@ describe('the stations that stripes are made for, from the lists of the elements
     expect(whole.map(station => [station.station_id, station.start_timestamp?.slice(0, 4), station.end_timestamp?.slice(0, 4)])).toEqual([['a', '1990', '2005']])
   })
 
+  it('keeps a station open whose TMAX and TMIN have only the running year in common, beside its TAVG (GH-5439)', () => {
+    const at = (first: number, last: number | null) => ({ station_id: 'a', name: 'a', start_timestamp: `${first}-01-01T00:00:00+00:00`, end_timestamp: last === null ? null : `${last}-12-31T00:00:00+00:00` })
+    const listed = stripesStationsOf('temperature', { mean: [at(2015, 2026)], max: [at(1950, null)], min: [at(2027, null)] }, 2027)
+    expect(listed.map(station => [station.start_timestamp?.slice(0, 4), station.end_timestamp])).toEqual([['2015', null]])
+    // alone, the two have no complete year
+    expect(stripesStationsOf('temperature', { max: [at(1950, null)], min: [at(2027, null)] }, 2027)).toEqual([])
+  })
+
   it.each([
     ['1950', null, true], // still reporting
     ['2016', null, true], // 2016 to 2025, the complete years in 2026
