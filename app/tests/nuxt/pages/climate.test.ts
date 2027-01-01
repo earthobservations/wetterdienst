@@ -349,4 +349,16 @@ describe('the climate of a place', () => {
     expect(wrapper.find('[data-testid="climate-left-out"]').text()).toContain('Temperature: 1 year (1995)')
     expect(wrapper.find('[data-testid="climate-left-out"]').text()).toContain('Temperature: 1 month')
   })
+
+  it('says of a series whose every month lacks days that it is not ranked', async () => {
+    years = [1991, 2020]
+    change = (answer, query) => {
+      if (query.aggregate === 'sum')
+        answer.series!.forEach(series => (series.groups as unknown as Array<{ complete: boolean }>).forEach(group => group.complete = false))
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=records')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="climate-left-out"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="climate-records-wettestYears"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="climate-left-out"]').text()).toContain('Precipitation: 30 years')
+  })
 })

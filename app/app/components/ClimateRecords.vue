@@ -42,8 +42,8 @@ const records = computed(() => {
     const monthly = normals[id].map(one => one.value)
     const write = (value: number) => `${formatNumber(value, formatLanguage.value, digits)}\u00A0${unit}`
     const difference = (value: number, normal: number | null) => normal === null ? '–' : `${formatSigned(shownDifference(value, normal, digits), formatLanguage.value, digits)}\u00A0${unit}`
-    // the series the station has a complete month of at all: one it never had is no gap of the record
-    return { months, years, monthly, annual: annualOf(monthly, kind), had: months.some(one => one.value !== null), write, difference, digits }
+    // a series the station never read has no group at all, and is no gap of the record; one whose every month lacks days is
+    return { months, years, monthly, annual: annualOf(monthly, kind), had: months.length > 0, write, difference, digits }
   }
   return { temperature: of('temperature'), precipitation: of('precipitation') }
 })

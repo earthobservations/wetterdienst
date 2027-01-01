@@ -53,8 +53,12 @@ export function monthlyPrecipitationQuery(source: ClimateSource, station: string
   return climateQuery(source, station, ['precipitation_amount'], { aggregate: 'sum', by: 'year,month' })
 }
 
-/** A group of the running year that has nothing yet is not a gap of the record */
-const isToCome = (group: Group) => group.year >= new Date().getUTCFullYear() && !group.searched
+/** A group of the running month or year, or a later one, that has nothing yet is not a gap of the record; a month of this year that is over is one */
+function isToCome(group: { year: number, month?: number, searched: number }): boolean {
+  const today = new Date()
+  const year = today.getUTCFullYear()
+  return !group.searched && (group.year > year || (group.year === year && (group.month === undefined || group.month >= today.getUTCMonth() + 1)))
+}
 
 interface Group { year: number, month: number, complete: boolean, searched: number, expected?: number | null, mean?: number | null, sum?: number | null }
 

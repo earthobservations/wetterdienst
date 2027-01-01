@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readMonths } from '../../app/utils/climate-model'
 import { annualValues, finished, leftOut, rankRecords, shownDifference, shownValue } from '../../app/utils/climate-records'
 
 describe('the records of a station', () => {
@@ -32,5 +33,23 @@ describe('the records of a station', () => {
     expect(finished([{ year: 2026, month: 12 }, { year: 2027, month: 1 }], today)).toEqual([{ year: 2026, month: 12 }])
     expect(finished([{ year: 2026 }, { year: 2027 }], today)).toEqual([{ year: 2026 }])
     expect(finished([{ year: 2027, month: 1 }, { year: 2027, month: 2 }], new Date(Date.UTC(2027, 1, 1)))).toEqual([{ year: 2027, month: 1 }])
+  })
+
+  it('counts a month of this year that is over and was wholly missed, as it is read from the answer', () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 9, 15) })
+    const groups = Array.from({ length: 22 }, (_, index) => {
+      const [year, month] = [2025 + Math.floor(index / 12), index % 12 + 1]
+      const missed = year === 2026 && month === 5
+      // September is the last month there is; October is still running and has nothing yet
+      return { year, month, sum: missed ? null : 1, searched: missed || (year === 2026 && month === 10) ? 0 : 30, expected: 30, complete: !missed && !(year === 2026 && month === 10) }
+    })
+    const answer = { series: [{ parameter: 'precipitation_amount', groups }] } as unknown as Parameters<typeof readMonths>[1]
+    const months = readMonths('dwd', { series: [] } as unknown as Parameters<typeof readMonths>[1], answer).series.precipitation
+    expect(months).toHaveLength(21)
+    expect(leftOut(months, annualValues(months, 'sum'), new Date()).months).toBe(1)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 })
