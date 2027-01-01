@@ -608,3 +608,20 @@ def test_a_reader_with_a_late_start_of_its_own_reads_the_reference_years(monkeyp
     assert not covers_window(stations, window)
     _serve(monkeypatch, _series(lambda _: 1.0))
     assert covers_window(DwdObservationRequest(parameters=DAILY).filter_by_station_id(ID), window)
+
+
+@pytest.mark.parametrize(("max_missing", "normal"), [(30, None), (107, None), (108, 10.0)])
+def test_the_months_of_a_group_share_its_allowance(
+    monkeypatch: pytest.MonkeyPatch, max_missing: int, normal: float | None
+) -> None:
+    """A month of ten days that lacks nine counts where the year may lack 108, and not where it may lack 30."""
+    _serve(monkeypatch, _series(lambda d: float(d.day) if d.year == 2026 or d.day >= 10 else None))
+    result = _run("mean", by="year", filter="day<=10", max_missing=max_missing, start="2026-01-01", end="2026-12-31")
+    assert result.df["normal"].to_list() == [normal]
+
+
+def test_one_month_has_the_whole_allowance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Where the groups are months, `max_missing` is each month's."""
+    _serve(monkeypatch, _series(lambda d: float(d.day) if d.year == 2026 or d.day >= 10 else None))
+    result = _run("mean", by="year,month", filter="day<=10", max_missing=9, start="2026-01-01", end="2026-01-31")
+    assert result.df["normal"].to_list() == [10.0]

@@ -22,7 +22,7 @@ provider's published normal.
   29 February is held to 80 % of the leap years, also where a `filter` on `day` leaves a month that day alone.
 - A reference month is counted by one reading for each day (month, year), the first where the source has more.
 - Where a group holds parts of months only (`by` with `day`, or a `filter` on `day`) the monthly thresholds do not
-  apply: `max_missing` and `max_missing_run` do.
+  apply: `max_missing` and `max_missing_run` do, the former divided by the months of a group that has several.
 """
 
 from __future__ import annotations
@@ -198,7 +198,12 @@ def reference_plan(plan: StatisticsPlan, resolution: str) -> StatisticsPlan:
     else:
         by = ("year", "month", "day") if "day" in plan.by else ("year", "month")
     if _parts_of_months(plan):
-        missing, run = plan.max_missing, plan.max_missing_run
+        # a group of several months shares its allowance among them: whole, it would let each month lack that much
+        months = 1
+        if "month" not in plan.by and resolution != "annual":
+            months = max(len({key[0] for key in _weights(plan, resolution)[0]}), 1)
+        missing = plan.max_missing // months
+        run = plan.max_missing_run if missing else None
     elif plan.aggregate[0] == "sum":
         missing, run = 0, None
     else:

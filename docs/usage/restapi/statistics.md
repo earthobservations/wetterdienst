@@ -762,7 +762,8 @@ As in WMO-No. 1203, *WMO Guidelines on the Calculation of Climate Normals* (2017
 5. A calendar day (`by` with `day`) is the average of that day over the reference years, unsmoothed; 29 February needs
    80 % of the leap years, also where a `filter` on `day` leaves February that day alone.
 6. Where a group holds parts of months only (`by` with `day`, or a `filter` on `day`), rule 1 does not apply:
-   `max_missing` and `max_missing_run` do.
+   `max_missing` and `max_missing_run` do. A group of several months (a year of the first ten days of each month)
+   shares `max_missing` among them, rounded down: with `max_missing=30` and twelve months, a reference month may lack 2.
 
 A reference month is counted by one reading for each day, the first where the source has more. Values a `hard` check
 withholds in the reference years are missing there; `rejected-by-plausibility` counts them only where `timestamp`
