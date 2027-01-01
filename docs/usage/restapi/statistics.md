@@ -580,7 +580,9 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    no fixed step, a series whose step is coarser than its resolution, or
    the case of readings between the steps under [Local time](#local-time)) completeness is not known: the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
-   none.
+   none. One group has a null `expected` and none: with `window`, the group a reading is stamped in, where none of its
+   steps is counted (the reading lies between two steps, and its step in another group of the zone). It has `searched`
+   0 and is incomplete.
 6. **What an incomplete group gets.** Its `mean`, `sum`, `median` and percentiles are null. Its `count`, `min`, `max`, `earliest`, `latest` and
    `longest_run` are those of the values there are (a count and a run are lower bounds, an extreme can have been missed; a group with no value
    has none, rule 7), with `searched` and

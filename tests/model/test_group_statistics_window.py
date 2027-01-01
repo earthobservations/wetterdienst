@@ -548,7 +548,10 @@ def test_the_day_of_a_reading_is_listed_where_the_window_has_no_value(
         by="day",
         timezone=timezone,
     )
-    assert [(row["day"], row["searched"]) for row in _rows(result)] == [(day, 0) for day in days]
+    rows = _rows(result)
+    assert [(row["day"], row["searched"], row["complete"]) for row in rows] == [(day, 0, False) for day in days]
+    # without a `timestamp` none of the steps of 2 June is counted, so what it should have is not said
+    assert (rows[-1]["expected"] is None) == (not bounded)
 
 
 def test_a_forecast_lists_no_day_without_a_window_value(monkeypatch: pytest.MonkeyPatch) -> None:

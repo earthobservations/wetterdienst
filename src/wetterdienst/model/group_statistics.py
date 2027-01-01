@@ -1936,7 +1936,8 @@ def reduce_series(  # noqa: C901, PLR0915
                 .drop("_inside")
             )
     # where `expected` is known, the groups that hold a reading are rows, also those `window` leaves without a value
-    # (GH-5436); where it is not (a forecast), a group is made of values
+    # (GH-5436), with a null `expected` where none of their steps is counted. Where it is not known (a forecast, a coarser
+    # series, readings that fall elsewhere than their steps) a group is made of values
     held = looked
     if plan.window is not None and expected is not None:
         held = keep(_keyed(readings, plan.year_start, calendar, plan.zone), plan.time_conditions)
@@ -1992,8 +1993,7 @@ def reduce_series(  # noqa: C901, PLR0915
 
     # ---- completeness: an incomplete group has no statistic --------------------------------------------------
     # a group with no value at all is never complete, whatever `max_missing` is (rule 5, GH-4614): nothing was looked
-    # at. Otherwise a group whose `expected` is null counts as complete; none of them has no value (a group of an
-    # unknown `expected` is made of values), so the two rules do not meet
+    # at. Otherwise a group whose `expected` is null counts as complete
     no_value = pl.col("searched") == 0
     too_many = (pl.col("expected") - pl.col("searched")) > plan.max_missing
     if limit is not None:
