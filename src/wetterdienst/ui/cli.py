@@ -4060,7 +4060,8 @@ def kostra(
     "--by",
     type=click.STRING,
     help=(
-        "The groups, besides the series (a station and a parameter, never merged): year, month, day, hour (UTC), "
+        "The groups, besides the series (a station and a parameter, never "
+        "merged): year, month, day, hour (UTC, or of --timezone), "
         "comma-separated; none is one group per series. year,month is a group a month, month puts every January "
         "together. Example: year"
     ),
@@ -4070,7 +4071,8 @@ def kostra(
     "filter_",
     type=click.STRING,
     help=(
-        "Conditions joined by commas: column, operator, number. year, month, day, hour (UTC) say which values are "
+        "Conditions joined by commas: column, operator, number. year, month, "
+        "day, hour (UTC, or of --timezone) say which values are "
         "looked at, value (in its unit) which of them count. Operators = != < <= > >=; a list a|b with = and !=. A "
         "time condition changes expected, a value condition does not: a group with values and no match has a count "
         "of 0. Example: 'value<0' or 'month=12|1|2,value>=25' (quote it: < and | are the shell's)"
@@ -4112,6 +4114,15 @@ def kostra(
         "A moving window the values are read through before anything else: sum:3d (totals of 3 days, for amounts), "
         "mean:7d or sum:6h. A window is dated as its last step and has a value only where each step has a reading; "
         "--filter, the aggregates and a group's searched are of windows. Not with the aggregates sum or longest_run"
+    ),
+)
+@click.option(
+    "--timezone",
+    type=click.STRING,
+    help=(
+        "The time zone whose calendar year, month, day and hour are read in, by name, such as Europe/Berlin. A "
+        "--timestamp without an offset is read in it too. Timestamps of the answer stay UTC. Only for values finer "
+        "than daily. Default UTC"
     ),
 )
 @click.option(
@@ -4192,6 +4203,7 @@ def statistics(
     max_missing: int | None,
     max_missing_run: int | None,
     window: str | None,
+    timezone: str | None,
     having: str | None,
     sort: str | None,
     first: int | None,
@@ -4246,6 +4258,7 @@ def statistics(
             "max_missing": max_missing,
             "max_missing_run": max_missing_run,
             "window": window,
+            "timezone": timezone,
             "having": having,
             "sort": sort,
             "first": first,

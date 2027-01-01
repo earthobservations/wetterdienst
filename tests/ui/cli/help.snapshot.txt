@@ -905,16 +905,16 @@ Options:
                                   hourly, temperatures (degree days). Example: count or mean,p90
                                   [required]
   --by TEXT                       The groups, besides the series (a station and a parameter, never
-                                  merged): year, month, day, hour (UTC), comma-separated; none is
-                                  one group per series. year,month is a group a month, month puts
-                                  every January together. Example: year
+                                  merged): year, month, day, hour (UTC, or of --timezone), comma-
+                                  separated; none is one group per series. year,month is a group a
+                                  month, month puts every January together. Example: year
   --filter TEXT                   Conditions joined by commas: column, operator, number. year,
-                                  month, day, hour (UTC) say which values are looked at, value (in
-                                  its unit) which of them count. Operators = != < <= > >=; a list
-                                  a|b with = and !=. A time condition changes expected, a value
-                                  condition does not: a group with values and no match has a count
-                                  of 0. Example: 'value<0' or 'month=12|1|2,value>=25' (quote it: <
-                                  and | are the shell's)
+                                  month, day, hour (UTC, or of --timezone) say which values are
+                                  looked at, value (in its unit) which of them count. Operators = !=
+                                  < <= > >=; a list a|b with = and !=. A time condition changes
+                                  expected, a value condition does not: a group with values and no
+                                  match has a count of 0. Example: 'value<0' or
+                                  'month=12|1|2,value>=25' (quote it: < and | are the shell's)
   --year-start INTEGER RANGE      The month a year begins, 1 to 12 (default 1). The year is named by
                                   the year it ends in: 12 makes the winter 2023/24 the year 2024, in
                                   --by, --filter and --sort. Needs year in --by  [1<=x<=12]
@@ -933,6 +933,10 @@ Options:
                                   step has a reading; --filter, the aggregates and a group's
                                   searched are of windows. Not with the aggregates sum or
                                   longest_run
+  --timezone TEXT                 The time zone whose calendar year, month, day and hour are read
+                                  in, by name, such as Europe/Berlin. A --timestamp without an
+                                  offset is read in it too. Timestamps of the answer stay UTC. Only
+                                  for values finer than daily. Default UTC
   --having TEXT                   Keep the groups that meet conditions on the results, written as
                                   --filter: the aggregates asked for, searched, expected, complete
                                   (the word alone is complete=1). Example: 'count>=100' or

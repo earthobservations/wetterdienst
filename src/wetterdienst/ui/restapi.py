@@ -3110,8 +3110,9 @@ def statistics(
 
     Stations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,
     `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,
-    `day`, `hour` (UTC). `filter=value<0` counts values below 0, and `longest_run` with it is the most steps in a row
-    below 0. A group says how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a
+    `day`, `hour` (UTC, or of `timezone`). `filter=value<0` counts values below 0, and `longest_run` with it is
+    the most steps in a row below 0. A group says how many values it has (`searched`) and should have
+    (`expected`) and is `complete` or not: a
     gap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`
     allows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest
     years; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete groups. For
@@ -3164,6 +3165,7 @@ _STATISTICS_OPTIONS = (
     "max_missing",
     "max_missing_run",
     "window",
+    "timezone",
     "having",
     "sort",
     "first",

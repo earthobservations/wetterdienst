@@ -48,13 +48,13 @@ def _survives(
 def _calendar_year(patch: pytest.MonkeyPatch) -> None:
     """Make a season the calendar year: `year_start` is ignored in the bounds of a group's period."""
     original = group_statistics._season_bounds  # noqa: SLF001
-    patch.setattr(group_statistics, "_season_bounds", lambda year, _start: original(year, 1))
+    patch.setattr(group_statistics, "_season_bounds", lambda year, _start, *zone: original(year, 1, *zone))
 
 
 def _year_of_the_stamp(patch: pytest.MonkeyPatch) -> None:
     """Name the `year` of a value by its calendar year, whatever `year_start` says."""
     original = group_statistics._keyed  # noqa: SLF001
-    patch.setattr(group_statistics, "_keyed", lambda frame, _start, columns: original(frame, 1, columns))
+    patch.setattr(group_statistics, "_keyed", lambda frame, _start, columns, *zone: original(frame, 1, columns, *zone))
 
 
 def _one_cell_too_few(patch: pytest.MonkeyPatch) -> None:
@@ -172,8 +172,8 @@ def test_the_first_and_the_last_hour_of_a_period_are_counted_by_the_steps_in_the
     """Weighing the first and the last hour whole (the cells of a minute station as they were) is caught."""
     original = group_statistics._sub_hourly_cells  # noqa: SLF001
 
-    def whole(minutes: int, low: Any, high: Any) -> Any:  # noqa: ANN401
-        cells = original(minutes, low, high)
+    def whole(minutes: int, low: Any, high: Any, *block: int) -> Any:  # noqa: ANN401
+        cells = original(minutes, low, high, *block)
         full = 60 // minutes
         return cells.with_columns(pl.lit(full, pl.Int64).alias("_w"))
 

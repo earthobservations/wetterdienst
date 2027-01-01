@@ -70,7 +70,7 @@ with `--rank` or `--distance`. Choose the time with
 
 - **`--by`** · text · optional
 
-  The groups: `year`, `month`, `day`, `hour` (UTC), comma-separated. Without it there is one result per station and
+  The groups: `year`, `month`, `day`, `hour` (UTC, or of `--timezone`), comma-separated. Without it there is one result per station and
   parameter.
 
 - **`--filter`** · text · optional
@@ -83,6 +83,11 @@ with `--rank` or `--distance`. Choose the time with
   A [moving window](../restapi/statistics.md#moving-windows) the values are read through before anything else, such as
   `sum:3d` (totals of 3 days) or `mean:7d`. A window belongs to its last step. Not with the aggregates `sum` or
   `longest_run`.
+
+- **`--timezone`** · text · optional
+
+  The [time zone](../restapi/statistics.md#local-time) whose calendar the groups and conditions follow, such as
+  `Europe/Berlin`. A `--timestamp` without an offset is read in it. Only for values finer than daily.
 
 - **`--year-start`** · whole number, 1 to 12 · optional
 

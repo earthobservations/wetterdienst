@@ -43,9 +43,11 @@ usage error without its cost.
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import json
 import logging
 import re
+import zoneinfo
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -69,6 +71,7 @@ from wetterdienst.model.option_grammar import (
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
 from wetterdienst.model.series_report import latest_complete
 from wetterdienst.model.unit import Unit
+from wetterdienst.util.datetime import localize, wall_clock
 from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,  # noqa: F401
@@ -113,7 +116,13 @@ MAX_CELLS: Final = 1_500_000
 #: the groups a `per=none` choice lets pile up before it drops the candidates that cannot be among the first N
 COMPACT_GROUPS: Final = 50_000
 #: the words of the options that are kept for a later version, so that no column or aggregate takes their names
-RESERVED_BY: Final = ("decade", "season", "week", "quarter", "timezone")
+RESERVED_BY: Final = ("decade", "season", "week", "quarter")
+#: the names of UTC, whose calendar is the one without a `timezone`, so that a value of any resolution takes them
+_UTC_NAMES: Final = frozenset(
+    {"UTC", "Etc/UTC", "UCT", "Etc/UCT", "Universal", "Etc/Universal", "Zulu", "Etc/Zulu", "GMT", "Etc/GMT"}
+)
+#: names a system's zone database lists which are no time zone a caller can mean
+_NO_ZONE_NAMES: Final = frozenset({"Factory", "localtime", "posixrules"})
 RESERVED_AGGREGATES: Final = ("window", "std", "var")
 #: `window`: a function, a length and its unit, `sum:3d`; the longest is a leap year
 _WINDOW: Final = re.compile(r"(sum|mean):([0-9]{1,5})(d|h)")
@@ -371,7 +380,8 @@ NO_VALUES_IN_GROUPS_MESSAGE = (
 COMPLETENESS_UNKNOWN = "completeness-unknown"
 COMPLETENESS_UNKNOWN_MESSAGE = (
     "How many values a group should have is not known for {count} series{where} (a forecast, a resolution without a "
-    "fixed step, or a series whose step is coarser than its resolution): their groups count as complete."
+    "fixed step, a series whose step is coarser than its resolution, or with `timezone` readings stamped between the "
+    "steps): their groups count as complete."
 )
 TIES_NOT_SHOWN = "ties-not-shown"
 SOURCE_FLAGS_UNKNOWN = "source-flags-unknown"
@@ -443,6 +453,18 @@ class StatisticsPlan:
     max_rows: int | None = None
     #: the moving window the values are read through before anything else; None: the readings themselves
     window: Window | None = None
+    #: the time zone whose calendar `filter`, `by` and `year_start` follow, as asked; None: UTC
+    timezone: str | None = None
+
+    @property
+    def first_step(self) -> Callable[[str, dt.datetime], dt.datetime] | None:
+        """Where the steps of a window begin, for the count of a series; None where its own start says it."""
+        return None if self.zone is None else _first_step
+
+    @property
+    def zone(self) -> str | None:
+        """The time zone to convert into for the calendar, None where it is that of UTC."""
+        return None if self.timezone is None or self.timezone in _UTC_NAMES else self.timezone
 
     @property
     def time_conditions(self) -> tuple[Condition, ...]:
@@ -521,6 +543,7 @@ class StatisticsPlan:
             "max_missing_run": self.max_missing_run,
             "max_rows": self.max_rows,
             "window": self.window.text() if self.window else None,
+            "timezone": self.timezone,
         }
 
 
@@ -654,6 +677,7 @@ def parse_statistics(  # noqa: C901
     per: str | None = None,
     max_rows: int | str | None = None,
     window: str | None = None,
+    timezone: str | None = None,
 ) -> StatisticsPlan:
     """Read the options of a request for statistics into a `StatisticsPlan`, or raise `RowSelectionError`.
 
@@ -801,6 +825,7 @@ def parse_statistics(  # noqa: C901
     moving = _read_window(window, aggregates)
     return StatisticsPlan(
         window=moving,
+        timezone=_read_timezone(timezone),
         aggregate=aggregates,
         by=columns,
         conditions=conditions,
@@ -812,6 +837,37 @@ def parse_statistics(  # noqa: C901
         max_missing=missing,
         max_missing_run=run,
         max_rows=cap,
+    )
+
+
+def _zone_names() -> frozenset[str]:
+    """Name the time zones: those of the system's zone database, else those of the `tzdata` package."""
+    return frozenset(zoneinfo.available_timezones()) - _NO_ZONE_NAMES
+
+
+def _read_timezone(timezone: str | None) -> str | None:
+    """Read `timezone`, the name of a time zone in the case it is written in, None where none is given."""
+    if timezone is None or timezone == "":
+        return None
+    name = str(timezone).strip()
+    if name in _UTC_NAMES:
+        return name
+    names = _zone_names()
+    if name in names:
+        return name
+    close = next((known for known in sorted(names) if known.lower() == name.lower()), None)
+    if close is None:
+        close = next(iter(difflib.get_close_matches(name, sorted(names), n=1)), None)
+    hint = f"did you mean {close}? " if close else ""
+    if name[:1] in "+-" or name.upper().startswith(("UTC+", "UTC-", "GMT+", "GMT-")):
+        # `Etc/GMT-1` is UTC+1: the sign of these names is the other way round, so none is suggested
+        hint = "give the zone by the name of a place, which also follows its summer time. "
+    raise _refusal(
+        "timezone",
+        "not the name of a time zone",
+        found=repr(name[:40]),
+        expected="the name of a time zone of the IANA database, or UTC",
+        hint=f"{hint}Example: timezone=Europe/Berlin",
     )
 
 
@@ -928,6 +984,7 @@ def _by_hints() -> dict[str, str]:
     """Say what a `by` column that is not one means: the station is never a group, a later column is reserved."""
     return {
         **_later(RESERVED_BY, "a group"),
+        "timezone": "`timezone` is an option of its own: timezone=Europe/Berlin",
         "station_id": "a series is a station and a parameter and is never merged; `per=none` ranks across stations",
         "station": "a series is a station and a parameter and is never merged; `per=none` ranks across stations",
         "none": "leave `by` out for one group a series",
@@ -1090,6 +1147,12 @@ def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[
     A sum of a pressure, a mean of a direction, `by=hour` of daily values, a `month` condition of annual ones: each is
     well written and cannot be applied to this series, so it is a `RowSelectionRefusedError`, the request's to change.
     """
+    if plan.zone is not None and resolution in ("daily", "monthly", "annual"):
+        message = (
+            f"Invalid `timezone`: the day a {resolution} value covers is the provider's own, which a time zone cannot "
+            f"move; found {plan.zone}. Leave `timezone` out, or ask for hourly or finer values."
+        )
+        raise RowSelectionRefusedError(message)
     if plan.window is not None:
         _refuse_window(plan.window, meta, resolution)
     units: dict[str, Unit | None] = {}
@@ -1159,13 +1222,75 @@ def _season_year(year: int, month: int, year_start: int) -> int:
     return year + (1 if year_start > 1 and month >= year_start else 0)
 
 
-def _season_bounds(year: int, year_start: int) -> tuple[dt.datetime, dt.datetime]:
-    """Give the first and the last instant of the year a season is named by, within the years 1 to 9999."""
+def _season_bounds(year: int, year_start: int, zone: str | None = None) -> tuple[dt.datetime, dt.datetime]:
+    """Give the first and the last instant of the year a season is named by, within the years 1 to 9999.
+
+    With a `zone` it is the year of that zone's calendar.
+    """
     year = min(max(year, 1), 9999)
     if year_start == 1:
-        return dt.datetime(year, 1, 1, tzinfo=dt.UTC), dt.datetime(year, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
-    end = dt.datetime(year, year_start, 1, tzinfo=dt.UTC) - dt.timedelta(microseconds=1)
-    return dt.datetime(max(year - 1, 1), year_start, 1, tzinfo=dt.UTC), end
+        low = dt.datetime(year, 1, 1, tzinfo=dt.UTC)
+        high = dt.datetime(year, 12, 31, 23, 59, 59, 999999, tzinfo=dt.UTC)
+    else:
+        low = dt.datetime(max(year - 1, 1), year_start, 1, tzinfo=dt.UTC)
+        high = dt.datetime(year, year_start, 1, tzinfo=dt.UTC) - dt.timedelta(microseconds=1)
+    if zone is None:
+        return low, high
+    low = localize(low.replace(tzinfo=None), zone)
+    if year < 9999 or year_start > 1:
+        after = high.replace(tzinfo=None) + dt.timedelta(microseconds=1)
+        high = localize(after, zone) - dt.timedelta(microseconds=1)
+    return low, high
+
+
+def _local_month(stamp: dt.datetime, zone: str | None) -> tuple[int, int]:
+    """Give the year and the month a stamp lies in, by the calendar of `zone` (None: UTC)."""
+    if zone is None:
+        return stamp.year, stamp.month
+    import polars as pl  # noqa: PLC0415
+
+    local = wall_clock(pl.Series([stamp], dtype=pl.Datetime("us", "UTC")), zone)
+    return local.dt.year().item(), local.dt.month().item()
+
+
+def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
+    """Give the first step of a sub-daily resolution at or after a stamp: where a period of another zone begins.
+
+    A day of a zone half an hour off UTC begins between two hourly steps, and the step before it is the day before's.
+    """
+    if resolution in _STEP:
+        return _on_the_clock(stamp, _STEP[resolution], up=True)
+    if resolution not in ("hourly", "6_hours"):
+        return stamp
+    floor = _floor(resolution, stamp)
+    step = dt.timedelta(hours=_RESOLUTION_HOURS[resolution])
+    # after the last step there is (31 December 9999, 23:00) there is no next one to round up to
+    return floor if floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step else floor + step
+
+
+def _counted_step(plan: StatisticsPlan, resolution: str, first_ts: dt.datetime) -> dt.datetime | None:
+    """Give the step of the clock the first value is in, where the groups count it though it begins before the period.
+
+    Not where a zone puts that step into another group than the value, or a condition tells the two apart: it would
+    bring in a group before the values (`_split_from_steps` then says that what is expected is unknown).
+    """
+    import polars as pl  # noqa: PLC0415
+
+    step = _on_the_clock(first_ts, _STEP[resolution], up=False)
+    if plan.zone is None:
+        return step
+    of_step, of_value = (_told_apart(pl.DataFrame({"timestamp": [stamp]}), plan) for stamp in (step, first_ts))
+    return step if of_step.equals(of_value) else None
+
+
+def _told_apart(stamps: pl.DataFrame, plan: StatisticsPlan) -> pl.DataFrame:
+    """Give what the groups and time conditions of a plan say of stamps: their group, and which conditions they pass."""
+    import polars as pl  # noqa: PLC0415
+
+    calendar = [*plan.by, *(c.column for c in plan.time_conditions)]
+    keyed = _keyed(stamps, plan.year_start, calendar, plan.zone)
+    conditions = (condition_expr(c).alias(f"_c{i}") for i, c in enumerate(plan.time_conditions))
+    return keyed.select(*(pl.col(name) for name in plan.by), *conditions)
 
 
 def _floor(resolution: str, stamp: dt.datetime) -> dt.datetime:
@@ -1212,7 +1337,9 @@ def _ceil(resolution: str, stamp: dt.datetime) -> dt.datetime:
 _CELL_HOURS: Final = {"hourly": 1, "6_hours": 6, "daily": 24, "monthly": 24 * 28, "annual": 24 * 365}
 
 
-def _cells(resolution: str, low: dt.datetime, high: dt.datetime, *, own_stamp: bool = False) -> pl.DataFrame:
+def _cells(
+    resolution: str, low: dt.datetime, high: dt.datetime, *, own_stamp: bool = False, zone: str | None = None
+) -> pl.DataFrame:
     """Make the cells a period holds, the steps of a resolution, with how many readings each stands for (`_w`).
 
     A step finer than an hour is counted by the hour, so that a station of one-minute readings costs no more than one of
@@ -1227,7 +1354,7 @@ def _cells(resolution: str, low: dt.datetime, high: dt.datetime, *, own_stamp: b
         # a record begins with the step its first value is in, one stamped between two steps too
         if own_stamp:
             low = _on_the_clock(low, _STEP[resolution], up=False)
-        return _sub_hourly_cells(_STEP[resolution], low, high)
+        return _sub_hourly_cells(_STEP[resolution], low, high, _block(zone))
     if resolution not in _INTERVAL:
         message = f"`{resolution}` has no fixed step to count the values of a group by"
         raise RowSelectionRefusedError(message)
@@ -1253,11 +1380,55 @@ def _refuse_wide_window(resolution: str, cells: float) -> None:
 def _on_the_clock(stamp: dt.datetime, minutes: int, *, up: bool) -> dt.datetime:
     """Give the step of the clock (every `minutes` minutes of the hour) at or after a stamp, or at or before it."""
     floor = stamp.replace(minute=stamp.minute - stamp.minute % minutes, second=0, microsecond=0)
-    return floor + dt.timedelta(minutes=minutes) if up and floor != stamp else floor
+    step = dt.timedelta(minutes=minutes)
+    # after the last step there is (31 December 9999) there is no next one to round up to
+    if not up or floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step:
+        return floor
+    return floor + step
 
 
-def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.DataFrame:
-    """Make the hourly cells of a period of steps finer than an hour, each with the steps of it in the period."""
+def _block(zone: str | None) -> int:
+    """Give the minutes a cell of steps finer than an hour covers: today's offsets are all multiples of them."""
+    return 60 if zone is None else 15
+
+
+def _torn_by_step(cells: pl.DataFrame, minutes: int, plan: StatisticsPlan, columns: Iterable[str]) -> pl.DataFrame:
+    """Give a cell that reaches into two groups a row per step, so that each is counted where it belongs.
+
+    A quarter of an hour is within one local hour under today's rules, but not where a clock changed off the quarter:
+    `America/St_Johns` set its clock back at 00:01 up to 2010.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    step = pl.duration(minutes=minutes)
+    firsts = cells.select("timestamp")
+    lasts = cells.select(pl.col("timestamp") + (pl.col("_w") - 1) * step)
+    first, last = (_keyed(f, plan.year_start, columns, plan.zone).drop("timestamp") for f in (firsts, lasts))
+    if not first.width:
+        return cells
+    torn = pl.Series([a != b for a, b in zip(first.iter_rows(), last.iter_rows(), strict=True)], dtype=pl.Boolean)
+    if not torn.any():
+        return cells
+    steps = (
+        cells.filter(torn)
+        .with_columns(pl.int_ranges(0, "_w").alias("_i"))
+        .explode("_i")
+        .with_columns(
+            pl.col("timestamp") + pl.col("_i") * step,
+            pl.lit(1, pl.Int64).alias("_w"),
+            pl.col("_from") + pl.col("_i"),
+        )
+        .drop("_i")
+    )
+    return pl.concat([cells.filter(~torn), steps]).sort("timestamp")
+
+
+def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime, block: int = 60) -> pl.DataFrame:
+    """Make the cells of a period of steps finer than an hour, a block each, with the steps of it in the period.
+
+    A block is `block` minutes of the clock: an hour, or a quarter of one where a time zone's hours need not begin on
+    those of UTC (`_torn_by_step` divides what still reaches into two local groups).
+    """
     import polars as pl  # noqa: PLC0415
 
     step = dt.timedelta(minutes=minutes)
@@ -1265,32 +1436,32 @@ def _sub_hourly_cells(minutes: int, low: dt.datetime, high: dt.datetime) -> pl.D
     # begins: a window from 00:05 has its first step at 00:10 and a window to 03:00 its last at 03:00
     low = _on_the_clock(low, minutes, up=True)
     last = _on_the_clock(high, minutes, up=False)
-    hour = dt.timedelta(hours=1)
-    first_hour = low.replace(minute=0, second=0, microsecond=0)
-    last_hour = last.replace(minute=0, second=0, microsecond=0)
+    empty = pl.DataFrame(schema={"timestamp": pl.Datetime("us", "UTC"), "_w": pl.Int64, "_from": pl.Int64})
     if last < low:
-        return pl.DataFrame(schema={"timestamp": pl.Datetime("us", "UTC"), "_w": pl.Int64, "_from": pl.Int64})
-    _refuse_wide_window("hourly", (last_hour - first_hour) / hour + 1)
-    full = 60 // minutes
-    stamp = pl.Datetime("us", "UTC")
-    cells = pl.datetime_range(first_hour, last_hour, "1h", time_zone="UTC", eager=True)
-    frame = pl.DataFrame({"timestamp": cells}).with_columns(pl.lit(full, pl.Int64).alias("_w"))
-    # `_from`: which step of its hour a cell begins with, which is the first but where the period begins inside an hour
-    from_first = low.minute // minutes
-    if first_hour == last_hour:
-        return frame.with_columns(
-            pl.lit(low, stamp).alias("timestamp"),
-            pl.lit(1 + (last - low) // step, pl.Int64).alias("_w"),
-            pl.lit(from_first, pl.Int64).alias("_from"),
+        return empty
+    width = dt.timedelta(minutes=block)
+    first_block = _on_the_clock(low, block, up=False) if block < 60 else low.replace(minute=0, second=0, microsecond=0)
+    hour = dt.timedelta(hours=1)
+    _refuse_wide_window("hourly", (last - first_block) // hour + 1)
+    begin = pl.col("block")
+    # in minutes since 1970, of which the steps of the clock are multiples: the first and the last step of each block
+    first_step = -((-pl.max_horizontal(begin, pl.lit(low)).dt.epoch("s") // 60) // minutes) * minutes
+    end = pl.min_horizontal(begin + width - step / 2, pl.lit(last))
+    last_step = (end.dt.epoch("s") // 60) // minutes * minutes
+    blocks = pl.datetime_range(first_block, last, f"{block}m", time_zone="UTC", eager=True).alias("block")
+    return (
+        pl.DataFrame(blocks)
+        .select(first_step.alias("_first"), last_step.alias("_last"))
+        .filter(pl.col("_last") >= pl.col("_first"))
+        .select(
+            pl.from_epoch(pl.col("_first") * 60, time_unit="s")
+            .dt.cast_time_unit("us")
+            .dt.replace_time_zone("UTC")
+            .alias("timestamp"),
+            ((pl.col("_last") - pl.col("_first")) // minutes + 1).cast(pl.Int64).alias("_w"),
+            # which step of its hour a cell begins with
+            ((pl.col("_first") % 60) // minutes).cast(pl.Int64).alias("_from"),
         )
-    # the steps of the first hour that begin at or after `low`, and those of the last that begin at or before `last`
-    in_first = -((low - (first_hour + hour)) // step)
-    in_last = 1 + (last - last_hour) // step
-    row, end = pl.int_range(pl.len()), pl.len() - 1
-    return frame.with_columns(
-        pl.when(row == 0).then(pl.lit(low, stamp)).otherwise(pl.col("timestamp")).alias("timestamp"),
-        pl.when(row == 0).then(in_first).when(row == end).then(in_last).otherwise(full).cast(pl.Int64).alias("_w"),
-        pl.when(row == 0).then(from_first).otherwise(0).cast(pl.Int64).alias("_from"),
     )
 
 
@@ -1389,7 +1560,17 @@ def _doubted_in_windows(
     return groups
 
 
-def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+def _local_stamp(zone: str | None) -> pl.Expr:
+    """Give the column `timestamp` as the calendar of `zone` reads it (None: as it is, in UTC)."""
+    import polars as pl  # noqa: PLC0415
+
+    stamp = pl.col("timestamp")
+    if zone is None:
+        return stamp
+    return stamp.map_batches(lambda stamps: wall_clock(stamps, zone), return_dtype=pl.Datetime("us"))
+
+
+def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str, zone: str | None = None) -> pl.DataFrame:
     """Put the cells of the groups into stretches, within which steps follow one another, and number each stretch's.
 
     A stretch is the cells of one group in the order of time, so that no run reaches into another group. A step a
@@ -1399,7 +1580,7 @@ def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.Data
     """
     import polars as pl  # noqa: PLC0415
 
-    stamp = pl.col("timestamp")
+    stamp = _local_stamp(zone)
     month = stamp.dt.year().cast(pl.Int32) * 12 + stamp.dt.month()
     # months between two neighbouring cells of a stretch: one, and twelve for the years of annual values
     apart = 12 if resolution == "annual" else 1
@@ -1411,17 +1592,19 @@ def _stretches(cells: pl.DataFrame, keys: list[str], resolution: str) -> pl.Data
     )
 
 
-def _placed(stretches: pl.DataFrame, values: pl.DataFrame, resolution: str) -> pl.DataFrame:
+def _placed(stretches: pl.DataFrame, values: pl.DataFrame, resolution: str, zone: str | None) -> pl.DataFrame:
     """Give the steps that have one of `values`, each by its stretch and its place in it, in that order."""
     import polars as pl  # noqa: PLC0415
 
     minutes = _STEP.get(resolution)
-    every = "1h" if minutes else _INTERVAL[resolution]
+    every = f"{_block(zone)}m" if minutes else _INTERVAL[resolution]
     stamp = pl.col("timestamp")
     step = (stamp.dt.minute() // minutes).cast(pl.Int64) if minutes else pl.lit(0, pl.Int64)
     first_step = pl.col("_from") if minutes else pl.lit(0, pl.Int64)
+    # a reading stamped between two steps is in the step before it, whose quarter of an hour need not be its stamp's
+    at = stamp.dt.truncate(f"{minutes}m") if minutes else stamp
     return (
-        values.select(stamp.dt.truncate(every).alias("_cell"), step.alias("_step"), stamp)
+        values.select(at.dt.truncate(every).alias("_cell"), step.alias("_step"), stamp)
         .unique(subset=["_cell", "_step"], keep="first", maintain_order=True)
         .join(
             stretches.select(
@@ -1436,12 +1619,14 @@ def _placed(stretches: pl.DataFrame, values: pl.DataFrame, resolution: str) -> p
     )
 
 
-def _missing_runs(stretches: pl.DataFrame, looked: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+def _missing_runs(
+    stretches: pl.DataFrame, looked: pl.DataFrame, keys: list[str], resolution: str, zone: str | None
+) -> pl.DataFrame:
     """Give the longest run of steps without a value of each group, in the column `missing_run`."""
     import polars as pl  # noqa: PLC0415
 
     found = (
-        _placed(stretches, looked, resolution)
+        _placed(stretches, looked, resolution, zone)
         .group_by("_stretch")
         .agg(
             pl.col("_pos").first().alias("_lead"),
@@ -1463,7 +1648,9 @@ def _missing_runs(stretches: pl.DataFrame, looked: pl.DataFrame, keys: list[str]
     )
 
 
-def _longest_runs(stretches: pl.DataFrame, matched: pl.DataFrame, keys: list[str], resolution: str) -> pl.DataFrame:
+def _longest_runs(
+    stretches: pl.DataFrame, matched: pl.DataFrame, keys: list[str], resolution: str, zone: str | None
+) -> pl.DataFrame:
     """Give the longest run of values that meet the conditions, of each group that has one, and where it begins.
 
     `matched` are the values that meet them: a step without one ends a run. A source that gives several values for a
@@ -1475,7 +1662,7 @@ def _longest_runs(stretches: pl.DataFrame, matched: pl.DataFrame, keys: list[str
 
     starts = (pl.col("_stretch") != pl.col("_stretch").shift(1)) | (pl.col("_pos").diff() != 1)
     return (
-        _placed(stretches, matched, resolution)
+        _placed(stretches, matched, resolution, zone)
         .with_columns(starts.fill_null(value=True).cum_sum().alias("_run"))
         .group_by("_run", maintain_order=True)
         .agg(
@@ -1490,11 +1677,14 @@ def _longest_runs(stretches: pl.DataFrame, matched: pl.DataFrame, keys: list[str
     )
 
 
-def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str]) -> pl.DataFrame:
-    """Add the calendar parts a group or a condition reads as columns: UTC, the year a season ends in."""
+def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str], zone: str | None = None) -> pl.DataFrame:
+    """Add the calendar parts a group or a condition reads as columns: of `zone` (None: UTC), the year a season ends in.
+
+    The stamps themselves stay as they are.
+    """
     import polars as pl  # noqa: PLC0415
 
-    stamp = pl.col("timestamp")
+    stamp = _local_stamp(zone)
     parts = {
         "year": stamp.dt.year()
         if year_start == 1
@@ -1505,6 +1695,27 @@ def _keyed(frame: pl.DataFrame, year_start: int, columns: Iterable[str]) -> pl.D
     }
     wanted = [name for name in CALENDAR if name in set(columns)]
     return frame.with_columns(parts[name].alias(name) for name in wanted)
+
+
+def _split_from_steps(frame: pl.DataFrame, plan: StatisticsPlan, resolution: str, low: dt.datetime | None) -> bool:
+    """Tell whether readings stamped between two steps fall elsewhere in the zone than their steps do.
+
+    A group is that of the stamp, and the steps a group should have are counted as they begin: where the two differ for
+    a reading (18:40 UTC is the next day in India, the hour from 18:00 is not), or a reading's step begins before the
+    window, what a group should have cannot be said.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    if plan.zone is None or (resolution not in _STEP and resolution not in ("hourly", "6_hours")):
+        return False
+    stamps = frame.select("timestamp")
+    steps = stamps.with_columns(pl.col("timestamp").dt.truncate(_step_of(resolution)))
+    if low is not None and (steps.get_column("timestamp") < low).any():
+        return True
+    # what tells them apart is their group, and whether they pass each condition: not the hour a condition reads
+    if not plan.by and not plan.time_conditions:
+        return False
+    return not _told_apart(stamps, plan).equals(_told_apart(steps, plan))
 
 
 def keep(frame: pl.DataFrame, conditions: Sequence[Condition]) -> pl.DataFrame:
@@ -1646,7 +1857,7 @@ def reduce_series(  # noqa: C901, PLR0915
         # from here on a value is a window: what is searched, counted and missing is counted in windows
         frame = _windowed(frame, plan.window, series.resolution)
 
-    looked = keep(_keyed(frame, plan.year_start, calendar), plan.time_conditions)
+    looked = keep(_keyed(frame, plan.year_start, calendar, plan.zone), plan.time_conditions)
     matched = keep(looked, plan.value_conditions)
     if not plan.by:
         looked = looked.with_columns(pl.lit(0).alias("_all"))
@@ -1656,15 +1867,27 @@ def reduce_series(  # noqa: C901, PLR0915
     # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
     # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
     # are missing rather than counted as complete; a coarser series has no window and stays unknown
-    known = row["expected"] is not None or (
-        plan.window is not None and not series.forecast and not _coarser(readings, series.resolution)
+    if plan.zone is not None and w0 is not None:
+        # a zone's day need not begin on a step: the steps of the window are those from the first one in it, and the
+        # step the first value is in where that begins before the window, as without a timezone (GH-5422)
+        begins = _first_step(series.resolution, w0)
+        if series.resolution in _STEP and first_ts is not None and first_ts >= w0:
+            step = _counted_step(plan, series.resolution, first_ts)
+            if step is not None:
+                begins = min(begins, step)
+        w0 = begins
+    known = not _split_from_steps(frame, plan, series.resolution, w0) and (
+        row["expected"] is not None
+        or (plan.window is not None and not series.forecast and not _coarser(readings, series.resolution))
     )
     expected = cells = None
     if known and (first_ts is not None or w0 is not None):
         period = _period(plan, series.resolution, (w0, w1), first_ts=first_ts, last_ts=last_ts, now=now)
         if period is not None:
-            cells = _cells(series.resolution, period[0], period[1], own_stamp=period[2])
-            cells = keep(_keyed(cells, plan.year_start, calendar), plan.time_conditions)
+            cells = _cells(series.resolution, period[0], period[1], own_stamp=period[2], zone=plan.zone)
+            if plan.zone and series.resolution in _STEP:
+                cells = _torn_by_step(cells, _STEP[series.resolution], plan, calendar)
+            cells = keep(_keyed(cells, plan.year_start, calendar, plan.zone), plan.time_conditions)
             if not plan.by:
                 cells = cells.with_columns(pl.lit(0).alias("_all"))
             # a group is a period with a step inside the window (without one, inside the values): the months of a year
@@ -1672,23 +1895,30 @@ def reduce_series(  # noqa: C901, PLR0915
             low = w0 if w0 is not None else first_ts
             high = w1 if w1 is not None else (last_ts if w0 is None else None)
             inside = pl.lit(value=True)
+            # the last step of a cell: the cell's own stamp but where a cell holds several
+            minutes = _STEP.get(series.resolution)
+            reaches = pl.col("timestamp")
+            if minutes:
+                reaches += (pl.col("_w") - 1) * pl.duration(minutes=minutes)
             if low is not None:
                 # a cell begins where its step does: the day of a value dated 06:00 begins at 00:00, before the value.
                 # A month or a year the window begins inside has passed, as a window counts them: its cell is not
                 # inside, unless the period begins at a value's own stamp, which that month or year holds
                 calendar_step = series.resolution in ("monthly", "annual")
                 from_window = w0 is not None
-                lower = (
-                    _ceil(series.resolution, low) if calendar_step and from_window else _floor(series.resolution, low)
-                )
-                inside &= pl.col("timestamp") >= lower
+                held = pl.col("timestamp")
+                if calendar_step and from_window:
+                    lower = _ceil(series.resolution, low)
+                elif plan.zone and minutes:
+                    # the cells of a zone are quarters of an hour, stamped at their first step: one belongs where its
+                    # last step is not before the step of `low`, and the quarters before that do not
+                    lower = _on_the_clock(low, minutes, up=False)
+                    held = reaches
+                else:
+                    lower = _floor(series.resolution, low)
+                inside &= held >= lower
             if high is not None:
                 inside &= pl.col("timestamp") <= high
-            # the last step of a cell: the cell's own stamp but where a cell holds several
-            minutes = _STEP.get(series.resolution)
-            reaches = pl.col("timestamp")
-            if minutes:
-                reaches += (pl.col("_w") - 1) * pl.duration(minutes=minutes)
             expected = (
                 cells.group_by(keys)
                 .agg(
@@ -1717,12 +1947,12 @@ def reduce_series(  # noqa: C901, PLR0915
     runs = "longest_run" in plan.aggregate
     stretches = None
     if (limit is not None or runs) and expected is not None and cells is not None:
-        stretches = _stretches(cells, keys, series.resolution)
+        stretches = _stretches(cells, keys, series.resolution, plan.zone)
     if limit is not None:
         if stretches is None:
             base = base.with_columns(pl.lit(None, pl.Int64).alias("missing_run"))
         else:
-            base = base.join(_missing_runs(stretches, looked, keys, series.resolution), on=keys, how="left")
+            base = base.join(_missing_runs(stretches, looked, keys, series.resolution, plan.zone), on=keys, how="left")
             known_run = pl.when(pl.col("expected").is_not_null()).then(pl.col("missing_run"))
             base = base.with_columns(known_run.alias("missing_run"))
 
@@ -1732,7 +1962,7 @@ def reduce_series(  # noqa: C901, PLR0915
             matched.group_by(keys).agg(_aggregates(plan, flags="quality_flags" in matched.columns)), on=keys, how="left"
         )
     if runs and stretches is not None and matched.height:
-        base = base.join(_longest_runs(stretches, matched, keys, series.resolution), on=keys, how="left")
+        base = base.join(_longest_runs(stretches, matched, keys, series.resolution, plan.zone), on=keys, how="left")
     for column in ("_matched", *plan.aggregate, *(f"{a}_at" for a in plan.aggregate if a in DATED)):
         if column not in base.columns:
             dtype = pl.Datetime("us", "UTC") if column.endswith("_at") else pl.Float64
@@ -1780,8 +2010,11 @@ def reduce_series(  # noqa: C901, PLR0915
         # the record begins with the step its first value is in: a group that holds that step is a row, whatever of it
         # `window` or `filter` leaves without a value
         minutes = _STEP.get(series.resolution)
-        begins = _on_the_clock(first_ts, minutes, up=False) if minutes else _floor(series.resolution, first_ts)
-        outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > last_ts))
+        if minutes:
+            begins = _counted_step(plan, series.resolution, first_ts) or _on_the_clock(first_ts, minutes, up=True)
+        else:
+            begins = _floor(series.resolution, first_ts)
+        outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > max(last_ts, begins)))
         not_listed = int(base.select(outside.sum()).item())
         base = base.filter(~outside)
     base = base.sort(keys, maintain_order=True)
@@ -1951,8 +2184,13 @@ def _period(
         start_at, end_at = (w0, w1 or now) if w0 is not None else (first_ts, last_ts)
         if start_at is None or end_at is None:
             return None
-        low = _season_bounds(_season_year(start_at.year, start_at.month, plan.year_start), plan.year_start)[0]
-        high = _season_bounds(_season_year(end_at.year, end_at.month, plan.year_start), plan.year_start)[1]
+        zone = plan.zone
+        first_season = _season_year(*_local_month(start_at, zone), plan.year_start)
+        low = _season_bounds(first_season, plan.year_start, zone)[0]
+        last_season = _season_year(*_local_month(end_at, zone), plan.year_start)
+        high = _season_bounds(last_season, plan.year_start, zone)[1]
+        if zone is not None:
+            low = _first_step(resolution, low)
         return (low, high, False) if low <= high else None
     from wetterdienst.metadata.resolution import Resolution  # noqa: PLC0415
 
@@ -1969,7 +2207,8 @@ def _period(
     minutes = _STEP.get(resolution)
     if minutes:
         # the step the first value is in counts too where it begins before the window does
-        return low, high, _on_the_clock(first_ts, minutes, up=False) <= low
+        step = _counted_step(plan, resolution, first_ts)
+        return low, high, step is not None and step <= low
     return low, high, low == first_ts
 
 
@@ -2789,7 +3028,13 @@ def statistics_of_frame(
         for station in df.partition_by("station_id", maintain_order=True):
             read += 1
             report = searched_of(
-                station, run.window, run.now, names=names, forecast=run.forecast, stamped_on_the_day=True
+                station,
+                run.window,
+                run.now,
+                names=names,
+                forecast=run.forecast,
+                stamped_on_the_day=True,
+                first_step=plan.first_step,
             )
             run.add_station(station, report)
     return run.finish(stations, stations_read=read)

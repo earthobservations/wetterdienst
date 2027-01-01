@@ -550,6 +550,13 @@ _TIMESTAMP_WINDOW = (
 #: text for every tool it names, and to being shorter than it
 _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _ShortDescription(
+        "timezone",
+        ("statistics",),
+        "6ad9b2963eb5",
+        "Zone of `filter`, `by`, `sort` and, instead of UTC, of a bare `timestamp`, e.g. `Europe/Berlin`; stamps stay "
+        "UTC. Sub-daily only.",
+    ),
+    _ShortDescription(
         "window",
         ("statistics",),
         "18049e383559",
@@ -793,8 +800,9 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "filter",
         "statistics",
-        "781d39df24ab",
-        "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say which "
+        "550e90a76a6a",
+        "Conditions joined by commas: column, operator, number. `year`, "
+        "`month`, `day`, `hour` (UTC, or of `timezone`) say which "
         "values are looked at, `value` (in its unit) which of them count; a group with values and no match has a "
         "`count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `month=12|1|2,value>=25`.",
     ),
@@ -1446,7 +1454,7 @@ for `values` (`hourly/small/a`).""",
     ),
     _ToolDescription(
         "statistics",
-        "5b9bd3839ee2",
+        "712c990a413d",
         """\
 Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 

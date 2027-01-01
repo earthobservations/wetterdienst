@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import functools
 import re
 from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING
@@ -442,7 +443,106 @@ def parse_date_window(date_string: str) -> tuple[dt.datetime, dt.datetime]:
     return start, end_exclusive - dt.timedelta(microseconds=1)
 
 
-def parse_timestamp_window(timestamp: str) -> tuple[dt.datetime, dt.datetime]:
+def _offset(stamp: dt.datetime, zone: ZoneInfo) -> dt.timedelta:
+    """Give how far the clock of `zone` is ahead of UTC at an instant."""
+    return stamp.astimezone(zone).utcoffset() or dt.timedelta()
+
+
+def _change_between(low: dt.datetime, high: dt.datetime, zone: ZoneInfo) -> dt.datetime:
+    """Give the instant, to the second, at which the offset of `zone` stops being that at `low`, before `high`."""
+    before = _offset(low, zone)
+    while high - low > dt.timedelta(seconds=1):
+        middle = low + dt.timedelta(seconds=(high - low) // dt.timedelta(seconds=2))
+        if _offset(middle, zone) == before:
+            low = middle
+        else:
+            high = middle
+    return high
+
+
+@functools.lru_cache(maxsize=4096)
+def _offsets_of_year(zone: str, year: int) -> tuple[tuple[dt.datetime, dt.timedelta], ...]:
+    """Give the offsets of a zone in a year of UTC: the one it begins with, then each change and the one after it."""
+    rules = ZoneInfo(zone)
+    stamp = dt.datetime(year, 1, 1, tzinfo=dt.UTC)
+    # the first and the last year a `datetime` holds have no instant beside them to ask the clock about
+    if year in (dt.MINYEAR, dt.MAXYEAR):
+        return ((stamp, _offset(dt.datetime(year, 7, 1, tzinfo=dt.UTC), rules)),)
+    found = [(stamp, _offset(stamp, rules))]
+    # to the first instant of the next year: a zone may change its clock in the last hours of one
+    while stamp.year == year:
+        later = stamp + dt.timedelta(hours=6)
+        if _offset(later, rules) != found[-1][1]:
+            since = _change_between(stamp, later, rules)
+            found.append((since, _offset(since, rules)))
+        stamp = later
+    return tuple(found)
+
+
+def wall_clock(stamps: pl.Series, zone: str) -> pl.Series:
+    """Give what the clock of a time zone showed at each of some instants, as times without a zone.
+
+    The rules are those of `zoneinfo` (the system's zone database, else the `tzdata` package), which are kept current
+    where those built into polars are as old as its release.
+
+    Args:
+        stamps: instants in UTC
+        zone: the name of a time zone, such as `Europe/Berlin`
+
+    Returns:
+        The local date and time of each, in the order given
+
+    """
+    years = stamps.dt.year().unique().drop_nulls().sort().to_list()
+    if not years:
+        return stamps.dt.replace_time_zone(None)
+    table = [entry for year in years for entry in _offsets_of_year(zone, year)]
+    since = pl.Series([entry[0] for entry in table], dtype=stamps.dtype)
+    offsets = pl.Series([entry[1] for entry in table], dtype=pl.Duration("us"))
+    # a stamp that is null sorts before every entry of the table, and stays null whatever offset it is given
+    index = (since.search_sorted(stamps, side="right").cast(pl.Int64) - 1).clip(lower_bound=0)
+    return (stamps + offsets.gather(index)).dt.replace_time_zone(None).alias(stamps.name)
+
+
+def localize(wall: dt.datetime, zone: str) -> dt.datetime:
+    """Give the instant a wall clock time names in a time zone, in UTC.
+
+    A time the clock shows twice (it was set back) is the earlier of the two. A time it never shows (it was set forward
+    over it) is the instant of that change.
+
+    Args:
+        wall: a date and time without a zone
+        zone: the name of a time zone, such as `Europe/Berlin`
+
+    Returns:
+        The instant, in UTC; `wall` read as UTC where that instant is outside the years a `datetime` holds
+
+    """
+    rules = ZoneInfo(zone)
+    try:
+        earlier, later = (wall.replace(tzinfo=rules, fold=fold).astimezone(ZoneInfo("UTC")) for fold in (0, 1))
+        if earlier.astimezone(rules).replace(tzinfo=None) == wall:
+            return earlier
+        # a skipped time: the two readings lie on either side of the change, which is the instant asked for
+        # from a whole second, as the change is: a fraction of the time asked for is none of it
+        low, high = sorted((earlier.replace(microsecond=0), later.replace(microsecond=0)))
+        return _change_between(low, high, rules).astimezone(ZoneInfo("UTC"))
+    except OverflowError:
+        return wall.replace(tzinfo=ZoneInfo("UTC"))
+
+
+def _bound_in(part: str, value: dt.datetime, zone: str) -> dt.datetime:
+    """Read a bound of a `timestamp`, parsed as UTC, in `zone` where its text names no offset."""
+    try:
+        if dt.datetime.fromisoformat(part).tzinfo is not None:
+            return value
+    except ValueError:
+        # a year or a month, which takes no offset
+        pass
+    return localize(value.replace(tzinfo=None), zone)
+
+
+def parse_timestamp_window(timestamp: str, zone: str | None = None) -> tuple[dt.datetime, dt.datetime]:
     """Read a `timestamp` of a request into the window it names, closed on both sides.
 
     The one date or the range `timestamp_parts` allows: the window opens with the span the first part names and closes
@@ -450,15 +550,31 @@ def parse_timestamp_window(timestamp: str) -> tuple[dt.datetime, dt.datetime]:
 
     Args:
         timestamp: the text of the request, e.g. `2020`, `2020-05-01T12:00:00Z` or `2020/2021`
+        zone: the time zone a bound without an offset is read in; None reads it in UTC
 
     Returns:
         The first and last instant the text covers
 
     """
     parts = timestamp_parts(timestamp)
-    start, _ = parse_date_window(parts[0])
-    _, end = parse_date_window(parts[-1])
-    return start, end
+    if zone is None:
+        start, _ = parse_date_window(parts[0])
+        _, end = parse_date_window(parts[-1])
+        return start, end
+    start, _ = parse_date_span(parts[0])
+    last, after = parse_date_span(parts[-1])
+    # the window closes on the instant before the first one after the span, which the zone places
+    end = (
+        _bound_in(parts[-1], last, zone)
+        if after is None
+        else _bound_in(parts[-1], after, zone) - dt.timedelta(microseconds=1)
+    )
+    first = _bound_in(parts[0], start, zone)
+    # a day the clock skipped whole (Samoa, 30 December 2011) is the one instant of that change; a range that is
+    # written the wrong way round stays so, and is refused
+    if first - end == dt.timedelta(microseconds=1) and after is not None and start < after:
+        end = first
+    return first, end
 
 
 def _parse_datetime_from_formats(string: str, formats: list[str]) -> dt.datetime:

@@ -1689,14 +1689,16 @@ _StatisticsByField = Annotated[
     str | None,
     Field(
         description="The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, "
-        "`hour` (UTC), comma-separated; none is one group per series. `month` puts every January together. "
+        "`hour` (UTC, or of `timezone`), comma-separated; none is one group "
+        "per series. `month` puts every January together. "
         "Example: `year`, `year,month`.",
     ),
 ]
 _StatisticsFilterField = Annotated[
     str | None,
     Field(
-        description="Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say "
+        description="Conditions joined by commas: column, operator, number. `year`, "
+        "`month`, `day`, `hour` (UTC, or of `timezone`) say "
         "which values are looked at, `value` (in its unit) which of them count; a group with values and no match has "
         "a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, "
         "`month=12|1|2,value>=25`.",
@@ -1709,6 +1711,16 @@ _YearStartField = Annotated[
         le=12,
         description="The month a `year` begins (default 1). The year is named by the year it ends in: 12 makes the "
         "winter 2023/24 the year 2024, in `by`, `filter` and `sort`. Needs `year` in `by`.",
+    ),
+]
+_TimezoneField = Annotated[
+    str | None,
+    Field(
+        description="The time zone whose calendar `year`, `month`, `day` and `hour` are read in, by name: "
+        "`Europe/Berlin`. It applies to `filter`, `by`, `sort` and `year_start`, and a `timestamp` without an offset "
+        "is read in it and not in UTC, so that `2024` is the local year. Timestamps of "
+        "the answer stay UTC. Only for values finer "
+        "than daily (the day of a daily value is the provider's own). Default UTC.",
     ),
 ]
 _MaxMissingField = Annotated[
@@ -1869,6 +1881,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
     max_missing: _MaxMissingField = None
     max_missing_run: _MaxMissingRunField = None
     window: _WindowField = None
+    timezone: _TimezoneField = None
     having: _HavingField = None
     sort: _StatisticsSortField = None
     first: _StatisticsFirstField = None
@@ -1910,6 +1923,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
         "max_missing",
         "max_missing_run",
         "window",
+        "timezone",
         "first",
         "max_rows",
         mode="before",
@@ -1918,6 +1932,12 @@ class StatisticsRequest(_RefusesRenamedParameters):
     def validate_option_is_given(cls, v: object) -> object:
         """Read an option left empty as none given, as an empty query parameter is."""
         return None if isinstance(v, str) and not v.strip() else v
+
+    @field_validator("timezone", mode="before")
+    @classmethod
+    def strip_timezone(cls, v: object) -> object:
+        """Take the blanks off the name of a zone, which the reading of `timestamp` takes as it is."""
+        return v.strip() if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def check_statistics_options(self) -> StatisticsRequest:
@@ -1931,6 +1951,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
                 max_missing=self.max_missing,
                 max_missing_run=self.max_missing_run,
                 window=self.window,
+                timezone=self.timezone,
                 having=self.having,
                 sort=self.sort,
                 first=self.first,
@@ -3496,7 +3517,8 @@ def _get_stations_request(
 
     start_date, end_date = None, None
     if timestamp:
-        start_date, end_date = parse_timestamp_window(timestamp)
+        # `statistics` alone has a `timezone`, in which a bound without an offset is read
+        start_date, end_date = parse_timestamp_window(timestamp, getattr(request, "timezone", None))
 
     parameters = parse_parameters(request.parameters, api.metadata)
     if not parameters:
@@ -3728,6 +3750,7 @@ def statistics_options_of(request: StatisticsRequest) -> dict[str, Any]:
         "max_missing": request.max_missing,
         "max_missing_run": request.max_missing_run,
         "window": request.window,
+        "timezone": request.timezone,
         "having": request.having,
         "sort": request.sort,
         "first": request.first,

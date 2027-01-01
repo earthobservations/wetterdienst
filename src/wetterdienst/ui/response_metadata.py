@@ -644,6 +644,9 @@ class StatisticsOptions(BaseModel):
     max_rows: int | None = Field(description="The most groups the answer was cut to, as the last step.")
     max_missing_run: int | None = Field(description="The most values a group could lack in a row; null: no limit.")
     window: str | None = Field(description="The moving window the values were read through, as read; null: none.")
+    timezone: str | None = Field(
+        description="The time zone whose calendar the groups and the conditions follow; null: UTC.",
+    )
 
 
 class StatisticsTotals(BaseModel):

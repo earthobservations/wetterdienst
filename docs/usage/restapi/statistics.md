@@ -7,6 +7,7 @@ the coldest winter, the wettest months.
 
 It finds [the longest run](#longest-runs) of days that meet a condition (a dry spell) and reads the values through a
 [moving window](#moving-windows) (the wettest three days), and gives [medians and percentiles](#medians-and-percentiles).
+Its days and hours are those of UTC or of [a time zone](#local-time).
 For single readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
 
 <!-- example -->
@@ -228,6 +229,11 @@ long and the units are those of `values`.
   A date or a range, in [ISO 8601](values.md#time-windows). A date covers everything it names. Left out, everything
   the stations have. Some datasets cannot be read without one. Example: `timestamp=1961/1990`
 
+- **`timezone`** · text · optional
+
+  The time zone whose calendar `year`, `month`, `day` and `hour` are read in ([Local time](#local-time)), by name.
+  Only for values finer than daily; left out, UTC. Example: `timezone=Europe/Berlin`
+
 <!-- /parameters -->
 
 ### What to compute
@@ -244,7 +250,8 @@ long and the units are those of `values`.
 
 - **`by`** · text · optional
 
-  The groups besides the series: any of `year`, `month`, `day`, `hour` (UTC), each once. Left out, one group per
+  The groups besides the series: any of `year`, `month`, `day`, `hour` (UTC, or of
+  [`timezone`](#local-time)), each once. Left out, one group per
   series. Example: `by=year,month`
 
 - **`filter`** · text · optional
@@ -561,7 +568,8 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    was looked at, so it is not "complete but for what `max_missing` allows". Any other group is incomplete if
    `expected - searched` is more than `max_missing` (default 0), or if the longest run of missing values is more than
    `max_missing_run` (rule 13; no limit by default). Where `expected` is null (a forecast, a resolution with
-   no fixed step, a series whose step is coarser than its resolution) completeness is not known: the group counts as
+   no fixed step, a series whose step is coarser than its resolution, or
+   the case of readings between the steps under [Local time](#local-time)) completeness is not known: the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
    none.
 6. **What an incomplete group gets.** Its `mean`, `sum`, `median` and percentiles are null. Its `count`, `min`, `max`, `earliest`, `latest` and
@@ -596,7 +604,7 @@ The aggregates follow these thirteen rules, each held by a test that works the c
     `year_start=12` the winter 2023/24 is 2024 and `filter=year=2024` selects December 2023 to November 2024. A season
     the record or the window covers only in part is incomplete by rule 3.
 12. **Sub-daily data and forecasts.** The calendar parts are UTC, as in `filter` of `values`: 24 cells a day for hourly
-    data, 144 for 10-minute data, and no daylight saving. A forecast has no `expected` (rule 5).
+    data, 144 for 10-minute data, and no daylight saving. With [`timezone`](#local-time) they are that zone's. A forecast has no `expected` (rule 5).
 13. **`max_missing_run`.** The longest run is the most cells without a present value that follow one another in the
     group. It needs `max_missing` above 0 (with 0 a group may lack nothing) and is a second limit: a group over either
     is incomplete. Each group then has `missing_run`, its longest run (null where `expected` is null), which `having` and `sort` do not take.
@@ -653,6 +661,34 @@ a `sum` and percentiles are given. A total of precipitation needs every day: lea
 - The days to come of a running month are missing days, so it turns complete once at most four are left (with no other
   gap). The same holds for a month that the window or the start of the record cuts by up to four days. Leave the running
   month out, or compare `searched` with `expected`.
+
+## Local time
+
+`timezone=Europe/Berlin` reads `year`, `month`, `day` and `hour` by the clock of that zone, in `filter`, `by`, `sort`
+and `year_start`. The rain of each local day of June:
+
+```text
+/api/v1/statistics?provider=dwd&network=observation&parameters=hourly/precipitation/precipitation_amount&stations=01048&timestamp=2024-06&aggregate=sum&by=month,day&timezone=Europe/Berlin
+```
+
+- **The name** is one of the IANA database, such as `Europe/Berlin` or `America/New_York`, or `UTC`, written as it is
+  there. An offset such as `+01:00` is not taken. One zone holds for all stations of a request. Its rules are
+  those of the server's zone database (the system's, else the `tzdata` package).
+- **`timestamp`** without an offset is read in the zone: `2024` is the local year, from 31 December 2023 23:00 UTC in
+  Berlin. A bound with an offset keeps its instant. In Python, give `start` and `end` with a time zone.
+- **Timestamps of the answer stay UTC**, `min_at` and `longest_run_at` included. Only the group keys are local, so a
+  `min_at` of `2024-06-30T23:00` can be in the group of 1 July.
+- **A change of the clock** makes a day of 23 or 25 hours, and `expected` counts the hours it had. `hour=2` has no value
+  on the day the clock skips it and two on the day it shows it twice.
+  Up to 2010 `America/St_Johns` set its clock back at 00:01: a date there begins at the first of the two midnights, so
+  the hour of the day before that follows it counts with the later date's `timestamp`.
+- **Runs and windows** are of the hours that passed. A window belongs to the local group of its last step.
+- **The timestamp decides the group.** An hourly total that is stamped at the end of its hour belongs to the hour it is
+  stamped with, so the rain of 23:00 to 00:00 counts for the new day. On the UTC calendar it is the same. Where readings
+  are stamped between two steps (18:40) and the stamp falls into another group of the zone than its step, `expected`
+  is unknown.
+- **Daily, monthly and annual values** are refused: the day such a value covers is the provider's own, often 06 to 06
+  UTC, and no zone can move it. A total of hourly values per local day need not equal the provider's daily value.
 
 ## Longest runs
 
@@ -1006,5 +1042,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 
 ## Not yet
 
-`by=decade`, `by=season` and `timezone` are not
+`by=decade` and `by=season` are not
 options yet and their names are reserved: no column, option or parameter is given another meaning.

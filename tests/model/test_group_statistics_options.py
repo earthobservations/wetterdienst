@@ -224,6 +224,7 @@ def test_the_options_are_read_as_written_in_any_case_and_order() -> None:
         "max_missing_run": None,
         "max_rows": 9,
         "window": None,
+        "timezone": None,
     }
 
 
