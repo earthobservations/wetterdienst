@@ -25,8 +25,9 @@ def test_that_waits():
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("summary", ["summary.md", "missing/summary.md"], ids=["summary", "no summary"])
 @pytest.mark.parametrize("workers", [[], ["--numprocesses=2"]], ids=["one process", "xdist"])
-def test_a_session_at_its_deadline_says_what_has_failed(tmp_path: Path, workers: list[str]) -> None:
+def test_a_session_at_its_deadline_says_what_has_failed(tmp_path: Path, workers: list[str], summary: str) -> None:
     """The run ends by itself, names the failure and what was still running."""
     (tmp_path / "test_slow.py").write_text(TESTS, encoding="utf-8")
     (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
@@ -36,7 +37,7 @@ def test_a_session_at_its_deadline_says_what_has_failed(tmp_path: Path, workers:
         "PYTHONPATH": str(ROOT),
         "WD_TEST_DEADLINE": str(time.time() + 20),
         # not that of the job this runs in, whose summary would say that tests did not run
-        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
+        "GITHUB_STEP_SUMMARY": str(tmp_path / summary),
     }
     environment.pop("PYTEST_XDIST_WORKER", None)
     command = [sys.executable, "-m", "pytest", "-p", "tests.conftest", "--rootdir", str(tmp_path), *workers]
@@ -49,4 +50,5 @@ def test_a_session_at_its_deadline_says_what_has_failed(tmp_path: Path, workers:
     assert "The time for this run is up" in output
     assert "test_slow.py::test_that_waits" in output.split("Running now:")[1]
     assert "1 of 2 tests did not run or did not finish" in output
-    assert "- `test_slow.py::test_that_waits`" in (tmp_path / "summary.md").read_text(encoding="utf-8")
+    if (tmp_path / summary).parent.exists():
+        assert "- `test_slow.py::test_that_waits`" in (tmp_path / summary).read_text(encoding="utf-8")

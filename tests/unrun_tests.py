@@ -34,7 +34,7 @@ def reported(nodeid: str, when: str, outcome: str) -> None:
     if when == "teardown" and (outcome == "rerun" or nodeid in _AGAIN):
         # the last report of an attempt that is run again
         _AGAIN.pop(nodeid, None)
-    elif outcome == "rerun":
+    elif outcome == "rerun" and when != "???":
         # the teardown of the attempt is still reported, and does not end the test
         _AGAIN[nodeid] = None
     elif when in {"teardown", "???"}:

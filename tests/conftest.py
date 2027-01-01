@@ -849,8 +849,12 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         running = "".join(f"\n  {name}" for name in list(_RUNNING)) or " none"
         stream = _REAL_STDERR or sys.__stderr__
         # a deadline that is past at the start, as the second run of `poe test` can find it, still gets the list
-        unrun_tests.COLLECTION.wait(_COLLECTION_GRACE)
-        unrun, markdown = unrun_tests.report()
+        unrun, markdown = "The tests that did not run could not be listed.", ""
+        try:
+            unrun_tests.COLLECTION.wait(_COLLECTION_GRACE)
+            unrun, markdown = unrun_tests.report()
+        except Exception:  # noqa: BLE001 -- whatever fails here, the session has to be stopped
+            traceback.print_exc(file=stream)
         stream.write(
             "\n\nThe time for this run is up (WD_TEST_DEADLINE): the session is stopped before the job's limit, "
             f"and tests are left that did not run. Running now:{running}\n\n{unrun}\n\n"
@@ -877,8 +881,12 @@ _COLLECTION_GRACE = 90
 def _add_to_job_summary(markdown: str) -> None:
     """Add to the summary of a GitHub Actions job, where there is one."""
     if target := os.environ.get("GITHUB_STEP_SUMMARY"):
-        with Path(target).open("a", encoding="utf-8") as summary:
-            summary.write(markdown)
+        try:
+            with Path(target).open("a", encoding="utf-8") as summary:
+                summary.write(markdown)
+        except OSError as error:
+            # nothing here may keep the session from being stopped
+            (_REAL_STDERR or sys.__stderr__).write(f"the job summary could not be written: {error}\n")
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:

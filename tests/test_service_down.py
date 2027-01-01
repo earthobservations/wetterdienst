@@ -165,24 +165,35 @@ def test_unrun_tests_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
     # a teardown that fails too is reported as a rerun, and the last attempt ends the test
     unrun_tests.reported("b.py::three", "call", "rerun")
     unrun_tests.reported("b.py::three", "teardown", "rerun")
+    # a crashed attempt has no teardown, and the one of the attempt after it ends the test
+    unrun_tests.collected(["c.py::crashes"])
+    unrun_tests.reported("c.py::crashes", "???", "rerun")
+    unrun_tests.reported("c.py::crashes", "teardown", "passed")
     text, markdown = unrun_tests.report()
-    assert "2 of 3 tests did not run or did not finish" in text
+    assert "c.py" not in text
+    assert "2 of 4 tests did not run or did not finish" in text
     assert "1  a.py" in text
     assert "`a.py::two`" in markdown
     assert "a.py::one" not in text + markdown
 
 
 @pytest.mark.usefixtures("state")
-def test_a_redirect_blames_the_host_it_leads_to(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The host that redirects has answered (`aiohttp` follows within one request)."""
-    failed: list[str] = []
+def test_a_host_that_is_down_behind_a_redirect_is_not_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The host that redirects has answered, and stays asked for what does not lead to the other."""
     monkeypatch.setattr(service_down, "IGNORE_LOOPBACK", False)
-    monkeypatch.setattr(service_down, "_failed", lambda host, test, *, began: failed.append(host))  # noqa: ARG005
+    monkeypatch.setattr(service_down, "FAILURES", 2)
+    monkeypatch.setattr(service_down, "TESTS", 1)
+    monkeypatch.setattr(service_down, "SPAN_SECONDS", 0)
+    monkeypatch.setattr(service_down, "APART_SECONDS", 0)
+    asked: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
+            asked.append(self.path)
             if self.path == "/moved":
                 self.send_response(503)
+            elif self.path == "/here":
+                self.send_response(200)
             else:
                 self.send_response(302)
                 self.send_header("Location", f"http://localhost:{self.server.server_address[1]}/moved")
@@ -194,20 +205,25 @@ def test_a_redirect_blames_the_host_it_leads_to(monkeypatch: pytest.MonkeyPatch)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}"
 
-    async def ask() -> None:
-        async with aiohttp.ClientSession() as session, session.get(f"http://127.0.0.1:{server.server_address[1]}/"):
-            pass
+    async def ask(path: str) -> int:
+        async with aiohttp.ClientSession() as session, session.get(url + path) as response:
+            return response.status
 
     service_down.install()
     service_down.begin("test_redirect")
     try:
-        asyncio.run(ask())
+        assert [asyncio.run(ask("/old")) for _ in range(2)] == [503, 503]
+        with pytest.raises(service_down.HostCutOffError, match="localhost did not answer"):
+            asyncio.run(ask("/old"))
+        assert service_down.refused() == ["localhost"]
+        assert asyncio.run(ask("/here")) == 200
     finally:
         service_down.end()
         server.shutdown()
         server.server_close()
-    assert failed == ["localhost"]
+    assert asked == ["/old", "/moved", "/old", "/moved", "/here"]
 
 
 @contextmanager
