@@ -2676,3 +2676,71 @@ def test_min_coverage_of_values_stamped_off_the_step(stamps: list[str], end: str
         }
     )
     assert values._get_actual_percentage(df=df) == pytest.approx(share)  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "series", "share"),
+    [
+        # a null first value narrows nothing: 1 of the 5 days of the window is missing
+        (
+            "2024-06-01",
+            "2024-06-05",
+            {"temperature_air_mean_2m": {"01": None, "02": 1, "03": 1, "04": 1, "05": 1}},
+            0.8,
+        ),
+        # from 06:00 the window holds 2 to 5 June, and the first of them is null
+        (
+            "2024-06-01T06:00",
+            "2024-06-05",
+            {"temperature_air_mean_2m": {"02": None, "03": 1, "04": 1, "05": 1}},
+            0.75,
+        ),
+        # each parameter is counted by itself, and the lower share is the station's
+        (
+            "2024-06-01T06:00",
+            "2024-06-05",
+            {
+                "temperature_air_mean_2m": {"02": 1, "03": 1, "04": 1, "05": 1},
+                "temperature_air_max_2m": {"02": None, "03": 1, "04": 1, "05": 1},
+            },
+            0.75,
+        ),
+        # one stamped at 06:00, whose value of 1 June is in the window, does not widen that of the other
+        (
+            "2024-06-01T06:00",
+            "2024-06-05T06:00",
+            {
+                "temperature_air_mean_2m": {"01T06": 1, "02T06": 1, "03T06": 1, "04T06": 1, "05T06": 1},
+                "temperature_air_max_2m": {"02": 1, "03": 1, "04": 1, "05": 1},
+            },
+            1.0,
+        ),
+    ],
+)
+def test_min_coverage_of_null_values_and_of_several_parameters(
+    start: str, end: str, series: dict[str, dict[str, int | None]], share: float
+) -> None:
+    """`min_coverage` counts each parameter's window from its own first value that is not null (GH-5452)."""
+    request = DwdObservationRequest(
+        parameters=[f"daily/climate_summary/{parameter}" for parameter in series], start=start, end=end
+    )
+    values = DwdObservationValues(
+        _sr=StationsResult(
+            request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
+        )
+    )
+    df = pl.DataFrame(
+        [
+            {
+                "resolution": asked.dataset.resolution.name,
+                "dataset": asked.dataset.name.lower(),
+                "parameter": asked.name_original,
+                "timestamp": dt.datetime.fromisoformat(f"2024-06-{day if 'T' in day else day + 'T00'}:00+00:00"),
+                "value": value,
+            }
+            for asked in request.parameters
+            for day, value in series[asked.name].items()
+        ],
+        schema_overrides={"value": pl.Float64},
+    )
+    assert values._get_actual_percentage(df=df) == pytest.approx(share)  # noqa: SLF001
