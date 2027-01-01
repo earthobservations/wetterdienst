@@ -2644,3 +2644,35 @@ def test_min_coverage_counts_from_the_first_step_in_the_window(
         }
     )
     assert values._get_actual_percentage(df=df) == pytest.approx(share)  # noqa: SLF001
+
+
+@pytest.mark.parametrize(
+    ("stamps", "end", "share"),
+    [
+        # the window ends before the minute of the values: three can be in it
+        (["00:53", "01:53", "02:53"], "2024-06-01T03:06", 1.0),
+        # the value before the first step is counted with the others: one of four is missing
+        (["00:53", "01:53", "03:53"], "2024-06-01T03:55", 0.75),
+    ],
+)
+def test_min_coverage_of_values_stamped_off_the_step(stamps: list[str], end: str, share: float) -> None:
+    """Hourly values at :53 are counted from the first one found, never from before the window (GH-5452)."""
+    request = DwdObservationRequest(
+        parameters=["hourly/temperature_air/temperature_air_2m"], start="2024-06-01T00:50", end=end
+    )
+    values = DwdObservationValues(
+        _sr=StationsResult(
+            request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
+        )
+    )
+    asked = request.parameters[0]
+    df = pl.DataFrame(
+        {
+            "resolution": asked.dataset.resolution.name,
+            "dataset": asked.dataset.name.lower(),
+            "parameter": asked.name_original,
+            "timestamp": [dt.datetime.fromisoformat(f"2024-06-01T{stamp}+00:00") for stamp in stamps],
+            "value": 1.0,
+        }
+    )
+    assert values._get_actual_percentage(df=df) == pytest.approx(share)  # noqa: SLF001

@@ -2308,17 +2308,17 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return min(covered.filter(covered.is_in(expected.implode())).n_unique() / expected.len(), 1.0)
 
     def _expected_readings(
-        self, resolution: Resolution, window: tuple[dt.datetime | None, dt.datetime | None], slots: pl.Series | None
+        self, resolution: Resolution, window: tuple[dt.datetime | None, dt.datetime | None], stamps: pl.Series
     ) -> int | None:
-        """Give how many readings of a resolution `window` can hold, which `slots` are the filled ones of.
+        """Give how many readings of a resolution `window` can hold; `stamps` are those of the values found in it.
 
         A window the request names is counted as the series of the answer counts it: from its first step (GH-5452).
         """
         start_date, end_date = window
         if start_date is None or end_date is None:
             return None
-        if slots is not None and self._sr.start is not None and self._sr.end is not None:
-            start_date = counted_from(resolution, start_date, cast("dt.datetime | None", slots.min()))
+        if self._sr.start is not None and self._sr.end is not None:
+            start_date = counted_from(resolution, start_date, cast("dt.datetime | None", stamps.min()))
         return count_readings(resolution, start_date, end_date)
 
     def _get_actual_percentage(
@@ -2388,13 +2388,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if given is not None and interval is not None:
                 percentages.append(self._share_of_given_steps(df_parameter, given, interval, (start_date, end_date)))
                 continue
+            stamps = df_parameter.drop_nulls("value").get_column("timestamp")
+            expected = self._expected_readings(resolution.value, (start_date, end_date), stamps)
             # the slots of the resolution's grid that hold a value
-            slots = (
-                None
-                if interval is None
-                else df_parameter.drop_nulls("value").get_column("timestamp").dt.truncate(interval)
-            )
-            expected = self._expected_readings(resolution.value, (start_date, end_date), slots)
+            slots = None if interval is None else stamps.dt.truncate(interval)
             if not expected or slots is None:
                 held = self._rows_held(df_parameter, rows, resolution.name, parameter)
                 percentages.append(df_parameter.get_column("value").drop_nulls().len() / held if held else 0.0)
