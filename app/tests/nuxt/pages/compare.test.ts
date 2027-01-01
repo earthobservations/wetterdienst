@@ -12,7 +12,7 @@ import { overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { recordsOfAnswer } from '~/utils/compare-source'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { CATALOGUE_TIMEOUT_MS } from '~/utils/within-deadline'
-import { compareStationsAnswer, ghcnColumnsAnswer, ghcnStatisticsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
+import { compareStationsAnswer, ghcnColumnsAnswer, ghcnStatisticsAnswer, interpolateAnswer, statisticsAnswer } from '../../helpers/compare-answer'
 import { providersAnswer } from '../fixtures/providers'
 
 // The comparison of two stations (GH-4826), through the page: the link, the request, the table, the honesty block, the states of a short record, a station that
@@ -48,6 +48,14 @@ registerEndpoint('/api/stations', async (event) => {
   return stationsOutage ? { ...answer, metadata: { warnings: [{ code: 'file-skipped', message: 'DWD did not deliver a directory.' }] } } : answer
 })
 registerEndpoint('/api/providers', () => providersAnswer())
+/** What the estimates of a test are asked with, and what they answer */
+const estimated: Array<Record<string, string>> = []
+let estimate: Parameters<typeof interpolateAnswer>[1] = {}
+registerEndpoint('/api/interpolate', (event) => {
+  const query = getQuery(event) as Record<string, string>
+  estimated.push(query)
+  return interpolateAnswer(query, estimate)
+})
 let ghcnStations: Parameters<typeof ghcnColumnsAnswer>[0]
 registerEndpoint('/_ghcn/map-stations', () => ghcnColumnsAnswer(ghcnStations))
 
@@ -68,6 +76,8 @@ const MUNICH_HAMBURG = '?side=dwd/observation/03379&side=dwd/observation/01975'
 afterEach(() => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   asked.length = 0
+  estimated.length = 0
+  estimate = {}
   respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! })
   status = 200
   failWith = 0
@@ -729,6 +739,29 @@ describe('a station chosen under a place while the browser is still asked for th
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(queryOfRoute().side).toEqual(chosen)
   })
+
+  it('leaves an estimate chosen meanwhile', async () => {
+    let fix: (() => void) | undefined
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (success: (position: unknown) => void) => {
+      fix = () => success({ coords: { latitude: 53.63, longitude: 9.99 } })
+    } } })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+      clearNuxtState(['wd-location-position', 'wd-location-busy'])
+    })
+    const wrapper = await mountCompare('?side=dwd/observation/00433&side=dwd/observation/03379&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await shown(wrapper)
+    await byId(wrapper, 'compare-side-b').get('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(fix).toBeDefined())
+    await byId(wrapper, 'compare-way').findAll('[role="radio"]').find(radio => radio.text() === 'Estimate for this place')!.trigger('click')
+    const chosen = ['dwd/observation/00433', 'dwd/observation/estimate']
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(chosen), { timeout: 5000 })
+    fix!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(queryOfRoute().side).toEqual(chosen)
+  })
 })
 
 describe('the position of the reader, worldwide', () => {
@@ -1041,5 +1074,181 @@ describe('the comparison of stations worldwide (GH-5367)', () => {
     await vi.waitFor(() => expect(queryOfRoute()).toEqual({ source: 'ghcn' }))
     expect(byId(wrapper, 'compare-switched').text()).toBe('The sides were emptied: one comparison uses one source.')
     expect(byId(wrapper, 'compare-empty').exists()).toBe(true)
+  })
+})
+
+describe('a place compared by an estimate (GH-5424)', () => {
+  const PLACE = '&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596'
+  const ESTIMATE = `?side=dwd/observation/01975&side=dwd/observation/estimate${PLACE}`
+  const checked = (wrapper: Wrapper) => byId(wrapper, 'compare-way').find('[aria-checked="true"]').text()
+  const choose = (wrapper: Wrapper, name: string) => byId(wrapper, 'compare-way').findAll('[role="radio"]').find(radio => radio.text() === name)!.trigger('click')
+
+  it('starts with the closest station, and compares by the estimate where the reader chooses it', async () => {
+    const wrapper = await mountCompare(`?side=dwd/observation/01975&side=dwd/observation/03379${PLACE}`)
+    await shown(wrapper)
+    expect(checked(wrapper)).toBe('Nearby station')
+    expect(estimated).toEqual([])
+    await choose(wrapper, 'Estimate for this place')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-table').text()).toContain('Estimate for Bad Tölz'))
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/estimate']))
+    expect(estimated).toHaveLength(1)
+    // the station's own frost days stay; the estimate's cell says why it is empty
+    const frost = byId(wrapper, 'compare-row-frostDays')
+    expect(frost.find('[data-testid="compare-cell-a"]').text()).toMatch(/^\d+$/)
+    expect(frost.find('[data-testid="compare-cell-b"]').text()).toBe('No estimate')
+    expect(frost.find('[data-testid="compare-cell-difference"]').text()).toContain('No figure')
+    expect(byId(wrapper, 'compare-estimate-stations').text()).toContain('Stations used (3)')
+
+    await choose(wrapper, 'Nearby station')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
+  })
+
+  it('keeps the station the reader chose on a click on what is already chosen', async () => {
+    // Hamburg is not the closest station of the place: a link, or the reader, chose it
+    const wrapper = await mountCompare(`?side=dwd/observation/00433&side=dwd/observation/01975${PLACE}`)
+    await shown(wrapper)
+    await choose(wrapper, 'Nearby station')
+    await new Promise(resolve => setTimeout(resolve, 700))
+    expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/01975'])
+  })
+
+  it('says how many years the counts of days of a station have, where the estimate has fewer', async () => {
+    estimate = { years: [1999, 2020] }
+    const wrapper = await mountCompare(ESTIMATE)
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-note-frostDays').text()).toContain('Years: 30')
+  })
+
+  it('waits for the station list before it compares two estimates with a station', async () => {
+    let letGo = () => {}
+    gate = new Promise<void>(resolve => letGo = resolve)
+    onTestFinished(() => {
+      gate = null
+      letGo()
+    })
+    const wrapper = await mountCompare('?side=dwd/observation/estimate&side=dwd/observation/estimate&side=dwd/observation/01975&placeName=A&placeName=B&placeName=&placeAt=47.7610,11.5596&placeAt=48.1000,11.5000&placeAt=')
+    await new Promise(resolve => setTimeout(resolve, 700))
+    expect(estimated).toEqual([])
+    letGo()
+    await shown(wrapper)
+    expect(estimated).toHaveLength(2)
+  })
+
+  it('does not compare two estimates without the station of a list that did not arrive whole', async () => {
+    stationsOutage = true
+    moreStations = []
+    const wrapper = await mountCompare('?side=dwd/observation/estimate&side=dwd/observation/estimate&side=dwd/observation/99999&placeName=A&placeName=B&placeName=&placeAt=47.7610,11.5596&placeAt=48.1000,11.5000&placeAt=')
+    await new Promise(resolve => setTimeout(resolve, 700))
+    expect(estimated).toEqual([])
+    expect(byId(wrapper, 'compare-table').exists()).toBe(false)
+  })
+
+  it('returns to the station the reader had picked, and to the closest where that is asked for', async () => {
+    estimate = { empty: true }
+    // Hamburg is not the closest station of the place: a link, or the reader, chose it
+    const picked = ['dwd/observation/00433', 'dwd/observation/01975']
+    const wrapper = await mountCompare(`?side=dwd/observation/00433&side=dwd/observation/01975${PLACE}`)
+    await shown(wrapper)
+    await choose(wrapper, 'Estimate for this place')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/00433', 'dwd/observation/estimate']), { timeout: 5000 })
+    await choose(wrapper, 'Nearby station')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(picked), { timeout: 5000 })
+    await choose(wrapper, 'Estimate for this place')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-estimate-back').exists()).toBe(true), { timeout: 5000 })
+    await byId(wrapper, 'compare-estimate-back').trigger('click')
+    await vi.waitFor(() => expect((queryOfRoute().side as string[])[1]).not.toMatch(/estimate|01975/), { timeout: 5000 })
+  })
+
+  it('offers the closest station beside the result where the server left source data out of an estimate', async () => {
+    estimate = { leftOut: true }
+    const wrapper = await mountCompare(ESTIMATE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-left-out').text()).toContain('not where a value was rejected as implausible')
+    await byId(wrapper, 'compare-left-out-closest-b').trigger('click')
+    await vi.waitFor(() => expect((queryOfRoute().side as string[])[1]).not.toContain('estimate'), { timeout: 5000 })
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(false), { timeout: 5000 })
+  })
+
+  it('says that there is no estimate where the stations do not surround the place, and offers the closest station', async () => {
+    estimate = { empty: true }
+    const wrapper = await mountCompare(ESTIMATE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-no-estimate').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-no-values-b').text()).toBe('B: there is no estimate for Bad Tölz in these years.')
+    await byId(wrapper, 'compare-estimate-back').trigger('click')
+    await shown(wrapper)
+    expect(checked(wrapper)).toBe('Nearby station')
+  })
+
+  it('warns of heights far apart, and explains a record with too few years', async () => {
+    estimate = { heights: [10, 500, 900], years: [2011, 2020] }
+    const wrapper = await mountCompare(ESTIMATE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-estimate-height').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-estimate-partial').text()).toContain('only 10 of 30 years')
+  })
+
+  const SHORT_THREE = `?side=dwd/observation/03379&side=dwd/observation/01975&side=dwd/observation/estimate&placeName=&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=&placeAt=47.7610,11.5596`
+
+  it('says of the estimated values only that they give no figure, where the stations still have counts of days', async () => {
+    estimate = { years: [2011, 2020] }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-short').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-short').text()).toContain('No figure for the estimated values: 20 shared years')
+    expect(byId(wrapper, 'compare-status').text()).toContain('No figure for the estimated values')
+  })
+
+  it('says plainly that there is no figure where the empty estimate leaves no comparison to show', async () => {
+    estimate = { empty: true }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-short').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-short').text()).toContain('No figure: 20 shared years')
+    expect(byId(wrapper, 'compare-table').exists()).toBe(false)
+  })
+
+  it('keeps the years of a station’s counts of days where the other figures are too short', async () => {
+    estimate = { years: [2011, 2020] }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-short').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-note-frostDays').text()).toContain('Years: 30')
+  })
+
+  it('announces that nothing can be compared where two sides have too few years, whatever the station counts on its own', async () => {
+    estimate = { years: [2011, 2020] }
+    const wrapper = await mountCompare(ESTIMATE)
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-status').text()).toBe('Comparison loaded. Too few shared years for a figure: 10 of 30.')
+  })
+
+  it('blames no station for short years where the server left source data out', async () => {
+    estimate = { years: [2011, 2020], leftOut: true }
+    const wrapper = await mountCompare(SHORT_THREE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-short').exists()).toBe(false)
+  })
+
+  it('does not say there is no estimate where the server left source data out', async () => {
+    estimate = { empty: true, leftOut: true }
+    const wrapper = await mountCompare(ESTIMATE)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-left-out').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-no-values-b').exists()).toBe(false)
+  })
+
+  it('keeps two estimates of different places apart, and says so of two of one place', async () => {
+    const wrapper = await mountCompare(`?side=dwd/observation/estimate&side=dwd/observation/estimate&placeName=A&placeName=A&placeAt=47.7610,11.5596&placeAt=47.7610,11.5596`)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-same').text()).toContain('the estimate for the same place'))
+    expect(estimated).toEqual([])
+  })
+})
+
+describe('a place with no answer on a phone (GH-5424)', () => {
+  it('stays open after the way back to the closest station, and offers no Done that does nothing', async () => {
+    const restore = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({ matches: query.includes('max-width: 639px'), media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }) as MediaQueryList)
+    onTestFinished(() => restore.mockRestore())
+    estimate = { empty: true }
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/estimate&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-no-estimate').exists()).toBe(true), { timeout: 5000 })
+    expect(byId(wrapper, 'compare-done-b').exists()).toBe(false)
+    await byId(wrapper, 'compare-estimate-back').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-done-b').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-side-b-fields').attributes('style') ?? '').not.toContain('display: none')
   })
 })

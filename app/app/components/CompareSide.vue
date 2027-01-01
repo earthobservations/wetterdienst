@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
+import type { EstimateFacts } from '~/utils/compare-estimate'
 import type { CompareSource, SideLetter } from '~/utils/compare-link'
 import type { Point } from '~/utils/map-tool'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { NearStation } from '~/utils/place-stations'
+import CompareEstimate from '~/components/CompareEstimate.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import { COMPARE_NETWORKS } from '~/utils/compare-link'
 import { STATION_LIST_PARAMETERS } from '~/utils/compare-measures'
@@ -30,6 +32,11 @@ const props = defineProps<{
   near: NearStation<Station>[]
   /** A station of a link that has no monthly values: said beside the picker */
   unknown?: string | null
+  /** For a place of DWD's: whether it is compared by its closest station or by an estimate (GH-5424) */
+  method?: 'station' | 'estimate'
+  estimate?: EstimateFacts | null
+  /** The years of the period */
+  years?: number
   /** What was made of the place: the station in use is not the closest because its record is too short, or none has a record long enough (GH-4826) */
   note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | { kind: 'wmo', closer: NearStation<Station> } | null
 }>()
@@ -41,7 +48,10 @@ const emit = defineEmits<{
   pickNear: [station: Station]
   pickPlace: [place: PlaceMatch]
   remove: []
+  method: [method: 'station' | 'estimate', closest?: boolean]
 }>()
+
+const estimated = computed(() => props.method === 'estimate')
 
 /** What the list of the stations is asked for, for the other names of a place (GH-5108): DWD's alone, whose list is small enough to be asked */
 const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATION_LIST_PARAMETERS }
@@ -51,7 +61,8 @@ const NAME_QUERY = { provider: 'dwd', network: 'observation', parameters: STATIO
  */
 const selected = computed(() => {
   void props.place
-  return props.station ? [props.station] : []
+  // an estimate is no station: nothing is picked on the map
+  return props.station && !estimated.value ? [props.station] : []
 })
 const network = computed(() => COMPARE_NETWORKS[props.source])
 
@@ -82,6 +93,8 @@ const stationDistance = computed(() => {
 const foldedName = computed(() => {
   const name = props.station ? props.station.name ?? props.station.station_id : ''
   // a place stands with its station and how far that is: the years can move it
+  if (estimated.value)
+    return name
   return props.place && props.station ? `${props.place.name} (${name}, ${distance(stationDistance.value)})` : name
 })
 const summary = computed(() => {
@@ -118,8 +131,10 @@ const picker = useTemplateRef<{ choseByHand: () => void, told: () => string }>('
 // stands open
 const narrow = useMediaQuery('(max-width: 639px)')
 const expanded = ref(false)
-const folded = computed(() => narrow.value && !!props.station && !expanded.value)
-const foldedHeight = computed(() => props.station?.elevation == null ? t('compare.honesty.heightUnknown') : `${Math.round(props.station.elevation)} m`)
+// (a side with no estimate stays open, where why and the way back are)
+const noEstimate = computed(() => estimated.value && !!props.estimate?.empty)
+const folded = computed(() => narrow.value && !!props.station && !expanded.value && !noEstimate.value)
+const foldedHeight = computed(() => estimated.value ? '' : props.station?.elevation == null ? t('compare.honesty.heightUnknown') : `${Math.round(props.station.elevation)} m`)
 
 const root = useTemplateRef<HTMLElement>('root')
 function focusIn(selector: string) {
@@ -151,6 +166,22 @@ function onPickedPlace(place: PlaceMatch) {
   emit('pickPlace', place)
 }
 
+const methodItems = computed(() => [{ value: 'station' as const, label: t('compare.estimate.closest') }, { value: 'estimate' as const, label: t('compare.estimate.estimate') }])
+/** The side stays open on a phone while the reader switches: the switch is in it */
+function choose(method: 'station' | 'estimate', closest = false) {
+  // chosen outside the picker: a position it is still waiting for is not used (GH-5229). A click on what is already chosen chooses nothing
+  if (method !== (props.method ?? 'station'))
+    picker.value?.choseByHand()
+  expanded.value = true
+  emit('method', method, closest)
+}
+/** The way back from no estimate: its button goes with it, so the focus goes to the switch */
+function useClosest() {
+  choose('station', true)
+  focusIn('[data-testid="compare-way"] [aria-checked="true"]')
+}
+defineExpose({ useClosest })
+
 const list = useTemplateRef<HTMLElement>('list')
 /** A station chosen under the place: its button is gone for the badge, so the focus goes to its row, which a screen reader reads as the one in use */
 function chooseNear(station: Station) {
@@ -180,7 +211,7 @@ function chooseNear(station: Station) {
         <h3 :id="headingId" class="flex-1 font-bold">
           <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
         </h3>
-        <UButton v-if="narrow && station" :label="t('compare.done')" size="sm" color="neutral" variant="outline" :data-testid="`compare-done-${letter.toLowerCase()}`" @click="fold(false)" />
+        <UButton v-if="narrow && station && !noEstimate" :label="t('compare.done')" size="sm" color="neutral" variant="outline" :data-testid="`compare-done-${letter.toLowerCase()}`" @click="fold(false)" />
         <UButton
           v-if="removable" icon="i-ph-x" color="neutral" variant="ghost" size="sm" :aria-label="t('compare.removeSide', { letter })"
           :data-testid="`compare-remove-${letter.toLowerCase()}`" @click="emit('remove')"
@@ -216,10 +247,15 @@ function chooseNear(station: Station) {
           <span v-if="place.region" class="text-sm text-muted">{{ place.region }}</span>
           <SavePlace :draft="saveDraft" class="ms-auto self-center" />
         </p>
-        <p class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
+        <SegmentedControl
+          v-if="source === 'dwd'" :model-value="method ?? 'station'" :options="methodItems" :label="t('compare.estimate.switchLabel', { place: place.name })" class="self-start" data-testid="compare-way"
+          @update:model-value="choose($event)"
+        />
+        <CompareEstimate v-if="estimated" :place="place.name" :facts="estimate ?? null" :years="years ?? 0" @use-station="useClosest" />
+        <p v-else class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
           {{ summary }}
         </p>
-        <ul v-if="listed.length" ref="list" class="flex flex-col divide-y divide-default" :aria-label="t(source === 'dwd' ? 'compare.nearLabel' : 'compare.ghcn.nearLabel', { place: place.name })">
+        <ul v-if="listed.length && !estimated" ref="list" class="flex flex-col divide-y divide-default" :aria-label="t(source === 'dwd' ? 'compare.nearLabel' : 'compare.ghcn.nearLabel', { place: place.name })">
           <li v-for="(entry, index) in listed" :key="entry.station.station_id" tabindex="-1" class="flex flex-col gap-1 py-2 text-sm focus-visible:outline-2" :aria-current="entry.station.station_id === station?.station_id ? 'true' : undefined">
             <span class="break-words font-medium">
               {{ stationShortLabel(entry.station) }}

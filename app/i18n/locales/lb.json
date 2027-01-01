@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Ouni {station} sinn et der {count}.",
       "none": "Keng Zuel: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Eng dovun ewechzehuelen geet net duer.",
+      "estimatedWithout": "Keng Zuel fir déi geschate Wäerter: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Ouni {station} sinn et der {count}.",
+      "estimatedNone": "Keng Zuel fir déi geschate Wäerter: Et brauch {min} gemeinsam Joren, an dës Säiten hunn der {shared}. Eng dovun ewechzehuelen geet net duer.",
       "remove": "Ouni {letter} ({station}) vergläichen",
       "removed": "{station} gëtt net méi verglach."
     },
@@ -2383,6 +2385,37 @@
       "outage": "D'NOAA huet net de Fichier vun all Statioun geliwwert, dofir kënne Wäerter feelen; dat ass keng Lück an der Reih.",
       "rowFailed": "Konnt net geluede ginn.",
       "failed": "Net all Moossgréisst konnt vun der NOAA geluede ginn."
+    },
+    "estimate": {
+      "switchLabel": "Wéi {place} verglach gëtt",
+      "closest": "Statioun an der Géigend",
+      "estimate": "Schätzung fir dës Plaz",
+      "badge": "Schätzung",
+      "intro": "Fir {place} aus de Statioune ronderëm berechent. Do gouf näischt gemooss.",
+      "name": "Schätzung fir {place}",
+      "cell": "Keng Schätzung",
+      "none": "Keng Schätzung fir {place}: D'DWD-Statioune bannent {reach} km leien net ronderëm d'Plaz.",
+      "useStation": "Nooste Statioun benotzen",
+      "nearbySide": "D'Statioun {station} läit {distance} vu {place}: Wou si Wäerter huet, ass d'Schätzung hiren eegene Wäert.",
+      "heightWarning": "Déi benotzt Statioune leien tëscht {low} an {high} m héich. D'Héicht vu {place} ass net bekannt, d'Temperature kënnen dofir méi ofwäiche wéi gewinnt.",
+      "partial": "D'Schätzung fir {place} huet nëmmen an {count} vun {years} Joer all Mount vun engem Joer; e Joer mat engem Mount, deen nach net eriwwer ass oder an deem d'Statiounen net ronderëm d'Plaz leien, zielt net. Fir eng Zuel brauch een {min}.",
+      "stations": "Statiounen, déi benotzt goufen ({count})",
+      "stationsLabel": "Statioune vun der Schätzung fir {place}",
+      "months": "Méint: {count}",
+      "what": "{letter}: {place}, eng Schätzung a keng Miessung, berechent aus de Mountswäerter vun DWD-Statioune bannent {reach} km. Zuel vun de benotzte Statiounen: {count}; wéi eng zielen, wiesselt vu Mount zu Mount.",
+      "heights": "{letter}: Déi fir {place} benotzt Statioune leien tëscht {low} an {high} m iwwer dem Mier. D'Héicht vun der Plaz ass net bekannt an näischt gëtt no der Héicht korrigéiert.",
+      "heightsWarning": "{letter}: Déi fir {place} benotzt Statioune leien tëscht {low} an {high} m iwwer dem Mier. D'Héicht vun der Plaz ass net bekannt an näischt gëtt no der Héicht korrigéiert, d'Temperature kënnen dofir méi ofwäiche wéi gewinnt.",
+      "nearby": "{letter}: D'Statioun {station} läit {distance} vun der Plaz: Wou si Wäerter huet, ass d'Schätzung hiren eegene Wäert.",
+      "noDayCounts": "Frascht- a Summerdeeg gi net geschat: eng Unzuel vun Deeg léisst sech net interpoléieren.",
+      "rowTooFew": "Keng Zuel: D'Schätzung fir {letter} huet nëmmen an {years} Joer all Mount, néideg sinn der op d'mannst {min}.",
+      "noValues": "{letter}: Fir {place} gëtt et an dëse Joren keng Schätzung.",
+      "same": "Zwou Säiten sinn d'Schätzung fir déiselwecht Plaz. Wiel fir eng dovun eng aner Statioun oder Plaz.",
+      "tooMany": "Keng Schätzung fir {place}: fir dës Joren misste {count} Statioune gelies ginn, an de Server erlaabt {maximum} pro Ufro. Wiel manner Joren.",
+      "leftOut": "{place}: de Server huet Quelldaten aus der Schätzung ewechgelooss, eng Datei, déi net ukoum, oder en onwahrscheinleche Wäert, dofir kënne Méint feelen.",
+      "leftOutRetry": "De Server huet bei enger Schätzung Quelldaten ewechgelooss, dofir kënne Méint feelen. Nach eng Kéier probéiere kann hëllefen, wann e Fichier net ukomm ass, awer net bei engem Wäert, deen als onplausibel verworf gouf.",
+      "creditNote": "D'Mountswäerter vun de Statioune sinn déi vum DWD; déi vun enger Schätzung sinn dovun interpoléiert, an d'Zuele mécht wetterdienst.",
+      "differsText": "D'Statiounen an d'Plaze sinn ënnerschiddlech an der Héicht an an der Ëmgéigend. Ëmzich vun enger Statioun a nei Apparater ginn net kuckt: D'Wäerter vum DWD sinn net homogeniséiert, an eng Schätzung gëtt dovun berechent.",
+      "pending": "{place} gëtt mat enger Schätzung aus de Statioune ronderëm verglach."
     }
   },
   "getData": {

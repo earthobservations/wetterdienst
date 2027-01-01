@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. Sans {station}, il y en a {count}.",
       "none": "Aucun chiffre : il faut {min} années communes et ces côtés en ont {shared}. En retirer un ne suffit pas.",
+      "estimatedWithout": "Aucun chiffre pour les valeurs estimées : il faut {min} années communes et ces côtés en ont {shared}. Sans {station}, il y en a {count}.",
+      "estimatedNone": "Aucun chiffre pour les valeurs estimées : il faut {min} années communes et ces côtés en ont {shared}. En retirer un ne suffit pas.",
       "remove": "Comparer sans {letter} ({station})",
       "removed": "{station} n'est plus comparée."
     },
@@ -2383,6 +2385,37 @@
       "outage": "La NOAA n'a pas livré le fichier de chaque station : des valeurs peuvent manquer pour cette raison, ce qui n'est pas une lacune de la série.",
       "rowFailed": "Chargement impossible.",
       "failed": "Toutes les mesures n'ont pas pu être chargées depuis la NOAA."
+    },
+    "estimate": {
+      "switchLabel": "Comment {place} est comparé",
+      "closest": "Station à proximité",
+      "estimate": "Estimation pour ce lieu",
+      "badge": "Estimation",
+      "intro": "Calculé pour {place} à partir des stations autour. Rien n'y a été mesuré.",
+      "name": "Estimation pour {place}",
+      "cell": "Pas d'estimation",
+      "none": "Pas d'estimation pour {place} : les stations du DWD à moins de {reach} km ne l'entourent pas.",
+      "useStation": "Utiliser la station la plus proche",
+      "nearbySide": "La station {station} est à {distance} de {place} : là où elle a des valeurs, l'estimation est la sienne.",
+      "heightWarning": "Les stations utilisées sont situées entre {low} et {high} m. L'altitude de {place} n'est pas connue ; les températures peuvent donc s'écarter plus que d'habitude.",
+      "partial": "L'estimation pour {place} n'a tous les mois d'une année que pendant {count} des {years} années ; une année avec un mois qui n'est pas terminé, ou pendant lequel les stations n'entourent pas le lieu, ne compte pas. Il en faut {min} pour un chiffre.",
+      "stations": "Stations utilisées ({count})",
+      "stationsLabel": "Stations utilisées pour l'estimation pour {place}",
+      "months": "mois : {count}",
+      "what": "{letter} : {place}, une estimation et non une mesure, calculée à partir des valeurs mensuelles de stations du DWD à moins de {reach} km. Stations utilisées : {count} ; celles qui comptent changent d'un mois à l'autre.",
+      "heights": "{letter} : les stations utilisées pour {place} sont situées entre {low} et {high} m d'altitude. L'altitude du lieu n'est pas connue et rien n'est corrigé de l'altitude.",
+      "heightsWarning": "{letter} : les stations utilisées pour {place} sont situées entre {low} et {high} m d'altitude. L'altitude du lieu n'est pas connue et rien n'est corrigé de l'altitude ; les températures peuvent donc s'écarter plus que d'habitude.",
+      "nearby": "{letter} : la station {station} est à {distance} du lieu : là où elle a des valeurs, l'estimation est la sienne.",
+      "noDayCounts": "Les jours de gel et les jours d'été ne sont pas estimés : un nombre de jours ne s'interpole pas.",
+      "rowTooFew": "Pas de chiffre : l'estimation pour {letter} n'a tous les mois que pendant {years} années ; il en faut au moins {min}.",
+      "noValues": "{letter} : il n'y a pas d'estimation pour {place} pour ces années.",
+      "same": "Deux côtés sont l'estimation pour le même lieu. Choisis une autre station ou un autre lieu pour l'un d'eux.",
+      "tooMany": "Pas d'estimation pour {place} : pour ces années il faudrait lire {count} stations, et le serveur en autorise {maximum} par requête. Choisis moins d'années.",
+      "leftOut": "{place} : le serveur a écarté des données source de l'estimation, un fichier qui n'est pas arrivé ou une valeur invraisemblable ; des mois peuvent donc manquer.",
+      "leftOutRetry": "Le serveur a laissé de côté des données sources d'une estimation, des mois peuvent donc manquer. Réessayer peut aider si un fichier n'est pas arrivé, mais pas si une valeur a été rejetée comme invraisemblable.",
+      "creditNote": "Les valeurs mensuelles des stations sont celles du DWD ; celles d'une estimation en sont interpolées, et les chiffres sont calculés par wetterdienst.",
+      "differsText": "Les stations et les lieux diffèrent par l'altitude et les environs. Les déplacements d'une station et les changements d'instruments ne sont pas pris en compte : les valeurs du DWD ne sont pas homogénéisées et une estimation en est calculée.",
+      "pending": "{place} est comparé par une estimation à partir des stations autour."
     }
   },
   "getData": {

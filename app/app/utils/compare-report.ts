@@ -1,6 +1,7 @@
 import type { SideLetter } from './compare-link'
 import type { CompareMeasure, MeasureId } from './compare-measures'
 import type { MeasureRollup, Overlap, PeriodYears } from './compare-rollup'
+import { ESTIMATE_RADIUS_KM, warnsOfHeights } from './compare-estimate'
 import { basisKey, COMPARE_MEASURES } from './compare-measures'
 import { differenceOf, differencePairs, ghcnYearsNeeded, MIN_SHARED_YEARS } from './compare-rollup'
 import { formatNumber, formatSigned, withData } from './format'
@@ -23,6 +24,8 @@ export interface SideFacts {
   longitude: number | null
   /** The place the station stands for, and how far the station is from it, in kilometres */
   place: { name: string, distanceKm: number } | null
+  /** Set where the side is an estimate for a place and no station (GH-5424) */
+  estimate?: { place: string, stations: number, heights: [number, number] | null, nearby: { name: string, distanceKm: number } | null, leftOut?: boolean }
 }
 
 export interface ReportContext {
@@ -107,6 +110,10 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
   const add = (group: HonestyGroup, text: string) => lines.push({ group, text })
 
   for (const side of sides) {
+    if (side.estimate) {
+      add('what', t('compare.estimate.what', { letter: side.letter, place: side.estimate.place, count: side.estimate.stations, reach: ESTIMATE_RADIUS_KM }))
+      continue
+    }
     add('what', side.place
       ? t('compare.honesty.place', { letter: side.letter, place: side.place.name, name: side.name, id: side.id, distance: formatDistance(side.place.distanceKm, language), height: heightOf(side, t, language) })
       : t('compare.honesty.station', { letter: side.letter, name: side.name, id: side.id, height: heightOf(side, t, language) }))
@@ -116,7 +123,8 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
     const apart = distanceBetween(base, other)
     if (apart === null)
       continue
-    add('what', many
+    // (an estimate is no station: the pair is named by its letters, not as "the two stations")
+    add('what', many || base.estimate || other.estimate
       ? t('compare.honesty.apartPair', { a: base.letter, b: other.letter, distance: formatDistance(apart, language) })
       : t('compare.honesty.apart', { distance: formatDistance(apart, language) }))
   }
@@ -140,7 +148,21 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
       ? t('compare.honesty.lapseMany', { rate, list: steep.map(([other, base, rise]) => `${other.letter}/${base.letter} ${kelvin(rise)} K`).join(', ') })
       : t('compare.honesty.lapse', { rate, kelvin: kelvin(steep[0]![2]) }))
   }
-  const unknown = sides.filter(side => side.elevation === null).map(side => side.letter)
+  for (const side of sides) {
+    const estimate = side.estimate
+    if (!estimate)
+      continue
+    if (estimate.heights)
+      // a warning is not behind the control
+      add(warnsOfHeights(estimate.heights) ? 'left' : 'differs', t(warnsOfHeights(estimate.heights) ? 'compare.estimate.heightsWarning' : 'compare.estimate.heights', { letter: side.letter, place: estimate.place, low: formatNumber(estimate.heights[0], language, 0), high: formatNumber(estimate.heights[1], language, 0) }))
+    if (estimate.leftOut)
+      add('left', t('compare.estimate.leftOut', { place: estimate.place }))
+    if (estimate.nearby)
+      add('what', t('compare.estimate.nearby', { letter: side.letter, station: estimate.nearby.name, distance: formatDistance(estimate.nearby.distanceKm, language) }))
+  }
+  if (sides.some(side => side.estimate))
+    add('left', t('compare.estimate.noDayCounts'))
+  const unknown = sides.filter(side => side.elevation === null && !side.estimate).map(side => side.letter)
   if (unknown.length)
     add('differs', many ? t('compare.honesty.heightMissingMany', { list: unknown.join(', ') }) : t('compare.honesty.heightMissing'))
 
@@ -162,12 +184,13 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
   })
   add('over', t(many ? 'compare.honesty.ruleMany' : 'compare.honesty.rule', { min: MIN_SHARED_YEARS }))
   // a measure that has fewer years than the heading says is told in its own row; the ones with no figure are told here as well, since a reader may read only this block
-  const few = context.rollups.filter(rollup => !rollup.usable)
+  // (a measure that only estimates are compared in has no figure for that reason, which the line above says)
+  const few = context.rollups.filter(rollup => !rollup.usable && !rollup.notEstimated?.every(Boolean))
   if (few.length)
     lines.push({ group: 'left', id: 'noFigure', text: t('compare.honesty.noFigure', { measures: few.map(rollup => t(measureOf(rollup.measure).label)).join(', '), min: MIN_SHARED_YEARS }) })
   if (context.outage)
     add('left', t('compare.honesty.outage'))
-  add('differs', t('compare.honesty.differsText'))
+  add('differs', t(sides.some(side => side.estimate) ? 'compare.estimate.differsText' : 'compare.honesty.differsText'))
   add('differs', t('compare.honesty.rounding'))
   return lines
 }
@@ -244,6 +267,8 @@ export interface SummaryRow {
   fewerThanHeading: boolean
   /** Why there is no figure, or what its row has to say of its years */
   note: string | null
+  /** By side, whether the cell says that there is no estimate: set only where a side is an estimate and the measure cannot be (GH-5424) */
+  noEstimate?: boolean[]
 }
 
 function figureText(measure: CompareMeasure, value: number, language: string): string {
@@ -300,12 +325,27 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       if (!rollup.usable)
         return row
     }
+    if (rollup.notEstimated) {
+      row.noEstimate = rollup.notEstimated
+      // no station is compared: the cells say why, and no count of years would
+      if (rollup.notEstimated.every(Boolean)) {
+        row.fewerThanHeading = false
+        return row
+      }
+    }
     if (!rollup.usable) {
-      row.note = t('compare.row.tooFew', { years, min: MIN_SHARED_YEARS })
+      // an estimate that has every month in too few years, where every station has enough, is what takes the figure away: said as that
+      const few = (at: number) => rollup.sides[at]!.completeYears.length < MIN_SHARED_YEARS
+      const partial = rollup.notEstimated || sides.some((side, at) => !side.estimate && few(at))
+        ? -1
+        : sides.findIndex((side, at) => side.estimate && few(at))
+      row.note = partial >= 0
+        ? t('compare.estimate.rowTooFew', { letter: sides[partial]!.letter, years: rollup.sides[partial]!.completeYears.length, min: MIN_SHARED_YEARS })
+        : t('compare.row.tooFew', { years, min: MIN_SHARED_YEARS })
       return row
     }
-    row.values = rollup.year.map(value => figureText(measure, value!, language))
-    row.differences = differencePairs(sides.length, context.reference).map((pair) => {
+    row.values = rollup.year.map(value => value === null ? '' : figureText(measure, value, language))
+    row.differences = differencePairs(sides.length, context.reference).filter(pair => differenceOf(rollup.year, pair) !== null).map((pair) => {
       const [minuend, subtrahend] = pair
       const difference = differenceOf(rollup.year, pair)!
       const [a, b] = [sides[minuend]!.letter, sides[subtrahend]!.letter]
@@ -321,7 +361,8 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
       }
     })
     // (GHCN's rows say their years month by month, above)
-    if (fewer && !rollup.commonMonthYears)
+    // a count beside an estimate rests on the stations' own years, which can also be more than the heading's (GH-5424)
+    if ((fewer || (rollup.notEstimated && years !== overlap.shared)) && !rollup.commonMonthYears)
       row.note = t('compare.row.years', { years })
     return row
   })

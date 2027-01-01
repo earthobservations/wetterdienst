@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Zonder {station} zijn het er {count}.",
       "none": "Geen cijfer: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
+      "estimatedWithout": "Geen cijfer voor de geschatte waarden: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Zonder {station} zijn het er {count}.",
+      "estimatedNone": "Geen cijfer voor de geschatte waarden: er zijn {min} gemeenschappelijke jaren nodig, en deze kanten hebben er {shared}. Er een weglaten is niet genoeg.",
       "remove": "Vergelijken zonder {letter} ({station})",
       "removed": "{station} wordt niet meer vergeleken."
     },
@@ -2383,6 +2385,37 @@
       "outage": "De NOAA heeft niet het bestand van elk station geleverd, dus daardoor kunnen waarden ontbreken; dat is geen gat in de reeks.",
       "rowFailed": "Kon niet worden geladen.",
       "failed": "Niet elke grootheid kon bij de NOAA worden geladen."
+    },
+    "estimate": {
+      "switchLabel": "Hoe {place} wordt vergeleken",
+      "closest": "Station in de buurt",
+      "estimate": "Schatting voor deze plaats",
+      "badge": "Schatting",
+      "intro": "Berekend voor {place} uit de stations eromheen. Daar is niets gemeten.",
+      "name": "Schatting voor {place}",
+      "cell": "Geen schatting",
+      "none": "Geen schatting voor {place}: de DWD-stations binnen {reach} km liggen er niet rondom.",
+      "useStation": "Dichtstbijzijnde station gebruiken",
+      "nearbySide": "Station {station} ligt {distance} van {place}: waar het waarden heeft, is de schatting die van dit station.",
+      "heightWarning": "De gebruikte stations liggen tussen {low} en {high} m hoog. De hoogte van {place} is niet bekend, dus de temperaturen kunnen meer afwijken dan gewoonlijk.",
+      "partial": "De schatting voor {place} heeft in slechts {count} van {years} jaar elke maand van een jaar; een jaar met een maand die nog niet voorbij is of waarin de stations de plaats niet omringen, telt niet. Voor een cijfer zijn er {min} nodig.",
+      "stations": "Gebruikte stations ({count})",
+      "stationsLabel": "Stations voor de schatting voor {place}",
+      "months": "maanden: {count}",
+      "what": "{letter}: {place}, een schatting en geen meting, berekend uit de maandwaarden van DWD-stations binnen {reach} km. Gebruikte stations: {count}; welke meetellen verschilt van maand tot maand.",
+      "heights": "{letter}: de voor {place} gebruikte stations liggen tussen {low} en {high} m boven zeeniveau. De hoogte van de plaats is niet bekend en er wordt niet voor hoogte gecorrigeerd.",
+      "heightsWarning": "{letter}: de voor {place} gebruikte stations liggen tussen {low} en {high} m boven zeeniveau. De hoogte van de plaats is niet bekend en er wordt niet voor hoogte gecorrigeerd, dus de temperaturen kunnen meer afwijken dan gewoonlijk.",
+      "nearby": "{letter}: station {station} ligt {distance} van de plaats: waar het waarden heeft, is de schatting die van dit station.",
+      "noDayCounts": "Vorstdagen en zomerse dagen worden niet geschat: aantallen dagen kunnen niet worden geïnterpoleerd.",
+      "rowTooFew": "Geen cijfer: de schatting voor {letter} heeft in slechts {years} jaar elke maand, minstens {min} zijn nodig.",
+      "noValues": "{letter}: voor {place} is er in deze jaren geen schatting.",
+      "same": "Twee kanten zijn de schatting voor dezelfde plaats. Kies voor een ervan een ander station of een andere plaats.",
+      "tooMany": "Geen schatting voor {place}: voor deze jaren zouden {count} stations gelezen worden en de server staat er {maximum} per verzoek toe. Kies minder jaren.",
+      "leftOut": "{place}: de server heeft brongegevens uit de schatting weggelaten, een bestand dat niet aankwam of een onwaarschijnlijke waarde, dus er kunnen maanden ontbreken.",
+      "leftOutRetry": "De server heeft brongegevens uit een schatting weggelaten, dus er kunnen maanden ontbreken. Opnieuw proberen kan helpen als een bestand niet aankwam, maar niet bij een waarde die als onwaarschijnlijk is verworpen.",
+      "creditNote": "De maandwaarden van de stations zijn die van DWD; die van een schatting zijn daaruit geïnterpoleerd, en de cijfers maakt wetterdienst.",
+      "differsText": "De stations en plaatsen verschillen in hoogte en omgeving. Verplaatsingen van een station en wisselingen van instrumenten worden niet bekeken: de waarden van DWD zijn niet gehomogeniseerd en een schatting wordt eruit berekend.",
+      "pending": "{place} wordt vergeleken met een schatting uit de stations eromheen."
     }
   },
   "getData": {

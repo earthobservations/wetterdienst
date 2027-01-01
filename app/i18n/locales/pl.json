@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Bez {station} jest ich {count}.",
       "none": "Brak liczby: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
+      "estimatedWithout": "Brak liczby dla wartości szacowanych: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Bez {station} jest ich {count}.",
+      "estimatedNone": "Brak liczby dla wartości szacowanych: potrzeba {min} wspólnych lat, a te strony mają ich {shared}. Usunięcie jednej z nich nie wystarczy.",
       "remove": "Porównaj bez {letter} ({station})",
       "removed": "{station} nie jest już porównywana."
     },
@@ -2383,6 +2385,37 @@
       "outage": "NOAA nie dostarczyła pliku każdej stacji, więc z tego powodu może brakować wartości; to nie jest luka w serii.",
       "rowFailed": "Nie udało się wczytać.",
       "failed": "Nie udało się wczytać z NOAA wszystkich wielkości."
+    },
+    "estimate": {
+      "switchLabel": "Jak porównywane jest miejsce {place}",
+      "closest": "Stacja w pobliżu",
+      "estimate": "Szacunek dla tego miejsca",
+      "badge": "Szacunek",
+      "intro": "Obliczone dla miejsca {place} ze stacji wokół niego. Nic tam nie zmierzono.",
+      "name": "Szacunek: {place}",
+      "cell": "Brak szacunku",
+      "none": "Brak szacunku dla miejsca {place}: stacje DWD w promieniu {reach} km nie otaczają go ze wszystkich stron.",
+      "useStation": "Użyj najbliższej stacji",
+      "nearbySide": "Stacja {station} leży {distance} od miejsca {place}: tam, gdzie ma wartości, szacunek jest jej własną wartością.",
+      "heightWarning": "Użyte stacje leżą na wysokości od {low} do {high} m. Wysokość miejsca {place} nie jest znana, więc temperatury mogą odbiegać bardziej niż zwykle.",
+      "partial": "Liczba lat, w których szacunek dla miejsca {place} ma każdy miesiąc roku: {count} z {years}; rok z miesiącem, który jeszcze nie minął albo w którym stacje nie otaczają miejsca, się nie liczy. Do liczby potrzeba {min}.",
+      "stations": "Użyte stacje ({count})",
+      "stationsLabel": "Stacje użyte do szacunku: {place}",
+      "months": "miesiące: {count}",
+      "what": "{letter}: {place}, szacunek, a nie pomiar, obliczony z miesięcznych wartości stacji DWD w promieniu {reach} km. Użyte stacje: {count}; to, które z nich się liczą, zmienia się z miesiąca na miesiąc.",
+      "heights": "{letter}: stacje użyte dla miejsca {place} leżą od {low} do {high} m n.p.m. Wysokość miejsca nie jest znana i nic nie jest korygowane o wysokość.",
+      "heightsWarning": "{letter}: stacje użyte dla miejsca {place} leżą od {low} do {high} m n.p.m. Wysokość miejsca nie jest znana i nic nie jest korygowane o wysokość, więc temperatury mogą odbiegać bardziej niż zwykle.",
+      "nearby": "{letter}: stacja {station} leży {distance} od miejsca: tam, gdzie ma wartości, szacunek jest jej własną wartością.",
+      "noDayCounts": "Dni przymrozkowe i letnie nie są szacowane: liczby dni nie da się interpolować.",
+      "rowTooFew": "Brak liczby: szacunek dla {letter} ma wszystkie miesiące tylko w tylu latach: {years}; potrzeba co najmniej {min}.",
+      "noValues": "{letter}: dla miejsca {place} nie ma szacunku w tych latach.",
+      "same": "Dwie strony to szacunek dla tego samego miejsca. Wybierz dla jednej z nich inną stację lub inne miejsce.",
+      "tooMany": "Brak szacunku dla miejsca {place}: dla tych lat trzeba by odczytać tyle stacji: {count}, a serwer pozwala na {maximum} w jednym zapytaniu. Wybierz mniej lat.",
+      "leftOut": "{place}: serwer pominął w szacunku dane źródłowe, plik, który nie dotarł, lub nieprawdopodobną wartość, więc może brakować miesięcy.",
+      "leftOutRetry": "Serwer pominął w szacunku dane źródłowe, więc może brakować miesięcy. Ponowna próba może pomóc, gdy nie dotarł plik, ale nie przy wartości odrzuconej jako nieprawdopodobna.",
+      "creditNote": "Miesięczne wartości stacji pochodzą z DWD; wartości szacunku są z nich interpolowane, a liczby tworzy wetterdienst.",
+      "differsText": "Stacje i miejsca różnią się wysokością i otoczeniem. Przeniesienia stacji i zmiany przyrządów nie są uwzględniane: wartości DWD nie są homogenizowane, a szacunek jest z nich obliczony.",
+      "pending": "{place} jest porównywane za pomocą szacunku ze stacji wokół."
     }
   },
   "getData": {

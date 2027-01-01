@@ -2,6 +2,7 @@
 import { compareMethod as textsDe } from '~~/i18n/compare/de'
 import { compareMethod as textsEn } from '~~/i18n/compare/en'
 import { fill, textLanguageOf } from '~/utils/ask/method-text'
+import { ESTIMATE_HEIGHT_WARNING_M, ESTIMATE_RADIUS_KM } from '~/utils/compare-estimate'
 import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS } from '~/utils/compare-rollup'
 import { PLACE_REACH_KM } from '~/utils/place-stations'
 
@@ -19,7 +20,7 @@ const texts = computed(() => language.value === 'de' ? textsDe : textsEn)
 const own = computed(() => locale.value === 'de' || locale.value === 'en')
 const lang = computed(() => own.value ? undefined : language.value)
 const note = computed(() => own.value ? undefined : t(language.value === 'de' ? 'measurement.untranslatedDe' : 'measurement.untranslatedEn'))
-const numbers = computed(() => ({ min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS, reach: PLACE_REACH_KM }))
+const numbers = computed(() => ({ min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS, reach: PLACE_REACH_KM, radius: ESTIMATE_RADIUS_KM, warn: ESTIMATE_HEIGHT_WARNING_M }))
 </script>
 
 <template>

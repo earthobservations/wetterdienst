@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Ohne {station} sind es {count}.",
       "none": "Keine Zahl: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Eine davon wegzunehmen reicht nicht.",
+      "estimatedWithout": "Keine Zahl für die geschätzten Werte: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Ohne {station} sind es {count}.",
+      "estimatedNone": "Keine Zahl für die geschätzten Werte: Es braucht {min} gemeinsame Jahre, diese Seiten haben {shared}. Eine davon wegzunehmen reicht nicht.",
       "remove": "Ohne {letter} ({station}) vergleichen",
       "removed": "{station} wird nicht mehr verglichen."
     },
@@ -2383,6 +2385,37 @@
       "outage": "Die NOAA hat nicht die Datei jeder Station geliefert, daher können aus diesem Grund Werte fehlen; das ist keine Lücke in der Reihe.",
       "rowFailed": "Konnte nicht geladen werden.",
       "failed": "Nicht jede Messgröße konnte von der NOAA geladen werden."
+    },
+    "estimate": {
+      "switchLabel": "Wie {place} verglichen wird",
+      "closest": "Station in der Nähe",
+      "estimate": "Schätzwert für diesen Ort",
+      "badge": "Schätzung",
+      "intro": "Für {place} aus den Stationen ringsum berechnet. Dort wurde nichts gemessen.",
+      "name": "Schätzung für {place}",
+      "cell": "Keine Schätzung",
+      "none": "Keine Schätzung für {place}: Die DWD-Stationen im Umkreis von {reach} km liegen nicht rings um den Ort.",
+      "useStation": "Nächste Station verwenden",
+      "nearbySide": "Die Station {station} ist {distance} von {place} entfernt: Wo sie Werte hat, ist die Schätzung deren eigener Wert.",
+      "heightWarning": "Die verwendeten Stationen liegen zwischen {low} und {high} m hoch. Die Höhe von {place} ist nicht bekannt, die Temperaturen können daher stärker als üblich abweichen.",
+      "partial": "Die Schätzung für {place} hat nur in {count} von {years} Jahren jeden Monat eines Jahres; ein Jahr mit einem Monat, der noch nicht vorbei ist oder in dem die Stationen den Ort nicht umschließen, zählt nicht. Für eine Zahl sind {min} nötig.",
+      "stations": "Verwendete Stationen ({count})",
+      "stationsLabel": "Stationen der Schätzung für {place}",
+      "months": "Monate: {count}",
+      "what": "{letter}: {place}, eine Schätzung und keine Messung, berechnet aus den Monatswerten von DWD-Stationen im Umkreis von {reach} km. Verwendete Stationen: {count}; welche davon zählen, wechselt von Monat zu Monat.",
+      "heights": "{letter}: Die für {place} verwendeten Stationen liegen zwischen {low} und {high} m über dem Meer. Die Höhe des Orts ist nicht bekannt, nichts wird nach der Höhe korrigiert.",
+      "heightsWarning": "{letter}: Die für {place} verwendeten Stationen liegen zwischen {low} und {high} m über dem Meer. Die Höhe des Orts ist nicht bekannt, nichts wird nach der Höhe korrigiert, die Temperaturen können daher stärker als üblich abweichen.",
+      "nearby": "{letter}: Die Station {station} ist {distance} vom Ort entfernt: Wo sie Werte hat, ist die Schätzung deren eigener Wert.",
+      "noDayCounts": "Frost- und Sommertage werden nicht geschätzt: Anzahlen von Tagen lassen sich nicht interpolieren.",
+      "rowTooFew": "Keine Zahl: Die Schätzung für {letter} hat nur in {years} Jahren jeden Monat, nötig sind mindestens {min}.",
+      "noValues": "{letter}: Für {place} gibt es in diesen Jahren keine Schätzung.",
+      "same": "Zwei Seiten sind die Schätzung für denselben Ort. Wähle für eine davon eine andere Station oder einen anderen Ort.",
+      "tooMany": "Keine Schätzung für {place}: Für diese Jahre müssten {count} Stationen gelesen werden, der Server erlaubt {maximum} je Anfrage. Wähle weniger Jahre.",
+      "leftOut": "{place}: Der Server hat bei der Schätzung Quelldaten ausgelassen, eine Datei, die nicht ankam, oder einen unplausiblen Wert, daher können Monate fehlen.",
+      "leftOutRetry": "Der Server hat bei einer Schätzung Quelldaten ausgelassen, daher können Monate fehlen. Ein neuer Versuch kann helfen, wenn eine Datei nicht ankam, nicht aber bei einem als unplausibel verworfenen Wert.",
+      "creditNote": "Die Monatswerte der Stationen sind die des DWD; die einer Schätzung sind daraus interpoliert, und die Zahlen bildet wetterdienst.",
+      "differsText": "Die Stationen und Orte unterscheiden sich in Höhe und Umgebung. Umzüge einer Station und Wechsel der Geräte werden nicht betrachtet: Die Werte des DWD sind nicht homogenisiert, und eine Schätzung ist daraus berechnet.",
+      "pending": "{place} wird mit einer Schätzung aus den Stationen ringsum verglichen."
     }
   },
   "getData": {

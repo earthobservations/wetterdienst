@@ -137,6 +137,25 @@ test.describe('the comparison of two stations', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
+  test('compares a place by an estimate, chosen with the keyboard, and keeps the frost days of the station', async ({ page, baseURL }) => {
+    const backend = await mockBackend(page, baseURL!)
+    await page.goto('/compare?side=dwd/observation/03379&side=dwd/observation/01975&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await expect(page.getByTestId('compare-table')).toBeVisible()
+    const way = page.getByRole('radiogroup', { name: 'How Bad Tölz is compared' })
+    await expect(way.getByRole('radio', { name: 'Nearby station' })).toBeChecked()
+    await way.getByRole('radio', { name: 'Nearby station' }).focus()
+    const asked = page.waitForRequest(request => new URL(request.url()).pathname === '/api/interpolate')
+    await page.keyboard.press('ArrowRight')
+    await expect(way.getByRole('radio', { name: 'Estimate for this place' })).toBeFocused()
+    expect(new URL((await asked).url()).searchParams.get('estimate_radius_smooth')).toBe('80')
+    await expect(page).toHaveURL(/side=dwd\/observation\/estimate/)
+    const frost = page.getByTestId('compare-row-frostDays')
+    await expect(frost.getByTestId('compare-cell-b')).toHaveText('No estimate')
+    await expect(frost.getByTestId('compare-cell-a')).toHaveText(/^\d+$/)
+    await backend.idle()
+    expect(backend.unanswered).toEqual([])
+  })
+
   test('is operated by the keyboard: the view switch takes the arrow keys, and Swap is a button', async ({ page, baseURL }) => {
     await mockBackend(page, baseURL!)
     await page.goto(LINK)

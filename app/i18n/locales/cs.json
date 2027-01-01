@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Bez {station} je jich {count}.",
       "none": "Žádné číslo: je potřeba {min} společných let a tyto strany jich mají {shared}. Odebrat jednu z nich nestačí.",
+      "estimatedWithout": "Žádné číslo pro odhadované hodnoty: je potřeba {min} společných let a tyto strany jich mají {shared}. Bez {station} je jich {count}.",
+      "estimatedNone": "Žádné číslo pro odhadované hodnoty: je potřeba {min} společných let a tyto strany jich mají {shared}. Odebrat jednu z nich nestačí.",
       "remove": "Porovnat bez {letter} ({station})",
       "removed": "{station} se už neporovnává."
     },
@@ -2383,6 +2385,37 @@
       "outage": "NOAA nedodala soubor každé stanice, proto mohou hodnoty chybět; nejde o mezeru v řadě.",
       "rowFailed": "Nepodařilo se načíst.",
       "failed": "Ne všechny veličiny se podařilo z NOAA načíst."
+    },
+    "estimate": {
+      "switchLabel": "Jak se porovnává místo {place}",
+      "closest": "Stanice v okolí",
+      "estimate": "Odhad pro toto místo",
+      "badge": "Odhad",
+      "intro": "Vypočteno pro místo {place} ze stanic kolem něj. Nic se tam neměřilo.",
+      "name": "Odhad: {place}",
+      "cell": "Bez odhadu",
+      "none": "Pro místo {place} není odhad: stanice DWD do {reach} km je neobklopují ze všech stran.",
+      "useStation": "Použít nejbližší stanici",
+      "nearbySide": "Stanice {station} leží {distance} od místa {place}: kde má hodnoty, je odhad její vlastní hodnotou.",
+      "heightWarning": "Použité stanice leží ve výšce od {low} do {high} m. Výška místa {place} není známa, teploty se proto mohou lišit více než obvykle.",
+      "partial": "Počet let, v nichž má odhad pro místo {place} všechny měsíce roku: {count} z {years}; rok s měsícem, který ještě neskončil nebo v němž stanice místo neobklopují, se nepočítá. Pro číslo je potřeba {min}.",
+      "stations": "Použité stanice ({count})",
+      "stationsLabel": "Stanice použité pro odhad: {place}",
+      "months": "měsíce: {count}",
+      "what": "{letter}: {place}, odhad, nikoli měření, vypočtený z měsíčních hodnot stanic DWD do {reach} km. Použité stanice: {count}; které se počítají, se měsíc od měsíce mění.",
+      "heights": "{letter}: stanice použité pro místo {place} leží od {low} do {high} m n. m. Výška místa není známa a nic se o výšku neopravuje.",
+      "heightsWarning": "{letter}: stanice použité pro místo {place} leží od {low} do {high} m n. m. Výška místa není známa a nic se o výšku neopravuje, teploty se proto mohou lišit více než obvykle.",
+      "nearby": "{letter}: stanice {station} leží {distance} od místa: kde má hodnoty, je odhad její vlastní hodnotou.",
+      "noDayCounts": "Mrazové a letní dny se neodhadují: počty dnů nelze interpolovat.",
+      "rowTooFew": "Bez čísla: odhad pro {letter} má všechny měsíce jen v tomto počtu let: {years}; potřeba je alespoň {min}.",
+      "noValues": "{letter}: pro místo {place} v těchto letech odhad není.",
+      "same": "Dvě strany jsou odhadem pro totéž místo. Pro jednu z nich zvol jinou stanici nebo místo.",
+      "tooMany": "Pro místo {place} není odhad: pro tyto roky by se četl tento počet stanic: {count}, server jich na jeden požadavek dovoluje {maximum}. Zvol méně let.",
+      "leftOut": "{place}: server z odhadu vynechal zdrojová data, soubor, který nedorazil, nebo nepravděpodobnou hodnotu, takže mohou chybět měsíce.",
+      "leftOutRetry": "Server z odhadu vynechal zdrojová data, proto mohou chybět měsíce. Opakování může pomoci, když nedorazil soubor, ne však u hodnoty vyřazené jako nevěrohodná.",
+      "creditNote": "Měsíční hodnoty stanic jsou od DWD; hodnoty odhadu jsou z nich interpolovány a čísla vytváří wetterdienst.",
+      "differsText": "Stanice a místa se liší výškou a okolím. Přesuny stanic a výměny přístrojů se neberou v úvahu: hodnoty DWD nejsou homogenizovány a odhad je z nich vypočten.",
+      "pending": "{place} se porovnává odhadem ze stanic v okolí."
     }
   },
   "getData": {
