@@ -2572,7 +2572,7 @@
     "forecast": {
       "place": {
         "title": "Wähle einen Ort",
-        "text": "Suche eine Station nach Namen oder einen Ort: Für einen Ort gilt die nächste Vorhersagestation im Umkreis von 50 km. Hier ist es die Station Hamburg-Fuhlsbüttel."
+        "text": "Suche eine Station nach Namen oder einen Ort: Für einen Ort gilt die nächste Vorhersagestation im Umkreis von 50 km. Hier ist es die Station Hamburg-Fuhlsbüttel. „{change}“ öffnet die Suche wieder."
       },
       "curves": {
         "title": "Lies die Kurven",

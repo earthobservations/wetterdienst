@@ -2572,7 +2572,7 @@
     "forecast": {
       "place": {
         "title": "Wähl en Oort",
-        "text": "Söök en Station na'n Naam oder en Oort: För en Oort gellt de neegste Vörutsaag-Station binnen 50 km. Hier is dat de Station Hamburg-Fuhlsbüttel."
+        "text": "Söök en Station na'n Naam oder en Oort: För en Oort gellt de neegste Vörutsaag-Station binnen 50 km. Hier is dat de Station Hamburg-Fuhlsbüttel. „{change}“ maakt de Söök wedder apen."
       },
       "curves": {
         "title": "Lees de Kurven",

@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test'
+import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
+
+// The Forecast's picker folds into one line once a station is shown (GH-4877), and the keyboard focus goes with it: into the search it opens, and back to the line
+// after a pick. What only a browser can say: where the focus is once the search's menu has closed, and that a map unfolded has its size.
+
+gotoWaitsForHydration(test)
+
+for (const width of [390, 1280]) {
+  test.describe(`at ${width} px`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    test('opens on Change and folds again after a pick made with the keyboard', async ({ page, baseURL }) => {
+      await mockBackend(page, baseURL!)
+      await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'list' })))
+      await page.goto('/meteogram?station=10384')
+      const line = page.getByTestId('forecast-station-line')
+      const change = page.getByTestId('forecast-station-change')
+      await expect(line).toBeVisible({ timeout: 30_000 })
+      await expect(page.getByTestId('forecast-picker')).toBeHidden()
+
+      await change.focus()
+      await page.keyboard.press('Enter')
+      const search = page.getByTestId('station-picker').locator('button[aria-haspopup="listbox"]').first()
+      await expect(search).toBeFocused()
+
+      await page.keyboard.press('Enter')
+      // another station than the one shown, once the list is in
+      await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
+      await page.keyboard.type('MUENCHEN')
+      await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1)
+      await page.keyboard.press('Enter')
+      await expect(page.getByTestId('forecast-picker')).toBeHidden()
+      await expect(line).toContainText('MUENCHEN-STADT')
+      await expect(change).toBeFocused()
+
+      await page.keyboard.press('Enter')
+      await expect(search).toBeFocused()
+      await expect(change).toHaveText('Done')
+      await change.click()
+      await expect(page.getByTestId('forecast-picker')).toBeHidden()
+      await expect(change).toBeFocused()
+    })
+
+    test('shows a remembered map at its size once opened', async ({ page, baseURL }) => {
+      await mockBackend(page, baseURL!)
+      await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'map' })))
+      await page.goto('/meteogram?station=10384')
+      const change = page.getByTestId('forecast-station-change')
+      await expect(change).toBeVisible({ timeout: 30_000 })
+      await change.click()
+      const map = page.getByTestId('forecast-picker').locator('.leaflet-container')
+      await expect(map).toBeFocused({ timeout: 30_000 })
+      expect((await map.boundingBox())!.width).toBeGreaterThan(200)
+      // tiles cover the width of the map, which a map laid out while hidden would not
+      await expect.poll(() => page.getByTestId('forecast-picker').locator('.leaflet-tile').count()).toBeGreaterThan(1)
+    })
+  })
+}

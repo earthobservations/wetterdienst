@@ -2572,7 +2572,7 @@
     "forecast": {
       "place": {
         "title": "Kies een plaats",
-        "text": "Zoek een station op naam, of een woonplaats: voor een woonplaats geldt het dichtstbijzijnde verwachtingsstation binnen 50 km. Hier is het station Hamburg-Fuhlsbüttel."
+        "text": "Zoek een station op naam, of een woonplaats: voor een woonplaats geldt het dichtstbijzijnde verwachtingsstation binnen 50 km. Hier is het station Hamburg-Fuhlsbüttel. “{change}” opent het zoeken opnieuw."
       },
       "curves": {
         "title": "Lees de lijnen",

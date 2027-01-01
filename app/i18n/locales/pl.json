@@ -2572,7 +2572,7 @@
     "forecast": {
       "place": {
         "title": "Wybierz miejsce",
-        "text": "Wyszukaj stację po nazwie albo miejscowość: miejscowości odpowiada najbliższa stacja prognozy w promieniu 50 km. Tutaj to stacja Hamburg-Fuhlsbüttel."
+        "text": "Wyszukaj stację po nazwie albo miejscowość: miejscowości odpowiada najbliższa stacja prognozy w promieniu 50 km. Tutaj to stacja Hamburg-Fuhlsbüttel. „{change}” otwiera wyszukiwanie ponownie."
       },
       "curves": {
         "title": "Czytaj krzywe",

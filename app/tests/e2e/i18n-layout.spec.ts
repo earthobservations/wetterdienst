@@ -311,6 +311,9 @@ LONG_LANGUAGES.forEach((language) => {
       await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ explorer: 'map', stripes: 'map', forecast: 'map' })))
       await page.setViewportSize({ width: 320, height: 844 })
       await page.goto(path)
+      // the forecast's picker is folded into the line of the station shown (GH-4877)
+      if (path.startsWith('/meteogram'))
+        await page.getByTestId('forecast-station-change').click()
       await expect(page.locator('.leaflet-container')).toBeVisible({ timeout: 30_000 })
       await expect(page.locator('[data-testid="map-center"]')).toBeVisible()
       // what names the picked station: the explorer's chip, and for one station (the forecast, the stripes) the line on the map
@@ -356,8 +359,8 @@ LONG_LANGUAGES.forEach((language) => {
       await page.setViewportSize({ width: VIEWPORTS[0]!.width, height: VIEWPORTS[0]!.height })
       await page.goto(`/meteogram?station=01001&view=${view}`)
       await expect(page.locator(ready).first()).toBeVisible({ timeout: 30_000 })
-      // the toggle of the station picker above the forecast's views, and the views'
-      await expect(page.getByRole('radiogroup')).toHaveCount(2)
+      // the views' toggle: the station picker above them is folded into one line (GH-4877)
+      await expect(page.getByRole('radiogroup')).toHaveCount(1)
 
       for (const viewport of VIEWPORTS) {
         await page.setViewportSize({ width: viewport.width, height: viewport.height })
