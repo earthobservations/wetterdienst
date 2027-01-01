@@ -109,8 +109,9 @@ by the rules of WMO-No. 1203, and lists the stations that have a record long eno
   with the unit, the way the days of a temperature were calculated (`midrange` of the daily maximum and minimum, or
   `tavg`) and the provider's credit and licence. It reads the station's days from `/api/values` of the backend (up to about
   25 MB of JSON for a record of 150 years, a third less with `drop_nulls=true`, which it asks for), and answers a few kilobytes.
-- `GET /_ghcn/stations?kind=temperature` answers the stations of GHCN daily that still report (their record reaches into
-  this or the last year) and span ten years or more in the elements the kind is made of, which is the picker's list. It
+- `GET /_ghcn/stations?kind=temperature` answers the stations of GHCN daily that still report (their record has no end or
+  reaches into last year) and span ten complete years or more in the elements the kind is made of (an open record counts up
+  to last year), which is the picker's list. It
   combines the lists `/api/stations` gives for one daily parameter each, with that element's span (backend 0.194.0): for the
   precipitation `precipitation_amount`; for the temperature `temperature_air_mean_2m` taken with the years
   `temperature_air_max_2m` and `temperature_air_min_2m` have in common, and reads them one after another (8 to 21 MB of

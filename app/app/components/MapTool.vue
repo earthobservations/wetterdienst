@@ -1036,12 +1036,12 @@ function measuredFor(station: Station) {
 const STRIPES_MIN_YEARS = 10
 /**
  * Whether the stripes of a station of GHCN daily are worth asking for: its record, from the list's first year to its last (or
- * this one), is as long as stripes need. Most stations of the layer are shorter, and a station that is long enough may still
+ * last year, the newest complete one, where it still reports), is as long as stripes need. Most stations of the layer are shorter, and a station that is long enough may still
  * have none (a record with gaps), which the card then says.
  */
 function ghcnStripesPossible(station: Station) {
   const from = yearOf(station.start_timestamp)
-  const to = yearOf(station.end_timestamp) ?? new Date().getUTCFullYear()
+  const to = yearOf(station.end_timestamp) ?? new Date().getUTCFullYear() - 1
   return from === null || to - from + 1 >= STRIPES_MIN_YEARS
 }
 /** The station whose stripes the backend refused, which the card says it has none of (and offers no link to) */

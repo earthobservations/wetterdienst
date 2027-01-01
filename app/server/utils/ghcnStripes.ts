@@ -226,7 +226,7 @@ export const GHCN_LIST_PARAMETERS: Record<AnnualKind, { mean?: string, max?: str
   precipitation: { amount: PRECIPITATION },
 }
 
-/** A station of one of the lists, as far as the span is concerned: the years its element has, an end that is empty meaning this year */
+/** A station of one of the lists, as far as the span is concerned: the years its element has, an end that is empty where it still reports */
 export interface ListedStation {
   station_id: string
   start_timestamp?: string | null
@@ -237,6 +237,8 @@ export interface ListedStation {
 interface Span {
   first: number
   last: number
+  /** Whether the record has no end: the station still reports */
+  open: boolean
 }
 
 /** The lists the stations of a kind are made of: one for each daily parameter, as `GHCN_LIST_PARAMETERS` names them */
@@ -247,13 +249,18 @@ export interface StationLists {
   amount?: readonly ListedStation[]
 }
 
-/** The years a station's element spans, null for a station with no record of it */
+/**
+ * The years a station's element spans, null for a station with no record of it. An open record counts up to last year, the
+ * newest year that is complete: the running year has no annual value until its last days, and from January to March the
+ * backend leaves the end of a station open whose last year is the one before (GH-5438).
+ */
 function spanOf(station: ListedStation, thisYear: number): Span | null {
   if (!station.start_timestamp)
     return null
   return {
     first: Number(station.start_timestamp.slice(0, 4)),
-    last: station.end_timestamp ? Number(station.end_timestamp.slice(0, 4)) : thisYear,
+    last: station.end_timestamp ? Number(station.end_timestamp.slice(0, 4)) : thisYear - 1,
+    open: !station.end_timestamp,
   }
 }
 
@@ -270,11 +277,11 @@ const STATION_FIELDS = ['station_id', 'name', 'region', 'latitude', 'longitude',
  *   TAVG, taken with the years TMAX and TMIN have in common (from the later start to the earlier end, none where they do not
  *   meet), from the earliest start to the latest end of the two. A station in only one of TMAX and TMIN contributes nothing; one
  *   with TAVG alone contributes its TAVG span.
- * - A station is listed where its record spans `MIN_RECORD_YEARS` years (first to last, inclusive; an empty end is this year) and,
- *   as the stripes are built from complete years, still reports: its record reaches into this year or the last.
+ * - A station is listed where its record spans `MIN_RECORD_YEARS` years (first to last, inclusive; an empty end counts up to
+ *   last year, as the stripes are built from complete years) and still reports: its record has no end or reaches into last year.
  *
  * The span is the one of the elements, not of any element the station has. `start_timestamp` is 1 January of its first year,
- * `end_timestamp` 31 December of its last, and none where that is this year (the year that runs has no end).
+ * `end_timestamp` 31 December of its last, and none where the station still reports.
  *
  * @param kind - The annual mean temperature, or the annual precipitation sum
  * @param lists - The stations of each list, in the order of the listing: the first list a station is in gives its name and position
@@ -288,7 +295,7 @@ export function stripesStationsOf(kind: AnnualKind, lists: StationLists, thisYea
     if (!rows.has(station.station_id))
       rows.set(station.station_id, station)
     const known = spans.get(station.station_id)
-    spans.set(station.station_id, known ? { first: Math.min(known.first, span.first), last: Math.max(known.last, span.last) } : span)
+    spans.set(station.station_id, known ? { first: Math.min(known.first, span.first), last: Math.max(known.last, span.last), open: known.open || span.open } : span)
   }
   if (kind === 'precipitation') {
     for (const station of lists.amount ?? []) {
@@ -314,21 +321,22 @@ export function stripesStationsOf(kind: AnnualKind, lists: StationLists, thisYea
       const other = highest.get(station.station_id)
       if (!span || !other)
         continue
-      // the years TMAX and TMIN have in common, none where they do not meet
-      const common = { first: Math.max(span.first, other.span.first), last: Math.min(span.last, other.span.last) }
-      if (common.first <= common.last)
+      // the years TMAX and TMIN have in common, none where they do not meet. Where both still report and have the running year
+      // alone in common there are no complete years yet, but the record is open, which TAVG's years are combined with
+      const common = { first: Math.max(span.first, other.span.first), last: Math.min(span.last, other.span.last), open: span.open && other.span.open }
+      if (common.first <= common.last || common.open)
         keep(other.station, common)
     }
   }
   const stations: Station[] = []
   for (const [id, row] of rows) {
-    const { first, last } = spans.get(id)!
+    const { first, last, open } = spans.get(id)!
     if (last - first + 1 < MIN_RECORD_YEARS || (active && last < thisYear - 1))
       continue
     stations.push({
       ...Object.fromEntries(STATION_FIELDS.map(field => [field, row[field] ?? null])),
       start_timestamp: `${String(first).padStart(4, '0')}-01-01T00:00:00.000000+00:00`,
-      end_timestamp: last >= thisYear ? null : `${String(last).padStart(4, '0')}-12-31T00:00:00.000000+00:00`,
+      end_timestamp: open || last >= thisYear ? null : `${String(last).padStart(4, '0')}-12-31T00:00:00.000000+00:00`,
     } as unknown as Station)
   }
   // by id, as the backend listed them
