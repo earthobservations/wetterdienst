@@ -37,6 +37,8 @@ _OPTIONS = {
     "max_missing_run": None,
     "window": None,
     "timezone": None,
+    "reference": None,
+    "normals": False,
     "plausibility": {check: default_mode(check) for check in CHECKS},
     "value_limits": None,
 }
