@@ -983,18 +983,29 @@ def daily_element_spans(inventory: pl.DataFrame, elements: Iterable[str] | None 
     )
 
 
+#: the daily inventory states years only, and no station has a report of a new year on 1 January: until the end of this
+#: month, a station whose last year is the one before still counts as reporting (GH-5438)
+_OPEN_UNTIL_MONTH = 3
+
+
+def _utc_now() -> dt.datetime:
+    """Give the current instant in UTC, which a test pins."""
+    return dt.datetime.now(dt.UTC)
+
+
 def _years_to_timestamps(df: pl.DataFrame, start: str, end: str) -> pl.DataFrame:
     """Turn the first and last year of a record into `start_timestamp` and `end_timestamp`.
 
     The record starts on 1 January of its first year. The inventory gives the year of the last observation, so a
     station whose last year is this one is still reporting as far as the list can tell: its end is not 31 December,
-    which has not come yet, but empty, as for a station the provider has not closed (GH-2643); any other ends on
-    31 December of its last year.
+    which has not come yet, but empty, as for a station the provider has not closed (GH-2643). From January to March
+    that holds for the year before as well (`_OPEN_UNTIL_MONTH`). Any other ends on 31 December of its last year.
     """
-    this_year = dt.datetime.now(dt.UTC).year
+    now = _utc_now()
+    first_open_year = now.year - 1 if now.month <= _OPEN_UNTIL_MONTH else now.year
     return df.with_columns(
         pl.col(start).cast(pl.String).str.to_datetime("%Y").alias("start_timestamp"),
-        pl.when(pl.col(end) < this_year)
+        pl.when(pl.col(end) < first_open_year)
         .then(pl.col(end).add(1).cast(pl.String).str.to_datetime("%Y").dt.offset_by("-1d"))
         .alias("end_timestamp"),
     )
