@@ -140,8 +140,8 @@ request for the whole `daily/data` lists every station the inventory has a line 
 elements to the last. A request that names some parameters (`daily/data/precipitation_amount`) lists only the stations
 whose inventory has at least one of their elements (`name_original`: `PRCP`), and `start_timestamp` and `end_timestamp`
 are the span of those: 1 January of the first year, and 31 December of the last, or none where the last year is the one
-running or, from January to March, the one before: the inventory states years only, and no station has a report of the
-new year when it begins. With several parameters a station is listed for any of them, and the span runs from the earliest first year to
+running or, from January to March, the one before: the inventory states years only, and no
+station has a report of the new year when it begins. With several parameters a station is listed for any of them, and the span runs from the earliest first year to
 the latest last year of the elements it has; no element counts with another. A station asked for by id that has none
 of the named elements is no station of the request: `values` answers empty with the `unknown-station` warning, and
 `interpolate` and `summarize` by its id raise a 404. The whole dataset has no such filter, and a latitude and longitude
