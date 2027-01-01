@@ -59,6 +59,7 @@ from wetterdienst.model.schema import (
     WIDE_VALUE_DTYPE,
     wide_schema,
 )
+from wetterdienst.model.series_report import counted_from
 from wetterdienst.model.station_order import describe_other_matches
 from wetterdienst.model.station_window import NAMED_BY_ID, station_ids_read, warn_left_out, warn_no_station_read
 from wetterdienst.model.unit import UnitConverter
@@ -87,6 +88,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Generator, Iterable, Iterator, Mapping, Sequence
     from contextlib import AbstractContextManager
 
+    from wetterdienst.metadata.resolution import Resolution
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.model.unit import Unit
@@ -2305,6 +2307,20 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         covered = df_parameter.drop_nulls("value").get_column("timestamp").dt.truncate(interval)
         return min(covered.filter(covered.is_in(expected.implode())).n_unique() / expected.len(), 1.0)
 
+    def _expected_readings(
+        self, resolution: Resolution, window: tuple[dt.datetime | None, dt.datetime | None], slots: pl.Series | None
+    ) -> int | None:
+        """Give how many readings of a resolution `window` can hold, which `slots` are the filled ones of.
+
+        A window the request names is counted as the series of the answer counts it: from its first step (GH-5452).
+        """
+        start_date, end_date = window
+        if start_date is None or end_date is None:
+            return None
+        if slots is not None and self._sr.start is not None and self._sr.end is not None:
+            start_date = counted_from(resolution, start_date, cast("dt.datetime | None", slots.min()))
+        return count_readings(resolution, start_date, end_date)
+
     def _get_actual_percentage(
         self, df: pl.DataFrame, spans: pl.DataFrame | None = None, rows: pl.DataFrame | None = None
     ) -> float:
@@ -2372,12 +2388,14 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if given is not None and interval is not None:
                 percentages.append(self._share_of_given_steps(df_parameter, given, interval, (start_date, end_date)))
                 continue
-            expected = (
-                count_readings(resolution.value, start_date, end_date)
-                if start_date is not None and end_date is not None
-                else None
+            # the slots of the resolution's grid that hold a value
+            slots = (
+                None
+                if interval is None
+                else df_parameter.drop_nulls("value").get_column("timestamp").dt.truncate(interval)
             )
-            if not expected or interval is None:
+            expected = self._expected_readings(resolution.value, (start_date, end_date), slots)
+            if not expected or slots is None:
                 held = self._rows_held(df_parameter, rows, resolution.name, parameter)
                 percentages.append(df_parameter.get_column("value").drop_nulls().len() / held if held else 0.0)
                 continue
@@ -2386,8 +2404,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # under, and its extra readings say nothing about the stretches of the window it was
             # silent for -- counted one by one, a station reporting every ten minutes through half
             # of an hourly window would cover it twice over and read as complete
-            covered = df_parameter.drop_nulls("value").get_column("timestamp").dt.truncate(interval).n_unique()
-            percentages.append(min(covered / expected, 1.0))
+            percentages.append(min(slots.n_unique() / expected, 1.0))
         measured = [percentage for percentage in percentages if percentage is not None]
         if not measured:
             # every parameter was left unmeasured (`_given_timestamps` names none in the window), or there is none: the

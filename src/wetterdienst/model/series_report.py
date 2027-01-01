@@ -95,6 +95,20 @@ def first_step(resolution: Resolution | str, stamp: dt.datetime) -> dt.datetime:
     return floor + step
 
 
+def counted_from(resolution: Resolution | str, start: dt.datetime, first: dt.datetime | None) -> dt.datetime:
+    """Give where the readings of a window that begins at `start` are counted from.
+
+    Its first step (`first_step`), or `first`, the first reading found, where that lies before it: a value stamped
+    between two steps, in the step the window begins in. A monthly or annual window is counted from where it begins.
+    """
+    from wetterdienst.metadata.resolution import Resolution, reading_step  # noqa: PLC0415
+
+    if reading_step(Resolution(resolution)) is None:
+        return start
+    since = first_step(resolution, start)
+    return since if first is None else min(first, since)
+
+
 def searched_of(
     frame: pl.DataFrame,
     window: tuple[dt.datetime | None, dt.datetime | None] = (None, None),

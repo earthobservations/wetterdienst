@@ -2602,3 +2602,45 @@ def test_a_parameter_name_in_another_casing_than_the_declared_one_is_converted_a
         df = df.with_columns(pl.col("value").alias("__source"))
     result = values._to_requested_units(df, dataset, plan, canonical=canonical)  # noqa: SLF001
     assert result.get_column("value").to_list() == [278.15, 283.15]
+
+
+@pytest.mark.parametrize(
+    ("resolution", "start", "end", "share"),
+    [
+        # from 06:00 the value of 1 June is before the window: 2 to 5 June
+        ("daily", "2024-06-01T06:00", "2024-06-05", 1.0),
+        ("hourly", "2024-06-01T00:05", "2024-06-01T03:06", 1.0),
+        # whole days begin on a step: as before
+        ("daily", "2024-06-01", "2024-06-05", 1.0),
+        ("daily", "2024-05-31", "2024-06-05", 5 / 6),
+        ("monthly", "2024-06-01T06:00", "2024-08-31", 1.0),
+    ],
+)
+def test_min_coverage_counts_from_the_first_step_in_the_window(
+    resolution: str, start: str, end: str, share: float
+) -> None:
+    """A window that begins between two steps does not hold the reading of the step it begins in (GH-5452)."""
+    first = dt.datetime(2024, 6, 1, tzinfo=dt.UTC)
+    stamps = {
+        "daily": [first + dt.timedelta(days=n) for n in range(5)],
+        "hourly": [first + dt.timedelta(hours=n) for n in range(6)],
+        "monthly": [first.replace(month=month) for month in (6, 7, 8)],
+    }[resolution]
+    parameter = f"{resolution}/{'climate_summary' if resolution != 'hourly' else 'temperature_air'}/"
+    parameter += "temperature_air_2m" if resolution == "hourly" else "temperature_air_mean_2m"
+    request = DwdObservationRequest(parameters=[parameter], start=start, end=end)
+    stations = StationsResult(
+        request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
+    )
+    values = DwdObservationValues(_sr=stations)
+    asked = request.parameters[0]
+    df = pl.DataFrame(
+        {
+            "resolution": asked.dataset.resolution.name,
+            "dataset": asked.dataset.name.lower(),
+            "parameter": asked.name_original,
+            "timestamp": [stamp for stamp in stamps if request.start <= stamp <= request.end],
+            "value": 1.0,
+        }
+    )
+    assert values._get_actual_percentage(df=df) == pytest.approx(share)  # noqa: SLF001
