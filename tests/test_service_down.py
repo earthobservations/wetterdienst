@@ -135,6 +135,10 @@ def test_an_error_of_another_host_is_left_as_it_is() -> None:
     cut = OSError()
     cut.__cause__ = service_down.HostCutOffError()
     assert follows(cut, ["down.example"])
+    # raised by the library without its cause
+    cut = OSError()
+    cut.wd_not_asked = service_down.HostCutOffError.wd_not_asked
+    assert follows(cut, ["down.example"])
     assert not follows(ValueError("Failed to download https://up.example/x"), ["down.example"])
 
 
@@ -168,6 +172,7 @@ def test_unrun_tests_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
     # a crashed attempt has no teardown, and the one of the attempt after it ends the test
     unrun_tests.collected(["c.py::crashes"])
     unrun_tests.reported("c.py::crashes", "???", "rerun")
+    assert "`c.py::crashes`" in unrun_tests.report()[1]
     unrun_tests.reported("c.py::crashes", "teardown", "passed")
     text, markdown = unrun_tests.report()
     assert "c.py" not in text
@@ -178,13 +183,12 @@ def test_unrun_tests_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("state")
-def test_a_host_that_is_down_behind_a_redirect_is_not_asked(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The host that redirects has answered, and stays asked for what does not lead to the other."""
+def test_a_failure_behind_a_redirect_cuts_no_host_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The host that redirects has answered, and it is the only one that could be refused."""
     monkeypatch.setattr(service_down, "IGNORE_LOOPBACK", False)
-    monkeypatch.setattr(service_down, "FAILURES", 2)
+    monkeypatch.setattr(service_down, "FAILURES", 1)
     monkeypatch.setattr(service_down, "TESTS", 1)
     monkeypatch.setattr(service_down, "SPAN_SECONDS", 0)
-    monkeypatch.setattr(service_down, "APART_SECONDS", 0)
     asked: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -192,8 +196,6 @@ def test_a_host_that_is_down_behind_a_redirect_is_not_asked(monkeypatch: pytest.
             asked.append(self.path)
             if self.path == "/moved":
                 self.send_response(503)
-            elif self.path == "/here":
-                self.send_response(200)
             else:
                 self.send_response(302)
                 self.send_header("Location", f"http://localhost:{self.server.server_address[1]}/moved")
@@ -205,25 +207,22 @@ def test_a_host_that_is_down_behind_a_redirect_is_not_asked(monkeypatch: pytest.
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_address[1]}"
 
-    async def ask(path: str) -> int:
-        async with aiohttp.ClientSession() as session, session.get(url + path) as response:
+    async def ask() -> int:
+        url = f"http://127.0.0.1:{server.server_address[1]}/old"
+        async with aiohttp.ClientSession() as session, session.get(url) as response:
             return response.status
 
     service_down.install()
     service_down.begin("test_redirect")
     try:
-        assert [asyncio.run(ask("/old")) for _ in range(2)] == [503, 503]
-        with pytest.raises(service_down.HostCutOffError, match="localhost did not answer"):
-            asyncio.run(ask("/old"))
-        assert service_down.refused() == ["localhost"]
-        assert asyncio.run(ask("/here")) == 200
+        assert [asyncio.run(ask()) for _ in range(2)] == [503, 503]
     finally:
         service_down.end()
         server.shutdown()
         server.server_close()
-    assert asked == ["/old", "/moved", "/old", "/moved", "/here"]
+    assert asked == ["/old", "/moved", "/old", "/moved"]
+    assert service_down.report() is None
 
 
 @contextmanager

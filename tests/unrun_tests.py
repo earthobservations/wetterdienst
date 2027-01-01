@@ -31,10 +31,13 @@ def collected(ids: list[str]) -> None:
 
 def reported(nodeid: str, when: str, outcome: str) -> None:
     """Note a report: a test is done with its teardown, or with the report of the worker that crashed on it."""
-    if when == "teardown" and (outcome == "rerun" or nodeid in _AGAIN):
+    if when == "???" and outcome == "rerun":
+        # a crashed attempt that is run again: it has no teardown
+        _AGAIN.pop(nodeid, None)
+    elif when == "teardown" and (outcome == "rerun" or nodeid in _AGAIN):
         # the last report of an attempt that is run again
         _AGAIN.pop(nodeid, None)
-    elif outcome == "rerun" and when != "???":
+    elif outcome == "rerun":
         # the teardown of the attempt is still reported, and does not end the test
         _AGAIN[nodeid] = None
     elif when in {"teardown", "???"}:

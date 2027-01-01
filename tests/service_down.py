@@ -13,9 +13,8 @@ No answer is a connection that fails or times out (not a name that does not reso
 verify) and a 5xx. A timeout shorter than `MIN_TIMEOUT` says nothing: a caller that gives up early may be asking a host
 that is only slow. Anything else the host says is an answer and starts the count again, a 404 and a 429 included: a
 rate limit is a host that is up, and the tests of one that has it skip on it. A body that stops after its header is not
-seen, and a timeout behind a redirect counts against the host that was asked first, as the error names no other.
-Where a redirect led to the host that did not answer, the address that redirects is remembered, and is not sent either
-while that host is cut off.
+seen. Behind a redirect, a failure that names the other host counts against neither: only the host that is asked first
+can be refused, and that one answered. A timeout names no host, and counts against the first.
 
 A remote test that had a request refused, and that fails or skips because of it (`may_follow_from`), fails: the caller
 of `pytest_runtest_call` (`tests/conftest.py`) raises `ServiceDownError`, which is not rerun. A test that passes all
@@ -28,7 +27,6 @@ which every request of the library goes through.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import socket
@@ -122,7 +120,9 @@ def may_follow_from(error: BaseException, hosts: list[str]) -> bool:
     seen: set[int] = set()
     link: BaseException | None = error
     while link is not None and id(link) not in seen:
-        if isinstance(link, HostCutOffError) or any(host in str(link) for host in hosts):
+        # the library raises some errors without their cause, and keeps on them why it did not ask
+        not_asked = getattr(link, "wd_not_asked", None) == HostCutOffError.wd_not_asked
+        if not_asked or any(host in str(link) for host in hosts):
             return True
         seen.add(id(link))
         link = link.__cause__ or link.__context__
@@ -156,7 +156,6 @@ def _new_host() -> dict[str, Any]:
         "open_until": 0.0,
         "pause": 0.0,
         "tried_at": None,
-        "leads_to": {},
         "cut": 0,
         "refused": 0,
         "met_by": [],
@@ -179,19 +178,6 @@ def _admit(host: str, test: str) -> bool:
         if test not in known["met_by"] and len(known["met_by"]) < _MOST_NAMED:
             known["met_by"].append(test)
         return False
-
-
-def _leads_to(host: str, address: str) -> str | None:
-    """Give the host that an address of `host` was redirected to, where that was seen."""
-    with _state() as hosts:
-        return hosts.get(host, {}).get("leads_to", {}).get(address)
-
-
-def _redirects(host: str, address: str, target: str) -> None:
-    """Note that an address of `host` leads to `target`: `host` itself answered."""
-    with _state() as hosts:
-        hosts.setdefault(host, _new_host())["leads_to"][address] = target
-    _answered(host)
 
 
 def _failed(host: str, test: str, *, began: float) -> None:
@@ -261,27 +247,23 @@ def _host_of_error(error: BaseException) -> str | None:
     return None
 
 
-def _note_error(error: Exception, host: str, address: str, test: str, *, began: float) -> None:
+def _note_error(error: Exception, host: str, test: str, *, began: float) -> None:
     """Note what a request to `host` raised."""
-    # where a redirect led elsewhere, it is that host that did not answer, and the first one did
-    failed = _host_of_error(error) or host
-    if failed != host:
-        _redirects(host, address, failed)
-    if _is_no_answer(error):
-        _failed(failed, test, began=began)
+    if (_host_of_error(error) or host) != host:
+        # a redirect led elsewhere, so `host` answered
+        _answered(host)
+    elif _is_no_answer(error):
+        _failed(host, test, began=began)
     elif isinstance(error, aiohttp.ClientResponseError):
-        _answered(failed)
+        _answered(host)
 
 
-def _note_response(response: aiohttp.ClientResponse, host: str, address: str, test: str, *, began: float) -> None:
+def _note_response(response: aiohttp.ClientResponse, host: str, test: str, *, began: float) -> None:
     """Note the answer to a request to `host`, which is of another host where it was redirected."""
-    answered = response.url.host or host
-    if answered != host:
-        _redirects(host, address, answered)
-    if response.status >= 500:
-        _failed(answered, test, began=began)
+    if response.status >= 500 and (response.url.host or host) == host:
+        _failed(host, test, began=began)
     else:
-        _answered(answered)
+        _answered(host)
 
 
 def install() -> None:
@@ -295,21 +277,18 @@ def install() -> None:
         host = URL(str_or_url).host if test and os.environ.get(STATE) else None
         if not host or (IGNORE_LOOPBACK and host in _LOOPBACK):
             return await original(session, method, str_or_url, **kwargs)
-        # hashed, as an address may carry a credential
-        address = hashlib.sha256(f"{str_or_url} {kwargs.get('params')}".encode()).hexdigest()
-        for name in (host, _leads_to(host, address)):
-            if name and not _admit(name, test):
-                _REFUSED.add(name)
-                msg = f"service down: {name} did not answer in this run and is not asked again for now"
-                raise HostCutOffError(msg)
+        if not _admit(host, test):
+            _REFUSED.add(host)
+            msg = f"service down: {host} did not answer in this run and is not asked again for now"
+            raise HostCutOffError(msg)
         began = _CLOCK[0]()
         try:
             response = await original(session, method, str_or_url, **kwargs)
         except Exception as error:
             if not (isinstance(error, TimeoutError) and _gives_up_early(kwargs.get("timeout") or session.timeout)):
-                _note_error(error, host, address, test, began=began)
+                _note_error(error, host, test, began=began)
             raise
-        _note_response(response, host, address, test, began=began)
+        _note_response(response, host, test, began=began)
         return response
 
     _request.watches_for_outages = True  # type: ignore[attr-defined]
