@@ -169,6 +169,7 @@ describe('all of docs/', () => {
         ['Explorer', '/docs/web-app/explorer'],
         ['Climate stripes', '/docs/web-app/climate-stripes'],
         ['Radar', '/docs/web-app/radar'],
+        ['Climate of a place', '/docs/web-app/climate'],
         ['Compare', '/docs/web-app/compare'],
         ['History', '/docs/web-app/history'],
         ['Map', '/docs/web-app/map'],

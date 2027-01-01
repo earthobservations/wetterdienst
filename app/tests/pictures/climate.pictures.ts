@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test'
+import { recorded, RECORDED_AT, recordedBackend } from './recording'
+import { bottomOf, eachScreen, rendered, shot } from './shots'
+
+// The pictures of `docs/web-app/climate.md`: the climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020. The data is recorded, and the page has no map
+
+const RECORDED = recorded('climate')
+
+function answers(path: string, query: URLSearchParams) {
+  if (path === 'stations')
+    return query.get('provider') === 'dwd' ? RECORDED.stations : undefined
+  if (path === 'statistics')
+    return query.get('aggregate') === 'sum' ? RECORDED.precipitation : RECORDED.temperature
+  return undefined
+}
+
+eachScreen(({ theme, screen, viewport }) => {
+  test('the Climate of a place', async ({ page, baseURL }) => {
+    test.setTimeout(120_000)
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
+    await page.clock.setFixedTime(RECORDED_AT)
+    const backend = await recordedBackend(page, baseURL!, answers)
+    await page.setViewportSize({ width: viewport.width, height: 1800 })
+    await page.goto('/climate?station=01975')
+    const result = page.getByTestId('climate-result')
+    await expect(result.getByRole('img')).toBeVisible()
+    await rendered(page, backend)
+    // the top picture: the page's head, the station and the chart, down to the line that says how it is scaled
+    const end = await bottomOf(page.getByTestId('climate-scale')) + 12
+    await shot(page, 'climate', `result-${screen}-${theme}`, { x: 0, y: 0, width: viewport.width, height: end })
+    expect(backend.unanswered).toEqual([])
+  })
+})

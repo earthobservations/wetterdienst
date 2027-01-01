@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SavedPlaceDraft } from '~/utils/saved-places'
 
-// The one Save control of a place (GH-4793): a star with a word, "Save place" or "Saved", beside the name of what the page shows. One press keeps the
+// The one Save control of a place (GH-4793): a star with a word, "Save place" or "Saved" (on a phone the star alone where `iconOnPhone` says so), beside the name of what the page shows. One press keeps the
 // place in the reader's list (`useSavedPlaces`, in this browser only), the next takes it out, and either says so in a notice with Undo (`useSavePlace`).
 // Where what is shown stands for a place the list has already (the same place, the town whose nearest station it is, the same site under another
 // network's number: `standsFor`) it says "Saved" and does not offer a second entry. Nothing is offered for what cannot be a place (`draft` is null: the
@@ -15,6 +15,8 @@ const props = defineProps<{
   draft: SavedPlaceDraft | null
   /** The name the control and its notice use where the entry has another (a renamed one is told by its own name): the draft's name */
   name?: string
+  /** On a phone the star alone, for a line that has no room for the word; its name stays the button's */
+  iconOnPhone?: boolean
 }>()
 
 const { t } = useI18n()
@@ -48,6 +50,7 @@ function press() {
       :aria-label="held ? t('savedPlaces.savedName', { name: shownName }) : t('savedPlaces.saveName', { name: shownName })"
       :aria-describedby="descriptionId"
       :data-saved="held ? 'true' : 'false'"
+      :ui="iconOnPhone ? { label: 'max-sm:hidden', base: 'justify-center' } : undefined"
       data-testid="save-place"
       @click="press"
     />

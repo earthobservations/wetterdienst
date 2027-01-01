@@ -13,6 +13,7 @@ const TITLES: Record<string, string> = {
   explorer: 'home.explorerTitle',
   stripes: 'nav.stripes',
   compare: 'compare.title',
+  climate: 'climate.title',
   history: 'history.title',
   map: 'mapTool.title',
   radar: 'radar.title',

@@ -313,7 +313,8 @@
       "radar": "Le radar de précipitations du DWD sur l'Allemagne, en boucle sur les deux dernières heures, avec la prévision des deux prochaines et les cellules orageuses par-dessus.",
       "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe sur des durées de 5 min à 7 jours et à quelle fréquence, en tableau et courbes, en mm ou en l/(s·ha).",
       "query": "SQL sur les données météo de nombreux fournisseurs : nomme dans une requête les stations, les paramètres et les dates, et elle s'exécute dans ton navigateur sur les lignes que le serveur envoie.",
-      "compare": "Compare jusqu'à quatre stations ou lieux côte à côte, en Allemagne ou dans le monde : température, précipitations, jours de gel et d'été sur les années communes."
+      "compare": "Compare jusqu'à quatre stations ou lieux côte à côte, en Allemagne ou dans le monde : température, précipitations, jours de gel et d'été sur les années communes.",
+      "climate": "Climat d'un lieu : le diagramme climatique d'une station météo, avec la température et les précipitations mensuelles, en Allemagne et dans le monde."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Carte",
     "radar": "Radar",
     "kostra": "Fortes pluies",
-    "query": "Requête"
+    "query": "Requête",
+    "climate": "Climat"
   },
   "shell": {
     "skipToContent": "Aller au contenu",
@@ -912,7 +914,8 @@
     "stripes": "Recherche une station ou choisis-en une sur la carte, puis clique sur « Afficher » pour créer des bandes climatiques",
     "history": "Recherche des stations ou choisis-les sur la carte, puis clique sur « Afficher » pour charger leur historique",
     "kostra": "Recherche un lieu, utilise ta position ou clique sur la carte pour voir les précipitations de projet de ce point",
-    "query": "Écris une requête et exécute-la pour voir son résultat ici"
+    "query": "Écris une requête et exécute-la pour voir son résultat ici",
+    "climate": "Recherche une station ou choisis-en une sur la carte pour voir son climat"
   },
   "meteogram": {
     "title": "Prévisions météo",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "Aucune valeur à cet instant : aucune des stations lues n'a alors de mesure exploitable.",
     "otherStations": "Le tableau montre les stations utilisées à d'autres instants de cette réponse.",
     "method": "Comment les poids sont déterminés (en anglais)"
+  },
+  "climate": {
+    "title": "Climat d'un lieu",
+    "subtitle": "La température et les précipitations au fil des mois, à une station météo en Allemagne ou ailleurs dans le monde.",
+    "aboutButton": "À propos du climat d'un lieu",
+    "station": "Station",
+    "since": "depuis {year}",
+    "reference": "Période de référence",
+    "wholeRecord": "toute la série",
+    "chartTitle": "Diagramme climatique, {period}",
+    "chartLabel": "Diagramme climatique de {name} : température et précipitations mensuelles, {period}",
+    "annual": "Année : température moyenne {temperature}, précipitations {precipitation}",
+    "axes": "Température en °C sur l'axe de gauche, précipitations en mm sur celui de droite",
+    "series": {
+      "max": "Maximum quotidien moyen",
+      "mean": "Température moyenne",
+      "min": "Minimum quotidien moyen",
+      "precipitation": "Précipitations",
+      "midpoint": "Moyenne du maximum et du minimum"
+    },
+    "columns": {
+      "max": "Max °C",
+      "mean": "Moyenne °C",
+      "min": "Min °C",
+      "precipitation": "Précipitations mm",
+      "midpoint": "(Max+Min)/2 °C"
+    },
+    "month": "Mois",
+    "year": "Année",
+    "normalNote": "Moyennes {period}. Un mois demande au moins {needed} années complètes ; le moins fourni en a {fewest}.",
+    "allNote": "Moyennes de tous les mois complets de {from} à {to}. Ce n'est pas une normale climatique : les stations et les décennies diffèrent.",
+    "tooFew": "Certains mois n'ont pas de moyenne : il faut {needed} années complètes et il n'y en a que {years}. Choisis une autre période.",
+    "tooFewAll": "Certains mois n'ont pas de moyenne : il faut {needed} années complètes et il n'y en a que {years}.",
+    "preliminary": "Les derniers mois sont des valeurs provisoires du DWD, qui peuvent encore changer. Une station a pu être déplacée ou rééquipée au cours de sa série.",
+    "openStripes": "Bandes climatiques de cette station",
+    "scaleUsual": "Les deux échelles ont le même zéro ; 10 °C est au niveau de 20 mm, comme d'habitude dans les diagrammes climatiques.",
+    "scaleWet": "Les deux échelles ont le même zéro ; ici 10 °C est au niveau de {mm} mm, et non des 20 mm habituels, pour que les températures restent lisibles avec autant de pluie.",
+    "midpointNote": "La NOAA donne une température moyenne quotidienne pour peu de stations. La moyenne est ici le milieu entre le maximum et le minimum quotidiens moyens.",
+    "stopped": "série de {from} à {to}",
+    "ghcnNote": "À la NOAA, un jour est la journée d'observation propre à la station : la pluie et les températures sont relevées à des heures différentes selon les pays. Les valeurs que la NOAA signale comme suspectes comptent comme manquantes. Une station a pu être déplacée ou rééquipée au cours de sa série.",
+    "unknownStation": "Il n'y a pas de station {id} dans cette source.",
+    "nothing": "Cette station n'a aucun mois complet de température ou de précipitations."
   }
 }

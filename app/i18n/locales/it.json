@@ -313,7 +313,8 @@
       "radar": "Il radar delle precipitazioni del DWD sulla Germania come sequenza delle ultime due ore, con la previsione delle prossime due e le celle temporalesche sopra.",
       "kostra": "La pioggia di progetto (KOSTRA) del DWD per qualsiasi punto della Germania: quanta pioggia cade in durate da 5 minuti a 7 giorni e con quale frequenza, in tabella e in curve, in mm o l/(s·ha).",
       "query": "SQL sui dati meteorologici di molti fornitori: nomina in una query le stazioni, i parametri e le date, e viene eseguita nel tuo browser sulle righe che il server invia.",
-      "compare": "Confronta fino a quattro stazioni o luoghi, in Germania o nel mondo: temperatura, precipitazioni, giorni di gelo ed estivi negli anni in comune."
+      "compare": "Confronta fino a quattro stazioni o luoghi, in Germania o nel mondo: temperatura, precipitazioni, giorni di gelo ed estivi negli anni in comune.",
+      "climate": "Clima di un luogo: il climogramma di una stazione meteorologica, con temperatura e precipitazione mensili, in Germania e nel mondo."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Mappa",
     "radar": "Radar",
     "kostra": "Piogge intense",
-    "query": "Query"
+    "query": "Query",
+    "climate": "Clima"
   },
   "shell": {
     "skipToContent": "Vai al contenuto",
@@ -912,7 +914,8 @@
     "stripes": "Cerca una stazione o sceglila sulla mappa e fai clic su «Mostra» per creare le strisce climatiche",
     "history": "Cerca le stazioni o sceglile sulla mappa e fai clic su «Mostra» per caricarne la cronologia",
     "kostra": "Cerca un luogo, usa la tua posizione o fai clic sulla mappa per vedere la pioggia di progetto di quel punto",
-    "query": "Scrivi una query ed eseguila per vederne qui il risultato"
+    "query": "Scrivi una query ed eseguila per vederne qui il risultato",
+    "climate": "Cerca una stazione o sceglila sulla mappa per vedere il suo clima"
   },
   "meteogram": {
     "title": "Previsioni meteo",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "Nessun valore in questo istante: nessuna delle stazioni lette ha una lettura utilizzabile.",
     "otherStations": "La tabella mostra le stazioni usate in altri istanti di questa risposta.",
     "method": "Come si determinano i pesi (in inglese)"
+  },
+  "climate": {
+    "title": "Clima di un luogo",
+    "subtitle": "La temperatura e la precipitazione nel corso dei mesi, in una stazione meteorologica in Germania o in qualsiasi altra parte del mondo.",
+    "aboutButton": "Informazioni sul clima di un luogo",
+    "station": "Stazione",
+    "since": "dal {year}",
+    "reference": "Periodo di riferimento",
+    "wholeRecord": "tutta la serie",
+    "chartTitle": "Climogramma, {period}",
+    "chartLabel": "Climogramma di {name}: temperatura e precipitazione mensili, {period}",
+    "annual": "Anno: temperatura media {temperature}, precipitazione {precipitation}",
+    "axes": "Temperatura in °C sull'asse sinistro, precipitazione in mm su quello destro",
+    "series": {
+      "max": "Massima giornaliera media",
+      "mean": "Temperatura media",
+      "min": "Minima giornaliera media",
+      "precipitation": "Precipitazione",
+      "midpoint": "Media di massima e minima"
+    },
+    "columns": {
+      "max": "Max °C",
+      "mean": "Media °C",
+      "min": "Min °C",
+      "precipitation": "Precipitazione mm",
+      "midpoint": "(Max+Min)/2 °C"
+    },
+    "month": "Mese",
+    "year": "Anno",
+    "normalNote": "Medie {period}. Ogni mese richiede almeno {needed} anni completi; quello con meno ne ha {fewest}.",
+    "allNote": "Medie di tutti i mesi completi dal {from} al {to}. Non è una normale climatica: le stazioni e i decenni differiscono.",
+    "tooFew": "Alcuni mesi non hanno una media: servono {needed} anni completi e ce ne sono solo {years}. Scegli un altro periodo.",
+    "tooFewAll": "Alcuni mesi non hanno una media: servono {needed} anni completi e ce ne sono solo {years}.",
+    "preliminary": "Gli ultimi mesi sono valori provvisori del DWD, che possono ancora cambiare. Una stazione può essere stata spostata o riattrezzata nel corso della serie.",
+    "openStripes": "Strisce climatiche di questa stazione",
+    "scaleUsual": "Le due scale hanno lo stesso zero; 10 °C sta all'altezza di 20 mm, come di consueto nei climogrammi.",
+    "scaleWet": "Le due scale hanno lo stesso zero; qui 10 °C sta all'altezza di {mm} mm, non dei consueti 20 mm, perché le temperature restino leggibili con tanta pioggia.",
+    "midpointNote": "La NOAA fornisce la temperatura media giornaliera per poche stazioni. Qui la media è il punto medio tra la massima e la minima giornaliere medie.",
+    "stopped": "serie dal {from} al {to}",
+    "ghcnNote": "Per la NOAA un giorno è il giorno di osservazione della stazione stessa: pioggia e temperature sono lette a ore diverse da paese a paese. I valori che la NOAA segnala come sospetti contano come mancanti. Una stazione può essere stata spostata o riattrezzata nel corso della serie.",
+    "unknownStation": "Non esiste una stazione {id} in questa fonte.",
+    "nothing": "Questa stazione non ha alcun mese completo di temperatura o precipitazione."
   }
 }

@@ -313,7 +313,8 @@
       "radar": "Das Niederschlagsradar des DWD über Deutschland als Schleife der letzten zwei Stunden mit der Vorhersage der nächsten zwei und den Gewitterzellen darüber.",
       "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha).",
       "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Zeiträume, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt.",
-      "compare": "Bis zu vier Stationen oder Orte nebeneinander vergleichen, in Deutschland oder weltweit: Temperatur, Niederschlag, Frost- und Sommertage über die gemeinsamen Jahre."
+      "compare": "Bis zu vier Stationen oder Orte nebeneinander vergleichen, in Deutschland oder weltweit: Temperatur, Niederschlag, Frost- und Sommertage über die gemeinsamen Jahre.",
+      "climate": "Klima eines Ortes: das Klimadiagramm einer Wetterstation mit Temperatur und Niederschlag je Monat, in Deutschland und weltweit."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Karte",
     "radar": "Radar",
     "kostra": "Starkregen",
-    "query": "Abfrage"
+    "query": "Abfrage",
+    "climate": "Klima"
   },
   "shell": {
     "skipToContent": "Zum Inhalt springen",
@@ -912,7 +914,8 @@
     "stripes": "Suche nach einer Station oder wähle eine auf der Karte und klicke auf „Anzeigen“, um Klimastreifen zu erstellen",
     "history": "Suche nach Stationen oder wähle sie auf der Karte und klicke auf „Anzeigen“, um ihren Verlauf zu laden",
     "kostra": "Suche nach einem Ort, nutze deinen Standort oder klicke auf die Karte, um den Bemessungsniederschlag dieses Punkts zu sehen",
-    "query": "Schreibe eine Abfrage und führe sie aus, dann steht ihr Ergebnis hier"
+    "query": "Schreibe eine Abfrage und führe sie aus, dann steht ihr Ergebnis hier",
+    "climate": "Suche nach einer Station oder wähle eine auf der Karte, um das Klima dort zu sehen"
   },
   "meteogram": {
     "title": "Wettervorhersage",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "Kein Wert zu diesem Zeitpunkt: Keine der dafür gelesenen Stationen hat dann einen brauchbaren Messwert.",
     "otherStations": "Die Tabelle zeigt die Stationen, die zu anderen Zeitpunkten dieser Antwort verwendet wurden.",
     "method": "Wie die Gewichte entstehen (auf Englisch)"
+  },
+  "climate": {
+    "title": "Klima eines Ortes",
+    "subtitle": "Temperatur und Niederschlag im Lauf des Jahres, an einer Wetterstation in Deutschland oder anderswo auf der Welt.",
+    "aboutButton": "Über das Klima eines Ortes",
+    "station": "Station",
+    "since": "seit {year}",
+    "reference": "Bezugszeitraum",
+    "wholeRecord": "gesamte Reihe",
+    "chartTitle": "Klimadiagramm, {period}",
+    "chartLabel": "Klimadiagramm von {name}: Temperatur und Niederschlag je Monat, {period}",
+    "annual": "Jahr: {temperature} Mitteltemperatur, {precipitation} Niederschlag",
+    "axes": "Temperatur in °C an der linken Achse, Niederschlag in mm an der rechten",
+    "series": {
+      "max": "Mittleres Tagesmaximum",
+      "mean": "Mitteltemperatur",
+      "min": "Mittleres Tagesminimum",
+      "precipitation": "Niederschlag",
+      "midpoint": "Mitte aus Maximum und Minimum"
+    },
+    "columns": {
+      "max": "Max. °C",
+      "mean": "Mittel °C",
+      "min": "Min. °C",
+      "precipitation": "Niederschlag mm",
+      "midpoint": "(Max.+Min.)/2 °C"
+    },
+    "month": "Monat",
+    "year": "Jahr",
+    "normalNote": "Mittelwerte {period}. Ein Monat braucht mindestens {needed} vollständige Jahre; der mit den wenigsten hat {fewest}.",
+    "allNote": "Mittelwerte aller vollständigen Monate von {from} bis {to}. Das ist kein Klimanormalwert: Stationen und Jahrzehnte unterscheiden sich.",
+    "tooFew": "Für manche Monate gibt es kein Mittel: nötig sind {needed} vollständige Jahre, vorhanden nur {years}. Wähle einen anderen Zeitraum.",
+    "tooFewAll": "Für manche Monate gibt es kein Mittel: nötig sind {needed} vollständige Jahre, vorhanden nur {years}.",
+    "preliminary": "Die jüngsten Monate sind vorläufige Werte des DWD und können sich noch ändern. Eine Station kann im Lauf der Reihe verlegt oder neu ausgerüstet worden sein.",
+    "openStripes": "Klimastreifen dieser Station",
+    "scaleUsual": "Beide Skalen haben denselben Nullpunkt; 10 °C liegen auf der Höhe von 20 mm, wie in Klimadiagrammen üblich.",
+    "scaleWet": "Beide Skalen haben denselben Nullpunkt; 10 °C liegen hier auf der Höhe von {mm} mm statt der üblichen 20 mm, damit die Temperaturen bei so viel Regen lesbar bleiben.",
+    "midpointNote": "NOAA gibt nur an wenigen Stationen ein Tagesmittel der Temperatur an. Das Mittel hier ist die Mitte zwischen mittlerem Tagesmaximum und -minimum.",
+    "stopped": "Reihe von {from} bis {to}",
+    "ghcnNote": "Ein Tag bei NOAA ist der Beobachtungstag der Station: Regen und Temperatur werden je nach Land zu verschiedenen Stunden abgelesen. Von NOAA als verdächtig markierte Werte zählen als fehlend. Eine Station kann im Lauf der Reihe verlegt oder neu ausgerüstet worden sein.",
+    "unknownStation": "In dieser Quelle gibt es keine Station {id}.",
+    "nothing": "Diese Station hat keinen vollständigen Monat mit Temperatur oder Niederschlag."
   }
 }
