@@ -477,3 +477,75 @@ def test_readings_within_one_step_of_the_day_before_still_have_their_group(monke
         timezone="Asia/Kathmandu",
     )
     assert [(row["day"], row["searched"]) for row in _rows(result)] == [(2, 0)]
+
+
+@pytest.mark.parametrize("window", ["mean:1h", None])
+def test_a_series_counts_the_steps_of_its_window_as_its_group_does(
+    monkeypatch: pytest.MonkeyPatch, window: str | None
+) -> None:
+    """From 00:05 to 03:06 the 10-minute steps are 00:10 to 03:00: 18, though 19 fit in the time passed (GH-5429)."""
+    readings = {at(2024, 6, 1) + dt.timedelta(minutes=10 * step): 1.0 for step in range(20)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=at(2024, 6, 1).replace(minute=5),
+        end=at(2024, 6, 1).replace(hour=3, minute=6),
+        window=window,
+    )
+    (series,) = result.series_dicts()
+    assert (series["expected"], series["groups"][0]["expected"]) == (18, 18)
+
+
+def test_a_window_from_after_the_last_step_of_an_hour_does_not_take_that_hour(monkeypatch: pytest.MonkeyPatch) -> None:
+    """From 23:57 no step of hour 23 lies in the window, so the year has no group of it (GH-5433)."""
+    readings = {at(2024, 5, 17) + dt.timedelta(minutes=10 * step): 1.0 for step in range(20)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=at(2024, 5, 17) - dt.timedelta(minutes=3),
+        end=at(2024, 5, 17).replace(hour=3, minute=20),
+        window=None,
+        by="year",
+        filter="hour=23",
+    )
+    assert _rows(result) == []
+
+
+@pytest.mark.parametrize("bounded", [True, False])
+@pytest.mark.parametrize(
+    ("parameter", "window", "timezone", "stamps", "days"),
+    [
+        ("10_minutes", "mean:1h", "Asia/Kathmandu", [(18, 13), (18, 17)], [1, 2]),
+        ("10_minutes", "mean:1h", "Asia/Kathmandu", [(18, 17)], [2]),
+        ("hourly", "mean:2h", "Asia/Kathmandu", [(18, 17)], [2]),
+        ("hourly", "mean:2h", "Asia/Kolkata", [(18, 40)], [2]),
+    ],
+)
+def test_the_day_of_a_reading_is_listed_where_the_window_has_no_value(
+    monkeypatch: pytest.MonkeyPatch,
+    parameter: str,
+    window: str,
+    timezone: str,
+    stamps: list[tuple[int, int]],
+    days: list[int],
+    *,
+    bounded: bool,
+) -> None:
+    """A reading stamped between two steps: its local day is listed, not merely the day of its step (GH-5436)."""
+    readings = {at(2024, 6, 1).replace(hour=hour, minute=minute): 1.0 for hour, minute in stamps}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter=f"{parameter}/temperature_air/temperature_air_2m",
+        start=min(readings) - dt.timedelta(hours=1) if bounded else None,
+        end=max(readings) + dt.timedelta(hours=1) if bounded else None,
+        window=window,
+        by="day",
+        timezone=timezone,
+    )
+    assert [(row["day"], row["searched"]) for row in _rows(result)] == [(day, 0) for day in days]

@@ -456,10 +456,13 @@ class StatisticsPlan:
     #: the time zone whose calendar `filter`, `by` and `year_start` follow, as asked; None: UTC
     timezone: str | None = None
 
-    @property
-    def first_step(self) -> Callable[[str, dt.datetime], dt.datetime] | None:
-        """Where the steps of a window begin, for the count of a series; None where its own start says it."""
-        return None if self.zone is None else _first_step
+    def first_step(self, resolution: str, start: dt.datetime) -> dt.datetime:
+        """Give where the steps of a window begin, for the count of a series and of its groups alike.
+
+        At its first step where the steps are finer than an hour, with a time zone for the hourly and 6-hourly ones
+        too; any other window begins where it says.
+        """
+        return _first_step(resolution, start) if self.zone or resolution in _STEP else start
 
     @property
     def zone(self) -> str | None:
@@ -1269,14 +1272,15 @@ def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
 
 
 def _counted_step(plan: StatisticsPlan, resolution: str, first_ts: dt.datetime) -> dt.datetime | None:
-    """Give the step of the clock the first value is in, where the groups count it though it begins before the period.
+    """Give the step of the clock the first value is in, which a record begins with, one stamped between two steps too.
 
     Not where a zone puts that step into another group than the value, or a condition tells the two apart: it would
     bring in a group before the values (`_split_from_steps` then says that what is expected is unknown).
     """
     import polars as pl  # noqa: PLC0415
 
-    step = _on_the_clock(first_ts, _STEP[resolution], up=False)
+    minutes = _STEP.get(resolution)
+    step = _on_the_clock(first_ts, minutes, up=False) if minutes else _floor(resolution, first_ts)
     if plan.zone is None:
         return step
     of_step, of_value = (_told_apart(pl.DataFrame({"timestamp": [stamp]}), plan) for stamp in (step, first_ts))
@@ -1867,10 +1871,10 @@ def reduce_series(  # noqa: C901, PLR0915
     # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
     # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
     # are missing rather than counted as complete; a coarser series has no window and stays unknown
-    if plan.zone is not None and w0 is not None:
-        # a zone's day need not begin on a step: the steps of the window are those from the first one in it, and the
-        # step the first value is in where that begins before the window, as without a timezone (GH-5422)
-        begins = _first_step(series.resolution, w0)
+    if w0 is not None:
+        # a window, like a zone's day, need not begin on a step: its steps are those from the first one in it, and the
+        # step the first value is in where that begins before it (GH-5422)
+        begins = plan.first_step(series.resolution, w0)
         if series.resolution in _STEP and first_ts is not None and first_ts >= w0:
             step = _counted_step(plan, series.resolution, first_ts)
             if step is not None:
@@ -1909,9 +1913,9 @@ def reduce_series(  # noqa: C901, PLR0915
                 held = pl.col("timestamp")
                 if calendar_step and from_window:
                     lower = _ceil(series.resolution, low)
-                elif plan.zone and minutes:
-                    # the cells of a zone are quarters of an hour, stamped at their first step: one belongs where its
-                    # last step is not before the step of `low`, and the quarters before that do not
+                elif minutes:
+                    # a cell is stamped at its first step and holds the rest of its hour, with a zone of its quarter:
+                    # it belongs where its last step is not before the step of `low`
                     lower = _on_the_clock(low, minutes, up=False)
                     held = reaches
                 else:
@@ -1931,7 +1935,19 @@ def reduce_series(  # noqa: C901, PLR0915
                 .filter((pl.col("_cmin") <= now) & pl.col("_inside"))
                 .drop("_inside")
             )
-    searched_by = looked.group_by(keys).agg(pl.len().cast(pl.Int64).alias("searched"))
+    # the groups that hold a reading are rows, also those `window` leaves without a value (GH-5436). A series coarser
+    # than its resolution has no window and no such groups
+    held = looked
+    if plan.window is not None and not _coarser(readings, series.resolution):
+        held = keep(_keyed(readings, plan.year_start, calendar, plan.zone), plan.time_conditions)
+        if not plan.by:
+            held = held.with_columns(pl.lit(0).alias("_all"))
+    searched_by = (
+        held.select(keys)
+        .unique(maintain_order=True)
+        .with_columns(pl.lit(value=True).alias("_held"))
+        .join(looked.group_by(keys).agg(pl.len().cast(pl.Int64).alias("searched")), on=keys, how="left")
+    )
     if expected is not None:
         base = expected.join(searched_by, on=keys, how="full", coalesce=True)
     else:
@@ -2007,14 +2023,14 @@ def reduce_series(  # noqa: C901, PLR0915
     if first_ts is None:
         not_listed, base = base.height, base.head(0)
     elif "_cmin" in base.columns:
-        # the record begins with the step its first value is in: a group that holds that step is a row, whatever of it
-        # `window` or `filter` leaves without a value
-        minutes = _STEP.get(series.resolution)
-        if minutes:
-            begins = _counted_step(plan, series.resolution, first_ts) or _on_the_clock(first_ts, minutes, up=True)
-        else:
-            begins = _floor(series.resolution, first_ts)
-        outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > max(last_ts, begins)))
+        # the record begins with the step its first value is in: a group that holds that step, or a reading, is a row,
+        # whatever of it `window` or `filter` leaves without a value
+        begins = _counted_step(plan, series.resolution, first_ts) or first_ts
+        outside = (
+            no_value
+            & pl.col("_held").is_null()
+            & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > max(last_ts, begins)))
+        )
         not_listed = int(base.select(outside.sum()).item())
         base = base.filter(~outside)
     base = base.sort(keys, maintain_order=True)
@@ -2033,7 +2049,7 @@ def reduce_series(  # noqa: C901, PLR0915
             "max": _number(usable.max()),
             "mean": _number(usable.mean()),
         }
-    base = base.drop("_matched", "_all", "_cmin", "_cmax", strict=False)
+    base = base.drop("_matched", "_all", "_cmin", "_cmax", "_held", strict=False)
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", *_run_columns(plan), "complete"]
     selected.append("_incomplete")
     selected += _hidden_columns(plan)
