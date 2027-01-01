@@ -721,7 +721,8 @@ The mean temperature of the same month was 20.59 °C, 1.19 °C above its normal 
 - `percent_of_normal` is of a `sum` only, and null where the normal is 0 or below and for a temperature, whose
   share depends on the zero of its scale.
 - `anomaly` and `percent_of_normal` are null where the group is not `complete`, such as the running month; the
-  `normal` is still given. `max_missing` is about the group, not about the reference years.
+  `normal` is still given. `max_missing` is about the group, not about the reference years: a running year that it
+  makes complete is compared with the normal of a whole year.
 - `reference_years` is the number of years behind the normal; of a year, the fewest behind any of its months.
   `series[].reference` says how complete the reference is: `years_expected`, `years_needed`, `years_used_min`,
   `years_used_max` and `complete`.

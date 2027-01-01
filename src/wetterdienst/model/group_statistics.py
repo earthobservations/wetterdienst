@@ -803,12 +803,13 @@ def parse_statistics(  # noqa: C901, PLR0915
         if max_rows not in (None, "")
         else None
     )
+    ranked = "normal" if alone else aggregates[0]
     if count is not None and not keys:
         raise _refusal(
             "first",
             "`first` takes the first groups of the `sort` order, and no `sort` is given",
-            hint=f"add sort=-{aggregates[0]} (the highest first) or sort={aggregates[0]} (the lowest). "
-            f"Example: sort=-{aggregates[0]}&first=3",
+            hint=f"add sort=-{ranked} (the highest first) or sort={ranked} (the lowest). "
+            f"Example: sort=-{ranked}&first=3",
         )
     per_name = (per or "station").strip().lower()
     if per_name not in ("station", "none"):
@@ -817,7 +818,7 @@ def parse_statistics(  # noqa: C901, PLR0915
         raise _refusal(
             "per",
             "`per` says over what `first` counts, and no `first` is given",
-            hint=f"add first=N and sort=-{aggregates[0]}, or leave `per` out",
+            hint=f"add first=N and sort=-{ranked}, or leave `per` out",
         )
     start = _read_whole("year_start", year_start, 1, 12, default=1)
     if start != 1 and "year" not in columns and not alone:
@@ -2364,6 +2365,8 @@ class StatisticsRun:
         plan = plan.bound(ParameterNames.of(stations.parameters, humanize=options.humanize))
         if plan.reference is not None and stations.request.metadata.kind == "forecast":
             raise RowSelectionRefusedError("Invalid `reference`: a forecast has no years to make a normal of.")
+        # again: a condition written with a parameter's name is a condition on `value` only now
+        reference_period.check_plan(plan)
         parameters: dict[tuple[str, str, str], SeriesMeta] = {}
         units: dict[str, str] = {}
         for parameter in stations.parameters:
@@ -2436,6 +2439,13 @@ class StatisticsRun:
                 forecast=self.forecast,
             )
             if self.plan.normals:
+                if reference is not None:
+                    of_reference = reference_frames.get(key)
+                    readings = series.frame.clear() if of_reference is None else of_reference.select(columns)
+                    series = replace(series, frame=readings)
+                    reports.pop(key, None)
+                    if key in reference_reports:
+                        reports[key] = reference_reports[key]
                 stats = reference_period.normals_series(self.plan, series, reports.get(key), self.now)
             else:
                 stats = reduce_series(self.plan, series, reports.get(key), self.window, self.now, network=self.network)
@@ -3139,15 +3149,9 @@ def statistics_of_frame(
     if not df.is_empty():
         for station in df.partition_by("station_id", maintain_order=True):
             read += 1
-            frame, window = station, run.window
-            cut = station
-            if of_reference is not None:
-                cut = station.filter(pl.col("timestamp").is_between(*of_reference, closed="both"))
-                if plan.normals:
-                    frame, window = cut, of_reference
             report = searched_of(
-                frame,
-                window,
+                station,
+                run.window,
                 run.now,
                 names=names,
                 forecast=run.forecast,
@@ -3155,9 +3159,10 @@ def statistics_of_frame(
                 zone=plan.zone is not None,
             )
             reference = None
-            if of_reference is not None and not plan.normals:
+            if of_reference is not None:
+                cut = station.filter(pl.col("timestamp").is_between(*of_reference, closed="both"))
                 reference = (cut, searched_of(cut, of_reference, run.now, names=names, stamped_on_the_day=True))
-            run.add_station(frame, report, reference)
+            run.add_station(station, report, reference)
     return run.finish(stations, stations_read=read)
 
 

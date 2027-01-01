@@ -330,8 +330,8 @@ def check_rows(
     narrow = "Ask for a shorter `timestamp` window, fewer `parameters` or fewer stations"
     if reference_rows:
         narrow = (
-            f"About {reference_rows:,} of them are the reference years': ask for a shorter `reference` period, fewer "
-            "`parameters` or fewer stations"
+            f"About {reference_rows:,} of them are the reference years': ask for a shorter `reference` period or "
+            "`timestamp` window, fewer `parameters` or fewer stations"
         )
     keeps = f"{narrow}, add `first` or a `filter` to choose rows from the whole record, or drop `sort`."
     if reads:

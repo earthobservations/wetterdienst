@@ -61,6 +61,17 @@ def _run(
     return request.values().statistics(aggregate, **kwargs)
 
 
+def _stations_of(request: Any) -> Any:  # noqa: ANN401
+    """Give a station result of a request without asking for a station list."""
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.model.result import StationsFilter, StationsResult  # noqa: PLC0415
+
+    return StationsResult(
+        request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
+    )
+
+
 def _gaps(years: range, days: Iterable[int], month: int = 7) -> set[dt.date]:
     return {dt.date(year, month, day) for year in years for day in days}
 
@@ -544,3 +555,56 @@ def test_periods_that_reach_the_reference_years_are_read_once(monkeypatch: pytes
     ).filter_by_station_id(ID)
     result = held.values().all().statistics("mean", by="month", reference="1991/2020", normals=True)
     assert result.df["normal"].to_list() == [1.0] * 12
+
+
+@pytest.mark.parametrize("normals", [False, True])
+def test_a_condition_by_the_parameters_name_is_one_on_value(monkeypatch: pytest.MonkeyPatch, *, normals: bool) -> None:
+    """The yearly mean of chosen values has no normal, however the condition is written."""
+    _serve(monkeypatch, _series(lambda _: 1.0))
+    window = {"start": None, "end": None} if normals else {}
+    with pytest.raises(RowSelectionError, match="Add month"):
+        _run(
+            "mean",
+            by=None if normals else "year",
+            normals=normals,
+            filter="temperature_air_mean_2m>0",
+            **window,
+        )
+
+
+def test_the_years_of_a_year_are_not_those_of_its_29_february(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The 29th of each month has thirty years, February's eight leap years aside."""
+    _serve(monkeypatch, _series(lambda _: 1.0, also=(dt.date(2024, 1, 1), dt.date(2024, 12, 31))))
+    result = _run("mean", by="year", filter="day=29", start="2024-01-01", end="2024-12-31")
+    assert result.df["reference_years"].to_list() == [30]
+
+
+def test_the_hints_of_the_normals_name_a_column_they_have(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`sort=-normal`, and not the aggregate, which the normals alone have no column of."""
+    _serve(monkeypatch, _series(lambda _: 1.0))
+    with pytest.raises(RowSelectionError, match="sort=-normal&first=3"):
+        _run("mean", normals=True, by="month", first=3, start=None, end=None)
+
+
+def test_a_held_result_without_the_reference_years_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A station that started after them has its months, no normal and the warning."""
+    series = _series(lambda _: 1.0, first=dt.date(2022, 1, 1), last=dt.date(2026, 12, 31), also=None)
+    _serve(monkeypatch, series)
+    held = DwdObservationRequest(parameters=DAILY).filter_by_station_id(ID).values().all()
+    result = held.statistics("mean", by="month", reference="1991/2020", normals=True)
+    assert result.df["normal"].to_list() == [None] * 12
+    assert result.df["reference_years"].to_list() == [0] * 12
+    assert "reference-incomplete" in [w["code"] for w in result.warnings]
+
+
+def test_a_reader_with_a_late_start_of_its_own_reads_the_reference_years(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without a window a reader that begins in 2000 does not hold 1991 to 2020."""
+    from wetterdienst.model.reference import covers_window  # noqa: PLC0415
+    from wetterdienst.provider.dwd.derived import DwdDerivedRequest  # noqa: PLC0415
+
+    window = (at(1991, 1, 1), at(2020, 12, 31))
+    derived = DwdDerivedRequest(parameters="monthly/heating_degreedays/heating_degree_day")
+    stations = _stations_of(derived)
+    assert not covers_window(stations, window)
+    _serve(monkeypatch, _series(lambda _: 1.0))
+    assert covers_window(DwdObservationRequest(parameters=DAILY).filter_by_station_id(ID), window)

@@ -312,7 +312,12 @@ class _Normals:
         cells = [self.cells[key] for key in used if key in self.cells]
         if not cells or len(cells) != len(used):
             return [], None, 0
-        years = min(cell.years for cell in cells)
+        # a 29 February among other months has leap years alone to count, which says nothing of the group's reference
+        years = min(
+            cell.years
+            for key, cell in zip(used, cells, strict=True)
+            if len(cells) == 1 or cell.normal is None or key not in self.leap_only
+        )
         if any(cell.normal is None for cell in cells):
             return used, None, years
         # among other months a 29 February adds to a `sum` and a `count` in one year of four
@@ -402,6 +407,13 @@ def covers_window(stations: StationsResult, window: tuple[dt.datetime, dt.dateti
     """
     start, end = window
     if not ((stations.start is None or stations.start <= start) and (stations.end is None or stations.end >= end)):
+        return False
+    # a reader that begins at a date of its own where none is given (`dwd/derived`, its monthly values in 2000)
+    defaults = getattr(stations.request._values, "_default_start_dates", {})  # noqa: SLF001
+    if stations.start is None and any(
+        (first := defaults.get(parameter.dataset.resolution.value)) is not None and first > start
+        for parameter in stations.parameters
+    ):
         return False
     if not stations.request._periods_narrowed:  # noqa: SLF001
         return True
