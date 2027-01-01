@@ -163,14 +163,25 @@ def selected_station_count(stations: StationsResult) -> int:
 
 
 def cut_to_stations_read(also: StationsResult, stations: StationsResult) -> StationsResult:
-    """Give `also`, the same stations over a second window, with those alone that the request over the first reads.
+    """Give `also`, the same stations over a second window, with those alone whose second window is read.
 
-    The window of `also` says nothing about which stations are read: a station that closed before the request's window
-    is not asked for its reference years either.
+    The walk reads it for a station that returned rows in the request's own window, so not for one the list leaves no
+    data there, named or not, and for no more than `rank` of a ranked selection. The window of `also` says nothing
+    about either.
     """
+    from wetterdienst.model.result import StationsFilter  # noqa: PLC0415
+
     if stations.df.is_empty():
         return also
-    ids = _station_ids_read(stations, stations.df)
+    walked = _station_ids_read(stations, stations.df)
+    returning = _ids_taking_a_place(
+        stations, stations.df.filter(stations.df.get_column("station_id").is_in(walked.implode()))
+    )
+    ids = returning.unique(maintain_order=True)
+    if stations._stations_filter is StationsFilter.BY_RANK and stations._rank:  # noqa: SLF001
+        ids = ids.head(stations._rank)  # noqa: SLF001
+        # these are the stations: a rank over the second window would take others
+        also = replace(also, _stations_filter=StationsFilter.ALL, _rank=None)
     return replace(also, df=also.df.filter(also.df.get_column("station_id").is_in(ids.implode())))
 
 
@@ -229,7 +240,8 @@ def check_files(
     or a summary needs at least: which further ones it reads is known only as it reads. A reader that cannot count
     its files beforehand (`TimeseriesValues._files_of`) counts as none and is not refused. The refusal names the
     longest window, ending where the request's does, that would fit. `also` are the same stations over a second window
-    the request reads (the reference years of `statistics`), whose files are counted with these.
+    the request reads (the reference years of `statistics`), with the stations read over it (`cut_to_stations_read`),
+    whose files are counted with these, but for the years both windows hold, which are asked for once.
     """
     if not limits.max_files or stations.df.is_empty():
         return
@@ -246,7 +258,7 @@ def check_files(
     end = stations.end
     files = values._count_files(station_ids, start, end)  # noqa: SLF001
     if also is not None and files <= limits.max_files:
-        of_also = also.values()._count_files(station_ids, also.start, also.end)  # noqa: SLF001
+        of_also = _count_second_files(also, start, end)
         if files + of_also > limits.max_files:
             msg = (
                 f"This request would ask the data provider for about {files + of_also:,} files, {of_also:,} of them "
@@ -278,6 +290,21 @@ def check_files(
     extra = {"fits_days": days} if days else {}
     error = _refuse("files", limits.max_files, files, message, extra=extra)
     raise error
+
+
+def _count_second_files(also: StationsResult, start: dt.datetime | None, end: dt.datetime | None) -> int:
+    """Count the files of a second window that the first, `start` to `end`, does not ask for already."""
+    ids = also.df.get_column("station_id").unique(maintain_order=True).to_list()
+    values = also.values()
+    whole = values._count_files(ids, also.start, also.end)  # noqa: SLF001
+    if start is None or end is None or also.start is None or also.end is None or end < also.start or start > also.end:
+        return whole
+    step = dt.timedelta(microseconds=1)
+    outside = [(also.start, start - step)] if also.start < start else []
+    if also.end > end:
+        outside.append((end + step, also.end))
+    # a reader of one file for the whole record counts it for each part, so never more than the second window alone
+    return min(whole, sum(values._count_files(ids, first, last) for first, last in outside))  # noqa: SLF001
 
 
 def _days_that_fit(
