@@ -293,7 +293,8 @@ class _Normals:
             normal = None
             if have and len(have) >= needed:
                 normal = sum(have) / len(have)
-                if self.aggregate == "count" and not self.by_day:
+                # a month that is 29 February alone is a group of leap years only: it keeps the count of one of them
+                if self.aggregate == "count" and not self.by_day and key not in only_29_february:
                     normal *= weight
             self.cells[key] = _Cell(normal, len(have), needed, weight)
 
@@ -314,7 +315,13 @@ class _Normals:
         years = min(cell.years for cell in cells)
         if any(cell.normal is None for cell in cells):
             return used, None, years
-        normals = [cell.normal for cell in cells if cell.normal is not None]
+        # among other months a 29 February adds to a `sum` and a `count` in one year of four
+        rare = self.leap_only if len(cells) > 1 and self.aggregate != "mean" else set()
+        normals = [
+            cell.normal * (cell.weight if key in rare else 1)
+            for key, cell in zip(used, cells, strict=True)
+            if cell.normal is not None
+        ]
         if len(cells) == 1:
             normal = normals[0]
         elif self.aggregate == "mean":
@@ -391,14 +398,14 @@ def _normals_of(
 def covers_window(stations: StationsResult, window: tuple[dt.datetime, dt.datetime]) -> bool:
     """Tell whether what a request reads holds a window, so that a file need not be read once more for it.
 
-    Not where `periods` leaves releases out: the reference years are read from all the releases they reach.
+    Not where `periods` leaves out a release the window reaches: the reference years are read from all of them.
     """
     start, end = window
-    return (
-        not stations.request._periods_narrowed  # noqa: SLF001
-        and (stations.start is None or stations.start <= start)
-        and (stations.end is None or stations.end >= end)
-    )
+    if not ((stations.start is None or stations.start <= start) and (stations.end is None or stations.end >= end)):
+        return False
+    if not stations.request._periods_narrowed:  # noqa: SLF001
+        return True
+    return stations_of_window(stations, start, end).request._periods_read() <= stations.request._periods_read()  # noqa: SLF001
 
 
 def stations_of_window(stations: StationsResult, start: dt.datetime, end: dt.datetime) -> StationsResult:
@@ -496,6 +503,8 @@ def normals_series(
     )
     return replace(
         stats,
+        # what the report of the readings says was expected, not what `_normals_of` told the counting
+        expected=None if report is None else report["expected"],
         frame=frame,
         over_groups={},
         groups=frame.height,

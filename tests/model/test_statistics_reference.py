@@ -513,3 +513,34 @@ def test_a_sum_of_temperatures_has_no_percent(monkeypatch: pytest.MonkeyPatch) -
     _serve(monkeypatch, _series(lambda d: 2.0 if d.year == 2026 else 1.0))
     group = _run("sum").df.row(0, named=True)
     assert (group["normal"], group["anomaly"], group["percent_of_normal"]) == (31.0, 31.0, None)
+
+
+def test_normals_say_what_was_expected_of_the_readings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A record with holes does not look complete: `expected` is that of the days of the reference years."""
+    gaps = _gaps(range(2000, 2001), range(1, 32))
+    _serve(monkeypatch, _series(lambda d: None if d in gaps else 1.0))
+    result = _run("mean", normals=True, by="month", start=None, end=None)
+    assert (result.series[0].searched, result.series[0].expected, result.series[0].gaps) == (10927, 10958, 31)
+
+
+@pytest.mark.parametrize("aggregate", ["sum", "count"])
+def test_29_february_among_other_months_counts_one_year_in_four(
+    monkeypatch: pytest.MonkeyPatch, aggregate: str
+) -> None:
+    """The 29th of every month: 11 days a year and a 12th in a leap year; February alone is a day of leap years."""
+    _serve(monkeypatch, _series(lambda _: 1.0, also=(dt.date(2024, 1, 1), dt.date(2024, 12, 31))), RAIN)
+    year = _run(aggregate, parameter=RAIN, by="year", filter="day=29", start="2024-01-01", end="2024-12-31")
+    assert year.df["normal"].to_list() == [11.25]
+    february = _run(aggregate, parameter=RAIN, filter="day=29", start="2024-02-01", end="2024-02-29")
+    assert february.df["normal"].to_list() == [1.0]
+    assert february.df["anomaly"].to_list() == [0.0]
+
+
+def test_periods_that_reach_the_reference_years_are_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A held result whose `periods` hold every release of the reference years compares."""
+    _serve(monkeypatch, _series(lambda _: 1.0))
+    held = DwdObservationRequest(
+        parameters=DAILY, start="1991-01-01", end="2020-12-31", periods="historical"
+    ).filter_by_station_id(ID)
+    result = held.values().all().statistics("mean", by="month", reference="1991/2020", normals=True)
+    assert result.df["normal"].to_list() == [1.0] * 12
