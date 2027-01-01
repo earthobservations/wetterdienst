@@ -257,6 +257,8 @@ _STATISTICS_BESIDE = {
     "sort": {"by": "year"},
     "first": {"sort": "count"},
     "per": {"sort": "count", "first": "1"},
+    "reference": {"by": "year", "aggregate": "mean"},
+    "normals": {"reference": "1991/2020", "by": "month", "aggregate": "mean"},
 }
 
 

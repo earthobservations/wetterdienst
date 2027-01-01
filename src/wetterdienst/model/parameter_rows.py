@@ -276,8 +276,12 @@ class ParameterRows:
             if station_id not in stations:
                 stations.append(station_id)
 
-    def collecting(self, station_id: str) -> AbstractContextManager[None]:
-        """Watch the collection of one station for a file the provider lets go (`note_skipped_download`)."""
+    def collecting(self, station_id: str, *, skips_only: bool = False) -> AbstractContextManager[None]:
+        """Watch the collection of one station for a file the provider lets go (`note_skipped_download`).
+
+        With `skips_only` the other notes are dropped: they are of the dates of the window, which a collection of other
+        years (the reference years of `statistics`) says nothing of.
+        """
 
         def skipped(whole_request: bool, cause: SkipCause) -> None:  # noqa: FBT001
             if whole_request:
@@ -308,9 +312,9 @@ class ParameterRows:
 
         return collecting(
             skipped,
-            self._named,
-            left_out,
-            functools.partial(self._open_window, station_id),
+            None if skips_only else self._named,
+            None if skips_only else left_out,
+            None if skips_only else functools.partial(self._open_window, station_id),
             functools.partial(self._fall_back, station_id),
         )
 

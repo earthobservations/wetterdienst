@@ -59,6 +59,7 @@ from wetterdienst.model.limits import (
 )
 from wetterdienst.model.metadata import parse_parameters, unknown_parameter_hint, whole_datasets_kept
 from wetterdienst.model.plausibility import CHECKS, Mode, default_mode, forecast_note, hard_means
+from wetterdienst.model.reference import parse_reference
 from wetterdienst.model.request import (
     DEFAULT_NAME_RANK,
     DEFAULT_NAME_RANK_LISTING,
@@ -1750,6 +1751,22 @@ _MaxMissingRunField = Annotated[
         description="Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`.",
     ),
 ]
+_ReferenceField = Annotated[
+    str | None,
+    Field(
+        description="A reference period of whole years, `1991/2020`: each group gets the `normal` of those years, "
+        "computed from the station's readings (WMO-No. 1203), its `anomaly` (value less normal) and, for a `sum`, "
+        "`percent_of_normal`. Takes one `aggregate` of `mean`, `sum`, `count`, and `year` in `by`. Daily, monthly and "
+        "annual values only.",
+    ),
+]
+_NormalsField = Annotated[
+    bool,
+    Field(
+        description="Answer the normals of `reference` alone, without years: `by=month`, `month,day` or none. "
+        "No `timestamp`.",
+    ),
+]
 _HavingField = Annotated[
     str | None,
     Field(
@@ -1882,6 +1899,8 @@ class StatisticsRequest(_RefusesRenamedParameters):
     max_missing_run: _MaxMissingRunField = None
     window: _WindowField = None
     timezone: _TimezoneField = None
+    reference: _ReferenceField = None
+    normals: _NormalsField = False
     having: _HavingField = None
     sort: _StatisticsSortField = None
     first: _StatisticsFirstField = None
@@ -1924,6 +1943,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
         "max_missing_run",
         "window",
         "timezone",
+        "reference",
         "first",
         "max_rows",
         mode="before",
@@ -1957,7 +1977,12 @@ class StatisticsRequest(_RefusesRenamedParameters):
                 first=self.first,
                 per=self.per,
                 max_rows=self.max_rows,
+                reference=self.reference,
+                normals=self.normals,
             )
+            if self.normals and self.timestamp:
+                message = "the normals are those of the reference period: leave `timestamp` out"
+                _raise_rule_errors(self, [_rule_error("row_selection", message, ("timestamp",), self.timestamp)])
         except RowSelectionError as e:
             value = getattr(self, e.option)
             _raise_rule_errors(self, [_rule_error("row_selection", str(e), (e.option,), value)])
@@ -3756,7 +3781,19 @@ def statistics_options_of(request: StatisticsRequest) -> dict[str, Any]:
         "first": request.first,
         "per": request.per,
         "max_rows": request.max_rows,
+        "reference": request.reference,
+        "normals": request.normals,
     }
+
+
+def _timestamp_of_statistics(request: StatisticsRequest) -> str | None:
+    """Give the window the stations are selected by: with `normals` the reference years, else `timestamp`."""
+    if not request.normals:
+        return request.timestamp
+    reference = parse_reference(request.reference, request.year_start or 1)
+    assert reference is not None  # noqa: S101
+    start, end = reference.window(request.year_start or 1)
+    return f"{start:%Y-%m-%d}/{end:%Y-%m-%d}"
 
 
 def get_statistics(
@@ -3776,8 +3813,9 @@ def get_statistics(
     """
     stations_ = get_stations(
         api=api,
-        request=request,
-        timestamp=request.timestamp,
+        # the normals are read from all the releases the reference years reach
+        request=request.model_copy(update={"periods": None}) if request.normals else request,
+        timestamp=_timestamp_of_statistics(request),
         settings=settings,
         options=options,
     )

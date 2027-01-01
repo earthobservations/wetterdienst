@@ -39,6 +39,11 @@ STATISTICS_NOTE = (
     "percentiles and runs, which are no readings; `searched` and `expected` say how many readings (with "
     "`window`, windows) each group rests on."
 )
+#: what an answer of `statistics` with a `reference` says besides
+REFERENCE_NOTE = (
+    "Each `normal` was calculated by wetterdienst from the station's readings of the reference years (WMO-No. 1203); "
+    "it is not homogenised and is not a normal the provider publishes."
+)
 
 
 def processing_note(*, derived: bool = False, calculated: str | None = None, image_note: str | None = None) -> str:

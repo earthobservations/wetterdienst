@@ -848,7 +848,9 @@ and counts toward the size.
 
 `statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day or hour.
 
-Tables: `groups ...` for each parameter, `series` and `over_groups`.
+Tables: `groups ...` for each parameter, `series` and `over_groups`. With a `reference` the groups have
+`normal(unit)`, `anomaly(unit)`, `percent_of_normal(%)` (of a `sum`) and `reference_years`, and `# search:` names the
+`reference` (and `normals=true`).
 
 <details>
 <summary>What it turns inside out</summary>

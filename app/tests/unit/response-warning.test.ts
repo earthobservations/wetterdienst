@@ -33,6 +33,8 @@ const NOT_MET = [
   'completeness-unknown',
   'ties-not-shown',
   'source-flags-unknown',
+  // no page asks for a `reference`
+  'reference-incomplete',
   // other routes: `station-ids`, `providers`, `alerts`, `storm_cells`, the radar's frames
   'network-failed',
   'network-rate-limited',

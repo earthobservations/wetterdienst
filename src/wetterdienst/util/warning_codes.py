@@ -471,6 +471,16 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`statistics`, with `first`.",
     ),
     WarningCode(
+        "reference-incomplete",
+        "statistics",
+        "Groups of `statistics` with a `reference` have no `normal`, so no `anomaly`: too few reference years have a "
+        "value for a month or day the group holds (80 % are needed, 24 of 30, WMO-No. 1203). The message gives how "
+        "many groups.",
+        "See `reference_years` and `series[].reference` for how many years there are, and ask for a `reference` period "
+        "the station covers.",
+        "`statistics`, with `reference`.",
+    ),
+    WarningCode(
         "source-flags-unknown",
         "statistics",
         "The plausibility check `source` is `hard` for a dataset or a parameter in which no flag of the source that "

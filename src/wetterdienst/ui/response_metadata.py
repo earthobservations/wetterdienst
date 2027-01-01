@@ -653,6 +653,8 @@ class StatisticsOptions(BaseModel):
     value_limits: dict[str, list[float | None]] | None = Field(
         description="`value_limits` entries bounding a parameter of a requested dataset, `[low, high]`; or null.",
     )
+    reference: str | None = Field(description="The reference period of the normals, as `1991/2020`; null: none.")
+    normals: bool = Field(description="Whether the groups are the normals of `reference` alone.")
 
 
 class StatisticsTotals(BaseModel):
@@ -968,7 +970,7 @@ def statistics_metadata(
 
     `warnings` are the answer's, the record of the request being served where none are given (GH-4895).
     """
-    from wetterdienst.model.processing_note import STATISTICS_NOTE  # noqa: PLC0415
+    from wetterdienst.model.processing_note import REFERENCE_NOTE, STATISTICS_NOTE  # noqa: PLC0415
 
     stations = result.stations
     ids = _unique(series.station_id for series in result.series)
@@ -979,7 +981,11 @@ def statistics_metadata(
         api_version=API_VERSION,
         schema_version=SCHEMA_VERSION,
         retrieved_at=_retrieved_at(),
-        **describe_provider(stations.request.metadata, result.data_updated_at, calculated=STATISTICS_NOTE),
+        **describe_provider(
+            stations.request.metadata,
+            result.data_updated_at,
+            calculated=f"{STATISTICS_NOTE} {REFERENCE_NOTE}" if result.plan.reference else STATISTICS_NOTE,
+        ),
         request=ResolvedRequest(
             provider=provider.lower(),
             network=network.lower(),
