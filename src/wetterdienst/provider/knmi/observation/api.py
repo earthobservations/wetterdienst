@@ -198,9 +198,11 @@ class KnmiObservationValues(TimeseriesValues):
         # the rounds of an interpolation are one query to the quota
         total = self._requests_counted
         # what is added up has to be exact: what the cache holds is counted out of each part, and a request both
-        # readers ask for is one
+        # readers ask for is one, which the cache answers the second time. Not without a cache, where it is sent twice;
+        # an answer with no data is not kept either (GH-5407), which cannot be told before it is asked
         exact = self._walk_held or reader is not None
-        asked: set[str] = set()
+        cache_disabled = cast("Settings", self._sr.request.settings).cache_disable
+        asked: set[str] | None = None if cache_disabled else set()
         total += self._requests_of_walk(exact=exact, asked=asked)
         of_reference = 0 if reader is None else reader._requests_of_walk(exact=exact, asked=asked)  # noqa: SLF001
         total += of_reference
@@ -215,7 +217,7 @@ class KnmiObservationValues(TimeseriesValues):
             raise RequestError(msg)
         self._requests_counted = total - of_reference
 
-    def _requests_of_walk(self, *, exact: bool, asked: set[str]) -> int:
+    def _requests_of_walk(self, *, exact: bool, asked: set[str] | None) -> int:
         """Count the requests the window of these values takes of the stations the walk reads."""
         settings = cast("Settings", self._sr.request.settings)
         start_date, end_date = self._sr.start, self._sr.end

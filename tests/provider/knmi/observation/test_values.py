@@ -1195,6 +1195,21 @@ def test_statistics_counts_the_requests_of_the_window_and_the_reference_years_on
     list(values.query())
 
 
+def test_without_a_cache_a_request_of_both_readers_counts_twice(
+    edr_server: EdrStub, reader: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is sent twice then: a window ending at midnight asks the requests of the reference years again (GH-5454)."""
+    monkeypatch.setenv("WD_CACHE_DISABLE", "true")
+    _serve(edr_server, World.generated(Resolution.DAILY, [DE_BILT], _at(1991, 1, 1), 10958))
+    values = reader.values([("daily", "data", "precipitation_amount")], _at(1991, 1, 1), _at(2020, 12, 31))
+    monkeypatch.setattr(edr, "MAX_REQUESTS", 1)
+    with pytest.raises(RequestError, match="takes 60 requests"):
+        values.statistics("sum", by="year", reference="1991/2020")
+    monkeypatch.setattr(edr, "MAX_REQUESTS", 60)
+    values.statistics("sum", by="year", reference="1991/2020")
+    assert len(edr_server.data_requests()) == 60
+
+
 def test_statistics_over_the_quota_is_refused_before_anything_is_asked(edr_server: EdrStub, reader: Reader) -> None:
     """As `all` refuses it: 16 stations of 10 years of 10-minute values (GH-5454)."""
     stations = list(catalogue.LOCATIONS)

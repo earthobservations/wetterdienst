@@ -834,7 +834,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         Every walk passes here (`query`, `statistics`), so what a provider does for one walk goes into the hooks called
         here, never into an override of `query`: the state is forgotten before and after, unless the walk is a round of
-        a longer one (`_one_walk`), and `_check_walk` refuses before the first request.
+        a longer one (`_one_walk`), and `_check_walk` refuses before the first request. Two walks of one values object
+        are not to be interleaved: each forgets what the other holds.
         """
         self._begin_or_end_walk()
         try:
