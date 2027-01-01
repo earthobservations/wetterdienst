@@ -659,7 +659,7 @@ describe('the stations that stripes are made for, from the lists of the elements
   it('gives the span of the kind, and no end for a station that still reports (the port of the backend\'s test of the listing)', () => {
     const rows = Object.fromEntries(stripesStationsOf('temperature', lists('temperature'), stub.THIS_YEAR, false).map(station => [station.station_id, station]))
     expect(rows.USW00000001).toMatchObject({ name: 'STUB STATION', start_timestamp: '1990-01-01T00:00:00.000000+00:00', end_timestamp: '2020-12-31T00:00:00.000000+00:00' })
-    // the TAVG of 1950 to this year: its year has not ended
+    // the TAVG of 1950 with no end: it still reports
     expect(rows.USW00000002).toMatchObject({ start_timestamp: '1950-01-01T00:00:00.000000+00:00', end_timestamp: null })
   })
 
@@ -681,8 +681,8 @@ describe('the stations that stripes are made for, from the lists of the elements
 
   it.each([
     ['1950', null, true], // still reporting
-    ['2017', null, true], // 2017 to the year that is running, 10 years in 2026
-    ['2018', null, false], // 9
+    ['2016', null, true], // 2016 to 2025, the complete years in 2026
+    ['2017', null, false], // 9: the year that is running has no value yet, and from January to March the end may be last year (GH-5439)
     ['1950', '2025', true], // reported last year
     ['1950', '2024', false], // stopped before last year
     ['2016', '2025', true],
