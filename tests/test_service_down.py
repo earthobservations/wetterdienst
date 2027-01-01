@@ -2,6 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Tests for the hosts that a run stops asking (GH-5458)."""
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -96,6 +97,27 @@ def test_one_request_tries_a_host_again_after_a_pause_that_grows(now: list[float
     assert _admit("down.example")
 
 
+@pytest.mark.usefixtures("state")
+def test_requests_under_way_at_the_cut_do_not_lengthen_the_pause(now: list[float]) -> None:
+    """Only the try does, which is sent after the first pause."""
+    _fail(now, "down.example", ["a", "b", "a", "b"])
+    cut = now[0]
+    for late in [5, 12, 19]:
+        now[0] = cut + late
+        service_down._failed("down.example", "c", began=cut + late - 30)  # noqa: SLF001
+    now[0] = cut + service_down.PAUSE_SECONDS
+    assert _admit("down.example")
+
+
+@pytest.mark.usefixtures("state")
+def test_failures_far_apart_are_not_one_row(now: list[float]) -> None:
+    """Two blips of a host that is rarely asked are no outage."""
+    _fail(now, "down.example", ["a", "b", "c"], every=2)
+    now[0] += 1200
+    _fail(now, "down.example", ["d"])
+    assert _admit("down.example")
+
+
 @pytest.mark.parametrize(
     ("timeout", "early"),
     [(10, True), (30, False), (aiohttp.ClientTimeout(sock_read=10), True), (aiohttp.ClientTimeout(total=None), False)],
@@ -140,11 +162,52 @@ def test_unrun_tests_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
     unrun_tests.reported("a.py::one", "teardown", "passed")
     unrun_tests.reported("a.py::two", "call", "rerun")
     unrun_tests.reported("a.py::two", "teardown", "passed")
+    # a teardown that fails too is reported as a rerun, and the last attempt ends the test
+    unrun_tests.reported("b.py::three", "call", "rerun")
+    unrun_tests.reported("b.py::three", "teardown", "rerun")
     text, markdown = unrun_tests.report()
     assert "2 of 3 tests did not run or did not finish" in text
     assert "1  a.py" in text
     assert "`a.py::two`" in markdown
     assert "a.py::one" not in text + markdown
+
+
+@pytest.mark.usefixtures("state")
+def test_a_redirect_blames_the_host_it_leads_to(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The host that redirects has answered (`aiohttp` follows within one request)."""
+    failed: list[str] = []
+    monkeypatch.setattr(service_down, "IGNORE_LOOPBACK", False)
+    monkeypatch.setattr(service_down, "_failed", lambda host, test, *, began: failed.append(host))  # noqa: ARG005
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/moved":
+                self.send_response(503)
+            else:
+                self.send_response(302)
+                self.send_header("Location", f"http://localhost:{self.server.server_address[1]}/moved")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    async def ask() -> None:
+        async with aiohttp.ClientSession() as session, session.get(f"http://127.0.0.1:{server.server_address[1]}/"):
+            pass
+
+    service_down.install()
+    service_down.begin("test_redirect")
+    try:
+        asyncio.run(ask())
+    finally:
+        service_down.end()
+        server.shutdown()
+        server.server_close()
+    assert failed == ["localhost"]
 
 
 @contextmanager

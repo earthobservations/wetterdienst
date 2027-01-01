@@ -13,7 +13,7 @@ No answer is a connection that fails or times out (not a name that does not reso
 verify) and a 5xx. A timeout shorter than `MIN_TIMEOUT` says nothing: a caller that gives up early may be asking a host
 that is only slow. Anything else the host says is an answer and starts the count again, a 404 and a 429 included: a
 rate limit is a host that is up, and the tests of one that has it skip on it. A body that stops after its header is not
-seen.
+seen, and a timeout behind a redirect counts against the host that was asked first, as the error names no other.
 
 A remote test that had a request refused, and that fails or skips because of it (`may_follow_from`), fails: the caller
 of `pytest_runtest_call` (`tests/conftest.py`) raises `ServiceDownError`, which is not rerun. A test that passes all
@@ -54,6 +54,8 @@ TESTS = 2
 SPAN_SECONDS = 30.0
 #: a request begun sooner than this after the last one counted as failed was begun is of the same blip
 APART_SECONDS = 1.0
+#: a failure that begins this long after the last one starts a new row: two blips are no outage
+ROW_GAP_SECONDS = 180.0
 #: a timeout shorter than this says nothing about the host: the default of the library is 30 seconds
 MIN_TIMEOUT = 25.0
 #: how long a host is not asked before one request tries it again, the first time and at most
@@ -150,6 +152,7 @@ def _new_host() -> dict[str, Any]:
         "last_began": 0.0,
         "open_until": 0.0,
         "pause": 0.0,
+        "tried_at": None,
         "cut": 0,
         "refused": 0,
         "met_by": [],
@@ -165,6 +168,7 @@ def _admit(host: str, test: str) -> bool:
         now = _CLOCK[0]()
         if now >= known["open_until"]:
             # this one tries it; the others wait for the pause it would begin
+            known["tried_at"] = now
             known["open_until"] = now + min(2 * known["pause"], LONGEST_PAUSE_SECONDS)
             return True
         known["refused"] += 1
@@ -179,12 +183,15 @@ def _failed(host: str, test: str, *, began: float) -> None:
         known = hosts.setdefault(host, _new_host())
         now = _CLOCK[0]()
         if known["open_until"]:
-            # the try of a host that is cut off, or a request that was under way when it was
-            if now >= known["open_until"] - min(2 * known["pause"], LONGEST_PAUSE_SECONDS):
+            # only the try lengthens the pause, not a request that was under way when the host was cut off
+            if known["tried_at"] is not None and began >= known["tried_at"]:
+                known["tried_at"] = None
                 known["pause"] = min(2 * known["pause"], LONGEST_PAUSE_SECONDS)
                 known["open_until"] = now + known["pause"]
             return
-        if known["failures"] and began < known["last_began"] + APART_SECONDS:
+        if known["failures"] and began - known["last_began"] > ROW_GAP_SECONDS:
+            known.update(failures=0, failed_in=[])
+        elif known["failures"] and began < known["last_began"] + APART_SECONDS:
             return
         if not known["failures"]:
             known["first_began"] = began
@@ -199,6 +206,7 @@ def _failed(host: str, test: str, *, began: float) -> None:
         ):
             known["cut"] += 1
             known["pause"] = PAUSE_SECONDS
+            known["tried_at"] = None
             known["open_until"] = now + PAUSE_SECONDS
 
 
@@ -227,6 +235,38 @@ def _is_no_answer(error: BaseException) -> bool:
     return isinstance(error, (TimeoutError, aiohttp.ClientConnectionError))
 
 
+def _host_of_error(error: BaseException) -> str | None:
+    """Give the host an error of `aiohttp` is about, where it says. A timeout does not."""
+    if isinstance(error, aiohttp.ClientResponseError):
+        return error.request_info.real_url.host if error.request_info else None
+    if isinstance(error, aiohttp.ClientConnectorError):
+        return error.host
+    return None
+
+
+def _note_error(error: Exception, host: str, test: str, *, began: float) -> None:
+    """Note what a request to `host` raised."""
+    # where a redirect led elsewhere, it is that host that did not answer, and the first one did
+    failed = _host_of_error(error) or host
+    if failed != host:
+        _answered(host)
+    if _is_no_answer(error):
+        _failed(failed, test, began=began)
+    elif isinstance(error, aiohttp.ClientResponseError):
+        _answered(failed)
+
+
+def _note_response(response: aiohttp.ClientResponse, host: str, test: str, *, began: float) -> None:
+    """Note the answer to a request to `host`, which is of another host where it was redirected."""
+    answered = response.url.host or host
+    if answered != host:
+        _answered(host)
+    if response.status >= 500:
+        _failed(answered, test, began=began)
+    else:
+        _answered(answered)
+
+
 def install() -> None:
     """Put the watch into `aiohttp`, once in a process. It acts only in a remote test of a run that has `STATE`."""
     original = aiohttp.ClientSession._request  # noqa: SLF001
@@ -246,17 +286,10 @@ def install() -> None:
         try:
             response = await original(session, method, str_or_url, **kwargs)
         except Exception as error:
-            if isinstance(error, TimeoutError) and _gives_up_early(kwargs.get("timeout") or session.timeout):
-                raise
-            if _is_no_answer(error):
-                _failed(host, test, began=began)
-            elif isinstance(error, aiohttp.ClientResponseError):
-                _answered(host)
+            if not (isinstance(error, TimeoutError) and _gives_up_early(kwargs.get("timeout") or session.timeout)):
+                _note_error(error, host, test, began=began)
             raise
-        if response.status >= 500:
-            _failed(host, test, began=began)
-        else:
-            _answered(host)
+        _note_response(response, host, test, began=began)
         return response
 
     _request.watches_for_outages = True  # type: ignore[attr-defined]
