@@ -39,6 +39,7 @@ _OPTIONS = {
     "timezone": None,
     "reference": None,
     "normals": False,
+    "trend": False,
     "plausibility": {check: default_mode(check) for check in CHECKS},
     "value_limits": None,
 }

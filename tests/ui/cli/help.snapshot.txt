@@ -944,6 +944,11 @@ Options:
                                   count, and year in --by. Daily, monthly and annual values
   --normals BOOLEAN               Answer the normals of --reference alone, without years:
                                   --by=month, month,day or none. Not with --timestamp
+  --trend BOOLEAN                 Add the trend of each aggregate over the years: the Theil-Sen
+                                  slope per decade, its 95 % range and the Mann-Kendall p value, per
+                                  series. Needs --by=year, or year,month for one per calendar month.
+                                  Not corrected for serial correlation; nothing is homogenised. Not
+                                  with --format=csv
   --having TEXT                   Keep the groups that meet conditions on the results, written as
                                   --filter: the aggregates asked for, searched, expected, complete
                                   (the word alone is complete=1). Example: 'count>=100' or

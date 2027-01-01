@@ -930,6 +930,26 @@ class _StatisticsOverGroups(TypedDict):
     mean: float | None
 
 
+class _StatisticsTrend(TypedDict):
+    """The trend of one aggregate of a series over its complete years, with `trend`."""
+
+    aggregate: str
+    # only with `month` in `by`
+    month: NotRequired[int]
+    # the unit of the values of the aggregate, null for `count` and `longest_run`
+    unit: str | None
+    unit_symbol: str | None
+    # null where the years are too few or too far apart (`n`, `missing_years`)
+    slope_per_decade: float | None
+    ci95: list[float] | None
+    p_value: float | None
+    n: int
+    first_year: int | None
+    last_year: int | None
+    missing_years: int
+    lag1: float | None
+
+
 class _StatisticsReference(TypedDict):
     """How complete the reference period of a series is (`reference`)."""
 
@@ -968,6 +988,8 @@ class _StatisticsSeries(TypedDict):
     over_groups: dict[str, _StatisticsOverGroups]
     # with `reference`: how complete the reference of the series' groups is
     reference: NotRequired[_StatisticsReference]
+    # with `trend`
+    trends: NotRequired[list[_StatisticsTrend]]
     # `rank` (`per=none`), the columns of `by`, each aggregate (and `<aggregate>_at` for `min`, `max`, `earliest`,
     # `latest`, `longest_run`), then with `reference` `normal`, `anomaly`, `percent_of_normal` (of a `sum`) and
     # `reference_years`, then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`.

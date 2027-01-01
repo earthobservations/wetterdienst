@@ -1578,6 +1578,25 @@ _SERIES_LIFTED = frozenset({"parameter", "unit", "unit_symbol", "units", "unit_s
 #: the columns of the table of the statistics over the groups of each series (`over_groups`), one row for each aggregate
 _OVER_COLUMNS = ("station_id", "parameter", "aggregate", "groups", "usable", "min", "max", "mean")
 _OVER_LIFTED = frozenset({"parameter", "aggregate"})
+#: the columns of the table of the trends (`trends`), `ci95` of the JSON as its two ends
+_TREND_COLUMNS = (
+    "station_id",
+    "parameter",
+    "aggregate",
+    "month",
+    "unit",
+    "unit_symbol",
+    "slope_per_decade",
+    "ci95_low",
+    "ci95_high",
+    "p_value",
+    "n",
+    "first_year",
+    "last_year",
+    "missing_years",
+    "lag1",
+)
+_TREND_LIFTED = frozenset({"parameter", "aggregate", "unit", "unit_symbol"})
 #: the columns of a table of groups that are an attribute of the table where every row of two or more has the same: the
 #: identity of the series and the facts every group has, never an aggregate (a value that happens to repeat is no rule)
 _GROUPS_LIFTED = frozenset({"station_id", "year", "month", "day", "hour", "expected", "complete"})
@@ -1674,6 +1693,24 @@ def _over_groups_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
     return Table("over_groups", shown, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)
 
 
+def _trends_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
+    """Write the trends of each series (`trends`), a row for each aggregate, and calendar month where `by` has it."""
+    rows = [(s, trend) for s in series for trend in s.get("trends") or []]
+    if not rows:
+        return None
+    cells = {
+        "station_id": [cell(s["station_id"]) for s, _ in rows],
+        "parameter": [cell(_parameter_path(s)) for s, _ in rows],
+        **{key: [_stat_cell(trend.get(key)) for _, trend in rows] for key in _TREND_COLUMNS[2:]},
+    }
+    # `ci95` of the JSON is two columns
+    for at, key in enumerate(("ci95_low", "ci95_high")):
+        cells[key] = [_stat_cell(trend["ci95"][at]) if trend.get("ci95") else "" for _, trend in rows]
+    columns = [key for key in _TREND_COLUMNS if key != "month" or any(cells[key])]
+    shown, attributes = _lifted(columns, cells, len(rows), _TREND_LIFTED)
+    return Table("trends", shown, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)
+
+
 def _group_label(key: str, unit: str | None, units: Mapping[str, str], aggregate: str | None = None) -> str:
     """Write the column line of a group's field: an aggregate with its unit symbol, `mean(°C)`, any other as is.
 
@@ -1729,7 +1766,7 @@ def _statistics_option(key: str, value: Any) -> str | None:  # noqa: ANN401
     """
     if key == "plausibility":
         value = [f"{check}:{mode}" for check, mode in value.items() if mode != default_mode(check)]
-    if key == "normals":
+    if key in ("normals", "trend"):
         return "true" if value else None
     if value is None or value == []:
         return None
@@ -1783,7 +1820,9 @@ def statistics_document(block: Mapping[str, Any], series: Sequence[Mapping[str, 
       the heading;
     - `series`, a row for each station and parameter: its `name`, `unit`, the span searched (`first`, `last`) and how
       much of it (`searched`, `expected`, `gaps`);
-    - `over_groups`, the min, max and mean over the complete groups of a series, a row for each aggregate.
+    - `over_groups`, the min, max and mean over the complete groups of a series, a row for each aggregate;
+    - `trends`, with `trend`: a row for each series and aggregate, and each calendar month where `by` has `month`,
+      with the slope per decade, its 95 % range (`ci95_low`, `ci95_high`), `p_value`, the years and `lag1`.
 
     Args:
         block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`), with `search`.
@@ -1796,7 +1835,8 @@ def statistics_document(block: Mapping[str, Any], series: Sequence[Mapping[str, 
     tables = [
         table for table in (_groups_table(members, aggregate) for members in _by_parameter(series)) if table is not None
     ]
-    tables += [table for table in (_series_table(series), _over_groups_table(series)) if table is not None]
+    after = (_series_table(series), _over_groups_table(series), _trends_table(series))
+    tables += [table for table in after if table is not None]
     header = header_of(block)
     selected = block["request"].get("stations")
     at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))

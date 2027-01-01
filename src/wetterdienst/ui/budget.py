@@ -1235,6 +1235,10 @@ def _first_series(result: StatisticsResult, count: int) -> list[SeriesStatistics
     return [series for n, series in enumerate(held) if n in chosen]
 
 
+#: the most rows of `trends` a tool's answer lists: they are not cut as groups are, so the series are
+_MAX_TOOL_TRENDS = 240
+
+
 #: where the totals of a cut answer are, in the JSON and in the compact text (a line of its header)
 _TOTALS_IN_JSON = "`metadata.search.totals`"
 _TOTALS_IN_COMPACT = "the `search_totals` line"
@@ -1261,7 +1265,7 @@ def _statistics_note(
     if shown < in_base:
         return (
             f"{head}the first {shown:,} of {total:,} groups{where} are returned, in the answer's "
-            f"order; {totals} and `over_groups` cover all of them. "
+            f"order; {totals} and `over_groups`{' and `trends`' if plan.trend else ''} cover all of them. "
             "Narrow with `having`, `first` or `filter`."
         )
     if many and plan.per_station:
@@ -1362,7 +1366,8 @@ def fit_statistics(
     """Cut the answer of a `statistics` tool call to the budget, keeping the first groups in the order of the answer.
 
     An answer lists at most `MAX_TOOL_SERIES` series that have a group, each with a header of its own (under `per=none`
-    those with the best groups over all parameters); one of more says so, and is not a cut to the budget. Where it fits
+    those with the best groups over all parameters), and with `trend` no more than have `_MAX_TOOL_TRENDS` trends
+    together; one of more says so, and is not a cut to the budget. Where it fits
     it is otherwise unchanged. Otherwise the first groups that fit are kept, in the order the answer has them (the order
     of `sort`, or the columns of `by`, series by series; by rank under `per=none`), and the `answer-truncated` warning
     of its block says how many of how many are shown (a whole answer has room for it, GH-4525). What the block and each
@@ -1373,7 +1378,10 @@ def fit_statistics(
     """
     size = _size_in(content, fmt, metadata)
     held = [series for series in result.series if series.frame.height]
-    many = len(held) > MAX_TOOL_SERIES
+    most = MAX_TOOL_SERIES
+    if per_series := max((len(series.trends or []) for series in held), default=0):
+        most = min(most, max(1, _MAX_TOOL_TRENDS // per_series))
+    many = len(held) > most
     if (
         size <= ANSWER_BUDGET
         and not many
@@ -1381,7 +1389,7 @@ def fit_statistics(
     ):
         return content, metadata
     if many:
-        chosen = _first_series(result, MAX_TOOL_SERIES)
+        chosen = _first_series(result, most)
         base = replace(
             result,
             series=chosen,
