@@ -417,7 +417,7 @@ def remembering_empty_directories(method: _F) -> _F:
 
     A directory that comes back empty costs five requests (`list_remote_files_fsspec` reads its page and asks for it
     again for the index check), and a walk over stations asks for it at each of them, and the fetch-ahead hook again.
-    What is remembered belongs to the call wrapped here, a lookup (`_all`) or a walk (`query`), and is gone with it: the
+    What is remembered belongs to the call wrapped here, a lookup (`_all`) or a walk (`_walk`), and is gone with it: the
     next request asks again and sees the directory filled. Inside a wrapped call the outer one's is used, so the hook
     and the lookup a walk makes share it. A walk is a generator, which has no context of its own and may be left open:
     the memory is set around each step of it and not between, so it never outlives the step in the caller's context.

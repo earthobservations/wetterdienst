@@ -808,7 +808,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
         )
 
     #: NCEI's failure that the walk in hand met, which has the rest of the walk go straight to the mirror: an outage
-    #: is the same at the next station, and a hanging NCEI costs its timeout at each (`query`)
+    #: is the same at the next station, and a hanging NCEI costs its timeout at each (`_walk`)
     _ncei_outage: _DailyFile | None = None
 
     def _forget_walk_state(self) -> None:

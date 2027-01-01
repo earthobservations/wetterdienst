@@ -141,7 +141,7 @@ class KnmiObservationValues(TimeseriesValues):
         """Post-initialization of the KnmiObservationValues class."""
         super().__post_init__()
         # the reader of the API of the query in hand, and what it has read for the stations that follow the one in hand
-        # (`_edr_read`): both belong to one walk (`query`)
+        # (`_edr_read`): both belong to one walk (`_walk`)
         self._edr: edr.EdrReader | None = None
         self._edr_reads: dict[tuple[str, str], dict[str, edr.Reading]] = {}
         #: the requests `_check_quota` has counted for this walk
