@@ -1140,7 +1140,13 @@ def _ghcn_hourly(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl
     return request.filter_by_station_id("ACM00078861").values().all().df
 
 
+def _pin_ghcn_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stand the clock of the station list in 2026, the running year of the stubbed inventories (GH-5438)."""
+    monkeypatch.setattr(ghcn_api, "_utc_now", lambda: dt.datetime(2026, 6, 15, tzinfo=dt.UTC))
+
+
 def _ghcn_daily_gusts(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    _pin_ghcn_clock(monkeypatch)
     # by_station/USW00014755.csv.gz of the AWS bucket (Mount Washington, NH, read 2026-11-18), the directions of the
     # peak gust (WDFG) and of the fastest 5-second wind (WDF5) with the speeds beside them, in the tenths of the readme.
     # The readme gives no code for a day without a direction, and the files write a 0 for it: 1958-03-09 has WDFG 0
@@ -1184,6 +1190,7 @@ def _ghcn_daily_gusts(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) 
 
 
 def _ghcn_daily_gust_not_reported(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    _pin_ghcn_clock(monkeypatch)
     # by_station/CAN03031640.csv.gz of the AWS bucket (Claresholm, AB, source flag C, Environment Canada, read
     # 2026-11-18), the peak gust WSFG with its direction WDFG, in the readme's tenths of m/s and degrees. Environment
     # Canada does not report a gust below 31 km/h ("The stations do not report if less than 31 km/h", ECCC's
@@ -1217,6 +1224,7 @@ def _ghcn_daily_gust_not_reported(monkeypatch: pytest.MonkeyPatch, drop_nulls: b
 
 
 def _ghcn_daily(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl.DataFrame:  # noqa: FBT001, FBT002
+    _pin_ghcn_clock(monkeypatch)
     # by_station/USS0054K01S.csv.gz of the AWS bucket (McNeil River, read 2026-11-18), AWDR with AWND beside it, in the
     # tenths of the readme: the 0 of 2023-12-20 is beside 0 and is a calm, with no direction (GH-3222); the 189 of the
     # day before is beside 0 too, and is a bearing. A 0 beside a wind that blows stays: tests/provider/noaa/ghcn. The
