@@ -1,20 +1,23 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Stop asking a host that does not answer, for the rest of the remote tests of one run (GH-5458).
+"""Stop asking a host that does not answer, for the remote tests of one run (GH-5458).
 
 A provider that is down costs each test that asks it the client timeout several times over: one attempt of an AEMET
-test was six requests of 30 seconds, and a test is run three times. Once `FAILURES` requests in a row to a host got no
-answer, from `TESTS` different tests or more, the host is **cut off**: a request to it is not sent and fails at once
-with `HostCutOffError`, which is a timeout to the library. Every `PAUSE_SECONDS` one request is let through; an answer
-to it ends the cut.
+test was six requests of 30 seconds, and a test is run three times. A host is **cut off** once `FAILURES` requests in a
+row to it got no answer, which came from `TESTS` different tests or more and took `SPAN_SECONDS` or more, so that a
+blip is not one. A request to it is then not sent and fails at once with `HostCutOffError`, which is a timeout to the
+library and one it does not ask again. After a pause one request is let through: an answer to it ends the cut, and
+without one the next pause is twice as long, from `PAUSE_SECONDS` to `LONGEST_PAUSE_SECONDS`.
 
 No answer is a connection that fails or times out (not a name that does not resolve, nor a certificate that does not
-verify), a 429 and a 5xx. Anything else the host says, a 404 included, is an answer and starts the count again, so a
-host that answers anything in between is never cut off. A body that stops after its header is not seen.
+verify) and a 5xx. A timeout shorter than `MIN_TIMEOUT` says nothing: a caller that gives up early may be asking a host
+that is only slow. Anything else the host says is an answer and starts the count again, a 404 and a 429 included: a
+rate limit is a host that is up, and the tests of one that has it skip on it. A body that stops after its header is not
+seen.
 
-A remote test that had a request refused fails, whether it would have skipped, passed its error through or asserted on
-it: the caller of `pytest_runtest_call` (`tests/conftest.py`) raises `ServiceDownError`, which is not rerun. A test
-that passes all the same stays passed, and is named in the summary.
+A remote test that had a request refused, and that fails or skips because of it (`may_follow_from`), fails: the caller
+of `pytest_runtest_call` (`tests/conftest.py`) raises `ServiceDownError`, which is not rerun. A test that passes all
+the same stays passed, and is named in the summary. A refusal in the setup of a fixture stays the error it is.
 
 Only in a run with a deadline (`WD_TEST_DEADLINE`, the CI jobs), and only for remote tests. The state is a file that
 the controlling process makes and the xdist workers inherit (`STATE`). The hook is `aiohttp.ClientSession._request`,
@@ -34,6 +37,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
+import pytest
 from filelock import FileLock
 from yarl import URL
 
@@ -46,8 +50,15 @@ STATE = "WD_TEST_OUTAGE_STATE"
 FAILURES = 4
 #: and the different tests they have to come from, so that one test and its reruns cannot do it
 TESTS = 2
-#: how long a host is not asked before one request tries it again
-PAUSE_SECONDS = 300.0
+#: how long the row of failures has to have taken, from the start of its first request
+SPAN_SECONDS = 30.0
+#: a request begun sooner than this after the last one counted as failed was begun is of the same blip
+APART_SECONDS = 1.0
+#: a timeout shorter than this says nothing about the host: the default of the library is 30 seconds
+MIN_TIMEOUT = 25.0
+#: how long a host is not asked before one request tries it again, the first time and at most
+PAUSE_SECONDS = 60.0
+LONGEST_PAUSE_SECONDS = 300.0
 #: a server on this machine is a test's own (a test of this module turns this off)
 IGNORE_LOOPBACK = True
 _LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})  # noqa: S104
@@ -65,6 +76,9 @@ _REFUSED: set[str] = set()
 class HostCutOffError(aiohttp.ServerTimeoutError):
     """A request that was not sent, as its host did not answer the ones before. A timeout to the library."""
 
+    #: what `util.network` reads to not ask again, nor wait between tries that are all refused
+    wd_not_asked = "cut off in this test run"
+
 
 class ServiceDownError(Exception):
     """A remote test that needed a host which is cut off."""
@@ -73,6 +87,11 @@ class ServiceDownError(Exception):
 def begin(nodeid: str) -> None:
     """Note the remote test that begins."""
     _TEST[0] = nodeid
+    _REFUSED.clear()
+
+
+def new_attempt() -> None:
+    """Forget what the attempt before was refused."""
     _REFUSED.clear()
 
 
@@ -87,6 +106,24 @@ def refused() -> list[str]:
     return sorted(_REFUSED)
 
 
+def may_follow_from(error: BaseException, hosts: list[str]) -> bool:
+    """Say whether what a test raised may come of the refused requests.
+
+    An assertion, a skip and a `pytest.fail` may: the surfaces turn a failed request into an exit code or a response.
+    Another error only where the refusal is in its chain, or names one of the hosts.
+    """
+    if isinstance(error, (AssertionError, pytest.skip.Exception, pytest.fail.Exception)):
+        return True
+    seen: set[int] = set()
+    link: BaseException | None = error
+    while link is not None and id(link) not in seen:
+        if isinstance(link, HostCutOffError) or any(host in str(link) for host in hosts):
+            return True
+        seen.add(id(link))
+        link = link.__cause__ or link.__context__
+    return False
+
+
 @contextmanager
 def _state() -> Generator[dict[str, Any]]:
     """Give the state of all hosts, and write it back if it was changed, under the lock of all processes."""
@@ -99,11 +136,24 @@ def _state() -> Generator[dict[str, Any]]:
         hosts = json.loads(text)
         yield hosts
         if (new := json.dumps(hosts)) != text:
-            path.write_text(new, encoding="utf-8")
+            # whole or not at all: a worker may be killed at any time
+            part = path.with_suffix(".part")
+            part.write_text(new, encoding="utf-8")
+            part.replace(path)
 
 
 def _new_host() -> dict[str, Any]:
-    return {"failures": 0, "failed_in": [], "open_until": 0.0, "cut": 0, "refused": 0, "met_by": []}
+    return {
+        "failures": 0,
+        "failed_in": [],
+        "first_began": 0.0,
+        "last_began": 0.0,
+        "open_until": 0.0,
+        "pause": 0.0,
+        "cut": 0,
+        "refused": 0,
+        "met_by": [],
+    }
 
 
 def _admit(host: str, test: str) -> bool:
@@ -114,8 +164,8 @@ def _admit(host: str, test: str) -> bool:
             return True
         now = _CLOCK[0]()
         if now >= known["open_until"]:
-            # this one tries it; the others wait for another pause
-            known["open_until"] = now + PAUSE_SECONDS
+            # this one tries it; the others wait for the pause it would begin
+            known["open_until"] = now + min(2 * known["pause"], LONGEST_PAUSE_SECONDS)
             return True
         known["refused"] += 1
         if test not in known["met_by"] and len(known["met_by"]) < _MOST_NAMED:
@@ -123,16 +173,33 @@ def _admit(host: str, test: str) -> bool:
         return False
 
 
-def _failed(host: str, test: str) -> None:
+def _failed(host: str, test: str, *, began: float) -> None:
+    """Note a request, begun at `began`, that got no answer."""
     with _state() as hosts:
         known = hosts.setdefault(host, _new_host())
+        now = _CLOCK[0]()
+        if known["open_until"]:
+            # the try of a host that is cut off, or a request that was under way when it was
+            if now >= known["open_until"] - min(2 * known["pause"], LONGEST_PAUSE_SECONDS):
+                known["pause"] = min(2 * known["pause"], LONGEST_PAUSE_SECONDS)
+                known["open_until"] = now + known["pause"]
+            return
+        if known["failures"] and began < known["last_began"] + APART_SECONDS:
+            return
+        if not known["failures"]:
+            known["first_began"] = began
         known["failures"] += 1
+        known["last_began"] = began
         if test not in known["failed_in"] and len(known["failed_in"]) < TESTS:
             known["failed_in"].append(test)
-        if known["failures"] >= FAILURES and len(known["failed_in"]) >= TESTS:
-            if not known["open_until"]:
-                known["cut"] += 1
-            known["open_until"] = _CLOCK[0]() + PAUSE_SECONDS
+        if (
+            known["failures"] >= FAILURES
+            and len(known["failed_in"]) >= TESTS
+            and now - known["first_began"] >= SPAN_SECONDS
+        ):
+            known["cut"] += 1
+            known["pause"] = PAUSE_SECONDS
+            known["open_until"] = now + PAUSE_SECONDS
 
 
 def _answered(host: str) -> None:
@@ -141,9 +208,17 @@ def _answered(host: str) -> None:
             known.update(failures=0, failed_in=[], open_until=0.0)
 
 
+def _gives_up_early(timeout: object) -> bool:
+    """Say whether a client's timeout is too short for its end to say anything about the host."""
+    limit = timeout if isinstance(timeout, (int, float)) else None
+    if isinstance(timeout, aiohttp.ClientTimeout):
+        limit = timeout.sock_read or timeout.total
+    return limit is not None and limit < MIN_TIMEOUT
+
+
 def _is_no_answer(error: BaseException) -> bool:
     if isinstance(error, aiohttp.ClientResponseError):
-        return error.status == 429 or error.status >= 500
+        return error.status >= 500
     # a certificate that does not verify, a TLS alert and a name that does not resolve say nothing about an outage
     if isinstance(error, (ssl.SSLError, ssl.CertificateError, aiohttp.ClientSSLError)):
         return False
@@ -167,16 +242,19 @@ def install() -> None:
             _REFUSED.add(host)
             msg = f"service down: {host} did not answer in this run and is not asked again for now"
             raise HostCutOffError(msg)
+        began = _CLOCK[0]()
         try:
             response = await original(session, method, str_or_url, **kwargs)
         except Exception as error:
+            if isinstance(error, TimeoutError) and _gives_up_early(kwargs.get("timeout") or session.timeout):
+                raise
             if _is_no_answer(error):
-                _failed(host, test)
+                _failed(host, test, began=began)
             elif isinstance(error, aiohttp.ClientResponseError):
                 _answered(host)
             raise
-        if response.status == 429 or response.status >= 500:
-            _failed(host, test)
+        if response.status >= 500:
+            _failed(host, test, began=began)
         else:
             _answered(host)
         return response

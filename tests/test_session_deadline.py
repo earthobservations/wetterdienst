@@ -35,6 +35,8 @@ def test_a_session_at_its_deadline_says_what_has_failed(tmp_path: Path, workers:
         **os.environ,
         "PYTHONPATH": str(ROOT),
         "WD_TEST_DEADLINE": str(time.time() + 20),
+        # not that of the job this runs in, whose summary would say that tests did not run
+        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
     }
     environment.pop("PYTEST_XDIST_WORKER", None)
     command = [sys.executable, "-m", "pytest", "-p", "tests.conftest", "--rootdir", str(tmp_path), *workers]
@@ -46,3 +48,5 @@ def test_a_session_at_its_deadline_says_what_has_failed(tmp_path: Path, workers:
     assert "the failure that has to be reported" in output
     assert "The time for this run is up" in output
     assert "test_slow.py::test_that_waits" in output.split("Running now:")[1]
+    assert "1 of 2 tests did not run or did not finish" in output
+    assert "- `test_slow.py::test_that_waits`" in (tmp_path / "summary.md").read_text(encoding="utf-8")

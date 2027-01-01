@@ -345,8 +345,8 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     `@pytest.mark.time_limit`), each attempt to its own, except on Windows (see `_fail_over_time_limit`). A test that
     runs into it fails: it does not skip, and it is not run again.
 
-    A test that met a host which is cut off (`tests/service_down.py`, GH-5458) fails with `ServiceDownError` instead,
-    where it would have skipped too, and is not rerun.
+    A test that fails or skips because of a host which is cut off (`tests/service_down.py`, GH-5458) fails with
+    `ServiceDownError` instead, and is not rerun.
 
     Not applied to the setup phase: a fixture that downloads and meets an outage still errors.
     Nor does it reach a test that goes through the CLI or the REST API, which turn a failed request
@@ -360,11 +360,11 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     except RemoteTimeLimitError:
         item.stash[_TIMED_OUT] = True
         raise
-    except (Exception, pytest.skip.Exception) as error:
-        if hosts := service_down.refused():
+    except (Exception, pytest.skip.Exception, pytest.fail.Exception) as error:
+        if (hosts := service_down.refused()) and service_down.may_follow_from(error, hosts):
             msg = f"service down: {', '.join(hosts)} did not answer in this run; the error below may follow from it"
             raise service_down.ServiceDownError(msg) from error
-        if isinstance(error, pytest.skip.Exception):
+        if not isinstance(error, Exception):
             raise
         if _rerun_will_retry(item, error):
             raise
@@ -810,6 +810,7 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     records no frames, so the file would be written without its entries and CI would fail on them. The test
     fails there instead, saying why.
     """
+    service_down.new_attempt()
     if item.get_closest_marker("sql") is None or importlib.util.find_spec("duckdb") is not None:
         return
     from tests.provider import frames  # noqa: PLC0415

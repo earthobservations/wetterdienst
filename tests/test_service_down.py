@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import aiohttp
 import pytest
 import yaml
 
@@ -27,9 +28,20 @@ def state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
-def _fail(host: str, tests: list[str]) -> None:
+@pytest.fixture
+def now(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Give a clock that the test moves."""
+    now = [1000.0]
+    monkeypatch.setattr(service_down, "_CLOCK", (lambda: now[0],))
+    return now
+
+
+def _fail(now: list[float], host: str, tests: list[str], *, every: float = 30.0) -> None:
+    """Have one request of each test wait `every` seconds for an answer that does not come."""
     for test in tests:
-        service_down._failed(host, test)  # noqa: SLF001
+        began = now[0]
+        now[0] += every
+        service_down._failed(host, test, began=began)  # noqa: SLF001
 
 
 def _admit(host: str, test: str = "test_other") -> bool:
@@ -37,46 +49,80 @@ def _admit(host: str, test: str = "test_other") -> bool:
 
 
 @pytest.mark.usefixtures("state")
-def test_a_host_is_cut_off_after_failures_of_two_tests() -> None:
+def test_a_host_is_cut_off_after_failures_of_two_tests(now: list[float]) -> None:
     """One test, with all its reruns, cannot cut a host off."""
-    _fail("down.example", ["a"] * 10)
+    _fail(now, "down.example", ["a"] * 10)
     assert _admit("down.example")
-    _fail("down.example", ["b"])
+    _fail(now, "down.example", ["b"])
     assert not _admit("down.example")
     assert _admit("up.example")
 
 
 @pytest.mark.usefixtures("state")
-def test_an_answer_starts_the_count_again() -> None:
+def test_a_blip_cuts_no_host_off(now: list[float]) -> None:
+    """Failures that begin together are one, and a row that took a few seconds is not one of an outage."""
+    for test in ["a", "b", "c", "d", "e"]:
+        service_down._failed("down.example", test, began=now[0])  # noqa: SLF001
+    now[0] += 60
+    assert _admit("down.example")
+    service_down._answered("down.example")  # noqa: SLF001
+    _fail(now, "down.example", ["a", "b", "a", "b", "a", "b"], every=2)
+    assert _admit("down.example")
+
+
+@pytest.mark.usefixtures("state")
+def test_an_answer_starts_the_count_again(now: list[float]) -> None:
     """A host that answers anything in between is not cut off."""
-    _fail("down.example", ["a", "b", "c"])
+    _fail(now, "down.example", ["a", "b", "c"])
     service_down._answered("down.example")  # noqa: SLF001
-    _fail("down.example", ["a", "b", "c"])
+    _fail(now, "down.example", ["a", "b", "c"])
     assert _admit("down.example")
 
 
 @pytest.mark.usefixtures("state")
-def test_one_request_tries_a_host_again_after_the_pause(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The others wait for another pause, and an answer ends the cut."""
-    now = [1000.0]
-    monkeypatch.setattr(service_down, "_CLOCK", (lambda: now[0],))
-    _fail("down.example", ["a", "b", "a", "b"])
-    now[0] += service_down.PAUSE_SECONDS - 1
-    assert not _admit("down.example")
-    now[0] += 1
-    assert _admit("down.example")
-    assert not _admit("down.example")
+def test_one_request_tries_a_host_again_after_a_pause_that_grows(now: list[float]) -> None:
+    """The others wait, and an answer ends the cut."""
+    _fail(now, "down.example", ["a", "b", "a", "b"])
+    for pause in [60, 120, 240, 300, 300]:
+        now[0] += pause - 31
+        assert not _admit("down.example")
+        now[0] += 31
+        assert _admit("down.example")
+        assert not _admit("down.example")
+        # the try gets no answer
+        _fail(now, "down.example", ["c"])
+        assert not _admit("down.example")
     service_down._answered("down.example")  # noqa: SLF001
     assert _admit("down.example")
 
 
+@pytest.mark.parametrize(
+    ("timeout", "early"),
+    [(10, True), (30, False), (aiohttp.ClientTimeout(sock_read=10), True), (aiohttp.ClientTimeout(total=None), False)],
+)
+def test_a_short_timeout_says_nothing_about_a_host(timeout: object, *, early: bool) -> None:
+    """NCEI is given 10 seconds before its mirror is asked, which a slow host can take (GH-5458)."""
+    assert service_down._gives_up_early(timeout) is early  # noqa: SLF001
+
+
+def test_an_error_of_another_host_is_left_as_it_is() -> None:
+    """A test of a host that is up is not blamed on a side service that is down."""
+    follows = service_down.may_follow_from
+    assert follows(AssertionError("assert 504 == 200"), ["down.example"])
+    assert follows(ValueError("Failed to download https://down.example/x"), ["down.example"])
+    cut = OSError()
+    cut.__cause__ = service_down.HostCutOffError()
+    assert follows(cut, ["down.example"])
+    assert not follows(ValueError("Failed to download https://up.example/x"), ["down.example"])
+
+
 @pytest.mark.usefixtures("state")
-def test_the_report_names_the_hosts_that_were_cut_off() -> None:
+def test_the_report_names_the_hosts_that_were_cut_off(now: list[float]) -> None:
     """A host that only failed a few times is not named."""
     assert service_down.report() is None
-    _fail("down.example", ["a", "b", "a", "b"])
-    _fail("blip.example", ["a", "b"])
+    _fail(now, "down.example", ["a", "b", "a", "b"])
     assert not _admit("down.example", "tests/test_x.py::test_y")
+    _fail(now, "blip.example", ["a", "b"])
     text, markdown = service_down.report()
     assert "down.example did not answer: 1 requests were not sent" in text
     assert "tests/test_x.py::test_y" in markdown
@@ -87,11 +133,13 @@ def test_unrun_tests_are_named(monkeypatch: pytest.MonkeyPatch) -> None:
     """A test is done with its teardown, not with the call that is rerun."""
     monkeypatch.setattr(unrun_tests, "_COLLECTED", {})
     monkeypatch.setattr(unrun_tests, "_DONE", {})
+    monkeypatch.setattr(unrun_tests, "_AGAIN", {})
     monkeypatch.setattr(unrun_tests, "COLLECTION", threading.Event())
     assert "collection had not finished" in unrun_tests.report()[0]
     unrun_tests.collected(["a.py::one", "a.py::two", "b.py::three"])
     unrun_tests.reported("a.py::one", "teardown", "passed")
     unrun_tests.reported("a.py::two", "call", "rerun")
+    unrun_tests.reported("a.py::two", "teardown", "passed")
     text, markdown = unrun_tests.report()
     assert "2 of 3 tests did not run or did not finish" in text
     assert "1  a.py" in text
@@ -136,6 +184,7 @@ from tests import service_down
 from wetterdienst.util.network import download_file
 
 service_down.IGNORE_LOOPBACK = False
+service_down.MIN_TIMEOUT = service_down.SPAN_SECONDS = service_down.APART_SECONDS = 0
 
 def ask(tmp_path, name):
     return download_file(
