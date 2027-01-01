@@ -10597,6 +10597,43 @@
             ],
             "title": "Timezone",
             "description": "The time zone whose calendar the groups and the conditions follow; null: UTC."
+          },
+          "plausibility": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "hard",
+                "soft"
+              ]
+            },
+            "type": "object",
+            "title": "Plausibility",
+            "description": "The mode each plausibility check ran with. A `hard` one withholds a value; `floor` sets it to 0."
+          },
+          "value_limits": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Limits",
+            "description": "`value_limits` entries bounding a parameter of a requested dataset, `[low, high]`; or null."
           }
         },
         "type": "object",
@@ -10613,7 +10650,9 @@
           "max_rows",
           "max_missing_run",
           "window",
-          "timezone"
+          "timezone",
+          "plausibility",
+          "value_limits"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."
