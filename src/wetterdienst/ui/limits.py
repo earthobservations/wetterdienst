@@ -162,6 +162,40 @@ def selected_station_count(stations: StationsResult) -> int:
     return count
 
 
+def cut_to_stations_read(also: StationsResult, stations: StationsResult) -> StationsResult:
+    """Give `also`, the same stations over a second window, with those alone whose second window may be read.
+
+    The walk reads it for a station that returned rows in the request's own window, and the window of `also` says
+    nothing about that. Left out is a station the walk does not open, one whose list begins after the window, and one
+    whose list ends too far before it to have rows there, named or not, by the lag of `model.station_window`; where
+    nulls are kept an end says nothing, as null rows are rows. Those kept may be more than are read, which is what a
+    limit may count, not fewer.
+    """
+    from wetterdienst.model.result import StationsFilter  # noqa: PLC0415
+    from wetterdienst.model.station_window import can_have_data_in_window  # noqa: PLC0415
+
+    if stations.df.is_empty():
+        return also
+    # the dates a station's rows lie between, where those of the list do not say it (`eccc/observation`)
+    df = stations.request._record_bounds(stations.df)  # noqa: SLF001
+    walked, _ = _ids_of_rows_and_files(stations, df)
+    ranked = stations._stations_filter is StationsFilter.BY_RANK  # noqa: SLF001
+    if ranked and stations._rank:  # noqa: SLF001
+        # where the ends of the list leave fewer than `rank` places the longer walk is the whole list, and rows come
+        # from `rank` stations at most: as many again are enough for those that turn out closed
+        walked = walked.head(_station_ids_read(stations, df).len() + stations._rank)  # noqa: SLF001
+    df = df.filter(df.get_column("station_id").is_in(walked.implode()))
+    if stations.end is not None and "start_timestamp" in df.columns:
+        # where nulls are kept, a station with none but null rows in the window is read for its reference years too
+        start = stations.start if stations.options.drop_nulls_effective else None
+        df = df.filter(can_have_data_in_window(df, start, stations.end))
+    if ranked:
+        # these are the stations: a rank over the second window would take others
+        also = replace(also, _stations_filter=StationsFilter.ALL, _rank=None)
+    ids = df.get_column("station_id").unique()
+    return replace(also, df=also.df.filter(also.df.get_column("station_id").is_in(ids.implode())))
+
+
 def check_station_count(count: int, limits: Limits, *, by_region: bool = False, in_window: bool = False) -> None:
     """Refuse a request that reads more stations than the limit, naming how to read fewer.
 
@@ -208,13 +242,17 @@ def check_stations_in_reach(count: int, limits: Limits, *, distance: str) -> Non
 _EARLIEST = dt.datetime(1800, 1, 1, tzinfo=dt.UTC)
 
 
-def check_files(stations: StationsResult, limits: Limits, *, nearest: int | None = None) -> None:
+def check_files(
+    stations: StationsResult, limits: Limits, *, nearest: int | None = None, also: StationsResult | None = None
+) -> None:
     """Refuse a request that would ask the provider for more files than the limit, before the first (GH-5316).
 
     Counted are the stations the request reads, or the `nearest` of a ranking around a point, which an interpolation
     or a summary needs at least: which further ones it reads is known only as it reads. A reader that cannot count
     its files beforehand (`TimeseriesValues._files_of`) counts as none and is not refused. The refusal names the
-    longest window, ending where the request's does, that would fit.
+    longest window, ending where the request's does, that would fit. `also` are the same stations over a second window
+    the request reads (the reference years of `statistics`), with the stations read over it (`cut_to_stations_read`),
+    whose files are counted with these.
     """
     if not limits.max_files or stations.df.is_empty():
         return
@@ -230,6 +268,17 @@ def check_files(stations: StationsResult, limits: Limits, *, nearest: int | None
     start = stations.start
     end = stations.end
     files = values._count_files(station_ids, start, end)  # noqa: SLF001
+    if also is not None and files <= limits.max_files:
+        ids = also.df.get_column("station_id").unique(maintain_order=True).to_list()
+        of_also = also.values()._count_files(ids, also.start, also.end)  # noqa: SLF001
+        if files + of_also > limits.max_files:
+            msg = (
+                f"This request would ask the data provider for about {files + of_also:,} files, {of_also:,} of them "
+                f"for the reference years, more than the {limits.max_files:,} this server asks for in one request. Ask "
+                "for fewer stations or datasets, or a shorter `reference` period."
+            )
+            error = _refuse("files", limits.max_files, files + of_also, msg)
+            raise error
     if files <= limits.max_files:
         return
     head = (
@@ -292,6 +341,7 @@ def check_rows(
     holds: bool = False,
     reads: bool = False,
     read_maximum: int | None = None,
+    reference_rows: int = 0,
 ) -> None:
     """Refuse an answer of more rows than the limit of its kind, saying what to change.
 
@@ -304,7 +354,8 @@ def check_rows(
     limit of such a read where it is not the stream limit alone: a request whose answer is one body reads as many as the
     larger of the two (`rows` where that is the larger). A request that `holds` every row it reads (a `sort` with
     nothing to cut) is told to add a `first` or a `filter`, which read the whole record and keep the rows chosen, or to
-    drop `sort`.
+    drop `sort`. `reference_rows` of the rows are those of the reference years of `statistics`, which no `timestamp`
+    narrows.
     """
     maximum = limits.max_stream_rows if streamed else limits.max_rows
     name = "stream_rows" if streamed else "rows"
@@ -313,6 +364,11 @@ def check_rows(
     if not maximum or rows <= maximum:
         return
     narrow = "Ask for a shorter `timestamp` window, fewer `parameters` or fewer stations"
+    if reference_rows:
+        narrow = (
+            f"About {reference_rows:,} of them are the reference years': ask for a shorter `reference` period or "
+            "`timestamp` window, fewer `parameters` or fewer stations"
+        )
     keeps = f"{narrow}, add `first` or a `filter` to choose rows from the whole record, or drop `sort`."
     if reads:
         what, advice = "this server reads for one request", f"{narrow}."

@@ -56,9 +56,10 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: the sentence of `storm_cells` that says its default is the compact text and which its tables are: 81 more, and 17,088
 #: with the sentence of `issues` that says its default is the compact text: 79 more, GH-4622; 16,397 once the 14
 #: descriptions stopped saying "Answers compact text by default (format=json for the JSON)", which the server's
-#: instructions say once: 691 fewer, GH-4622).
+#: instructions say once: 691 fewer, GH-4622), and 16,415 with the clause of `statistics` that names `reference`,
+#: GH-4797.
 #: Raise it only for a rule a model needs
-CEILING = 16_397
+CEILING = 16_415
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096

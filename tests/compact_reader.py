@@ -1054,6 +1054,8 @@ _STATISTICS_OPTION_KEYS = (
     "max_missing_run",
     "window",
     "timezone",
+    "reference",
+    "normals",
     "plausibility",
     "value_limits",
 )
@@ -1138,12 +1140,15 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
         selection = {"filter": words[0], "count": int(_statistics_words(" ".join(words[1:]))["count"])}
     options: dict[str, Any] = dict.fromkeys(_STATISTICS_OPTION_KEYS)
     options["by"] = []
+    options["normals"] = False
     options["plausibility"] = {check: default_mode(check) for check in CHECKS}
     for key, text in _statistics_words(parsed.get("search") or "").items():
         if key == "plausibility":
             options[key].update(word.split(":") for word in text.split(","))
         elif key in _STATISTICS_OPTION_LISTS:
             options[key] = text.split(",")
+        elif key == "normals":
+            options[key] = text == "true"
         elif key in _STATISTICS_OPTION_INTEGERS:
             options[key] = int(text)
         else:
@@ -1188,6 +1193,17 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
                     "groups": [],
                 }
             )
+            if record.get("years_needed") is not None:
+                first_year, last_year = (int(year) for year in options["reference"].split("/"))
+                entry["reference"] = {
+                    "start_year": first_year,
+                    "end_year": last_year,
+                    "years_expected": last_year - first_year + 1,
+                    "years_needed": int(record["years_needed"]),
+                    "years_used_min": int(record["years_used_min"]),
+                    "years_used_max": int(record["years_used_max"]),
+                    "complete": record["reference_complete"] == "true",
+                }
             series.append(entry)
             if (key := (entry["station_id"], resolution, dataset, name)) in index:
                 msg = f"a series twice: {key}"

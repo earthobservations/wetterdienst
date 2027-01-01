@@ -7,7 +7,8 @@ the coldest winter, the wettest months.
 
 It finds [the longest run](#longest-runs) of days that meet a condition (a dry spell) and reads the values through a
 [moving window](#moving-windows) (the wettest three days), and gives [medians and percentiles](#medians-and-percentiles).
-Its days and hours are those of UTC or of [a time zone](#local-time).
+Its days and hours are those of UTC or of [a time zone](#local-time). It
+[compares with a reference period](#compared-with-a-reference-period): was July warmer than normal?
 For single readings and records, ask [Get values](values.md) and [choose the rows](choose-the-rows.md).
 
 <!-- example -->
@@ -269,6 +270,18 @@ long and the units are those of `values`.
   The month a `year` begins; left out, January. The year is named by the year it ends in: with `12` the winter
   2023/24 is 2024. Needs `year` in `by`. Example: `year_start=12`
 
+- **`reference`** · text · optional
+
+  A [reference period](#compared-with-a-reference-period) of whole years, both ends included, at least ten and over:
+  each group gets the `normal` of those years, computed from the station's readings, its `anomaly` and, for a `sum`,
+  `percent_of_normal`. One `aggregate` of `mean`, `sum` and `count`, and `year` in `by`. Daily, monthly and annual
+  values. Example: `reference=1991/2020`
+
+- **`normals`** · true or false · default `false`
+
+  The normals of `reference` alone, without years: `by=month`, `month,day` or none, and no `timestamp`.
+  Example: `normals=true`
+
 <!-- /parameters -->
 
 ### Plausibility
@@ -354,7 +367,7 @@ only flags a value, which then counts like any other. A check left out has the s
 - **`sort`** · text · optional
 
   The order of the groups: the aggregates asked for, the columns of `by`, `station_id`, `searched`, `expected`,
-  `complete`; `-` for descending. Example: `sort=-count`
+  `complete`, and with a `reference` `normal`, `anomaly`, `percent_of_normal`; `-` for descending. Example: `sort=-count`
 
 - **`first`** · whole number, 1 to 10000 · optional
 
@@ -432,7 +445,8 @@ One object per series (a station and a parameter) in `series`, and `metadata`:
 | --- | --- |
 | `series[]` | the station and parameter, its unit, and what was searched: `first_timestamp`, `last_timestamp`, `searched`, `expected`, `gaps` |
 | `series[].over_groups` | per aggregate, the number of groups and of complete ones with a value, and the `min`, `max` and `mean` over those |
-| `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`, `longest_run`), `searched`, `expected`, `missing_run` (only with `max_missing_run`), `complete` |
+| `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`, `longest_run`), with a `reference` `normal`, `anomaly`, `percent_of_normal` (of a `sum`) and `reference_years`, `searched`, `expected`, `missing_run` (only with `max_missing_run`), `complete` |
+| `series[].reference` | with a `reference`: [how complete it is](#compared-with-a-reference-period) |
 | `metadata` | [source, licence, your request, warnings](answers.md), and `search` with the options as read, the window and the totals |
 
 <details>
@@ -676,6 +690,110 @@ a `sum` and percentiles are given. A total of precipitation needs every day: lea
   gap). The same holds for a month that the window or the start of the record cuts by up to four days. Leave the running
   month out, or compare `searched` with `expected`.
 
+## Compared with a reference period
+
+Was July 2024 wetter, and warmer, than normal at Dresden (station `01048`)?
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/precipitation_amount" \
+  -d "stations=01048" \
+  -d "timestamp=2024-07" \
+  -d "aggregate=sum" \
+  -d "by=year,month" \
+  -d "reference=1991/2020"
+```
+
+The group says 63.8 mm, 84.5 mm normal, an `anomaly` of -20.7 mm and 75 % of normal:
+
+```json
+{"year": 2024, "month": 7, "sum": 63.8, "normal": 84.516667, "anomaly": -20.716667,
+ "percent_of_normal": 75.488069, "reference_years": 30, "searched": 31, "expected": 31, "complete": true}
+```
+
+The mean temperature of the same month was 20.59 °C, 1.19 °C above its normal of 19.40 °C.
+
+- `normal` is the normal of the group: of that month, of that year, of that calendar day.
+- `anomaly` is the value less the `normal`, in the unit of the value. It is a difference: in °F a normal of 50 and an
+  anomaly of 1.8 are 1 K above 10 °C.
+- `percent_of_normal` is of a `sum` only, and null where the normal is 0 or below and for a temperature, whose
+  share depends on the zero of its scale.
+- `anomaly` and `percent_of_normal` are null where the group is not `complete`, such as the running month; the
+  `normal` is still given. `max_missing` is about the group, not about the reference years: a running year that it
+  makes complete is compared with the normal of a whole year.
+- `reference_years` is the number of years behind the normal; of a year, the fewest behind any of its months.
+  `series[].reference` says how complete the reference is: `years_expected`, `years_needed`, `years_used_min`,
+  `years_used_max` and `complete`.
+
+The reference years are read whatever `timestamp` and `periods` say. `filter` on `month`, `day` and `value` applies to
+them as to the groups; `year` only chooses the groups that are shown. With `year_start=12` the years of `reference`
+are named as the groups are: the winters 1991/2020 begin in December 1990.
+
+`normals=true` gives the normals alone, for a climate chart (`by=month`, `month,day` or none):
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount" \
+  -d "stations=01048" \
+  -d "aggregate=mean" \
+  -d "by=month" \
+  -d "reference=1991/2020" \
+  -d "normals=true"
+```
+
+<details>
+<summary>How a normal is made</summary>
+
+As in WMO-No. 1203, *WMO Guidelines on the Calculation of Climate Normals* (2017), page numbers of which are given:
+
+1. One value for each calendar month and reference year: the `mean`, `sum` or `count` of the month. A month counts
+   for a `mean` or a `count` if it lacks at most 10 days, and at most 4 in a row (page 7, 8); for a `sum` only if it
+   lacks none (page 7). These limits are fixed and do not follow `max_missing`.
+2. The normal of a month is the average over the years that count, and there is none where fewer than 80 % of the
+   reference years count (page 8): 24 of 30. No normal, no `anomaly`, and the warning `reference-incomplete`.
+3. A `count` is averaged as the share of the days observed and turned back into days, February having 28.25
+   (pages 5 and 6).
+4. A year or a season is made from the normals of its months (page 6): their sum for a `sum` and a `count`, their
+   average for a `mean`, and none where a month has none.
+5. A calendar day (`by` with `day`) is the average of that day over the reference years, unsmoothed; 29 February needs
+   80 % of the leap years, also where a `filter` on `day` leaves February that day alone.
+6. Where a group holds parts of months only (`by` with `day`, or a `filter` on `day`), rule 1 does not apply:
+   `max_missing` and `max_missing_run` do. A group of several months (a year of the first ten days of each month)
+   shares `max_missing` among them, rounded down: with `max_missing=30` and twelve months, a reference month may lack 2.
+
+A reference month is counted by one reading for each day, the first where the source has more. Values a `hard` check
+withholds in the reference years are missing there; `rejected-by-plausibility` counts them only where `timestamp`
+holds the reference years.
+
+Two points where wetterdienst differs from the WMO:
+
+- The average of a `mean` over months is weighted by the length of the months, as the year's own `mean` is. The WMO
+  takes the plain average of the twelve monthly normals and recommends against weighting for values that are
+  exchanged internationally (page 6). For Dresden in 2026 the anomaly of the year is +0.76 °C here and +0.80 °C the
+  other way.
+- Neither the monthly values nor the monthly normals are rounded before they are averaged (page 11 recommends one
+  decimal).
+
+</details>
+
+<details>
+<summary>Not a published normal</summary>
+
+The normals are computed by wetterdienst from the station's readings as they are. They are not homogenised and are not
+the normals a provider publishes. DWD publishes temperature normals of homogenised series: against them, ours differ
+by up to 0.1 °C in a month and by about 0.1 °C in a year at Dresden and Hamburg, while the precipitation normals and
+frost days agree. Homogenisation is the likely cause of the difference; it has not been shown to be the only one.
+A station's own `..._normal` parameters, such as ECCC's, are the provider's and are separate.
+
+</details>
+
+A normal is refused, with a hint, for `min`, `max`, `earliest`, `latest`, `median`, percentiles, `longest_run`,
+`window`, `timezone`, more than one aggregate, hourly and finer values, and forecast networks.
+
 ## Local time
 
 `timezone=Europe/Berlin` reads `year`, `month`, `day` and `hour` by the clock of that zone, in `filter`, `by`, `sort`
@@ -858,7 +976,8 @@ The hosted server reads up to 100 stations and 10,000,000 estimated readings, ho
 <details>
 <summary>What counts against them</summary>
 
-The stations and the readings read are held to the limits of `values` as a request with `first` is, but
+With a `reference` the readings and files of the reference years are counted with those of the request. The
+stations and the readings read are held to the limits of `values` as a request with `first` is, but
 under `stream_rows` alone (`values` takes the larger of it and `rows`), whatever the format. A request of more than 100
 series (stations times parameters) is refused before a
 station is read (`series`): "This request has 240 series, more than the 100 an answer reports: name fewer stations or
@@ -1056,5 +1175,5 @@ curl -G "https://wetterdienst.eobs.org/api/v1/statistics" \
 
 ## Not yet
 
-`by=decade` and `by=season` are not
+Normals are made of `mean`, `sum` and `count` only, from the station's own readings. `by=decade` and `by=season` are not
 options yet and their names are reserved: no column, option or parameter is given another meaning.
