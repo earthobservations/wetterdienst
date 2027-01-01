@@ -46,14 +46,11 @@ from wetterdienst.util.polars_util import read_fwf_from_df
 from wetterdienst.util.xml import iterparse_xml
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Sequence
     from typing import BinaryIO
 
     from wetterdienst.metadata.resolution import Resolution
-    from wetterdienst.model.group_statistics import StatisticsRun
     from wetterdienst.model.metadata import CoverageResolution, ResolutionModel
-    from wetterdienst.model.result import ValuesResult
-    from wetterdienst.model.row_selection import RowSelection
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -541,11 +538,6 @@ class DwdDmoValues(TimeseriesValues[DatasetModel]):
         # directories already reported as naming nothing, so one empty listing is one line rather
         # than one per station of an `all_stations` request
         self._listings_warned_about: set[str] = set()
-
-    def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
-        """Walk the stations, looking up each run anew: a later walk of these values may find a newer one."""
-        self._begin_or_end_walk()
-        yield from super()._walk(selection, statistics)
 
     def _forget_walk_state(self) -> None:
         self.kml.forget_runs()

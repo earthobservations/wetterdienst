@@ -1163,3 +1163,59 @@ def test_an_answer_without_any_data_is_not_kept(
     for _ in range(2):
         assert reader.read([("hourly", "data", "temperature_air_2m")], start, start + dt.timedelta(hours=1)).is_empty()
     assert len(edr_server.data_requests()) == times_asked
+
+
+@pytest.mark.parametrize(
+    ("window", "with_reference"),
+    [((_at(2021, 1, 1), _at(2021, 12, 31)), True), ((_at(1991, 1, 1), _at(2020, 12, 31)), False)],
+    ids=["other years than the reference", "the years of the reference"],
+)
+def test_statistics_counts_the_requests_of_the_window_and_the_reference_years_once(
+    edr_server: EdrStub, reader: Reader, monkeypatch: pytest.MonkeyPatch, window: tuple, *, with_reference: bool
+) -> None:
+    """The reference years a second reader asks for count against the quota, and a request of both once (GH-5454)."""
+    counted = []
+    for start, end in [window, (_at(1991, 1, 1), _at(2020, 12, 31))][: 2 if with_reference else 1]:
+        bounds = edr.stamp_bounds(start, end, Resolution.DAILY, NOW)
+        parameters = len(reader.values([("daily", "data")], start, end)._sr.request.metadata.daily.data.parameters)  # noqa: SLF001
+        counted.append(edr.estimate_requests(1, *bounds, resolution=Resolution.DAILY, now=NOW, parameters=parameters))
+    values = reader.values([("daily", "data", "precipitation_amount")], *window)
+    arguments = {"aggregate": "sum", "by": "year", "reference": "1991/2020"}
+
+    monkeypatch.setattr(edr, "MAX_REQUESTS", sum(counted) - 1)
+    with pytest.raises(RequestError, match=f"takes {sum(counted):,} requests"):
+        values.statistics(**arguments)
+    assert edr_server.data_requests() == []
+
+    monkeypatch.setattr(edr, "MAX_REQUESTS", sum(counted))
+    values.statistics(**arguments)
+    assert edr_server.data_requests()
+    # the values keep nothing of the reference years for the walk after
+    monkeypatch.setattr(edr, "MAX_REQUESTS", counted[0])
+    list(values.query())
+
+
+def test_without_a_cache_a_request_of_both_readers_counts_twice(
+    edr_server: EdrStub, reader: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is sent twice then: a window ending at midnight asks the requests of the reference years again (GH-5454)."""
+    monkeypatch.setenv("WD_CACHE_DISABLE", "true")
+    _serve(edr_server, World.generated(Resolution.DAILY, [DE_BILT], _at(1991, 1, 1), 10958))
+    values = reader.values([("daily", "data", "precipitation_amount")], _at(1991, 1, 1), _at(2020, 12, 31))
+    monkeypatch.setattr(edr, "MAX_REQUESTS", 1)
+    with pytest.raises(RequestError, match="takes 60 requests"):
+        values.statistics("sum", by="year", reference="1991/2020")
+    monkeypatch.setattr(edr, "MAX_REQUESTS", 60)
+    values.statistics("sum", by="year", reference="1991/2020")
+    assert len(edr_server.data_requests()) == 60
+
+
+def test_statistics_over_the_quota_is_refused_before_anything_is_asked(edr_server: EdrStub, reader: Reader) -> None:
+    """As `all` refuses it: 16 stations of 10 years of 10-minute values (GH-5454)."""
+    stations = list(catalogue.LOCATIONS)
+    values = reader.values([("10_minutes", "data")], _at(2016, 1, 1), _at(2025, 12, 31), stations)
+
+    with pytest.raises(RequestError, match="requests of KNMI's EDR API"):
+        values.statistics("count")
+
+    assert edr_server.data_requests() == []

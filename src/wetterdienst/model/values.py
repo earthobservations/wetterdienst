@@ -684,6 +684,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     def _forget_walk_state(self) -> None:
         """Forget what a provider keeps for the length of one walk, as a run looked up or a source that failed."""
 
+    def _check_walk(self) -> None:
+        """Refuse, before anything is asked, a walk the provider cannot answer (KNMI: the quota of the key)."""
+
     def _walk_memory(self) -> AbstractContextManager[None]:
         """Hold what a provider remembers in context variables for the length of one walk, where `_one_walk` asks."""
         return nullcontext()
@@ -827,7 +830,25 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return self._walk(self._row_selection(rows, whole=self._finishing_rows))
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
-        """Walk the stations of the request, each reduced by `selection` or fed to `statistics` where there is one."""
+        """Walk the stations of the request, each reduced by `selection` or fed to `statistics` where there is one.
+
+        Every walk passes here (`query`, `statistics`), so what a provider does for one walk goes into the hooks called
+        here, never into an override of `query`: the state is forgotten before and after, unless the walk is a round of
+        a longer one (`_one_walk`), and `_check_walk` refuses before the first request. Two walks of one values object
+        are not to be interleaved: each forgets what the other holds.
+        """
+        self._begin_or_end_walk()
+        try:
+            self._check_walk()
+            yield from self._walk_stations(selection, statistics)
+        finally:
+            # a result keeps the values object, and so what is held here, for as long as its caller keeps it
+            self._begin_or_end_walk()
+
+    def _walk_stations(
+        self, selection: RowSelection | None, statistics: StatisticsRun | None
+    ) -> Iterator[ValuesResult]:
+        """Walk the stations, once the walk is set up (`_walk`)."""
         self._stations_read = 0
         self._names = None
         ids = station_ids_read(self._sr) if self._window_rule_allowed else None
@@ -2141,12 +2162,16 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             covered = covers_window(self._sr, window_of_reference)
             self._reference = (window_of_reference, None if covered else self._of_window(*window_of_reference))
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
-        with self._showing_progress(self._progress_bar("statistics")):
-            updated: list[dt.datetime] = [
-                result.data_updated_at
-                for result in tqdm(self._walk(None, run), total=len(self._sr.station_id), file=tqdm_out)
-                if result.data_updated_at is not None
-            ]
+        try:
+            with self._showing_progress(self._progress_bar("statistics")):
+                updated: list[dt.datetime] = [
+                    result.data_updated_at
+                    for result in tqdm(self._walk(None, run), total=len(self._sr.station_id), file=tqdm_out)
+                    if result.data_updated_at is not None
+                ]
+        finally:
+            # the reader of the reference years goes with its walk, and the walks after count and read none
+            self._reference = None
         return run.finish(self._sr, stations_read=self._stations_read, data_updated_at=newest(updated))
 
     def _of_window(self, start: dt.datetime, end: dt.datetime) -> TimeseriesValues:
