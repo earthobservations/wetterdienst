@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Klimat miejsca",
-    "subtitle": "Temperatura i opady w kolejnych miesiącach roku na stacji meteorologicznej w Niemczech lub gdziekolwiek na świecie.",
+    "subtitle": "Temperatura i opady w kolejnych miesiącach roku oraz dni z mrozem i upałem w każdym roku, na stacji meteorologicznej w Niemczech lub gdziekolwiek na świecie.",
     "aboutButton": "O klimacie miejsca",
     "station": "Stacja",
     "since": "od {year}",
@@ -2744,6 +2744,61 @@
     "stopped": "seria od {from} do {to}",
     "ghcnNote": "Doba w NOAA to doba obserwacyjna samej stacji: opady i temperatury są odczytywane o różnych godzinach w różnych krajach. Wartości oznaczone przez NOAA jako podejrzane liczą się jako brakujące. Stacja mogła w trakcie serii zostać przeniesiona lub otrzymać nowe przyrządy.",
     "unknownStation": "W tym źródle nie ma stacji {id}.",
-    "nothing": "Ta stacja nie ma ani jednego pełnego miesiąca temperatury ani opadów."
+    "nothing": "Ta stacja nie ma ani jednego pełnego miesiąca temperatury ani opadów.",
+    "viewLabel": "Co pokazać",
+    "daysTitle": "Dni w roku po przekroczeniu progu",
+    "daysNote": "Jeden słupek na rok, każdy wykres z własną skalą od zera. Linia przerywana to średnia z okresu odniesienia.",
+    "averageDays": "{period}: średnio {days} dni w roku",
+    "noAverage": "Brak średniej dla {period}: potrzeba {needed} pełnych lat, jest {years}",
+    "daysIncomplete": "Lata z brakującymi dniami są narysowane jako puste i oznaczone trójkątem. Ich liczba dotyczy dni z pomiarem, więc było ich co najmniej tyle, i nie wchodzą do średnich: {years}.",
+    "atLeast": "co najmniej {days}",
+    "yearDays": "{year}: {count} dzień | {year}: {count} dni | {year}: {count} dni",
+    "yearDaysAtLeast": "{year}: co najmniej {count} dzień | {year}: co najmniej {count} dni | {year}: co najmniej {count} dni",
+    "daysMeasured": "pomiary z {searched} z {expected} dni",
+    "noData": "{year}: brak danych",
+    "tapHint": "Dotknij słupka lub użyj strzałek, aby odczytać liczbę dla roku.",
+    "southern": "Ta stacja leży na południe od równika: lato przypada tu na przełom roku, więc dni letnie, upalne i noce tropikalne danego roku pochodzą z końca jednego lata i początku następnego.",
+    "noTemperature": "Ta stacja nie ma dobowych temperatur maksymalnych ani minimalnych do policzenia.",
+    "views": {
+      "chart": "Diagram klimatyczny",
+      "days": "Dni charakterystyczne"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Dni przymrozkowe",
+        "short": "Przymrozek",
+        "rule": "minimum poniżej 0 °C",
+        "none": "Ani jednego dnia przymrozkowego w {count} roku serii | Ani jednego dnia przymrozkowego w {count} latach serii | Ani jednego dnia przymrozkowego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia przymrozkowego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia przymrozkowego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia przymrozkowego wśród zmierzonych dni w {count} latach serii"
+      },
+      "ice": {
+        "title": "Dni mroźne",
+        "short": "Mróz",
+        "rule": "maksimum poniżej 0 °C",
+        "none": "Ani jednego dnia mroźnego w {count} roku serii | Ani jednego dnia mroźnego w {count} latach serii | Ani jednego dnia mroźnego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia mroźnego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia mroźnego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia mroźnego wśród zmierzonych dni w {count} latach serii"
+      },
+      "summer": {
+        "title": "Dni letnie",
+        "short": "Letnie",
+        "rule": "maksimum co najmniej 25 °C",
+        "none": "Ani jednego dnia letniego w {count} roku serii | Ani jednego dnia letniego w {count} latach serii | Ani jednego dnia letniego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia letniego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia letniego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia letniego wśród zmierzonych dni w {count} latach serii"
+      },
+      "hot": {
+        "title": "Dni upalne",
+        "short": "Upał",
+        "rule": "maksimum co najmniej 30 °C",
+        "none": "Ani jednego dnia upalnego w {count} roku serii | Ani jednego dnia upalnego w {count} latach serii | Ani jednego dnia upalnego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia upalnego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia upalnego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia upalnego wśród zmierzonych dni w {count} latach serii"
+      },
+      "tropical": {
+        "title": "Noce tropikalne",
+        "short": "Tropikalne",
+        "rule": "minimum co najmniej 20 °C",
+        "none": "Ani jednej nocy tropikalnej w {count} roku serii | Ani jednej nocy tropikalnej w {count} latach serii | Ani jednej nocy tropikalnej w {count} latach serii",
+        "noneMeasured": "Ani jednej nocy tropikalnej wśród zmierzonych dni w {count} roku serii | Ani jednej nocy tropikalnej wśród zmierzonych dni w {count} latach serii | Ani jednej nocy tropikalnej wśród zmierzonych dni w {count} latach serii"
+      }
+    }
   }
 }

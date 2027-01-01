@@ -8,19 +8,19 @@
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-light.webp" width="780" height="2128">
-<img src="/shots/climate/result-wide-light.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="997" loading="lazy" :zoom="false">
+<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-light.webp" width="780" height="2258">
+<img src="/shots/climate/result-wide-light.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="1018" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-dark.webp" width="780" height="2128">
-<img src="/shots/climate/result-wide-dark.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="997" loading="lazy" :zoom="false">
+<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-dark.webp" width="780" height="2258">
+<img src="/shots/climate/result-wide-dark.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="1018" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The climate of Hamburg, 1991 to 2020. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
 
 ## What you can do
 
-Three steps take you from a place to its climate.
+Four steps take you from a place to its climate.
 
 ### 1. Choose a station
 
@@ -35,6 +35,22 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 ### 3. Change the period
 
 **Reference period** takes the averages over 1991 to 2020, over 1961 to 1990 or over the station's whole record.
+
+### 4. See the threshold days
+
+**Threshold days** shows a bar for every year of the record: frost days, ice days, summer days, hot days and tropical nights, as far as the station measures the daily minimum and maximum. The dashed line is the average of the reference period. Tap a bar, or move to it with the arrow keys, for a year's number; a hollow bar is a year with missing days, whose number reads "at least". A threshold that no day of the record has passed is said in a sentence in place of its chart. **Show as table** lists every year.
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/climate/days-narrow-light.webp" width="780" height="1512">
+<img src="/shots/climate/days-wide-light.webp" alt="The threshold days of Hamburg-Fuhlsbüttel: one chart of bars for each of frost, ice, summer and hot days and tropical nights, a bar a year, with the average of 1991 to 2020 as a dashed line" width="1100" height="408" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/climate/days-narrow-dark.webp" width="780" height="1512">
+<img src="/shots/climate/days-wide-dark.webp" alt="The threshold days of Hamburg-Fuhlsbüttel: one chart of bars for each of frost, ice, summer and hot days and tropical nights, a bar a year, with the average of 1991 to 2020 as a dashed line" width="1100" height="408" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The threshold days of Hamburg. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
 
 ## Example
 
@@ -118,6 +134,34 @@ Two requests of [`statistics`](../usage/restapi.md) by year and month, and a thi
 
 ```{include} ../../app/i18n/about/climate.en.md
 :start-after: ### What is different outside Germany?
+:end-before: ### What are threshold days?
+```
+
+</details>
+
+<details>
+<summary>
+
+### What are threshold days?
+
+</summary>
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ### What are threshold days?
+:end-before: ### Why are some bars hollow?
+```
+
+</details>
+
+<details>
+<summary>
+
+### Why are some bars hollow?
+
+</summary>
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ### Why are some bars hollow?
 ```
 
 </details>

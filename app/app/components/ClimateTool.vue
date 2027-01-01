@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { ResponseWarning, Station, StatisticsResponse } from '#shared/types/api'
-import type { ClimateMonths, ClimateSource } from '~/utils/climate-model'
+import type { Station } from '#shared/types/api'
+import type { ClimateStatistics } from '~/components/ClimateRead.vue'
+import type { ClimateSource } from '~/utils/climate-model'
 import type { Reference } from '~/utils/climate-rules'
-import type { ProviderTerms } from '~/utils/provider-credit'
 import SavePlace from '~/components/SavePlace.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
+import { readThresholds, thresholdQueries } from '~/utils/climate-days'
 import {
   DATASETS,
   fetchClimateStations,
@@ -13,29 +14,28 @@ import {
   monthlyPrecipitationQuery,
   monthlyTemperatureQuery,
   NETWORKS,
-  normalsOf,
   readMonths,
   wasSkipped,
 } from '~/utils/climate-model'
-import { annualOf, REFERENCES, yearsNeeded, yearsOfReference } from '~/utils/climate-rules'
-import { climateScale } from '~/utils/climate-scale'
-import { formatNumber } from '~/utils/format'
+import { REFERENCES } from '~/utils/climate-rules'
 import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_STATIONS_QUERY } from '~/utils/map-tool'
 import { isOutage } from '~/utils/request-error'
 import { draftOfStation } from '~/utils/saved-places'
 import { gaveUpWaiting, GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
-// The climate of a place (GH-4791): the normals of the months of a station of DWD or of NOAA's GHCN daily (the source is in the link as `provider` and
-// `network`, as in the stripes). Two `statistics` requests for a station (three at one of GHCN with no maximum and minimum); the reference period is applied
-// here, so that changing it asks for nothing.
+// The climate of a place (GH-4791): a station of DWD or of NOAA's GHCN daily (the source is in the link as `provider` and `network`, as in the stripes), and
+// what of it is shown (`view`): the climate chart of the normals of its months, or the days a year past thresholds. Each view asks for what it needs when it is
+// first shown; the reference period is applied here, so that changing it asks for nothing.
 
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const formatLanguage = useFormatLanguage()
-const localePath = useAppLocalePath()
 
+const VIEWS = ['chart', 'days'] as const
+const view = ref<typeof VIEWS[number]>(VIEWS.find(one => one === route.query.view) ?? 'chart')
+const viewOptions = computed(() => VIEWS.map(value => ({ value, label: t(`climate.views.${value}`) })))
+const viewId = useId()
 const reference = ref<Reference>(REFERENCES.find(one => one === route.query.reference) ?? '1991-2020')
 const referenceItems = computed(() => REFERENCES.map(value => ({ value, label: value === 'all' ? t('climate.wholeRecord') : value.replace('-', '–') })))
 
@@ -181,134 +181,36 @@ function changeSource(value: ClimateSource) {
 }
 // the address is written when a link's station arrives too: never over a move of the reader's that is under way (GH-5147)
 const whenStill = useWhenStill()
-watch([source, () => selected.value?.station_id, reference], () => {
+watch([source, () => selected.value?.station_id, view, reference], () => {
   void whenStill(() => {
-    router.replace({ query: { ...(source.value === 'ghcn' ? NETWORKS.ghcn : {}), ...(wanted.value ? { station: wanted.value } : {}), reference: reference.value } }).catch(() => {})
+    router.replace({ query: { ...(source.value === 'ghcn' ? NETWORKS.ghcn : {}), ...(wanted.value ? { station: wanted.value } : {}), ...(view.value === 'chart' ? {} : { view: view.value }), reference: reference.value } }).catch(() => {})
   })
 })
 
 // -- the reads --------------------------------------------------------------------------------------------------------------
-interface Loaded { station: Station, source: ClimateSource, months: ClimateMonths, provider: ProviderTerms | null, warnings: ResponseWarning[] }
-const loaded = shallowRef<Loaded | null>(null)
-const loading = ref(false)
-const failure = ref<string | null>(null)
-let controller: AbortController | null = null
-
-/** How often the read has failed, so that a Retry that fails too is announced again */
-const failures = ref(0)
-/** With `retrying`, what is on the screen stays, with its busy Retry, until there is an answer */
-async function load(retrying = false) {
-  const station = selected.value
-  controller?.abort()
-  if (!retrying)
-    failure.value = null
-  if (!station) {
-    loaded.value = null
-    return
-  }
-  const mine = controller = new AbortController()
-  loading.value = true
-  const read = (query: Record<string, string>) => $fetch<StatisticsResponse>('/api/statistics', { query, ...API_FETCH, signal: mine.signal })
-  const of = source.value
-  try {
-    // the temperatures first: they make the server read the station's files, which the others take from its cache
-    const temperature = await read(monthlyTemperatureQuery(of, station.station_id))
-    const precipitation = await read(monthlyPrecipitationQuery(of, station.station_id))
-    const meanOnly = of === 'ghcn' && !readMonths(of, temperature, precipitation).series.mean.some(month => month.value !== null) ? await read(monthlyMeanQuery(station.station_id)) : undefined
-    if (controller !== mine)
-      return
-    const answers = [temperature, precipitation, ...(meanOnly ? [meanOnly] : [])]
-    failure.value = null
-    const provider = answers.find(answer => answer.metadata?.provider)?.metadata?.provider
-    loaded.value = {
-      station,
-      source: of,
-      months: readMonths(of, temperature, precipitation, meanOnly),
-      provider: provider ? { attribution: provider.attribution ?? null, license: provider.license ?? null } : null,
-      // what a reader must know of the answer: an outage, a cut answer or the mirror of NOAA's data, not the notes of `statistics` on its own rules
-      warnings: answers.flatMap(answer => answer.metadata?.warnings ?? []).filter(warning => ['file-skipped', 'timeout-partial', 'source-fallback'].includes(warning.code)).filter((warning, index, all) => all.findIndex(other => other.code === warning.code) === index),
-    }
-  }
-  catch (error) {
-    if (controller === mine && !mine.signal.aborted) {
-      // a Retry of a partial answer that fails leaves what there is on the screen, and says so beside it
-      if (!retrying)
-        loaded.value = null
-      failure.value = describeFetchError(error)
-      failures.value++
-    }
-  }
-  finally {
-    if (controller === mine)
-      loading.value = false
-  }
+async function readChart(statistics: ClimateStatistics, of: ClimateSource, station: string) {
+  // the temperatures first: they make the server read the station's files, which the others take from its cache
+  const temperature = await statistics(monthlyTemperatureQuery(of, station))
+  const precipitation = await statistics(monthlyPrecipitationQuery(of, station))
+  const meanOnly = of === 'ghcn' && !readMonths(of, temperature, precipitation).series.mean.some(month => month.value !== null) ? await statistics(monthlyMeanQuery(station)) : undefined
+  return { data: readMonths(of, temperature, precipitation, meanOnly), answers: [temperature, precipitation, ...(meanOnly ? [meanOnly] : [])] }
 }
-watch(() => selected.value?.station_id, () => load(), { immediate: true })
-const { busy: readRetrying, retry: retryRead } = useRetry(() => load(true))
-useRetryWhenOnline(() => !!failure.value, retryRead)
-/** The provider did not deliver a file, or the server did not read everything in time: what is missing is no fact about the station */
-const partial = computed(() => !!loaded.value?.warnings.some(warning => warning.code === 'file-skipped' || warning.code === 'timeout-partial'))
+async function readDays(statistics: ClimateStatistics, of: ClimateSource, station: string) {
+  const [first, ...others] = thresholdQueries(of, station)
+  const answers = [await statistics(first!)]
+  answers.push(...await Promise.all(others.map(statistics)))
+  return { data: readThresholds(answers), answers }
+}
+/** The stripes are made for the stations of DWD that still report, and of GHCN for those of their list, which has the temperatures for it */
+const striped = computed(() => source.value === 'ghcn' ? !!listed.value?.some(station => station.station_id === selected.value?.station_id) : !stopped.value)
 
 // the notices with a Retry take themselves away where it works: the focus goes on to what it was for
-const resultBox = useTemplateRef<HTMLElement>('resultBox')
-const readNotice = useTemplateRef<HTMLElement>('readNotice')
-useFocusAfterRetry(() => !!failure.value && !loaded.value, readNotice, resultBox)
 const linkNotice = useTemplateRef<HTMLElement>('linkNotice')
 // (a station there is none of leaves the words and takes the Retry away: the focus goes to the picker then)
 useFocusAfterRetry(() => !!linkedFailure.value && !linkedFailure.value.missing, linkNotice, () => foldButton.value?.$el ?? pickerBox.value)
 const listNotice = useTemplateRef<HTMLElement>('listNotice')
 const listOutage = computed(() => !!stationsData.value?.outage)
 useFocusAfterRetry(listOutage, listNotice, () => pickerBox.value)
-const partialNotice = useTemplateRef<HTMLElement>('partialNotice')
-useFocusAfterRetry(partial, partialNotice, resultBox)
-onBeforeUnmount(() => controller?.abort())
-
-// -- what is made of them ---------------------------------------------------------------------------------------------------
-const monthName = (month: number, style: 'short' | 'long' | 'narrow') => new Intl.DateTimeFormat(formatLanguage.value, { month: style, timeZone: 'UTC' }).format(Date.UTC(2001, month - 1, 1))
-const monthsShort = computed(() => Array.from({ length: 12 }, (_, index) => monthName(index + 1, 'short')))
-const monthsNarrow = computed(() => Array.from({ length: 12 }, (_, index) => monthName(index + 1, 'narrow')))
-const referenceName = computed(() => reference.value === 'all' ? t('climate.wholeRecord') : reference.value.replace('-', '–'))
-const number = (value: number | null, digits: number) => value === null ? '–' : formatNumber(value, formatLanguage.value, digits)
-const temperature = (value: number | null) => value === null ? '–' : `${number(value, 1)}\u00A0°C`
-const precipitation = (value: number | null) => value === null ? '–' : `${number(value, 0)}\u00A0mm`
-
-const span = computed(() => yearsOfReference(reference.value))
-const recordYears = computed(() => Object.values(loaded.value?.months.series ?? {}).flatMap(months => months.filter(one => one.value !== null).map(one => one.year)))
-const meanName = computed(() => t(loaded.value?.months.method === 'midpoint' ? 'climate.series.midpoint' : 'climate.series.mean'))
-
-const normals = computed(() => {
-  const months = loaded.value?.months
-  if (!months)
-    return null
-  const all = normalsOf(months, reference.value)
-  const ids = ['min', 'mean', 'max', 'precipitation'] as const
-  // the series the station has a complete month of at all: one it never had (a station that reads rain alone) is no gap of the reference
-  const had = ids.filter(id => months.series[id].some(one => one.value !== null))
-  const values = { min: all.min.map(one => one.value), mean: all.mean.map(one => one.value), max: all.max.map(one => one.value), precipitation: all.precipitation.map(one => one.value) }
-  return {
-    ...values,
-    empty: !had.length,
-    fewest: had.length ? Math.min(...had.flatMap(id => all[id].map(one => one.years))) : 0,
-    annualMean: annualOf(values.mean, 'mean'),
-    annualPrecipitation: annualOf(values.precipitation, 'sum'),
-    missing: had.some(id => values[id].includes(null)),
-    drawn: had.some(id => values[id].some(value => value !== null)),
-  }
-})
-const normalRows = computed(() => {
-  const now = normals.value
-  if (!now)
-    return []
-  const row = (name: string, max: number | null, mean: number | null, min: number | null, rain: number | null) => [name, number(max, 1), number(mean, 1), number(min, 1), number(rain, 0)]
-  return [
-    ...Array.from({ length: 12 }, (_, index) => row(monthName(index + 1, 'long'), now.max[index]!, now.mean[index]!, now.min[index]!, now.precipitation[index]!)),
-    row(t('climate.year'), annualOf(now.max, 'mean'), now.annualMean, annualOf(now.min, 'mean'), now.annualPrecipitation),
-  ]
-})
-const normalColumns = computed(() => [t('climate.month'), t('climate.columns.max'), t(loaded.value?.months.method === 'midpoint' ? 'climate.columns.midpoint' : 'climate.columns.mean'), t('climate.columns.min'), t('climate.columns.precipitation')])
-const scale = computed(() => climateScale([...(normals.value?.max ?? []), ...(normals.value?.mean ?? []), ...(normals.value?.min ?? [])], normals.value?.precipitation ?? []))
-const hasTemperature = computed(() => [...(normals.value?.max ?? []), ...(normals.value?.mean ?? []), ...(normals.value?.min ?? [])].some(value => value !== null))
-const chartLabel = computed(() => t('climate.chartLabel', { name: loaded.value?.station.name ?? '', period: referenceName.value }))
 </script>
 
 <template>
@@ -363,7 +265,8 @@ const chartLabel = computed(() => t('climate.chartLabel', { name: loaded.value?.
     <ToolPlaceholder v-else-if="!selected" tool="climate" />
     <UCard v-else>
       <template #header>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl v-model="view" :options="viewOptions" :label="t('climate.viewLabel')" :controls="viewId" />
           <label class="flex items-center gap-2 text-sm">
             {{ t('climate.reference') }}
             <USelect v-model="reference" :items="referenceItems" class="min-w-36" :aria-label="t('climate.reference')" />
@@ -371,69 +274,21 @@ const chartLabel = computed(() => t('climate.chartLabel', { name: loaded.value?.
         </div>
       </template>
 
-      <div v-if="loading && !readRetrying" role="status" class="flex h-64 items-center justify-center gap-2 text-muted">
-        <UIcon name="i-ph-circle-notch" class="animate-spin" />{{ t('common.loading') }}
-      </div>
-      <div v-else-if="failure && !loaded" ref="readNotice" class="flex h-40 flex-col items-center justify-center gap-2 text-center">
-        <div :key="failures" role="alert" class="flex flex-col gap-2">
-          <span class="font-medium">{{ t('dataViewer.fetchError') }}</span>
-          <span class="text-sm">{{ failure }}</span>
+      <div :id="viewId">
+        <div v-show="view === 'chart'">
+          <ClimateRead :station="selected" :source="source" :active="view === 'chart'" :read="readChart" :stripes="striped" testid="climate">
+            <template #default="{ data, station, partial }">
+              <ClimateNormals :months="data" :name="station.name ?? ''" :reference="reference" :partial="partial" />
+            </template>
+          </ClimateRead>
         </div>
-        <RetryButton :busy="readRetrying" @retry="retryRead" />
-      </div>
-      <div v-else-if="loaded && normals" ref="resultBox" tabindex="-1" class="flex flex-col gap-4" data-testid="climate-result">
-        <ResponseWarnings v-if="loaded.warnings.length" :warnings="loaded.warnings" />
-        <div v-if="partial" ref="partialNotice" class="flex flex-col items-start gap-2" data-testid="climate-partial">
-          <p class="text-sm">
-            {{ t(loaded.source === 'dwd' ? 'compare.honesty.outage' : 'compare.ghcn.outage') }}
-          </p>
-          <p v-if="failure" :key="failures" role="alert" class="text-sm text-error">
-            {{ t('dataViewer.fetchError') }}{{ t('common.colon') }} {{ failure }}
-          </p>
-          <RetryButton :busy="readRetrying" @retry="retryRead" />
+        <div v-show="view === 'days'">
+          <ClimateRead :station="selected" :source="source" :active="view === 'days'" :read="readDays" :stripes="striped" testid="climate-days">
+            <template #default="{ data, station, partial }">
+              <ClimateDays :years="data" :reference="reference" :latitude="station.latitude ?? 0" :partial="partial" />
+            </template>
+          </ClimateRead>
         </div>
-
-        <p v-if="normals.empty && !partial" role="status" class="text-sm">
-          {{ t('climate.nothing') }}
-        </p>
-        <template v-else-if="!normals.empty">
-          <div>
-            <h2 class="text-lg font-bold">
-              {{ t('climate.chartTitle', { period: referenceName }) }}
-            </h2>
-            <p class="text-sm text-muted">
-              {{ t('climate.annual', { temperature: temperature(normals.annualMean), precipitation: precipitation(normals.annualPrecipitation) }) }}
-            </p>
-          </div>
-          <p v-if="normals.missing && !partial" role="status" class="text-sm">
-            {{ t(span ? 'climate.tooFew' : 'climate.tooFewAll', { needed: yearsNeeded(reference), years: normals.fewest }) }}
-          </p>
-          <ClimateDiagram
-            v-if="normals.drawn" :label="chartLabel" :months="monthsShort" :initials="monthsNarrow" :max="normals.max" :mean="normals.mean" :min="normals.min"
-            :precipitation="normals.precipitation" :mean-name="meanName" :scale="scale"
-          />
-          <div class="flex flex-col gap-1 text-sm text-muted">
-            <p v-if="normals.drawn && hasTemperature" data-testid="climate-scale">
-              {{ t(scale.ratio === 2 ? 'climate.scaleUsual' : 'climate.scaleWet', { mm: scale.ratio * 10 }) }}
-            </p>
-            <p v-if="!partial">
-              {{ span ? t('climate.normalNote', { period: referenceName, needed: yearsNeeded(reference), fewest: normals.fewest }) : t('climate.allNote', { from: Math.min(...recordYears), to: Math.max(...recordYears) }) }}
-            </p>
-            <p v-if="loaded.months.method === 'midpoint'">
-              {{ t('climate.midpointNote') }}
-            </p>
-          </div>
-          <ChartTable :caption="chartLabel" :columns="normalColumns" :rows="normalRows" />
-        </template>
-
-        <p class="text-sm text-muted">
-          {{ t(loaded.source === 'ghcn' ? 'climate.ghcnNote' : 'climate.preliminary') }}
-        </p>
-        <ProviderCredit :terms="loaded.provider" derived />
-        <!-- the stripes are made for the stations of DWD that still report, and of GHCN for those of their list, which has the temperatures for it -->
-        <NuxtLink v-if="loaded.source === 'ghcn' ? listed?.some(station => station.station_id === loaded!.station.station_id) : !stopped" :to="localePath(`/stripes?${loaded.source === 'ghcn' ? 'provider=noaa&network=ghcn&' : ''}station=${loaded.station.station_id}`)" class="text-sm text-primary underline">
-          {{ t('climate.openStripes') }}
-        </NuxtLink>
       </div>
     </UCard>
   </div>

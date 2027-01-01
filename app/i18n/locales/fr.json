@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Climat d'un lieu",
-    "subtitle": "La température et les précipitations au fil des mois, à une station météo en Allemagne ou ailleurs dans le monde.",
+    "subtitle": "La température et les précipitations au fil des mois, et les jours de gel et de chaleur de chaque année, à une station météo en Allemagne ou ailleurs dans le monde.",
     "aboutButton": "À propos du climat d'un lieu",
     "station": "Station",
     "since": "depuis {year}",
@@ -2744,6 +2744,61 @@
     "stopped": "série de {from} à {to}",
     "ghcnNote": "À la NOAA, un jour est la journée d'observation propre à la station : la pluie et les températures sont relevées à des heures différentes selon les pays. Les valeurs que la NOAA signale comme suspectes comptent comme manquantes. Une station a pu être déplacée ou rééquipée au cours de sa série.",
     "unknownStation": "Il n'y a pas de station {id} dans cette source.",
-    "nothing": "Cette station n'a aucun mois complet de température ou de précipitations."
+    "nothing": "Cette station n'a aucun mois complet de température ou de précipitations.",
+    "viewLabel": "Qu'afficher",
+    "daysTitle": "Jours par an au-delà d'un seuil",
+    "daysNote": "Une barre par an, chaque graphique avec sa propre échelle à partir de zéro. La ligne en tirets est la moyenne de la période de référence.",
+    "averageDays": "{period} : {days} jours par an en moyenne",
+    "noAverage": "Pas de moyenne pour {period} : {needed} années complètes nécessaires, {years} disponibles",
+    "daysIncomplete": "Les années avec des jours manquants sont dessinées en creux et marquées d'un triangle. Leur nombre porte sur les jours mesurés, il y en a donc eu au moins autant, et elles sont exclues des moyennes : {years}.",
+    "atLeast": "au moins {days}",
+    "yearDays": "{year} : {count} jour | {year} : {count} jours",
+    "yearDaysAtLeast": "{year} : au moins {count} jour | {year} : au moins {count} jours",
+    "daysMeasured": "{searched} jours mesurés sur {expected}",
+    "noData": "{year} : pas de données",
+    "tapHint": "Touche une barre ou utilise les flèches pour le nombre d'une année.",
+    "southern": "Cette station est au sud de l'équateur : son été chevauche le changement d'année, les jours d'été, de forte chaleur et les nuits tropicales d'une année viennent donc de la fin d'un été et du début du suivant.",
+    "noTemperature": "Cette station n'a ni maximum ni minimum quotidien de température à compter.",
+    "views": {
+      "chart": "Diagramme climatique",
+      "days": "Jours à seuil"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Jours de gel",
+        "short": "Gel",
+        "rule": "minimum inférieur à 0 °C",
+        "none": "Aucun jour de gel en {count} année de la série | Aucun jour de gel en {count} années de la série",
+        "noneMeasured": "Aucun jour de gel parmi les jours mesurés en {count} année de la série | Aucun jour de gel parmi les jours mesurés en {count} années de la série"
+      },
+      "ice": {
+        "title": "Jours sans dégel",
+        "short": "Sans dégel",
+        "rule": "maximum inférieur à 0 °C",
+        "none": "Aucun jour sans dégel en {count} année de la série | Aucun jour sans dégel en {count} années de la série",
+        "noneMeasured": "Aucun jour sans dégel parmi les jours mesurés en {count} année de la série | Aucun jour sans dégel parmi les jours mesurés en {count} années de la série"
+      },
+      "summer": {
+        "title": "Jours d'été",
+        "short": "Été",
+        "rule": "maximum de 25 °C ou plus",
+        "none": "Aucun jour d'été en {count} année de la série | Aucun jour d'été en {count} années de la série",
+        "noneMeasured": "Aucun jour d'été parmi les jours mesurés en {count} année de la série | Aucun jour d'été parmi les jours mesurés en {count} années de la série"
+      },
+      "hot": {
+        "title": "Jours de forte chaleur",
+        "short": "Chaleur",
+        "rule": "maximum de 30 °C ou plus",
+        "none": "Aucun jour de forte chaleur en {count} année de la série | Aucun jour de forte chaleur en {count} années de la série",
+        "noneMeasured": "Aucun jour de forte chaleur parmi les jours mesurés en {count} année de la série | Aucun jour de forte chaleur parmi les jours mesurés en {count} années de la série"
+      },
+      "tropical": {
+        "title": "Nuits tropicales",
+        "short": "Tropicales",
+        "rule": "minimum de 20 °C ou plus",
+        "none": "Aucune nuit tropicale en {count} année de la série | Aucune nuit tropicale en {count} années de la série",
+        "noneMeasured": "Aucune nuit tropicale parmi les jours mesurés en {count} année de la série | Aucune nuit tropicale parmi les jours mesurés en {count} années de la série"
+      }
+    }
   }
 }

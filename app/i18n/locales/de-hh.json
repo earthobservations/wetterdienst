@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Klima vun en Oort",
-    "subtitle": "Temperatur un Nedderslag över dat Johr, an en Wedderstation in Düütschland oder annerswo op de Welt.",
+    "subtitle": "Temperatur un Nedderslag över dat Johr un de Frost- un Hittdaag vun elk Johr, an en Wedderstation in Düütschland oder annerswo op de Welt.",
     "aboutButton": "Över dat Klima vun en Oort",
     "station": "Station",
     "since": "siet {year}",
@@ -2744,6 +2744,61 @@
     "stopped": "Reeg vun {from} bet {to}",
     "ghcnNote": "En Dag bi NOAA is de Beobachtungsdag vun de Station sülvst: Regen un Temperaturen warrt vun Land to Land to verschedene Stünnen afleest. Weerten, de NOAA as verdächtig markeert, tellt as fehlend. En Station kann in de Reeg verleggt oder nee utrüst worden sien.",
     "unknownStation": "In disse Born gifft dat keen Station {id}.",
-    "nothing": "Disse Station hett keen vullstännigen Maand mit Temperatur oder Nedderslag."
+    "nothing": "Disse Station hett keen vullstännigen Maand mit Temperatur oder Nedderslag.",
+    "viewLabel": "Ansicht utsöken",
+    "daysTitle": "Daag in't Johr över oder ünner en Swell",
+    "daysNote": "Een Balken för elk Johr, jede Grafik mit ehr egen Skala vun null af an. De streekelte Lien is de Middelweert vun'n Tietruum.",
+    "averageDays": "{period}: in'n Middel {days} Daag in't Johr",
+    "noAverage": "Keen Middelweert för {period}: {needed} vullstännige Johren nödig, {years} dor",
+    "daysIncomplete": "Johren, in de Daag fehlt, sünd holl teekent un mit en Dreeeck markt. Ehr Tall gellt för de meten Daag, dat weern also tominnst so veel, un se tellt in keen Middelweert: {years}.",
+    "atLeast": "tominnst {days}",
+    "yearDays": "{year}: {count} Dag | {year}: {count} Daag",
+    "yearDaysAtLeast": "{year}: tominnst {count} Dag | {year}: tominnst {count} Daag",
+    "daysMeasured": "{searched} vun {expected} Daag meten",
+    "noData": "{year}: keen Daten",
+    "tapHint": "Tipp op en Balken oder nimm de Pieltasten för de Tall vun en Johr.",
+    "southern": "Disse Station liggt süüdlich vun'n Äquator: Ehr Sommer geiht över den Johreswessel, de Sommerdaag, hitten Daag un Tropennachten vun en Johr kaamt also ut dat Enn vun een Sommer un den Anfang vun den neegsten.",
+    "noTemperature": "Disse Station hett keen Dageshööchst- oder -siedsttemperatur to'n Tellen.",
+    "views": {
+      "chart": "Klimadiagramm",
+      "days": "Kenndaag"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Frostdaag",
+        "short": "Frost",
+        "rule": "Minimum ünner 0 °C",
+        "none": "Keen Frostdag in {count} Johr vun de Reeg | Keen Frostdag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Frostdag an de meten Daag in {count} Johr vun de Reeg | Keen Frostdag an de meten Daag in {count} Johren vun de Reeg"
+      },
+      "ice": {
+        "title": "Iesdaag",
+        "short": "Ies",
+        "rule": "Maximum ünner 0 °C",
+        "none": "Keen Iesdag in {count} Johr vun de Reeg | Keen Iesdag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Iesdag an de meten Daag in {count} Johr vun de Reeg | Keen Iesdag an de meten Daag in {count} Johren vun de Reeg"
+      },
+      "summer": {
+        "title": "Sommerdaag",
+        "short": "Sommer",
+        "rule": "Maximum 25 °C oder mehr",
+        "none": "Keen Sommerdag in {count} Johr vun de Reeg | Keen Sommerdag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Sommerdag an de meten Daag in {count} Johr vun de Reeg | Keen Sommerdag an de meten Daag in {count} Johren vun de Reeg"
+      },
+      "hot": {
+        "title": "Hitte Daag",
+        "short": "Hitt",
+        "rule": "Maximum 30 °C oder mehr",
+        "none": "Keen hitten Dag in {count} Johr vun de Reeg | Keen hitten Dag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen hitten Dag an de meten Daag in {count} Johr vun de Reeg | Keen hitten Dag an de meten Daag in {count} Johren vun de Reeg"
+      },
+      "tropical": {
+        "title": "Tropennachten",
+        "short": "Tropen",
+        "rule": "Minimum 20 °C oder mehr",
+        "none": "Keen Tropennacht in {count} Johr vun de Reeg | Keen Tropennacht in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Tropennacht an de meten Daag in {count} Johr vun de Reeg | Keen Tropennacht an de meten Daag in {count} Johren vun de Reeg"
+      }
+    }
   }
 }

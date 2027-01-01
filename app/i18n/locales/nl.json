@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Klimaat van een plek",
-    "subtitle": "Temperatuur en neerslag door de maanden van het jaar, bij een weerstation in Duitsland of ergens anders op de wereld.",
+    "subtitle": "Temperatuur en neerslag door de maanden van het jaar, en de vorst- en hittedagen van elk jaar, bij een weerstation in Duitsland of ergens anders op de wereld.",
     "aboutButton": "Over het klimaat van een plek",
     "station": "Station",
     "since": "sinds {year}",
@@ -2744,6 +2744,61 @@
     "stopped": "reeks van {from} tot en met {to}",
     "ghcnNote": "Een dag bij NOAA is de waarnemingsdag van het station zelf: regen en temperaturen worden per land op verschillende uren afgelezen. Waarden die NOAA als verdacht markeert, tellen als ontbrekend. Een station kan in de loop van de reeks verplaatst of opnieuw uitgerust zijn.",
     "unknownStation": "Er is geen station {id} in deze bron.",
-    "nothing": "Dit station heeft geen enkele volledige maand met temperatuur of neerslag."
+    "nothing": "Dit station heeft geen enkele volledige maand met temperatuur of neerslag.",
+    "viewLabel": "Wat tonen",
+    "daysTitle": "Dagen per jaar voorbij een drempel",
+    "daysNote": "Eén staaf per jaar, elke grafiek met een eigen schaal vanaf nul. De streepjeslijn is het gemiddelde van de referentieperiode.",
+    "averageDays": "{period}: gemiddeld {days} dagen per jaar",
+    "noAverage": "Geen gemiddelde voor {period}: {needed} volledige jaren nodig, {years} aanwezig",
+    "daysIncomplete": "Jaren met ontbrekende dagen zijn hol getekend en met een driehoek gemarkeerd. Hun aantal geldt voor de gemeten dagen, het waren er dus minstens zoveel, en ze tellen niet mee in gemiddelden: {years}.",
+    "atLeast": "minstens {days}",
+    "yearDays": "{year}: {count} dag | {year}: {count} dagen",
+    "yearDaysAtLeast": "{year}: minstens {count} dag | {year}: minstens {count} dagen",
+    "daysMeasured": "{searched} van {expected} dagen gemeten",
+    "noData": "{year}: geen gegevens",
+    "tapHint": "Tik op een staaf of gebruik de pijltoetsen voor het aantal van een jaar.",
+    "southern": "Dit station ligt ten zuiden van de evenaar: de zomer loopt over de jaarwisseling, dus de zomerse dagen, tropische dagen en tropennachten van een jaar komen uit het einde van de ene zomer en het begin van de volgende.",
+    "noTemperature": "Dit station heeft geen dagelijkse maximum- of minimumtemperatuur om te tellen.",
+    "views": {
+      "chart": "Klimaatdiagram",
+      "days": "Drempeldagen"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Vorstdagen",
+        "short": "Vorst",
+        "rule": "minimum onder 0 °C",
+        "none": "Geen vorstdag in {count} jaar van de reeks | Geen vorstdag in {count} jaren van de reeks",
+        "noneMeasured": "Geen vorstdag op de gemeten dagen in {count} jaar van de reeks | Geen vorstdag op de gemeten dagen in {count} jaren van de reeks"
+      },
+      "ice": {
+        "title": "IJsdagen",
+        "short": "IJs",
+        "rule": "maximum onder 0 °C",
+        "none": "Geen ijsdag in {count} jaar van de reeks | Geen ijsdag in {count} jaren van de reeks",
+        "noneMeasured": "Geen ijsdag op de gemeten dagen in {count} jaar van de reeks | Geen ijsdag op de gemeten dagen in {count} jaren van de reeks"
+      },
+      "summer": {
+        "title": "Zomerse dagen",
+        "short": "Zomers",
+        "rule": "maximum 25 °C of meer",
+        "none": "Geen zomerse dag in {count} jaar van de reeks | Geen zomerse dag in {count} jaren van de reeks",
+        "noneMeasured": "Geen zomerse dag op de gemeten dagen in {count} jaar van de reeks | Geen zomerse dag op de gemeten dagen in {count} jaren van de reeks"
+      },
+      "hot": {
+        "title": "Tropische dagen",
+        "short": "Tropisch",
+        "rule": "maximum 30 °C of meer",
+        "none": "Geen tropische dag in {count} jaar van de reeks | Geen tropische dag in {count} jaren van de reeks",
+        "noneMeasured": "Geen tropische dag op de gemeten dagen in {count} jaar van de reeks | Geen tropische dag op de gemeten dagen in {count} jaren van de reeks"
+      },
+      "tropical": {
+        "title": "Tropennachten",
+        "short": "Nachten",
+        "rule": "minimum 20 °C of meer",
+        "none": "Geen tropennacht in {count} jaar van de reeks | Geen tropennacht in {count} jaren van de reeks",
+        "noneMeasured": "Geen tropennacht op de gemeten dagen in {count} jaar van de reeks | Geen tropennacht op de gemeten dagen in {count} jaren van de reeks"
+      }
+    }
   }
 }

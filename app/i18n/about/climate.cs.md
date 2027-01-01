@@ -1,4 +1,4 @@
-Klimadiagram meteorologické stanice ukazuje, jak tam probíhá rok: pro každý měsíc průměrné denní maximum, průměrnou teplotu a průměrné denní minimum jako čáry a srážky jako sloupce. Vyber stanici Německé meteorologické služby (DWD) nebo kdekoli na světě stanici z GHCN daily americké NOAA. Měsíce se průměrují za roky 1991 až 2020, 1961 až 1990 nebo za celou řadu stanice a tabulka pod diagramem obsahuje stejná čísla.
+Klimadiagram meteorologické stanice ukazuje, jak tam probíhá rok: pro každý měsíc průměrné denní maximum, průměrnou teplotu a průměrné denní minimum jako čáry a srážky jako sloupce. Vyber stanici Německé meteorologické služby (DWD) nebo kdekoli na světě stanici z GHCN daily americké NOAA. Měsíce se průměrují za roky 1991 až 2020, 1961 až 1990 nebo za celou řadu stanice a tabulka pod diagramem obsahuje stejná čísla. **Charakteristické dny** ukazují pro každý rok, kolik mrazových a horkých dní stanice zaznamenala.
 
 ## Příklad
 
@@ -21,3 +21,11 @@ Klimadiagramy obvykle kladou 10 °C do výše 20 mm srážek a obě nuly na jedn
 ### Co je jinak mimo Německo?
 
 NOAA uvádí průměrnou denní teplotu jen u několika stanic, takže zobrazený průměr je střed mezi průměrným denním maximem a minimem. Den je pozorovací den samotné stanice, který v různých zemích končí v různou hodinu, a hodnoty, které NOAA označuje jako podezřelé, se počítají jako chybějící.
+
+### Co jsou charakteristické dny?
+
+Dny v roce, které překročí prahovou hodnotu, počítané jako u německé meteorologické služby: mrazové dny (minimum pod 0 °C), ledové dny (maximum pod 0 °C), letní dny (maximum 25 °C a více), tropické dny (maximum 30 °C a více) a tropické noci (minimum 20 °C a více). Čárkovaná čára je průměr zvoleného období z let, kterým nechybí žádný den.
+
+### Proč jsou některé sloupce duté?
+
+Roku chybějí dny, takže dní za prahovou hodnotou mohlo být víc, než bylo změřeno: u počtu stojí „alespoň“. Takový rok, i ten probíhající, se do žádného průměru nepočítá.

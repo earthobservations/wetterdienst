@@ -1,4 +1,4 @@
-Wykres klimatyczny stacji meteorologicznej pokazuje, jak wygląda tam rok: dla każdego miesiąca średnie maksimum dobowe, średnią temperaturę i średnie minimum dobowe jako linie oraz opady jako słupki. Wybierz stację Niemieckiej Służby Meteorologicznej (DWD) albo, w dowolnym miejscu na świecie, stację z GHCN daily amerykańskiej NOAA. Miesiące są uśredniane z lat 1991–2020, 1961–1990 lub z całej serii stacji, a tabela pod wykresem zawiera te same liczby.
+Wykres klimatyczny stacji meteorologicznej pokazuje, jak wygląda tam rok: dla każdego miesiąca średnie maksimum dobowe, średnią temperaturę i średnie minimum dobowe jako linie oraz opady jako słupki. Wybierz stację Niemieckiej Służby Meteorologicznej (DWD) albo, w dowolnym miejscu na świecie, stację z GHCN daily amerykańskiej NOAA. Miesiące są uśredniane z lat 1991–2020, 1961–1990 lub z całej serii stacji, a tabela pod wykresem zawiera te same liczby. **Dni charakterystyczne** pokazują dla każdego roku, ile dni z mrozem i upałem miała stacja.
 
 ## Przykład
 
@@ -21,3 +21,11 @@ Na wykresach klimatycznych 10 °C leży zwykle na wysokości 20 mm opadów, a ob
 ### Co jest inne poza Niemcami?
 
 NOAA podaje średnią temperaturę dobową dla niewielu stacji, więc pokazana średnia to środek między średnim maksimum a średnim minimum dobowym. Doba to doba obserwacyjna samej stacji, która w różnych krajach kończy się o różnych godzinach, a wartości oznaczone przez NOAA jako podejrzane liczą się jako brakujące.
+
+### Czym są dni charakterystyczne?
+
+To dni w roku przekraczające próg, liczone tak jak w niemieckiej służbie meteorologicznej: dni przymrozkowe (minimum poniżej 0 °C), dni mroźne (maksimum poniżej 0 °C), dni letnie (maksimum co najmniej 25 °C), dni upalne (maksimum co najmniej 30 °C) i noce tropikalne (minimum co najmniej 20 °C). Linia przerywana to średnia z wybranego okresu z lat, w których nie brakuje żadnego dnia.
+
+### Dlaczego niektóre słupki są puste?
+
+W roku brakuje dni, więc dni za progiem mogło być więcej, niż zmierzono: przy liczbie stoi „co najmniej”. Taki rok, także bieżący, nie wchodzi do żadnej średniej.

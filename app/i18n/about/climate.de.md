@@ -1,4 +1,4 @@
-Das Klimadiagramm einer Wetterstation zeigt, wie ihr Jahr verläuft: für jeden Monat das mittlere Tagesmaximum, die Mitteltemperatur und das mittlere Tagesminimum als Linien und den Niederschlag als Balken. Wähle eine Station des Deutschen Wetterdienstes (DWD) oder, überall auf der Welt, eine von NOAA GHCN daily. Gemittelt wird über 1991 bis 2020, über 1961 bis 1990 oder über die ganze Reihe der Station, und eine Tabelle unter dem Diagramm enthält dieselben Zahlen.
+Das Klimadiagramm einer Wetterstation zeigt, wie ihr Jahr verläuft: für jeden Monat das mittlere Tagesmaximum, die Mitteltemperatur und das mittlere Tagesminimum als Linien und den Niederschlag als Balken. Wähle eine Station des Deutschen Wetterdienstes (DWD) oder, überall auf der Welt, eine von NOAA GHCN daily. Gemittelt wird über 1991 bis 2020, über 1961 bis 1990 oder über die ganze Reihe der Station, und eine Tabelle unter dem Diagramm enthält dieselben Zahlen. **Kenntage** zeigt für jedes Jahr, wie viele Frost- und Hitzetage die Station hatte.
 
 ## Beispiel
 
@@ -21,3 +21,11 @@ Die Station hat im gewählten Zeitraum zu wenige vollständige Jahre dieses Mona
 ### Was ist außerhalb Deutschlands anders?
 
 NOAA liefert nur für wenige Stationen eine Tagesmitteltemperatur, deshalb ist das gezeigte Mittel die Mitte zwischen mittlerem Tagesmaximum und -minimum. Ein Tag ist der Beobachtungstag der Station, der von Land zu Land zu anderen Stunden endet, und von NOAA als verdächtig markierte Werte zählen als fehlend.
+
+### Was sind Kenntage?
+
+Die Tage eines Jahres jenseits eines Schwellenwerts, gezählt wie beim Deutschen Wetterdienst: Frosttage (Minimum unter 0 °C), Eistage (Maximum unter 0 °C), Sommertage (Maximum 25 °C oder mehr), heiße Tage (Maximum 30 °C oder mehr) und Tropennächte (Minimum 20 °C oder mehr). Die gestrichelte Linie ist das Mittel des gewählten Zeitraums über die Jahre, denen kein Tag fehlt.
+
+### Warum sind manche Balken hohl?
+
+Dem Jahr fehlen Tage, es kann also mehr Tage jenseits des Schwellenwerts gegeben haben als gemessen wurden: Die Zahl heißt dann „mindestens“. Ein solches Jahr, auch das laufende, zählt in kein Mittel.

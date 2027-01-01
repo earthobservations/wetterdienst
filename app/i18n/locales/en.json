@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Climate of a place",
-    "subtitle": "Temperature and precipitation over the months of the year, at a weather station in Germany or anywhere else in the world.",
+    "subtitle": "Temperature and precipitation over the months of the year, and the days of frost and heat of each year, at a weather station in Germany or anywhere else in the world.",
     "aboutButton": "About climate of a place",
     "station": "Station",
     "since": "since {year}",
@@ -2744,6 +2744,61 @@
     "stopped": "record from {from} to {to}",
     "ghcnNote": "A day at NOAA is the station's own observing day: rain and temperatures are read at different hours from country to country. Values NOAA flags as suspect count as missing. A station can have been moved or re-equipped over its record.",
     "unknownStation": "There is no station {id} in this source.",
-    "nothing": "This station has no complete month of temperature or precipitation."
+    "nothing": "This station has no complete month of temperature or precipitation.",
+    "viewLabel": "What to show",
+    "daysTitle": "Days a year past a threshold",
+    "daysNote": "One bar per year, each chart with its own scale from zero. The dashed line is the average of the reference period.",
+    "averageDays": "{period}: {days} days a year on average",
+    "noAverage": "No average for {period}: {needed} complete years needed, {years} there",
+    "daysIncomplete": "Years with missing days are drawn hollow and marked with a triangle. Their number is of the days measured, so there were at least that many, and they are left out of averages: {years}.",
+    "atLeast": "at least {days}",
+    "yearDays": "{year}: {count} day | {year}: {count} days",
+    "yearDaysAtLeast": "{year}: at least {count} day | {year}: at least {count} days",
+    "daysMeasured": "{searched} of {expected} days measured",
+    "noData": "{year}: no data",
+    "tapHint": "Tap a bar or use the arrow keys for a year's number.",
+    "southern": "This station is south of the equator: its summer spans the turn of the year, so the summer days, hot days and tropical nights of a year come from the end of one summer and the start of the next.",
+    "noTemperature": "This station has no daily maximum or minimum temperature to count.",
+    "views": {
+      "chart": "Climate chart",
+      "days": "Threshold days"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Frost days",
+        "short": "Frost",
+        "rule": "minimum below 0 °C",
+        "none": "No frost day in the {count} year of the record | No frost day in the {count} years of the record",
+        "noneMeasured": "No frost day in the days measured in the {count} year of the record | No frost day in the days measured in the {count} years of the record"
+      },
+      "ice": {
+        "title": "Ice days",
+        "short": "Ice",
+        "rule": "maximum below 0 °C",
+        "none": "No ice day in the {count} year of the record | No ice day in the {count} years of the record",
+        "noneMeasured": "No ice day in the days measured in the {count} year of the record | No ice day in the days measured in the {count} years of the record"
+      },
+      "summer": {
+        "title": "Summer days",
+        "short": "Summer",
+        "rule": "maximum 25 °C or more",
+        "none": "No summer day in the {count} year of the record | No summer day in the {count} years of the record",
+        "noneMeasured": "No summer day in the days measured in the {count} year of the record | No summer day in the days measured in the {count} years of the record"
+      },
+      "hot": {
+        "title": "Hot days",
+        "short": "Hot",
+        "rule": "maximum 30 °C or more",
+        "none": "No hot day in the {count} year of the record | No hot day in the {count} years of the record",
+        "noneMeasured": "No hot day in the days measured in the {count} year of the record | No hot day in the days measured in the {count} years of the record"
+      },
+      "tropical": {
+        "title": "Tropical nights",
+        "short": "Tropical",
+        "rule": "minimum 20 °C or more",
+        "none": "No tropical night in the {count} year of the record | No tropical night in the {count} years of the record",
+        "noneMeasured": "No tropical night in the days measured in the {count} year of the record | No tropical night in the days measured in the {count} years of the record"
+      }
+    }
   }
 }

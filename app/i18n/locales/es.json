@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Clima de un lugar",
-    "subtitle": "La temperatura y la precipitación a lo largo de los meses, en una estación meteorológica de Alemania o de cualquier otra parte del mundo.",
+    "subtitle": "La temperatura y la precipitación a lo largo de los meses, y los días de helada y de calor de cada año, en una estación meteorológica de Alemania o de cualquier otra parte del mundo.",
     "aboutButton": "Acerca del clima de un lugar",
     "station": "Estación",
     "since": "desde {year}",
@@ -2744,6 +2744,61 @@
     "stopped": "serie de {from} a {to}",
     "ghcnNote": "En la NOAA, un día es el día de observación propio de la estación: la lluvia y las temperaturas se leen a horas distintas según el país. Los valores que la NOAA marca como sospechosos cuentan como ausentes. Una estación puede haberse trasladado o haber cambiado de instrumentos a lo largo de su serie.",
     "unknownStation": "No hay ninguna estación {id} en esta fuente.",
-    "nothing": "Esta estación no tiene ningún mes completo de temperatura o precipitación."
+    "nothing": "Esta estación no tiene ningún mes completo de temperatura o precipitación.",
+    "viewLabel": "Qué mostrar",
+    "daysTitle": "Días al año que pasan un umbral",
+    "daysNote": "Una barra por año, cada gráfico con su propia escala desde cero. La línea discontinua es la media del periodo de referencia.",
+    "averageDays": "{period}: {days} días al año de media",
+    "noAverage": "Sin media para {period}: hacen falta {needed} años completos y hay {years}",
+    "daysIncomplete": "Los años con días que faltan se dibujan huecos y marcados con un triángulo. Su número es el de los días medidos, así que hubo al menos esos, y quedan fuera de las medias: {years}.",
+    "atLeast": "al menos {days}",
+    "yearDays": "{year}: {count} día | {year}: {count} días",
+    "yearDaysAtLeast": "{year}: al menos {count} día | {year}: al menos {count} días",
+    "daysMeasured": "{searched} de {expected} días medidos",
+    "noData": "{year}: sin datos",
+    "tapHint": "Toca una barra o usa las flechas para ver la cifra de un año.",
+    "southern": "Esta estación está al sur del ecuador: su verano cruza el cambio de año, así que los días de verano, los calurosos y las noches tropicales de un año vienen del final de un verano y del principio del siguiente.",
+    "noTemperature": "Esta estación no tiene máxima ni mínima diaria de temperatura que contar.",
+    "views": {
+      "chart": "Climograma",
+      "days": "Días por umbral"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Días de helada",
+        "short": "Helada",
+        "rule": "mínima por debajo de 0 °C",
+        "none": "Ningún día de helada en {count} año de la serie | Ningún día de helada en {count} años de la serie",
+        "noneMeasured": "Ningún día de helada entre los días medidos en {count} año de la serie | Ningún día de helada entre los días medidos en {count} años de la serie"
+      },
+      "ice": {
+        "title": "Días de hielo",
+        "short": "Hielo",
+        "rule": "máxima por debajo de 0 °C",
+        "none": "Ningún día de hielo en {count} año de la serie | Ningún día de hielo en {count} años de la serie",
+        "noneMeasured": "Ningún día de hielo entre los días medidos en {count} año de la serie | Ningún día de hielo entre los días medidos en {count} años de la serie"
+      },
+      "summer": {
+        "title": "Días de verano",
+        "short": "Verano",
+        "rule": "máxima de 25 °C o más",
+        "none": "Ningún día de verano en {count} año de la serie | Ningún día de verano en {count} años de la serie",
+        "noneMeasured": "Ningún día de verano entre los días medidos en {count} año de la serie | Ningún día de verano entre los días medidos en {count} años de la serie"
+      },
+      "hot": {
+        "title": "Días calurosos",
+        "short": "Calor",
+        "rule": "máxima de 30 °C o más",
+        "none": "Ningún día caluroso en {count} año de la serie | Ningún día caluroso en {count} años de la serie",
+        "noneMeasured": "Ningún día caluroso entre los días medidos en {count} año de la serie | Ningún día caluroso entre los días medidos en {count} años de la serie"
+      },
+      "tropical": {
+        "title": "Noches tropicales",
+        "short": "Tropicales",
+        "rule": "mínima de 20 °C o más",
+        "none": "Ninguna noche tropical en {count} año de la serie | Ninguna noche tropical en {count} años de la serie",
+        "noneMeasured": "Ninguna noche tropical entre los días medidos en {count} año de la serie | Ninguna noche tropical entre los días medidos en {count} años de la serie"
+      }
+    }
   }
 }

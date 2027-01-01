@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Klima eines Ortes",
-    "subtitle": "Temperatur und Niederschlag im Lauf des Jahres, an einer Wetterstation in Deutschland oder anderswo auf der Welt.",
+    "subtitle": "Temperatur und Niederschlag im Lauf des Jahres und die Frost- und Hitzetage jedes Jahres, an einer Wetterstation in Deutschland oder anderswo auf der Welt.",
     "aboutButton": "Über das Klima eines Ortes",
     "station": "Station",
     "since": "seit {year}",
@@ -2744,6 +2744,61 @@
     "stopped": "Reihe von {from} bis {to}",
     "ghcnNote": "Ein Tag bei NOAA ist der Beobachtungstag der Station: Regen und Temperatur werden je nach Land zu verschiedenen Stunden abgelesen. Von NOAA als verdächtig markierte Werte zählen als fehlend. Eine Station kann im Lauf der Reihe verlegt oder neu ausgerüstet worden sein.",
     "unknownStation": "In dieser Quelle gibt es keine Station {id}.",
-    "nothing": "Diese Station hat keinen vollständigen Monat mit Temperatur oder Niederschlag."
+    "nothing": "Diese Station hat keinen vollständigen Monat mit Temperatur oder Niederschlag.",
+    "viewLabel": "Ansicht wählen",
+    "daysTitle": "Tage im Jahr jenseits eines Schwellenwerts",
+    "daysNote": "Ein Balken je Jahr, jede Grafik mit eigener Skala ab null. Die gestrichelte Linie ist das Mittel des Bezugszeitraums.",
+    "averageDays": "{period}: im Mittel {days} Tage pro Jahr",
+    "noAverage": "Kein Mittel für {period}: {needed} vollständige Jahre nötig, {years} vorhanden",
+    "daysIncomplete": "Jahre mit fehlenden Tagen sind hohl gezeichnet und mit einem Dreieck markiert. Gezählt sind die gemessenen Tage, es waren also mindestens so viele, und solche Jahre zählen in kein Mittel: {years}.",
+    "atLeast": "mindestens {days}",
+    "yearDays": "{year}: {count} Tag | {year}: {count} Tage",
+    "yearDaysAtLeast": "{year}: mindestens {count} Tag | {year}: mindestens {count} Tage",
+    "daysMeasured": "{searched} von {expected} Tagen gemessen",
+    "noData": "{year}: keine Daten",
+    "tapHint": "Tippe auf einen Balken oder nutze die Pfeiltasten für die Zahl eines Jahres.",
+    "southern": "Diese Station liegt südlich des Äquators: der Sommer reicht dort über den Jahreswechsel, die Sommertage, heißen Tage und Tropennächte eines Jahres stammen also aus dem Ende eines Sommers und dem Anfang des nächsten.",
+    "noTemperature": "Diese Station hat keine Tageshöchst- oder -tiefsttemperatur zum Zählen.",
+    "views": {
+      "chart": "Klimadiagramm",
+      "days": "Kenntage"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Frosttage",
+        "short": "Frost",
+        "rule": "Minimum unter 0 °C",
+        "none": "Kein Frosttag in {count} Jahr der Reihe | Kein Frosttag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein Frosttag an den gemessenen Tagen in {count} Jahr der Reihe | Kein Frosttag an den gemessenen Tagen in {count} Jahren der Reihe"
+      },
+      "ice": {
+        "title": "Eistage",
+        "short": "Eis",
+        "rule": "Maximum unter 0 °C",
+        "none": "Kein Eistag in {count} Jahr der Reihe | Kein Eistag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein Eistag an den gemessenen Tagen in {count} Jahr der Reihe | Kein Eistag an den gemessenen Tagen in {count} Jahren der Reihe"
+      },
+      "summer": {
+        "title": "Sommertage",
+        "short": "Sommer",
+        "rule": "Maximum 25 °C oder mehr",
+        "none": "Kein Sommertag in {count} Jahr der Reihe | Kein Sommertag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein Sommertag an den gemessenen Tagen in {count} Jahr der Reihe | Kein Sommertag an den gemessenen Tagen in {count} Jahren der Reihe"
+      },
+      "hot": {
+        "title": "Heiße Tage",
+        "short": "Heiß",
+        "rule": "Maximum 30 °C oder mehr",
+        "none": "Kein heißer Tag in {count} Jahr der Reihe | Kein heißer Tag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein heißer Tag an den gemessenen Tagen in {count} Jahr der Reihe | Kein heißer Tag an den gemessenen Tagen in {count} Jahren der Reihe"
+      },
+      "tropical": {
+        "title": "Tropennächte",
+        "short": "Tropen",
+        "rule": "Minimum 20 °C oder mehr",
+        "none": "Keine Tropennacht in {count} Jahr der Reihe | Keine Tropennacht in {count} Jahren der Reihe",
+        "noneMeasured": "Keine Tropennacht an den gemessenen Tagen in {count} Jahr der Reihe | Keine Tropennacht an den gemessenen Tagen in {count} Jahren der Reihe"
+      }
+    }
   }
 }

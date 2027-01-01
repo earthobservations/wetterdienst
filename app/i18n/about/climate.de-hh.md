@@ -1,4 +1,4 @@
-Dat Klimadiagramm vun en Wedderstation wiest, woans ehr Johr verlöppt: för elkeen Maand dat middlere Dagsmaximum, de Middeltemperatur un dat middlere Dagsminimum as Lienen un den Nedderslag as Balken. Söök en Station vun'n Düütschen Wedderdeenst (DWD) oder, överall op de Welt, een vun NOAA GHCN daily ut. Middelt warrt över 1991 bet 2020, över 1961 bet 1990 oder över de hele Reeg vun de Station, un en Tabell ünner dat Diagramm hett desülvigen Tallen.
+Dat Klimadiagramm vun en Wedderstation wiest, woans ehr Johr verlöppt: för elkeen Maand dat middlere Dagsmaximum, de Middeltemperatur un dat middlere Dagsminimum as Lienen un den Nedderslag as Balken. Söök en Station vun'n Düütschen Wedderdeenst (DWD) oder, överall op de Welt, een vun NOAA GHCN daily ut. Middelt warrt över 1991 bet 2020, över 1961 bet 1990 oder över de hele Reeg vun de Station, un en Tabell ünner dat Diagramm hett desülvigen Tallen. **Kenndaag** wiest för elk Johr, wo veel Frost- un Hittdaag de Station harr.
 
 ## Bispill
 
@@ -21,3 +21,11 @@ Normalerwies liggt in Klimadiagrammen 10 °C op de Höchd vun 20 mm Nedderslag, 
 ### Wat is buten Düütschland anners?
 
 NOAA gifft blots för wenige Stationen en Dagsmiddeltemperatur, dorüm is dat wieste Middel de Midden twischen middleres Dagsmaximum un -minimum. En Dag is de Beobachtungsdag vun de Station, de vun Land to Land to annere Stünnen ophöört, un Weerten, de NOAA as verdächtig markeert, tellt as fehlend.
+
+### Wat sünd Kenndaag?
+
+De Daag vun en Johr över oder ünner en Swell, tellt as bi’n Düütschen Wedderdeenst: Frostdaag (Minimum ünner 0 °C), Iesdaag (Maximum ünner 0 °C), Sommerdaag (Maximum 25 °C oder mehr), hitte Daag (Maximum 30 °C oder mehr) un Tropennachten (Minimum 20 °C oder mehr). De streekelte Lien is de Middelweert vun’n utsöchten Tietruum över de Johren, in de keen Dag fehlt.
+
+### Worüm sünd welke Balkens holl?
+
+In dat Johr fehlt Daag, dat kann also mehr Daag över oder ünner de Swell geven hebben as meten sünd: De Tall heet denn „tominnst“. So en Johr, ok dat lopen, tellt in keen Middelweert.
