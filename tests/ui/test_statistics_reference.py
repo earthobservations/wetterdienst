@@ -209,3 +209,27 @@ def test_a_named_station_whose_listed_end_lags_is_charged_the_reference_years(mo
     response = client.get("/api/v1/statistics", params=params)
     assert response.status_code == 400, response.text
     assert "reference years" in response.text
+
+
+def test_a_rank_whose_list_ends_all_lag_is_charged_a_station_or_two(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No list end reaches yesterday: the request is not charged the reference years of every station."""
+    yesterday = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)
+    _serve_area(monkeypatch, "none", at(yesterday.year, yesterday.month, yesterday.day) - dt.timedelta(days=2))
+    monkeypatch.setenv("WD_RESTAPI_MAX_STREAM_ROWS", "30000")
+    params = {key: value for key, value in PARAMS.items() if key != "stations"}
+    area = {"latitude": 53.5, "longitude": 10.0, "rank": 1, "by": "year,month", "timestamp": yesterday.isoformat()}
+    response = client.get("/api/v1/statistics", params={**params, **area})
+    assert response.status_code == 200, response.text
+
+
+def test_a_server_that_keeps_nulls_counts_the_reference_years_of_every_station(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A station of null rows is read for its reference years, however long ago its list ends."""
+    _serve_area(monkeypatch, "none", at(2020, 12, 31))
+    monkeypatch.setenv("WD_RESTAPI_MAX_STREAM_ROWS", "30000")
+    monkeypatch.setenv("WD_TS_DROP_NULLS", "false")
+    params = {**PARAMS, "stations": "00001,00002,00003", "by": "year,month", "timestamp": "2024-07"}
+    response = client.get("/api/v1/statistics", params=params)
+    assert response.status_code == 400, response.text
+    assert "reference years" in response.text

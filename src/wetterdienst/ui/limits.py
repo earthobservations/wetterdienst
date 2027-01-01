@@ -178,10 +178,16 @@ def cut_to_stations_read(also: StationsResult, stations: StationsResult) -> Stat
     # the dates a station's rows lie between, where those of the list do not say it (`eccc/observation`)
     df = stations.request._record_bounds(stations.df)  # noqa: SLF001
     walked, _ = _ids_of_rows_and_files(stations, df)
+    ranked = stations._stations_filter is StationsFilter.BY_RANK  # noqa: SLF001
+    if ranked and stations._rank:  # noqa: SLF001
+        # where the ends of the list leave fewer than `rank` places the longer walk is the whole list, and rows come
+        # from `rank` stations at most: as many again are enough for those that turn out closed
+        walked = walked.head(_station_ids_read(stations, df).len() + stations._rank)  # noqa: SLF001
     df = df.filter(df.get_column("station_id").is_in(walked.implode()))
-    if stations.end is not None and "start_timestamp" in df.columns:
+    # where nulls are kept, a station with none but null rows in the window is read for its reference years too
+    if stations.options.drop_nulls_effective and stations.end is not None and "start_timestamp" in df.columns:
         df = df.filter(can_have_data_in_window(df, stations.start, stations.end))
-    if stations._stations_filter is StationsFilter.BY_RANK:  # noqa: SLF001
+    if ranked:
         # these are the stations: a rank over the second window would take others
         also = replace(also, _stations_filter=StationsFilter.ALL, _rank=None)
     ids = df.get_column("station_id").unique()
