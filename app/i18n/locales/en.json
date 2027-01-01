@@ -2343,6 +2343,8 @@
     "short": {
       "without": "No figure: {min} shared years are needed, and these sides have {shared}. Without {station} there are {count}.",
       "none": "No figure: {min} shared years are needed, and these sides have {shared}. Taking one of them away is not enough.",
+      "estimatedWithout": "No figure for the estimated values: {min} shared years are needed, and these sides have {shared}. Without {station} there are {count}.",
+      "estimatedNone": "No figure for the estimated values: {min} shared years are needed, and these sides have {shared}. Taking one of them away is not enough.",
       "remove": "Compare without {letter} ({station})",
       "removed": "{station} is no longer compared."
     },
@@ -2383,6 +2385,37 @@
       "outage": "NOAA did not deliver the file of every station, so figures may be missing for that reason, which is no gap in the record.",
       "rowFailed": "Could not be loaded.",
       "failed": "Not every measure could be loaded from NOAA."
+    },
+    "estimate": {
+      "switchLabel": "How {place} is compared",
+      "closest": "Nearby station",
+      "estimate": "Estimate for this place",
+      "badge": "Estimate",
+      "intro": "Calculated for {place} from the stations around it. Nothing was measured there.",
+      "name": "Estimate for {place}",
+      "cell": "No estimate",
+      "none": "No estimate for {place}: the DWD stations within {reach} km do not lie all around it.",
+      "useStation": "Use the closest station",
+      "nearbySide": "The station {station} is {distance} from {place}: where it has values, the estimate is that station's own.",
+      "heightWarning": "The stations used stand between {low} and {high} m. The height of {place} is not known, so the temperatures can be off by more than usual.",
+      "partial": "The estimate for {place} has every month of a year in only {count} of {years} years; a year with a month that is not over, or in which the stations do not surround the place, does not count. A figure needs {min}.",
+      "stations": "Stations used ({count})",
+      "stationsLabel": "Stations used for the estimate for {place}",
+      "months": "months: {count}",
+      "what": "{letter}: {place}, an estimate and not a measurement, calculated from the monthly values of DWD stations within {reach} km. Stations used: {count}; which of them count changes from month to month.",
+      "heights": "{letter}: the stations used for {place} stand between {low} and {high} m above sea level. The height of the place is not known and nothing is corrected for height.",
+      "heightsWarning": "{letter}: the stations used for {place} stand between {low} and {high} m above sea level. The height of the place is not known and nothing is corrected for height, so the temperatures can be off by more than usual.",
+      "nearby": "{letter}: the station {station} is {distance} from the place: where it has values, the estimate is that station's own.",
+      "noDayCounts": "Frost days and summer days are not estimated: counts of days cannot be interpolated.",
+      "rowTooFew": "No figure: the estimate for {letter} has every month in only {years} years, at least {min} are needed.",
+      "noValues": "{letter}: there is no estimate for {place} in these years.",
+      "same": "Two sides are the estimate for the same place. Choose another station or place for one of them.",
+      "tooMany": "No estimate for {place}: for these years it would read {count} stations, and the server allows {maximum} for one request. Choose fewer years.",
+      "leftOut": "{place}: the server left source data out of the estimate, a file that did not arrive or a value that is implausible, so months may be missing.",
+      "leftOutRetry": "The server left source data out of an estimate, so months may be missing. Trying again can help where a file did not arrive, but not where a value was rejected as implausible.",
+      "creditNote": "The monthly values of stations are DWD's own; those of an estimate are interpolated from them, and the figures are made by wetterdienst.",
+      "differsText": "The stations and places differ in height and surroundings. Moves of a station and changes of instruments are not looked at: DWD's values are not homogenised, and an estimate is calculated from them.",
+      "pending": "{place} is compared by an estimate from the stations around it."
     }
   },
   "getData": {
@@ -2572,7 +2605,7 @@
     "forecast": {
       "place": {
         "title": "Choose a place",
-        "text": "Search a station by name, or a town: a town gets the closest forecast station within 50 km. Here it is the station Hamburg-Fuhlsbüttel."
+        "text": "Search a station by name, or a town: a town gets the closest forecast station within 50 km. Here it is the station Hamburg-Fuhlsbüttel. “{change}” opens the search again."
       },
       "curves": {
         "title": "Read the curves",

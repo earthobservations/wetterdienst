@@ -287,3 +287,70 @@ describe('three sides (GH-4871)', () => {
     expect(text).toContain('A stands 504 m higher than B.')
   })
 })
+
+describe('a side that is an estimate for a place (GH-5424)', () => {
+  const KIEL: SideFacts = { letter: 'B', id: 'estimate_54.3230_10.1390', name: 'Estimate for Kiel', elevation: null, latitude: 54.323, longitude: 10.139, place: null, estimate: { place: 'Kiel', stations: 3, heights: [2, 60], nearby: null } }
+
+  function mixed(b: SideFacts = KIEL, years: [number, number] = [1991, 2020]): ReportContext {
+    const station = { temperatureMean: months(1991, 2020, () => 10), frostDays: months(1991, 2020, () => 5) }
+    const estimate = { temperatureMean: months(...years, () => 9) }
+    const rollups = rollUpAll([station, estimate], WINDOW, 'dwd', [false, true])
+    return { sides: [MUNICH, b], reference: 0, sharedByCount: [overlapOf(rollups, WINDOW).shared], period: WINDOW, rollups, overlap: overlapOf(rollups, WINDOW), units: {}, outage: false, language: 'en', t }
+  }
+
+  it('keeps the frost days of the station, says that there is no estimate and gives no difference', () => {
+    const rows = summaryRows(mixed())
+    const frost = rows.find(row => row.measure === 'frostDays')!
+    expect(frost.values).toEqual(['60', ''])
+    expect(frost.noEstimate).toEqual([false, true])
+    expect(frost.differences).toEqual([])
+    expect(frost.note).toBeNull()
+    const temperature = rows.find(row => row.measure === 'temperatureMean')!
+    expect(temperature.values).toEqual(['10.0', '9.0'])
+    expect(temperature.differences).toHaveLength(1)
+    expect(temperature.noEstimate).toBeUndefined()
+  })
+
+  it('writes the station\'s frost days in the file, with the estimate\'s cell and the difference empty', () => {
+    const csv = compareCsv(mixed(), honestyLines(mixed()).map(line => line.text))
+    expect(csv).toContain('Frost days,days,Year,60,,,30')
+    expect(csv).toContain('# B: Kiel, an estimate and not a measurement')
+    expect(csv).toContain('# Frost days and summer days are not estimated')
+  })
+
+  it('says what the estimate was made from, warns of heights far apart and names a station at the place', () => {
+    const text = honestyLines(mixed()).map(line => line.text)
+    expect(text).toContain('B: the stations used for Kiel stand between 2 and 60 m above sea level. The height of the place is not known and nothing is corrected for height.')
+    expect(text.some(line => line.startsWith('A and B are '))).toBe(true)
+    expect(text).not.toContain('The height of a station is not given, so the heights cannot be compared.')
+    const far = honestyLines(mixed({ ...KIEL, estimate: { place: 'Kiel', stations: 3, heights: [10, 900], nearby: { name: 'Kiel-Holtenau', distanceKm: 0.5 } } })).map(line => line.text)
+    expect(far.some(line => line.includes('can be off by more than usual'))).toBe(true)
+    expect(far.some(line => line.startsWith('B: the station Kiel-Holtenau is '))).toBe(true)
+  })
+
+  it('says that the estimate has too few years, where that is why there is no figure', () => {
+    const row = summaryRows(mixed(KIEL, [2011, 2020])).find(entry => entry.measure === 'temperatureMean')!
+    expect(row.values).toBeNull()
+    expect(row.note).toBe('No figure: the estimate for B has every month in only 10 years, at least 20 are needed.')
+    // the station's own counts are not taken away by the estimate
+    expect(summaryRows(mixed(KIEL, [2011, 2020])).find(entry => entry.measure === 'frostDays')!.values).toEqual(['60', ''])
+  })
+})
+
+describe('a side that is an estimate, what the heading and the lines say (GH-5424)', () => {
+  const KIEL: SideFacts = { letter: 'B', id: 'estimate_54.3230_10.1390', name: 'Estimate for Kiel', elevation: null, latitude: 54.323, longitude: 10.139, place: null, estimate: { place: 'Kiel', stations: 3, heights: [10, 900], nearby: null } }
+  function short(): ReportContext {
+    const rollups = rollUpAll([{ temperatureMean: months(1991, 2020, () => 10), frostDays: months(1991, 2020, () => 5) }, { temperatureMean: months(2011, 2020, () => 9) }], WINDOW, 'dwd', [false, true])
+    return { sides: [MUNICH, KIEL], reference: 0, sharedByCount: [overlapOf(rollups, WINDOW).shared], period: WINDOW, rollups, overlap: overlapOf(rollups, WINDOW), units: {}, outage: false, language: 'en', t }
+  }
+
+  it('counts the shared years by the measures the estimate takes part in, not by the frost days', () => {
+    expect(short().overlap.shared).toBe(10)
+  })
+
+  it('keeps the warning of heights out from behind the control, and does not call the estimate measured', () => {
+    const lines = honestyLines(short())
+    expect(lines.find(line => line.text.includes('can be off by more than usual'))?.group).toBe('left')
+    expect(lines.some(line => line.text.includes('as measured'))).toBe(false)
+  })
+})

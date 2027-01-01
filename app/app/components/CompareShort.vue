@@ -9,6 +9,8 @@ defineProps<{
   shared: number
   /** The side to take away, and the years that are left without it; null where no single one is enough */
   best: { letter: SideLetter, name: string, shared: number } | null
+  /** Whether counts of days of the stations have a figure all the same, so that only the estimated values have none */
+  estimated: boolean
 }>()
 
 defineEmits<{ remove: [] }>()
@@ -20,8 +22,8 @@ const { t } = useI18n()
   <div class="flex flex-col items-start gap-2" data-testid="compare-short">
     <p class="text-sm text-toned">
       {{ best
-        ? t('compare.short.without', { min: MIN_SHARED_YEARS, shared, station: `${best.letter} (${best.name})`, count: best.shared })
-        : t('compare.short.none', { min: MIN_SHARED_YEARS, shared }) }}
+        ? t(estimated ? 'compare.short.estimatedWithout' : 'compare.short.without', { min: MIN_SHARED_YEARS, shared, station: `${best.letter} (${best.name})`, count: best.shared })
+        : t(estimated ? 'compare.short.estimatedNone' : 'compare.short.none', { min: MIN_SHARED_YEARS, shared }) }}
     </p>
     <UButton v-if="best" icon="i-ph-x" size="sm" color="primary" variant="outline" data-testid="compare-short-remove" @click="$emit('remove')">
       <span class="text-left">{{ t('compare.short.remove', { letter: best.letter, station: best.name }) }}</span>

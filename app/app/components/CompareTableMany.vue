@@ -57,7 +57,8 @@ const unitAfter = (row: SummaryRow) => row.differenceUnit === row.unit ? '' : `$
               <CompareKey :side="side.letter" :name="side.name" class="text-xs" />
             </th>
             <td class="px-2 py-1.5 text-right tabular-nums">
-              <template v-if="row.values">
+              <span v-if="row.noEstimate?.[index]" class="text-xs text-toned">{{ t('compare.estimate.cell') }}</span>
+              <template v-else-if="row.values">
                 {{ row.values[index] }}
               </template>
               <template v-else>
@@ -100,7 +101,8 @@ const unitAfter = (row: SummaryRow) => row.differenceUnit === row.unit ? '' : `$
               {{ row.note }}
             </td>
             <td v-for="(side, index) in !row.values && shortGaps ? [] : sides" :key="side.letter" class="px-1.5 py-2 text-right tabular-nums" :data-testid="`compare-cell-${side.letter.toLowerCase()}`">
-              <template v-if="row.values">
+              <span v-if="row.noEstimate?.[index]" class="text-xs text-toned">{{ t('compare.estimate.cell') }}</span>
+              <template v-else-if="row.values">
                 <span class="block">{{ row.values[index] }}</span>
                 <span v-if="differenceOf(row, index)" class="block text-xs font-medium whitespace-nowrap">
                   <span aria-hidden="true">{{ differenceOf(row, index)!.text }}{{ unitAfter(row) }}</span>

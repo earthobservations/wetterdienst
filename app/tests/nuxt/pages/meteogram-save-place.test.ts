@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtState } from '#app'
 import MeteogramPage from '~/components/MeteogramTool.vue'
 
-// The Save control of the Forecast (GH-4793): beside the name of the station the forecast is of, and, where the page shows a place found by its name, beside
-// the place's name in its list (one control at a time: the place is what is kept, the station is how it is read).
+// The Save control of the Forecast (GH-4793): in the line of the station the picker folds to (GH-4877); where the page shows a place found by its name it keeps
+// the place (one control at a time: the place is what is kept, the station is how it is read).
 
 vi.mock('~/components/Meteogram.vue', async () => {
   const { defineComponent, h } = await import('vue')
@@ -57,7 +57,7 @@ describe('the forecast\'s Save control', () => {
     wrapper = await mountSuspended(MeteogramPage, { route: '/meteogram?station=M0814' })
     await vi.waitFor(() => expect(wrapper!.find('[data-testid="meteogram-stub"]').exists()).toBe(true))
     expect(controls()).toHaveLength(1)
-    // in the head of the forecast, with the station's name
+    // in the line of the station, with its name
     const head = controls()[0]!.element.parentElement!.parentElement!
     expect(head.textContent).toContain('BAD TOELZ')
     expect(controls()[0]!.attributes('aria-label')).toBe('Save place: BAD TOELZ')
@@ -82,11 +82,11 @@ describe('the forecast\'s Save control', () => {
   it('says Saved for the town that is shown where it is saved', async () => {
     useSavedPlaces().save({ kind: 'town', name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596, nearest: { id: 'x', name: 'x', latitude: 0, longitude: 0, distanceKm: 1 } })
     wrapper = await mountSuspended(MeteogramPage, { route: `/meteogram?station=M0814&${LINK}` })
-    // a place is shown: its control is beside its name in the list, and is the town's
+    // a place is shown: its control is in the line of the station, and is the town's
     await vi.waitFor(() => expect(wrapper!.find('[data-testid="place-stations"]').exists()).toBe(true))
     await vi.waitFor(() => expect(wrapper!.find('[data-testid="meteogram-stub"]').exists()).toBe(true))
     expect(controls()).toHaveLength(1)
-    expect(wrapper!.find('[data-testid="place-stations"]').find('[data-testid="save-place"]').exists()).toBe(true)
+    expect(wrapper!.find('[data-testid="forecast-station-line"]').find('[data-testid="save-place"]').exists()).toBe(true)
     expect(controls()[0]!.text()).toBe('Saved')
     expect(controls()[0]!.attributes('aria-label')).toBe('Saved: Bad Tölz')
   })

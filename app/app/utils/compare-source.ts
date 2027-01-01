@@ -1,4 +1,5 @@
 import type { ResponseWarning, Station, StationsResponse, StatisticsResponse } from '#shared/types/api'
+import type { EstimateFacts } from './compare-estimate'
 import type { MeasureId } from './compare-measures'
 import type { MonthValues, PeriodYears, SideMonths } from './compare-rollup'
 import type { ProviderTerms } from './provider-credit'
@@ -52,6 +53,8 @@ export interface CompareRecords {
   warnings: ResponseWarning[]
   /** The stations asked for whose turn did not come before the answer was due (`timeout-partial`), asked for again once */
   notRead: string[]
+  /** What each estimate of a place was made from (GH-5424), by the id of its side */
+  estimates?: Map<string, EstimateFacts>
   /** Measures whose request failed, of GHCN, whose measures take several requests */
   failed?: MeasureId[]
 }

@@ -2,7 +2,7 @@ import type { CompareMethodTexts } from './types'
 
 export const compareMethod: CompareMethodTexts = {
   title: 'Comparing stations or places',
-  summary: 'The comparison puts two to four stations side by side over the years they share, and says what differs besides the weather. It has two sources, which are not mixed: the monthly values of the German Weather Service (DWD) for Germany, which it starts with, and months made from NOAA\'s daily values for stations anywhere. It makes no value of its own for a place and adjusts none for height. What follows is about DWD\'s values unless it says otherwise; the part Worldwide says what differs there.',
+  summary: 'The comparison puts two to four stations side by side over the years they share, and says what differs besides the weather. It has two sources, which are not mixed: the monthly values of the German Weather Service (DWD) for Germany, which it starts with, and months made from NOAA\'s daily values for stations anywhere. It adjusts no value for height. For a place in Germany it can also calculate an estimate at the place itself, which is always marked as one. What follows is about DWD\'s values unless it says otherwise; the part Worldwide says what differs there.',
   sections: [
     {
       id: 'compare-data',
@@ -19,10 +19,19 @@ export const compareMethod: CompareMethodTexts = {
       ],
     },
     {
+      id: 'compare-estimate',
+      title: 'An estimate for a place',
+      paragraphs: [
+        'For a place in Germany you can choose \'Estimate for this place\' in place of \'Nearby station\', which stays the default. The server then interpolates DWD\'s monthly values of the stations up to {radius} km around the place at the place itself. Nothing is measured there, and the page marks such a side as an estimate and lists the stations it used; which of them count changes from month to month. Where a station lies within 1 km and has a value, the estimate is that station\'s value. Temperatures, precipitation and sunshine are estimated; frost days and summer days are not, as counts of days cannot be interpolated. Where the stations do not lie all around the place, as often on a coast or at a border, there is no estimate.',
+        'The height of a place is not known to the page, so no value is corrected for height. Where the stations used stand more than {warn} m apart in height, the page warns. In deep valleys and on mountains the temperature of an estimate can be off by several degrees.',
+        'How far off it is was measured with 43 DWD stations (20 chosen for their height and surroundings, 24 drawn at random, one in both), each left out in turn: the estimate at its position, made without a height, was compared with its own values of 1991 to 2020. 31 of them could be compared in this way. Of the other 12, 6 had no estimate for at least 20 full years (3 of those none at all), 4 had no other station with a long enough record to compare with, and 2 had too short a record themselves. The median error of the mean temperature of the year was 0.4 K, against 0.5 K for the closest other station; the largest was 6.9 K, at Garmisch-Partenkirchen in its valley, where the closest other station, the Zugspitze, was 11.5 K off. The median error of the total precipitation of the year was 56 mm (7.7 %), against 95 mm for the closest other station; the largest was 635 mm. On the five mountain tops among them the estimate was worse than the closest station: a median of 2.6 K against 1.6 K. A station is not a town, and the daily maximum, the daily minimum and sunshine were not measured this way.',
+      ],
+    },
+    {
       id: 'compare-years',
       title: 'Which years count',
       paragraphs: [
-        'A year counts for a measure only if every station compared has a value for all twelve of its months. A month that is missing at one station takes the year out for all, so the year and every one of its months rest on the same years. Each measure is counted on its own: one can have fewer years than another, and its row says how many. The years named in the heading are the most any measure has. A station added to two can therefore only take years away: the page then says how many the first two share and how many are left with each station added.',
+        'A year counts for a measure only if every station compared has a value for all twelve of its months. A month that is missing at one station takes the year out for all, so the year and every one of its months rest on the same years. Each measure is counted on its own: one can have fewer years than another, and its row says how many. The years named in the heading are the most any measure has. Frost days and summer days beside an estimate are not part of this: they are counted over the years of the stations alone, and their row says how many where that differs. A station added to two can therefore only take years away: the page then says how many the first two share and how many are left with each station added.',
         'This is stricter than the rules of the World Meteorological Organization for a climate normal, which allow some missing values. It is easy to state and the count is shown. Loosening it would be a decision of its own.',
       ],
     },

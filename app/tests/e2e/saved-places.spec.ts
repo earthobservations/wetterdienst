@@ -81,7 +81,8 @@ test.describe('the forecast', () => {
     await expect(page.getByRole('button', { name: 'Saved: HAMBURG-FUHLSBUETTEL' })).toBeVisible()
     await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (1)')
 
-    // the second
+    // the second: the picker is folded into the line of the first (GH-4877)
+    await page.getByTestId('forecast-station-change').click()
     await pickStation(page, 'berlin', /BERLIN-TEMPELHOF/)
     await expect(page).toHaveURL(/station=10384/)
     await expect(page.getByTestId('save-place')).toHaveText('Save place')
@@ -90,6 +91,7 @@ test.describe('the forecast', () => {
     expect((await keptPlaces(page)).map(place => place.name)).toEqual(['HAMBURG-FUHLSBUETTEL', 'BERLIN-TEMPELHOF'])
 
     // switching: each entry is a station of the forecast's own network, picked as it is
+    await page.getByTestId('forecast-station-change').click()
     await openMenu(page)
     await page.getByRole('menuitem', { name: /^HAMBURG-FUHLSBUETTEL/ }).click()
     await expect(page).toHaveURL(/station=10147/)

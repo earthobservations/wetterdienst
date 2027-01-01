@@ -202,7 +202,7 @@ async function focusRestored(id: string, host: HTMLElement | null) {
   const row = root.value?.querySelector<HTMLElement>(`[data-saved-row="${CSS.escape(id)}"] [data-saved-action="remove"]`)
   const target = row ?? (manageButton.value?.$el as HTMLElement | undefined)
   target?.focus()
-  // a list that has been folded away since takes no focus
+  // a list that has been folded away since takes no focus (the Forecast's picker, GH-4877)
   if (!target || document.activeElement !== target)
     focusOutside(host)
 }

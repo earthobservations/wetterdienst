@@ -13,9 +13,10 @@ import TourStartButton from '~/components/TourStartButton.vue'
 import UvPollenPanel from '~/components/UvPollenPanel.vue'
 import { fetchRetrying } from '~/utils/fetch-retry'
 import { formatRunTime } from '~/utils/format'
+import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_METEOGRAM, snowStationsQuery } from '~/utils/meteogram'
 import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
-import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
+import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear, withinReach } from '~/utils/place-stations'
 import { clockSkew } from '~/utils/provider-credit'
 import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
 import { draftOfStation, draftOfTown } from '~/utils/saved-places'
@@ -177,7 +178,7 @@ const locateNearest = { provider: MOSMIX.provider, network: MOSMIX.network, para
 
 const selectedStationsArray = computed(() => (selectedStation.value ? [selectedStation.value] : []))
 
-// What the Save control keeps (GH-4793): the place where the page shows one (the name beside the control is the place's, in the list under the station search), else the station of the forecast
+// What the Save control keeps (GH-4793): the place where the page shows one (the name beside the control is then the place's), else the station of the forecast
 const MOSMIX_NETWORK = { provider: MOSMIX.provider, network: MOSMIX.network }
 const placeDraft = computed(() => place.value ? draftOfTown(place.value) : null)
 const stationDraft = computed(() => selectedStation.value ? draftOfStation(selectedStation.value, MOSMIX_NETWORK) : null)
@@ -216,9 +217,76 @@ function onPickerWants(wanted: boolean) {
     void loadStations()
 }
 
+// ---- the picker folded into one line (GH-4877) ----------------------------------------------------------------------
+// Once a station is shown, the picker is a line with its name, "Change" and Save, so that the forecast is not a screen away. It stays open where something under it
+// has to be read: the stations of a place just chosen, what the picker says of a pick it made by itself, a station that is not the place's.
+
+const picker = useTemplateRef<{ choseByHand: () => void, told: () => string, focusContent: () => void }>('picker')
+
+/** The reader opened the picker, or has something to do or read in it */
+const expanded = ref(false)
+/** How far the station shown is from the place, in kilometres; null without a place or positions */
+const placeDistance = computed(() => {
+  const here = place.value
+  const station = selectedStation.value
+  if (!here || !station || station.latitude == null || station.longitude == null)
+    return null
+  return distanceKm(here, { latitude: station.latitude, longitude: station.longitude })
+})
+/** What must not be folded away: a link's station that was not found, stations near the place that could not be read, a station out of the place's reach */
+const pinnedOpen = computed(() => !!place.value && (!!stationMissing.value || nearState.value === 'failed' || (placeDistance.value !== null && !withinReach(placeDistance.value))))
+const folded = computed(() => !!selectedStation.value && !expanded.value && !pinnedOpen.value)
+/** What the line names: the station, after the place it stands for where there is one */
+const lineName = computed(() => {
+  const name = selectedStation.value ? selectedStation.value.name ?? selectedStation.value.station_id : ''
+  if (!place.value)
+    return name
+  return `${place.value.name} (${name}${placeDistance.value === null ? '' : `, ${formatDistance(placeDistance.value, locale.value)}`})`
+})
+const lineNameId = useId()
+const pickerId = useId()
+const foldButton = useTemplateRef<{ $el: HTMLElement }>('foldButton')
+
+// "Manage" of a full list of saved places opens their panel, which is in the picker: it is open before the panel takes the focus
+watch(useSavedPlacesManager().requested, (wanted) => {
+  if (wanted)
+    expanded.value = true
+}, { flush: 'sync' })
+
+/** Opens the picker or folds it, and takes the keyboard focus along: into the search (or the map) it opens, and to the button that opens it again */
+async function setExpanded(open: boolean) {
+  expanded.value = open
+  await nextTick()
+  if (open)
+    picker.value?.focusContent()
+  else
+    foldButton.value?.$el.focus()
+}
+
+// folded by something else than "Done" or a pick (a link, the browser's back) with the focus in it: the focus goes to the line, not with what is folded away
+const pickerBox = useTemplateRef<HTMLElement>('pickerBox')
+watch(folded, (now) => {
+  if (now && pickerBox.value?.contains(document.activeElement))
+    void nextTick(() => foldButton.value?.$el.focus())
+})
+
+/** After a pick in the picker: folded, unless the picker has something new to say of it (it tells of a position or a saved place only after the pick) */
+function foldAfterPick(before: string | undefined) {
+  expanded.value = true
+  void nextTick(() => {
+    const after = picker.value?.told()
+    if (after && after !== before)
+      return
+    // a pick the picker says nothing of is the reader's own, in the search or on the map, which fold away with their focus: it goes to the line
+    void setExpanded(false)
+  })
+}
+
 // Single-station picker: the picker hands over the one station picked; a pick replaces the one before, and none is
 // only handed over by code (the picker has no way to clear a single station)
 function onPick(picked: Station[]) {
+  if (picked.length)
+    foldAfterPick(picker.value?.told())
   stationMissing.value = ''
   leaveStationOutage(picked[0])
   // a station the reader picked (by name, on the map, by position) is no longer the place's: the place goes
@@ -262,6 +330,8 @@ async function loadNear(): Promise<void> {
 async function onPlace(match: PlaceMatch) {
   cancelRestore()
   stationMissing.value = ''
+  // the stations near the place are chosen from under it
+  expanded.value = true
   // the position to four decimals (about 10 m), as a link keeps it and as it is sent to the backend: Photon's full precision goes nowhere
   place.value = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
   selectedStation.value = null
@@ -273,12 +343,13 @@ async function onPlace(match: PlaceMatch) {
     selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
 }
 
-const picker = useTemplateRef<{ choseByHand: () => void }>('picker')
-
 /** A station of the list under the place, chosen by the reader: the place stays, as the weather shown is still the one near it */
 function onPickNear(station: Station) {
   // chosen outside the picker: its lookups that are out are dropped all the same (GH-5200)
   picker.value?.choseByHand()
+  expanded.value = true
+  // the reader has chosen: what was said of the link's station is over, as with a pick in the picker
+  stationMissing.value = ''
   leaveStationOutage(station)
   selectedStation.value = station
 }
@@ -631,6 +702,8 @@ watch(() => query.value.station, (stationId) => {
       void applyPlaceFromUrl()
     // nor is a lookup of the station picker that is still out: the address is the later choice (GH-5229)
     picker.value?.choseByHand()
+    // the station of the link is read, not chosen: its line is enough
+    expanded.value = false
     // this lookup overtakes a Retry that is under way: the notice of the Retry is not the page's any more
     stationRetryCurrent.value = false
     void restoreFromUrl()
@@ -700,36 +773,74 @@ defineExpose({
               </div>
             </div>
           </template>
-          <StationPicker
-            ref="picker"
-            tool="forecast"
-            :stations="stations"
-            :selected="selectedStationsArray"
-            :loading="stationsLoading"
-            :error="stationsFailed"
-            :locate="locateNearest"
-            :name-query="locateNearest"
-            :network="MOSMIX_NETWORK"
-            places
-            @update:selected="onPick"
-            @update:place="onPlace"
-            @update:open="onPickerWants"
-            @update:mode="onPickerWants($event === 'map')"
-          />
-          <PlaceStations
-            v-if="place"
-            class="mt-3"
-            :place="place"
-            :near="stationsNearPlace"
-            :state="nearState"
-            :selected-id="selectedStation?.station_id"
-            :missing-station="stationMissing"
-            @pick="onPickNear"
-          >
-            <template #actions>
-              <SavePlace :draft="placeDraft" />
-            </template>
-          </PlaceStations>
+          <div class="flex flex-col gap-3">
+            <div v-if="selectedStation" class="flex flex-wrap items-center gap-2" data-testid="forecast-station-line">
+              <p :id="lineNameId" class="min-w-0 flex-1 basis-28 break-words font-medium">
+                {{ lineName }}
+              </p>
+              <UButton
+                v-if="!pinnedOpen"
+                ref="foldButton"
+                :label="folded ? t('compare.change') : t('compare.done')"
+                size="md"
+                color="neutral"
+                variant="outline"
+                class="min-h-11 min-w-11"
+                data-print="hide"
+                :aria-describedby="lineNameId"
+                :aria-expanded="!folded"
+                :aria-controls="pickerId"
+                data-testid="forecast-station-change"
+                @click="setExpanded(folded)"
+              />
+              <!-- the place is what is kept where there is one, the station is how it is read -->
+              <SavePlace :draft="place ? placeDraft : stationDraft" />
+            </div>
+            <!-- folded away by height and visibility, not `display`: a map made while it is folded is laid out at its size, and nothing in it takes the focus -->
+            <!-- a reader who has gone into it (the focus, or a click, which a scroll does not make) keeps it open: a station that arrives by itself does not fold it from under
+                 them. The click is captured, so that it comes before the pick it may make, which folds -->
+            <div
+              :id="pickerId"
+              ref="pickerBox"
+              class="flex flex-col gap-3"
+              :class="folded ? 'invisible -mt-3 h-0 overflow-hidden' : ''"
+              data-testid="forecast-picker"
+              @focusin="expanded = true"
+              @click.capture="expanded = true"
+            >
+              <StationPicker
+                ref="picker"
+                tool="forecast"
+                :stations="stations"
+                :selected="selectedStationsArray"
+                :loading="stationsLoading"
+                :error="stationsFailed"
+                :locate="locateNearest"
+                :name-query="locateNearest"
+                :network="MOSMIX_NETWORK"
+                places
+                @update:selected="onPick"
+                @update:place="onPlace"
+                @update:open="onPickerWants"
+                @update:mode="onPickerWants($event === 'map')"
+              />
+              <PlaceStations
+                v-if="place"
+                class="mt-3"
+                :place="place"
+                :near="stationsNearPlace"
+                :state="nearState"
+                :selected-id="selectedStation?.station_id"
+                :missing-station="stationMissing"
+                @pick="onPickNear"
+              >
+                <template #actions>
+                  <!-- with a station shown, the line above keeps the place; while the stations are looked up there is none, as it would go again with the station -->
+                  <SavePlace v-if="!selectedStation && nearState !== 'loading'" :draft="placeDraft" />
+                </template>
+              </PlaceStations>
+            </div>
+          </div>
         </UCard>
       </template>
       <template #result>
@@ -771,8 +882,6 @@ defineExpose({
                 <UIcon name="i-ph-cloud-sun" class="text-primary-600 dark:text-primary-500" />
                 <span class="min-w-0 break-words text-lg font-bold">{{ selectedStation.name }}</span>
                 <span class="text-gray-500 dark:text-gray-400 text-sm">({{ selectedStation.station_id }})</span>
-                <!-- where the page shows a place, that is what is kept, and its control is beside the place's name in the setup; one control at a time -->
-                <SavePlace v-if="!place" :draft="stationDraft" />
                 <!-- one item of the row, so that the two wrap together -->
                 <div class="ml-auto flex items-center gap-2">
                   <UButton

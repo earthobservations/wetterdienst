@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Senza {station} sono {count}.",
       "none": "Nessun valore: servono {min} anni in comune e questi lati ne hanno {shared}. Toglierne uno non basta.",
+      "estimatedWithout": "Nessun valore per i dati stimati: servono {min} anni in comune e questi lati ne hanno {shared}. Senza {station} sono {count}.",
+      "estimatedNone": "Nessun valore per i dati stimati: servono {min} anni in comune e questi lati ne hanno {shared}. Toglierne uno non basta.",
       "remove": "Confronta senza {letter} ({station})",
       "removed": "{station} non è più nel confronto."
     },
@@ -2383,6 +2385,37 @@
       "outage": "La NOAA non ha consegnato il file di ogni stazione: per questo possono mancare dei valori, il che non è una lacuna nella serie.",
       "rowFailed": "Impossibile caricare.",
       "failed": "Non è stato possibile caricare tutte le grandezze dalla NOAA."
+    },
+    "estimate": {
+      "switchLabel": "Come viene confrontato {place}",
+      "closest": "Stazione nelle vicinanze",
+      "estimate": "Stima per questo luogo",
+      "badge": "Stima",
+      "intro": "Calcolato per {place} dalle stazioni intorno. Lì non è stato misurato nulla.",
+      "name": "Stima per {place}",
+      "cell": "Nessuna stima",
+      "none": "Nessuna stima per {place}: le stazioni DWD entro {reach} km non lo circondano.",
+      "useStation": "Usa la stazione più vicina",
+      "nearbySide": "La stazione {station} dista {distance} da {place}: dove ha valori, la stima è quella della stazione.",
+      "heightWarning": "Le stazioni usate si trovano tra {low} e {high} m. L'altitudine di {place} non è nota, quindi le temperature possono scostarsi più del solito.",
+      "partial": "La stima per {place} ha tutti i mesi di un anno solo in {count} anni su {years}; un anno con un mese non ancora concluso, o in cui le stazioni non circondano il luogo, non conta. Per una cifra ne servono {min}.",
+      "stations": "Stazioni usate ({count})",
+      "stationsLabel": "Stazioni usate per la stima per {place}",
+      "months": "mesi: {count}",
+      "what": "{letter}: {place}, una stima e non una misura, calcolata dai valori mensili di stazioni DWD entro {reach} km. Stazioni usate: {count}; quali contano cambia di mese in mese.",
+      "heights": "{letter}: le stazioni usate per {place} si trovano tra {low} e {high} m sul livello del mare. L'altitudine del luogo non è nota e nulla è corretto per l'altitudine.",
+      "heightsWarning": "{letter}: le stazioni usate per {place} si trovano tra {low} e {high} m sul livello del mare. L'altitudine del luogo non è nota e nulla è corretto per l'altitudine, quindi le temperature possono scostarsi più del solito.",
+      "nearby": "{letter}: la stazione {station} dista {distance} dal luogo: dove ha valori, la stima è quella della stazione.",
+      "noDayCounts": "I giorni di gelo e i giorni estivi non vengono stimati: un conteggio di giorni non si può interpolare.",
+      "rowTooFew": "Nessuna cifra: la stima per {letter} ha tutti i mesi solo in {years} anni, ne servono almeno {min}.",
+      "noValues": "{letter}: non c'è una stima per {place} in questi anni.",
+      "same": "Due lati sono la stima per lo stesso luogo. Scegli un'altra stazione o un altro luogo per uno dei due.",
+      "tooMany": "Nessuna stima per {place}: per questi anni si dovrebbero leggere {count} stazioni, e il server ne consente {maximum} per richiesta. Scegli meno anni.",
+      "leftOut": "{place}: il server ha escluso dati di origine dalla stima, un file non arrivato o un valore inverosimile, quindi possono mancare dei mesi.",
+      "leftOutRetry": "Il server ha escluso dati di origine da una stima, quindi possono mancare dei mesi. Riprovare può servire se un file non è arrivato, non se un valore è stato scartato perché inverosimile.",
+      "creditNote": "I valori mensili delle stazioni sono quelli del DWD; quelli di una stima ne sono interpolati, e le cifre sono calcolate da wetterdienst.",
+      "differsText": "Le stazioni e i luoghi differiscono per altitudine e dintorni. Spostamenti di una stazione e cambi di strumenti non sono considerati: i valori del DWD non sono omogeneizzati e una stima è calcolata da essi.",
+      "pending": "{place} viene confrontato con una stima dalle stazioni intorno."
     }
   },
   "getData": {
@@ -2572,7 +2605,7 @@
     "forecast": {
       "place": {
         "title": "Scegli un luogo",
-        "text": "Cerca una stazione per nome, o una località: a una località spetta la stazione di previsione più vicina entro 50 km. Qui è la stazione Hamburg-Fuhlsbüttel."
+        "text": "Cerca una stazione per nome, o una località: a una località spetta la stazione di previsione più vicina entro 50 km. Qui è la stazione Hamburg-Fuhlsbüttel. «{change}» riapre la ricerca."
       },
       "curves": {
         "title": "Leggi le curve",

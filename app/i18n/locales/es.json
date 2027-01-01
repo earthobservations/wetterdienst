@@ -2343,6 +2343,8 @@
     "short": {
       "without": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. Sin {station} son {count}.",
       "none": "Sin cifra: se necesitan {min} años en común y estos lados tienen {shared}. No basta con quitar uno.",
+      "estimatedWithout": "Sin cifra para los valores estimados: se necesitan {min} años en común y estos lados tienen {shared}. Sin {station} son {count}.",
+      "estimatedNone": "Sin cifra para los valores estimados: se necesitan {min} años en común y estos lados tienen {shared}. No basta con quitar uno.",
       "remove": "Comparar sin {letter} ({station})",
       "removed": "{station} ya no se compara."
     },
@@ -2383,6 +2385,37 @@
       "outage": "La NOAA no entregó el archivo de todas las estaciones, por lo que pueden faltar cifras por ese motivo, lo que no es un hueco en el registro.",
       "rowFailed": "No se pudo cargar.",
       "failed": "No se pudieron cargar todas las medidas de la NOAA."
+    },
+    "estimate": {
+      "switchLabel": "Cómo se compara {place}",
+      "closest": "Estación cercana",
+      "estimate": "Estimación para este lugar",
+      "badge": "Estimación",
+      "intro": "Calculado para {place} a partir de las estaciones de alrededor. Allí no se ha medido nada.",
+      "name": "Estimación para {place}",
+      "cell": "Sin estimación",
+      "none": "No hay estimación para {place}: las estaciones del DWD a menos de {reach} km no lo rodean.",
+      "useStation": "Usar la estación más cercana",
+      "nearbySide": "La estación {station} está a {distance} de {place}: donde tiene valores, la estimación es la de la estación.",
+      "heightWarning": "Las estaciones usadas están entre {low} y {high} m. La altitud de {place} no se conoce, así que las temperaturas pueden desviarse más de lo habitual.",
+      "partial": "La estimación para {place} tiene todos los meses de un año solo en {count} de {years} años; un año con un mes que no ha terminado, o en el que las estaciones no rodean el lugar, no cuenta. Para una cifra se necesitan {min}.",
+      "stations": "Estaciones usadas ({count})",
+      "stationsLabel": "Estaciones usadas para la estimación para {place}",
+      "months": "meses: {count}",
+      "what": "{letter}: {place}, una estimación y no una medición, calculada con los valores mensuales de estaciones del DWD a menos de {reach} km. Estaciones usadas: {count}; cuáles cuentan cambia de un mes a otro.",
+      "heights": "{letter}: las estaciones usadas para {place} están entre {low} y {high} m sobre el nivel del mar. La altitud del lugar no se conoce y no se corrige nada por la altitud.",
+      "heightsWarning": "{letter}: las estaciones usadas para {place} están entre {low} y {high} m sobre el nivel del mar. La altitud del lugar no se conoce y no se corrige nada por la altitud, así que las temperaturas pueden desviarse más de lo habitual.",
+      "nearby": "{letter}: la estación {station} está a {distance} del lugar: donde tiene valores, la estimación es la de la estación.",
+      "noDayCounts": "Los días de helada y los días de verano no se estiman: un recuento de días no se puede interpolar.",
+      "rowTooFew": "Sin cifra: la estimación para {letter} tiene todos los meses solo en {years} años; se necesitan al menos {min}.",
+      "noValues": "{letter}: no hay estimación para {place} en estos años.",
+      "same": "Dos lados son la estimación para el mismo lugar. Elige otra estación u otro lugar para uno de ellos.",
+      "tooMany": "No hay estimación para {place}: para estos años habría que leer {count} estaciones, y el servidor permite {maximum} por consulta. Elige menos años.",
+      "leftOut": "{place}: el servidor dejó fuera datos de origen de la estimación, un archivo que no llegó o un valor inverosímil, así que pueden faltar meses.",
+      "leftOutRetry": "El servidor ha dejado fuera datos de origen de una estimación, así que pueden faltar meses. Reintentar puede ayudar si no llegó un archivo, pero no si un valor se descartó por inverosímil.",
+      "creditNote": "Los valores mensuales de las estaciones son los del DWD; los de una estimación se interpolan a partir de ellos, y las cifras las calcula wetterdienst.",
+      "differsText": "Las estaciones y los lugares difieren en altitud y entorno. No se tienen en cuenta los traslados de una estación ni los cambios de instrumentos: los valores del DWD no están homogeneizados y una estimación se calcula a partir de ellos.",
+      "pending": "{place} se compara con una estimación a partir de las estaciones de alrededor."
     }
   },
   "getData": {
@@ -2572,7 +2605,7 @@
     "forecast": {
       "place": {
         "title": "Elige un lugar",
-        "text": "Busca una estación por su nombre, o una localidad: a una localidad le corresponde la estación de pronóstico más cercana a menos de 50 km. Aquí es la estación Hamburg-Fuhlsbüttel."
+        "text": "Busca una estación por su nombre, o una localidad: a una localidad le corresponde la estación de pronóstico más cercana a menos de 50 km. Aquí es la estación Hamburg-Fuhlsbüttel. «{change}» vuelve a abrir la búsqueda."
       },
       "curves": {
         "title": "Lee las curvas",

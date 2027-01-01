@@ -121,6 +121,8 @@ There is no sunshine, and no mean temperature is estimated where a station repor
 A year counts for a measure only if every side has a value for all twelve of its months. A month that is missing at one station takes the year out for all of them, so within a measure the figures of all stations rest on the same years. Each measure is counted on its own, and a row with fewer years says so: in the example, the sunshine rests on 29 years, as one month is missing in Munich.
 
 **Shared years**, above the table, is the count of the measure that has the most.
+Frost days and summer days beside an estimate rest on the years of the stations alone, and their row says how many
+where that differs.
 
 A figure needs at least 20 shared years. With fewer the row shows a dash. Where three or four sides leave no measure with 20 shared years, and leaving one side out is enough to change that, the page names it and offers to compare without it.
 
@@ -133,9 +135,30 @@ A figure needs at least 20 shared years. With fewer the row shows a dash. Where 
 
 </summary>
 
-A town has no measurements of its own, and neither has your position. The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height. Under a town it also lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so. If none has that many years, the closest is used and the page says that most figures will be missing. If no station is within 50 km, the page names the nearest and leaves the choice to you.
+A town has no measurements of its own, and neither has your position. Under a town in Germany you can choose between **Nearby station**, the default, and **Estimate for this place** (see below). Switching to the estimate and back returns to the station you had chosen under the town. The closest DWD station within 50 km that still reports, and has at least 20 full years of the years you ask for, stands for it. The page names it with its distance and its height. Under a town it also lists the stations nearby, and **Use** takes another. Where a closer station was passed over for its short record, the page says so. If none has that many years, the closest is used and the page says that most figures will be missing. If no station is within 50 km, the page names the nearest and leaves the choice to you.
 
 The place search works as in the other tools: see [Places in the tools](search-and-settings.md#places-in-the-tools). For **Save place**, see [Saved places](search-and-settings.md#saved-places).
+
+</details>
+
+<details>
+<summary>
+
+### An estimate for a place (Germany)
+
+</summary>
+
+**Estimate for this place** calculates the values at the town itself from the monthly values of the DWD stations up to 80 km around it ([interpolation](../usage/interpolation.md)). Nothing was measured there: the side is marked **Estimate**, and **Stations used** lists what it was made from. You can put it beside a station or beside another estimate.
+
+- Temperatures, precipitation and sunshine are estimated. Frost days and summer days are not: the estimate's cell says **No estimate** and has no difference, while the stations keep theirs.
+- The page does not know the height of a town, and nothing is corrected for height. It warns where the stations used stand more than 300 m apart. In deep valleys and on mountains the temperature can be off by several degrees.
+- Where the stations do not lie all around the town, as often on a coast or at a border, there is no estimate, and the page offers the closest station.
+- Where an estimate has every month of a year in fewer than 20 years, there is no figure, and the page says why.
+- Over very long periods an estimate may reach more stations than the server reads for one request; the page says so, and fewer years help.
+- A station within 1 km that has a value gives the estimate its own.
+- **Use my location** and a saved place take a station; they have no estimate.
+
+With each station left out in turn and estimated from the others, the median error of the yearly mean temperature was 0.4 K (closest other station: 0.5 K) and the largest 6.9 K, at Garmisch-Partenkirchen, over the 31 of 43 stations where both could be compared. The [method](/methods#compare-estimate) has the rest.
 
 </details>
 

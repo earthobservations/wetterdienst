@@ -181,6 +181,15 @@ export type InterpolateResponse = Reads<Omit<Schemas['_InterpolatedValuesWithSet
 
 export type InterpolateQuery = Query<'interpolate_api_interpolate_get'>
 
+/** The answer of `GET /api/interpolate` in `format=geojson` as far as the app reads it: the point, the stations used and the values */
+export type InterpolatedValuesGeoJsonResponse = Reads<Omit<Schemas['_InterpolatedValuesWithSettingsOgcFeatureCollection'], 'features' | 'metadata'> & {
+  features: Reads<Omit<Schemas['_InterpolatedValuesOgcFeature'], 'stations' | 'values'> & {
+    stations: Reads<Schemas['_EstimateStation'], 'station_id' | 'name' | 'elevation' | 'distance'>[]
+    values: Reads<Schemas['_InterpolatedValuesItemDict'], 'parameter' | 'timestamp' | 'value' | 'taken_station_ids'>[]
+  }, 'stations' | 'values'>[]
+  metadata: Reads<Schemas['EstimateMetadata'], 'provider' | 'warnings'>
+}, 'features' | 'metadata'>
+
 // ============================================================================
 // Summarize API
 // ============================================================================

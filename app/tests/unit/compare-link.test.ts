@@ -156,3 +156,17 @@ describe('a link of three or four sides (GH-4871)', () => {
     expect(queryOfCompareLink(compareLinkOfQuery(query, NOW))).toEqual(query)
   })
 })
+
+describe('a side that is an estimate (GH-5424)', () => {
+  it('is read and written with its place', () => {
+    const query = { side: ['dwd/observation/01975', 'dwd/observation/estimate'], placeName: ['', 'Kiel'], placeAt: ['', '54.3230,10.1390'] }
+    const link = compareLinkOfQuery(query)
+    expect(link.sides[1]).toEqual({ id: 'estimate', place: { name: 'Kiel', region: null, latitude: 54.323, longitude: 10.139 } })
+    expect(queryOfCompareLink(link)).toEqual(query)
+  })
+
+  it('is no side without its place, and none of GHCN', () => {
+    expect(compareLinkOfQuery({ side: ['dwd/observation/01975', 'dwd/observation/estimate'] }).sides[1]).toBeNull()
+    expect(compareLinkOfQuery({ side: 'noaa/ghcn/estimate', source: 'ghcn' }).sides[0]).toBeNull()
+  })
+})

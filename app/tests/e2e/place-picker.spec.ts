@@ -226,6 +226,8 @@ test.describe('the Forecast finds places', () => {
     await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'list' })))
     await page.goto('/meteogram?station=M0818&issue=2026-10-14T09:00:00&horizon=3d&lat=47.7610&lon=11.5596&placeName=Bad%20T%C3%B6lz&placeRegion=Bayern%2C%20Germany')
     const place = page.getByTestId('place-stations')
+    // the picker is folded into the line of the station shown (GH-4877): the stations near the place are in it
+    await page.getByTestId('forecast-station-change').click()
     await expect(place.getByTestId('place-name')).toHaveText('Bad Tölz')
     await expect(place.getByTestId('place-station-list').getByRole('listitem').nth(1)).toHaveAttribute('aria-current', 'true')
     await expect(page.getByRole('combobox', { name: 'Model run' }).or(page.locator('#meteogram-run'))).toHaveValue('2026-10-14T09:00:00')
