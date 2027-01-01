@@ -39,12 +39,9 @@ from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.network import list_remote_files_fsspec
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Iterable
 
-    from wetterdienst.model.group_statistics import StatisticsRun
     from wetterdienst.model.metadata import ParameterModel
-    from wetterdienst.model.result import ValuesResult
-    from wetterdienst.model.row_selection import RowSelection
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -203,11 +200,6 @@ class DwdMosmixValues(TimeseriesValues[DatasetModel]):
         # the station in hand and the files read for it, by dataset (`_collect_station_data` starts them afresh)
         self._station_id: str | None = None
         self._file_urls: dict[str, str] = {}
-
-    def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
-        """Walk the stations, looking up each run anew: a later walk of these values may find a newer one."""
-        self._begin_or_end_walk()
-        yield from super()._walk(selection, statistics)
 
     def _forget_walk_state(self) -> None:
         self.kml.forget_runs()

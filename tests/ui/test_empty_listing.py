@@ -726,6 +726,7 @@ def _requests_for_empty_directory(
     *,
     ahead: bool,
     remembered: bool = True,
+    statistics: bool = False,
 ) -> int:
     """Count the GETs for the empty `historical` directory of a response that looks up and reads some stations."""
     ids = [f"{number:05d}" for number in range(1, stations + 1)]
@@ -753,7 +754,10 @@ def _requests_for_empty_directory(
                 values._files_ahead(station_id, [model])  # noqa: SLF001
         return len(list(values.query()))
 
-    walk()
+    if statistics:
+        values.statistics("count")
+    else:
+        walk()
     path = f"{_OBSERVATIONS}{directory}historical"
     return len([request for request in dwd.server.requests if request[1].startswith(path)])
 
@@ -770,6 +774,19 @@ def test_a_walk_lists_a_directory_found_empty_once_whatever_the_number_of_statio
     """
     one = _requests_for_empty_directory(dwd, monkeypatch, parameters, directory, name, 1, ahead=ahead)
     many = _requests_for_empty_directory(dwd, monkeypatch, parameters, directory, name, 20, ahead=ahead)
+
+    assert one > 0
+    assert many == one
+
+
+@pytest.mark.parametrize(("parameters", "directory", "name"), _COUNT_CASES)
+def test_statistics_lists_a_directory_found_empty_once_whatever_the_number_of_stations(
+    dwd: _Dwd, monkeypatch: pytest.MonkeyPatch, parameters: str, directory: str, name: str
+) -> None:
+    """`statistics` walks the stations as `all` does, with the memory of the walk (GH-5454)."""
+    args = (dwd, monkeypatch, parameters, directory, name)
+    one = _requests_for_empty_directory(*args, 1, ahead=False, statistics=True)
+    many = _requests_for_empty_directory(*args, 20, ahead=False, statistics=True)
 
     assert one > 0
     assert many == one

@@ -49,14 +49,10 @@ from wetterdienst.util.response_warnings import (
 from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Iterator, Sequence
-
-    from typing_extensions import Unpack
+    from collections.abc import Collection, Iterable, Sequence
 
     from wetterdienst.model.metadata import ParameterModel
     from wetterdienst.model.request import DatasetRead
-    from wetterdienst.model.result import ValuesResult
-    from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -814,18 +810,6 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
     #: NCEI's failure that the walk in hand met, which has the rest of the walk go straight to the mirror: an outage
     #: is the same at the next station, and a hanging NCEI costs its timeout at each (`query`)
     _ncei_outage: _DailyFile | None = None
-
-    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
-        """Query the stations, remembering for as long as the walk runs that NCEI failed (`_read_daily_file`).
-
-        Set and cleared here, on the values of this request: a walk is a generator, and the next request asks NCEI
-        again. An estimate (`interpolate`, `summarize`) walks through this too.
-        """
-        self._begin_or_end_walk()
-        try:
-            yield from super().query(**rows)
-        finally:
-            self._begin_or_end_walk()
 
     def _forget_walk_state(self) -> None:
         self._ncei_outage = None

@@ -66,11 +66,10 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
     from contextlib import AbstractContextManager
 
-    from typing_extensions import Unpack
-
+    from wetterdienst.model.group_statistics import StatisticsRun
     from wetterdienst.model.request import DatasetRead
     from wetterdienst.model.result import ValuesResult
-    from wetterdienst.model.row_selection import RowOptions
+    from wetterdienst.model.row_selection import RowSelection
     from wetterdienst.settings import Settings
 
 
@@ -129,9 +128,9 @@ class DwdDerivedValues(TimeseriesValues):
     """Values class for dwd derived data."""
 
     @remembering_empty_directories
-    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
-        """Query the values of all stations, listing a directory that is found empty once for the walk (GH-3819)."""
-        yield from super().query(**rows)
+    def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
+        """Walk the stations, listing a directory that is found empty once for the walk (GH-3819)."""
+        yield from super()._walk(selection, statistics)
 
     def _walk_memory(self) -> AbstractContextManager[None]:
         return one_memory_of_empty_directories()

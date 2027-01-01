@@ -98,10 +98,10 @@ if TYPE_CHECKING:
     from contextlib import AbstractContextManager
 
     from fsspec.implementations.zip import ZipFileSystem
-    from typing_extensions import Unpack
 
+    from wetterdienst.model.group_statistics import StatisticsRun
     from wetterdienst.model.result import HistoryResult, StationsResult, ValuesResult
-    from wetterdienst.model.row_selection import RowOptions
+    from wetterdienst.model.row_selection import RowSelection
 log = logging.getLogger(__name__)
 
 # Where two periods report the same timestamp, the historical record is the one carrying the final
@@ -186,9 +186,9 @@ class DwdObservationValues(TimeseriesValues):
     """Values class for DWD observation data."""
 
     @remembering_empty_directories
-    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
-        """Query the values of all stations, listing a directory that is found empty once for the walk (GH-3819)."""
-        yield from super().query(**rows)
+    def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
+        """Walk the stations, listing a directory that is found empty once for the walk (GH-3819)."""
+        yield from super()._walk(selection, statistics)
 
     def _walk_memory(self) -> AbstractContextManager[None]:
         return one_memory_of_empty_directories()

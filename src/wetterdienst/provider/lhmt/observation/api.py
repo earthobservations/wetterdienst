@@ -31,11 +31,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
     from io import BytesIO
 
-    from typing_extensions import Unpack
-
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
-    from wetterdienst.model.result import ValuesResult
-    from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
     from wetterdienst.util.network import File
 
@@ -128,14 +124,6 @@ class LhmtObservationValues(TimeseriesValues):
             if not df.is_empty():
                 frames.append(df)
         return pl.concat(frames) if frames else pl.DataFrame()
-
-    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
-        """Query the stations, remembering for as long as the walk runs that a day could not be fetched again."""
-        self._begin_or_end_walk()
-        try:
-            yield from super().query(**rows)
-        finally:
-            self._begin_or_end_walk()
 
     def _forget_walk_state(self) -> None:
         self._refetch_failed = False

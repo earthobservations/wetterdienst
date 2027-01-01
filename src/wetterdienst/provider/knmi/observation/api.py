@@ -34,12 +34,9 @@ from wetterdienst.util.network import cached_copy_is_held, download_file
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, records_warnings
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Sequence
 
-    from typing_extensions import Unpack
-
-    from wetterdienst.model.result import StationsResult, ValuesResult
-    from wetterdienst.model.row_selection import RowOptions
+    from wetterdienst.model.result import StationsResult
 
 log = logging.getLogger(__name__)
 
@@ -150,18 +147,9 @@ class KnmiObservationValues(TimeseriesValues):
         #: the requests `_check_quota` has counted for this walk
         self._requests_counted = 0
 
-    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
-        """Answer each station of the request; what the EDR API gave is kept for the walk and no longer.
-
-        A query that cannot be read within the quota of the key for an hour is refused before the walk (`_check_quota`).
-        """
-        self._begin_or_end_walk()
+    def _check_walk(self) -> None:
+        """Refuse a walk that cannot be read within the quota of the key for an hour."""
         self._check_quota()
-        try:
-            yield from super().query(**rows)
-        finally:
-            # a result keeps the values object, and so what is held here, for as long as its caller keeps it
-            self._begin_or_end_walk()
 
     def _forget_walk_state(self) -> None:
         self._edr = None
@@ -189,26 +177,51 @@ class KnmiObservationValues(TimeseriesValues):
             )
             rows = [row for row in rows if edr.is_wsi(row[1])]
             if rows:
-                requests += self._count_requests(settings, dataset, resolution, bounds, rows)
+                requests += self._count_requests(settings, dataset, resolution, bounds, rows, exact=self._walk_held)
         return requests
 
     def _check_quota(self) -> None:
-        """Refuse a query that takes more requests than the quota of the key for an hour, before anything is asked.
+        """Refuse a walk that takes more requests than the quota of the key for an hour, before anything is asked.
 
         The requests are counted as the walk makes them (`edr.estimate_requests`, batch by batch), less those whose
-        answer the cache holds. A walk that stops where the data says (summary) reads the one station
-        in hand, and a few of them, and is left alone.
+        answer the cache holds, and with them those of the reader of the reference years of `statistics`, where it has
+        one of its own. A walk that stops where the data says (summary) reads the one station in hand, and a few of
+        them, and is left alone.
 
         Raises:
-            RequestError: the query takes more than `edr.MAX_REQUESTS` requests that are not cached.
+            RequestError: the walk takes more than `edr.MAX_REQUESTS` requests that are not cached.
 
         """
-        settings = cast("Settings", self._sr.request.settings)
-        start_date, end_date = self._sr.start, self._sr.end
-        if not self._fetch_ahead_allowed or not start_date or not end_date or "wigos_id" not in self._sr.df.columns:
+        if not self._fetch_ahead_allowed:
             return
+        reader = cast("KnmiObservationValues | None", self._reference[1] if self._reference else None)
         # the rounds of an interpolation are one query to the quota
         total = self._requests_counted
+        # what is added up has to be exact: what the cache holds is counted out of each part, and a request both
+        # readers ask for is one
+        exact = self._walk_held or reader is not None
+        asked: set[str] = set()
+        total += self._requests_of_walk(exact=exact, asked=asked)
+        of_reference = 0 if reader is None else reader._requests_of_walk(exact=exact, asked=asked)  # noqa: SLF001
+        total += of_reference
+        if total > edr.MAX_REQUESTS:
+            shorter = ", or a shorter `reference` period" if of_reference else ""
+            msg = (
+                f"This query takes {total:,} requests of KNMI's EDR API, which allows {edr.MAX_REQUESTS:,} an hour "
+                f"for a key. Ask for a narrower range or fewer stations{shorter} (the stations of one query that are "
+                "read together share a request, a shorter range fits more of them in one). An interpolation takes a "
+                "shorter range or a smaller station distance."
+            )
+            raise RequestError(msg)
+        self._requests_counted = total - of_reference
+
+    def _requests_of_walk(self, *, exact: bool, asked: set[str]) -> int:
+        """Count the requests the window of these values takes of the stations the walk reads."""
+        settings = cast("Settings", self._sr.request.settings)
+        start_date, end_date = self._sr.start, self._sr.end
+        if not start_date or not end_date or "wigos_id" not in self._sr.df.columns:
+            return 0
+        total = 0
         for resolution_name, dataset_name in self._sr.df.select("resolution", "dataset").unique().rows():
             dataset = self._sr.request.metadata[resolution_name][dataset_name]
             resolution = dataset.resolution.value
@@ -224,16 +237,8 @@ class KnmiObservationValues(TimeseriesValues):
             rows = [row for row in rows if edr.is_wsi(row[1])]
             if self._sr._rank:  # noqa: SLF001
                 rows = rows[: self._sr._rank]  # noqa: SLF001
-            total += self._count_requests(settings, dataset, resolution, bounds, rows)
-        if total > edr.MAX_REQUESTS:
-            msg = (
-                f"This query takes {total:,} requests of KNMI's EDR API, which allows {edr.MAX_REQUESTS:,} an hour "
-                "for a key. Ask for a narrower range or fewer stations (the stations of one query that are read "
-                "together share a request, a shorter range fits more of them in one). An interpolation takes a shorter "
-                "range or a smaller station distance."
-            )
-            raise RequestError(msg)
-        self._requests_counted = total
+            total += self._count_requests(settings, dataset, resolution, bounds, rows, exact=exact, asked=asked)
+        return total
 
     def _count_requests(
         self,
@@ -242,6 +247,9 @@ class KnmiObservationValues(TimeseriesValues):
         resolution: Resolution,
         bounds: tuple[dt.datetime, dt.datetime],
         rows: list[tuple[str, str]],
+        *,
+        exact: bool = False,
+        asked: set[str] | None = None,
     ) -> int:
         """Count the requests of one dataset that the cache does not hold, in the walk's batches."""
         first, last = bounds
@@ -250,8 +258,8 @@ class KnmiObservationValues(TimeseriesValues):
         planned = edr.estimate_requests(
             len(rows), first, last, resolution=resolution, now=_now(), parameters=len(names), batch=batch
         )
-        if planned <= edr.MAX_REQUESTS and not self._walk_held:
-            # what the cache holds can only make it fewer. The counts of rounds are added up, so there it must be exact
+        if planned <= edr.MAX_REQUESTS and not exact:
+            # what the cache holds can only make it fewer. Counts that are added up must be exact
             return planned
         uncached = 0
         kwargs = edr.client_kwargs(settings)
@@ -276,7 +284,10 @@ class KnmiObservationValues(TimeseriesValues):
                         cache_disable=settings.cache_disable,
                         use_certifi=settings.use_certifi,
                     )
-                    uncached += 0 if held else 1
+                    if not held and (asked is None or url not in asked):
+                        uncached += 1
+                        if asked is not None:
+                            asked.add(url)
         return uncached
 
     def _collect_station_parameter_or_dataset(

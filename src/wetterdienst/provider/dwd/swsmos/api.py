@@ -41,13 +41,9 @@ from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 from wetterdienst.util.row_claim import start_reading
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
-
-    from typing_extensions import Unpack
+    from collections.abc import Sequence
 
     from wetterdienst.model.request import DatasetRead
-    from wetterdienst.model.result import ValuesResult
-    from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -365,26 +361,6 @@ class DwdSwsmosValues(TimeseriesValues):
                 note_skipped_download(cause or cast("SkipCause", no_run), whole_request=True)
             self._run_frame_cache = frame
         return self._run_frame_cache
-
-    def query(self, **rows: Unpack[RowOptions]) -> Iterator[ValuesResult]:
-        """Answer each station of the request, from one run resolved for this query.
-
-        The run is pinned for the length of a query and no longer. The `finally` is what delivers
-        that, on both counts: the frame does not outlive the walk it was parsed for, and a caller
-        keeping the values object and querying it again on a timer therefore meets a cleared cache
-        and is answered with the run published since. Clearing on the way in as well guards a path
-        that would leave the cache populated without that `finally` having run; there is none
-        today, which is why no test fails when it is taken out. `ValuesResult` holds the values
-        object that produced it, so without that second clear a request for one station's forecast
-        handed back a result pinning the whole network's parsed run for as long as the caller kept
-        it. Neither clear makes this re-entrant: two interleaved walks over one values object would
-        tread on each other's run.
-        """
-        self._begin_or_end_walk()
-        try:
-            yield from super().query(**rows)
-        finally:
-            self._begin_or_end_walk()
 
     def _forget_walk_state(self) -> None:
         self._run_frame_cache = None
