@@ -414,6 +414,10 @@ def test_dwd_derived_the_period_that_has_the_rows_dates_the_answer(monkeypatch: 
     assert result.data_updated_at == NEWER
 
 
+#: the running year of the synop tests, which their clock stands in the middle of (GH-5438)
+_SYNOP_THIS_YEAR = 2026
+
+
 def _synop_year_stub(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -422,11 +426,11 @@ def _synop_year_stub(
 ) -> list[tuple[str, int, bool]]:
     """Stand in for the downloads of the years and the cache, and give the calls made: file, attempts, undated.
 
-    The clock is pinned to the middle of this year, so the year before is past its grace (GH-3929) on any day.
+    The clock is pinned to the middle of `_SYNOP_THIS_YEAR`, so the year before is past its grace (GH-3929) on any
+    day, and the years read, which the frame snapshot records, are always the same (GH-5438).
     """
     calls: list[tuple[str, int, bool]] = []
-    year = dt.datetime.now(UTC).year - 1
-    monkeypatch.setattr(synop_api, "_now", lambda: dt.datetime(year + 1, 6, 15, tzinfo=UTC))
+    monkeypatch.setattr(synop_api, "_now", lambda: dt.datetime(_SYNOP_THIS_YEAR, 6, 15, tzinfo=UTC))
 
     def download_file(*, url: str, attempts: int = 2, refetch_undated: bool = False, **_: object) -> File:
         calls.append((url.rsplit("/", 1)[-1], attempts, refetch_undated))
@@ -437,12 +441,11 @@ def _synop_year_stub(
 
     monkeypatch.setattr(synop_api, "download_file", download_file)
     monkeypatch.setattr(synop_api, "cached_copy_is_held", lambda *_a, **_k: held)
-    assert year > 1996
     return calls
 
 
 def _synop_values_of_the_year_before(*, current: bool = False) -> object:
-    year = dt.datetime.now(UTC).year - (0 if current else 1)
+    year = _SYNOP_THIS_YEAR - (0 if current else 1)
     request = MeteoFranceSynopRequest(
         parameters=[("subdaily", "data", "temperature_air_2m")],
         start=dt.datetime(year, 1, 1, tzinfo=UTC),
@@ -456,7 +459,7 @@ def test_meteofrance_synop_a_finished_year_held_is_fetched_once_more_in_one_atte
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A copy held may have been made before dates were kept: the one more fetch dates it, and asks once."""
-    year = dt.datetime.now(UTC).year - 1
+    year = _SYNOP_THIS_YEAR - 1
     calls = _synop_year_stub(monkeypatch, held=True)
 
     result = _synop_values_of_the_year_before()
@@ -469,7 +472,7 @@ def test_meteofrance_synop_the_current_year_and_a_year_not_held_are_downloaded_a
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """There is nothing to fetch once more where no copy is held, and the current year is held for 5 minutes only."""
-    year = dt.datetime.now(UTC).year
+    year = _SYNOP_THIS_YEAR
     calls = _synop_year_stub(monkeypatch, held=True)
     _synop_values_of_the_year_before(current=True)
     assert calls == [(f"synop_{year}.csv.gz", 2, False)]
@@ -484,7 +487,7 @@ def test_meteofrance_synop_a_year_held_that_cannot_be_fetched_again_is_read_unda
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, status: int
 ) -> None:
     """Whatever the one more fetch is answered, a 404 too, the held copy is read, with no date and a warning."""
-    year = dt.datetime.now(UTC).year - 1
+    year = _SYNOP_THIS_YEAR - 1
     failed = File(url="https://example.invalid/x", content=ConnectionError("down"), status=status)
     calls = _synop_year_stub(monkeypatch, held=True, once_more=failed)
     original = synop_api.download_file
@@ -538,7 +541,6 @@ def test_meteofrance_synop_a_year_not_held_that_cannot_be_downloaded_is_asked_fo
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """With no copy held a 503 is not asked for a second time through the one more fetch: the error is the answer."""
-    year = dt.datetime.now(UTC).year - 1
     calls: list[int] = []
 
     def download_file(*, url: str, attempts: int = 2, **_: object) -> File:
@@ -552,7 +554,6 @@ def test_meteofrance_synop_a_year_not_held_that_cannot_be_downloaded_is_asked_fo
         _synop_values_of_the_year_before()
 
     assert calls == [2]
-    assert year
 
 
 # --- one offline read of every network that dates what it reads: the registry of `tests/ui` runs them ---------
