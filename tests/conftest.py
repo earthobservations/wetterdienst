@@ -10,6 +10,7 @@ import ipaddress
 import os
 import platform
 import re
+import shutil
 import signal
 import socket
 import ssl
@@ -27,6 +28,7 @@ from urllib.parse import urlsplit
 import pytest
 from aiohttp import ClientSSLError
 
+from tests import service_down, unrun_tests
 from wetterdienst import Info, Options, Settings
 from wetterdienst.exceptions import DownloadError, NoInternetError
 from wetterdienst.model.processing_note import PROCESSING_NOTE
@@ -343,6 +345,9 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     `@pytest.mark.time_limit`), each attempt to its own, except on Windows (see `_fail_over_time_limit`). A test that
     runs into it fails: it does not skip, and it is not run again.
 
+    A test that met a host which is cut off (`tests/service_down.py`, GH-5458) fails with `ServiceDownError` instead,
+    where it would have skipped too, and is not rerun.
+
     Not applied to the setup phase: a fixture that downloads and meets an outage still errors.
     Nor does it reach a test that goes through the CLI or the REST API, which turn a failed request
     into an exit code or a response before the exception can get here.
@@ -355,7 +360,12 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
     except RemoteTimeLimitError:
         item.stash[_TIMED_OUT] = True
         raise
-    except Exception as error:
+    except (Exception, pytest.skip.Exception) as error:
+        if hosts := service_down.refused():
+            msg = f"service down: {', '.join(hosts)} did not answer in this run; the error below may follow from it"
+            raise service_down.ServiceDownError(msg) from error
+        if isinstance(error, pytest.skip.Exception):
+            raise
         if _rerun_will_retry(item, error):
             raise
         try:
@@ -757,10 +767,36 @@ def pytest_configure(config: pytest.Config) -> None:
     """Keep the stderr of the process, which a test's output capture takes over from the first test on."""
     global _REAL_STDERR, _SESSION_CONFIG  # noqa: PLW0603 -- one per process, set once
     _SESSION_CONFIG = config
+    # a run with a deadline stops asking a host that does not answer (`tests/service_down.py`, GH-5458)
+    service_down.install()
+    if os.environ.get("WD_TEST_DEADLINE") and not hasattr(config, "workerinput"):
+        before = os.environ.get(service_down.STATE)
+        path = service_down.start_run()
+
+        def remove() -> None:
+            shutil.rmtree(path.parent, ignore_errors=True)
+            if before is None:
+                os.environ.pop(service_down.STATE, None)
+            else:
+                os.environ[service_down.STATE] = before
+
+        config.add_cleanup(remove)
     try:
         _REAL_STDERR = open(os.dup(2), "w", encoding="utf-8", closefd=True)  # noqa: PTH123, SIM115
     except OSError:  # no stderr to keep: the stacks then go where the capture sends them
         _REAL_STDERR = None
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item: pytest.Item) -> Generator[None, object, object]:
+    """Tell the watch for hosts that are down which remote test runs, in all its phases and attempts."""
+    if item.get_closest_marker("remote") is None:
+        return (yield)
+    service_down.begin(item.nodeid)
+    try:
+        return (yield)
+    finally:
+        service_down.end()
 
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
@@ -811,11 +847,15 @@ def pytest_sessionstart(session: pytest.Session) -> None:
             return
         running = "".join(f"\n  {name}" for name in list(_RUNNING)) or " none"
         stream = _REAL_STDERR or sys.__stderr__
+        # a deadline that is past at the start, as the second run of `poe test` can find it, still gets the list
+        unrun_tests.COLLECTION.wait(_COLLECTION_GRACE)
+        unrun, markdown = unrun_tests.report()
         stream.write(
             "\n\nThe time for this run is up (WD_TEST_DEADLINE): the session is stopped before the job's limit, "
-            f"and tests are left that did not run. Running now:{running}\n\n"
+            f"and tests are left that did not run. Running now:{running}\n\n{unrun}\n\n"
         )
         stream.flush()
+        _add_to_job_summary(markdown)
         # again until pytest has taken it: a thread pool that is being left waits for its downloads, and click turns
         # the interrupt of a command into its exit code
         while not taken.is_set():
@@ -827,6 +867,46 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 
     threading.Thread(target=stop, daemon=True).start()
     session.config.add_cleanup(taken.set)
+
+
+#: how long the deadline waits for a collection that is not done
+_COLLECTION_GRACE = 90
+
+
+def _add_to_job_summary(markdown: str) -> None:
+    """Add to the summary of a GitHub Actions job, where there is one."""
+    if target := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(target).open("a", encoding="utf-8") as summary:
+            summary.write(markdown)
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Keep the tests of this run, to name those the deadline leaves; the controller of xdist has none of its own."""
+    if session.items:
+        unrun_tests.collected([item.nodeid for item in session.items])
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_node_collection_finished(ids: list[str]) -> None:
+    """Keep the tests of this run as a worker collected them."""
+    unrun_tests.collected(ids)
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Note a test as done."""
+    unrun_tests.reported(report.nodeid, report.when, report.outcome)
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """Name the services that were down in this run (`tests/service_down.py`, GH-5458)."""
+    if hasattr(terminalreporter.config, "workerinput") or not (report := service_down.report()):
+        return
+    text, markdown = report
+    terminalreporter.section("services that were down")
+    terminalreporter.write_line(text)
+    if os.environ.get("GITHUB_ACTIONS"):
+        terminalreporter.write_line(f"::warning title=A service was down::{text.splitlines()[0]}")
+    _add_to_job_summary(markdown)
 
 
 def pytest_keyboard_interrupt(excinfo: pytest.ExceptionInfo) -> None:  # noqa: ARG001
