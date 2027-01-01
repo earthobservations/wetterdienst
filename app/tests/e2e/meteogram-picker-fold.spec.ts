@@ -98,3 +98,26 @@ for (const width of [390, 1280]) {
     })
   })
 }
+
+// A map is picked on by a click that the picker's own wrapper sees too: it has to fold all the same
+test('folds after a station is picked on the map', async ({ page, baseURL }) => {
+  await mockBackend(page, baseURL!)
+  await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'map' })))
+  await page.goto('/meteogram?station=10384')
+  const change = page.getByTestId('forecast-station-change')
+  await expect(change).toBeVisible({ timeout: 30_000 })
+  await change.click()
+  const picker = page.getByTestId('forecast-picker')
+  await expect(picker.locator('.leaflet-container')).toBeFocused({ timeout: 30_000 })
+  // a real click, as a reader's (a dispatched one runs no microtask between the marker's listener and the picker's); the map's attribution, which lies over
+  // the marker in this little map, is taken away for it
+  await page.addStyleTag({ content: '.leaflet-control-attribution { display: none !important }' })
+  const marker = picker.locator('img.leaflet-marker-icon:not(.wd-marker-selected)').first()
+  // zoomed out, so that the marker stands away from the edge: Leaflet pans to a marker that takes the focus near it, from under the press
+  await picker.getByRole('button', { name: 'Zoom out' }).click()
+  await page.waitForTimeout(800)
+  await marker.click()
+  await expect(page).toHaveURL(/station=10147/)
+  await expect(picker).toBeHidden()
+  await expect(change).toBeFocused()
+})

@@ -263,6 +263,13 @@ async function setExpanded(open: boolean) {
     foldButton.value?.$el.focus()
 }
 
+// folded by something else than "Done" or a pick (a link, the browser's back) with the focus in it: the focus goes to the line, not with what is folded away
+const pickerBox = useTemplateRef<HTMLElement>('pickerBox')
+watch(folded, (now) => {
+  if (now && pickerBox.value?.contains(document.activeElement))
+    void nextTick(() => foldButton.value?.$el.focus())
+})
+
 /** After a pick in the picker: folded, unless the picker has something new to say of it (it tells of a position or a saved place only after the pick) */
 function foldAfterPick(before: string | undefined) {
   expanded.value = true
@@ -790,14 +797,16 @@ defineExpose({
               <SavePlace :draft="place ? placeDraft : stationDraft" />
             </div>
             <!-- folded away by height and visibility, not `display`: a map made while it is folded is laid out at its size, and nothing in it takes the focus -->
-            <!-- a reader who has gone into it (a key or a pointer) keeps it open: a station that arrives by itself does not fold it from under them -->
+            <!-- a reader who has gone into it (the focus, or a click, which a scroll does not make) keeps it open: a station that arrives by itself does not fold it from under
+                 them. The click is captured, so that it comes before the pick it may make, which folds -->
             <div
               :id="pickerId"
+              ref="pickerBox"
               class="flex flex-col gap-3"
               :class="folded ? 'invisible -mt-3 h-0 overflow-hidden' : ''"
               data-testid="forecast-picker"
               @focusin="expanded = true"
-              @pointerdown="expanded = true"
+              @click.capture="expanded = true"
             >
               <StationPicker
                 ref="picker"

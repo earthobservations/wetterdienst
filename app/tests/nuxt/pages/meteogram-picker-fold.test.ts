@@ -126,7 +126,7 @@ describe('the forecast\'s picker folded into a line', () => {
     expect(hidden()).toBe(false)
   })
 
-  it.each(['focusin', 'pointerdown'])('does not fold from under a reader who has gone into it (%s) when the link\'s station arrives', async (event) => {
+  it.each(['focusin', 'click'])('does not fold from under a reader who has gone into it (%s) when the link\'s station arrives', async (event) => {
     let arrive = () => {}
     const gate = new Promise<void>((resolve) => {
       arrive = resolve
@@ -150,8 +150,11 @@ describe('the forecast\'s picker folded into a line', () => {
     await open('/meteogram?station=M0814')
     await shown()
     await toggle().trigger('click')
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('aria-haspopup')).toBe('listbox'))
     await navigateTo('/meteogram?station=M0818')
     await vi.waitFor(() => expect(line().text()).toContain('TEGERNSEE'))
     expect(hidden()).toBe(true)
+    // the focus was in what is folded away
+    await vi.waitFor(() => expect(document.activeElement).toBe(toggle().element))
   })
 })
