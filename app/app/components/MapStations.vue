@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core'
 import * as L from 'leaflet'
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { GROUPING } from '~/utils/map-cluster'
 import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
 import { nameZoomButtons } from '~/utils/map-zoom-names'
@@ -226,16 +227,27 @@ function keepFocusedMarkerInView(event: FocusEvent) {
   // and into the window: a map that reaches past the foot of the window (the picker has it high in a card, at its full
   // height) shows a marker the page has not scrolled to, which the browser did not know to do while the marker was
   // clipped by the map (WCAG 2.4.11). After the browser's own scroll to the focus, which would undo it where it comes later
-  // (not for a click of the pointer, which focuses the marker as well: it is looking at what it clicked)
+  // (for a focus by keyboard only: a press focuses no marker, `pressWithoutFocus`)
   requestAnimationFrame(() => {
     if (marker.matches(':focus-visible'))
       marker.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   })
 }
 
+// A press on a marker does not focus it: a focused marker is panned into view (by Leaflet, and above), from under the pointer before it is let go where it stands
+// near the edge, and no click comes of it (GH-5443). Tab focuses a marker as before
+function pressWithoutFocus(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest('.leaflet-marker-icon'))
+    event.preventDefault()
+}
+
 let focusContainer: HTMLElement | null = null
-onBeforeUnmount(() => {
+function unlisten() {
   focusContainer?.removeEventListener('focusin', keepFocusedMarkerInView)
+  focusContainer?.removeEventListener('mousedown', pressWithoutFocus, true)
+}
+onBeforeUnmount(() => {
+  unlisten()
   focusMap = null
 })
 
@@ -246,15 +258,24 @@ function nameZooms() {
 }
 watch(() => [t('mapTool.zoomIn'), t('mapTool.zoomOut')], nameZooms)
 
+// a map made while it is hidden (a folded side of the comparison) measured no size, and draws no markers until it is told to measure anew (GH-5443). Hidden again
+// (no width), it keeps the size it had: measured at none, it would move its centre
+const box = useTemplateRef<HTMLElement>('box')
+useResizeObserver(box, ([entry]) => {
+  if (entry?.contentRect.width)
+    focusMap?.invalidateSize({ animate: false })
+})
+
 // a map that was set aside (the reader's tool while the tour shows its own, GH-5035) measured no size if the window changed meanwhile
 onActivated(() => focusMap?.invalidateSize())
 
 // `ready` hands over the Leaflet map itself: the template ref to the component is not set yet when it fires
 async function onMapReady(readyMap?: L.Map) {
-  focusContainer?.removeEventListener('focusin', keepFocusedMarkerInView)
+  unlisten()
   focusMap = readyMap ?? map.value?.leafletObject ?? null
   focusContainer = focusMap?.getContainer() ?? null
   focusContainer?.addEventListener('focusin', keepFocusedMarkerInView)
+  focusContainer?.addEventListener('mousedown', pressWithoutFocus, true)
   nameZooms()
   await createMarkers()
   updateMarkerIcons()
@@ -310,7 +331,7 @@ watch([
       {{ t('map.markersNotShown') }}
     </p>
     <!-- isolated, so that Leaflet's panes (z-index up to 1000) stay under what lies over the map: the header, the tour's dimming (GH-5035) -->
-    <div class="relative isolate">
+    <div ref="box" class="relative isolate">
       <!-- a control of the map, beside Leaflet's zoom buttons, which it is drawn like; Tab reaches it before the map -->
       <button
         type="button"

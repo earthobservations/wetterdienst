@@ -161,26 +161,39 @@ async function removeEntry(entry: SavedPlace) {
   }
 }
 
+/** Gives an element the focus and says whether it took it: one that is hidden (a folded side of the comparison) does not */
+function takesFocus(element: HTMLElement | null | undefined): boolean {
+  element?.focus()
+  return !!element && document.activeElement === element
+}
+
 /**
  * Where the focus goes where this list is not there to take it: the page's Save control where there is one (it is the way to put the place back), else the first
- * control of the place that holds the list (the picker's toggle, Ask the weather's place), never the body
+ * control of the place that holds the list (the picker's toggle, Ask the weather's place), else one that is shown round a place that is folded away (the
+ * comparison's "Change"), never the body
  */
 function focusOutside(host: HTMLElement | null) {
-  // the nearest Save control round the list: the one of its own tool (on the comparison each side has one), found from the list outwards
+  // round the list: the tool's own (on the comparison each side has one), found from the list outwards
+  const scopes: HTMLElement[] = []
   for (let scope = host; scope; scope = scope.parentElement) {
-    // not beyond the place that holds the lists of two tools (the comparison's sides): the other one's control is not this one's
+    // not beyond the place that holds the lists of two tools (the comparison's sides): the other one's controls are not this one's
     if (scope.querySelectorAll('[data-testid="station-picker"]').length > 1)
       break
-    const save = scope.querySelector<HTMLElement>('[data-testid="save-place"]')
-    if (save) {
-      save.focus()
+    scopes.push(scope)
+  }
+  for (const scope of scopes) {
+    if (takesFocus(scope.querySelector<HTMLElement>('[data-testid="save-place"]')))
       return
-    }
   }
   // else the picker's own choice (the checked radio of its toggle) or its first control that is in the tab order
-  const first = host?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
-    ?? host?.querySelector<HTMLElement>('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled])')
-  first?.focus()
+  if (takesFocus(host?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? host?.querySelector<HTMLElement>('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled])')))
+    return
+  for (const scope of scopes) {
+    for (const control of scope.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"])')) {
+      if (takesFocus(control))
+        return
+    }
+  }
 }
 
 /** An Undo that came from the keyboard took the focused button of the notice with it: the focus goes to the entry that is back, else to the button of the panel, else outside */
