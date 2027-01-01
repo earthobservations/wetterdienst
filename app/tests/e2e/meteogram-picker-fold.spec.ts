@@ -56,5 +56,45 @@ for (const width of [390, 1280]) {
       // tiles cover the width of the map, which a map laid out while hidden would not
       await expect.poll(() => page.getByTestId('forecast-picker').locator('.leaflet-tile').count()).toBeGreaterThan(1)
     })
+
+    test('keeps the focus on the page where a removal is undone after the picker is folded', async ({ page, baseURL }) => {
+      await mockBackend(page, baseURL!)
+      await page.addInitScript(() => {
+        const town = (id: string, name: string) => ({ id, kind: 'town', name, region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 })
+        localStorage.setItem('wd-places', JSON.stringify({ v: 1, default: null, places: [town('p1', 'Bad Tölz'), town('p2', 'Lenggries')] }))
+      })
+      await page.goto('/meteogram?station=10384')
+      const change = page.getByTestId('forecast-station-change')
+      await change.click()
+      await page.getByTestId('saved-places-manage').click()
+      await page.getByTestId('saved-places-panel').locator('[data-saved-action="remove"]').first().click()
+      await change.click()
+      await expect(page.getByTestId('forecast-picker')).toBeHidden()
+
+      await page.getByRole('button', { name: 'Undo', exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByTestId('save-place')).toBeFocused()
+    })
+
+    test('takes the focus into a map that is made after Change was pressed', async ({ page, baseURL }) => {
+      await mockBackend(page, baseURL!)
+      // the list of all stations, which the map waits for, is late
+      let release = () => {}
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await page.route(/\/api\/stations\?.*all=true/, async (route) => {
+        await held
+        await route.fallback()
+      })
+      await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'map' })))
+      await page.goto('/meteogram?station=10384')
+      const change = page.getByTestId('forecast-station-change')
+      await change.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByTestId('station-picker-mode').getByRole('radio', { checked: true })).toBeFocused()
+      release()
+      await expect(page.getByTestId('forecast-picker').locator('.leaflet-container')).toBeFocused({ timeout: 30_000 })
+    })
   })
 }

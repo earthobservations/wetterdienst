@@ -178,7 +178,7 @@ const locateNearest = { provider: MOSMIX.provider, network: MOSMIX.network, para
 
 const selectedStationsArray = computed(() => (selectedStation.value ? [selectedStation.value] : []))
 
-// What the Save control keeps (GH-4793): the place where the page shows one (the name beside the control is the place's, in the list under the station search), else the station of the forecast
+// What the Save control keeps (GH-4793): the place where the page shows one (the name beside the control is then the place's), else the station of the forecast
 const MOSMIX_NETWORK = { provider: MOSMIX.provider, network: MOSMIX.network }
 const placeDraft = computed(() => place.value ? draftOfTown(place.value) : null)
 const stationDraft = computed(() => selectedStation.value ? draftOfStation(selectedStation.value, MOSMIX_NETWORK) : null)
@@ -341,6 +341,8 @@ function onPickNear(station: Station) {
   // chosen outside the picker: its lookups that are out are dropped all the same (GH-5200)
   picker.value?.choseByHand()
   expanded.value = true
+  // the reader has chosen: what was said of the link's station is over, as with a pick in the picker
+  stationMissing.value = ''
   leaveStationOutage(station)
   selectedStation.value = station
 }
@@ -777,6 +779,7 @@ defineExpose({
                 color="neutral"
                 variant="outline"
                 class="min-h-11 min-w-11"
+                data-print="hide"
                 :aria-describedby="lineNameId"
                 :aria-expanded="!folded"
                 :aria-controls="pickerId"
@@ -787,7 +790,15 @@ defineExpose({
               <SavePlace :draft="place ? placeDraft : stationDraft" />
             </div>
             <!-- folded away by height and visibility, not `display`: a map made while it is folded is laid out at its size, and nothing in it takes the focus -->
-            <div :id="pickerId" class="flex flex-col gap-3" :class="folded ? 'invisible -mt-3 h-0 overflow-hidden' : ''" data-testid="forecast-picker">
+            <!-- a reader who has gone into it (a key or a pointer) keeps it open: a station that arrives by itself does not fold it from under them -->
+            <div
+              :id="pickerId"
+              class="flex flex-col gap-3"
+              :class="folded ? 'invisible -mt-3 h-0 overflow-hidden' : ''"
+              data-testid="forecast-picker"
+              @focusin="expanded = true"
+              @pointerdown="expanded = true"
+            >
               <StationPicker
                 ref="picker"
                 tool="forecast"
@@ -815,8 +826,8 @@ defineExpose({
                 @pick="onPickNear"
               >
                 <template #actions>
-                  <!-- with a station shown, the line above keeps the place -->
-                  <SavePlace v-if="!selectedStation" :draft="placeDraft" />
+                  <!-- with a station shown, the line above keeps the place; while the stations are looked up there is none, as it would go again with the station -->
+                  <SavePlace v-if="!selectedStation && nearState !== 'loading'" :draft="placeDraft" />
                 </template>
               </PlaceStations>
             </div>

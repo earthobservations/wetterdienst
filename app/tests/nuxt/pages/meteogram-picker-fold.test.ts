@@ -126,6 +126,26 @@ describe('the forecast\'s picker folded into a line', () => {
     expect(hidden()).toBe(false)
   })
 
+  it.each(['focusin', 'pointerdown'])('does not fold from under a reader who has gone into it (%s) when the link\'s station arrives', async (event) => {
+    let arrive = () => {}
+    const gate = new Promise<void>((resolve) => {
+      arrive = resolve
+    })
+    endpoints.push(registerEndpoint('/api/stations', async (request) => {
+      if (getQuery(request).all)
+        return { stations: Object.values(STATIONS) }
+      await gate
+      return { stations: [STATIONS.M0814] }
+    }))
+    await open('/meteogram?station=M0814')
+    expect(line().exists()).toBe(false)
+    await byId('forecast-picker').trigger(event)
+    arrive()
+    await shown()
+    expect(hidden()).toBe(false)
+    expect(toggle().text()).toBe('Done')
+  })
+
   it('folds for a station that a link from elsewhere names', async () => {
     await open('/meteogram?station=M0814')
     await shown()

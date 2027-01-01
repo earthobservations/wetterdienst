@@ -182,10 +182,15 @@ function focusMap(options?: FocusOptions) {
 }
 
 function focusContent(options?: FocusOptions) {
-  if (mode.value === 'map')
+  if (mode.value === 'map') {
+    // a map that is not there yet: the focus waits in the picker, on its toggle, where `onMapReady` carries it on
+    if (!panel.value?.querySelector('.leaflet-container'))
+      root.value?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus(options)
     focusMap(options)
-  else
+  }
+  else {
     panel.value?.querySelector<HTMLElement>('button')?.focus(options)
+  }
 }
 
 const inTour = !!inject(TOUR_FETCH_SCOPE, undefined)
