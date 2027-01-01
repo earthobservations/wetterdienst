@@ -282,6 +282,11 @@ long and the units are those of `values`.
   The normals of `reference` alone, without years: `by=month`, `month,day` or none, and no `timestamp`.
   Example: `normals=true`
 
+- **`trend`** · true or false · default `false`
+
+  The [trend over the years](#trend-over-the-years) of each aggregate: the slope per decade, its range and a test.
+  `by=year` or `year,month`. Not with `format=csv`. Example: `trend=true`
+
 <!-- /parameters -->
 
 ### Plausibility
@@ -447,6 +452,7 @@ One object per series (a station and a parameter) in `series`, and `metadata`:
 | `series[].over_groups` | per aggregate, the number of groups and of complete ones with a value, and the `min`, `max` and `mean` over those |
 | `series[].groups` | one entry per group: the columns of `by`, each aggregate (with its date for `min`, `max`, `earliest`, `latest`, `longest_run`), with a `reference` `normal`, `anomaly`, `percent_of_normal` (of a `sum`) and `reference_years`, `searched`, `expected`, `missing_run` (only with `max_missing_run`), `complete` |
 | `series[].reference` | with a `reference`: [how complete it is](#compared-with-a-reference-period) |
+| `series[].trends` | with `trend`: [the slope per decade](#trend-over-the-years) of each aggregate, and calendar month |
 | `metadata` | [source, licence, your request, warnings](answers.md), and `search` with the options as read, the window and the totals |
 
 <details>
@@ -516,6 +522,7 @@ tool answers it where a call gives no `format`.
 | `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
 | `source-flags-unknown` | the check `source` is `hard` on a dataset or a parameter for which no verdict of the source is read, so it leaves out nothing there |
 | `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max`. With `window`, a reading of the extreme's window is flagged, and is named |
+| `trend-not-homogenised`, `trend-unavailable`, `trend-autocorrelated`, `trend-zero-slope` | what a [trend](#trend-over-the-years) leaves open |
 | `answer-truncated` | a tool's answer was cut to the budget (below) |
 
 </details>
@@ -793,6 +800,54 @@ A station's own `..._normal` parameters, such as ECCC's, are the provider's and 
 
 A normal is refused, with a hint, for `min`, `max`, `earliest`, `latest`, `median`, percentiles, `longest_run`,
 `window`, `timezone`, more than one aggregate, hourly and finer values, and forecast networks.
+
+## Trend over the years
+
+`trend=true` adds `series[].trends`: how much a station's yearly numbers change per decade, and how likely chance alone
+would do as much. How much warmer did Potsdam's years become from 1961 to 2025?
+
+```text
+/api/v1/statistics?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m&stations=03987&timestamp=1961/2025&aggregate=mean&by=year&trend=true
+```
+
+```json
+"trends": [{"aggregate": "mean", "unit": "degree_celsius", "unit_symbol": "°C", "slope_per_decade": 0.418,
+            "ci95": [0.328, 0.507], "p_value": 5.3e-11, "n": 65, "first_year": 1961, "last_year": 2025,
+            "missing_years": 0, "lag1": 0.23}]
+```
+
+- **Which groups.** `by=year` gives one trend for each aggregate, `by=year,month` one for each aggregate and calendar
+  month (`month`). For a season, `filter=month=6|7|8` with `by=year`; for a winter, `year_start=12` with
+  `filter=month=12|1|2`. `day` and `hour` in `by`, and `normals`, are refused. `earliest` and `latest` are dates and
+  have none.
+- **Which years.** Those `over_groups` is made of: complete groups with a value, each at its own year, so that a missing
+  year keeps its place. A year that is not over is incomplete and left out, unless `max_missing` lets it in
+  (`gaps-allowed`). `timestamp` picks the period; `having`, `sort`, `first` and `max_rows` do not change the trend.
+- **How many.** At least 10 years, and at least 80 % of the years from `first_year` to `last_year`. Otherwise
+  `slope_per_decade`, `ci95`, `p_value` and `lag1` are null (`trend-unavailable`).
+- **`slope_per_decade`** is ten times the median of the slopes between all pairs of years (Theil-Sen), so one odd year
+  moves it little. Its unit is that of the aggregate: °C or °F, millimetres for a sum of precipitation, and for a
+  `count` the number of values (days, of daily data), which has no `unit`.
+- **`ci95`** is its 95 % range, and **`p_value`** that of the two-sided Mann-Kendall test, with the correction for
+  equal values and the continuity correction. Helsel et al. (2020), *Statistical Methods in Water Resources*, USGS
+  Techniques and Methods 4-A3, pages 218 to 220, 268 and 277; US EPA QA/G-9S (2006), page 108. Neither says
+  "significant": read `p_value` and the range. Each trend is tested on its own, so of twelve monthly trends one may
+  look certain by chance.
+- **`lag1`** is the correlation of one year with the next once the slope is taken off. The test takes the years to be
+  independent (USGS, page 332) and **nothing is corrected**. In a simulation of our own (3,000 series of 30 years each
+  of noise without a trend, called a trend at `p_value` below 0.05) chance was called a trend in about 5 of 100 series
+  where the years were independent, in about 10 where `lag1` was 0.2 and in about 14 where it was 0.3. Where `lag1` is
+  above 1.96 divided by the root of `n`, the warning is `trend-autocorrelated`.
+- **A slope of 0** is usual for a count that is mostly the same number, often 0 (tropical nights): the years may still
+  differ in how often it happens, which the `p_value` can show (`trend-zero-slope`).
+- **A station is not the climate.** Stations are moved and re-equipped and their surroundings change, and nothing is
+  homogenised here. Every answer with `trend` says so (`trend-not-homogenised`). [`history`](history.md), where the
+  network has it, lists the moves and instruments.
+
+`format=csv` has no place for a trend and is refused; `json`, `ndjson` (its `end` line) and `compact` (a table
+`trends`) carry it. The trends are computed after each station is read, within the [limits](limits.md) of a
+request (100 series): 100 stations with `by=year,month` are 1,200 trends for each aggregate, and 1,300 trends of 134
+years took 2.2 seconds to compute on a laptop. A tool's answer lists no more series than have 240 trends together.
 
 ## Local time
 

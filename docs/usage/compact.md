@@ -848,7 +848,7 @@ and counts toward the size.
 
 `statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day or hour.
 
-Tables: `groups ...` for each parameter, `series` and `over_groups`. With a `reference` the groups have
+Tables: `groups ...` for each parameter, `series` and `over_groups`, and with `trend` `trends`. With a `reference` the groups have
 `normal(unit)`, `anomaly(unit)`, `percent_of_normal(%)` (of a `sum`) and `reference_years`, and `# search:` names the
 `reference` (and `normals=true`).
 
@@ -928,6 +928,10 @@ the checks that ran otherwise than by default, `range:soft`, with `value_limits`
 and `search_totals` (what the whole answer searched and made, summed over all its series, those it does not list
 included: `metadata.search.totals`; `groups_returned` is the rows of the tables, fewer than `groups` where `first`,
 `having`, `max_rows` or the budget of a tool left some out).
+
+With `trend` a table `trends` follows: `station_id`, `parameter`, `aggregate`, `month` (with `month` in `by`), `unit`,
+`unit_symbol`, `slope_per_decade`, `ci95_low` and `ci95_high` (the two ends of `ci95` of the JSON), `p_value`, `n`,
+`first_year`, `last_year`, `missing_years` and `lag1`.
 
 A `search_window` line follows only where the window searched is not the request's.
 
