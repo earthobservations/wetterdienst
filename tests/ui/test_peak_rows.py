@@ -13,6 +13,7 @@ import zipfile
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 import polars as pl
 import pytest
@@ -141,7 +142,8 @@ def test_meteoswiss_counts_the_decades_its_window_reads() -> None:
 def test_phenology_counts_the_historical_file_alone() -> None:
     """The `historical` file of a plant holds the whole network, the `recent` one little."""
     parameters = [("annual", "annual_common_hazel")]
-    now = dt.datetime.now(_UTC).year
+    # the year of the provider, whose periods go by it: UTC is a year behind for the first hour of January (GH-5438)
+    now = dt.datetime.now(ZoneInfo("Europe/Berlin")).year
     assert _read(DwdPhenologyRequest, parameters, since=1925) == 300_000
     assert _read(DwdPhenologyRequest, parameters, since=1925, window=(now, now)) == 0
 

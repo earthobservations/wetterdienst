@@ -2,6 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """A station column a provider builds but its `_base_columns` leave out is found, not dropped in silence (GH-2019)."""
 
+import datetime as dt
 import re
 from io import BytesIO
 from pathlib import Path
@@ -27,6 +28,8 @@ def _serve_ghcn_daily(monkeypatch: pytest.MonkeyPatch) -> None:
         "wetterdienst.provider.noaa.ghcn.api.download_file",
         lambda url, **_: File(url=url, content=BytesIO(contents[url.rsplit("/", 1)[-1]].encode()), status=200),
     )
+    # the inventory above states 2026 as the running year (GH-5438)
+    monkeypatch.setattr("wetterdienst.provider.noaa.ghcn.api._utc_now", lambda: dt.datetime(2026, 6, 15, tzinfo=dt.UTC))
 
 
 def _with_a_column_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
