@@ -34,11 +34,15 @@ const panels = computed(() => shown.value.map(({ id }) => {
     text = t('climate.noAverage', { period: referenceName.value, needed: yearsNeeded(props.reference), years: chosen.years })
   // a threshold no day of the record has passed is said in a sentence, not drawn as an empty grid; where files are missing it is no fact about the station
   const measured = years.filter(one => one.count !== null)
+  // (the year still running lacks its days to come, which is no gap)
+  const thisYear = new Date().getUTCFullYear()
   const none = !props.partial && measured.length && measured.every(one => !one.count)
-    ? t(`climate.thresholds.${id}.${measured.length < years.length || measured.some(one => !one.complete) ? 'noneMeasured' : 'none'}`, { count: measured.length }, measured.length)
+    ? t(`climate.thresholds.${id}.${measured.length < years.length || measured.some(one => !one.complete && one.year < thisYear) ? 'noneMeasured' : 'none'}`, { count: measured.length }, measured.length)
     : null
   return { id, years, none, average: chosen.value, text: [text, old === null ? '' : average('1961–1990', old)].filter(Boolean).join(' · ') }
 }))
+// where every threshold is a sentence there are no bars to explain
+const drawn = computed(() => panels.value.some(panel => !panel.none))
 
 const gappy = computed(() => [...new Set(shown.value.flatMap(({ id }) => props.years[id].filter(one => !one.complete).map(one => one.year)))].sort((a, b) => a - b))
 const gappyList = computed(() => gappy.value.length > 12 ? `${gappy.value.slice(0, 12).join(', ')} … (${gappy.value.length})` : gappy.value.join(', '))
@@ -67,7 +71,7 @@ const rows = computed(() => {
       <h2 class="text-lg font-bold">
         {{ t('climate.daysTitle') }}
       </h2>
-      <p class="text-sm text-muted">
+      <p v-if="drawn" class="text-sm text-muted">
         {{ t('climate.daysNote') }} {{ t('climate.tapHint') }}
       </p>
       <p v-if="latitude < 0" class="text-sm text-muted" data-testid="climate-southern">
@@ -88,7 +92,7 @@ const rows = computed(() => {
         <ClimateDayBars v-if="!panel.none" :label="[t(`climate.thresholds.${panel.id}.title`), panel.text].filter(Boolean).join('. ')" :years="panel.years" :average="panel.average" :span="span" />
       </section>
     </div>
-    <p v-if="gappy.length" class="text-sm text-muted">
+    <p v-if="drawn && gappy.length" class="text-sm text-muted">
       {{ t('climate.daysIncomplete', { years: gappyList }) }}
     </p>
     <ChartTable :caption="t('climate.daysTitle')" :columns="columns" :rows="rows" />

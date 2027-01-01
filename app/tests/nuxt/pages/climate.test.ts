@@ -304,4 +304,18 @@ describe('the climate of a place', () => {
     expect(wrapper.find('[data-testid="climate-year-readout"]').text()).toBe('')
     expect(wrapper.text().match(/Tap a bar/g)).toHaveLength(4)
   })
+
+  it('does not call the year still running a gap, and explains no bars where none are drawn', async () => {
+    const thisYear = new Date().getUTCFullYear()
+    years = [thisYear - 2, thisYear]
+    change = (answer) => {
+      answer.series!.forEach(series => (series.groups as unknown as Array<{ year: number }>).forEach(group => Object.assign(group, { count: 0, complete: group.year < thisYear })))
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=days')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('No frost day in the 3 years of the record'))
+    expect(wrapper.find('[role="slider"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('One bar per year')
+    expect(wrapper.text()).not.toContain('Tap a bar')
+    expect(wrapper.text()).not.toContain('Years with missing days')
+  })
 })
