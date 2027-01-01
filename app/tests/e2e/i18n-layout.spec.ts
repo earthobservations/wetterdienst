@@ -347,7 +347,7 @@ LONG_LANGUAGES.forEach((language) => {
 // spec's, answered in the browser.
 const METEOGRAM_VIEWS = [
   { view: 'chart', ready: '.mg-canvas[data-drawn="true"]' },
-  { view: 'compact', ready: '[role="radio"][aria-checked="true"]' },
+  { view: 'compact', ready: '[data-testid="compact-days"]' },
   { view: 'table', ready: 'table' },
 ] as const
 

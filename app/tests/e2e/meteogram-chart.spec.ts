@@ -244,8 +244,10 @@ test.describe('on a phone, in German (the longest labels), with every panel on',
         await page.goto(`/meteogram?station=10384&view=${view}`)
         await expect(page.getByRole('radiogroup', { name: 'Ansicht' })).toBeVisible()
         const outside = await page.evaluate(() => {
-          const card = document.querySelector('[role="radiogroup"]')!.closest('[data-slot="root"]')!.getBoundingClientRect()
-          const toolbar = document.querySelector('[role="radiogroup"][aria-label="Ansicht"]')!.parentElement!.parentElement!.parentElement!
+          // the view's group by its name: the first one of the page is the folded station picker's
+          const views = document.querySelector('[role="radiogroup"][aria-label="Ansicht"]')!
+          const card = views.closest('[data-slot="root"]')!.getBoundingClientRect()
+          const toolbar = views.parentElement!.parentElement!.parentElement!
           return [...toolbar.querySelectorAll('button, [role="radiogroup"], [role="radio"]')]
             .map((element) => {
               const box = element.getBoundingClientRect()
