@@ -26,8 +26,6 @@ NOAA angiver en døgnmiddeltemperatur for få stationer, så det viste gennemsni
 
 De dage i et år, der går ud over en tærskel, talt som hos den tyske vejrtjeneste: frostdøgn (minimum under 0 °C), isdøgn (maksimum under 0 °C), sommerdage (maksimum 25 °C eller mere), varme dage (maksimum 30 °C eller mere) og tropenætter (minimum 20 °C eller mere). Den stiplede linje er gennemsnittet for den valgte periode over de år, der ikke mangler nogen dag.
 
-### Hvorfor er nogle søjler hule?
-
 Året mangler dage, så der kan have været flere dage ud over tærsklen, end der blev målt: ved tallet står »mindst«. Et sådant år, også det igangværende, tæller ikke med i noget gennemsnit.
 
 ### Hvad tæller som en rekord?

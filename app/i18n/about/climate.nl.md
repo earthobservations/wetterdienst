@@ -26,8 +26,6 @@ NOAA geeft voor weinig stations een gemiddelde dagtemperatuur, dus het getoonde 
 
 De dagen van een jaar die voorbij een drempel komen, geteld zoals de Duitse weerdienst dat doet: vorstdagen (minimum onder 0 °C), ijsdagen (maximum onder 0 °C), zomerse dagen (maximum 25 °C of meer), tropische dagen (maximum 30 °C of meer) en tropennachten (minimum 20 °C of meer). De streepjeslijn is het gemiddelde van de gekozen periode, over de jaren waarin geen dag ontbreekt.
 
-### Waarom zijn sommige staven hol?
-
 Aan het jaar ontbreken dagen, dus er kunnen meer dagen voorbij de drempel zijn geweest dan er gemeten zijn: bij het aantal staat ‘minstens’. Zo’n jaar, ook het lopende, telt in geen gemiddelde mee.
 
 ### Wat telt als record?

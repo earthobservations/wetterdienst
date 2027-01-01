@@ -26,8 +26,6 @@ NOAA podaje średnią temperaturę dobową dla niewielu stacji, więc pokazana �
 
 To dni w roku przekraczające próg, liczone tak jak w niemieckiej służbie meteorologicznej: dni przymrozkowe (minimum poniżej 0 °C), dni mroźne (maksimum poniżej 0 °C), dni letnie (maksimum co najmniej 25 °C), dni upalne (maksimum co najmniej 30 °C) i noce tropikalne (minimum co najmniej 20 °C). Linia przerywana to średnia z wybranego okresu z lat, w których nie brakuje żadnego dnia.
 
-### Dlaczego niektóre słupki są puste?
-
 W roku brakuje dni, więc dni za progiem mogło być więcej, niż zmierzono: przy liczbie stoi „co najmniej”. Taki rok, także bieżący, nie wchodzi do żadnej średniej.
 
 ### Co liczy się jako rekord?

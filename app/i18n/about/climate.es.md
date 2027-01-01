@@ -26,8 +26,6 @@ La NOAA ofrece la temperatura media diaria de pocas estaciones, así que la medi
 
 Los días de un año que pasan un umbral, contados como lo hace el servicio meteorológico alemán: días de helada (mínima por debajo de 0 °C), días de hielo (máxima por debajo de 0 °C), días de verano (máxima de 25 °C o más), días calurosos (máxima de 30 °C o más) y noches tropicales (mínima de 20 °C o más). La línea discontinua es la media del periodo elegido, sobre los años a los que no les falta ningún día.
 
-### ¿Por qué hay barras huecas?
-
 Al año le faltan días, así que pudo haber más días que pasaran el umbral de los que se midieron: la cifra se lee «al menos». Un año así, entre ellos el año en curso, no entra en ninguna media.
 
 ### ¿Qué cuenta como récord?

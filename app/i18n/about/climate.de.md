@@ -26,8 +26,6 @@ NOAA liefert nur für wenige Stationen eine Tagesmitteltemperatur, deshalb ist d
 
 Die Tage eines Jahres jenseits eines Schwellenwerts, gezählt wie beim Deutschen Wetterdienst: Frosttage (Minimum unter 0 °C), Eistage (Maximum unter 0 °C), Sommertage (Maximum 25 °C oder mehr), heiße Tage (Maximum 30 °C oder mehr) und Tropennächte (Minimum 20 °C oder mehr). Die gestrichelte Linie ist das Mittel des gewählten Zeitraums über die Jahre, denen kein Tag fehlt.
 
-### Warum sind manche Balken hohl?
-
 Dem Jahr fehlen Tage, es kann also mehr Tage jenseits des Schwellenwerts gegeben haben als gemessen wurden: Die Zahl heißt dann „mindestens“. Ein solches Jahr, auch das laufende, zählt in kein Mittel.
 
 ### Was zählt als Rekord?

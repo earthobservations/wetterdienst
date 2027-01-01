@@ -26,8 +26,6 @@ NOAA gives a daily mean temperature at few stations, so the mean shown is the mi
 
 The days of a year that pass a threshold, as the German Weather Service counts them: frost days (minimum below 0 °C), ice days (maximum below 0 °C), summer days (maximum 25 °C or more), hot days (maximum 30 °C or more) and tropical nights (minimum 20 °C or more). The dashed line is the average of the period chosen, over the years that have every day.
 
-### Why are some bars hollow?
-
 The year lacks days, so there may have been more days past the threshold than were measured: the number reads "at least". Such a year, the running one among them, is in no average.
 
 ### What counts as a record?

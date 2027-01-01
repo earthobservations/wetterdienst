@@ -26,8 +26,6 @@ NOAA gifft blots för wenige Stationen en Dagsmiddeltemperatur, dorüm is dat wi
 
 De Daag vun en Johr över oder ünner en Swell, tellt as bi’n Düütschen Wedderdeenst: Frostdaag (Minimum ünner 0 °C), Iesdaag (Maximum ünner 0 °C), Sommerdaag (Maximum 25 °C oder mehr), hitte Daag (Maximum 30 °C oder mehr) un Tropennachten (Minimum 20 °C oder mehr). De streekelte Lien is de Middelweert vun’n utsöchten Tietruum över de Johren, in de keen Dag fehlt.
 
-### Worüm sünd welke Balkens holl?
-
 In dat Johr fehlt Daag, dat kann also mehr Daag över oder ünner de Swell geven hebben as meten sünd: De Tall heet denn „tominnst“. So en Johr, ok dat lopen, tellt in keen Middelweert.
 
 ### Wat tellt as Rekord?

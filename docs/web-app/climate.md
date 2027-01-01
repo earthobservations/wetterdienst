@@ -164,20 +164,6 @@ Two requests of [`statistics`](../usage/restapi.md) by year and month, and a thi
 
 ```{include} ../../app/i18n/about/climate.en.md
 :start-after: ### What are threshold days?
-:end-before: ### Why are some bars hollow?
-```
-
-</details>
-
-<details>
-<summary>
-
-### Why are some bars hollow?
-
-</summary>
-
-```{include} ../../app/i18n/about/climate.en.md
-:start-after: ### Why are some bars hollow?
 :end-before: ### What counts as a record?
 ```
 

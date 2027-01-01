@@ -26,8 +26,6 @@ D'NOAA gëtt just fir wéineg Statiounen eng Dagesduerchschnëttstemperatur, dof
 
 D’Deeg vun engem Joer iwwer oder ënner enger Schwell, gezielt wéi beim däitsche Wiederdéngscht: Fraschtdeeg (Minimum ënner 0 °C), Äisdeeg (Maximum ënner 0 °C), Summerdeeg (Maximum 25 °C oder méi), waarm Deeg (Maximum 30 °C oder méi) an Tropennuechten (Minimum 20 °C oder méi). Déi gestréchelt Linn ass den Duerchschnëtt vun der gewielter Period iwwer d’Joren, an deenen keen Dag feelt.
 
-### Firwat sinn e puer Sailen huel?
-
 Dem Joer feelen Deeg, et kënne also méi Deeg iwwer oder ënner der Schwell gewiescht sinn, wéi gemooss goufen: bei der Zuel steet „op d’mannst“. Esou e Joer, och dat lafend, zielt an keen Duerchschnëtt.
 
 ### Wat zielt als Rekord?

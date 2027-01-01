@@ -26,8 +26,6 @@ La NOAA fornisce la temperatura media giornaliera per poche stazioni, quindi la 
 
 I giorni di un anno che superano una soglia, contati come fa il servizio meteorologico tedesco: giorni di gelo (minima sotto 0 °C), giorni di ghiaccio (massima sotto 0 °C), giorni estivi (massima di 25 °C o più), giorni caldi (massima di 30 °C o più) e notti tropicali (minima di 20 °C o più). La linea tratteggiata è la media del periodo scelto, sugli anni a cui non manca alcun giorno.
 
-### Perché alcune barre sono vuote?
-
 All’anno mancano dei giorni, quindi i giorni oltre la soglia possono essere stati più di quelli misurati: il numero si legge «almeno». Un anno così, compreso quello in corso, non entra in nessuna media.
 
 ### Che cosa conta come record?

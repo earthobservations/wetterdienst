@@ -26,8 +26,6 @@ La NOAA donne une température moyenne quotidienne pour peu de stations : la mo
 
 Les jours d’une année qui passent un seuil, comptés comme le fait le service météorologique allemand : jours de gel (minimum inférieur à 0 °C), jours sans dégel (maximum inférieur à 0 °C), jours d’été (maximum de 25 °C ou plus), jours de forte chaleur (maximum de 30 °C ou plus) et nuits tropicales (minimum de 20 °C ou plus). La ligne en tirets est la moyenne de la période choisie, sur les années auxquelles aucun jour ne manque.
 
-### Pourquoi certaines barres sont-elles en creux ?
-
 Il manque des jours à l’année : il a pu y avoir plus de jours au-delà du seuil que ceux mesurés, et le nombre se lit « au moins ». Une telle année, dont l’année en cours, n’entre dans aucune moyenne.
 
 ### Qu'est-ce qui compte comme record ?
