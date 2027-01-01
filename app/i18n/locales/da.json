@@ -2605,7 +2605,7 @@
     "forecast": {
       "place": {
         "title": "Vælg et sted",
-        "text": "Søg en station efter navn, eller en by: for en by gælder den nærmeste prognosestation inden for 50 km. Her er det stationen Hamburg-Fuhlsbüttel."
+        "text": "Søg en station efter navn, eller en by: for en by gælder den nærmeste prognosestation inden for 50 km. Her er det stationen Hamburg-Fuhlsbüttel. “{change}” åbner søgningen igen."
       },
       "curves": {
         "title": "Læs kurverne",

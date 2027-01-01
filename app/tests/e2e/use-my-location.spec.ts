@@ -149,6 +149,8 @@ test.describe('the stored position', () => {
     asked.length = 0
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.meteogram.title)
+    // the station of the address is shown, so the picker is folded into its line (GH-4877)
+    await page.getByTestId('forecast-station-change').click()
     await expect(chip).toBeVisible()
     await expect(box).toHaveCount(0)
     await expect(page.getByText(en.location.note)).toHaveCount(0)

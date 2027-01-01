@@ -60,6 +60,8 @@ for (const width of [390, 1280]) {
       await mockBackend(page, baseURL!)
       await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'list' })))
       await page.goto('/meteogram?station=10384')
+      // the picker is folded into the line of the station shown (GH-4877)
+      await page.getByTestId('forecast-station-change').click()
 
       const search = page.getByTestId('station-picker').getByRole('combobox').or(page.getByTestId('station-picker').locator('button[aria-haspopup="listbox"]')).first()
       await expect(search).toHaveText(/\(ID: 10384/, { timeout: 30_000 })

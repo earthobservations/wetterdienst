@@ -50,7 +50,7 @@ export function forecastTourSteps(
     {
       target: '[data-tour="forecast-station"]',
       title: () => t('tour.forecast.place.title'),
-      text: () => t('tour.forecast.place.text'),
+      text: () => t('tour.forecast.place.text', { change: t('compare.change') }),
       ready: () => status()?.stationReady ?? false,
       failure,
     },

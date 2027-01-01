@@ -2605,7 +2605,7 @@
     "forecast": {
       "place": {
         "title": "Choisis un lieu",
-        "text": "Cherche une station par son nom, ou une ville : une ville reçoit la station de prévision la plus proche à moins de 50 km. Ici, c'est la station Hamburg-Fuhlsbüttel."
+        "text": "Cherche une station par son nom, ou une ville : une ville reçoit la station de prévision la plus proche à moins de 50 km. Ici, c'est la station Hamburg-Fuhlsbüttel. « {change} » rouvre la recherche."
       },
       "curves": {
         "title": "Lis les courbes",

@@ -42,7 +42,12 @@ eachScreen(({ theme, screen, viewport }) => {
     // the choice of the station, in the narrow layout: the page shows it small
     if (screen === 'narrow') {
       const station = page.locator('[data-tour="forecast-station"]')
+      // with the choice opened: it is one line once a station is shown
+      await page.getByTestId('forecast-station-change').click()
+      await rendered()
       await shot(page, 'forecast', `station-${theme}`, await between(station, station))
+      await page.getByTestId('forecast-station-change').click()
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     }
 
     // the top picture: the header, which names the tool, and under it the chart from its buttons on

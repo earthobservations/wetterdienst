@@ -371,7 +371,7 @@ test.describe('Forecast (Meteogram) Page', () => {
     // Either the chart loads or a definitive error/no-data state is shown --
     // never the empty "search for a station" hint.
     await expect(page.getByTestId('tool-placeholder')).not.toBeVisible()
-    await expect(page.getByText('Jan Mayen', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('forecast-station-line').getByText('Jan Mayen', { exact: true })).toBeVisible()
   })
 })
 
