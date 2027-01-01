@@ -2711,7 +2711,8 @@
     "station": "Station",
     "since": "depuis {year}",
     "recordsTitle": "Records de la station, de {from} à {to}",
-    "recordsNote": "Un record vaut ici pour les mois mesurés et complets de cette station, pas pour le lieu ni le pays. Une année compte avec ses douze mois ; pour la température, il peut manquer 10 jours à un mois, pas plus de 4 de suite, et aucun pour les précipitations. L'écart se rapporte à la moyenne {period} ; pour un mois, à celle du même mois de l'année.",
+    "recordsNote": "Un record vaut ici pour les mois mesurés et complets de cette station, pas pour le lieu ni le pays. Une année compte avec ses douze mois ; pour la température, il peut manquer 10 jours à un mois, pas plus de 4 de suite, et aucun pour les précipitations. Le mois et l'année en cours ne sont pas classés. L'écart se rapporte à la moyenne {period} ; pour un mois, à celle du même mois de l'année.",
+    "recordsNoteAll": "Un record vaut ici pour les mois mesurés et complets de cette station, pas pour le lieu ni le pays. Une année compte avec ses douze mois ; pour la température, il peut manquer 10 jours à un mois, pas plus de 4 de suite, et aucun pour les précipitations. Le mois et l'année en cours ne sont pas classés. L'écart se rapporte à la moyenne de toute la série ; pour un mois, à celle du même mois de l'année.",
     "rank": "N°",
     "value": "Valeur",
     "difference": "Écart",
@@ -2721,6 +2722,7 @@
     "temperatureName": "Température",
     "nothingLeftOut": "Aucune année ni aucun mois écoulé n'est écarté pour des jours manquants.",
     "noDifference": "Pas d'écart là où il n'y a pas de moyenne : il faut {needed} années complètes de la période {period}.",
+    "noDifferenceAll": "Pas d'écart là où il n'y a pas de moyenne : il faut {needed} années complètes.",
     "records": {
       "warmestYears": "Années les plus chaudes",
       "coldestYears": "Années les plus froides",

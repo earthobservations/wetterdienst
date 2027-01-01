@@ -3,7 +3,7 @@ import type { ClimateMonths, Month } from '~/utils/climate-model'
 import type { Year } from '~/utils/climate-records'
 import type { Reference } from '~/utils/climate-rules'
 import { normalsOf } from '~/utils/climate-model'
-import { annualValues, leftOut, rankRecords, shownDifference } from '~/utils/climate-records'
+import { annualValues, finished, leftOut, rankRecords, shownDifference, shownValue } from '~/utils/climate-records'
 import { annualOf, yearsNeeded } from '~/utils/climate-rules'
 import { formatNumber, formatSigned } from '~/utils/format'
 
@@ -54,8 +54,10 @@ const groups = computed(() => {
   const monthly: List[] = []
   for (const { id, of, direction } of LISTS) {
     const { months, years, monthly: normals, annual, write, difference, digits } = records.value[of]
+    const today = new Date()
+    // a dry year or month is no "wettest" one, and a desert would tie hundreds of them
     const rows = <T extends Month | Year>(items: T[], name: (item: T) => string, normal: (item: T) => number | null) =>
-      rankRecords(items, direction, digits).map(({ rank, item }) => [String(rank), name(item), write(item.value!), difference(item.value!, normal(item))])
+      rankRecords(finished(items, today).filter(item => id !== 'wettest' || (item.value !== null && shownValue(item.value, digits) > 0)), direction, digits).map(({ rank, item }) => [String(rank), name(item), write(item.value!), difference(item.value!, normal(item))])
     yearly.push({ id: `${id}Years`, when: t('climate.year'), rows: rows(years, item => String(item.year), () => annual) })
     monthly.push({ id: `${id}Months`, when: t('climate.month'), rows: rows(months, item => `${monthName(item.month)} ${item.year}`, item => normals[item.month - 1]!) })
   }
@@ -63,7 +65,8 @@ const groups = computed(() => {
 })
 
 const span = computed(() => {
-  const years = Object.values(records.value).flatMap(one => one.months.filter(month => month.value !== null).map(month => month.year))
+  const today = new Date()
+  const years = Object.values(records.value).flatMap(one => finished(one.months, today).filter(month => month.value !== null).map(month => month.year))
   return years.length ? { from: Math.min(...years), to: Math.max(...years) } : null
 })
 /** Whether a difference is a dash for want of an average */
@@ -96,14 +99,14 @@ const left = computed(() => {
         {{ t('climate.recordsTitle', span) }}
       </h2>
       <p class="text-sm text-muted">
-        {{ t('climate.recordsNote', { period: referenceName }) }}
+        {{ reference === 'all' ? t('climate.recordsNoteAll') : t('climate.recordsNote', { period: referenceName }) }}
       </p>
       <p v-if="months.method === 'midpoint'" class="text-sm text-muted">
         {{ t('climate.midpointNote') }}
       </p>
     </div>
     <p v-if="undetermined && !partial" role="status" class="text-sm">
-      {{ t('climate.noDifference', { period: referenceName, needed: yearsNeeded(reference) }) }}
+      {{ reference === 'all' ? t('climate.noDifferenceAll', { needed: yearsNeeded(reference) }) : t('climate.noDifference', { period: referenceName, needed: yearsNeeded(reference) }) }}
     </p>
     <div v-for="(lists, at) in groups" :key="at" class="grid grid-cols-1 items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
       <section v-for="list in lists" :key="list.id" class="min-w-0" :data-testid="`climate-records-${list.id}`">

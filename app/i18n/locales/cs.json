@@ -2711,7 +2711,8 @@
     "station": "Stanice",
     "since": "od roku {year}",
     "recordsTitle": "Rekordy stanice, {from} až {to}",
-    "recordsNote": "Rekord tu platí pro změřené a úplné měsíce této stanice, ne pro obec ani zemi. Rok se počítá se všemi dvanácti měsíci; u teploty smí v měsíci chybět 10 dní, nejvýše 4 po sobě, u srážek žádný. Odchylka se vztahuje k průměru {period}; u měsíce k průměru téhož kalendářního měsíce.",
+    "recordsNote": "Rekord tu platí pro změřené a úplné měsíce této stanice, ne pro obec ani zemi. Rok se počítá se všemi dvanácti měsíci; u teploty smí v měsíci chybět 10 dní, nejvýše 4 po sobě, u srážek žádný. Probíhající měsíc a rok se do pořadí nezařazují. Odchylka se vztahuje k průměru {period}; u měsíce k průměru téhož kalendářního měsíce.",
+    "recordsNoteAll": "Rekord tu platí pro změřené a úplné měsíce této stanice, ne pro obec ani zemi. Rok se počítá se všemi dvanácti měsíci; u teploty smí v měsíci chybět 10 dní, nejvýše 4 po sobě, u srážek žádný. Probíhající měsíc a rok se do pořadí nezařazují. Odchylka se vztahuje k průměru celé řady; u měsíce k průměru téhož kalendářního měsíce.",
     "rank": "Č.",
     "value": "Hodnota",
     "difference": "Odchylka",
@@ -2721,6 +2722,7 @@
     "temperatureName": "Teplota",
     "nothingLeftOut": "Žádný uplynulý rok ani měsíc nechybí kvůli chybějícím dnům.",
     "noDifference": "Bez odchylky tam, kde není průměr: je potřeba úplných let z období {period} nejméně {needed}.",
+    "noDifferenceAll": "Bez odchylky tam, kde není průměr: je potřeba úplných let nejméně {needed}.",
     "records": {
       "warmestYears": "Nejteplejší roky",
       "coldestYears": "Nejchladnější roky",

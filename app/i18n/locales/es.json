@@ -2711,7 +2711,8 @@
     "station": "Estación",
     "since": "desde {year}",
     "recordsTitle": "Récords de la estación, de {from} a {to}",
-    "recordsNote": "Un récord vale aquí para los meses medidos y completos de esta estación, no para el lugar ni el país. Un año cuenta con sus doce meses; en la temperatura a un mes pueden faltarle 10 días, no más de 4 seguidos, y en la precipitación ninguno. La diferencia es respecto a la media de {period}; para un mes, respecto a la del mismo mes del año.",
+    "recordsNote": "Un récord vale aquí para los meses medidos y completos de esta estación, no para el lugar ni el país. Un año cuenta con sus doce meses; en la temperatura a un mes pueden faltarle 10 días, no más de 4 seguidos, y en la precipitación ninguno. El mes y el año en curso no se clasifican. La diferencia es respecto a la media de {period}; para un mes, respecto a la del mismo mes del año.",
+    "recordsNoteAll": "Un récord vale aquí para los meses medidos y completos de esta estación, no para el lugar ni el país. Un año cuenta con sus doce meses; en la temperatura a un mes pueden faltarle 10 días, no más de 4 seguidos, y en la precipitación ninguno. El mes y el año en curso no se clasifican. La diferencia es respecto a la media de toda la serie; para un mes, respecto a la del mismo mes del año.",
     "rank": "N.º",
     "value": "Valor",
     "difference": "Diferencia",
@@ -2721,6 +2722,7 @@
     "temperatureName": "Temperatura",
     "nothingLeftOut": "Ningún año ni mes terminado queda fuera por falta de días.",
     "noDifference": "No hay diferencia donde no hay media: se necesitan {needed} años completos de {period}.",
+    "noDifferenceAll": "No hay diferencia donde no hay media: se necesitan {needed} años completos.",
     "records": {
       "warmestYears": "Años más cálidos",
       "coldestYears": "Años más fríos",

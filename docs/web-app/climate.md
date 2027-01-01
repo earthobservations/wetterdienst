@@ -58,11 +58,11 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<source media="(max-width: 640px)" srcset="/shots/climate/records-narrow-light.webp" width="780" height="1560">
+<source media="(max-width: 640px)" srcset="/shots/climate/records-narrow-light.webp" width="780" height="1600">
 <img src="/shots/climate/records-wide-light.webp" alt="The records of Hamburg-Fuhlsbüttel: tables of the warmest, coldest and wettest years and months, each with its value and its difference to the average of 1991 to 2020" width="1100" height="1230" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<source media="(max-width: 640px)" srcset="/shots/climate/records-narrow-dark.webp" width="780" height="1560">
+<source media="(max-width: 640px)" srcset="/shots/climate/records-narrow-dark.webp" width="780" height="1600">
 <img src="/shots/climate/records-wide-dark.webp" alt="The records of Hamburg-Fuhlsbüttel: tables of the warmest, coldest and wettest years and months, each with its value and its difference to the average of 1991 to 2020" width="1100" height="1230" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The records of Hamburg. Data: Deutscher Wetterdienst.</figcaption>

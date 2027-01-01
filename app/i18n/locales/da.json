@@ -2711,7 +2711,8 @@
     "station": "Station",
     "since": "siden {year}",
     "recordsTitle": "Stationens rekorder, {from} til {to}",
-    "recordsNote": "En rekord gælder her for denne stations målte og komplette måneder, ikke for stedet eller landet. Et år tæller med alle tolv måneder; for temperaturen må en måned mangle 10 dage, højst 4 i træk, for nedbøren ingen. Afvigelsen er i forhold til gennemsnittet {period}; for en måned i forhold til samme kalendermåneds.",
+    "recordsNote": "En rekord gælder her for denne stations målte og komplette måneder, ikke for stedet eller landet. Et år tæller med alle tolv måneder; for temperaturen må en måned mangle 10 dage, højst 4 i træk, for nedbøren ingen. Den igangværende måned og det igangværende år er ikke med i rækkefølgen. Afvigelsen er i forhold til gennemsnittet {period}; for en måned i forhold til samme kalendermåneds.",
+    "recordsNoteAll": "En rekord gælder her for denne stations målte og komplette måneder, ikke for stedet eller landet. Et år tæller med alle tolv måneder; for temperaturen må en måned mangle 10 dage, højst 4 i træk, for nedbøren ingen. Den igangværende måned og det igangværende år er ikke med i rækkefølgen. Afvigelsen er i forhold til gennemsnittet for hele serien; for en måned i forhold til samme kalendermåneds.",
     "rank": "Nr.",
     "value": "Værdi",
     "difference": "Afvigelse",
@@ -2721,6 +2722,7 @@
     "temperatureName": "Temperatur",
     "nothingLeftOut": "Intet afsluttet år og ingen afsluttet måned er udeladt på grund af manglende dage.",
     "noDifference": "Ingen afvigelse, hvor der ikke er et gennemsnit: der kræves {needed} komplette år i {period}.",
+    "noDifferenceAll": "Ingen afvigelse, hvor der ikke er et gennemsnit: der kræves {needed} komplette år.",
     "records": {
       "warmestYears": "Varmeste år",
       "coldestYears": "Koldeste år",

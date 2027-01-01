@@ -2711,7 +2711,8 @@
     "station": "Station",
     "since": "since {year}",
     "recordsTitle": "Records of the station, {from} to {to}",
-    "recordsNote": "A record here is of this station's measured and complete months, not of the place or the country. A year counts with all twelve months; a month's temperature may lack 10 days, no more than 4 in a row, its precipitation none. The difference is to the average of {period}; for a month, to that of the same calendar month.",
+    "recordsNote": "A record here is of this station's measured and complete months, not of the place or the country. A year counts with all twelve months; a month's temperature may lack 10 days, no more than 4 in a row, its precipitation none. The month and the year still running are not ranked. The difference is to the average of {period}; for a month, to that of the same calendar month.",
+    "recordsNoteAll": "A record here is of this station's measured and complete months, not of the place or the country. A year counts with all twelve months; a month's temperature may lack 10 days, no more than 4 in a row, its precipitation none. The month and the year still running are not ranked. The difference is to the average of the whole record; for a month, to that of the same calendar month.",
     "rank": "#",
     "value": "Value",
     "difference": "Difference",
@@ -2721,6 +2722,7 @@
     "temperatureName": "Temperature",
     "nothingLeftOut": "No finished year or month is left out for missing days.",
     "noDifference": "No difference where there is no average: {needed} complete years of {period} are needed.",
+    "noDifferenceAll": "No difference where there is no average: {needed} complete years are needed.",
     "records": {
       "warmestYears": "Warmest years",
       "coldestYears": "Coldest years",

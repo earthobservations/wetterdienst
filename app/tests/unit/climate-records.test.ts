@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { annualValues, leftOut, rankRecords, shownDifference, shownValue } from '../../app/utils/climate-records'
+import { annualValues, finished, leftOut, rankRecords, shownDifference, shownValue } from '../../app/utils/climate-records'
 
 describe('the records of a station', () => {
   it('rounds as a number is written, so that equal values have equal differences', () => {
@@ -25,5 +25,12 @@ describe('the records of a station', () => {
     // in March 2026: February is a gap, March and later are not over
     expect(leftOut(months, years, new Date(Date.UTC(2026, 2, 10)))).toEqual({ years: [], months: 1 })
     expect(leftOut(months, years, new Date(Date.UTC(2027, 0, 1)))).toEqual({ years: [2026], months: 10 })
+  })
+
+  it('ranks no month and no year that is still running', () => {
+    const today = new Date(Date.UTC(2027, 0, 28))
+    expect(finished([{ year: 2026, month: 12 }, { year: 2027, month: 1 }], today)).toEqual([{ year: 2026, month: 12 }])
+    expect(finished([{ year: 2026 }, { year: 2027 }], today)).toEqual([{ year: 2026 }])
+    expect(finished([{ year: 2027, month: 1 }, { year: 2027, month: 2 }], new Date(Date.UTC(2027, 1, 1)))).toEqual([{ year: 2027, month: 1 }])
   })
 })

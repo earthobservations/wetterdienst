@@ -2711,7 +2711,8 @@
     "station": "Station",
     "since": "seit {year}",
     "recordsTitle": "Rekorde der Station, {from} bis {to}",
-    "recordsNote": "Ein Rekord gilt hier für die gemessenen und vollständigen Monate dieser Station, nicht für den Ort oder das Land. Ein Jahr zählt mit allen zwölf Monaten; bei der Temperatur dürfen einem Monat 10 Tage fehlen, höchstens 4 in Folge, beim Niederschlag keiner. Die Abweichung bezieht sich auf das Mittel {period}, bei einem Monat auf das Mittel desselben Kalendermonats.",
+    "recordsNote": "Ein Rekord gilt hier für die gemessenen und vollständigen Monate dieser Station, nicht für den Ort oder das Land. Ein Jahr zählt mit allen zwölf Monaten; bei der Temperatur dürfen einem Monat 10 Tage fehlen, höchstens 4 in Folge, beim Niederschlag keiner. Der laufende Monat und das laufende Jahr werden nicht gereiht. Die Abweichung bezieht sich auf das Mittel {period}, bei einem Monat auf das Mittel desselben Kalendermonats.",
+    "recordsNoteAll": "Ein Rekord gilt hier für die gemessenen und vollständigen Monate dieser Station, nicht für den Ort oder das Land. Ein Jahr zählt mit allen zwölf Monaten; bei der Temperatur dürfen einem Monat 10 Tage fehlen, höchstens 4 in Folge, beim Niederschlag keiner. Der laufende Monat und das laufende Jahr werden nicht gereiht. Die Abweichung bezieht sich auf das Mittel der gesamten Reihe, bei einem Monat auf das Mittel desselben Kalendermonats.",
     "rank": "Nr.",
     "value": "Wert",
     "difference": "Abweichung",
@@ -2721,6 +2722,7 @@
     "temperatureName": "Temperatur",
     "nothingLeftOut": "Kein abgelaufenes Jahr und kein abgelaufener Monat fehlt wegen fehlender Tage.",
     "noDifference": "Keine Abweichung, wo es kein Mittel gibt: nötig sind {needed} vollständige Jahre aus {period}.",
+    "noDifferenceAll": "Keine Abweichung, wo es kein Mittel gibt: nötig sind {needed} vollständige Jahre.",
     "records": {
       "warmestYears": "Wärmste Jahre",
       "coldestYears": "Kälteste Jahre",

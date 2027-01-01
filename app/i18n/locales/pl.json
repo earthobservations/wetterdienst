@@ -2711,7 +2711,8 @@
     "station": "Stacja",
     "since": "od {year}",
     "recordsTitle": "Rekordy stacji, od {from} do {to}",
-    "recordsNote": "Rekord dotyczy tu zmierzonych i pełnych miesięcy tej stacji, nie miejscowości ani kraju. Rok liczy się, gdy ma wszystkie dwanaście miesięcy; dla temperatury w miesiącu może brakować 10 dni, nie więcej niż 4 z rzędu, dla opadów żadnego. Odchylenie odnosi się do średniej z okresu {period}; dla miesiąca do średniej z tego samego miesiąca kalendarzowego.",
+    "recordsNote": "Rekord dotyczy tu zmierzonych i pełnych miesięcy tej stacji, nie miejscowości ani kraju. Rok liczy się, gdy ma wszystkie dwanaście miesięcy; dla temperatury w miesiącu może brakować 10 dni, nie więcej niż 4 z rzędu, dla opadów żadnego. Trwający miesiąc i trwający rok nie wchodzą do rankingu. Odchylenie odnosi się do średniej z okresu {period}; dla miesiąca do średniej z tego samego miesiąca kalendarzowego.",
+    "recordsNoteAll": "Rekord dotyczy tu zmierzonych i pełnych miesięcy tej stacji, nie miejscowości ani kraju. Rok liczy się, gdy ma wszystkie dwanaście miesięcy; dla temperatury w miesiącu może brakować 10 dni, nie więcej niż 4 z rzędu, dla opadów żadnego. Trwający miesiąc i trwający rok nie wchodzą do rankingu. Odchylenie odnosi się do średniej z całej serii; dla miesiąca do średniej z tego samego miesiąca kalendarzowego.",
     "rank": "Nr",
     "value": "Wartość",
     "difference": "Odchylenie",
@@ -2721,6 +2722,7 @@
     "temperatureName": "Temperatura",
     "nothingLeftOut": "Żaden zakończony rok ani miesiąc nie odpadł z powodu brakujących dni.",
     "noDifference": "Brak odchylenia tam, gdzie nie ma średniej: potrzeba pełnych lat z okresu {period}, co najmniej {needed}.",
+    "noDifferenceAll": "Brak odchylenia tam, gdzie nie ma średniej: potrzeba pełnych lat, co najmniej {needed}.",
     "records": {
       "warmestYears": "Najcieplejsze lata",
       "coldestYears": "Najzimniejsze lata",
