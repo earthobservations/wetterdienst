@@ -76,6 +76,8 @@ for (const input of ['mouse', 'touch'] as const) {
       await mockBackend(page, baseURL!)
       await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'map' })))
       await page.goto('/meteogram?station=10384')
+      // the picker is folded into the line of the station shown (GH-4877)
+      await page.getByTestId('forecast-station-change').click()
       const at = await toTheEdge(page)
       if (input === 'touch')
         await page.touchscreen.tap(at.x, at.y)
