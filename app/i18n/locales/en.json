@@ -908,6 +908,37 @@
     "stationAndPeriod": "Station and period",
     "placeAndPeriod": "Place and period"
   },
+  "toolExamples": {
+    "label": "Try an example:",
+    "forecast": {
+      "berlin": "Weather in Berlin",
+      "hamburg": "Weather in Hamburg",
+      "zugspitze": "Weather on the Zugspitze"
+    },
+    "explorer": {
+      "temperature": "Is Hohenpeißenberg getting warmer?",
+      "rain": "Rain per month in Potsdam",
+      "sunshine": "Sunshine per year in Hamburg"
+    },
+    "stripes": {
+      "hohenpeissenberg": "Hohenpeißenberg since 1781",
+      "berlin": "Berlin since 1719",
+      "frankfurt": "Frankfurt since 1937"
+    },
+    "climate": {
+      "hamburg": "Climate of Hamburg",
+      "zugspitze": "On the Zugspitze",
+      "newYork": "Climate of New York"
+    },
+    "compare": {
+      "hamburgMunich": "Hamburg or Munich?",
+      "zugspitzeHamburg": "Zugspitze against Hamburg"
+    },
+    "kostra": {
+      "cologne": "Heavy rain in Cologne",
+      "munich": "Heavy rain in Munich"
+    }
+  },
   "toolPlaceholder": {
     "forecast": "Search for a station or pick one on the map to see its forecast",
     "explorer": "Select parameters, then choose a station or a point, by search or on the map, and click “Show” to load data",

@@ -5,6 +5,7 @@ import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
 import LoadingProgress from '~/components/LoadingProgress.vue'
 import SavePlace from '~/components/SavePlace.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import TourStartButton from '~/components/TourStartButton.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
@@ -490,6 +491,8 @@ const router = useRouter()
 
 // Preserve initial station id from URL so we can apply it once stations have loaded
 const initialStationId = ref<string | null>(initialQuery.station?.toString() ?? null)
+// an example pressed is drawn once its station is here (GH-4789)
+let drawExample = !props.example && useExampleRun().take('stripes')
 
 // Initialize simple options from URL if present
 // a name that is none of the four is no choice: the stripes
@@ -545,10 +548,16 @@ watch(stations, () => {
   // If an initial station id was provided in the URL, apply it when stations are available
   if (initialStationId.value) {
     const found = stations.value.find(s => s.station_id === initialStationId.value)
-    if (found)
+    if (found) {
       selectedStation.value = found
-    else if (source.value === 'ghcn' && stationsData.value)
+      // after the watchers of the choice, which would drop a fetch under way
+      if (drawExample)
+        void nextTick(() => fetchAndPlotStripes())
+      drawExample = false
+    }
+    else if (source.value === 'ghcn' && stationsData.value) {
       void takeLinkedStation(initialStationId.value)
+    }
     initialStationId.value = null
   }
   // If there is only one station in the list, preselect it
@@ -652,6 +661,7 @@ defineExpose({
 
 <template>
   <div class="page-body">
+    <ToolExamples v-if="!example && !selectedStation && !initialStationId && !linkedAsked && !linkedFailure && !hasPlot" tool="stripes" />
     <ToolWorkbench>
       <template #setup>
         <UCard>
@@ -767,7 +777,7 @@ defineExpose({
           <template #header>
             <div class="flex flex-wrap items-center gap-2">
               <UIcon name="i-ph-chart-bar" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 ref="resultHeading" tabindex="-1" class="text-lg font-bold">
+              <h2 ref="resultHeading" tabindex="-1" class="text-lg font-bold" data-example-result>
                 {{ t('stripes.visualizationTitle') }}
               </h2>
               <!-- the station of the stripes shown, with the control that keeps it as a place (GH-4793) -->

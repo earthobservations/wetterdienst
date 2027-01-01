@@ -4,6 +4,9 @@ Put up to four stations or places side by side and see how their climates differ
 
 <p><a class="docs-open-tool" href="/compare?side=dwd/observation/01975&amp;side=dwd/observation/03379&amp;side=dwd/observation/05792">Open the comparison</a></p>
 
+Before anything is chosen, the page offers a few examples: press one to see its result. A browser with saved places is
+not shown them.
+
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/compare/result-narrow-light.webp" width="780" height="1408">

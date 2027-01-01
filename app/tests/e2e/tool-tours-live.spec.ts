@@ -304,13 +304,14 @@ test.describe('on a phone', () => {
     await open(page, baseURL!, '/meteogram')
     // in the empty area, under the station's card
     await expect(page.getByTestId('tool-placeholder').getByTestId('tour-start')).toBeVisible()
-    const top = () => page.locator('[data-tour="forecast-station"]').evaluate(card => card.getBoundingClientRect().top + window.scrollY)
-    const before = await top()
+    // measured at the header's end: under it the bare page has its examples (GH-4789), which a chosen station takes away
+    const bottom = () => page.locator('.page-header').evaluate(header => header.getBoundingClientRect().bottom + window.scrollY)
+    const before = await bottom()
     await page.goto('/meteogram?station=10147')
     // with a station, a link at the end of the eyebrow's line
     const link = page.locator('.page-corner').getByTestId('tour-start')
     await expect(link).toBeVisible(SLOW)
-    expect(await top()).toBe(before)
+    expect(await bottom()).toBe(before)
     // no row of actions, which empty would be a gap above the tool
     await expect(page.locator('.page-header > div > [data-print="hide"]')).toHaveCount(0)
   })

@@ -12,6 +12,7 @@ import PlaceField from '~/components/PlaceField.vue'
 import ProviderCredit from '~/components/ProviderCredit.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, kostraQuery, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
@@ -331,6 +332,7 @@ defineExpose({
 
 <template>
   <div class="page-body">
+    <ToolExamples v-if="!example && !point" tool="kostra" />
     <div class="kostra-tool">
       <!-- the point: its name, "Use my location", and what is told of it; beside the map on a wide screen, over it on a phone -->
       <section class="kostra-card kostra-panel" aria-labelledby="kostra-point-title" data-testid="kostra-panel">
@@ -373,7 +375,7 @@ defineExpose({
     </div>
 
     <!-- the answer: told as it comes, in the tree from the start so that a screen reader hears it arrive -->
-    <section :id="resultId" ref="tableArea" class="kostra-result" aria-labelledby="kostra-result-title" :aria-busy="status === 'pending'" data-testid="kostra-result">
+    <section :id="resultId" ref="tableArea" class="kostra-result" aria-labelledby="kostra-result-title" :aria-busy="status === 'pending'" data-testid="kostra-result" :data-example-result="status === 'idle' ? undefined : ''">
       <h2 id="kostra-result-title" class="sr-only">
         {{ t('kostra.resultTitle') }}
       </h2>

@@ -908,6 +908,37 @@
     "stationAndPeriod": "Station und Zeitraum",
     "placeAndPeriod": "Ort und Zeitraum"
   },
+  "toolExamples": {
+    "label": "Beispiel ausprobieren:",
+    "forecast": {
+      "berlin": "Wetter in Berlin",
+      "hamburg": "Wetter in Hamburg",
+      "zugspitze": "Wetter auf der Zugspitze"
+    },
+    "explorer": {
+      "temperature": "Wird es auf dem Hohenpeißenberg wärmer?",
+      "rain": "Regen je Monat in Potsdam",
+      "sunshine": "Sonnenschein je Jahr in Hamburg"
+    },
+    "stripes": {
+      "hohenpeissenberg": "Hohenpeißenberg seit 1781",
+      "berlin": "Berlin seit 1719",
+      "frankfurt": "Frankfurt seit 1937"
+    },
+    "climate": {
+      "hamburg": "Klima in Hamburg",
+      "zugspitze": "Auf der Zugspitze",
+      "newYork": "Klima in New York"
+    },
+    "compare": {
+      "hamburgMunich": "Hamburg oder München?",
+      "zugspitzeHamburg": "Zugspitze gegen Hamburg"
+    },
+    "kostra": {
+      "cologne": "Starkregen in Köln",
+      "munich": "Starkregen in München"
+    }
+  },
   "toolPlaceholder": {
     "forecast": "Suche nach einer Station oder wähle eine auf der Karte, um ihre Vorhersage zu sehen",
     "explorer": "Wähle Parameter, dann eine Station oder einen Punkt, per Suche oder auf der Karte, und klicke auf „Anzeigen“, um Daten zu laden",

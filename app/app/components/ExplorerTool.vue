@@ -11,6 +11,7 @@ import InterpolationSummarySelection from '~/components/InterpolationSummarySele
 import LoadingProgress from '~/components/LoadingProgress.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
@@ -909,6 +910,16 @@ function fetchData() {
   dataViewerRef.value.fetchData()
 }
 
+// an example pressed is shown once its parameters and station are here (GH-4789)
+if (!props.example && useExampleRun().take('explorer')) {
+  const stop = watch(canFetch, (ready) => {
+    if (!ready)
+      return
+    stop()
+    fetchData()
+  })
+}
+
 // A required date that is missing is said once Show is pressed, not before (GH-4868): the button takes the press for that
 const missingDates = computed(() => {
   const { startDate, endDate } = stationSelectionState.value.dateRange
@@ -1025,6 +1036,7 @@ function removeParameterDistance(id: string, paramName: string) {
 
 <template>
   <div class="page-body">
+    <ToolExamples v-if="!example && !parameterSelectionState.selection.resolution && !stationSelectionState.selection.stations.length && !initialStationIds.length" tool="explorer" />
     <ToolWorkbench>
       <template #setup>
         <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" auto-select-single data-tour="data" />

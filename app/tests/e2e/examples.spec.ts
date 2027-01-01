@@ -1,0 +1,126 @@
+import type { Page } from '@playwright/test'
+import type { ExampleTool } from '../../app/utils/examples'
+import type { Station } from '../../shared/types/api'
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { EXAMPLES } from '../../app/utils/examples'
+import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
+
+// "Try an example" (GH-4789): every example, pressed on the bare page of its tool, gives its result from the mocked backend. The focus goes with it,
+// and on a phone the page does too.
+
+gotoWaitsForHydration(test)
+test.use({ locale: 'en-US' })
+
+const en = JSON.parse(readFileSync(new URL('../../i18n/locales/en.json', import.meta.url), 'utf8'))
+
+const PAGES: Record<ExampleTool, string> = { forecast: '/meteogram', explorer: '/explorer', stripes: '/stripes', climate: '/climate', compare: '/compare', kostra: '/kostra' }
+
+/** What shows that the result is there */
+const RESULTS: Record<ExampleTool, (page: Page) => ReturnType<Page['locator']>> = {
+  forecast: page => page.locator('h2[data-example-result]'),
+  explorer: page => page.getByRole('table').first(),
+  stripes: page => page.locator('.sc-canvas[data-drawn="true"] svg').first(),
+  climate: page => page.getByTestId('climate-result').getByRole('img'),
+  compare: page => page.getByTestId('compare-table'),
+  kostra: page => page.getByTestId('kostra-table'),
+}
+
+const station = (id: string, name: string): Station => ({ station_id: id, name, region: null, latitude: 50, longitude: 10, elevation: 100, start_timestamp: '1900-01-01T00:00:00+00:00', end_timestamp: new Date(Date.now() - 2 * 86_400_000).toISOString() })
+/** The stations the examples name, which the mock's own lists have not */
+const OBSERVED = [station('02290', 'Hohenpeißenberg'), station('00403', 'Berlin-Dahlem (FU)'), station('01420', 'Frankfurt/Main'), station('01975', 'Hamburg-Fuhlsbüttel'), station('03379', 'München-Stadt'), station('03987', 'Potsdam'), station('05792', 'Zugspitze')]
+const FORECAST = [station('10147', 'HAMBURG-FUHLSBUETTEL'), station('10384', 'BERLIN-TEMPELHOF'), station('10961', 'ZUGSPITZE')]
+
+/** The monthly and yearly climate summary the Explorer's examples name, which the mock's coverage has not */
+const summary = (...names: string[]) => ({ description: null, datasets: { climate_summary: { description: null, parameters: names.map(name => ({ name, name_original: name, unit_type: 'temperature', unit: 'degree_celsius', description: name, aggregation: null })) } } })
+const COVERAGE = { monthly: summary('precipitation_amount'), annual: summary('temperature_air_mean_2m', 'sunshine_duration') }
+
+async function backend(page: Page, baseURL: string) {
+  const usual = defaultHandlers()
+  const listed = (list: Station[], url: URL) => {
+    const wanted = url.searchParams.getAll('stations').flatMap(ids => ids.split(','))
+    return { stations: wanted.length ? list.filter(entry => wanted.includes(entry.station_id)) : list }
+  }
+  return mockBackend(page, baseURL, {
+    'stations': (url, route) => url.searchParams.get('network') === 'mosmix' && url.searchParams.get('parameters') !== 'hourly/snow'
+      ? listed(FORECAST, url)
+      : url.searchParams.get('network') === 'observation' && !url.searchParams.has('rank') ? listed(OBSERVED, url) : usual.stations!(url, route),
+    'coverage': () => ({ metadata: { api_version: '1', schema_version: '1', warnings: [] }, resolutions: COVERAGE }),
+    'stripes/stations': () => ({ stations: OBSERVED }),
+    'compare/stations': () => ({ stations: OBSERVED }),
+    // the made-up annual record of the mock's first station, whatever station is asked for
+    'stripes/values': (url, route) => {
+      const first = new URL(url)
+      first.searchParams.set('stations', '00011')
+      return usual['stripes/values']!(first, route)
+    },
+  })
+}
+
+const all = (Object.keys(EXAMPLES) as ExampleTool[]).flatMap(tool => EXAMPLES[tool].map(example => ({ tool, ...example, label: en.toolExamples[tool][example.key] as string })))
+
+async function press(page: Page, tool: ExampleTool, label: string) {
+  await page.goto(PAGES[tool])
+  await page.getByTestId('tool-examples').getByRole('link', { name: label, exact: true }).click()
+}
+
+test.describe('an example on a wide window', () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  for (const { tool, label } of all) {
+    test(`${tool}: ${label}`, async ({ page, baseURL }) => {
+      await backend(page, baseURL!)
+      await press(page, tool, label)
+      await expect(RESULTS[tool](page)).toBeVisible()
+      await expect(page.getByTestId('tool-examples')).toHaveCount(0)
+      // the link is gone: the focus is on the result, not on the body
+      await expect(page.locator('[data-example-result]').first()).toBeFocused()
+    })
+  }
+})
+
+test.describe('an example on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  for (const tool of Object.keys(EXAMPLES) as ExampleTool[]) {
+    test(`${tool}: the page goes to the result`, async ({ page, baseURL }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await backend(page, baseURL!)
+      await press(page, tool, en.toolExamples[tool][EXAMPLES[tool][0]!.key])
+      await expect(RESULTS[tool](page)).toBeVisible()
+      const result = page.locator('[data-example-result]').first()
+      await expect(result).toBeFocused()
+      // below the sticky header, or as far as the page goes
+      await expect.poll(() => result.evaluate((element) => {
+        const top = element.getBoundingClientRect().top
+        const atEnd = window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2
+        return window.scrollY > 0 && top >= 0 && (top < 200 || atEnd)
+      })).toBe(true)
+    })
+  }
+
+  test('a wide window does not scroll, and a link that was not pressed neither', async ({ page, baseURL }) => {
+    await backend(page, baseURL!)
+    await page.goto('/climate?station=01975')
+    await expect(RESULTS.climate(page)).toBeVisible()
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('fits 320 px without a sideways scroll', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await backend(page, baseURL!)
+    for (const path of Object.values(PAGES)) {
+      await page.goto(path)
+      await expect(page.getByTestId('tool-examples')).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    }
+  })
+})
+
+test('a link that is opened rather than pressed fills the tool and waits for Show', async ({ page, baseURL }) => {
+  await backend(page, baseURL!)
+  await page.goto(EXAMPLES.stripes[0]!.to)
+  await expect(page.getByRole('button', { name: 'Show', exact: true })).toBeEnabled()
+  await expect(page.getByTestId('tool-placeholder')).toBeVisible()
+})

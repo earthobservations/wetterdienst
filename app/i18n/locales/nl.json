@@ -908,6 +908,37 @@
     "stationAndPeriod": "Station en periode",
     "placeAndPeriod": "Plaats en periode"
   },
+  "toolExamples": {
+    "label": "Probeer een voorbeeld:",
+    "forecast": {
+      "berlin": "Het weer in Berlijn",
+      "hamburg": "Het weer in Hamburg",
+      "zugspitze": "Het weer op de Zugspitze"
+    },
+    "explorer": {
+      "temperature": "Wordt het warmer op de Hohenpeißenberg?",
+      "rain": "Regen per maand in Potsdam",
+      "sunshine": "Zonneschijn per jaar in Hamburg"
+    },
+    "stripes": {
+      "hohenpeissenberg": "Hohenpeißenberg sinds 1781",
+      "berlin": "Berlijn sinds 1719",
+      "frankfurt": "Frankfurt sinds 1937"
+    },
+    "climate": {
+      "hamburg": "Klimaat van Hamburg",
+      "zugspitze": "Op de Zugspitze",
+      "newYork": "Klimaat van New York"
+    },
+    "compare": {
+      "hamburgMunich": "Hamburg of München?",
+      "zugspitzeHamburg": "Zugspitze tegenover Hamburg"
+    },
+    "kostra": {
+      "cologne": "Zware regenval in Keulen",
+      "munich": "Zware regenval in München"
+    }
+  },
   "toolPlaceholder": {
     "forecast": "Zoek een station of kies er een op de kaart om de verwachting te zien",
     "explorer": "Selecteer parameters, kies dan een station of een punt, via zoeken of op de kaart, en klik op “Tonen” om gegevens te laden",

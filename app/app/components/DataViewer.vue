@@ -1240,7 +1240,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
 <template>
   <div ref="root" class="space-y-4 scroll-mt-20">
     <div>
-      <h2 :id="dataTitleId" class="sr-only">
+      <h2 :id="dataTitleId" class="sr-only" data-example-result>
         {{ t('dataViewer.dataTitle') }}
       </h2>
 
