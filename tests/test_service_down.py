@@ -144,13 +144,17 @@ def test_an_error_of_another_host_is_left_as_it_is() -> None:
 
 @pytest.mark.usefixtures("state")
 def test_the_report_names_the_hosts_that_were_cut_off(now: list[float]) -> None:
-    """A host that only failed a few times is not named."""
+    """A host that only left a request or two unanswered is named, without being called cut off."""
     assert service_down.report() is None
     _fail(now, "down.example", ["a", "b", "a", "b"])
     assert not _admit("down.example", "tests/test_x.py::test_y")
     _fail(now, "blip.example", ["a", "b"])
-    text, markdown = service_down.report()
-    assert "down.example did not answer: 1 requests were not sent" in text
+    service_down._unanswered("down.example")  # noqa: SLF001
+    service_down._unanswered("slow.example")  # noqa: SLF001
+    text, markdown, cut = service_down.report()
+    assert cut
+    assert "down.example left 1 requests unanswered and was cut off: 1 more were not sent" in text
+    assert "slow.example left 1 requests unanswered\n" in text
     assert "tests/test_x.py::test_y" in markdown
     assert "blip.example" not in text + markdown
 
@@ -314,10 +318,10 @@ def test_a_run_stops_asking_a_silent_host_and_says_so(tmp_path: Path, workers: l
         )
     output = done.stdout + done.stderr
     assert done.returncode == 1, output
-    assert "services that were down" in output
-    assert "127.0.0.1 did not answer" in output
+    assert "services that did not answer" in output
+    assert "and was cut off" in output
     assert "ServiceDownError: service down: 127.0.0.1" in output
-    assert "### Services that were down" in summary.read_text(encoding="utf-8")
+    assert "### Services that did not answer" in summary.read_text(encoding="utf-8")
     # six tests of six requests each without the cut; one test and its reruns send six before a second one can cut it
     assert len(asked) <= 12, asked
 

@@ -907,13 +907,13 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
-    """Name the services that were down in this run (`tests/service_down.py`, GH-5458)."""
+    """Name the services that did not answer in this run (`tests/service_down.py`, GH-5458)."""
     if hasattr(terminalreporter.config, "workerinput") or not (report := service_down.report()):
         return
-    text, markdown = report
-    terminalreporter.section("services that were down")
+    text, markdown, cut = report
+    terminalreporter.section("services that did not answer")
     terminalreporter.write_line(text)
-    if os.environ.get("GITHUB_ACTIONS"):
+    if cut and os.environ.get("GITHUB_ACTIONS"):
         terminalreporter.write_line(f"::warning title=A service was down::{text.splitlines()[0]}")
     _add_to_job_summary(markdown)
 

@@ -16,6 +16,10 @@ rate limit is a host that is up, and the tests of one that has it skip on it. A 
 seen. Behind a redirect, a failure that names the other host counts against neither: only the host that is asked first
 can be refused, and that one answered. A timeout names no host, and counts against the first.
 
+An outage need not raise: OSCAR's leaves station lists without WIGOS ids, and the tests that compare them fail on the
+values. Its reader gives up after 10 seconds, so it is never cut off. The summary therefore names every host that left a
+request unanswered, cut off or not, for the reader of a red run.
+
 A remote test that had a request refused, and that fails or skips because of it (`may_follow_from`), fails: the caller
 of `pytest_runtest_call` (`tests/conftest.py`) raises `ServiceDownError`, which is not rerun. A test that passes all
 the same stays passed, and is named in the summary. A refusal in the setup of a fixture stays the error it is.
@@ -158,6 +162,7 @@ def _new_host() -> dict[str, Any]:
         "tried_at": None,
         "cut": 0,
         "refused": 0,
+        "unanswered": 0,
         "met_by": [],
     }
 
@@ -178,6 +183,12 @@ def _admit(host: str, test: str) -> bool:
         if test not in known["met_by"] and len(known["met_by"]) < _MOST_NAMED:
             known["met_by"].append(test)
         return False
+
+
+def _unanswered(host: str) -> None:
+    """Count a request without an answer, whether or not it counts towards a cut."""
+    with _state() as hosts:
+        hosts.setdefault(host, _new_host())["unanswered"] += 1
 
 
 def _failed(host: str, test: str, *, began: float) -> None:
@@ -253,6 +264,7 @@ def _note_error(error: Exception, host: str, test: str, *, began: float) -> None
         # a redirect led elsewhere, so `host` answered
         _answered(host)
     elif _is_no_answer(error):
+        _unanswered(host)
         _failed(host, test, began=began)
     elif isinstance(error, aiohttp.ClientResponseError):
         _answered(host)
@@ -261,6 +273,7 @@ def _note_error(error: Exception, host: str, test: str, *, began: float) -> None
 def _note_response(response: aiohttp.ClientResponse, host: str, test: str, *, began: float) -> None:
     """Note the answer to a request to `host`, which is of another host where it was redirected."""
     if response.status >= 500 and (response.url.host or host) == host:
+        _unanswered(host)
         _failed(host, test, began=began)
     else:
         _answered(host)
@@ -285,7 +298,9 @@ def install() -> None:
         try:
             response = await original(session, method, str_or_url, **kwargs)
         except Exception as error:
-            if not (isinstance(error, TimeoutError) and _gives_up_early(kwargs.get("timeout") or session.timeout)):
+            if isinstance(error, TimeoutError) and _gives_up_early(kwargs.get("timeout") or session.timeout):
+                _unanswered(host)
+            else:
                 _note_error(error, host, test, began=began)
             raise
         _note_response(response, host, test, began=began)
@@ -302,20 +317,28 @@ def start_run() -> Path:
     return path
 
 
-def report() -> tuple[str, str] | None:
-    """Give the hosts that were cut off in this run, as text for the log and as Markdown, None if there were none."""
+def report() -> tuple[str, str, bool] | None:
+    """Give the hosts that did not answer in this run, as text for the log and as Markdown, None if all did.
+
+    The third member says whether one of them was cut off.
+    """
     if not os.environ.get(STATE):
         return None
     with _state() as hosts:
-        cut = {host: known for host, known in hosts.items() if known["cut"]}
-    if not cut:
+        silent = {host: known for host, known in hosts.items() if known["cut"] or known["unanswered"]}
+    if not silent:
         return None
-    lines, markdown = [], ["### Services that were down"]
-    for host, known in sorted(cut.items()):
-        head = (
-            f"{host} did not answer: {known['refused']} requests were not sent, "
-            f"and {len(known['met_by'])} tests met that. They are red or ran without it."
-        )
+    lines, markdown = [], ["### Services that did not answer"]
+    for host, known in sorted(silent.items(), key=lambda item: (not item[1]["cut"], item[0])):
+        head = f"{host} left {known['unanswered']} requests unanswered"
+        if known["cut"]:
+            head += (
+                f" and was cut off: {known['refused']} more were not sent, and {len(known['met_by'])} tests met that."
+                " They are red or ran without it."
+            )
         lines += [head, *(f"  {test}" for test in known["met_by"])]
         markdown += ["", head, "", *(f"- `{test}`" for test in known["met_by"])]
-    return "\n".join(lines), "\n".join(markdown) + "\n"
+    note = "A test that compares values can fail for the lack of one of these without naming it."
+    lines.append(note)
+    markdown += ["", note]
+    return "\n".join(lines), "\n".join(markdown) + "\n", any(known["cut"] for known in silent.values())
