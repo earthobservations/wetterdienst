@@ -31,10 +31,10 @@ Once a station is shown, the choice folds into one line with its name and **Save
 **Tip:** you get the newest forecast. **Model run** shows an earlier one.
 
 <picture class="docs-shot docs-shot-light">
-<img src="/shots/forecast/station-light.webp" alt="The Station card with the list of stations and the choice of the model run" width="390" height="207" loading="lazy" :zoom="false">
+<img src="/shots/forecast/station-light.webp" alt="The Station card opened, with the station, the search and the choice of the model run" width="390" height="263" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<img src="/shots/forecast/station-dark.webp" alt="The Station card with the list of stations and the choice of the model run" width="390" height="207" loading="lazy" :zoom="false">
+<img src="/shots/forecast/station-dark.webp" alt="The Station card opened, with the station, the search and the choice of the model run" width="390" height="263" loading="lazy" :zoom="false">
 </picture>
 
 ### 2. Read the forecast
