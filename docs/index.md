@@ -181,6 +181,7 @@ web-app/forecast.md
 web-app/explorer.md
 web-app/climate-stripes.md
 web-app/radar.md
+web-app/climate.md
 web-app/compare.md
 web-app/history.md
 web-app/map.md

@@ -794,7 +794,7 @@ defineExpose({
                 @click="setExpanded(folded)"
               />
               <!-- the place is what is kept where there is one, the station is how it is read -->
-              <SavePlace :draft="place ? placeDraft : stationDraft" />
+              <SavePlace :draft="place ? placeDraft : stationDraft" icon-on-phone />
             </div>
             <!-- folded away by height and visibility, not `display`: a map made while it is folded is laid out at its size, and nothing in it takes the focus -->
             <!-- a reader who has gone into it (the focus, or a click, which a scroll does not make) keeps it open: a station that arrives by itself does not fold it from under

@@ -1,0 +1,123 @@
+# Climate of a place
+
+```{include} ../../app/i18n/about/climate.en.md
+:end-before:  Choose a station of
+```
+
+<p><a class="docs-open-tool" href="/climate">Open Climate of a place</a></p>
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-light.webp" width="780" height="2128">
+<img src="/shots/climate/result-wide-light.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="997" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-dark.webp" width="780" height="2128">
+<img src="/shots/climate/result-wide-dark.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="997" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The climate of Hamburg, 1991 to 2020. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
+
+## What you can do
+
+Three steps take you from a place to its climate.
+
+### 1. Choose a station
+
+Search the stations of the German Weather Service by name, or switch to **Worldwide (NOAA)** for the stations of NOAA's GHCN daily. **Map** picks a station on the map.
+
+**Tip:** the address of the page keeps the station and the period, so you can share it.
+
+### 2. Read the chart
+
+Temperatures are lines and are read on the left, in °C; precipitation is the bars, read on the right, in mm. Both scales start from one zero line. **Show as table** under the chart lists the same figures month by month, and the year.
+
+### 3. Change the period
+
+**Reference period** takes the averages over 1991 to 2020, over 1961 to 1990 or over the station's whole record.
+
+## Example
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ## Example
+:end-before: ## Questions
+```
+
+## What you see
+
+| On the page | What it means |
+| --- | --- |
+| **Mean daily maximum** and **minimum** | The average warmest and coldest temperature of a day of the month |
+| **Mean temperature** | The average of the daily means, at a station of the German Weather Service |
+| **Mean of maximum and minimum** | Their midpoint, at a station of GHCN daily |
+| **Precipitation** | The average sum of the month |
+
+## More details
+
+<details>
+<summary>
+
+### What the page reads
+
+</summary>
+
+Two requests of [`statistics`](../usage/restapi.md) by year and month, and a third at a station of GHCN daily that has no month with both a maximum and a minimum; the browser averages the months over the period, so changing the period asks for nothing. A station of GHCN daily is listed while it still reports and has a long temperature record; one that stopped opens by a link with its id.
+
+</details>
+
+## Questions
+
+<details>
+<summary>
+
+### How is an average made?
+
+</summary>
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ### How is an average made?
+:end-before: ### Why is a month missing?
+```
+
+</details>
+
+<details>
+<summary>
+
+### Why is a month missing?
+
+</summary>
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ### Why is a month missing?
+:end-before: ### Why is the scale different at some places?
+```
+
+</details>
+
+<details>
+<summary>
+
+### Why is the scale different at some places?
+
+</summary>
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ### Why is the scale different at some places?
+:end-before: ### What is different outside Germany?
+```
+
+</details>
+
+<details>
+<summary>
+
+### What is different outside Germany?
+
+</summary>
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ### What is different outside Germany?
+```
+
+</details>

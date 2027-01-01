@@ -313,7 +313,8 @@
       "radar": "DWD's precipitation radar over Germany as a loop of the last two hours with the forecast of the next two, and the thunderstorm cells on top.",
       "kostra": "DWD's design rainfall (KOSTRA) for any point in Germany: how much rain falls in 5 minutes to 7 days and how often, as a table and as curves, in mm or l/(s·ha).",
       "query": "SQL over the weather data of many providers: name the stations, parameters and dates in a query, and it runs in your browser on the rows the server sends.",
-      "compare": "Compare up to four stations or places side by side, in Germany or worldwide: temperature, precipitation, frost and summer days over the years all have."
+      "compare": "Compare up to four stations or places side by side, in Germany or worldwide: temperature, precipitation, frost and summer days over the years all have.",
+      "climate": "Climate of a place: the climate chart of a weather station, with monthly temperature and precipitation, in Germany and worldwide."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Map",
     "radar": "Radar",
     "kostra": "Heavy rainfall",
-    "query": "Query"
+    "query": "Query",
+    "climate": "Climate"
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -912,7 +914,8 @@
     "stripes": "Search for a station or pick one on the map, then click “Show” to create climate stripes",
     "history": "Search for stations or pick them on the map, then click “Show” to load their histories",
     "kostra": "Search for a place, use your location or click the map to see the design rainfall of that point",
-    "query": "Write a query and run it to see its result here"
+    "query": "Write a query and run it to see its result here",
+    "climate": "Search for a station or pick one on the map to see the climate there"
   },
   "meteogram": {
     "title": "Weather forecast",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "No value at this time: none of the stations read for it has a usable reading then.",
     "otherStations": "The table shows the stations used at other times of this answer.",
     "method": "How the weights are found (in English)"
+  },
+  "climate": {
+    "title": "Climate of a place",
+    "subtitle": "Temperature and precipitation over the months of the year, at a weather station in Germany or anywhere else in the world.",
+    "aboutButton": "About climate of a place",
+    "station": "Station",
+    "since": "since {year}",
+    "reference": "Reference period",
+    "wholeRecord": "whole record",
+    "chartTitle": "Climate chart, {period}",
+    "chartLabel": "Climate chart of {name}: monthly temperature and precipitation, {period}",
+    "annual": "Year: {temperature} mean temperature, {precipitation} precipitation",
+    "axes": "Temperature in °C on the left axis, precipitation in mm on the right",
+    "series": {
+      "max": "Mean daily maximum",
+      "mean": "Mean temperature",
+      "min": "Mean daily minimum",
+      "precipitation": "Precipitation",
+      "midpoint": "Mean of maximum and minimum"
+    },
+    "columns": {
+      "max": "Max °C",
+      "mean": "Mean °C",
+      "min": "Min °C",
+      "precipitation": "Precipitation mm",
+      "midpoint": "(Max+Min)/2 °C"
+    },
+    "month": "Month",
+    "year": "Year",
+    "normalNote": "Averages of {period}. A month needs at least {needed} complete years; the fewest here has {fewest}.",
+    "allNote": "Averages of all complete months from {from} to {to}. This is not a climate normal: stations and decades differ.",
+    "tooFew": "Some months have no average: {needed} complete years are needed and there are only {years}. Choose another period.",
+    "tooFewAll": "Some months have no average: {needed} complete years are needed and there are only {years}.",
+    "preliminary": "The latest months are preliminary values of DWD, which can still change. A station can have been moved or re-equipped over its record.",
+    "openStripes": "Climate stripes of this station",
+    "scaleUsual": "Both scales share zero; 10 °C is level with 20 mm, as climate charts usually are.",
+    "scaleWet": "Both scales share zero; 10 °C is level with {mm} mm here, not the usual 20 mm, so that the temperatures stay readable with this much rain.",
+    "midpointNote": "NOAA gives a daily mean temperature at few stations. The mean here is the midpoint of the mean daily maximum and minimum.",
+    "stopped": "record from {from} to {to}",
+    "ghcnNote": "A day at NOAA is the station's own observing day: rain and temperatures are read at different hours from country to country. Values NOAA flags as suspect count as missing. A station can have been moved or re-equipped over its record.",
+    "unknownStation": "There is no station {id} in this source.",
+    "nothing": "This station has no complete month of temperature or precipitation."
   }
 }

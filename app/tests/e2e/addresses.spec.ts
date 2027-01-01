@@ -46,7 +46,7 @@ test.describe('the link of the tool that is open (GH-4853)', () => {
       await open(page, baseURL!, view)
       // the header's tab, or the footer's link for the tools the header has in its More menu
       const header = page.getByRole('navigation', { name: en.shell.mainNav }).locator(`a[aria-current="page"]`)
-      const tab = tool === '/kostra' || tool === '/map' ? page.locator(`footer a[href^="${tool}"]`) : header
+      const tab = ['/history', '/map', '/kostra'].includes(tool) ? page.locator(`footer a[href^="${tool}"]`) : header
       // the tab is the address as it is now, which the tool has written; the address the view was opened with names the station too, so what the tool
       // adds is waited for before the address is read (GH-5306)
       await expect.poll(() => page.url()).toContain(written)
@@ -99,7 +99,8 @@ test.describe('the search of the Map (GH-4843)', () => {
   test('typed just before leaving the page is not written onto the next page\'s address', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/map')
     await page.locator('#map-search').pressSequentially('Hamburg')
-    await page.getByRole('navigation', { name: en.shell.mainNav }).getByRole('link', { name: en.nav.history }).click()
+    // History is in the header's More menu: the footer's link is the same move
+    await page.locator('footer a[href="/history"]').click()
     await expect.poll(() => new URL(page.url()).pathname).toBe('/history')
     // past the pause the Map waits for before it writes
     await page.waitForTimeout(800)

@@ -313,7 +313,8 @@
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
       "kostra": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutte bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
       "query": "SQL iwwer d'Wiederdate vu villen Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Reien, déi de Server schéckt.",
-      "compare": "Vergläich bis zu véier Statiounen oder Plazen niefteneneen, an Däitschland oder weltwäit: Temperatur, Nidderschlag, Frascht- a Summerdeeg iwwer déi gemeinsam Joren."
+      "compare": "Vergläich bis zu véier Statiounen oder Plazen niefteneneen, an Däitschland oder weltwäit: Temperatur, Nidderschlag, Frascht- a Summerdeeg iwwer déi gemeinsam Joren.",
+      "climate": "Klima vun enger Plaz: d'Klimadiagramm vun enger Wiederstatioun mat Temperatur an Nidderschlag pro Mount, an Däitschland a weltwäit."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Kaart",
     "radar": "Radar",
     "kostra": "Staarkreen",
-    "query": "Ufro"
+    "query": "Ufro",
+    "climate": "Klima"
   },
   "shell": {
     "skipToContent": "Op den Inhalt sprangen",
@@ -912,7 +914,8 @@
     "stripes": "Sich eng Statioun oder wiel eng op der Kaart a klick op „Weisen“, fir Klimasträifen ze erstellen",
     "history": "Sich Statiounen oder wiel se op der Kaart a klick op „Weisen“, fir hiren Historique ze lueden",
     "kostra": "Sich eng Plaz, benotz deng Positioun oder klick op d'Kaart, fir de Bemiessungsnidderschlag vun deem Punkt ze gesinn",
-    "query": "Schreif eng Ufro a féier se aus, da steet hiert Resultat hei"
+    "query": "Schreif eng Ufro a féier se aus, da steet hiert Resultat hei",
+    "climate": "Sich eng Statioun oder wiel eng op der Kaart, fir d'Klima do ze gesinn"
   },
   "meteogram": {
     "title": "Wiederprognos",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "Kee Wäert zu dësem Zäitpunkt: Keng vun de gelieste Statiounen huet dann e brauchbare Miesswäert.",
     "otherStations": "D'Tabell weist d'Statiounen, déi zu aneren Zäitpunkte vun dëser Äntwert benotzt goufen.",
     "method": "Wéi d'Gewiichter entstinn (op Englesch)"
+  },
+  "climate": {
+    "title": "Klima vun enger Plaz",
+    "subtitle": "Temperatur an Nidderschlag iwwer d'Méint vum Joer, bei enger Wiederstatioun an Däitschland oder soss iergendwou op der Welt.",
+    "aboutButton": "Iwwer d'Klima vun enger Plaz",
+    "station": "Statioun",
+    "since": "zënter {year}",
+    "reference": "Referenzperiod",
+    "wholeRecord": "déi ganz Serie",
+    "chartTitle": "Klimadiagramm, {period}",
+    "chartLabel": "Klimadiagramm vu(n) {name}: Temperatur an Nidderschlag pro Mount, {period}",
+    "annual": "Joer: Duerchschnëttstemperatur {temperature}, Nidderschlag {precipitation}",
+    "axes": "Temperatur a °C op der lénker Achs, Nidderschlag a mm op der rietser",
+    "series": {
+      "max": "Duerchschnëttlecht Dagesmaximum",
+      "mean": "Duerchschnëttstemperatur",
+      "min": "Duerchschnëttlecht Dagesminimum",
+      "precipitation": "Nidderschlag",
+      "midpoint": "Mëtt vu Maximum a Minimum"
+    },
+    "columns": {
+      "max": "Max °C",
+      "mean": "Duerchschnëtt °C",
+      "min": "Min °C",
+      "precipitation": "Nidderschlag mm",
+      "midpoint": "(Max+Min)/2 °C"
+    },
+    "month": "Mount",
+    "year": "Joer",
+    "normalNote": "Duerchschnëtter {period}. E Mount brauch op d'mannst {needed} komplett Joren; dee mat de mannsten huet der {fewest}.",
+    "allNote": "Duerchschnëtter vun all de komplette Méint vun {from} bis {to}. Dat ass kee Klimanormalwäert: Statiounen a Joerzéngten ënnerscheede sech.",
+    "tooFew": "E puer Méint hu keen Duerchschnëtt: et brauch {needed} komplett Joren an et sinn der nëmmen {years}. Wiel eng aner Period.",
+    "tooFewAll": "E puer Méint hu keen Duerchschnëtt: et brauch {needed} komplett Joren an et sinn der nëmmen {years}.",
+    "preliminary": "Déi lescht Méint si virleefeg Wäerter vum DWD, déi sech nach ännere kënnen. Eng Statioun kann am Laf vun der Serie verluecht oder nei ausgerüst gi sinn.",
+    "openStripes": "Klimasträife vun dëser Statioun",
+    "scaleUsual": "Béid Skalen hunn deeselwechten Nullpunkt; 10 °C leien op der Héicht vun 20 mm, wéi dat an Klimadiagrammer üblech ass.",
+    "scaleWet": "Béid Skalen hunn deeselwechten Nullpunkt; hei leien 10 °C op der Héicht vu(n) {mm} mm amplaz vun den üblechen 20 mm, fir datt d'Temperature bei esou vill Reen liesbar bleiwen.",
+    "midpointNote": "D'NOAA gëtt just fir wéineg Statiounen eng Dagesduerchschnëttstemperatur. Den Duerchschnëtt ass hei d'Mëtt tëscht dem duerchschnëttlechen Dagesmaximum a -minimum.",
+    "stopped": "Serie vun {from} bis {to}",
+    "ghcnNote": "En Dag bei der NOAA ass den Observatiounsdag vun der Statioun selwer: Reen an Temperature ginn vu Land zu Land zu verschiddene Stonnen ofgelies. Wäerter, déi d'NOAA als verdächteg markéiert, zielen als feelend. Eng Statioun kann am Laf vun der Serie verluecht oder nei ausgerüst gi sinn.",
+    "unknownStation": "An dëser Quell gëtt et keng Statioun {id}.",
+    "nothing": "Dës Statioun huet kee komplette Mount mat Temperatur oder Nidderschlag."
   }
 }

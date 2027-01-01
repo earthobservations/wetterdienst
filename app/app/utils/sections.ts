@@ -7,7 +7,7 @@
 // people and the software behind it.
 
 export type SectionGroup = 'tools' | 'reference' | 'project'
-export type Tile = 'sun' | 'rain' | 'wind' | 'heat' | 'map' | 'navy' | 'lime' | 'rose' | 'orchid'
+export type Tile = 'sun' | 'rain' | 'wind' | 'heat' | 'map' | 'navy' | 'lime' | 'rose' | 'orchid' | 'earth'
 
 export interface Section {
   key: string
@@ -29,6 +29,7 @@ export const TOOLS: Section[] = [
   { key: 'explorer', to: '/explorer', group: 'tools', label: 'nav.explorer', description: 'home.explorerDesc', icon: 'i-ph-compass-fill', tile: 'rain' },
   { key: 'stripes', to: '/stripes', group: 'tools', label: 'nav.stripes', description: 'home.stripesDesc', icon: 'i-ph-thermometer-simple-fill', tile: 'heat' },
   { key: 'radar', to: '/radar', group: 'tools', label: 'nav.radar', description: 'radar.subtitle', icon: 'i-ph-target-fill', tile: 'navy' },
+  { key: 'climate', to: '/climate', group: 'tools', label: 'nav.climate', description: 'climate.subtitle', icon: 'i-ph-chart-bar-fill', tile: 'earth' },
   { key: 'compare', to: '/compare', group: 'tools', label: 'compare.navLabel', description: 'compare.subtitle', icon: 'i-ph-scales-fill', tile: 'orchid' },
   { key: 'history', to: '/history', group: 'tools', label: 'nav.history', description: 'history.subtitle', icon: 'i-ph-clock-counter-clockwise-fill', tile: 'wind' },
   { key: 'map', to: '/map', group: 'tools', label: 'nav.map', description: 'mapTool.subtitle', icon: 'i-ph-map-trifold-fill', tile: 'map' },
@@ -40,8 +41,8 @@ export const TOOLS: Section[] = [
 export const MAP_TOOL: Section = TOOLS.find(tool => tool.key === 'map')!
 
 // Which of the tools have a tab in the bar of the narrow layout is the reader's choice, with Forecast, Explorer, Stripes
-// and the Radar as the default (`utils/tab-bar.ts`, GH-3846): nine tools and the Menu are ten items, more than a tab bar
-// holds (GH-3650), so the bar holds four tools and the Menu; Compare, History, the Map, the Heavy rainfall and the Query are in the Menu until the reader moves them (the default bar is Forecast, Explorer, Stripes and the Radar, GH-3788). The header of the wide layout shows all of `TOOLS`.
+// and the Radar as the default (`utils/tab-bar.ts`, GH-3846): ten tools and the Menu are eleven items, more than a tab bar
+// holds (GH-3650), so the bar holds four tools and the Menu; the Climate, Compare, History, the Map, the Heavy rainfall and the Query are in the Menu until the reader moves them (the default bar is Forecast, Explorer, Stripes and the Radar, GH-3788). The header of the wide layout shows all of `TOOLS`.
 
 export const REFERENCE: Section[] = [
   { key: 'providers', to: '/providers', group: 'reference', label: 'nav.providers', description: 'providers.subtitle', icon: 'i-ph-buildings' },

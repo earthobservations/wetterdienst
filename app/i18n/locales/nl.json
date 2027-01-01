@@ -313,7 +313,8 @@
       "radar": "De neerslagradar van de DWD boven Duitsland als lus van de afgelopen twee uur, met de verwachting voor de komende twee en de onweerscellen erbovenop.",
       "kostra": "De ontwerpneerslag (KOSTRA) van de DWD voor elk punt in Duitsland: hoeveel regen er valt in 5 minuten tot 7 dagen en hoe vaak, als tabel en als krommen, in mm of l/(s·ha).",
       "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt.",
-      "compare": "Vergelijk tot vier stations of plaatsen naast elkaar, in Duitsland of wereldwijd: temperatuur, neerslag, vorst- en zomerse dagen over de gemeenschappelijke jaren."
+      "compare": "Vergelijk tot vier stations of plaatsen naast elkaar, in Duitsland of wereldwijd: temperatuur, neerslag, vorst- en zomerse dagen over de gemeenschappelijke jaren.",
+      "climate": "Klimaat van een plek: het klimaatdiagram van een weerstation, met temperatuur en neerslag per maand, in Duitsland en wereldwijd."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Kaart",
     "radar": "Radar",
     "kostra": "Zware regenval",
-    "query": "Zoekopdracht"
+    "query": "Zoekopdracht",
+    "climate": "Klimaat"
   },
   "shell": {
     "skipToContent": "Naar de inhoud",
@@ -912,7 +914,8 @@
     "stripes": "Zoek een station of kies er een op de kaart en klik op “Tonen” om klimaatstrepen te maken",
     "history": "Zoek stations of kies ze op de kaart en klik op “Tonen” om hun geschiedenis te laden",
     "kostra": "Zoek een plaats, gebruik je locatie of klik op de kaart om de ontwerpneerslag van dat punt te zien",
-    "query": "Schrijf een zoekopdracht en voer haar uit om hier het resultaat te zien"
+    "query": "Schrijf een zoekopdracht en voer haar uit om hier het resultaat te zien",
+    "climate": "Zoek een station of kies er een op de kaart om het klimaat daar te zien"
   },
   "meteogram": {
     "title": "Weersverwachting",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "Geen waarde op dit tijdstip: geen van de gelezen stations heeft dan een bruikbare meting.",
     "otherStations": "De tabel toont de stations die op andere tijdstippen van dit antwoord zijn gebruikt.",
     "method": "Hoe de gewichten ontstaan (in het Engels)"
+  },
+  "climate": {
+    "title": "Klimaat van een plek",
+    "subtitle": "Temperatuur en neerslag door de maanden van het jaar, bij een weerstation in Duitsland of ergens anders op de wereld.",
+    "aboutButton": "Over het klimaat van een plek",
+    "station": "Station",
+    "since": "sinds {year}",
+    "reference": "Referentieperiode",
+    "wholeRecord": "de hele reeks",
+    "chartTitle": "Klimaatdiagram, {period}",
+    "chartLabel": "Klimaatdiagram van {name}: temperatuur en neerslag per maand, {period}",
+    "annual": "Jaar: gemiddelde temperatuur {temperature}, neerslag {precipitation}",
+    "axes": "Temperatuur in °C op de linkeras, neerslag in mm op de rechteras",
+    "series": {
+      "max": "Gemiddeld dagmaximum",
+      "mean": "Gemiddelde temperatuur",
+      "min": "Gemiddeld dagminimum",
+      "precipitation": "Neerslag",
+      "midpoint": "Gemiddelde van maximum en minimum"
+    },
+    "columns": {
+      "max": "Max °C",
+      "mean": "Gemiddelde °C",
+      "min": "Min °C",
+      "precipitation": "Neerslag mm",
+      "midpoint": "(Max+Min)/2 °C"
+    },
+    "month": "Maand",
+    "year": "Jaar",
+    "normalNote": "Gemiddelden van {period}. Een maand heeft minstens {needed} volledige jaren nodig; de maand met de minste heeft er {fewest}.",
+    "allNote": "Gemiddelden van alle volledige maanden van {from} tot en met {to}. Dit is geen klimaatnormaal: stations en decennia verschillen.",
+    "tooFew": "Sommige maanden hebben geen gemiddelde: er zijn {needed} volledige jaren nodig en er zijn er maar {years}. Kies een andere periode.",
+    "tooFewAll": "Sommige maanden hebben geen gemiddelde: er zijn {needed} volledige jaren nodig en er zijn er maar {years}.",
+    "preliminary": "De laatste maanden zijn voorlopige waarden van de DWD, die nog kunnen veranderen. Een station kan in de loop van de reeks verplaatst of opnieuw uitgerust zijn.",
+    "openStripes": "Klimaatstrepen van dit station",
+    "scaleUsual": "Beide schalen delen het nulpunt; 10 °C ligt op de hoogte van 20 mm, zoals in klimaatdiagrammen gebruikelijk is.",
+    "scaleWet": "Beide schalen delen het nulpunt; hier ligt 10 °C op de hoogte van {mm} mm in plaats van de gebruikelijke 20 mm, zodat de temperaturen bij zoveel regen leesbaar blijven.",
+    "midpointNote": "NOAA geeft voor weinig stations een gemiddelde dagtemperatuur. Het gemiddelde is hier het midden tussen het gemiddelde dagmaximum en dagminimum.",
+    "stopped": "reeks van {from} tot en met {to}",
+    "ghcnNote": "Een dag bij NOAA is de waarnemingsdag van het station zelf: regen en temperaturen worden per land op verschillende uren afgelezen. Waarden die NOAA als verdacht markeert, tellen als ontbrekend. Een station kan in de loop van de reeks verplaatst of opnieuw uitgerust zijn.",
+    "unknownStation": "Er is geen station {id} in deze bron.",
+    "nothing": "Dit station heeft geen enkele volledige maand met temperatuur of neerslag."
   }
 }

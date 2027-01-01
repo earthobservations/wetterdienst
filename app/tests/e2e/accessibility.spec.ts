@@ -99,6 +99,8 @@ const PAGES: Target[] = [
   { page: 'stripes', path: '/stripes' },
   // the comparison of two stations (GH-4826): its empty state, with the method under it
   { page: 'compare', path: '/compare' },
+  // the climate of a place (GH-4791): the picker and the placeholder
+  { page: 'climate', path: '/climate' },
   { page: 'meteogram', path: '/meteogram' },
   { page: 'history', path: '/history' },
   {
@@ -498,6 +500,15 @@ const STATES: State[] = [
     reach: async (page, locale) => {
       await page.getByRole('button', { name: message(locale, 'common.fetch'), exact: true }).click()
       await expect(page.getByText('This station has no complete years.').first()).toBeVisible()
+    },
+  },
+  {
+    // the climate of a place (GH-4791): the station folded, the chart and its figures
+    page: 'climate',
+    state: 'result',
+    path: '/climate?station=00011',
+    reach: async (page) => {
+      await expect(page.getByTestId('climate-result').getByRole('img')).toBeVisible()
     },
   },
   {

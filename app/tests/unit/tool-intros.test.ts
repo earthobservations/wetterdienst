@@ -95,6 +95,7 @@ describe('each intro', () => {
     explorer: { keys: ['provider', 'network', 'resolution', 'dataset', 'parameters', 'mode', 'stations', 'startDate', 'endDate'], files: ['app/components/ExplorerTool.vue'] },
     stripes: { keys: ['station', 'start_year'], files: ['app/components/StripesTool.vue'] },
     radar: { keys: [], files: ['app/components/RadarTool.vue'] },
+    climate: { keys: ['provider', 'network', 'station'], files: ['app/components/ClimateTool.vue'] },
     history: { keys: ['provider', 'network', 'resolution', 'dataset', 'stations'], files: ['app/components/HistoryTool.vue'] },
     map: { keys: ['layer', 'station'], files: ['app/utils/map-tool.ts'] },
     kostra: { keys: ['lat', 'lon'], files: ['app/components/KostraTool.vue', 'app/utils/kostra.ts'] },
@@ -171,7 +172,7 @@ describe('the documentation', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  const PAGE_OF = { forecast: 'forecast', explorer: 'explorer', stripes: 'climate-stripes', radar: 'radar', history: 'history', map: 'map', kostra: 'heavy-rainfall', query: 'query' } as const
+  const PAGE_OF = { forecast: 'forecast', explorer: 'explorer', stripes: 'climate-stripes', radar: 'radar', climate: 'climate', history: 'history', map: 'map', kostra: 'heavy-rainfall', query: 'query' } as const
 
   it('has a page for each tool that opens with its English intro, and none of its sources is a problem', () => {
     expect(result.problems.filter(problem => /web-app\/|about\//.test(problem))).toEqual([])

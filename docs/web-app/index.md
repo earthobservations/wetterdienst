@@ -37,7 +37,7 @@ Press **Search** in the header, or Ctrl+K or ⌘K, and type: a page, a station, 
 
 ## The tools
 
-The nine tools are tabs in the header. Each has a page here: a button that opens the tool, a picture of it, the steps and an example, and then, folded, the details and the answers to a few questions.
+The ten tools are tabs in the header. Each has a page here: a button that opens the tool, a picture of it, the steps and an example, and then, folded, the details and the answers to a few questions.
 
 | Tool | What it does |
 | --- | --- |
@@ -45,6 +45,7 @@ The nine tools are tabs in the header. Each has a page here: a button that opens
 | [Explorer](explorer.md) | Find stations on the map and fetch measurements. |
 | [Climate stripes](climate-stripes.md) | Your region's warming shown as colourful stripes. |
 | [Radar](radar.md) | DWD's rain radar over Germany: the last two hours and the forecast for the next two. |
+| [Climate of a place](climate.md) | Temperature and precipitation over the months of the year, at a station in Germany or anywhere else. |
 | [Compare](compare.md) | Up to four stations or places side by side: a climate summary over the years all have. |
 | [History](history.md) | Retrieve station history like name, operator, devices and parameters. |
 | [Map](map.md) | Pick a station or any point on the map for its forecast, climate stripes and measurements. |
@@ -114,7 +115,7 @@ While the browser has no connection, a notice "You are offline" stands over the 
 
 </summary>
 
-Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare) has a **Share** button in the head of its page, beside **About** where it has one (on a narrow screen an icon in the row of the title, beside the ⓘ). One press hands on what is on the screen, the same in every tool:
+Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall, Climate and Compare) has a **Share** button in the head of its page, beside **About** where it has one (on a narrow screen an icon in the row of the title, beside the ⓘ). One press hands on what is on the screen, the same in every tool:
 
 - **With a mouse** it puts the address of the page on the clipboard, as the address holds the view at that moment, and says "Link copied".
 - **On a touch screen** it opens the share sheet of your device; where the browser has none, it copies the link.
@@ -132,7 +133,7 @@ The address of a picture of the view, for a README, a wiki or a page, is not the
 
 </summary>
 
-The nine tools, Forecast, Explorer, Climate stripes, Radar, Compare, History, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
+The ten tools, Forecast, Explorer, Climate stripes, Radar, Climate, Compare, History, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
 
 </details>
 
@@ -143,7 +144,7 @@ The nine tools, Forecast, Explorer, Climate stripes, Radar, Compare, History, Ma
 
 </summary>
 
-On a narrow screen (below 64 rem, 1024 px at the default text size) four of the tools are a tab bar at the foot of the screen (under the header in a window lower than 30 rem, such as a phone on its side) and its **Menu** opens the rest: a bar holds four tools and the Menu. Until you choose, the four are Forecast, Explorer, Climate stripes and Radar, and Compare, History, the Map, Heavy rainfall and Query are in the Menu's sheet.
+On a narrow screen (below 64 rem, 1024 px at the default text size) four of the tools are a tab bar at the foot of the screen (under the header in a window lower than 30 rem, such as a phone on its side) and its **Menu** opens the rest: a bar holds four tools and the Menu. Until you choose, the four are Forecast, Explorer, Climate stripes and Radar, and Climate, Compare, History, the Map, Heavy rainfall and Query are in the Menu's sheet.
 
 The Menu's tab is marked, as the page you are on, on every page that is in its sheet and has no tab: a tool that is not in your bar, Providers, Glossary, Measurement, Methods and API, About, Support, the Settings and the Documentation. The home page and the legal notices mark nothing, and a tool that is in the bar marks its own tab.
 
@@ -162,7 +163,7 @@ The Menu lists the tools in that order, the four of the bar first, each with a s
 
 Drag a tool by its handle, or press the arrow buttons on its row (they do the same, by keyboard, screen reader or single tap, and say what moved); a tool moved into the bar pushes the one at the line out of it, so the bar always has four. The choice stays in the browser.
 
-The header of a wide screen shows the tools as tabs in the same order (the ones that do not fit are under **More**), and there the list is one list of nine, with no bar and no Menu.
+The header of a wide screen shows the tools as tabs in the same order (the ones that do not fit are under **More**), and there the list is one list of ten, with no bar and no Menu.
 
 </details>
 

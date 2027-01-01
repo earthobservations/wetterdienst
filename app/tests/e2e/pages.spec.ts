@@ -379,7 +379,9 @@ test.describe('History Page', () => {
   test('should navigate to the history page', async ({ page }) => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
-    await page.getByRole('navigation').getByRole('link', { name: /history/i }).click()
+    // History is in the header's More menu at this width
+    await page.getByTestId('nav-more-button').click()
+    await page.getByTestId('nav-more-panel').getByRole('link', { name: /history/i }).click()
 
     await expect(page).toHaveURL(/\/history/)
   })

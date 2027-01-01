@@ -313,7 +313,8 @@
       "radar": "Srážkový radar DWD nad Německem jako smyčka posledních dvou hodin s předpovědí na další dvě a bouřkovými buňkami navrchu.",
       "kostra": "Návrhové srážky (KOSTRA) DWD pro libovolný bod v Německu: kolik deště spadne za 5 minut až 7 dní a jak často, v tabulce i na křivkách, v mm nebo l/(s·ha).",
       "query": "SQL nad meteorologickými daty mnoha poskytovatelů: pojmenuj v dotazu stanice, parametry a data a dotaz se spustí ve tvém prohlížeči nad řádky, které pošle server.",
-      "compare": "Porovnej až čtyři stanice nebo místa vedle sebe, v Německu nebo po celém světě: teplota, srážky, mrazové a letní dny za společné roky."
+      "compare": "Porovnej až čtyři stanice nebo místa vedle sebe, v Německu nebo po celém světě: teplota, srážky, mrazové a letní dny za společné roky.",
+      "climate": "Klima místa: klimadiagram meteorologické stanice s měsíční teplotou a srážkami, v Německu i ve světě."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Mapa",
     "radar": "Radar",
     "kostra": "Přívalové deště",
-    "query": "Dotaz"
+    "query": "Dotaz",
+    "climate": "Klima"
   },
   "shell": {
     "skipToContent": "Přejít na obsah",
@@ -912,7 +914,8 @@
     "stripes": "Vyhledej stanici nebo ji vyber na mapě a kliknutím na „Zobrazit“ vytvoř klimatické pruhy",
     "history": "Vyhledej stanice nebo je vyber na mapě a kliknutím na „Zobrazit“ načti jejich historii",
     "kostra": "Vyhledej místo, použij svou polohu nebo klikni na mapu a uvidíš návrhové srážky tohoto bodu",
-    "query": "Napiš dotaz a spusť ho, tady uvidíš jeho výsledek"
+    "query": "Napiš dotaz a spusť ho, tady uvidíš jeho výsledek",
+    "climate": "Vyhledej stanici nebo ji vyber na mapě a uvidíš tamní klima"
   },
   "meteogram": {
     "title": "Předpověď počasí",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "V tomto čase žádná hodnota: žádná z načtených stanic nemá použitelný údaj.",
     "otherStations": "Tabulka ukazuje stanice použité v jiných časech této odpovědi.",
     "method": "Jak se určují váhy (anglicky)"
+  },
+  "climate": {
+    "title": "Klima místa",
+    "subtitle": "Teplota a srážky během měsíců roku na meteorologické stanici v Německu nebo kdekoli jinde na světě.",
+    "aboutButton": "O klimatu místa",
+    "station": "Stanice",
+    "since": "od roku {year}",
+    "reference": "Referenční období",
+    "wholeRecord": "celá řada",
+    "chartTitle": "Klimadiagram, {period}",
+    "chartLabel": "Klimadiagram stanice {name}: měsíční teplota a srážky, {period}",
+    "annual": "Rok: průměrná teplota {temperature}, srážky {precipitation}",
+    "axes": "Teplota v °C na levé ose, srážky v mm na pravé",
+    "series": {
+      "max": "Průměrné denní maximum",
+      "mean": "Průměrná teplota",
+      "min": "Průměrné denní minimum",
+      "precipitation": "Srážky",
+      "midpoint": "Průměr maxima a minima"
+    },
+    "columns": {
+      "max": "Max °C",
+      "mean": "Průměr °C",
+      "min": "Min °C",
+      "precipitation": "Srážky mm",
+      "midpoint": "(Max+Min)/2 °C"
+    },
+    "month": "Měsíc",
+    "year": "Rok",
+    "normalNote": "Průměry za období {period}. Měsíc potřebuje alespoň {needed} úplných let; nejméně jich má {fewest}.",
+    "allNote": "Průměry všech úplných měsíců od roku {from} do roku {to}. Nejde o klimatický normál: stanice a desetiletí se liší.",
+    "tooFew": "Některé měsíce nemají průměr: je potřeba {needed} úplných let a je jich jen {years}. Vyber jiné období.",
+    "tooFewAll": "Některé měsíce nemají průměr: je potřeba {needed} úplných let a je jich jen {years}.",
+    "preliminary": "Poslední měsíce jsou předběžné hodnoty DWD, které se ještě mohou změnit. Stanice mohla být během řady přemístěna nebo nově vybavena.",
+    "openStripes": "Klimatické pruhy této stanice",
+    "scaleUsual": "Obě stupnice mají společnou nulu; 10 °C je ve výšce 20 mm, jak je v klimadiagramech obvyklé.",
+    "scaleWet": "Obě stupnice mají společnou nulu; zde je 10 °C ve výšce {mm} mm, nikoli obvyklých 20 mm, aby teploty zůstaly při tolika srážkách čitelné.",
+    "midpointNote": "NOAA uvádí průměrnou denní teplotu jen u několika stanic. Průměr je zde střed mezi průměrným denním maximem a minimem.",
+    "stopped": "řada od roku {from} do roku {to}",
+    "ghcnNote": "Den je u NOAA pozorovací den samotné stanice: srážky a teploty se v různých zemích odečítají v různé hodiny. Hodnoty, které NOAA označuje jako podezřelé, se počítají jako chybějící. Stanice mohla být během řady přemístěna nebo nově vybavena.",
+    "unknownStation": "V tomto zdroji není stanice {id}.",
+    "nothing": "Tato stanice nemá ani jeden úplný měsíc teploty nebo srážek."
   }
 }

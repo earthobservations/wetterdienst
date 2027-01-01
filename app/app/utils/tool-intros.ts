@@ -25,7 +25,7 @@ export function localizeIntroLink(href: string, language: string): string {
 export const INTRO_SOURCE_LANGUAGE = 'en'
 
 /** The tools that have an intro, by the key of the tool in `utils/sections.ts` (the files are named by it) */
-export const INTRO_TOOLS = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'] as const
+export const INTRO_TOOLS = ['forecast', 'explorer', 'stripes', 'radar', 'climate', 'history', 'map', 'kostra', 'query'] as const
 export type IntroTool = (typeof INTRO_TOOLS)[number]
 
 /** The page of each tool in the documentation's Web app section (`docs/web-app/<page>.md`), which the About panel links to (GH-4673) */
@@ -34,6 +34,7 @@ export const INTRO_DOCS: Record<IntroTool, string> = {
   explorer: '/docs/web-app/explorer',
   stripes: '/docs/web-app/climate-stripes',
   radar: '/docs/web-app/radar',
+  climate: '/docs/web-app/climate',
   history: '/docs/web-app/history',
   map: '/docs/web-app/map',
   kostra: '/docs/web-app/heavy-rainfall',

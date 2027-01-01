@@ -313,7 +313,8 @@
       "radar": "DWD's nedbørsradar over Tyskland som et loop af de seneste to timer med udsigten for de næste to og tordencellerne ovenpå.",
       "kostra": "DWD's dimensioneringsnedbør (KOSTRA) for ethvert punkt i Tyskland: hvor meget regn der falder på 5 minutter til 7 dage, og hvor ofte, som tabel og som kurver, i mm eller l/(s·ha).",
       "query": "SQL på vejrdata fra mange udbydere: nævn stationer, parametre og datoer i en forespørgsel, så kører den i din browser på de rækker, serveren sender.",
-      "compare": "Sammenlign op til fire stationer eller steder side om side, i Tyskland eller hele verden: temperatur, nedbør, frost- og sommerdage i de fælles år."
+      "compare": "Sammenlign op til fire stationer eller steder side om side, i Tyskland eller hele verden: temperatur, nedbør, frost- og sommerdage i de fælles år.",
+      "climate": "Klimaet på et sted: klimadiagrammet for en vejrstation med temperatur og nedbør pr. måned, i Tyskland og hele verden."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Kort",
     "radar": "Radar",
     "kostra": "Skybrud",
-    "query": "Forespørgsel"
+    "query": "Forespørgsel",
+    "climate": "Klima"
   },
   "shell": {
     "skipToContent": "Gå til indhold",
@@ -912,7 +914,8 @@
     "stripes": "Søg efter en station eller vælg en på kortet, og klik derefter på “Vis” for at oprette klimastriber",
     "history": "Søg efter stationer eller vælg dem på kortet, og klik derefter på “Vis” for at indlæse deres historik",
     "kostra": "Søg efter et sted, brug din placering, eller klik på kortet for at se dimensioneringsnedbøren for punktet",
-    "query": "Skriv en forespørgsel og kør den for at se resultatet her"
+    "query": "Skriv en forespørgsel og kør den for at se resultatet her",
+    "climate": "Søg efter en station eller vælg en på kortet for at se klimaet der"
   },
   "meteogram": {
     "title": "Vejrudsigt",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "Ingen værdi på dette tidspunkt: ingen af de læste stationer har en brugbar måling.",
     "otherStations": "Tabellen viser de stationer, der er brugt på andre tidspunkter i dette svar.",
     "method": "Sådan findes vægtene (på engelsk)"
+  },
+  "climate": {
+    "title": "Klimaet på et sted",
+    "subtitle": "Temperatur og nedbør gennem årets måneder ved en vejrstation i Tyskland eller et andet sted i verden.",
+    "aboutButton": "Om klimaet på et sted",
+    "station": "Station",
+    "since": "siden {year}",
+    "reference": "Referenceperiode",
+    "wholeRecord": "hele serien",
+    "chartTitle": "Klimadiagram, {period}",
+    "chartLabel": "Klimadiagram for {name}: temperatur og nedbør pr. måned, {period}",
+    "annual": "År: middeltemperatur {temperature}, nedbør {precipitation}",
+    "axes": "Temperatur i °C på venstre akse, nedbør i mm på højre",
+    "series": {
+      "max": "Gennemsnitligt dagsmaksimum",
+      "mean": "Middeltemperatur",
+      "min": "Gennemsnitligt dagsminimum",
+      "precipitation": "Nedbør",
+      "midpoint": "Middel af maksimum og minimum"
+    },
+    "columns": {
+      "max": "Maks °C",
+      "mean": "Middel °C",
+      "min": "Min °C",
+      "precipitation": "Nedbør mm",
+      "midpoint": "(Maks+Min)/2 °C"
+    },
+    "month": "Måned",
+    "year": "År",
+    "normalNote": "Gennemsnit for {period}. En måned kræver mindst {needed} komplette år; den med færrest har {fewest}.",
+    "allNote": "Gennemsnit af alle komplette måneder fra {from} til {to}. Det er ikke en klimanormal: stationer og årtier er forskellige.",
+    "tooFew": "Nogle måneder har intet gennemsnit: der kræves {needed} komplette år, og der er kun {years}. Vælg en anden periode.",
+    "tooFewAll": "Nogle måneder har intet gennemsnit: der kræves {needed} komplette år, og der er kun {years}.",
+    "preliminary": "De seneste måneder er foreløbige værdier fra DWD, som stadig kan ændre sig. En station kan være flyttet eller have fået nyt udstyr i løbet af serien.",
+    "openStripes": "Klimastriber for denne station",
+    "scaleUsual": "De to skalaer har fælles nulpunkt; 10 °C ligger i højde med 20 mm, som det er almindeligt i klimadiagrammer.",
+    "scaleWet": "De to skalaer har fælles nulpunkt; her ligger 10 °C i højde med {mm} mm og ikke de sædvanlige 20 mm, så temperaturerne stadig kan læses med så meget regn.",
+    "midpointNote": "NOAA angiver en døgnmiddeltemperatur for få stationer. Middelværdien er her midtpunktet mellem det gennemsnitlige dagsmaksimum og -minimum.",
+    "stopped": "serie fra {from} til {to}",
+    "ghcnNote": "Et døgn hos NOAA er stationens eget observationsdøgn: regn og temperaturer aflæses på forskellige tidspunkter fra land til land. Værdier, som NOAA markerer som mistænkelige, tæller som manglende. En station kan være flyttet eller have fået nyt udstyr i løbet af serien.",
+    "unknownStation": "Der er ingen station {id} i denne kilde.",
+    "nothing": "Denne station har ingen komplet måned med temperatur eller nedbør."
   }
 }

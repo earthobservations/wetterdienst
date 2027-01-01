@@ -313,7 +313,8 @@
       "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de neegsten twee un de Dunnerwedder-Zellen dorop.",
       "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Daag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
       "query": "SQL över de Wedderdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Datumsangaven, un se löppt in dien Browser op de Reegen, de de Server schickt.",
-      "compare": "Bet to veer Stationen oder Öör blangenanner verglieken, in Düütschland oder weltwiet: Temperatur, Regen, Froost- un Sommerdaag över de gemeensamen Johren."
+      "compare": "Bet to veer Stationen oder Öör blangenanner verglieken, in Düütschland oder weltwiet: Temperatur, Regen, Froost- un Sommerdaag över de gemeensamen Johren.",
+      "climate": "Klima vun en Oort: dat Klimadiagramm vun en Wedderstation mit Temperatur un Nedderslag för elkeen Maand, in Düütschland un op de hele Welt."
     }
   },
   "values": {
@@ -360,7 +361,8 @@
     "map": "Kaart",
     "radar": "Radar",
     "kostra": "Starkregen",
-    "query": "Afraag"
+    "query": "Afraag",
+    "climate": "Klima"
   },
   "shell": {
     "skipToContent": "Na'n Inholt springen",
@@ -912,7 +914,8 @@
     "stripes": "Söök na een Station oder söök een op de Kaart ut un klick op „Wiesen“ – denn gifft dat Klimastrepen.",
     "history": "Söök na Stationen oder söök se op de Kaart ut un klick op „Wiesen“ – denn warrt ehr Chronik laadt.",
     "kostra": "Söök na een Oort, bruuk dien Standort oder klick op de Kaart, un denn süchst du den Bemeetnisregen vun dat Punkt",
-    "query": "Schriev een Afraag un föhr se ut, dann steiht ehr Resultat hier"
+    "query": "Schriev een Afraag un föhr se ut, dann steiht ehr Resultat hier",
+    "climate": "Söök na een Station oder söök een op de Kaart ut, üm dat Klima dor to sehn"
   },
   "meteogram": {
     "title": "Wedderutsicht",
@@ -2700,5 +2703,47 @@
     "noValueSummary": "Keen Weert to disse Tiet: Keen vun de Stationen, de dorför leest worrn sünd, hett denn en bruukboren Meetweert.",
     "otherStations": "De Tabell wiest de Stationen, de to anner Tieden vun disse Antwoort bruukt worrn sünd.",
     "method": "Wo de Gewichten herkaamt (op Engelsch)"
+  },
+  "climate": {
+    "title": "Klima vun en Oort",
+    "subtitle": "Temperatur un Nedderslag över dat Johr, an en Wedderstation in Düütschland oder annerswo op de Welt.",
+    "aboutButton": "Över dat Klima vun en Oort",
+    "station": "Station",
+    "since": "siet {year}",
+    "reference": "Vergliekstietruum",
+    "wholeRecord": "de hele Reeg",
+    "chartTitle": "Klimadiagramm, {period}",
+    "chartLabel": "Klimadiagramm vun {name}: Temperatur un Nedderslag för elkeen Maand, {period}",
+    "annual": "Johr: {temperature} Middeltemperatur, {precipitation} Nedderslag",
+    "axes": "Temperatur in °C an de linke Ass, Nedderslag in mm an de rechte",
+    "series": {
+      "max": "Middleres Dagsmaximum",
+      "mean": "Middeltemperatur",
+      "min": "Middleres Dagsminimum",
+      "precipitation": "Nedderslag",
+      "midpoint": "Midden vun Maximum un Minimum"
+    },
+    "columns": {
+      "max": "Max °C",
+      "mean": "Middel °C",
+      "min": "Min °C",
+      "precipitation": "Nedderslag mm",
+      "midpoint": "(Max+Min)/2 °C"
+    },
+    "month": "Maand",
+    "year": "Johr",
+    "normalNote": "Middelweerten {period}. En Maand bruukt tominnst {needed} vullstännige Johren; de mit de wenigsten hett {fewest}.",
+    "allNote": "Middelweerten vun all vullstännigen Maanden vun {from} bet {to}. Dat is keen Klimanormaal: Stationen un Johrteihnten sünd verscheden.",
+    "tooFew": "Enkelte Maanden hebbt keen Middelweert: dat bruukt {needed} vullstännige Johren un dat sünd blots {years}. Söök en annern Tietruum ut.",
+    "tooFewAll": "Enkelte Maanden hebbt keen Middelweert: dat bruukt {needed} vullstännige Johren un dat sünd blots {years}.",
+    "preliminary": "De jüngsten Maanden sünd vörlöpige Weerten vun'n DWD un köönt sik noch ännern. En Station kann in de Reeg verleggt oder nee utrüst worden sien.",
+    "openStripes": "Klimastriepen vun disse Station",
+    "scaleUsual": "Beide Skalen hebbt densülvigen Nullpunkt; 10 °C liggt op de Höchd vun 20 mm, so as dat in Klimadiagrammen begäng is.",
+    "scaleWet": "Beide Skalen hebbt densülvigen Nullpunkt; 10 °C liggt hier op de Höchd vun {mm} mm un nich vun de begängen 20 mm, dormit de Temperaturen bi so veel Regen to lesen blievt.",
+    "midpointNote": "NOAA gifft blots för wenige Stationen en Dagsmiddeltemperatur. Dat Middel hier is de Midden vun dat middlere Dagsmaximum un -minimum.",
+    "stopped": "Reeg vun {from} bet {to}",
+    "ghcnNote": "En Dag bi NOAA is de Beobachtungsdag vun de Station sülvst: Regen un Temperaturen warrt vun Land to Land to verschedene Stünnen afleest. Weerten, de NOAA as verdächtig markeert, tellt as fehlend. En Station kann in de Reeg verleggt oder nee utrüst worden sien.",
+    "unknownStation": "In disse Born gifft dat keen Station {id}.",
+    "nothing": "Disse Station hett keen vullstännigen Maand mit Temperatur oder Nedderslag."
   }
 }

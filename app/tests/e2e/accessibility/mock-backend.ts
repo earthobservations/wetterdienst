@@ -18,6 +18,7 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { prepareStations, searchPrepared } from '../../../app/utils/station-search'
 import { placesOfPhoton } from '../../../shared/utils/places'
+import { climateStatisticsAnswer } from '../../helpers/climate-answer'
 import { compareStationsAnswer, interpolateAnswer, statisticsAnswer } from '../../helpers/compare-answer'
 import { kostraAnswer, OUTSIDE_PROBLEM } from '../../helpers/kostra-answer'
 import { radarAnswer } from '../../helpers/radar-answer'
@@ -595,7 +596,10 @@ export function defaultHandlers(now: Date = new Date()): Handlers {
     'providers': () => PROVIDER_LIST,
     // the comparison of two stations (GH-4826): the stations that have monthly values, and the statistics of a year and month of each
     'compare/stations': () => compareStationsAnswer(),
-    'statistics': url => statisticsAnswer((url.searchParams.get('stations') ?? '').split(',').filter(Boolean), { timestamp: url.searchParams.get('timestamp') ?? '1991/2020' }),
+    // and the climate of a place (GH-4791): the months of each year of one station
+    'statistics': url => url.searchParams.get('by') === 'year,month' && url.searchParams.get('parameters')?.startsWith('daily/')
+      ? climateStatisticsAnswer({ stations: url.searchParams.get('stations'), parameters: url.searchParams.get('parameters') })
+      : statisticsAnswer((url.searchParams.get('stations') ?? '').split(',').filter(Boolean), { timestamp: url.searchParams.get('timestamp') ?? '1991/2020' }),
     // the estimate of a place of the comparison (GH-5424)
     'interpolate': url => interpolateAnswer({ timestamp: url.searchParams.get('timestamp'), parameters: url.searchParams.get('parameters') }),
     'stripes/stations': () => ({ stations: STRIPES_STATIONS }),

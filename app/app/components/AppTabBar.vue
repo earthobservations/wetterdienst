@@ -3,7 +3,7 @@ import { EXTERNAL, inSection, PROJECT, REFERENCE_MENU } from '~/utils/sections'
 
 // The navigation of the narrow layout (GH-3518): four tools as tabs at the foot of the window, where a thumb
 // reaches them, and a fifth that opens the rest (the home page, the tools, the reference, the project,
-// the settings) in a sheet. There are nine tools and a bar holds five items, so the bar holds four tools and
+// the settings) in a sheet. There are ten tools and a bar holds five items, so the bar holds four tools and
 // the Menu; which four is the reader's choice (GH-3846, `useTabBar`), Forecast, Explorer, Stripes and Radar until
 // they choose. The sheet lists all the tools in that order (GH-3934): the four of the bar first, each with a short
 // line of the bar's colour at its left, then the ones that are only in the Menu, each with a lighter line, and no
