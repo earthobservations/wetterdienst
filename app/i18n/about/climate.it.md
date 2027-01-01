@@ -1,4 +1,4 @@
-Il climogramma di una stazione meteorologica mostra com'è il suo anno: per ogni mese la massima giornaliera media, la temperatura media e la minima giornaliera media come linee, e la precipitazione come barre. Scegli una stazione del Servizio meteorologico tedesco (DWD) o, in qualsiasi parte del mondo, una di GHCN daily della NOAA. I mesi sono mediati dal 1991 al 2020, dal 1961 al 1990 o su tutta la serie della stazione, e una tabella sotto il grafico riporta le stesse cifre.
+Il climogramma di una stazione meteorologica mostra com'è il suo anno: per ogni mese la massima giornaliera media, la temperatura media e la minima giornaliera media come linee, e la precipitazione come barre. Scegli una stazione del Servizio meteorologico tedesco (DWD) o, in qualsiasi parte del mondo, una di GHCN daily della NOAA. I mesi sono mediati dal 1991 al 2020, dal 1961 al 1990 o su tutta la serie della stazione, e una tabella sotto il grafico riporta le stesse cifre. **Giorni di soglia** mostra per ogni anno quanti giorni di gelo e di caldo ha avuto la stazione.
 
 ## Esempio
 
@@ -21,3 +21,11 @@ Di solito i climogrammi mettono 10 °C all'altezza di 20 mm di precipitazione, c
 ### Che cosa cambia fuori dalla Germania?
 
 La NOAA fornisce la temperatura media giornaliera per poche stazioni, quindi la media mostrata è il punto medio tra la massima e la minima giornaliere medie. Un giorno è il giorno di osservazione della stazione, che finisce a ore diverse da paese a paese, e i valori che la NOAA segnala come sospetti contano come mancanti.
+
+### Che cosa sono i giorni di soglia?
+
+I giorni di un anno che superano una soglia, contati come fa il servizio meteorologico tedesco: giorni di gelo (minima sotto 0 °C), giorni di ghiaccio (massima sotto 0 °C), giorni estivi (massima di 25 °C o più), giorni caldi (massima di 30 °C o più) e notti tropicali (minima di 20 °C o più). La linea tratteggiata è la media del periodo scelto, sugli anni a cui non manca alcun giorno.
+
+### Perché alcune barre sono vuote?
+
+All’anno mancano dei giorni, quindi i giorni oltre la soglia possono essere stati più di quelli misurati: il numero si legge «almeno». Un anno così, compreso quello in corso, non entra in nessuna media.

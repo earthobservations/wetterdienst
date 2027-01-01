@@ -27,7 +27,7 @@ export async function fetchClimateStations(fetch: ClimateFetch, source: ClimateS
   return { stations: (answer.stations ?? []).filter(hasLongRecord), outage: wasSkipped(answer) }
 }
 
-function statisticsQuery(source: ClimateSource, station: string, parameters: readonly string[], query: Record<string, string>): Record<string, string> {
+export function climateQuery(source: ClimateSource, station: string, parameters: readonly string[], query: Record<string, string>): Record<string, string> {
   return {
     ...NETWORKS[source],
     parameters: parameters.map(name => `${DATASETS[source]}/${name}`).join(','),
@@ -41,16 +41,16 @@ function statisticsQuery(source: ClimateSource, station: string, parameters: rea
 
 export function monthlyTemperatureQuery(source: ClimateSource, station: string): Record<string, string> {
   const kinds = source === 'ghcn' ? ['min', 'max'] : ['min', 'mean', 'max']
-  return statisticsQuery(source, station, kinds.map(kind => `temperature_air_${kind}_2m`), { aggregate: 'mean', by: 'year,month', ...MEAN_COMPLETENESS })
+  return climateQuery(source, station, kinds.map(kind => `temperature_air_${kind}_2m`), { aggregate: 'mean', by: 'year,month', ...MEAN_COMPLETENESS })
 }
 
 /** Asked only of a GHCN station with no month that has both a maximum and a minimum */
 export function monthlyMeanQuery(station: string): Record<string, string> {
-  return statisticsQuery('ghcn', station, ['temperature_air_mean_2m'], { aggregate: 'mean', by: 'year,month', ...MEAN_COMPLETENESS })
+  return climateQuery('ghcn', station, ['temperature_air_mean_2m'], { aggregate: 'mean', by: 'year,month', ...MEAN_COMPLETENESS })
 }
 
 export function monthlyPrecipitationQuery(source: ClimateSource, station: string): Record<string, string> {
-  return statisticsQuery(source, station, ['precipitation_amount'], { aggregate: 'sum', by: 'year,month' })
+  return climateQuery(source, station, ['precipitation_amount'], { aggregate: 'sum', by: 'year,month' })
 }
 
 /** A group of the running year that has nothing yet is not a gap of the record */

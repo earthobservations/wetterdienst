@@ -512,6 +512,15 @@ const STATES: State[] = [
     },
   },
   {
+    // and its threshold days: a slider over the years for each threshold
+    page: 'climate',
+    state: 'days',
+    path: '/climate?station=00011&view=days',
+    reach: async (page) => {
+      await expect(page.getByTestId('climate-days-result').getByRole('slider')).toHaveCount(5)
+    },
+  },
+  {
     // the comparison of two stations (GH-4826): the climate summary with its honesty block, the table and the twelve months of each measure
     page: 'compare',
     state: 'result',

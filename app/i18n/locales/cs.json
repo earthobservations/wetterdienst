@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Klima místa",
-    "subtitle": "Teplota a srážky během měsíců roku na meteorologické stanici v Německu nebo kdekoli jinde na světě.",
+    "subtitle": "Teplota a srážky během měsíců roku a mrazové a horké dny každého roku na meteorologické stanici v Německu nebo kdekoli jinde na světě.",
     "aboutButton": "O klimatu místa",
     "station": "Stanice",
     "since": "od roku {year}",
@@ -2744,6 +2744,51 @@
     "stopped": "řada od roku {from} do roku {to}",
     "ghcnNote": "Den je u NOAA pozorovací den samotné stanice: srážky a teploty se v různých zemích odečítají v různé hodiny. Hodnoty, které NOAA označuje jako podezřelé, se počítají jako chybějící. Stanice mohla být během řady přemístěna nebo nově vybavena.",
     "unknownStation": "V tomto zdroji není stanice {id}.",
-    "nothing": "Tato stanice nemá ani jeden úplný měsíc teploty nebo srážek."
+    "nothing": "Tato stanice nemá ani jeden úplný měsíc teploty nebo srážek.",
+    "viewLabel": "Co zobrazit",
+    "daysTitle": "Dny v roce za prahovou hodnotou",
+    "daysNote": "Jeden sloupec na rok, každý graf s vlastní stupnicí od nuly. Čárkovaná čára je průměr referenčního období.",
+    "averageDays": "{period}: v průměru {days} dne v roce",
+    "noAverage": "Pro {period} není průměr: je potřeba {needed} úplných let, k dispozici je {years}",
+    "daysIncomplete": "Roky s chybějícími dny jsou nakresleny dutě a označeny trojúhelníkem. Jejich počet platí pro změřené dny, bylo jich tedy alespoň tolik, a do průměrů se nepočítají: {years}.",
+    "atLeast": "alespoň {days}",
+    "yearDays": "{year}: {count} den | {year}: {count} dny | {year}: {count} dní",
+    "yearDaysAtLeast": "{year}: alespoň {count} den | {year}: alespoň {count} dny | {year}: alespoň {count} dní",
+    "daysMeasured": "změřeno {searched} z {expected} dní",
+    "noData": "{year}: žádná data",
+    "tapHint": "Klepni na sloupec nebo použij šipky pro počet v daném roce.",
+    "southern": "Tato stanice leží jižně od rovníku: léto zde přesahuje přelom roku, takže letní dny, tropické dny a tropické noci jednoho roku pocházejí z konce jednoho léta a ze začátku dalšího.",
+    "noTemperature": "Tato stanice nemá denní maxima ani minima teploty, která by šlo počítat.",
+    "views": {
+      "chart": "Klimadiagram",
+      "days": "Charakteristické dny"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Mrazové dny",
+        "short": "Mrazové",
+        "rule": "minimum pod 0 °C"
+      },
+      "ice": {
+        "title": "Ledové dny",
+        "short": "Ledové",
+        "rule": "maximum pod 0 °C"
+      },
+      "summer": {
+        "title": "Letní dny",
+        "short": "Letní",
+        "rule": "maximum 25 °C a více"
+      },
+      "hot": {
+        "title": "Tropické dny",
+        "short": "Tropické",
+        "rule": "maximum 30 °C a více"
+      },
+      "tropical": {
+        "title": "Tropické noci",
+        "short": "Noci",
+        "rule": "minimum 20 °C a více"
+      }
+    }
   }
 }

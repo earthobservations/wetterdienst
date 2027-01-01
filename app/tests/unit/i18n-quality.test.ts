@@ -128,6 +128,8 @@ describe('plural forms', () => {
     // The three units of a window and the counts of a selection are the pieces of the limit notice and of
     // the note under the date range (GH-3457): they stand where a noun follows a number that may be 1
     expect(usedIn(ui.en!).sort()).toEqual([
+      'climate.yearDays',
+      'climate.yearDaysAtLeast',
       'dataViewer.copiedRows',
       'dataViewer.limitParametersCount',
       'dataViewer.limitStationsCount',
@@ -344,6 +346,8 @@ const COGNATE = 'the ordinary word in that language is spelled the same'
 interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
+  'climate.thresholds.frost.short': { en: ['da', 'de', 'de-hh'], why: COGNATE },
+  'climate.thresholds.summer.short': { en: ['lb'], de: ['da'], why: COGNATE },
   'compare.table.station': { en: ['da', 'de', 'de-hh', 'fr', 'nl'], why: COGNATE },
   'compare.referenceTag': { en: ['da'], why: COGNATE },
   'estimateMap.parameter': { en: ['da', 'de', 'de-hh', 'lb', 'nl'], why: COGNATE },

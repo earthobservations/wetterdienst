@@ -1,4 +1,4 @@
-Le diagramme climatique d'une station météo montre comment se déroule son année : pour chaque mois, le maximum quotidien moyen, la température moyenne et le minimum quotidien moyen en courbes, et les précipitations en barres. Choisis une station du Service météorologique allemand (DWD) ou, partout dans le monde, une station de GHCN daily de la NOAA. Les mois sont moyennés sur 1991 à 2020, sur 1961 à 1990 ou sur toute la série de la station, et un tableau sous le diagramme donne les mêmes chiffres.
+Le diagramme climatique d'une station météo montre comment se déroule son année : pour chaque mois, le maximum quotidien moyen, la température moyenne et le minimum quotidien moyen en courbes, et les précipitations en barres. Choisis une station du Service météorologique allemand (DWD) ou, partout dans le monde, une station de GHCN daily de la NOAA. Les mois sont moyennés sur 1991 à 2020, sur 1961 à 1990 ou sur toute la série de la station, et un tableau sous le diagramme donne les mêmes chiffres. **Jours à seuil** montre, pour chaque année, combien de jours de gel et de chaleur la station a connus.
 
 ## Exemple
 
@@ -21,3 +21,11 @@ Les diagrammes climatiques placent d'habitude 10 °C au niveau de 20 mm de préc
 ### Qu'est-ce qui change hors d'Allemagne ?
 
 La NOAA donne une température moyenne quotidienne pour peu de stations : la moyenne affichée est donc le milieu entre le maximum et le minimum quotidiens moyens. Un jour est la journée d'observation propre à la station, qui finit à des heures différentes selon les pays, et les valeurs que la NOAA signale comme suspectes comptent comme manquantes.
+
+### Que sont les jours à seuil ?
+
+Les jours d’une année qui passent un seuil, comptés comme le fait le service météorologique allemand : jours de gel (minimum inférieur à 0 °C), jours sans dégel (maximum inférieur à 0 °C), jours d’été (maximum de 25 °C ou plus), jours de forte chaleur (maximum de 30 °C ou plus) et nuits tropicales (minimum de 20 °C ou plus). La ligne en tirets est la moyenne de la période choisie, sur les années auxquelles aucun jour ne manque.
+
+### Pourquoi certaines barres sont-elles en creux ?
+
+Il manque des jours à l’année : il a pu y avoir plus de jours au-delà du seuil que ceux mesurés, et le nombre se lit « au moins ». Une telle année, dont l’année en cours, n’entre dans aucune moyenne.

@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Clima di un luogo",
-    "subtitle": "La temperatura e la precipitazione nel corso dei mesi, in una stazione meteorologica in Germania o in qualsiasi altra parte del mondo.",
+    "subtitle": "La temperatura e la precipitazione nel corso dei mesi, e i giorni di gelo e di caldo di ogni anno, in una stazione meteorologica in Germania o in qualsiasi altra parte del mondo.",
     "aboutButton": "Informazioni sul clima di un luogo",
     "station": "Stazione",
     "since": "dal {year}",
@@ -2744,6 +2744,51 @@
     "stopped": "serie dal {from} al {to}",
     "ghcnNote": "Per la NOAA un giorno è il giorno di osservazione della stazione stessa: pioggia e temperature sono lette a ore diverse da paese a paese. I valori che la NOAA segnala come sospetti contano come mancanti. Una stazione può essere stata spostata o riattrezzata nel corso della serie.",
     "unknownStation": "Non esiste una stazione {id} in questa fonte.",
-    "nothing": "Questa stazione non ha alcun mese completo di temperatura o precipitazione."
+    "nothing": "Questa stazione non ha alcun mese completo di temperatura o precipitazione.",
+    "viewLabel": "Cosa mostrare",
+    "daysTitle": "Giorni all'anno oltre una soglia",
+    "daysNote": "Una barra per anno, ogni grafico con la propria scala da zero. La linea tratteggiata è la media del periodo di riferimento.",
+    "averageDays": "{period}: in media {days} giorni all'anno",
+    "noAverage": "Nessuna media per {period}: servono {needed} anni completi, ce ne sono {years}",
+    "daysIncomplete": "Gli anni con giorni mancanti sono disegnati vuoti e segnati con un triangolo. Il loro numero è quello dei giorni misurati, quindi sono stati almeno tanti, e restano fuori dalle medie: {years}.",
+    "atLeast": "almeno {days}",
+    "yearDays": "{year}: {count} giorno | {year}: {count} giorni",
+    "yearDaysAtLeast": "{year}: almeno {count} giorno | {year}: almeno {count} giorni",
+    "daysMeasured": "{searched} giorni misurati su {expected}",
+    "noData": "{year}: nessun dato",
+    "tapHint": "Tocca una barra o usa le frecce per il numero di un anno.",
+    "southern": "Questa stazione è a sud dell'equatore: la sua estate attraversa il cambio d'anno, quindi i giorni estivi, i giorni caldi e le notti tropicali di un anno vengono dalla fine di un'estate e dall'inizio della successiva.",
+    "noTemperature": "Questa stazione non ha massime o minime giornaliere di temperatura da contare.",
+    "views": {
+      "chart": "Diagramma climatico",
+      "days": "Giorni di soglia"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Giorni di gelo",
+        "short": "Gelo",
+        "rule": "minima sotto 0 °C"
+      },
+      "ice": {
+        "title": "Giorni di ghiaccio",
+        "short": "Ghiaccio",
+        "rule": "massima sotto 0 °C"
+      },
+      "summer": {
+        "title": "Giorni estivi",
+        "short": "Estivi",
+        "rule": "massima di 25 °C o più"
+      },
+      "hot": {
+        "title": "Giorni caldi",
+        "short": "Caldi",
+        "rule": "massima di 30 °C o più"
+      },
+      "tropical": {
+        "title": "Notti tropicali",
+        "short": "Tropicali",
+        "rule": "minima di 20 °C o più"
+      }
+    }
   }
 }

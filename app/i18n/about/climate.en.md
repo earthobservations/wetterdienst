@@ -1,4 +1,4 @@
-The climate chart of a weather station shows what its year is like: for each month the mean daily maximum, the mean temperature and the mean daily minimum as lines, and the precipitation as bars. Choose a station of the German Weather Service (DWD) or, anywhere in the world, one of NOAA's GHCN daily. The months are averaged over 1991 to 2020, over 1961 to 1990 or over the station's whole record, and a table under the chart holds the same figures.
+The climate chart of a weather station shows what its year is like: for each month the mean daily maximum, the mean temperature and the mean daily minimum as lines, and the precipitation as bars. Choose a station of the German Weather Service (DWD) or, anywhere in the world, one of NOAA's GHCN daily. The months are averaged over 1991 to 2020, over 1961 to 1990 or over the station's whole record, and a table under the chart holds the same figures. **Threshold days** shows for each year how many days of frost and heat the station had.
 
 ## Example
 
@@ -21,3 +21,11 @@ Climate charts usually set 10 °C level with 20 mm of precipitation, with both z
 ### What is different outside Germany?
 
 NOAA gives a daily mean temperature at few stations, so the mean shown is the midpoint of the mean daily maximum and minimum. A day is the station's own observing day, which ends at different hours from country to country, and values NOAA flags as suspect count as missing.
+
+### What are threshold days?
+
+The days of a year that pass a threshold, as the German Weather Service counts them: frost days (minimum below 0 °C), ice days (maximum below 0 °C), summer days (maximum 25 °C or more), hot days (maximum 30 °C or more) and tropical nights (minimum 20 °C or more). The dashed line is the average of the period chosen, over the years that have every day.
+
+### Why are some bars hollow?
+
+The year lacks days, so there may have been more days past the threshold than were measured: the number reads "at least". Such a year, the running one among them, is in no average.

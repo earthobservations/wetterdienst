@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Klima vun enger Plaz",
-    "subtitle": "Temperatur an Nidderschlag iwwer d'Méint vum Joer, bei enger Wiederstatioun an Däitschland oder soss iergendwou op der Welt.",
+    "subtitle": "Temperatur an Nidderschlag iwwer d'Méint vum Joer an d'Frascht- an Hëtzdeeg vun all Joer, bei enger Wiederstatioun an Däitschland oder soss iergendwou op der Welt.",
     "aboutButton": "Iwwer d'Klima vun enger Plaz",
     "station": "Statioun",
     "since": "zënter {year}",
@@ -2744,6 +2744,51 @@
     "stopped": "Serie vun {from} bis {to}",
     "ghcnNote": "En Dag bei der NOAA ass den Observatiounsdag vun der Statioun selwer: Reen an Temperature ginn vu Land zu Land zu verschiddene Stonnen ofgelies. Wäerter, déi d'NOAA als verdächteg markéiert, zielen als feelend. Eng Statioun kann am Laf vun der Serie verluecht oder nei ausgerüst gi sinn.",
     "unknownStation": "An dëser Quell gëtt et keng Statioun {id}.",
-    "nothing": "Dës Statioun huet kee komplette Mount mat Temperatur oder Nidderschlag."
+    "nothing": "Dës Statioun huet kee komplette Mount mat Temperatur oder Nidderschlag.",
+    "viewLabel": "Wat weisen",
+    "daysTitle": "Deeg am Joer iwwer oder ënner enger Schwell",
+    "daysNote": "Eng Sail pro Joer, all Grafik mat hirer eegener Skala vun null un. Déi gestréchelt Linn ass den Duerchschnëtt vun der Referenzperiod.",
+    "averageDays": "{period}: am Duerchschnëtt {days} Deeg am Joer",
+    "noAverage": "Keen Duerchschnëtt fir {period}: {needed} komplett Joren néideg, {years} do",
+    "daysIncomplete": "Jore mat feelenden Deeg sinn huel gezeechent a mat engem Dräieck markéiert. Hir Zuel gëllt fir déi gemooss Deeg, et waren also op d'mannst esou vill, a si zielen an keen Duerchschnëtt: {years}.",
+    "atLeast": "op d'mannst {days}",
+    "yearDays": "{year}: {count} Dag | {year}: {count} Deeg",
+    "yearDaysAtLeast": "{year}: op d'mannst {count} Dag | {year}: op d'mannst {count} Deeg",
+    "daysMeasured": "{searched} vun {expected} Deeg gemooss",
+    "noData": "{year}: keng Donnéeën",
+    "tapHint": "Tipp op eng Sail oder benotz d'Feiltaste fir d'Zuel vun engem Joer.",
+    "southern": "Dës Statioun läit südlech vum Equator: Hire Summer geet iwwer de Joreswiessel, d'Summerdeeg, déi waarm Deeg an d'Tropennuechte vun engem Joer kommen also aus dem Enn vun engem Summer an dem Ufank vum nächsten.",
+    "noTemperature": "Dës Statioun huet keng deeglech Héchst- oder Déifsttemperatur fir ze zielen.",
+    "views": {
+      "chart": "Klimadiagramm",
+      "days": "Schwellendeeg"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Fraschtdeeg",
+        "short": "Frascht",
+        "rule": "Minimum ënner 0 °C"
+      },
+      "ice": {
+        "title": "Äisdeeg",
+        "short": "Äis",
+        "rule": "Maximum ënner 0 °C"
+      },
+      "summer": {
+        "title": "Summerdeeg",
+        "short": "Summer",
+        "rule": "Maximum 25 °C oder méi"
+      },
+      "hot": {
+        "title": "Waarm Deeg",
+        "short": "Waarm",
+        "rule": "Maximum 30 °C oder méi"
+      },
+      "tropical": {
+        "title": "Tropennuechten",
+        "short": "Tropen",
+        "rule": "Minimum 20 °C oder méi"
+      }
+    }
   }
 }

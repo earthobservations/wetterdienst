@@ -2706,7 +2706,7 @@
   },
   "climate": {
     "title": "Klimaet på et sted",
-    "subtitle": "Temperatur og nedbør gennem årets måneder ved en vejrstation i Tyskland eller et andet sted i verden.",
+    "subtitle": "Temperatur og nedbør gennem årets måneder og hvert års frost- og varmedage ved en vejrstation i Tyskland eller et andet sted i verden.",
     "aboutButton": "Om klimaet på et sted",
     "station": "Station",
     "since": "siden {year}",
@@ -2744,6 +2744,51 @@
     "stopped": "serie fra {from} til {to}",
     "ghcnNote": "Et døgn hos NOAA er stationens eget observationsdøgn: regn og temperaturer aflæses på forskellige tidspunkter fra land til land. Værdier, som NOAA markerer som mistænkelige, tæller som manglende. En station kan være flyttet eller have fået nyt udstyr i løbet af serien.",
     "unknownStation": "Der er ingen station {id} i denne kilde.",
-    "nothing": "Denne station har ingen komplet måned med temperatur eller nedbør."
+    "nothing": "Denne station har ingen komplet måned med temperatur eller nedbør.",
+    "viewLabel": "Hvad skal vises",
+    "daysTitle": "Dage om året ud over en tærskel",
+    "daysNote": "Én søjle pr. år, hver graf med sin egen skala fra nul. Den stiplede linje er gennemsnittet for referenceperioden.",
+    "averageDays": "{period}: i gennemsnit {days} dage om året",
+    "noAverage": "Intet gennemsnit for {period}: der kræves {needed} komplette år, der er {years}",
+    "daysIncomplete": "År med manglende dage er tegnet hule og markeret med en trekant. Tallet gælder de målte dage, der var altså mindst så mange, og sådanne år tæller ikke med i gennemsnit: {years}.",
+    "atLeast": "mindst {days}",
+    "yearDays": "{year}: {count} dag | {year}: {count} dage",
+    "yearDaysAtLeast": "{year}: mindst {count} dag | {year}: mindst {count} dage",
+    "daysMeasured": "{searched} af {expected} dage målt",
+    "noData": "{year}: ingen data",
+    "tapHint": "Tryk på en søjle, eller brug piletasterne for at få et års tal.",
+    "southern": "Denne station ligger syd for ækvator: sommeren går hen over årsskiftet, så et års sommerdage, varme dage og tropenætter kommer fra slutningen af én sommer og begyndelsen af den næste.",
+    "noTemperature": "Denne station har ingen daglige maksimum- eller minimumtemperaturer at tælle.",
+    "views": {
+      "chart": "Klimadiagram",
+      "days": "Tærskeldage"
+    },
+    "thresholds": {
+      "frost": {
+        "title": "Frostdøgn",
+        "short": "Frost",
+        "rule": "minimum under 0 °C"
+      },
+      "ice": {
+        "title": "Isdøgn",
+        "short": "Is",
+        "rule": "maksimum under 0 °C"
+      },
+      "summer": {
+        "title": "Sommerdage",
+        "short": "Sommer",
+        "rule": "maksimum 25 °C eller mere"
+      },
+      "hot": {
+        "title": "Varme dage",
+        "short": "Varme",
+        "rule": "maksimum 30 °C eller mere"
+      },
+      "tropical": {
+        "title": "Tropenætter",
+        "short": "Trope",
+        "rule": "minimum 20 °C eller mere"
+      }
+    }
   }
 }

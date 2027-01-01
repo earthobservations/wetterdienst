@@ -596,9 +596,9 @@ export function defaultHandlers(now: Date = new Date()): Handlers {
     'providers': () => PROVIDER_LIST,
     // the comparison of two stations (GH-4826): the stations that have monthly values, and the statistics of a year and month of each
     'compare/stations': () => compareStationsAnswer(),
-    // and the climate of a place (GH-4791): the months of each year of one station
-    'statistics': url => url.searchParams.get('by') === 'year,month' && url.searchParams.get('parameters')?.startsWith('daily/')
-      ? climateStatisticsAnswer({ stations: url.searchParams.get('stations'), parameters: url.searchParams.get('parameters') })
+    // and the climate of a place (GH-4791): the months of each year of one station, and its days past a threshold a year
+    'statistics': url => url.searchParams.get('parameters')?.startsWith('daily/') && (url.searchParams.get('by') === 'year,month' || (url.searchParams.get('aggregate') === 'count' && url.searchParams.get('by') === 'year'))
+      ? climateStatisticsAnswer({ stations: url.searchParams.get('stations'), parameters: url.searchParams.get('parameters'), aggregate: url.searchParams.get('aggregate') })
       : statisticsAnswer((url.searchParams.get('stations') ?? '').split(',').filter(Boolean), { timestamp: url.searchParams.get('timestamp') ?? '1991/2020' }),
     // the estimate of a place of the comparison (GH-5424)
     'interpolate': url => interpolateAnswer({ timestamp: url.searchParams.get('timestamp'), parameters: url.searchParams.get('parameters') }),

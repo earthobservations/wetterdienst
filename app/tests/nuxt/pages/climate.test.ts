@@ -232,4 +232,58 @@ describe('the climate of a place', () => {
     await vi.waitFor(() => expect(notice().find('[role="alert"]').exists()).toBe(true))
     expect(result(wrapper).find('svg[role="img"]').exists()).toBe(true)
   })
+
+  it('asks for the threshold days only when they are shown, and the chart once', async () => {
+    const wrapper = await mountAt('/climate?station=01975&view=days')
+    const days = () => wrapper.find('[data-testid="climate-days-result"]')
+    await vi.waitFor(() => expect(days().find('[role="slider"]').exists()).toBe(true))
+    expect(asked.map(query => query.aggregate)).toEqual(['count', 'count', 'count', 'count'])
+    expect(days().findAll('[role="slider"]')).toHaveLength(5)
+    const views = () => wrapper.findAllComponents(SegmentedControl).at(-1)!
+    views().vm.$emit('update:modelValue', 'chart')
+    await vi.waitFor(() => expect(result(wrapper).find('svg[role="img"]').exists()).toBe(true))
+    expect(asked).toHaveLength(6)
+    views().vm.$emit('update:modelValue', 'days')
+    await flushPromises()
+    expect(asked).toHaveLength(6)
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query.view).toBe('days'))
+  })
+
+  it('says "at least" for a year with missing days, read with the keys, and keeps it out of the average', async () => {
+    years = [1991, 2020]
+    change = (answer, query) => {
+      if (query.aggregate === 'count')
+        answer.series!.forEach(series => Object.assign((series.groups as unknown as object[]).at(-1)!, { count: 3, searched: 200, complete: false }))
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=days')
+    await vi.waitFor(() => expect(wrapper.find('[role="slider"]').exists()).toBe(true))
+    const slider = wrapper.find('[role="slider"]')
+    await slider.trigger('keydown', { key: 'End' })
+    expect(slider.attributes('aria-valuetext')).toBe('2020: at least 3 days (200 of 365 days measured)')
+    expect(wrapper.find('[data-testid="climate-year-readout"]').text()).toBe('2020: at least 3 days (200 of 365 days measured)')
+    await slider.trigger('keydown', { key: 'ArrowLeft' })
+    expect(slider.attributes('aria-valuetext')).toMatch(/^2019: \d+ days$/)
+    expect(wrapper.text()).toContain('they are left out of averages: 2020')
+    expect(wrapper.find('[data-testid="climate-southern"]').exists()).toBe(false)
+  })
+
+  it('says of a station without temperatures that there is nothing to count', async () => {
+    change = (answer) => {
+      answer.series!.forEach(series => series.groups = [])
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=days')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('no daily maximum or minimum temperature'))
+  })
+
+  it('asks a view that failed again when it is shown again', async () => {
+    statisticsStatus = 502
+    const wrapper = await mountAt('/climate?station=01975')
+    await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true))
+    const views = () => wrapper.findAllComponents(SegmentedControl).at(-1)!
+    views().vm.$emit('update:modelValue', 'days')
+    await flushPromises()
+    statisticsStatus = 200
+    views().vm.$emit('update:modelValue', 'chart')
+    await vi.waitFor(() => expect(result(wrapper).find('svg[role="img"]').exists()).toBe(true))
+  })
 })
