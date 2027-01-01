@@ -169,6 +169,7 @@ from wetterdienst.ui.limits import (
     check_series_count,
     check_station_count,
     check_stations_in_reach,
+    cut_to_stations_read,
     estimate_largest_station_rows,
     estimate_largest_station_rows_read,
     estimate_point_rows,
@@ -3086,7 +3087,7 @@ def _check_statistics_limits(
     if request is not None and reference is not None and not request.normals:
         window = reference.window(request.year_start or 1)
         if not covers_window(stations, window):
-            also = stations_of_window(stations, *window)
+            also = cut_to_stations_read(stations_of_window(stations, *window), stations)
     _check_values_limits(stations, limits, streamed=False, chooses=True, hold=False, also=also)
     check_series_count(selected_station_count(stations) * len(stations.parameters), MAX_REPORTED_SERIES)
     if limits.max_rows_in_flight:

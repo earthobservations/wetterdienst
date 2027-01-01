@@ -625,3 +625,11 @@ def test_one_month_has_the_whole_allowance(monkeypatch: pytest.MonkeyPatch) -> N
     _serve(monkeypatch, _series(lambda d: float(d.day) if d.year == 2026 or d.day >= 10 else None))
     result = _run("mean", by="year,month", filter="day<=10", max_missing=9, start="2026-01-01", end="2026-01-31")
     assert result.df["normal"].to_list() == [10.0]
+
+
+def test_the_warning_says_that_the_months_share_the_allowance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A July that lacks one day of ten does not count where `max_missing=5` is shared among twelve months."""
+    _serve(monkeypatch, _series(lambda d: None if d.year < 1998 and (d.month, d.day) == (7, 5) else 1.0))
+    result = _run("sum", by="year", filter="day<=10", max_missing=5, start="2026-01-01", end="2026-12-31")
+    assert result.df["normal"].to_list() == [None]
+    assert "share" in next(w["message"] for w in result.warnings if w["code"] == "reference-incomplete")

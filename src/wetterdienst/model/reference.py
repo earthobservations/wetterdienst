@@ -542,7 +542,7 @@ def incomplete_message(plan: StatisticsPlan) -> str:
     reference = plan.reference
     assert reference is not None  # noqa: S101
     thresholds = (
-        "as many as `max_missing` allows"
+        "as many as `max_missing` allows, which the months of a group that has several share"
         if _parts_of_months(plan)
         else "none for a `sum`"
         if plan.aggregate[0] == "sum"

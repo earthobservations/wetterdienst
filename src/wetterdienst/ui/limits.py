@@ -162,6 +162,18 @@ def selected_station_count(stations: StationsResult) -> int:
     return count
 
 
+def cut_to_stations_read(also: StationsResult, stations: StationsResult) -> StationsResult:
+    """Give `also`, the same stations over a second window, with those alone that the request over the first reads.
+
+    The window of `also` says nothing about which stations are read: a station that closed before the request's window
+    is not asked for its reference years either.
+    """
+    if stations.df.is_empty():
+        return also
+    ids = _station_ids_read(stations, stations.df)
+    return replace(also, df=also.df.filter(also.df.get_column("station_id").is_in(ids.implode())))
+
+
 def check_station_count(count: int, limits: Limits, *, by_region: bool = False, in_window: bool = False) -> None:
     """Refuse a request that reads more stations than the limit, naming how to read fewer.
 

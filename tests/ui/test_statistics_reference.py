@@ -8,11 +8,13 @@ import datetime as dt
 import json
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
 import pytest
 from click.testing import CliRunner
 from starlette.testclient import TestClient
 
 from tests.model.statistics_stub import at, serve_custom
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui.cli import cli
 from wetterdienst.ui.restapi import app
 
@@ -128,3 +130,24 @@ def test_compact_says_how_complete_the_reference_is() -> None:
     )
     assert "years_needed,years_used_min,years_used_max,reference_complete" in response.text
     assert "24,30,30,true" in response.text
+
+
+def test_the_reference_years_of_a_station_that_is_not_read_are_not_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nine stations of an area closed after 2019: the request reads one, and is held to its rows alone."""
+    days = [dt.date(1991, 1, 1) + dt.timedelta(days=n) for n in range(13149)]
+    readings = {at(d.year, d.month, d.day): 1.0 for d in days}
+    serve_custom(monkeypatch, {f"{number:05d}": readings for number in range(1, 11)})
+    catalogue = DwdObservationRequest._all  # noqa: SLF001
+    end = pl.when(pl.col("station_id") == "00001").then(pl.lit(at(2026, 12, 31))).otherwise(pl.lit(at(2019, 12, 31)))
+    monkeypatch.setattr(
+        DwdObservationRequest,
+        "_all",
+        lambda self: catalogue(self).with_columns(end.cast(pl.Datetime("us", "UTC")).alias("end_timestamp")),
+    )
+    monkeypatch.setenv("WD_RESTAPI_MAX_STREAM_ROWS", "30000")
+    monkeypatch.setenv("WD_RESTAPI_MAX_ROWS", "1000")
+    params = {key: value for key, value in PARAMS.items() if key != "stations"}
+    area = {"latitude": 53.5, "longitude": 10.0, "distance": 100, "by": "year,month", "timestamp": "2024-07"}
+    response = client.get("/api/v1/statistics", params={**params, **area})
+    assert response.status_code == 200, response.text
+    assert [series["station_id"] for series in response.json()["series"]] == ["00001"]
