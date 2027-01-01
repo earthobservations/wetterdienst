@@ -108,10 +108,11 @@ test('the example of an endpoint stands beside the text on a wide screen and in 
   await expect(page.locator('.docs-toc')).toBeVisible()
 })
 
+// one test a page, as below: the home, the Quickstart and Get values
 for (const width of [1440, 1024, 390, 320]) {
-  test(`the home, the Quickstart and Get values do not scroll sideways at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    for (const path of ['/docs', '/docs/usage/quickstart', VALUES]) {
+  for (const path of ['/docs', '/docs/usage/quickstart', VALUES]) {
+    test(`${path} does not scroll sideways at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
       await page.goto(path)
       const tabs = page.getByRole('tab')
       for (let at = 0; at < await tabs.count(); at++) {
@@ -122,8 +123,8 @@ for (const width of [1440, 1024, 390, 320]) {
           return window.scrollX
         }), path).toBe(0)
       }
-    }
-  })
+    })
+  }
 }
 
 test('an old link to a heading the home or the Quickstart no longer has leads to what says it now', async ({ page }) => {
@@ -133,11 +134,12 @@ test('an old link to a heading the home or the Quickstart no longer has leads to
   await expect(page.locator('#the-same-without-python')).toBeInViewport()
 })
 
-// a phone, and the two widths of a window at which the example has a column of its own
+// a phone, and the two widths of a window at which the example has a column of its own. One test a page: a single test that opens them all one after another
+// has its time limit spent on the number of the pages, which grows
 for (const width of [390, 1280, 1440]) {
-  test(`no line of the examples is cut off at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    for (const path of ['/docs', '/docs/usage/quickstart', ...ENDPOINTS]) {
+  for (const path of ['/docs', '/docs/usage/quickstart', ...ENDPOINTS]) {
+    test(`no line of the examples of ${path} is cut off at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
       await page.goto(path)
       const block = page.locator('.docs-tabs-block').first()
       for (let at = 0; at < await block.getByRole('tab').count(); at++) {
@@ -149,8 +151,8 @@ for (const width of [390, 1280, 1440]) {
           .map(pre => pre.textContent!.slice(0, 60)))
         expect(cut, path).toEqual([])
       }
-    }
-  })
+    })
+  }
 }
 
 test('the copy button gives the lines as they were written, however they are wrapped', async ({ page, context }) => {
