@@ -807,6 +807,19 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "`count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `month=12|1|2,value>=25`.",
     ),
     _short(
+        "reference",
+        "statistics",
+        "3c80dd91ce7c",
+        "Years `1991/2020`: adds `normal` (computed from the station's readings) and `anomaly`. One `aggregate` of "
+        "mean, sum, count; `year` in `by`.",
+    ),
+    _short(
+        "normals",
+        "statistics",
+        "7ca842b80220",
+        "The `reference` normals alone: `by=month`, no `timestamp`.",
+    ),
+    _short(
         "language",
         "alerts",
         "1a8f06a4073c",
@@ -1454,7 +1467,7 @@ for `values` (`hourly/small/a`).""",
     ),
     _ToolDescription(
         "statistics",
-        "712c990a413d",
+        "898817f8e08c",
         """\
 Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 
@@ -1473,6 +1486,7 @@ complete groups. For single readings use `values`. A `min` or `max` can be a fau
 values out with `filter` (`window`: `plausibility=hard`).
 
 `window=sum:3d` with `aggregate=max` is the wettest 3 days, dated by the last. \
+`reference=1991/2020` with `by=year,month` adds `normal` and `anomaly`. \
 An answer over 40,000 characters keeps the first groups (`answer-truncated`).""",
     ),
     _ToolDescription(

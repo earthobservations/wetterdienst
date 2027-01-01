@@ -1518,6 +1518,16 @@ STATISTICS_EXAMPLES = r"""
     wetterdienst statistics --provider=dwd --network=observation \
         --parameters=daily/climate_summary/precipitation_amount --stations=03987 \
         --aggregate=sum --by=year,month --sort=-sum --first=10 --format=csv
+
+    # was July 2024 wetter than normal? The month, its normal of 1991 to 2020 and how far off it is
+    wetterdienst statistics --provider=dwd --network=observation \
+        --parameters=daily/climate_summary/precipitation_amount --stations=01048 --timestamp=2024-07 \
+        --aggregate=sum --by=year,month --reference=1991/2020
+
+    # the monthly normals of a station, for a climate chart
+    wetterdienst statistics --provider=dwd --network=observation \
+        --parameters=daily/climate_summary/temperature_air_mean_2m --stations=01048 \
+        --aggregate=mean --by=month --reference=1991/2020 --normals
 """
 
 
@@ -4126,6 +4136,23 @@ def kostra(
     ),
 )
 @click.option(
+    "--reference",
+    type=click.STRING,
+    help=(
+        "A reference period of whole years, such as 1991/2020: each group gets the normal of those years, computed "
+        "from the station's readings (WMO-No. 1203), its anomaly (value less normal) and, for a sum, "
+        "percent_of_normal. Takes one --aggregate of mean, sum and count, and year in --by. Daily, monthly and annual "
+        "values"
+    ),
+)
+@_bool_opt(
+    "--normals",
+    default=False,
+    help=(
+        "Answer the normals of --reference alone, without years: --by=month, month,day or none. Not with --timestamp"
+    ),
+)
+@click.option(
     "--having",
     type=click.STRING,
     help=(
@@ -4204,6 +4231,8 @@ def statistics(
     max_missing_run: int | None,
     window: str | None,
     timezone: str | None,
+    reference: str | None,
+    normals: bool,
     having: str | None,
     sort: str | None,
     first: int | None,
@@ -4259,6 +4288,8 @@ def statistics(
             "max_missing_run": max_missing_run,
             "window": window,
             "timezone": timezone,
+            "reference": reference,
+            "normals": normals,
             "having": having,
             "sort": sort,
             "first": first,

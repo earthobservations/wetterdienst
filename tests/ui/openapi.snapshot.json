@@ -3720,7 +3720,7 @@
           "Values"
         ],
         "summary": "Statistics",
-        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,\n`day`, `hour` (UTC, or of `timezone`). `filter=value<0` counts values below 0, and `longest_run` with it is\nthe most steps in a row below 0. A group says how many values it has (`searched`) and should have\n(`expected`) and is `complete` or not: a\ngap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`\nallows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest\nyears; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete groups. For\nsingle readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
+        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,\n`day`, `hour` (UTC, or of `timezone`). `reference=1991/2020` adds the `normal` and `anomaly`\nof those years. `filter=value<0` counts values below 0, and `longest_run` with it is\nthe most steps in a row below 0. A group says how many values it has (`searched`) and should have\n(`expected`) and is `complete` or not: a\ngap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`\nallows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest\nyears; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete groups. For\nsingle readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
         "operationId": "statistics_api_statistics_get",
         "parameters": [
           {
@@ -4152,6 +4152,36 @@
               "title": "Timezone"
             },
             "description": "The time zone whose calendar `year`, `month`, `day` and `hour` are read in, by name: `Europe/Berlin`. It applies to `filter`, `by`, `sort` and `year_start`, and a `timestamp` without an offset is read in it and not in UTC, so that `2024` is the local year. Timestamps of the answer stay UTC. Only for values finer than daily (the day of a daily value is the provider's own). Default UTC."
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A reference period of whole years, `1991/2020`: each group gets the `normal` of those years, computed from the station's readings (WMO-No. 1203), its `anomaly` (value less normal) and, for a `sum`, `percent_of_normal`. Takes one `aggregate` of `mean`, `sum`, `count`, and `year` in `by`. Daily, monthly and annual values only.",
+              "title": "Reference"
+            },
+            "description": "A reference period of whole years, `1991/2020`: each group gets the `normal` of those years, computed from the station's readings (WMO-No. 1203), its `anomaly` (value less normal) and, for a `sum`, `percent_of_normal`. Takes one `aggregate` of `mean`, `sum`, `count`, and `year` in `by`. Daily, monthly and annual values only."
+          },
+          {
+            "name": "normals",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer the normals of `reference` alone, without years: `by=month`, `month,day` or none. No `timestamp`.",
+              "default": false,
+              "title": "Normals"
+            },
+            "description": "Answer the normals of `reference` alone, without years: `by=month`, `month,day` or none. No `timestamp`."
           },
           {
             "name": "having",
@@ -10634,6 +10664,23 @@
             ],
             "title": "Value Limits",
             "description": "`value_limits` entries bounding a parameter of a requested dataset, `[low, high]`; or null."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "The reference period of the normals, as `1991/2020`; null: none."
+          },
+          "normals": {
+            "type": "boolean",
+            "title": "Normals",
+            "description": "Whether the groups are the normals of `reference` alone."
           }
         },
         "type": "object",
@@ -10652,7 +10699,9 @@
           "window",
           "timezone",
           "plausibility",
-          "value_limits"
+          "value_limits",
+          "reference",
+          "normals"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."
@@ -13098,6 +13147,50 @@
         "title": "_StatisticsOverGroups",
         "description": "The statistics over the complete groups of a series that have a value, of one aggregate."
       },
+      "_StatisticsReference": {
+        "properties": {
+          "start_year": {
+            "type": "integer",
+            "title": "Start Year"
+          },
+          "end_year": {
+            "type": "integer",
+            "title": "End Year"
+          },
+          "years_expected": {
+            "type": "integer",
+            "title": "Years Expected"
+          },
+          "years_needed": {
+            "type": "integer",
+            "title": "Years Needed"
+          },
+          "years_used_min": {
+            "type": "integer",
+            "title": "Years Used Min"
+          },
+          "years_used_max": {
+            "type": "integer",
+            "title": "Years Used Max"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_year",
+          "end_year",
+          "years_expected",
+          "years_needed",
+          "years_used_min",
+          "years_used_max",
+          "complete"
+        ],
+        "title": "_StatisticsReference",
+        "description": "How complete the reference period of a series is (`reference`)."
+      },
       "_StatisticsSeries": {
         "properties": {
           "station_id": {
@@ -13205,6 +13298,9 @@
             },
             "type": "object",
             "title": "Over Groups"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/_StatisticsReference"
           },
           "groups": {
             "items": {

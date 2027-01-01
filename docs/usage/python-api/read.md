@@ -213,7 +213,15 @@ reader.statistics(
 frost.series[0].over_groups["count"]
 ```
 
-A held result has it too: `values.statistics("count", by="year")`. The result has `df`, `series` and `to_dict()`,
+`reference="1991/2020"` puts the normal of those years and the anomaly beside each group, and `normals=True` gives the
+normals alone ([how](../restapi/statistics.md#compared-with-a-reference-period)):
+
+```python
+reader.statistics("mean", by="year,month", reference="1991/2020")
+```
+
+A held result has it too: `values.statistics("count", by="year")`; with a `reference` it must hold the reference
+years, which one read without `timestamp` does. The result has `df`, `series` and `to_dict()`,
 `to_json()`, `to_csv()`, `to_ndjson()` and `to_compact()`. The aggregates, the options and the completeness rules are
 on [Statistics](../restapi/statistics.md).
 

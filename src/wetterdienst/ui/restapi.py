@@ -59,6 +59,7 @@ from wetterdienst.metadata.renamed import removed_network
 from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.model.group_statistics import GroupsOverLimitError
 from wetterdienst.model.metadata import CoverageParameter, Extent  # noqa: TC001, needed at runtime by pydantic
+from wetterdienst.model.reference import covers_window, parse_reference, stations_of_window
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.result import (
     StationsFilter,
@@ -928,6 +929,21 @@ class _StatisticsOverGroups(TypedDict):
     mean: float | None
 
 
+class _StatisticsReference(TypedDict):
+    """How complete the reference period of a series is (`reference`)."""
+
+    start_year: int
+    end_year: int
+    years_expected: int
+    # 80 % of `years_expected`, the fewest a normal is made of (WMO-No. 1203)
+    years_needed: int
+    # the fewest and the most years behind a month or day the groups hold; a 29 February is left out
+    years_used_min: int
+    years_used_max: int
+    # whether every month or day the groups hold has a normal
+    complete: bool
+
+
 class _StatisticsSeries(TypedDict):
     """One station's series with its report, the statistics over its groups and its groups."""
 
@@ -949,8 +965,12 @@ class _StatisticsSeries(TypedDict):
     expected: int | None
     gaps: int | None
     over_groups: dict[str, _StatisticsOverGroups]
+    # with `reference`: how complete the reference of the series' groups is
+    reference: NotRequired[_StatisticsReference]
     # `rank` (`per=none`), the columns of `by`, each aggregate (and `<aggregate>_at` for `min`, `max`, `earliest`,
-    # `latest`, `longest_run`), then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`
+    # `latest`, `longest_run`), then with `reference` `normal`, `anomaly`, `percent_of_normal` (of a `sum`) and
+    # `reference_years`, then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`.
+    # With `normals`: `rank`, the columns of `by`, `normal` and `reference_years`
     groups: list[dict[str, Any]]
 
 
@@ -2232,6 +2252,7 @@ def _check_values_limits(
     max_rows: int | None = None,
     per_station: bool = True,
     hold: bool = True,
+    also: StationsResult | None = None,
 ) -> None:
     """Refuse a values request that reads too many stations or would return too many rows, before any download.
 
@@ -2247,7 +2268,9 @@ def _check_values_limits(
     where the answers being built hold them (`ui.row_budget`): see `_rows_held`. `first` and `max_rows` are the
     request's, which bound the rows a `first` or a `filter` keeps, where `per_station` (a `first` that counts in the
     groups of each station: its `by` is the default or `station_id`). Where `hold` is false the caller reserves them,
-    after the refusals of its own (`_check_statistics_limits`), so that a request that is refused never waits.
+    after the refusals of its own (`_check_statistics_limits`), so that a request that is refused never waits. `also`
+    are the same stations over a second window the request reads (the reference years of `statistics`), whose rows
+    and files are counted with those of the first.
     """
     check_station_count(
         selected_station_count(stations),
@@ -2262,8 +2285,9 @@ def _check_values_limits(
     else:
         reads_streamed = streamed or chooses
         if limits.max_stream_rows if reads_streamed else limits.max_rows:
-            check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
-    check_files(stations, limits)
+            rows = estimate_rows(stations) + (estimate_rows(also) if also is not None else 0)
+            check_rows(rows, limits, streamed=reads_streamed, holds=holds, reads=chooses)
+    check_files(stations, limits, also=also)
     if hold and limits.max_rows_in_flight:
         _hold_station_rows(
             stations,
@@ -2285,6 +2309,7 @@ def _hold_station_rows(
     first: int | None,
     max_rows: int | None,
     per_station: bool = True,
+    also: StationsResult | None = None,
 ) -> None:
     """Reserve what a values request holds (`_rows_held`), the read of large files only while they are read."""
     # a provider that reads files whole holds them from the start, as `_rows_held` counts them
@@ -2299,7 +2324,21 @@ def _hold_station_rows(
         per_station=per_station,
         files=not staged,
     )
-    hold_rows(rows, limits, read=estimate_largest_station_rows_read(stations) if staged else 0)
+    read = estimate_largest_station_rows_read(stations) if staged else 0
+    if also is not None:
+        # the reference years of a station are held while its groups are made, beside the rows of the window
+        rows += _rows_held(
+            also,
+            limits,
+            one_body=one_body,
+            chooses=chooses,
+            first=first,
+            max_rows=max_rows,
+            per_station=per_station,
+            files=not staged,
+        )
+        read = max(read, estimate_largest_station_rows_read(also)) if staged else 0
+    hold_rows(rows, limits, read=read)
 
 
 def _rows_held(
@@ -3033,15 +3072,24 @@ def values(
     return _answer(content, request.format, metadata, tool=tool)
 
 
-def _check_statistics_limits(stations: StationsResult, limits: Limits) -> None:
+def _check_statistics_limits(
+    stations: StationsResult, limits: Limits, request: StatisticsRequest | None = None
+) -> None:
     """Refuse a statistics request that reads too much or names more series than an answer reports, before a download.
 
     The stations and the readings are held as for a request with `first`: up to the stream limit, whatever the format.
+    The readings of the reference years of `reference` are read besides, and counted with them.
     """
-    _check_values_limits(stations, limits, streamed=False, chooses=True, hold=False)
+    also = None
+    reference = None if request is None else parse_reference(request.reference, request.year_start or 1)
+    if request is not None and reference is not None and not request.normals:
+        window = reference.window(request.year_start or 1)
+        if not covers_window(stations, window):
+            also = stations_of_window(stations, *window)
+    _check_values_limits(stations, limits, streamed=False, chooses=True, hold=False, also=also)
     check_series_count(selected_station_count(stations) * len(stations.parameters), MAX_REPORTED_SERIES)
     if limits.max_rows_in_flight:
-        _hold_station_rows(stations, limits, one_body=False, chooses=True, first=None, max_rows=None)
+        _hold_station_rows(stations, limits, one_body=False, chooses=True, first=None, max_rows=None, also=also)
 
 
 def _statistics(
@@ -3065,7 +3113,7 @@ def _statistics(
                 request=request,
                 settings=settings,
                 options=options,
-                check=lambda stations_: _check_statistics_limits(stations_, limits),
+                check=lambda stations_: _check_statistics_limits(stations_, limits, request),
                 held_groups_limit=limits.max_groups or None,
             )
         check_chosen_groups(sum(series.frame.height for series in result.series), limits)
@@ -3110,7 +3158,8 @@ def statistics(
 
     Stations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,
     `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,
-    `day`, `hour` (UTC, or of `timezone`). `filter=value<0` counts values below 0, and `longest_run` with it is
+    `day`, `hour` (UTC, or of `timezone`). `reference=1991/2020` adds the `normal` and `anomaly`
+    of those years. `filter=value<0` counts values below 0, and `longest_run` with it is
     the most steps in a row below 0. A group says how many values it has (`searched`) and should have
     (`expected`) and is `complete` or not: a
     gap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`

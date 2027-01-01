@@ -1,0 +1,111 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""`reference` and `normals` of `statistics` over REST and the command line (GH-4797)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from click.testing import CliRunner
+from starlette.testclient import TestClient
+
+from tests.model.statistics_stub import at, serve_custom
+from wetterdienst.ui.cli import cli
+from wetterdienst.ui.restapi import app
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+client = TestClient(app)
+ID = "01048"
+PARAMS: Mapping[str, str] = {
+    "provider": "dwd",
+    "network": "observation",
+    "parameters": "daily/climate_summary/temperature_air_mean_2m",
+    "stations": ID,
+    "aggregate": "mean",
+    "reference": "1991/2020",
+}
+
+
+@pytest.fixture(autouse=True)
+def served(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve 1.0 on every day of the reference years and 2.0 in July 2024."""
+    days = [dt.date(1991, 1, 1) + dt.timedelta(days=n) for n in range(10958)]
+    readings = {at(d.year, d.month, d.day): 1.0 for d in days}
+    readings |= {at(2024, 7, day): 2.0 for day in range(1, 32)}
+    serve_custom(monkeypatch, {ID: readings})
+
+
+def test_rest_answers_the_anomaly() -> None:
+    """The group holds the normal and the anomaly, the block what was asked, the series how complete it is."""
+    response = client.get("/api/v1/statistics", params={**PARAMS, "by": "year,month", "timestamp": "2024-07"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    [series] = body["series"]
+    [group] = series["groups"]
+    assert (group["mean"], group["normal"], group["anomaly"]) == (2.0, 1.0, 1.0)
+    assert series["reference"]["years_used_min"] == 30
+    assert body["metadata"]["search"]["options"]["reference"] == "1991/2020"
+    assert "not homogenised" in body["metadata"]["processing_note"]
+
+
+def test_rest_answers_the_normals_alone() -> None:
+    """The stations are chosen by the reference years, and the window of the block is those."""
+    response = client.get("/api/v1/statistics", params={**PARAMS, "by": "month", "normals": "true"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [group["normal"] for group in body["series"][0]["groups"]] == [1.0] * 12
+    assert body["metadata"]["request"]["start"].startswith("1991-01-01")
+    assert body["metadata"]["request"]["end"].startswith("2020-12-31")
+
+
+@pytest.mark.parametrize(
+    ("params", "status"),
+    [
+        ({"by": "month", "normals": "true", "timestamp": "2024"}, 422),
+        ({"by": "month"}, 422),
+        ({"by": "year", "reference": "1991-2020"}, 422),
+    ],
+)
+def test_rest_refuses(params: dict[str, Any], status: int) -> None:
+    """A text that cannot be read or options that do not go together are refused with a 422."""
+    response = client.get("/api/v1/statistics", params={**PARAMS, **params})
+    assert response.status_code == status, response.text
+
+
+def test_the_command_line_takes_both() -> None:
+    """`--reference` and `--normals` are those of REST."""
+    result = CliRunner().invoke(
+        cli,
+        [
+            "statistics",
+            "--provider=dwd",
+            "--network=observation",
+            f"--parameters={PARAMS['parameters']}",
+            f"--stations={ID}",
+            "--aggregate=mean",
+            "--by=month",
+            "--reference=1991/2020",
+            "--normals",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert [group["normal"] for group in json.loads(result.stdout)["series"][0]["groups"]] == [1.0] * 12
+
+
+@pytest.mark.parametrize(("variable", "limit"), [("WD_RESTAPI_MAX_STREAM_ROWS", "500"), ("WD_RESTAPI_MAX_ROWS", "500")])
+def test_the_reference_years_count_against_the_rows(monkeypatch: pytest.MonkeyPatch, variable: str, limit: str) -> None:
+    """A month of 2024 is within 500 rows, its reference years are not."""
+    monkeypatch.setenv(variable, limit)
+    if variable == "WD_RESTAPI_MAX_ROWS":
+        monkeypatch.setenv("WD_RESTAPI_MAX_STREAM_ROWS", limit)
+    params = {**PARAMS, "by": "year,month", "timestamp": "2024-07"}
+    without = {key: value for key, value in params.items() if key != "reference"}
+    assert client.get("/api/v1/statistics", params=without).status_code == 200
+    response = client.get("/api/v1/statistics", params=params)
+    assert response.status_code == 400, response.text
+    assert response.json()["type"].endswith("limit-exceeded")

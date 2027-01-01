@@ -208,13 +208,16 @@ def check_stations_in_reach(count: int, limits: Limits, *, distance: str) -> Non
 _EARLIEST = dt.datetime(1800, 1, 1, tzinfo=dt.UTC)
 
 
-def check_files(stations: StationsResult, limits: Limits, *, nearest: int | None = None) -> None:
+def check_files(
+    stations: StationsResult, limits: Limits, *, nearest: int | None = None, also: StationsResult | None = None
+) -> None:
     """Refuse a request that would ask the provider for more files than the limit, before the first (GH-5316).
 
     Counted are the stations the request reads, or the `nearest` of a ranking around a point, which an interpolation
     or a summary needs at least: which further ones it reads is known only as it reads. A reader that cannot count
     its files beforehand (`TimeseriesValues._files_of`) counts as none and is not refused. The refusal names the
-    longest window, ending where the request's does, that would fit.
+    longest window, ending where the request's does, that would fit. `also` are the same stations over a second window
+    the request reads (the reference years of `statistics`), whose files are counted with these.
     """
     if not limits.max_files or stations.df.is_empty():
         return
@@ -230,6 +233,16 @@ def check_files(stations: StationsResult, limits: Limits, *, nearest: int | None
     start = stations.start
     end = stations.end
     files = values._count_files(station_ids, start, end)  # noqa: SLF001
+    if also is not None and files <= limits.max_files:
+        of_also = also.values()._count_files(station_ids, also.start, also.end)  # noqa: SLF001
+        if files + of_also > limits.max_files:
+            msg = (
+                f"This request would ask the data provider for about {files + of_also:,} files, {of_also:,} of them "
+                f"for the reference years, more than the {limits.max_files:,} this server asks for in one request. Ask "
+                "for fewer stations or datasets, or a shorter `reference` period."
+            )
+            error = _refuse("files", limits.max_files, files + of_also, msg)
+            raise error
     if files <= limits.max_files:
         return
     head = (

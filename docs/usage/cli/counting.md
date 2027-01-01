@@ -45,6 +45,11 @@ wetterdienst statistics --provider=dwd --network=observation \
   --stations=03987 --filter='month=12|1|2' --year-start=12 \
   --aggregate=mean --by=year --sort=mean --first=3
 
+# was July 2024 wetter than normal?
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/precipitation_amount --stations=01048 \
+  --timestamp=2024-07 --aggregate=sum --by=year,month --reference=1991/2020
+
 # the wettest months, as CSV
 wetterdienst statistics --provider=dwd --network=observation \
   --parameters=daily/climate_summary/precipitation_amount --stations=03987 \
@@ -92,6 +97,16 @@ with `--rank` or `--distance`. Choose the time with
 - **`--year-start`** · whole number, 1 to 12 · optional
 
   The month a year begins (default 1). Needs `year` in `--by`. With 12, December 2019 to November 2020 is 2020.
+
+- **`--reference`** · text · optional
+
+  A [reference period](../restapi/statistics.md#compared-with-a-reference-period), such as `1991/2020`: each group
+  gets the normal of those years, its anomaly and, for a sum, `percent_of_normal`. One aggregate of `mean`, `sum`
+  and `count`, and `year` in `--by`.
+
+- **`--normals`** · true or false · default `false`
+
+  The normals of `--reference` alone, without years: `--by=month`, `month,day` or none, and no `--timestamp`.
 
 - **`--max-missing`** · whole number, 0 to 10000 · optional
 
