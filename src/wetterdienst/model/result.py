@@ -1264,6 +1264,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         max_rows: int | str | None = None,
         reference: str | None = None,
         normals: bool = False,
+        trend: bool = False,
     ) -> StatisticsResult:
         """Count, average, add up or take the extremes of the values this result holds per year, month, day or hour.
 
@@ -1299,6 +1300,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
             max_rows=max_rows,
             reference=reference,
             normals=normals,
+            trend=trend,
         )
         if "parameter" not in self.df.columns:
             msg = (

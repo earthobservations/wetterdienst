@@ -481,6 +481,40 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`statistics`, with `reference`.",
     ),
     WarningCode(
+        "trend-not-homogenised",
+        "statistics",
+        "A trend of `statistics` is of one station's readings, which can change without the climate: stations are "
+        "moved and re-equipped and their surroundings change, and nothing is homogenised. Said with every answer that "
+        "has `trend`.",
+        "Read `history`, where the network has it, for when the station was moved or its instruments changed.",
+        "`statistics`, with `trend`.",
+    ),
+    WarningCode(
+        "trend-unavailable",
+        "statistics",
+        "A series of `statistics` with `trend` has no slope, range or `p_value`: fewer than 10 years have a complete "
+        "group, or fewer than 80 % of the years from the first to the last.",
+        "See `n` and `missing_years`, and widen `timestamp`, or narrow it to years without the long gap.",
+        "`statistics`, with `trend`.",
+    ),
+    WarningCode(
+        "trend-autocorrelated",
+        "statistics",
+        "A year follows the one before closely in a trend of `statistics` (`lag1` above 1.96 divided by the root of "
+        "`n`). The test takes the years to be independent and `p_value` is not corrected, so it is smaller than it "
+        "should be.",
+        "Do not call a trend certain on a `p_value` just under 0.05.",
+        "`statistics`, with `trend`.",
+    ),
+    WarningCode(
+        "trend-zero-slope",
+        "statistics",
+        "A trend of `statistics` has a slope of 0, usually because most years have the same number, often none: the "
+        "years may still differ in how often it happens.",
+        "Read `p_value` and the groups; `mean` over the years before and after says more than the slope.",
+        "`statistics`, with `trend`.",
+    ),
+    WarningCode(
         "source-flags-unknown",
         "statistics",
         "The plausibility check `source` is `hard` for a dataset or a parameter in which no flag of the source that "

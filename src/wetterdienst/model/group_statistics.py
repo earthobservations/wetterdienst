@@ -26,6 +26,8 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 - `reference`: two years, `1991/2020`: each group gets the `normal` of those years, its `anomaly` and, for a `sum`,
   `percent_of_normal` (`model/reference.py` has the rules)
 - `normals`: the normals of the `reference` alone, without years
+- `trend`: per series, and with `month` in `by` per calendar month, the slope of each aggregate over the years and
+  its test (`model/trend.py` has the method)
 
 The order is fixed: `window`, `filter` (the time conditions, then the value conditions), the groups, the aggregates,
 completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over yet is incomplete: its `mean`, `sum` and
@@ -56,6 +58,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from wetterdienst.exceptions import RequestError
 from wetterdienst.model import reference as reference_period
+from wetterdienst.model import trend as trend_method
 from wetterdienst.model.option_grammar import (
     MAX_FILTER_LENGTH,
     MAX_FIRST,
@@ -173,6 +176,28 @@ _SUMMABLE: Final = frozenset({"sum", "count", "occurrence"})
 
 #: the codes of the warnings of an answer of `statistics`
 INCOMPLETE_GROUPS = "incomplete-groups"
+TREND_NOT_HOMOGENISED = "trend-not-homogenised"
+TREND_NOT_HOMOGENISED_MESSAGE = (
+    "A trend of one station's readings can come from the station, not the climate: stations are moved and re-equipped "
+    "and their surroundings change, and nothing is homogenised here. See `history` (where the network has it)."
+)
+TREND_UNAVAILABLE = "trend-unavailable"
+TREND_UNAVAILABLE_MESSAGE = (
+    f"{{count}} trend(s) have no slope{{where}}: a trend needs at least {trend_method.MIN_YEARS} years with a value "
+    f"(a complete group), and {trend_method.MIN_SHARE:.0%} of the years from the first to the last of them. "
+    "`n` and `missing_years` say what there is; widen `timestamp`, or narrow it to years without the long gap."
+)
+TREND_AUTOCORRELATED = "trend-autocorrelated"
+TREND_AUTOCORRELATED_MESSAGE = (
+    "{count} trend(s) are of years that follow one another closely{where} (`lag1`, the correlation of a year with the "
+    "next once the slope is taken off, is large). `p_value` takes the years to be independent and is not corrected: "
+    "it is smaller than it should be, so a trend is called by chance more often than it says."
+)
+TREND_ZERO_SLOPE = "trend-zero-slope"
+TREND_ZERO_SLOPE_MESSAGE = (
+    "{count} trend(s) have a slope of 0{where}: usually because most years have the same number, often none, so that "
+    "the slope is 0 although the years may differ in how often it happens. Look at `p_value` and at the groups."
+)
 GAPS_ALLOWED = "gaps-allowed"
 
 
@@ -463,6 +488,8 @@ class StatisticsPlan:
     reference: reference_period.Reference | None = None
     #: whether the answer is the normals of `reference` alone, without years
     normals: bool = False
+    #: whether each series gets the trend of its aggregates over the years
+    trend: bool = False
 
     @property
     def zone(self) -> str | None:
@@ -549,6 +576,7 @@ class StatisticsPlan:
             "timezone": self.timezone,
             "reference": self.reference.text() if self.reference else None,
             "normals": self.normals,
+            "trend": self.trend,
         }
 
 
@@ -685,6 +713,7 @@ def parse_statistics(  # noqa: C901, PLR0915
     timezone: str | None = None,
     reference: str | None = None,
     normals: bool | None = None,
+    trend: bool | None = None,
 ) -> StatisticsPlan:
     """Read the options of a request for statistics into a `StatisticsPlan`, or raise `RowSelectionError`.
 
@@ -856,9 +885,41 @@ def parse_statistics(  # noqa: C901, PLR0915
         max_rows=cap,
         reference=period,
         normals=alone,
+        trend=bool(trend),
     )
     reference_period.check_plan(plan)
+    _check_trend(plan)
     return plan
+
+
+def _check_trend(plan: StatisticsPlan) -> None:
+    """Refuse a `trend` the options give no years for, or no number."""
+    if not plan.trend:
+        return
+    if plan.normals:
+        raise _refusal(
+            "trend",
+            "`trend` is over the years, and `normals` gives no years",
+            hint="leave `normals` out for the trend, or `trend` for the normals",
+        )
+    if "year" not in plan.by:
+        raise _refusal(
+            "trend",
+            "`trend` is over the years, and `by` has no `year`",
+            hint="add by=year, or by=year,month for a trend of each calendar month",
+        )
+    if "day" in plan.by or "hour" in plan.by:
+        raise _refusal(
+            "trend",
+            "`trend` is one over the years, or one for each calendar month, and `by` has finer groups",
+            hint="use by=year or by=year,month, and pick days with `filter`, e.g. filter=month=12,day=24",
+        )
+    if all(name in ("earliest", "latest") for name in plan.aggregate):
+        raise _refusal(
+            "trend",
+            "`earliest` and `latest` are dates, which have no slope",
+            hint="add an aggregate that is a number, e.g. aggregate=count",
+        )
 
 
 def _zone_names() -> frozenset[str]:
@@ -1811,6 +1872,8 @@ class SeriesStatistics:
     #: how complete the reference of the groups is (`reference`), and how many groups have no normal
     reference: dict[str, Any] | None = None
     without_normal: int = 0
+    #: with `trend`, one entry for each aggregate that is a number, and each calendar month where `by` has it
+    trends: list[dict[str, Any]] | None = None
 
 
 def _report_of(report: Mapping[str, Any] | None, series: _SeriesIn) -> dict[str, Any]:
@@ -2065,6 +2128,7 @@ def reduce_series(  # noqa: C901, PLR0915
             "max": _number(usable.max()),
             "mean": _number(usable.mean()),
         }
+    trends = _trends(plan, base, series.meta, units) if plan.trend else None
     base = base.drop("_matched", "_all", "_cmin", "_cmax", "_held", strict=False)
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", *_run_columns(plan), "complete"]
     selected.append("_incomplete")
@@ -2085,6 +2149,7 @@ def reduce_series(  # noqa: C901, PLR0915
         expected=row["expected"],
         gaps=row["gaps"],
         over_groups=over,
+        trends=trends,
         frame=base,
         groups=total,
         not_listed=not_listed,
@@ -2098,6 +2163,37 @@ def reduce_series(  # noqa: C901, PLR0915
         unknown_completeness=bool(base.filter(pl.col("expected").is_null() & (pl.col("searched") > 0)).height)
         or (plan.window is not None and not known and first_ts is not None and frame.is_empty()),
     )
+
+
+def _trends(
+    plan: StatisticsPlan, base: pl.DataFrame, meta: SeriesMeta, units: Mapping[str, Unit | None]
+) -> list[dict[str, Any]]:
+    """Make the trends of a series from its groups, those `over_groups` is made of: complete, with a value.
+
+    `base` holds all the groups of the series in the order of `by`, so the years of each month ascend.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    months = base.get_column("month").unique().sort().to_list() if "month" in plan.by else [None]
+    trends = []
+    for name in plan.aggregate:
+        if name in ("earliest", "latest"):
+            continue
+        usable = base.filter(~pl.col("_incomplete") & pl.col(name).is_not_null())
+        # a number of values or of steps has no unit, as its column has none
+        unit = None if name in ("count", "longest_run") else units.get(name) or meta.unit_of
+        for month in months:
+            of_month = usable if month is None else usable.filter(pl.col("month") == month)
+            trends.append(
+                {
+                    "aggregate": name,
+                    **({} if month is None else {"month": int(month)}),
+                    "unit": unit.name if unit else None,
+                    "unit_symbol": unit.symbol if unit else None,
+                    **trend_method.trend_of(of_month.get_column("year").to_list(), of_month.get_column(name).to_list()),
+                }
+            )
+    return trends
 
 
 def _largest_gap(base: pl.DataFrame) -> tuple[int | None, bool]:
@@ -2743,6 +2839,29 @@ class StatisticsResult:
                     station_name=s.name,
                 )
 
+    def _warn_trends(self) -> None:
+        """Warn of what the trends of the answer leave open: what every trend has, and what some of them have."""
+        if not self.plan.trend or not self.series:
+            return
+        warn_response(log, TREND_NOT_HOMOGENISED, TREND_NOT_HOMOGENISED_MESSAGE, level=logging.INFO)
+        for s in self.series:
+            trends = s.trends or []
+            counts = (
+                (
+                    TREND_UNAVAILABLE,
+                    TREND_UNAVAILABLE_MESSAGE,
+                    sum(t["slope_per_decade"] is None for t in trends),
+                ),
+                (
+                    TREND_AUTOCORRELATED,
+                    TREND_AUTOCORRELATED_MESSAGE,
+                    sum(trend_method.lag1_is_large(t["lag1"], t["n"]) for t in trends),
+                ),
+                (TREND_ZERO_SLOPE, TREND_ZERO_SLOPE_MESSAGE, sum(t["slope_per_decade"] == 0 for t in trends)),
+            )
+            for code, message, count in counts:
+                count_response_warning(code, count, message, station=s.station_id, station_name=s.name)
+
     def _warn_source_flags_unknown(self) -> None:
         """Say where the check `source` is hard and no flag of the source can be read (GH-5391).
 
@@ -2829,6 +2948,7 @@ class StatisticsResult:
                 unknown = _unknown_message(plan)
                 count_response_warning(COMPLETENESS_UNKNOWN, 1, unknown, station=s.station_id, station_name=name)
         self._warn_reference_incomplete()
+        self._warn_trends()
         self._warn_source_flags_unknown()
         self._warn_flagged_extremes()
         if self.tied:
@@ -2977,6 +3097,8 @@ class StatisticsResult:
             )
             if s.reference is not None:
                 entry["reference"] = s.reference
+            if s.trends is not None:
+                entry["trends"] = s.trends
             if groups:
                 entry["groups"] = self.rows_of(s)
             out.append(entry)
