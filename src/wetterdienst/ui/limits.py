@@ -305,6 +305,7 @@ def check_rows(
     holds: bool = False,
     reads: bool = False,
     read_maximum: int | None = None,
+    reference_rows: int = 0,
 ) -> None:
     """Refuse an answer of more rows than the limit of its kind, saying what to change.
 
@@ -317,7 +318,8 @@ def check_rows(
     limit of such a read where it is not the stream limit alone: a request whose answer is one body reads as many as the
     larger of the two (`rows` where that is the larger). A request that `holds` every row it reads (a `sort` with
     nothing to cut) is told to add a `first` or a `filter`, which read the whole record and keep the rows chosen, or to
-    drop `sort`.
+    drop `sort`. `reference_rows` of the rows are those of the reference years of `statistics`, which no `timestamp`
+    narrows.
     """
     maximum = limits.max_stream_rows if streamed else limits.max_rows
     name = "stream_rows" if streamed else "rows"
@@ -326,6 +328,11 @@ def check_rows(
     if not maximum or rows <= maximum:
         return
     narrow = "Ask for a shorter `timestamp` window, fewer `parameters` or fewer stations"
+    if reference_rows:
+        narrow = (
+            f"About {reference_rows:,} of them are the reference years': ask for a shorter `reference` period, fewer "
+            "`parameters` or fewer stations"
+        )
     keeps = f"{narrow}, add `first` or a `filter` to choose rows from the whole record, or drop `sort`."
     if reads:
         what, advice = "this server reads for one request", f"{narrow}."

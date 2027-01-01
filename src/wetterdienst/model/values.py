@@ -982,8 +982,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             stations_collected += 1
             rows.returned(station_id)
             if statistics is not None and searched is not None:
-                # a file of the reference years that is let go is told like one of the window
-                with rows.collecting(station_id):
+                # a file of the reference years that is let go is told like one of the window; what a provider says
+                # of the window's dates is not
+                with rows.collecting(station_id, skips_only=True):
                     reference = self._reference_frame(station_id, df_station_meta, available_datasets, df, hpm)
                 if reference is None:
                     statistics.add_station(df, searched)
@@ -2102,11 +2103,15 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if plan.normals:
             assert plan.reference is not None  # noqa: S101
             window_of_reference = plan.reference.window(plan.year_start)
-            if (self._sr.start, self._sr.end) != window_of_reference:
-                if self._sr.start is not None:
+            differs = (self._sr.start, self._sr.end) != window_of_reference
+            # `periods` that leave releases out do not narrow the reference years either
+            if differs or self._sr.request._periods_narrowed:  # noqa: SLF001
+                if differs and self._sr.start is not None:
+                    begin, finish = window_of_reference
                     msg = (
                         "Invalid `normals`: the normals are those of the reference period, which the request cannot "
-                        "narrow; leave `timestamp` out."
+                        "narrow; leave `timestamp` out. A dataset that needs one takes exactly the reference years, "
+                        f"{begin:%Y-%m-%d} to {finish:%Y-%m-%d}."
                     )
                     raise RowSelectionRefusedError(msg)
                 # the reader of the reference years is the reader of the answer

@@ -718,7 +718,8 @@ The mean temperature of the same month was 20.59 °C, 1.19 °C above its normal 
 - `normal` is the normal of the group: of that month, of that year, of that calendar day.
 - `anomaly` is the value less the `normal`, in the unit of the value. It is a difference: in °F a normal of 50 and an
   anomaly of 1.8 are 1 K above 10 °C.
-- `percent_of_normal` is of a `sum` only, and null where the normal is 0.
+- `percent_of_normal` is of a `sum` only, and null where the normal is 0 or below and for a temperature, whose
+  share depends on the zero of its scale.
 - `anomaly` and `percent_of_normal` are null where the group is not `complete`, such as the running month; the
   `normal` is still given. `max_missing` is about the group, not about the reference years.
 - `reference_years` is the number of years behind the normal; of a year, the fewest behind any of its months.
@@ -754,13 +755,17 @@ As in WMO-No. 1203, *WMO Guidelines on the Calculation of Climate Normals* (2017
 2. The normal of a month is the average over the years that count, and there is none where fewer than 80 % of the
    reference years count (page 8): 24 of 30. No normal, no `anomaly`, and the warning `reference-incomplete`.
 3. A `count` is averaged as the share of the days observed and turned back into days, February having 28.25
-   (page 5).
+   (pages 5 and 6).
 4. A year or a season is made from the normals of its months (page 6): their sum for a `sum` and a `count`, their
    average for a `mean`, and none where a month has none.
 5. A calendar day (`by` with `day`) is the average of that day over the reference years, unsmoothed; 29 February needs
-   80 % of the leap years.
+   80 % of the leap years, also where a `filter` on `day` leaves February that day alone.
 6. Where a group holds parts of months only (`by` with `day`, or a `filter` on `day`), rule 1 does not apply:
    `max_missing` and `max_missing_run` do.
+
+A reference month is counted by one reading for each day, the first where the source has more. Values a `hard` check
+withholds in the reference years are missing there; `rejected-by-plausibility` counts them only where `timestamp`
+holds the reference years.
 
 Two points where wetterdienst differs from the WMO:
 
@@ -768,7 +773,8 @@ Two points where wetterdienst differs from the WMO:
   takes the plain average of the twelve monthly normals and recommends against weighting for values that are
   exchanged internationally (page 6). For Dresden in 2026 the anomaly of the year is +0.76 °C here and +0.80 °C the
   other way.
-- The monthly values are not rounded before they are averaged (page 11 recommends one decimal).
+- Neither the monthly values nor the monthly normals are rounded before they are averaged (page 11 recommends one
+  decimal).
 
 </details>
 

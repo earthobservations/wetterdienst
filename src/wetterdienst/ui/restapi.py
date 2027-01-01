@@ -2285,8 +2285,9 @@ def _check_values_limits(
     else:
         reads_streamed = streamed or chooses
         if limits.max_stream_rows if reads_streamed else limits.max_rows:
-            rows = estimate_rows(stations) + (estimate_rows(also) if also is not None else 0)
-            check_rows(rows, limits, streamed=reads_streamed, holds=holds, reads=chooses)
+            reference_rows = estimate_rows(also) if also is not None else 0
+            rows = estimate_rows(stations) + reference_rows
+            check_rows(rows, limits, streamed=reads_streamed, holds=holds, reads=chooses, reference_rows=reference_rows)
     check_files(stations, limits, also=also)
     if hold and limits.max_rows_in_flight:
         _hold_station_rows(

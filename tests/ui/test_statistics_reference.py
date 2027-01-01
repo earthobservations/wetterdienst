@@ -109,3 +109,22 @@ def test_the_reference_years_count_against_the_rows(monkeypatch: pytest.MonkeyPa
     response = client.get("/api/v1/statistics", params=params)
     assert response.status_code == 400, response.text
     assert response.json()["type"].endswith("limit-exceeded")
+    assert "reference" in response.json()["detail"]
+
+
+def test_rest_normals_with_periods() -> None:
+    """`periods` does not narrow the reference years."""
+    response = client.get(
+        "/api/v1/statistics", params={**PARAMS, "by": "month", "normals": "true", "periods": "recent"}
+    )
+    assert response.status_code == 200, response.text
+    assert len(response.json()["series"][0]["groups"]) == 12
+
+
+def test_compact_says_how_complete_the_reference_is() -> None:
+    """The series table holds what `series[].reference` of the JSON does."""
+    response = client.get(
+        "/api/v1/statistics", params={**PARAMS, "by": "year,month", "timestamp": "2024-07", "format": "compact"}
+    )
+    assert "years_needed,years_used_min,years_used_max,reference_complete" in response.text
+    assert "24,30,30,true" in response.text

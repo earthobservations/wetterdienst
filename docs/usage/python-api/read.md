@@ -214,7 +214,8 @@ frost.series[0].over_groups["count"]
 ```
 
 `reference="1991/2020"` puts the normal of those years and the anomaly beside each group, and `normals=True` gives the
-normals alone ([how](../restapi/statistics.md#compared-with-a-reference-period)):
+normals alone, asked without `start` and `end` (a dataset that needs them takes the reference years, `1991-01-01` to
+`2020-12-31`) ([how](../restapi/statistics.md#compared-with-a-reference-period)):
 
 ```python
 reader.statistics("mean", by="year,month", reference="1991/2020")

@@ -462,3 +462,54 @@ def test_the_running_month_has_a_normal_and_no_anomaly(monkeypatch: pytest.Monke
     assert group["complete"] is False
     assert group["normal"] is not None
     assert group["anomaly"] is None
+
+
+def test_normals_take_all_the_releases_whatever_periods_say(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`periods` narrows what is compared and not the reference years, also where the normals are asked alone."""
+    _serve(monkeypatch, _series(lambda _: 1.0))
+    request = DwdObservationRequest(
+        parameters=DAILY, start="1991-01-01", end="2020-12-31", periods="recent"
+    ).filter_by_station_id(ID)
+    seen: list[object] = []
+    from wetterdienst.provider.dwd.observation.api import DwdObservationValues  # noqa: PLC0415
+
+    collect = DwdObservationValues._collect_station_parameter_or_dataset  # noqa: SLF001
+
+    def counted(self: Any, station_id: str, parameter_or_dataset: Any) -> Any:  # noqa: ANN401
+        seen.append(self._sr.request.periods)
+        return collect(self, station_id, parameter_or_dataset)
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", counted)
+    result = request.values().statistics("mean", reference="1991/2020", by="month", normals=True)
+    assert result.df["normal"].to_list() == [1.0] * 12
+    [periods] = seen
+    assert {period.value for period in periods} >= {"historical"}
+
+
+def test_a_surplus_reading_does_not_remove_the_normals(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two readings of one day leave how many a month should have unknown for the series, not for the normals."""
+    series = _series(lambda _: 1.0)
+    series[at(1995, 3, 4, 18)] = 99.0
+    _serve(monkeypatch, series)
+    result = _run("mean")
+    assert result.df["normal"].to_list() == [1.0]
+    assert result.df["reference_years"].to_list() == [30]
+    march = _run("mean", normals=True, by="month", start=None, end=None)
+    assert march.df["normal"].to_list() == [1.0] * 12
+
+
+def test_a_filter_that_leaves_29_february_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Held to the leap years, as the day itself is."""
+    _serve(monkeypatch, _series(lambda _: 3.0, also=(dt.date(2024, 1, 1), dt.date(2024, 12, 31))))
+    result = _run("mean", by="year", filter="day>=29", start="2024-01-01", end="2024-12-31")
+    assert result.df["normal"].to_list() == [3.0]
+    assert result.df["anomaly"].to_list() == [0.0]
+    february = _run("mean", normals=True, by="month", filter="day>=29", start=None, end=None)
+    assert february.df["normal"].to_list() == [3.0] * 12
+
+
+def test_a_sum_of_temperatures_has_no_percent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A share of a temperature says nothing."""
+    _serve(monkeypatch, _series(lambda d: 2.0 if d.year == 2026 else 1.0))
+    group = _run("sum").df.row(0, named=True)
+    assert (group["normal"], group["anomaly"], group["percent_of_normal"]) == (31.0, 31.0, None)

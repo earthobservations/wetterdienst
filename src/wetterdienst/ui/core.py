@@ -3813,7 +3813,8 @@ def get_statistics(
     """
     stations_ = get_stations(
         api=api,
-        request=request,
+        # the normals are read from all the releases the reference years reach
+        request=request.model_copy(update={"periods": None}) if request.normals else request,
         timestamp=_timestamp_of_statistics(request),
         settings=settings,
         options=options,

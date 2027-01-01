@@ -16,10 +16,11 @@ provider's published normal.
 - A group of several months (a year, a winter) is made from the monthly normals (4.3.3): the sum of them for a `sum`
   and a `count`, their average for a `mean`, and none where one of them is missing.
 - Deviations: the average of a `mean` is weighted by the length of the months, because that is how the year's own
-  `mean` is made (WMO-No. 1203 takes the plain average of the monthly normals); and the monthly values are not rounded
-  before they are averaged (4.7 recommends one decimal).
+  `mean` is made (WMO-No. 1203 takes the plain average of the monthly normals); and neither the monthly values nor the
+  monthly normals are rounded before they are averaged (4.7 recommends one decimal).
 - A group of one calendar day (`by` with `day`) has the average of that day over the reference years, unsmoothed. A
-  29 February is held to 80 % of the leap years.
+  29 February is held to 80 % of the leap years, also where a `filter` on `day` leaves a month that day alone.
+- A reference month is counted by one reading for each day (month, year), the first where the source has more.
 - Where a group holds parts of months only (`by` with `day`, or a `filter` on `day`) the monthly thresholds do not
   apply: `max_missing` and `max_missing_run` do.
 """
@@ -229,48 +230,61 @@ class _Cell:
     weight: float
 
 
+def _weights(plan: StatisticsPlan, resolution: str) -> tuple[dict[tuple[int, ...], float], set[tuple[int, ...]]]:
+    """Give the calendar units a group may hold with their length in days, and those that are 29 February alone."""
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.model.group_statistics import condition_expr  # noqa: PLC0415
+
+    if resolution == "annual":
+        return {(): 1.0}, set()
+    by_day = "day" in plan.by
+    # the calendar of one year, a 29 February in one of four
+    rows = [
+        (month, day, FEBRUARY_29 if (month, day) == (2, 29) else 1.0)
+        for month in range(1, 13)
+        for day in range(1, (calendar.monthrange(2000, month)[1] if resolution == "daily" else 1) + 1)
+    ]
+    days = pl.DataFrame(rows, schema={"month": pl.Int64, "day": pl.Int64, "_w": pl.Float64}, orient="row")
+    conditions = [c for c in plan.time_conditions if c.column != "year"]
+    if conditions:
+        days = days.filter(pl.all_horizontal(condition_expr(c) for c in conditions))
+    weights: dict[tuple[int, ...], float] = {}
+    leap_only: set[tuple[int, ...]] = set()
+    for month, day, weight in days.iter_rows():
+        key = (month, day) if by_day else (month,)
+        if (month, day) != (2, 29):
+            leap_only.discard(key)
+        elif key not in weights:
+            leap_only.add(key)
+        weights[key] = weights.get(key, 0.0) + weight
+    return weights, leap_only
+
+
 class _Normals:
     """The normals of one series: a cell for each calendar month, day or year that a group may hold."""
 
     def __init__(self, plan: StatisticsPlan, resolution: str, values: pl.DataFrame) -> None:
         """Make them of the values of the reference years, one row for each year and calendar unit."""
-        import polars as pl  # noqa: PLC0415
-
-        from wetterdienst.model.group_statistics import condition_expr  # noqa: PLC0415
-
         assert plan.reference is not None  # noqa: S101
         self.plan = plan
         self.resolution = resolution
         self.aggregate = plan.aggregate[0]
         self.by_day = "day" in plan.by
-        conditions = [c for c in plan.time_conditions if c.column != "year"]
         keys: list[str] = [] if resolution == "annual" else (["month", "day"] if self.by_day else ["month"])
         self.keys = keys
-        # the calendar of one year, a 29 February in one of four
-        rows = [
-            (month, day, FEBRUARY_29 if (month, day) == (2, 29) else 1.0)
-            for month in range(1, 13)
-            for day in range(1, (calendar.monthrange(2000, month)[1] if resolution == "daily" else 1) + 1)
-        ]
-        days = pl.DataFrame(rows, schema={"month": pl.Int64, "day": pl.Int64, "_w": pl.Float64}, orient="row")
-        if conditions and resolution != "annual":
-            days = days.filter(pl.all_horizontal(condition_expr(c) for c in conditions))
-        weights: dict[tuple[int, ...], float] = {}
-        for month, day, weight in days.iter_rows():
-            key = (month, day) if self.by_day else (month,)
-            weights[key] = weights.get(key, 0.0) + weight
-        if resolution == "annual":
-            weights = {(): 1.0}
+        weights, only_29_february = _weights(plan, resolution)
         found: dict[tuple[int, ...], list[float]] = {key: [] for key in weights}
         for row in values.iter_rows(named=True):
             key = tuple(int(row[name]) for name in keys)
             if key in found:
                 found[key].append(row["_value"])
         reference = plan.reference
+        self.leap_only = only_29_february
         self.cells: dict[tuple[int, ...], _Cell] = {}
         for key, weight in weights.items():
             years = reference.years
-            if self.by_day and key == (2, 29):
+            if key in only_29_february:
                 # the calendar year of the February of a year that is named by the year it ends in
                 shift = 1 if 1 < plan.year_start <= 2 else 0
                 years = sum(calendar.isleap(y - shift) for y in range(reference.start_year, reference.end_year + 1))
@@ -315,7 +329,7 @@ class _Normals:
         assert reference is not None  # noqa: S101
         cells = [self.cells[key] for key in used]
         # a 29 February is counted against the leap years alone: it says nothing of the period unless it is all there is
-        of_the_period = [self.cells[key] for key in used if not (self.by_day and key == (2, 29))] or cells
+        of_the_period = [self.cells[key] for key in used if key not in self.leap_only] or cells
         years = [cell.years for cell in of_the_period]
         return {
             "start_year": reference.start_year,
@@ -326,6 +340,18 @@ class _Normals:
             "years_used_max": max(years) if years else 0,
             "complete": bool(cells) and all(cell.normal is not None for cell in cells),
         }
+
+
+def _one_per_step(frame: pl.DataFrame, resolution: str) -> pl.DataFrame:
+    """Give the first reading of each day, month or year of a frame of readings that have a value."""
+    import polars as pl  # noqa: PLC0415
+
+    every = {"daily": "1d", "monthly": "1mo", "annual": "1y"}[resolution]
+    return (
+        frame.drop_nulls("value")
+        .sort("timestamp")
+        .unique(subset=pl.col("timestamp").dt.truncate(every).alias("_step"), keep="first", maintain_order=True)
+    )
 
 
 def _normals_of(
@@ -341,7 +367,11 @@ def _normals_of(
 
     assert plan.reference is not None  # noqa: S101
     yearly = reference_plan(plan, series.resolution)
-    stats = reduce_series(yearly, series, report, plan.reference.window(plan.year_start), now)
+    # one reading for each step: how many steps a month should have is then known, also where the source has two of a
+    # step here and there, or few of them in all, which would leave it unknown for the whole series
+    series = replace(series, frame=_one_per_step(series.frame, series.resolution))
+    row = None if report is None else {**report, "expected": report["searched"]}
+    stats = reduce_series(yearly, series, row, plan.reference.window(plan.year_start), now)
     aggregate = plan.aggregate[0]
     value = pl.col(aggregate)
     if aggregate == "count" and "day" not in plan.by:
@@ -350,8 +380,6 @@ def _normals_of(
     values = (
         stats.frame.filter(
             ~pl.col("_incomplete"),
-            # how many steps a month should have is not known for a series coarser than its resolution
-            pl.col("expected").is_not_null(),
             pl.col("year").is_between(plan.reference.start_year, plan.reference.end_year),
         )
         .with_columns(value.cast(pl.Float64).alias("_value"))
@@ -414,7 +442,9 @@ def compare(
         comparable = normal is not None and value is not None and not group["_incomplete"]
         column["normal"].append(_rounded(normal))
         column["anomaly"].append(_rounded(value - normal) if comparable else None)
-        column["percent_of_normal"].append(_rounded(100 * value / normal) if comparable and normal > 0 else None)
+        # a share of a temperature depends on the zero of its scale and says nothing
+        share = comparable and normal > 0 and series.meta.unit_type != "temperature"
+        column["percent_of_normal"].append(_rounded(100 * value / normal) if share else None)
         column["reference_years"].append(years)
     stats.without_normal = column["normal"].count(None)
     stats.reference = normals.summary(used)

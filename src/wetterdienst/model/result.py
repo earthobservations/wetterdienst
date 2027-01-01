@@ -1271,7 +1271,8 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         options and the rules), over the rows this result holds, station by station: asked of the reader it is done as
         the values arrive and only the groups are held, asked of the result the rows are held already. This result is
         left as it is. The rows must be in the long shape. With `reference` the result must hold the reference years
-        as well, which one read with no window does; the reader reads them itself.
+        as well, which one read with no window does; the reader reads them itself. The normals are made of the rows
+        held, a result cut with `filtered_by_date` or `filtered_by_sql` too.
 
         Raises:
             RowSelectionError: an option whose text cannot be read.

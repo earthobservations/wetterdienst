@@ -1193,6 +1193,17 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
                     "groups": [],
                 }
             )
+            if record.get("years_needed") is not None:
+                first_year, last_year = (int(year) for year in options["reference"].split("/"))
+                entry["reference"] = {
+                    "start_year": first_year,
+                    "end_year": last_year,
+                    "years_expected": last_year - first_year + 1,
+                    "years_needed": int(record["years_needed"]),
+                    "years_used_min": int(record["years_used_min"]),
+                    "years_used_max": int(record["years_used_max"]),
+                    "complete": record["reference_complete"] == "true",
+                }
             series.append(entry)
             if (key := (entry["station_id"], resolution, dataset, name)) in index:
                 msg = f"a series twice: {key}"

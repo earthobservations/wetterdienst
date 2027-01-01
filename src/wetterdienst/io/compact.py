@@ -1568,9 +1568,13 @@ _SERIES_COLUMNS = (
     "searched",
     "expected",
     "gaps",
+    "years_needed",
+    "years_used_min",
+    "years_used_max",
+    "reference_complete",
 )
 #: the columns of the table of series that are an attribute of the table where every row of two or more has the same
-_SERIES_LIFTED = frozenset({"parameter", "unit", "unit_symbol", "units", "unit_symbols"})
+_SERIES_LIFTED = frozenset({"parameter", "unit", "unit_symbol", "units", "unit_symbols", "years_needed"})
 #: the columns of the table of the statistics over the groups of each series (`over_groups`), one row for each aggregate
 _OVER_COLUMNS = ("station_id", "parameter", "aggregate", "groups", "usable", "min", "max", "mean")
 _OVER_LIFTED = frozenset({"parameter", "aggregate"})
@@ -1643,6 +1647,12 @@ def _series_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
         "searched": [_stat_cell(s.get("searched")) for s in series],
         "expected": [_stat_cell(s.get("expected")) for s in series],
         "gaps": [_stat_cell(s.get("gaps")) for s in series],
+        # `series[].reference` of the JSON, but for the years themselves, which `# search:` names
+        **{
+            key: [_stat_cell((s.get("reference") or {}).get(key)) for s in series]
+            for key in ("years_needed", "years_used_min", "years_used_max")
+        },
+        "reference_complete": [_stat_cell((s.get("reference") or {}).get("complete")) for s in series],
     }
     present = [key for key in _SERIES_COLUMNS if any(cells[key])]
     shown, attributes = _lifted(present, cells, len(series), _SERIES_LIFTED)
