@@ -80,6 +80,8 @@ function onKeydown(event: KeyboardEvent, index: number) {
     :aria-label="label"
     class="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800/70"
   >
+    <!-- the transition names what it animates: one of `all` would animate `visibility` too, which a button inherits, and in
+         Firefox one shown again by its parent would still be hidden, and take no focus, until the next frame -->
     <button
       v-for="(option, index) in options"
       :key="option.value"
@@ -90,7 +92,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
       :aria-controls="controls"
       :disabled="option.disabled || undefined"
       :tabindex="index === tabStop ? 0 : -1"
-      class="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-all duration-150"
+      class="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-[color,background-color,box-shadow] duration-150"
       :class="option.value === modelValue
         ? 'bg-white font-semibold text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
         : `text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300${
