@@ -561,7 +561,9 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    hour count by the hour: a day of 10-minute values has 144 cells. The steps are those of the clock (a 10-minute
    value is dated 00:10, 00:20), so a window from 00:05 begins at 00:10. The one exception is the step a series' first
    value is in, which counts although it begins before: a first value of 23:57 counts the step from 23:50, and one at
-   00:07 the step from 00:00, also with a window from 00:05.
+   00:07 the step from 00:00, also with a window from 00:05. Hourly, 6-hourly and daily steps are counted the same way
+   (a window from 06:00 of 1 June begins with the daily step of 2 June), and without a time zone a first value of 06:00
+   counts the day it is stamped in, also with a window from 05:00.
 3. **The period of a group.** With `year` in `by`, the calendar year (or the season of `year_start`), **whole**: not cut
    by the window, nor by the start of the record, nor by today. A station that began in March has an incomplete first
    year, a year that is not over is incomplete until it is, and so is the first or the last year or season a `timestamp`
@@ -580,7 +582,10 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    no fixed step, a series whose step is coarser than its resolution, or
    the case of readings between the steps under [Local time](#local-time)) completeness is not known: the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
-   none.
+   none. One group has a null `expected` and none: with `window`, the group a reading is stamped in, where none of its
+   steps is counted (the reading lies between two steps, and its step in another group of the zone, or
+   before the window). It has `searched`
+   0 and is incomplete.
 6. **What an incomplete group gets.** Its `mean`, `sum`, `median` and percentiles are null. Its `count`, `min`, `max`, `earliest`, `latest` and
    `longest_run` are those of the values there are (a count and a run are lower bounds, an extreme can have been missed; a group with no value
    has none, rule 7), with `searched` and

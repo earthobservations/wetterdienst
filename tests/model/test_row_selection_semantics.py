@@ -798,3 +798,12 @@ def test_a_wide_frame_counts_cells_when_the_walk_chooses_again(monkeypatch: pyte
     # three stations of 21 rows of 2 cells are 126 cells, over 100: chosen again once on the way and once at the end;
     # counted in rows (63) they would not reach 100 and there would be the one at the end
     assert seen == [63, 63], seen
+
+
+@pytest.mark.parametrize(("resolution", "expected"), [("hourly", 3), ("10_minutes", 18)])
+def test_a_window_begins_at_its_first_step(resolution: str, expected: int) -> None:
+    """From 00:05 to 03:06: the steps in it (GH-5429, GH-5445)."""
+    stamp = dt.datetime(2024, 6, 1, 1, tzinfo=dt.UTC)
+    start, end = stamp.replace(hour=0, minute=5), stamp.replace(hour=3, minute=6)
+    row = searched_of(_series_frame(resolution, [stamp]), (start, end), NOW).row(0, named=True)
+    assert row["expected"] == expected

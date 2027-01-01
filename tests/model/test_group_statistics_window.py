@@ -12,11 +12,14 @@ import datetime as dt
 import zoneinfo
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
 import pytest
 
 from tests.model.statistics_stub import at, serve_custom
 from wetterdienst.model import group_statistics
 from wetterdienst.model.row_selection import RowSelectionError, RowSelectionRefusedError
+from wetterdienst.model.series_report import searched_of
+from wetterdienst.model.unit import Unit
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
@@ -477,3 +480,200 @@ def test_readings_within_one_step_of_the_day_before_still_have_their_group(monke
         timezone="Asia/Kathmandu",
     )
     assert [(row["day"], row["searched"]) for row in _rows(result)] == [(2, 0)]
+
+
+@pytest.mark.parametrize("window", ["mean:1h", None])
+def test_a_series_counts_the_steps_of_its_window_as_its_group_does(
+    monkeypatch: pytest.MonkeyPatch, window: str | None
+) -> None:
+    """From 00:05 to 03:06 the 10-minute steps are 00:10 to 03:00: 18, though 19 fit in the time passed (GH-5429)."""
+    readings = {at(2024, 6, 1) + dt.timedelta(minutes=10 * step): 1.0 for step in range(20)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=at(2024, 6, 1).replace(minute=5),
+        end=at(2024, 6, 1).replace(hour=3, minute=6),
+        window=window,
+    )
+    (series,) = result.series_dicts()
+    assert (series["expected"], series["groups"][0]["expected"]) == (18, 18)
+
+
+def test_a_window_from_after_the_last_step_of_an_hour_does_not_take_that_hour(monkeypatch: pytest.MonkeyPatch) -> None:
+    """From 23:57 no step of hour 23 lies in the window, so the year has no group of it (GH-5433)."""
+    readings = {at(2024, 5, 17) + dt.timedelta(minutes=10 * step): 1.0 for step in range(20)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="10_minutes/temperature_air/temperature_air_2m",
+        start=at(2024, 5, 17) - dt.timedelta(minutes=3),
+        end=at(2024, 5, 17).replace(hour=3, minute=20),
+        window=None,
+        by="year",
+        filter="hour=23",
+    )
+    assert _rows(result) == []
+
+
+@pytest.mark.parametrize("bounded", [True, False])
+@pytest.mark.parametrize(
+    ("parameter", "window", "timezone", "stamps", "days"),
+    [
+        ("10_minutes", "mean:1h", "Asia/Kathmandu", [(18, 13), (18, 17)], [1, 2]),
+        ("10_minutes", "mean:1h", "Asia/Kathmandu", [(18, 17)], [2]),
+        ("hourly", "mean:2h", "Asia/Kathmandu", [(18, 17)], [2]),
+        ("hourly", "mean:2h", "Asia/Kolkata", [(18, 40)], [2]),
+    ],
+)
+def test_the_day_of_a_reading_is_listed_where_the_window_has_no_value(
+    monkeypatch: pytest.MonkeyPatch,
+    parameter: str,
+    window: str,
+    timezone: str,
+    stamps: list[tuple[int, int]],
+    days: list[int],
+    *,
+    bounded: bool,
+) -> None:
+    """A reading stamped between two steps: its local day is listed, not merely the day of its step (GH-5436)."""
+    readings = {at(2024, 6, 1).replace(hour=hour, minute=minute): 1.0 for hour, minute in stamps}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter=f"{parameter}/temperature_air/temperature_air_2m",
+        start=min(readings) - dt.timedelta(hours=1) if bounded else None,
+        end=max(readings) + dt.timedelta(hours=1) if bounded else None,
+        window=window,
+        by="day",
+        timezone=timezone,
+    )
+    rows = _rows(result)
+    assert [(row["day"], row["searched"], row["complete"]) for row in rows] == [(day, 0, False) for day in days]
+    # without a `timestamp` none of the steps of 2 June is counted, so what it should have is not said
+    assert (rows[-1]["expected"] is None) == (not bounded)
+
+
+def test_a_forecast_lists_no_day_without_a_window_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A forecast expects nothing: its groups are made of values, so 1 June has none with 24-hour windows (GH-5436)."""
+    monkeypatch.setattr(DwdObservationRequest.metadata, "kind", "forecast")
+    readings = {at(2024, 6, 1) + dt.timedelta(hours=step): 1.0 for step in range(1, 48)}
+    result = _stats(monkeypatch, readings, "count", parameter=_HOURLY_RAIN, window="sum:24h", by="day")
+    assert [(row["day"], row["expected"]) for row in _rows(result)] == [(2, None)]
+    assert "incomplete-groups" not in [w["code"] for w in recorded_warnings()]
+
+
+def test_hourly_data_from_off_the_hour_counts_from_the_first_step_in_the_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """From 00:05 to 03:06 the steps are 01:00, 02:00 and 03:00: complete, in the series and its group (GH-5445)."""
+    readings = {at(2024, 6, 1) + dt.timedelta(hours=step): 1.0 for step in range(6)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "sum",
+        parameter=_HOURLY_RAIN,
+        start=at(2024, 6, 1).replace(minute=5),
+        end=at(2024, 6, 1).replace(hour=3, minute=6),
+        window=None,
+    )
+    (series,) = result.series_dicts()
+    assert series["expected"] == 3
+    (row,) = series["groups"]
+    assert (row["searched"], row["expected"], row["complete"], row["sum"]) == (3, 3, True, 3.0)
+
+
+def test_an_hourly_reading_off_the_hour_counts_its_step_as_finer_data_does(monkeypatch: pytest.MonkeyPatch) -> None:
+    """00:53 from 00:05 is in the step from 00:00, which the series and the group both count (GH-5445)."""
+    readings = {at(2024, 6, 1).replace(minute=53) + dt.timedelta(hours=step): 1.0 for step in range(3)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter=_HOURLY_RAIN,
+        start=at(2024, 6, 1).replace(minute=5),
+        end=at(2024, 6, 1).replace(hour=3, minute=6),
+        window=None,
+        by="hour",
+    )
+    (series,) = result.series_dicts()
+    assert series["expected"] == 4
+    assert [(row["hour"], row["searched"], row["expected"]) for row in series["groups"]] == [
+        (0, 1, 1),
+        (1, 1, 1),
+        (2, 1, 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("hour", "start", "days"),
+    [
+        # midnight stamps: 1 June 00:00 lies before 06:00
+        (0, 6, [2, 3, 4, 5]),
+        # a day that begins at 06 UTC: its value of 1 June lies in a window from 05:00, not in one from 07:00
+        (6, 5, [1, 2, 3, 4, 5]),
+        (6, 7, [2, 3, 4, 5]),
+        # local midnight east of Greenwich
+        (22, 6, [1, 2, 3, 4, 5]),
+    ],
+)
+def test_daily_data_from_off_the_step_counts_from_the_first_step_in_the_window(
+    monkeypatch: pytest.MonkeyPatch, hour: int, start: int, days: list[int]
+) -> None:
+    """The series and its group count the days whose value the window can hold, so neither lacks one (GH-5445)."""
+    readings = {at(2024, 6, day).replace(hour=hour): 1.0 for day in range(1, 11)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "mean",
+        parameter="daily/climate_summary/temperature_air_mean_2m",
+        start=at(2024, 6, 1).replace(hour=start),
+        end=at(2024, 6, 5).replace(hour=23),
+        window=None,
+    )
+    (series,) = result.series_dicts()
+    (row,) = series["groups"]
+    assert (series["searched"], series["expected"]) == (len(days), len(days))
+    assert (row["expected"], row["complete"], row["mean"]) == (len(days), True, 1.0)
+
+
+@pytest.mark.parametrize("by", [None, "year"])
+def test_whole_days_of_a_day_that_begins_at_06_utc_are_counted_as_before(
+    monkeypatch: pytest.MonkeyPatch, by: str | None
+) -> None:
+    """A `timestamp` of whole days begins on a step: each day of it is expected, also one without a value (GH-5445)."""
+    readings = {at(2024, 6, day).replace(hour=6): 1.0 for day in range(1, 11) if day != 1}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="daily/climate_summary/temperature_air_mean_2m",
+        start=at(2024, 6, 1),
+        end=at(2024, 6, 5).replace(hour=23),
+        window=None,
+        by=by,
+    )
+    (series,) = result.series_dicts()
+    assert series["expected"] == 5
+    assert [row["expected"] for row in _rows(result)] == [366 if by else 5]
+
+
+def test_six_hourly_data_from_off_the_step_counts_from_the_first_step_in_the_window() -> None:
+    """From 00:05 to 18:06 the steps are 06:00, 12:00 and 18:00: complete, in the series and its group (GH-5445)."""
+    stamps = [at(2024, 6, 1).replace(hour=hour) for hour in (6, 12, 18)]
+    frame = pl.DataFrame({"station_id": "1", "resolution": "6_hours", "dataset": "data", "value": 1.0}).join(
+        pl.DataFrame({"timestamp": stamps}), how="cross"
+    )
+    frame = frame.with_columns(
+        pl.lit("temperature_air_2m").alias("parameter"), pl.lit(None, pl.String).alias("quality_flags")
+    )
+    window = (at(2024, 6, 1).replace(minute=5), at(2024, 6, 1).replace(hour=18, minute=6))
+    row = searched_of(frame, window, NOW, stamped_on_the_day=True).row(0, named=True)
+    meta = group_statistics.SeriesMeta.of_canonical("temperature_air_2m", Unit("degree_celsius", "°C"))
+    series = group_statistics._SeriesIn("1", "6_hours", "data", "temperature_air_2m", meta, frame)  # noqa: SLF001
+    result = group_statistics.reduce_series(group_statistics.parse_statistics("mean"), series, row, window, NOW)
+    assert row["expected"] == 3
+    assert result.frame.select("searched", "expected", "complete", "mean").rows() == [(3, 3, 1, 1.0)]

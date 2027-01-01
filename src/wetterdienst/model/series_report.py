@@ -14,7 +14,7 @@ import datetime as dt
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Mapping
 
     import polars as pl
 
@@ -70,11 +70,29 @@ def _usual_step(resolution: Resolution) -> dt.timedelta | None:
 
 
 def _step_begins(resolution: Resolution, stamp: dt.datetime) -> dt.datetime:
-    """Give the start of the step a stamp lies in, for steps finer than an hour; any other stamp as it is."""
+    """Give the start of the step a stamp lies in, for hourly and finer steps; any other stamp as it is."""
     step = _usual_step(resolution)
-    if step is None or step >= dt.timedelta(hours=1):
+    if step is None or step > dt.timedelta(hours=1):
         return stamp
     return stamp - (stamp - stamp.replace(minute=0, second=0, microsecond=0)) % step
+
+
+def first_step(resolution: Resolution | str, stamp: dt.datetime) -> dt.datetime:
+    """Give where the steps of a window that begins at `stamp` begin: its first step at or after it.
+
+    The steps are those of the clock, of the UTC day for daily data. A monthly or annual window is counted by its
+    calendar and a resolution with no fixed step not at all: both are taken to begin where they say.
+    """
+    from wetterdienst.metadata.resolution import Resolution, reading_step  # noqa: PLC0415
+
+    step = reading_step(Resolution(resolution))
+    if step is None:
+        return stamp
+    floor = stamp - (stamp - stamp.replace(hour=0, minute=0, second=0, microsecond=0)) % step
+    # after the last step there is (31 December 9999) there is no next one to round up to
+    if floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step:
+        return floor
+    return floor + step
 
 
 def searched_of(
@@ -85,7 +103,7 @@ def searched_of(
     names: Mapping[str, str | None] | None = None,
     forecast: bool = False,
     stamped_on_the_day: bool = False,
-    first_step: Callable[[str, dt.datetime], dt.datetime] | None = None,
+    zone: bool = False,
 ) -> pl.DataFrame:
     """Count what a frame of values holds per station and series, before any selection: the report's raw rows.
 
@@ -102,8 +120,8 @@ def searched_of(
       counted over the window too, so that it reads as all missing;
     - without one, from the first value to the last.
 
-    `first_step` moves the start of the window to the first step of a resolution at or after it, as the groups of
-    `statistics` with a time zone count it.
+    A window of daily or finer data begins at its first step (`first_step`), as the groups of `statistics` count it;
+    `zone` says that those are of a time zone.
 
     `gaps` is what the series lacks inside its own span, from its first value to its last, whatever the window says.
 
@@ -168,13 +186,16 @@ def searched_of(
             nominal = _usual_step(resolution)
             coarser = row["usual"] is not None and nominal is not None and row["usual"] > nominal * 1.5
             latest = latest_complete(resolution, now)
-            since = start if first_step is None or start is None else first_step(row["resolution"], start)
+            since = None if start is None else first_step(resolution, start)
             has_window = since is not None and latest is not None and since <= latest
             if coarser:
                 pass
             elif row["first"] is not None:
                 # for statistics a record begins with the step its first value is in, as its groups count it
-                begins = _step_begins(resolution, row["first"]) if stamped_on_the_day else row["first"]
+                # with a time zone an hourly value off the step counts from its own stamp, as its groups do not bring
+                # in the step before (`reduce_series`)
+                as_stamped = not stamped_on_the_day or (zone and resolution == Resolution.HOURLY)
+                begins = row["first"] if as_stamped else _step_begins(resolution, row["first"])
                 span = count_readings(resolution, begins, row["last"], own_stamp=stamped_on_the_day)
                 covered = span
                 if has_window:

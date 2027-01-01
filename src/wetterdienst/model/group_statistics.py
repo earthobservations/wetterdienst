@@ -69,7 +69,7 @@ from wetterdienst.model.option_grammar import (
     _read_count as read_count,
 )
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
-from wetterdienst.model.series_report import latest_complete
+from wetterdienst.model.series_report import first_step, latest_complete
 from wetterdienst.model.unit import Unit
 from wetterdienst.util.datetime import localize, wall_clock
 from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
@@ -455,11 +455,6 @@ class StatisticsPlan:
     window: Window | None = None
     #: the time zone whose calendar `filter`, `by` and `year_start` follow, as asked; None: UTC
     timezone: str | None = None
-
-    @property
-    def first_step(self) -> Callable[[str, dt.datetime], dt.datetime] | None:
-        """Where the steps of a window begin, for the count of a series; None where its own start says it."""
-        return None if self.zone is None else _first_step
 
     @property
     def zone(self) -> str | None:
@@ -1253,30 +1248,16 @@ def _local_month(stamp: dt.datetime, zone: str | None) -> tuple[int, int]:
     return local.dt.year().item(), local.dt.month().item()
 
 
-def _first_step(resolution: str, stamp: dt.datetime) -> dt.datetime:
-    """Give the first step of a sub-daily resolution at or after a stamp: where a period of another zone begins.
-
-    A day of a zone half an hour off UTC begins between two hourly steps, and the step before it is the day before's.
-    """
-    if resolution in _STEP:
-        return _on_the_clock(stamp, _STEP[resolution], up=True)
-    if resolution not in ("hourly", "6_hours"):
-        return stamp
-    floor = _floor(resolution, stamp)
-    step = dt.timedelta(hours=_RESOLUTION_HOURS[resolution])
-    # after the last step there is (31 December 9999, 23:00) there is no next one to round up to
-    return floor if floor == stamp or floor > dt.datetime.max.replace(tzinfo=floor.tzinfo) - step else floor + step
-
-
 def _counted_step(plan: StatisticsPlan, resolution: str, first_ts: dt.datetime) -> dt.datetime | None:
-    """Give the step of the clock the first value is in, where the groups count it though it begins before the period.
+    """Give the step of the clock the first value is in, which a record begins with, one stamped between two steps too.
 
     Not where a zone puts that step into another group than the value, or a condition tells the two apart: it would
     bring in a group before the values (`_split_from_steps` then says that what is expected is unknown).
     """
     import polars as pl  # noqa: PLC0415
 
-    step = _on_the_clock(first_ts, _STEP[resolution], up=False)
+    minutes = _STEP.get(resolution)
+    step = _on_the_clock(first_ts, minutes, up=False) if minutes else _floor(resolution, first_ts)
     if plan.zone is None:
         return step
     of_step, of_value = (_told_apart(pl.DataFrame({"timestamp": [stamp]}), plan) for stamp in (step, first_ts))
@@ -1867,11 +1848,16 @@ def reduce_series(  # noqa: C901, PLR0915
     # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
     # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
     # are missing rather than counted as complete; a coarser series has no window and stays unknown
-    if plan.zone is not None and w0 is not None:
-        # a zone's day need not begin on a step: the steps of the window are those from the first one in it, and the
-        # step the first value is in where that begins before the window, as without a timezone (GH-5422)
-        begins = _first_step(series.resolution, w0)
-        if series.resolution in _STEP and first_ts is not None and first_ts >= w0:
+    if w0 is not None:
+        # a window, like a zone's day, need not begin on a step: its steps are those from the first one in it, and the
+        # step the first value is in where that begins before it (GH-5422)
+        begins = first_step(series.resolution, w0)
+        # with a time zone a step of an hour or more that begins before the window is not brought in: `expected` is
+        # then unknown
+        brought_in = series.resolution in _STEP or (
+            plan.zone is None and series.resolution in ("hourly", "6_hours", "daily")
+        )
+        if brought_in and first_ts is not None and first_ts >= w0:
             step = _counted_step(plan, series.resolution, first_ts)
             if step is not None:
                 begins = min(begins, step)
@@ -1909,9 +1895,9 @@ def reduce_series(  # noqa: C901, PLR0915
                 held = pl.col("timestamp")
                 if calendar_step and from_window:
                     lower = _ceil(series.resolution, low)
-                elif plan.zone and minutes:
-                    # the cells of a zone are quarters of an hour, stamped at their first step: one belongs where its
-                    # last step is not before the step of `low`, and the quarters before that do not
+                elif minutes:
+                    # a cell is stamped at its first step and holds the rest of its hour, with a zone of its quarter:
+                    # it belongs where its last step is not before the step of `low`
                     lower = _on_the_clock(low, minutes, up=False)
                     held = reaches
                 else:
@@ -1931,7 +1917,20 @@ def reduce_series(  # noqa: C901, PLR0915
                 .filter((pl.col("_cmin") <= now) & pl.col("_inside"))
                 .drop("_inside")
             )
-    searched_by = looked.group_by(keys).agg(pl.len().cast(pl.Int64).alias("searched"))
+    # where `expected` is known, the groups that hold a reading are rows, also those `window` leaves without a value
+    # (GH-5436), with a null `expected` where none of their steps is counted. Where it is not known (a forecast, a
+    # coarser series, readings that fall elsewhere than their steps) a group is made of values
+    held = looked
+    if plan.window is not None and expected is not None:
+        held = keep(_keyed(readings, plan.year_start, calendar, plan.zone), plan.time_conditions)
+        if not plan.by:
+            held = held.with_columns(pl.lit(0).alias("_all"))
+    searched_by = (
+        held.select(keys)
+        .unique(maintain_order=True)
+        .with_columns(pl.lit(value=True).alias("_held"))
+        .join(looked.group_by(keys).agg(pl.len().cast(pl.Int64).alias("searched")), on=keys, how="left")
+    )
     if expected is not None:
         base = expected.join(searched_by, on=keys, how="full", coalesce=True)
     else:
@@ -1976,8 +1975,7 @@ def reduce_series(  # noqa: C901, PLR0915
 
     # ---- completeness: an incomplete group has no statistic --------------------------------------------------
     # a group with no value at all is never complete, whatever `max_missing` is (rule 5, GH-4614): nothing was looked
-    # at. Otherwise a group whose `expected` is null counts as complete; none of them has no value (a group of an
-    # unknown `expected` is made of values), so the two rules do not meet
+    # at. Otherwise a group whose `expected` is null counts as complete
     no_value = pl.col("searched") == 0
     too_many = (pl.col("expected") - pl.col("searched")) > plan.max_missing
     if limit is not None:
@@ -2007,14 +2005,14 @@ def reduce_series(  # noqa: C901, PLR0915
     if first_ts is None:
         not_listed, base = base.height, base.head(0)
     elif "_cmin" in base.columns:
-        # the record begins with the step its first value is in: a group that holds that step is a row, whatever of it
-        # `window` or `filter` leaves without a value
-        minutes = _STEP.get(series.resolution)
-        if minutes:
-            begins = _counted_step(plan, series.resolution, first_ts) or _on_the_clock(first_ts, minutes, up=True)
-        else:
-            begins = _floor(series.resolution, first_ts)
-        outside = no_value & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > max(last_ts, begins)))
+        # the record begins with the step its first value is in: a group that holds that step, or a reading, is a row,
+        # whatever of it `window` or `filter` leaves without a value
+        begins = _counted_step(plan, series.resolution, first_ts) or first_ts
+        outside = (
+            no_value
+            & pl.col("_held").is_null()
+            & ((pl.col("_cmax") < begins) | (pl.col("_cmin") > max(last_ts, begins)))
+        )
         not_listed = int(base.select(outside.sum()).item())
         base = base.filter(~outside)
     base = base.sort(keys, maintain_order=True)
@@ -2033,7 +2031,7 @@ def reduce_series(  # noqa: C901, PLR0915
             "max": _number(usable.max()),
             "mean": _number(usable.mean()),
         }
-    base = base.drop("_matched", "_all", "_cmin", "_cmax", strict=False)
+    base = base.drop("_matched", "_all", "_cmin", "_cmax", "_held", strict=False)
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", *_run_columns(plan), "complete"]
     selected.append("_incomplete")
     selected += _hidden_columns(plan)
@@ -2190,7 +2188,7 @@ def _period(
         last_season = _season_year(*_local_month(end_at, zone), plan.year_start)
         high = _season_bounds(last_season, plan.year_start, zone)[1]
         if zone is not None:
-            low = _first_step(resolution, low)
+            low = first_step(resolution, low)
         return (low, high, False) if low <= high else None
     from wetterdienst.metadata.resolution import Resolution  # noqa: PLC0415
 
@@ -3053,7 +3051,7 @@ def statistics_of_frame(
                 names=names,
                 forecast=run.forecast,
                 stamped_on_the_day=True,
-                first_step=plan.first_step,
+                zone=plan.zone is not None,
             )
             run.add_station(station, report)
     return run.finish(stations, stations_read=read)
