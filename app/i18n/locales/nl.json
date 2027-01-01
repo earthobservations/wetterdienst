@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Vorstdagen",
         "short": "Vorst",
-        "rule": "minimum onder 0 °C"
+        "rule": "minimum onder 0 °C",
+        "none": "Geen vorstdag in {count} jaar van de reeks | Geen vorstdag in {count} jaren van de reeks",
+        "noneMeasured": "Geen vorstdag op de gemeten dagen in {count} jaar van de reeks | Geen vorstdag op de gemeten dagen in {count} jaren van de reeks"
       },
       "ice": {
         "title": "IJsdagen",
         "short": "IJs",
-        "rule": "maximum onder 0 °C"
+        "rule": "maximum onder 0 °C",
+        "none": "Geen ijsdag in {count} jaar van de reeks | Geen ijsdag in {count} jaren van de reeks",
+        "noneMeasured": "Geen ijsdag op de gemeten dagen in {count} jaar van de reeks | Geen ijsdag op de gemeten dagen in {count} jaren van de reeks"
       },
       "summer": {
         "title": "Zomerse dagen",
         "short": "Zomers",
-        "rule": "maximum 25 °C of meer"
+        "rule": "maximum 25 °C of meer",
+        "none": "Geen zomerse dag in {count} jaar van de reeks | Geen zomerse dag in {count} jaren van de reeks",
+        "noneMeasured": "Geen zomerse dag op de gemeten dagen in {count} jaar van de reeks | Geen zomerse dag op de gemeten dagen in {count} jaren van de reeks"
       },
       "hot": {
         "title": "Tropische dagen",
         "short": "Tropisch",
-        "rule": "maximum 30 °C of meer"
+        "rule": "maximum 30 °C of meer",
+        "none": "Geen tropische dag in {count} jaar van de reeks | Geen tropische dag in {count} jaren van de reeks",
+        "noneMeasured": "Geen tropische dag op de gemeten dagen in {count} jaar van de reeks | Geen tropische dag op de gemeten dagen in {count} jaren van de reeks"
       },
       "tropical": {
         "title": "Tropennachten",
         "short": "Nachten",
-        "rule": "minimum 20 °C of meer"
+        "rule": "minimum 20 °C of meer",
+        "none": "Geen tropennacht in {count} jaar van de reeks | Geen tropennacht in {count} jaren van de reeks",
+        "noneMeasured": "Geen tropennacht op de gemeten dagen in {count} jaar van de reeks | Geen tropennacht op de gemeten dagen in {count} jaren van de reeks"
       }
     }
   }

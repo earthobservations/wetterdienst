@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Mrazové dny",
         "short": "Mrazové",
-        "rule": "minimum pod 0 °C"
+        "rule": "minimum pod 0 °C",
+        "none": "Žádný mrazový den za {count} rok řady | Žádný mrazový den za {count} roky řady | Žádný mrazový den za {count} let řady",
+        "noneMeasured": "Žádný mrazový den mezi změřenými dny za {count} rok řady | Žádný mrazový den mezi změřenými dny za {count} roky řady | Žádný mrazový den mezi změřenými dny za {count} let řady"
       },
       "ice": {
         "title": "Ledové dny",
         "short": "Ledové",
-        "rule": "maximum pod 0 °C"
+        "rule": "maximum pod 0 °C",
+        "none": "Žádný ledový den za {count} rok řady | Žádný ledový den za {count} roky řady | Žádný ledový den za {count} let řady",
+        "noneMeasured": "Žádný ledový den mezi změřenými dny za {count} rok řady | Žádný ledový den mezi změřenými dny za {count} roky řady | Žádný ledový den mezi změřenými dny za {count} let řady"
       },
       "summer": {
         "title": "Letní dny",
         "short": "Letní",
-        "rule": "maximum 25 °C a více"
+        "rule": "maximum 25 °C a více",
+        "none": "Žádný letní den za {count} rok řady | Žádný letní den za {count} roky řady | Žádný letní den za {count} let řady",
+        "noneMeasured": "Žádný letní den mezi změřenými dny za {count} rok řady | Žádný letní den mezi změřenými dny za {count} roky řady | Žádný letní den mezi změřenými dny za {count} let řady"
       },
       "hot": {
         "title": "Tropické dny",
         "short": "Tropické",
-        "rule": "maximum 30 °C a více"
+        "rule": "maximum 30 °C a více",
+        "none": "Žádný tropický den za {count} rok řady | Žádný tropický den za {count} roky řady | Žádný tropický den za {count} let řady",
+        "noneMeasured": "Žádný tropický den mezi změřenými dny za {count} rok řady | Žádný tropický den mezi změřenými dny za {count} roky řady | Žádný tropický den mezi změřenými dny za {count} let řady"
       },
       "tropical": {
         "title": "Tropické noci",
         "short": "Noci",
-        "rule": "minimum 20 °C a více"
+        "rule": "minimum 20 °C a více",
+        "none": "Žádná tropická noc za {count} rok řady | Žádná tropická noc za {count} roky řady | Žádná tropická noc za {count} let řady",
+        "noneMeasured": "Žádná tropická noc mezi změřenými dny za {count} rok řady | Žádná tropická noc mezi změřenými dny za {count} roky řady | Žádná tropická noc mezi změřenými dny za {count} let řady"
       }
     }
   }

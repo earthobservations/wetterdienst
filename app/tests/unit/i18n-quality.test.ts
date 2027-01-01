@@ -128,6 +128,16 @@ describe('plural forms', () => {
     // The three units of a window and the counts of a selection are the pieces of the limit notice and of
     // the note under the date range (GH-3457): they stand where a noun follows a number that may be 1
     expect(usedIn(ui.en!).sort()).toEqual([
+      'climate.thresholds.frost.none',
+      'climate.thresholds.frost.noneMeasured',
+      'climate.thresholds.hot.none',
+      'climate.thresholds.hot.noneMeasured',
+      'climate.thresholds.ice.none',
+      'climate.thresholds.ice.noneMeasured',
+      'climate.thresholds.summer.none',
+      'climate.thresholds.summer.noneMeasured',
+      'climate.thresholds.tropical.none',
+      'climate.thresholds.tropical.noneMeasured',
       'climate.yearDays',
       'climate.yearDaysAtLeast',
       'dataViewer.copiedRows',

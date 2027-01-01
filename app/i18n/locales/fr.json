@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Jours de gel",
         "short": "Gel",
-        "rule": "minimum inférieur à 0 °C"
+        "rule": "minimum inférieur à 0 °C",
+        "none": "Aucun jour de gel en {count} année de la série | Aucun jour de gel en {count} années de la série",
+        "noneMeasured": "Aucun jour de gel parmi les jours mesurés en {count} année de la série | Aucun jour de gel parmi les jours mesurés en {count} années de la série"
       },
       "ice": {
         "title": "Jours sans dégel",
         "short": "Sans dégel",
-        "rule": "maximum inférieur à 0 °C"
+        "rule": "maximum inférieur à 0 °C",
+        "none": "Aucun jour sans dégel en {count} année de la série | Aucun jour sans dégel en {count} années de la série",
+        "noneMeasured": "Aucun jour sans dégel parmi les jours mesurés en {count} année de la série | Aucun jour sans dégel parmi les jours mesurés en {count} années de la série"
       },
       "summer": {
         "title": "Jours d'été",
         "short": "Été",
-        "rule": "maximum de 25 °C ou plus"
+        "rule": "maximum de 25 °C ou plus",
+        "none": "Aucun jour d'été en {count} année de la série | Aucun jour d'été en {count} années de la série",
+        "noneMeasured": "Aucun jour d'été parmi les jours mesurés en {count} année de la série | Aucun jour d'été parmi les jours mesurés en {count} années de la série"
       },
       "hot": {
         "title": "Jours de forte chaleur",
         "short": "Chaleur",
-        "rule": "maximum de 30 °C ou plus"
+        "rule": "maximum de 30 °C ou plus",
+        "none": "Aucun jour de forte chaleur en {count} année de la série | Aucun jour de forte chaleur en {count} années de la série",
+        "noneMeasured": "Aucun jour de forte chaleur parmi les jours mesurés en {count} année de la série | Aucun jour de forte chaleur parmi les jours mesurés en {count} années de la série"
       },
       "tropical": {
         "title": "Nuits tropicales",
         "short": "Tropicales",
-        "rule": "minimum de 20 °C ou plus"
+        "rule": "minimum de 20 °C ou plus",
+        "none": "Aucune nuit tropicale en {count} année de la série | Aucune nuit tropicale en {count} années de la série",
+        "noneMeasured": "Aucune nuit tropicale parmi les jours mesurés en {count} année de la série | Aucune nuit tropicale parmi les jours mesurés en {count} années de la série"
       }
     }
   }

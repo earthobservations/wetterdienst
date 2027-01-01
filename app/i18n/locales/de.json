@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Frosttage",
         "short": "Frost",
-        "rule": "Minimum unter 0 °C"
+        "rule": "Minimum unter 0 °C",
+        "none": "Kein Frosttag in {count} Jahr der Reihe | Kein Frosttag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein Frosttag an den gemessenen Tagen in {count} Jahr der Reihe | Kein Frosttag an den gemessenen Tagen in {count} Jahren der Reihe"
       },
       "ice": {
         "title": "Eistage",
         "short": "Eis",
-        "rule": "Maximum unter 0 °C"
+        "rule": "Maximum unter 0 °C",
+        "none": "Kein Eistag in {count} Jahr der Reihe | Kein Eistag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein Eistag an den gemessenen Tagen in {count} Jahr der Reihe | Kein Eistag an den gemessenen Tagen in {count} Jahren der Reihe"
       },
       "summer": {
         "title": "Sommertage",
         "short": "Sommer",
-        "rule": "Maximum 25 °C oder mehr"
+        "rule": "Maximum 25 °C oder mehr",
+        "none": "Kein Sommertag in {count} Jahr der Reihe | Kein Sommertag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein Sommertag an den gemessenen Tagen in {count} Jahr der Reihe | Kein Sommertag an den gemessenen Tagen in {count} Jahren der Reihe"
       },
       "hot": {
         "title": "Heiße Tage",
         "short": "Heiß",
-        "rule": "Maximum 30 °C oder mehr"
+        "rule": "Maximum 30 °C oder mehr",
+        "none": "Kein heißer Tag in {count} Jahr der Reihe | Kein heißer Tag in {count} Jahren der Reihe",
+        "noneMeasured": "Kein heißer Tag an den gemessenen Tagen in {count} Jahr der Reihe | Kein heißer Tag an den gemessenen Tagen in {count} Jahren der Reihe"
       },
       "tropical": {
         "title": "Tropennächte",
         "short": "Tropen",
-        "rule": "Minimum 20 °C oder mehr"
+        "rule": "Minimum 20 °C oder mehr",
+        "none": "Keine Tropennacht in {count} Jahr der Reihe | Keine Tropennacht in {count} Jahren der Reihe",
+        "noneMeasured": "Keine Tropennacht an den gemessenen Tagen in {count} Jahr der Reihe | Keine Tropennacht an den gemessenen Tagen in {count} Jahren der Reihe"
       }
     }
   }

@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Dni przymrozkowe",
         "short": "Przymrozek",
-        "rule": "minimum poniżej 0 °C"
+        "rule": "minimum poniżej 0 °C",
+        "none": "Ani jednego dnia przymrozkowego w {count} roku serii | Ani jednego dnia przymrozkowego w {count} latach serii | Ani jednego dnia przymrozkowego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia przymrozkowego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia przymrozkowego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia przymrozkowego wśród zmierzonych dni w {count} latach serii"
       },
       "ice": {
         "title": "Dni mroźne",
         "short": "Mróz",
-        "rule": "maksimum poniżej 0 °C"
+        "rule": "maksimum poniżej 0 °C",
+        "none": "Ani jednego dnia mroźnego w {count} roku serii | Ani jednego dnia mroźnego w {count} latach serii | Ani jednego dnia mroźnego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia mroźnego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia mroźnego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia mroźnego wśród zmierzonych dni w {count} latach serii"
       },
       "summer": {
         "title": "Dni letnie",
         "short": "Letnie",
-        "rule": "maksimum co najmniej 25 °C"
+        "rule": "maksimum co najmniej 25 °C",
+        "none": "Ani jednego dnia letniego w {count} roku serii | Ani jednego dnia letniego w {count} latach serii | Ani jednego dnia letniego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia letniego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia letniego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia letniego wśród zmierzonych dni w {count} latach serii"
       },
       "hot": {
         "title": "Dni upalne",
         "short": "Upał",
-        "rule": "maksimum co najmniej 30 °C"
+        "rule": "maksimum co najmniej 30 °C",
+        "none": "Ani jednego dnia upalnego w {count} roku serii | Ani jednego dnia upalnego w {count} latach serii | Ani jednego dnia upalnego w {count} latach serii",
+        "noneMeasured": "Ani jednego dnia upalnego wśród zmierzonych dni w {count} roku serii | Ani jednego dnia upalnego wśród zmierzonych dni w {count} latach serii | Ani jednego dnia upalnego wśród zmierzonych dni w {count} latach serii"
       },
       "tropical": {
         "title": "Noce tropikalne",
         "short": "Tropikalne",
-        "rule": "minimum co najmniej 20 °C"
+        "rule": "minimum co najmniej 20 °C",
+        "none": "Ani jednej nocy tropikalnej w {count} roku serii | Ani jednej nocy tropikalnej w {count} latach serii | Ani jednej nocy tropikalnej w {count} latach serii",
+        "noneMeasured": "Ani jednej nocy tropikalnej wśród zmierzonych dni w {count} roku serii | Ani jednej nocy tropikalnej wśród zmierzonych dni w {count} latach serii | Ani jednej nocy tropikalnej wśród zmierzonych dni w {count} latach serii"
       }
     }
   }

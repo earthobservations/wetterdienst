@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Giorni di gelo",
         "short": "Gelo",
-        "rule": "minima sotto 0 °C"
+        "rule": "minima sotto 0 °C",
+        "none": "Nessun giorno di gelo in {count} anno della serie | Nessun giorno di gelo in {count} anni della serie",
+        "noneMeasured": "Nessun giorno di gelo tra i giorni misurati in {count} anno della serie | Nessun giorno di gelo tra i giorni misurati in {count} anni della serie"
       },
       "ice": {
         "title": "Giorni di ghiaccio",
         "short": "Ghiaccio",
-        "rule": "massima sotto 0 °C"
+        "rule": "massima sotto 0 °C",
+        "none": "Nessun giorno di ghiaccio in {count} anno della serie | Nessun giorno di ghiaccio in {count} anni della serie",
+        "noneMeasured": "Nessun giorno di ghiaccio tra i giorni misurati in {count} anno della serie | Nessun giorno di ghiaccio tra i giorni misurati in {count} anni della serie"
       },
       "summer": {
         "title": "Giorni estivi",
         "short": "Estivi",
-        "rule": "massima di 25 °C o più"
+        "rule": "massima di 25 °C o più",
+        "none": "Nessun giorno estivo in {count} anno della serie | Nessun giorno estivo in {count} anni della serie",
+        "noneMeasured": "Nessun giorno estivo tra i giorni misurati in {count} anno della serie | Nessun giorno estivo tra i giorni misurati in {count} anni della serie"
       },
       "hot": {
         "title": "Giorni caldi",
         "short": "Caldi",
-        "rule": "massima di 30 °C o più"
+        "rule": "massima di 30 °C o più",
+        "none": "Nessun giorno caldo in {count} anno della serie | Nessun giorno caldo in {count} anni della serie",
+        "noneMeasured": "Nessun giorno caldo tra i giorni misurati in {count} anno della serie | Nessun giorno caldo tra i giorni misurati in {count} anni della serie"
       },
       "tropical": {
         "title": "Notti tropicali",
         "short": "Tropicali",
-        "rule": "minima di 20 °C o più"
+        "rule": "minima di 20 °C o più",
+        "none": "Nessuna notte tropicale in {count} anno della serie | Nessuna notte tropicale in {count} anni della serie",
+        "noneMeasured": "Nessuna notte tropicale tra i giorni misurati in {count} anno della serie | Nessuna notte tropicale tra i giorni misurati in {count} anni della serie"
       }
     }
   }

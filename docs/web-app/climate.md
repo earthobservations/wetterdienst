@@ -38,7 +38,7 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 
 ### 4. Count the days of frost and heat
 
-**Threshold days** shows a bar for every year of the record: frost days, ice days, summer days, hot days and tropical nights, as far as the station measures the daily minimum and maximum. The dashed line is the average of the reference period. Tap a bar, or move to it with the arrow keys, for a year's number; a hollow bar is a year with missing days, whose number reads "at least". **Show as table** lists every year.
+**Threshold days** shows a bar for every year of the record: frost days, ice days, summer days, hot days and tropical nights, as far as the station measures the daily minimum and maximum. The dashed line is the average of the reference period. Tap a bar, or move to it with the arrow keys, for a year's number; a hollow bar is a year with missing days, whose number reads "at least". A threshold that no day of the record has passed is said in a sentence in place of its chart. **Show as table** lists every year.
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">

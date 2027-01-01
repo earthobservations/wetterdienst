@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Frostdaag",
         "short": "Frost",
-        "rule": "Minimum ünner 0 °C"
+        "rule": "Minimum ünner 0 °C",
+        "none": "Keen Frostdag in {count} Johr vun de Reeg | Keen Frostdag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Frostdag an de meten Daag in {count} Johr vun de Reeg | Keen Frostdag an de meten Daag in {count} Johren vun de Reeg"
       },
       "ice": {
         "title": "Iesdaag",
         "short": "Ies",
-        "rule": "Maximum ünner 0 °C"
+        "rule": "Maximum ünner 0 °C",
+        "none": "Keen Iesdag in {count} Johr vun de Reeg | Keen Iesdag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Iesdag an de meten Daag in {count} Johr vun de Reeg | Keen Iesdag an de meten Daag in {count} Johren vun de Reeg"
       },
       "summer": {
         "title": "Sommerdaag",
         "short": "Sommer",
-        "rule": "Maximum 25 °C oder mehr"
+        "rule": "Maximum 25 °C oder mehr",
+        "none": "Keen Sommerdag in {count} Johr vun de Reeg | Keen Sommerdag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Sommerdag an de meten Daag in {count} Johr vun de Reeg | Keen Sommerdag an de meten Daag in {count} Johren vun de Reeg"
       },
       "hot": {
         "title": "Hitte Daag",
         "short": "Hitt",
-        "rule": "Maximum 30 °C oder mehr"
+        "rule": "Maximum 30 °C oder mehr",
+        "none": "Keen hitten Dag in {count} Johr vun de Reeg | Keen hitten Dag in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen hitten Dag an de meten Daag in {count} Johr vun de Reeg | Keen hitten Dag an de meten Daag in {count} Johren vun de Reeg"
       },
       "tropical": {
         "title": "Tropennachten",
         "short": "Tropen",
-        "rule": "Minimum 20 °C oder mehr"
+        "rule": "Minimum 20 °C oder mehr",
+        "none": "Keen Tropennacht in {count} Johr vun de Reeg | Keen Tropennacht in {count} Johren vun de Reeg",
+        "noneMeasured": "Keen Tropennacht an de meten Daag in {count} Johr vun de Reeg | Keen Tropennacht an de meten Daag in {count} Johren vun de Reeg"
       }
     }
   }

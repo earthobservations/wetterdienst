@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Frost days",
         "short": "Frost",
-        "rule": "minimum below 0 °C"
+        "rule": "minimum below 0 °C",
+        "none": "No frost day in the {count} year of the record | No frost day in the {count} years of the record",
+        "noneMeasured": "No frost day in the days measured in the {count} year of the record | No frost day in the days measured in the {count} years of the record"
       },
       "ice": {
         "title": "Ice days",
         "short": "Ice",
-        "rule": "maximum below 0 °C"
+        "rule": "maximum below 0 °C",
+        "none": "No ice day in the {count} year of the record | No ice day in the {count} years of the record",
+        "noneMeasured": "No ice day in the days measured in the {count} year of the record | No ice day in the days measured in the {count} years of the record"
       },
       "summer": {
         "title": "Summer days",
         "short": "Summer",
-        "rule": "maximum 25 °C or more"
+        "rule": "maximum 25 °C or more",
+        "none": "No summer day in the {count} year of the record | No summer day in the {count} years of the record",
+        "noneMeasured": "No summer day in the days measured in the {count} year of the record | No summer day in the days measured in the {count} years of the record"
       },
       "hot": {
         "title": "Hot days",
         "short": "Hot",
-        "rule": "maximum 30 °C or more"
+        "rule": "maximum 30 °C or more",
+        "none": "No hot day in the {count} year of the record | No hot day in the {count} years of the record",
+        "noneMeasured": "No hot day in the days measured in the {count} year of the record | No hot day in the days measured in the {count} years of the record"
       },
       "tropical": {
         "title": "Tropical nights",
         "short": "Tropical",
-        "rule": "minimum 20 °C or more"
+        "rule": "minimum 20 °C or more",
+        "none": "No tropical night in the {count} year of the record | No tropical night in the {count} years of the record",
+        "noneMeasured": "No tropical night in the days measured in the {count} year of the record | No tropical night in the days measured in the {count} years of the record"
       }
     }
   }

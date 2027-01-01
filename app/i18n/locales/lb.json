@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Fraschtdeeg",
         "short": "Frascht",
-        "rule": "Minimum ënner 0 °C"
+        "rule": "Minimum ënner 0 °C",
+        "none": "Kee Fraschtdag an {count} Joer vun der Serie | Kee Fraschtdag an {count} Joer vun der Serie",
+        "noneMeasured": "Kee Fraschtdag an de gemoossenen Deeg an {count} Joer vun der Serie | Kee Fraschtdag an de gemoossenen Deeg an {count} Joer vun der Serie"
       },
       "ice": {
         "title": "Äisdeeg",
         "short": "Äis",
-        "rule": "Maximum ënner 0 °C"
+        "rule": "Maximum ënner 0 °C",
+        "none": "Keen Äisdag an {count} Joer vun der Serie | Keen Äisdag an {count} Joer vun der Serie",
+        "noneMeasured": "Keen Äisdag an de gemoossenen Deeg an {count} Joer vun der Serie | Keen Äisdag an de gemoossenen Deeg an {count} Joer vun der Serie"
       },
       "summer": {
         "title": "Summerdeeg",
         "short": "Summer",
-        "rule": "Maximum 25 °C oder méi"
+        "rule": "Maximum 25 °C oder méi",
+        "none": "Kee Summerdag an {count} Joer vun der Serie | Kee Summerdag an {count} Joer vun der Serie",
+        "noneMeasured": "Kee Summerdag an de gemoossenen Deeg an {count} Joer vun der Serie | Kee Summerdag an de gemoossenen Deeg an {count} Joer vun der Serie"
       },
       "hot": {
         "title": "Waarm Deeg",
         "short": "Waarm",
-        "rule": "Maximum 30 °C oder méi"
+        "rule": "Maximum 30 °C oder méi",
+        "none": "Kee waarmen Dag an {count} Joer vun der Serie | Kee waarmen Dag an {count} Joer vun der Serie",
+        "noneMeasured": "Kee waarmen Dag an de gemoossenen Deeg an {count} Joer vun der Serie | Kee waarmen Dag an de gemoossenen Deeg an {count} Joer vun der Serie"
       },
       "tropical": {
         "title": "Tropennuechten",
         "short": "Tropen",
-        "rule": "Minimum 20 °C oder méi"
+        "rule": "Minimum 20 °C oder méi",
+        "none": "Keng Tropennuecht an {count} Joer vun der Serie | Keng Tropennuecht an {count} Joer vun der Serie",
+        "noneMeasured": "Keng Tropennuecht an de gemoossenen Deeg an {count} Joer vun der Serie | Keng Tropennuecht an de gemoossenen Deeg an {count} Joer vun der Serie"
       }
     }
   }

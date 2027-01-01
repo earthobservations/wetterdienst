@@ -286,4 +286,22 @@ describe('the climate of a place', () => {
     views().vm.$emit('update:modelValue', 'chart')
     await vi.waitFor(() => expect(result(wrapper).find('svg[role="img"]').exists()).toBe(true))
   })
+
+  it('says a threshold no day has passed in a sentence, and the way to a year\'s number once above the charts', async () => {
+    years = [1991, 2020]
+    change = (answer, query) => {
+      if (query.filter === 'value>=30')
+        answer.series!.forEach(series => (series.groups as unknown as Array<{ count: number }>).forEach(group => group.count = 0))
+      if (query.filter === 'value>=20')
+        answer.series!.forEach(series => (series.groups as unknown as Array<object>).forEach((group, index) => Object.assign(group, { count: 0, complete: index > 0 })))
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=days')
+    await vi.waitFor(() => expect(wrapper.findAll('[role="slider"]')).toHaveLength(3))
+    expect(wrapper.text()).toContain('No hot day in the 30 years of the record')
+    expect(wrapper.text()).toContain('No tropical night in the days measured in the 30 years of the record')
+    const slider = wrapper.find('[role="slider"]')
+    expect(wrapper.find(`#${slider.attributes('aria-describedby')}`).text()).toContain('Tap a bar')
+    expect(wrapper.find('[data-testid="climate-year-readout"]').text()).toBe('')
+    expect(wrapper.text().match(/Tap a bar/g)).toHaveLength(4)
+  })
 })

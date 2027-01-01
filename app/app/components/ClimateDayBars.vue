@@ -6,7 +6,8 @@ import { formatNumber } from '~/utils/format'
 
 // The days a year past one threshold (GH-4791): a bar a year, from zero. A year that lacks days is hollow, its number is "at least" what is counted, and it
 // stays out of the average, which is a dashed line over the years of the reference. A year's number is read by a tap or by the arrow keys: the chart is a
-// slider over the years, and the line under it says the year chosen.
+// slider over the years, and the line under it says the year chosen. How that is done is said once above the charts, and to a screen reader with each of
+// them.
 const props = defineProps<{
   label: string
   /** Every year from the first to the last, in order */
@@ -18,6 +19,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const formatLanguage = useFormatLanguage()
+const hintId = useId()
 const box = useTemplateRef<HTMLElement>('box')
 const { width } = useElementSize(box, { width: 640, height: 0 })
 
@@ -85,7 +87,7 @@ const line = computed(() => {
   <div ref="box" class="climate-days w-full min-w-0 overflow-hidden">
     <svg
       :width="width" :height="HEIGHT" :viewBox="`0 0 ${width} ${HEIGHT}`" class="cy-chart block"
-      role="slider" tabindex="0" :aria-label="label" :aria-valuemin="first" :aria-valuemax="last" :aria-valuenow="current?.year ?? last"
+      role="slider" tabindex="0" :aria-label="label" :aria-describedby="hintId" :aria-valuemin="first" :aria-valuemax="last" :aria-valuenow="current?.year ?? last"
       :aria-valuetext="say(current ?? years[years.length - 1]!)"
       @pointerdown="point" @pointermove="point" @keydown="key" @focus="chosen ??= years.length - 1"
     >
@@ -110,8 +112,10 @@ const line = computed(() => {
         <text v-for="year in labelled" :key="year" :x="x(year) + barWidth / 2" :y="HEIGHT - 3">{{ year }}</text>
       </g>
     </svg>
-    <p class="min-h-5 text-sm" :class="current ? 'font-semibold' : 'text-muted'" aria-hidden="true" data-testid="climate-year-readout">
-      {{ current ? say(current) : t('climate.tapHint') }}
+    <span :id="hintId" class="sr-only">{{ t('climate.tapHint') }}</span>
+    <!-- the line is kept free before a year is chosen (two where a narrow screen wraps it), so that the charts below do not move when it fills -->
+    <p class="min-h-10 text-sm font-semibold sm:min-h-5" aria-hidden="true" data-testid="climate-year-readout">
+      {{ current ? say(current) : '' }}
     </p>
   </div>
 </template>

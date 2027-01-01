@@ -2767,27 +2767,37 @@
       "frost": {
         "title": "Frostdøgn",
         "short": "Frost",
-        "rule": "minimum under 0 °C"
+        "rule": "minimum under 0 °C",
+        "none": "Ingen frostdøgn i {count} år af serien | Ingen frostdøgn i {count} år af serien",
+        "noneMeasured": "Ingen frostdøgn blandt de målte dage i {count} år af serien | Ingen frostdøgn blandt de målte dage i {count} år af serien"
       },
       "ice": {
         "title": "Isdøgn",
         "short": "Is",
-        "rule": "maksimum under 0 °C"
+        "rule": "maksimum under 0 °C",
+        "none": "Ingen isdøgn i {count} år af serien | Ingen isdøgn i {count} år af serien",
+        "noneMeasured": "Ingen isdøgn blandt de målte dage i {count} år af serien | Ingen isdøgn blandt de målte dage i {count} år af serien"
       },
       "summer": {
         "title": "Sommerdage",
         "short": "Sommer",
-        "rule": "maksimum 25 °C eller mere"
+        "rule": "maksimum 25 °C eller mere",
+        "none": "Ingen sommerdage i {count} år af serien | Ingen sommerdage i {count} år af serien",
+        "noneMeasured": "Ingen sommerdage blandt de målte dage i {count} år af serien | Ingen sommerdage blandt de målte dage i {count} år af serien"
       },
       "hot": {
         "title": "Varme dage",
         "short": "Varme",
-        "rule": "maksimum 30 °C eller mere"
+        "rule": "maksimum 30 °C eller mere",
+        "none": "Ingen varme dage i {count} år af serien | Ingen varme dage i {count} år af serien",
+        "noneMeasured": "Ingen varme dage blandt de målte dage i {count} år af serien | Ingen varme dage blandt de målte dage i {count} år af serien"
       },
       "tropical": {
         "title": "Tropenætter",
         "short": "Trope",
-        "rule": "minimum 20 °C eller mere"
+        "rule": "minimum 20 °C eller mere",
+        "none": "Ingen tropenætter i {count} år af serien | Ingen tropenætter i {count} år af serien",
+        "noneMeasured": "Ingen tropenætter blandt de målte dage i {count} år af serien | Ingen tropenætter blandt de målte dage i {count} år af serien"
       }
     }
   }
