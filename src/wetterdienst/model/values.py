@@ -39,6 +39,7 @@ from wetterdienst.model.parameter_rows import EstimateLeftOut, ParameterRows
 from wetterdienst.model.partial_answer import replaced_selection, warn_timeout_partial
 from wetterdienst.model.plausibility import REJECTED_TOKEN, leave_out_suspect
 from wetterdienst.model.quality_flags import CALM_TOKEN, QUALITY_FLAGS, RAW_TOKEN
+from wetterdienst.model.reference import covers_window, stations_of_window
 from wetterdienst.model.request import require_window
 from wetterdienst.model.result import StationsFilter, StationsResult, ValuesResult
 from wetterdienst.model.row_selection import (
@@ -506,6 +507,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     _compacted_cells: int = field(default=0, init=False, repr=False, compare=False)
     #: the names of the stations of the walk in hand by id, read once for the report (`_searched_of`)
     _names: dict[str, str | None] | None = field(default=None, init=False, repr=False, compare=False)
+    #: the window of the reference years of the `statistics` walk in hand, and the reader of them (None where the
+    #: frames of the request hold them); None for a walk without a `reference`
+    _reference: tuple[tuple[dt.datetime, dt.datetime], TimeseriesValues | None] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         """Post-initialization of the TimeseriesValues object."""
@@ -976,7 +982,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             stations_collected += 1
             rows.returned(station_id)
             if statistics is not None and searched is not None:
-                statistics.add_station(df, searched)
+                # a file of the reference years that is let go is told like one of the window
+                with rows.collecting(station_id):
+                    reference = self._reference_frame(station_id, df_station_meta, available_datasets, df, hpm)
+                if reference is None:
+                    statistics.add_station(df, searched)
+                else:
+                    statistics.add_station(df, searched, reference)
                 df, search = df.head(0), None
             else:
                 df, search = self._choose_rows(selection, searched, df)
@@ -2035,6 +2047,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         first: int | str | None = None,
         per: str | None = None,
         max_rows: int | str | None = None,
+        reference: str | None = None,
+        normals: bool = False,
     ) -> StatisticsResult:
         """Count, average, add up or take the extremes of each station's values per year, month, day or hour.
 
@@ -2050,6 +2064,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         `having` and `sort` choose and order the groups by what was calculated, `first` keeps the first N of them
         (exactly N: `ties-not-shown` says how many more tie) per series or, with `per="none"`, over the stations of
         a parameter; `max_rows` cuts the answer. See `group_statistics`.
+
+        `reference` (`1991/2020`) puts the `normal` of those years beside each group, with its `anomaly` and, for a
+        `sum`, `percent_of_normal`; `by` needs a `year` and `aggregate` is one of `mean`, `sum` and `count`. With
+        `normals` the answer is the normals alone (`by=month`, `month,day` or none), and the request names no window.
+        The reference years are read whatever window and periods the stations were asked with (`model/reference.py`).
 
         Each station is reduced to its groups as it is read and its rows let go, so that what is held is the groups
         and not the readings. A group that is not over yet is incomplete: its `mean`, `sum` and percentiles are null
@@ -2077,8 +2096,45 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             first=first,
             per=per,
             max_rows=max_rows,
+            reference=reference,
+            normals=normals,
         )
+        if plan.normals:
+            assert plan.reference is not None  # noqa: S101
+            window_of_reference = plan.reference.window(plan.year_start)
+            if (self._sr.start, self._sr.end) != window_of_reference:
+                if self._sr.start is not None:
+                    msg = (
+                        "Invalid `normals`: the normals are those of the reference period, which the request cannot "
+                        "narrow; leave `timestamp` out."
+                    )
+                    raise RowSelectionRefusedError(msg)
+                # the reader of the reference years is the reader of the answer
+                reader = self._of_window(*window_of_reference)
+                reader._held_rows_limit = self._held_rows_limit  # noqa: SLF001
+                return reader.statistics(
+                    aggregate,
+                    by=by,
+                    filter=filter,
+                    year_start=year_start,
+                    max_missing=max_missing,
+                    max_missing_run=max_missing_run,
+                    window=window,
+                    timezone=timezone,
+                    having=having,
+                    sort=sort,
+                    first=first,
+                    per=per,
+                    max_rows=max_rows,
+                    reference=reference,
+                    normals=normals,
+                )
         run = StatisticsRun.for_stations(self._sr, plan, unit_of=self._unit_of, held_groups_limit=self._held_rows_limit)
+        self._reference = None
+        if plan.reference is not None and not plan.normals:
+            window_of_reference = plan.reference.window(plan.year_start)
+            covered = covers_window(self._sr, window_of_reference)
+            self._reference = (window_of_reference, None if covered else self._of_window(*window_of_reference))
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
         with self._showing_progress(self._progress_bar("statistics")):
             updated: list[dt.datetime] = [
@@ -2087,6 +2143,49 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 if result.data_updated_at is not None
             ]
         return run.finish(self._sr, stations_read=self._stations_read, data_updated_at=newest(updated))
+
+    def _of_window(self, start: dt.datetime, end: dt.datetime) -> TimeseriesValues:
+        """Give a reader of the same stations over another window, with the periods that window reaches."""
+        return stations_of_window(self._sr, start, end).values()
+
+    def _reference_frame(
+        self,
+        station_id: str,
+        df_station_meta: pl.DataFrame,
+        available_datasets: list[DatasetModel],
+        df: pl.DataFrame,
+        hpm: pl.DataFrame | None,
+    ) -> tuple[pl.DataFrame, pl.DataFrame] | None:
+        """Give a station's readings of the reference years and their report, None where the walk needs none.
+
+        They are cut from the frame of the request where its window holds them, so that no file is read twice, and read
+        by a reader of the reference window of their own otherwise, whose counts and warnings of the window do not
+        touch those of the answer.
+        """
+        if self._reference is None:
+            return None
+        (start, end), reader = self._reference
+        if reader is None:
+            frame = df.filter(pl.col("timestamp").is_between(start, end, closed="both"))
+        else:
+            frame = pl.DataFrame(schema=LONG_SCHEMA)
+            if not reader._skips_station(station_id, df_station_meta):  # noqa: SLF001
+                reader._data_updated.clear()  # noqa: SLF001
+                reader._window_parameters.clear()  # noqa: SLF001
+                reader._window_spans.clear()  # noqa: SLF001
+                reader._window_rows.clear()  # noqa: SLF001
+                reader._rejected_by_check.clear()  # noqa: SLF001
+                collected = reader._collect_station_data(station_id, available_datasets)  # noqa: SLF001
+                frame = reader._filter_by_window(collected)  # noqa: SLF001
+                self._data_updated.extend(reader._data_updated)  # noqa: SLF001
+            if hpm is not None and not frame.is_empty():
+                frame = self._humanize(df=frame, humanized_parameters_mapping=hpm)
+        if frame.is_empty():
+            frame = pl.DataFrame(schema=LONG_SCHEMA)
+        if self._names is None:
+            self._names = station_names(self._sr.df)
+        report = searched_of(frame, (start, end), names=self._names, stamped_on_the_day=True)
+        return frame, report
 
     #: the cells of the rows chosen that `all` lets pile up before it makes the first rows of the groups that span
     #: stations of them, or fewer where the limit it was given is lower

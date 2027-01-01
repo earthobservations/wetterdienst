@@ -1262,13 +1262,16 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         first: int | str | None = None,
         per: str | None = None,
         max_rows: int | str | None = None,
+        reference: str | None = None,
+        normals: bool = False,
     ) -> StatisticsResult:
         """Count, average, add up or take the extremes of the values this result holds per year, month, day or hour.
 
         The same function as `stations.values().statistics(...)` makes (`model/group_statistics.py`, which has the
         options and the rules), over the rows this result holds, station by station: asked of the reader it is done as
         the values arrive and only the groups are held, asked of the result the rows are held already. This result is
-        left as it is. The rows must be in the long shape.
+        left as it is. The rows must be in the long shape. With `reference` the result must hold the reference years
+        as well, which one read with no window does; the reader reads them itself.
 
         Raises:
             RowSelectionError: an option whose text cannot be read.
@@ -1293,6 +1296,8 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
             first=first,
             per=per,
             max_rows=max_rows,
+            reference=reference,
+            normals=normals,
         )
         if "parameter" not in self.df.columns:
             msg = (

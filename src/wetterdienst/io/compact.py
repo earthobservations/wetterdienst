@@ -1664,19 +1664,25 @@ def _over_groups_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
     return Table("over_groups", shown, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)
 
 
-def _group_label(key: str, unit: str | None, units: Mapping[str, str]) -> str:
+def _group_label(key: str, unit: str | None, units: Mapping[str, str], aggregate: str | None = None) -> str:
     """Write the column line of a group's field: an aggregate with its unit symbol, `mean(°C)`, any other as is.
 
     A `count` has no unit; the unit of a `sum` of temperatures is the degree days of `unit_symbols`. The name is the
-    text before the first bracket, which is where the unit begins.
+    text before the first bracket, which is where the unit begins. The `normal` and the `anomaly` of a `reference`
+    are in the unit of its `aggregate`, the one the request has, and `percent_of_normal` in `%`.
     """
+    if key == "percent_of_normal":
+        return cell(f"{key}(%)")
+    if key in ("normal", "anomaly") and aggregate is not None and aggregate != "count":
+        unit = units.get(aggregate, unit)
+        return cell(f"{key}({unit})" if unit else key)
     if key not in AGGREGATE_NAMES or key in ("count", "longest_run"):
         return cell(key)
     unit = units.get(key, unit)
     return cell(f"{key}({unit})" if unit else key)
 
 
-def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
+def _groups_table(members: Sequence[Mapping[str, Any]], aggregate: str | None = None) -> Table | None:
     """Write the groups of one parameter, a row each, with the station of each: the answer's order, or by rank.
 
     The order is that of the series and, in each, of its groups; with `per=none` the groups carry the `rank` that
@@ -1702,7 +1708,7 @@ def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
     shown, attributes = _lifted(["station_id", *keys], cells, len(rows), _GROUPS_LIFTED)
     unit, units = members[0].get("unit_symbol"), members[0].get("unit_symbols") or {}
     heading = f"groups {_parameter_path(members[0])}"
-    columns = [key if key == "station_id" else _group_label(key, unit, units) for key in shown]
+    columns = [key if key == "station_id" else _group_label(key, unit, units, aggregate) for key in shown]
     return Table(heading, columns, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)
 
 
@@ -1713,6 +1719,8 @@ def _statistics_option(key: str, value: Any) -> str | None:  # noqa: ANN401
     """
     if key == "plausibility":
         value = [f"{check}:{mode}" for check, mode in value.items() if mode != default_mode(check)]
+    if key == "normals":
+        return "true" if value else None
     if value is None or value == []:
         return None
     return ",".join(value) if isinstance(value, list) else str(value)
@@ -1759,7 +1767,8 @@ def statistics_document(block: Mapping[str, Any], series: Sequence[Mapping[str, 
       of `by` and the aggregates with their unit in the column line, then `searched`, `expected`, `missing_run`
       where asked and `complete`. A null (the `mean` of a group that is not complete) is an empty cell;
       `<aggregate>_at` is the date of a `min`, a `max`, an `earliest`, a `latest` or a
-      `longest_run`. A station, a calendar column,
+      `longest_run`. With a `reference` the `normal` and `anomaly` follow, with the unit of the aggregate, and
+      `percent_of_normal(%)`. A station, a calendar column,
       `expected` or `complete` that is the same in every row of two or more is an attribute `# column: value` under
       the heading;
     - `series`, a row for each station and parameter: its `name`, `unit`, the span searched (`first`, `last`) and how
@@ -1771,7 +1780,12 @@ def statistics_document(block: Mapping[str, Any], series: Sequence[Mapping[str, 
         series: The series of the answer as its JSON has them, each with its `groups`.
 
     """
-    tables = [table for table in (_groups_table(members) for members in _by_parameter(series)) if table is not None]
+    # the unit of a `normal` is that of the one aggregate a request with a `reference` has
+    options = (block.get("search") or {}).get("options") or {}
+    aggregate = options["aggregate"][0] if options.get("reference") else None
+    tables = [
+        table for table in (_groups_table(members, aggregate) for members in _by_parameter(series)) if table is not None
+    ]
     tables += [table for table in (_series_table(series), _over_groups_table(series)) if table is not None]
     header = header_of(block)
     selected = block["request"].get("stations")

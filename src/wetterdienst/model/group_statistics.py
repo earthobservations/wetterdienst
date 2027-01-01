@@ -23,6 +23,9 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 - `first`: the first N groups of the `sort` order, exactly N: how many more tie is a warning
 - `per`: over what `first` counts: `station` (each series) or `none` (all stations of one parameter)
 - `max_rows`: the most groups of the whole answer, the last step
+- `reference`: two years, `1991/2020`: each group gets the `normal` of those years, its `anomaly` and, for a `sum`,
+  `percent_of_normal` (`model/reference.py` has the rules)
+- `normals`: the normals of the `reference` alone, without years
 
 The order is fixed: `window`, `filter` (the time conditions, then the value conditions), the groups, the aggregates,
 completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over yet is incomplete: its `mean`, `sum` and
@@ -52,6 +55,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
 from wetterdienst.exceptions import RequestError
+from wetterdienst.model import reference as reference_period
 from wetterdienst.model.option_grammar import (
     MAX_FILTER_LENGTH,
     MAX_FIRST,
@@ -455,6 +459,10 @@ class StatisticsPlan:
     window: Window | None = None
     #: the time zone whose calendar `filter`, `by` and `year_start` follow, as asked; None: UTC
     timezone: str | None = None
+    #: the reference period whose normals the groups are compared with; None: none
+    reference: reference_period.Reference | None = None
+    #: whether the answer is the normals of `reference` alone, without years
+    normals: bool = False
 
     @property
     def zone(self) -> str | None:
@@ -539,6 +547,8 @@ class StatisticsPlan:
             "max_rows": self.max_rows,
             "window": self.window.text() if self.window else None,
             "timezone": self.timezone,
+            "reference": self.reference.text() if self.reference else None,
+            "normals": self.normals,
         }
 
 
@@ -658,7 +668,7 @@ def _later(words: Iterable[str], what: str) -> dict[str, str]:
     return {word: f"`{word}` is {what} that is not available in this version" for word in words}
 
 
-def parse_statistics(  # noqa: C901
+def parse_statistics(  # noqa: C901, PLR0915
     aggregate: str | Sequence[str] | None,
     *,
     by: str | Sequence[str] | None = None,
@@ -673,6 +683,8 @@ def parse_statistics(  # noqa: C901
     max_rows: int | str | None = None,
     window: str | None = None,
     timezone: str | None = None,
+    reference: str | None = None,
+    normals: bool | None = None,
 ) -> StatisticsPlan:
     """Read the options of a request for statistics into a `StatisticsPlan`, or raise `RowSelectionError`.
 
@@ -747,7 +759,16 @@ def parse_statistics(  # noqa: C901
             hint="say what a run is made of: filter=value<1 (dry days of precipitation), filter=value<0 (frost days)",
         )
 
-    having_columns = (*aggregates, "searched", "expected", "complete")
+    period = reference_period.parse_reference(reference, _read_whole("year_start", year_start, 1, 12, default=1))
+    alone = bool(normals)
+    # the columns of the groups besides the calendar: the aggregates and counts, or the normals alone
+    if alone:
+        having_columns: tuple[str, ...] = ("normal", "reference_years")
+    else:
+        compared = ("normal", "anomaly", "reference_years") if period else ()
+        if period and aggregates == ("sum",):
+            compared = (*compared, "percent_of_normal")
+        having_columns = (*aggregates, *compared, "searched", "expected", "complete")
     having_conditions: tuple[Condition, ...] = ()
     if having not in (None, ""):
         having_conditions = parse_conditions(
@@ -757,7 +778,7 @@ def parse_statistics(  # noqa: C901
             _HAVING_EXAMPLE,
             _resolver(having_columns, _HAVING_EXAMPLE, _having_hints(aggregates)),
         )
-    sort_columns = (*aggregates, *CALENDAR, "station_id", "searched", "expected", "complete")
+    sort_columns = (*having_columns, *CALENDAR, "station_id")
     keys: tuple[SortKey, ...] = ()
     if sort not in (None, ""):
         keys = parse_columns(
@@ -799,7 +820,7 @@ def parse_statistics(  # noqa: C901
             hint=f"add first=N and sort=-{aggregates[0]}, or leave `per` out",
         )
     start = _read_whole("year_start", year_start, 1, 12, default=1)
-    if start != 1 and "year" not in columns:
+    if start != 1 and "year" not in columns and not alone:
         raise _refusal(
             "year_start",
             "`year_start` says where the `year` of a group begins, and `by` has no `year`",
@@ -818,7 +839,7 @@ def parse_statistics(  # noqa: C901
             hint="add max_missing=N, the most values a group may lack in all",
         )
     moving = _read_window(window, aggregates)
-    return StatisticsPlan(
+    plan = StatisticsPlan(
         window=moving,
         timezone=_read_timezone(timezone),
         aggregate=aggregates,
@@ -832,7 +853,11 @@ def parse_statistics(  # noqa: C901
         max_missing=missing,
         max_missing_run=run,
         max_rows=cap,
+        reference=period,
+        normals=alone,
     )
+    reference_period.check_plan(plan)
+    return plan
 
 
 def _zone_names() -> frozenset[str]:
@@ -1150,6 +1175,11 @@ def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[
         raise RowSelectionRefusedError(message)
     if plan.window is not None:
         _refuse_window(plan.window, meta, resolution)
+    if plan.reference is not None and resolution not in reference_period.NORMAL_RESOLUTIONS:
+        raise RowSelectionRefusedError(
+            f"Invalid `reference`: normals are made of daily, monthly and annual values, not of the {resolution} "
+            f"values of `{meta.name}`."
+        )
     units: dict[str, Unit | None] = {}
     for name in plan.aggregate:
         reason, unit = _refusal_of(name, meta, resolution)
@@ -1777,6 +1807,9 @@ class SeriesStatistics:
     #: how many groups tie with the last one shown, and are not shown (`first` is exactly N)
     tied: int = 0
     unknown_completeness: bool = False
+    #: how complete the reference of the groups is (`reference`), and how many groups have no normal
+    reference: dict[str, Any] | None = None
+    without_normal: int = 0
 
 
 def _report_of(report: Mapping[str, Any] | None, series: _SeriesIn) -> dict[str, Any]:
@@ -2329,6 +2362,8 @@ class StatisticsRun:
                 "Ask with shape=long."
             )
         plan = plan.bound(ParameterNames.of(stations.parameters, humanize=options.humanize))
+        if plan.reference is not None and stations.request.metadata.kind == "forecast":
+            raise RowSelectionRefusedError("Invalid `reference`: a forecast has no years to make a normal of.")
         parameters: dict[tuple[str, str, str], SeriesMeta] = {}
         units: dict[str, str] = {}
         for parameter in stations.parameters:
@@ -2369,28 +2404,46 @@ class StatisticsRun:
             raise RowSelectionRefusedError(message)
         return found
 
-    def add_station(self, df: pl.DataFrame, searched: pl.DataFrame) -> None:
+    def add_station(
+        self,
+        df: pl.DataFrame,
+        searched: pl.DataFrame,
+        reference: tuple[pl.DataFrame, pl.DataFrame] | None = None,
+    ) -> None:
         """Reduce the series of one station's long frame to their groups, and let the frame go.
 
-        `searched` is the report of the station's series (`searched_of`). Raises `GroupsOverLimitError` where the
-        groups held are more than the limit.
+        `searched` is the report of the station's series (`searched_of`). With `reference`, `reference` is the
+        station's frame of the reference years and its report; with `normals` it is `df` that holds those years.
+        Raises `GroupsOverLimitError` where the groups held are more than the limit.
         """
+        keys = ["resolution", "dataset", "parameter"]
         reports = {(r["resolution"], r["dataset"], r["parameter"]): r for r in searched.iter_rows(named=True)}
-        for key, frame in df.partition_by(
-            ["resolution", "dataset", "parameter"], as_dict=True, maintain_order=True
-        ).items():
+        reference_frames = reference[0].partition_by(keys, as_dict=True) if reference is not None else {}
+        reference_reports = (
+            {tuple(r[k] for k in keys): r for r in reference[1].iter_rows(named=True)} if reference is not None else {}
+        )
+        for key, frame in df.partition_by(keys, as_dict=True, maintain_order=True).items():
             resolution, dataset, parameter = (str(part) for part in key)
             station_id = str(frame.get_column("station_id")[0])
+            columns = ["timestamp", "value", *(["quality_flags"] if "quality_flags" in frame.columns else [])]
             series = _SeriesIn(
                 station_id,
                 resolution,
                 dataset,
                 parameter,
                 self.meta_of(resolution, dataset, parameter),
-                frame.select("timestamp", "value", *(["quality_flags"] if "quality_flags" in frame.columns else [])),
+                frame.select(columns),
                 forecast=self.forecast,
             )
-            stats = reduce_series(self.plan, series, reports.get(key), self.window, self.now, network=self.network)
+            if self.plan.normals:
+                stats = reference_period.normals_series(self.plan, series, reports.get(key), self.now)
+            else:
+                stats = reduce_series(self.plan, series, reports.get(key), self.window, self.now, network=self.network)
+                if reference is not None:
+                    of_reference = reference_frames.get(key)
+                    readings = series.frame.clear() if of_reference is None else of_reference.select(columns)
+                    reference_series = replace(series, frame=readings)
+                    reference_period.compare(self.plan, stats, reference_series, reference_reports.get(key), self.now)
             self._keep(stats)
         if self.limit and self._held > self.limit and not self.plan.per_station and self.plan.first:
             # the candidates are cut to the first N before the limit says they are too many: only what cannot be among
@@ -2536,7 +2589,7 @@ def gaps_allowed_of(series: Sequence[SeriesStatistics]) -> tuple[int, int, int]:
 
     groups = most = lacking = 0
     for s in series:
-        if s.frame.is_empty():
+        if s.frame.is_empty() or "expected" not in s.frame.columns:
             continue
         lacks = (
             s.frame.filter(
@@ -2635,7 +2688,8 @@ class StatisticsResult:
         frames = [self._identified(s, s.frame.drop("_incomplete", *_hidden_columns(self.plan))) for s in self.series]
         if not frames:
             return pl.DataFrame(schema=_schema(self.plan))
-        return pl.concat(frames, how="diagonal_relaxed").with_columns(pl.col("complete").cast(pl.Boolean))
+        df = pl.concat(frames, how="diagonal_relaxed")
+        return df if self.plan.normals else df.with_columns(pl.col("complete").cast(pl.Boolean))
 
     @staticmethod
     def _identified(s: SeriesStatistics, frame: pl.DataFrame) -> pl.DataFrame:
@@ -2666,6 +2720,18 @@ class StatisticsResult:
             pl.col(c).cast(pl.Boolean).alias(c) if c == "complete" else pl.col(c) for c in _group_fields(self.plan)
         ]
         return timestamps_to_string(s.frame.select(columns), [c for c in _group_fields(self.plan) if c in dated])
+
+    def _warn_reference_incomplete(self) -> None:
+        """Warn of the groups that have no normal, their reference years being too few."""
+        for s in [*self.series, *self.left_out]:
+            if s.without_normal:
+                count_response_warning(
+                    reference_period.REFERENCE_INCOMPLETE,
+                    s.without_normal,
+                    reference_period.incomplete_message(self.plan),
+                    station=s.station_id,
+                    station_name=s.name,
+                )
 
     def _warn_source_flags_unknown(self) -> None:
         """Say where the check `source` is hard and no flag of the source can be read (GH-5391).
@@ -2752,6 +2818,7 @@ class StatisticsResult:
             if s.unknown_completeness:
                 unknown = _unknown_message(plan)
                 count_response_warning(COMPLETENESS_UNKNOWN, 1, unknown, station=s.station_id, station_name=name)
+        self._warn_reference_incomplete()
         self._warn_source_flags_unknown()
         self._warn_flagged_extremes()
         if self.tied:
@@ -2898,6 +2965,8 @@ class StatisticsResult:
                     "over_groups": s.over_groups,
                 }
             )
+            if s.reference is not None:
+                entry["reference"] = s.reference
             if groups:
                 entry["groups"] = self.rows_of(s)
             out.append(entry)
@@ -2995,12 +3064,27 @@ class StatisticsResult:
         return self.groups_ndjson() + json.dumps({"end": end}, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
+def _reference_columns(plan: StatisticsPlan) -> list[str]:
+    """Name the columns `reference` adds to a group: the normal, how far off it is and the years behind it."""
+    if plan.reference is None:
+        return []
+    percent = ["percent_of_normal"] if plan.aggregate == ("sum",) else []
+    return ["normal", "anomaly", *percent, "reference_years"]
+
+
 def _group_fields(plan: StatisticsPlan) -> list[str]:
-    """Name the columns of a group as the answer writes them: `rank` (`per=none`), `by`, the aggregates, the counts."""
+    """Name the columns of a group as the answer writes them: `rank` (`per=none`), `by`, the aggregates, the counts.
+
+    With `reference` the normal and the anomaly follow the aggregate; with `normals` the normal and its years are all
+    there is besides `rank` and `by`.
+    """
+    if plan.normals:
+        return [*(["rank"] if not plan.per_station else []), *plan.by, "normal", "reference_years"]
     return [
         *(["rank"] if not plan.per_station else []),
         *plan.by,
         *_aggregate_columns(plan),
+        *_reference_columns(plan),
         "searched",
         "expected",
         *_run_columns(plan),
@@ -3016,7 +3100,7 @@ def _schema(plan: StatisticsPlan) -> dict[str, Any]:
     for name in _group_fields(plan):
         if name.endswith("_at"):
             schema[name] = pl.Datetime("us", "UTC")
-        elif name in ("rank", "count", "searched", "expected", "missing_run", "longest_run"):
+        elif name in ("rank", "count", "searched", "expected", "missing_run", "longest_run", "reference_years"):
             schema[name] = pl.Int64
         elif name == "complete":
             schema[name] = pl.Boolean
@@ -3036,24 +3120,44 @@ def statistics_of_frame(
     held_groups_limit: int | None = None,
 ) -> StatisticsResult:
     """Make the statistics of a frame of values that is held whole, station by station, as the walk makes them."""
+    import polars as pl  # noqa: PLC0415
+
     from wetterdienst.model.series_report import searched_of, station_names  # noqa: PLC0415
 
     run = StatisticsRun.for_stations(stations, plan, unit_of=unit_of, held_groups_limit=held_groups_limit)
     names = station_names(stations.df)
+    of_reference = None if plan.reference is None else plan.reference.window(plan.year_start)
+    if plan.reference is not None and not reference_period.covers_window(
+        stations, plan.reference.window(plan.year_start)
+    ):
+        msg = (
+            f"Invalid `reference`: this result does not hold the reference years {plan.reference.text()}; ask the "
+            "reader, which reads them: stations.values().statistics(...)."
+        )
+        raise RowSelectionRefusedError(msg)
     read = 0
     if not df.is_empty():
         for station in df.partition_by("station_id", maintain_order=True):
             read += 1
+            frame, window = station, run.window
+            cut = station
+            if of_reference is not None:
+                cut = station.filter(pl.col("timestamp").is_between(*of_reference, closed="both"))
+                if plan.normals:
+                    frame, window = cut, of_reference
             report = searched_of(
-                station,
-                run.window,
+                frame,
+                window,
                 run.now,
                 names=names,
                 forecast=run.forecast,
                 stamped_on_the_day=True,
                 zone=plan.zone is not None,
             )
-            run.add_station(station, report)
+            reference = None
+            if of_reference is not None and not plan.normals:
+                reference = (cut, searched_of(cut, of_reference, run.now, names=names, stamped_on_the_day=True))
+            run.add_station(frame, report, reference)
     return run.finish(stations, stations_read=read)
 
 
