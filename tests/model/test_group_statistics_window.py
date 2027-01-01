@@ -12,11 +12,14 @@ import datetime as dt
 import zoneinfo
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
 import pytest
 
 from tests.model.statistics_stub import at, serve_custom
 from wetterdienst.model import group_statistics
 from wetterdienst.model.row_selection import RowSelectionError, RowSelectionRefusedError
+from wetterdienst.model.series_report import searched_of
+from wetterdienst.model.unit import Unit
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
@@ -656,3 +659,21 @@ def test_whole_days_of_a_day_that_begins_at_06_utc_are_counted_as_before(
     (series,) = result.series_dicts()
     assert series["expected"] == 5
     assert [row["expected"] for row in _rows(result)] == [366 if by else 5]
+
+
+def test_six_hourly_data_from_off_the_step_counts_from_the_first_step_in_the_window() -> None:
+    """From 00:05 to 18:06 the steps are 06:00, 12:00 and 18:00: complete, in the series and its group (GH-5445)."""
+    stamps = [at(2024, 6, 1).replace(hour=hour) for hour in (6, 12, 18)]
+    frame = pl.DataFrame({"station_id": "1", "resolution": "6_hours", "dataset": "data", "value": 1.0}).join(
+        pl.DataFrame({"timestamp": stamps}), how="cross"
+    )
+    frame = frame.with_columns(
+        pl.lit("temperature_air_2m").alias("parameter"), pl.lit(None, pl.String).alias("quality_flags")
+    )
+    window = (at(2024, 6, 1).replace(minute=5), at(2024, 6, 1).replace(hour=18, minute=6))
+    row = searched_of(frame, window, NOW, stamped_on_the_day=True).row(0, named=True)
+    meta = group_statistics.SeriesMeta.of_canonical("temperature_air_2m", Unit("degree_celsius", "°C"))
+    series = group_statistics._SeriesIn("1", "6_hours", "data", "temperature_air_2m", meta, frame)  # noqa: SLF001
+    result = group_statistics.reduce_series(group_statistics.parse_statistics("mean"), series, row, window, NOW)
+    assert row["expected"] == 3
+    assert result.frame.select("searched", "expected", "complete", "mean").rows() == [(3, 3, 1, 1.0)]
