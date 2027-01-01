@@ -561,8 +561,9 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    hour count by the hour: a day of 10-minute values has 144 cells. The steps are those of the clock (a 10-minute
    value is dated 00:10, 00:20), so a window from 00:05 begins at 00:10. The one exception is the step a series' first
    value is in, which counts although it begins before: a first value of 23:57 counts the step from 23:50, and one at
-   00:07 the step from 00:00, also with a window from 00:05. Hourly steps are counted the same way: a window from 00:05
-   begins at 01:00, and without a time zone a first value of 00:53 counts the step from 00:00.
+   00:07 the step from 00:00, also with a window from 00:05. Hourly, 6-hourly and daily steps are counted the same way
+   (a window from 06:00 of 1 June begins with the daily step of 2 June), and without a time zone a first value of 06:00
+   counts the day it is stamped in, also with a window from 05:00.
 3. **The period of a group.** With `year` in `by`, the calendar year (or the season of `year_start`), **whole**: not cut
    by the window, nor by the start of the record, nor by today. A station that began in March has an incomplete first
    year, a year that is not over is incomplete until it is, and so is the first or the last year or season a `timestamp`

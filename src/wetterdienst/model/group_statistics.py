@@ -1851,9 +1851,12 @@ def reduce_series(  # noqa: C901, PLR0915
     if w0 is not None:
         # a window, like a zone's day, need not begin on a step: its steps are those from the first one in it, and the
         # step the first value is in where that begins before it (GH-5422)
-        begins = first_step(series.resolution, w0, zone=plan.zone is not None)
-        # with a time zone an hourly step before the window is not brought in: `expected` is then unknown
-        brought_in = series.resolution in _STEP or (series.resolution == "hourly" and plan.zone is None)
+        begins = first_step(series.resolution, w0)
+        # with a time zone a step of an hour or more that begins before the window is not brought in: `expected` is
+        # then unknown
+        brought_in = series.resolution in _STEP or (
+            plan.zone is None and series.resolution in ("hourly", "6_hours", "daily")
+        )
         if brought_in and first_ts is not None and first_ts >= w0:
             step = _counted_step(plan, series.resolution, first_ts)
             if step is not None:
@@ -2185,7 +2188,7 @@ def _period(
         last_season = _season_year(*_local_month(end_at, zone), plan.year_start)
         high = _season_bounds(last_season, plan.year_start, zone)[1]
         if zone is not None:
-            low = first_step(resolution, low, zone=True)
+            low = first_step(resolution, low)
         return (low, high, False) if low <= high else None
     from wetterdienst.metadata.resolution import Resolution  # noqa: PLC0415
 

@@ -77,17 +77,16 @@ def _step_begins(resolution: Resolution, stamp: dt.datetime) -> dt.datetime:
     return stamp - (stamp - stamp.replace(minute=0, second=0, microsecond=0)) % step
 
 
-def first_step(resolution: Resolution | str, stamp: dt.datetime, *, zone: bool = False) -> dt.datetime:
+def first_step(resolution: Resolution | str, stamp: dt.datetime) -> dt.datetime:
     """Give where the steps of a window that begins at `stamp` begin: its first step at or after it.
 
-    For hourly and finer data, whose steps are those of the clock; with a time zone for 6-hourly data too, a day of
-    whose calendar need not begin on a step. Any other window is taken to begin where it says.
+    The steps are those of the clock, of the UTC day for daily data. A monthly or annual window is counted by its
+    calendar and a resolution with no fixed step not at all: both are taken to begin where they say.
     """
-    from wetterdienst.metadata.resolution import Resolution  # noqa: PLC0415
+    from wetterdienst.metadata.resolution import Resolution, reading_step  # noqa: PLC0415
 
-    kind = Resolution(resolution)
-    step = _usual_step(kind)
-    if step is None or (step > dt.timedelta(hours=1) and not (zone and kind == Resolution.HOUR_6)):
+    step = reading_step(Resolution(resolution))
+    if step is None:
         return stamp
     floor = stamp - (stamp - stamp.replace(hour=0, minute=0, second=0, microsecond=0)) % step
     # after the last step there is (31 December 9999) there is no next one to round up to
@@ -121,7 +120,7 @@ def searched_of(
       counted over the window too, so that it reads as all missing;
     - without one, from the first value to the last.
 
-    The window of hourly and finer data begins at its first step (`first_step`), as the groups of `statistics` count it;
+    A window of daily or finer data begins at its first step (`first_step`), as the groups of `statistics` count it;
     `zone` says that those are of a time zone.
 
     `gaps` is what the series lacks inside its own span, from its first value to its last, whatever the window says.
@@ -187,7 +186,7 @@ def searched_of(
             nominal = _usual_step(resolution)
             coarser = row["usual"] is not None and nominal is not None and row["usual"] > nominal * 1.5
             latest = latest_complete(resolution, now)
-            since = None if start is None else first_step(resolution, start, zone=zone)
+            since = None if start is None else first_step(resolution, start)
             has_window = since is not None and latest is not None and since <= latest
             if coarser:
                 pass

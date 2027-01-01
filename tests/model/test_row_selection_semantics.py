@@ -800,9 +800,9 @@ def test_a_wide_frame_counts_cells_when_the_walk_chooses_again(monkeypatch: pyte
     assert seen == [63, 63], seen
 
 
-@pytest.mark.parametrize(("resolution", "expected"), [("hourly", 3), ("10_minutes", 18), ("6_hours", 1), ("daily", 1)])
-def test_a_window_of_hourly_or_finer_data_begins_at_its_first_step(resolution: str, expected: int) -> None:
-    """From 00:05 to 03:06: the steps in it; a coarser window is taken as it says (GH-5429, GH-5445)."""
+@pytest.mark.parametrize(("resolution", "expected"), [("hourly", 3), ("10_minutes", 18)])
+def test_a_window_begins_at_its_first_step(resolution: str, expected: int) -> None:
+    """From 00:05 to 03:06: the steps in it (GH-5429, GH-5445)."""
     stamp = dt.datetime(2024, 6, 1, 1, tzinfo=dt.UTC)
     start, end = stamp.replace(hour=0, minute=5), stamp.replace(hour=3, minute=6)
     row = searched_of(_series_frame(resolution, [stamp]), (start, end), NOW).row(0, named=True)

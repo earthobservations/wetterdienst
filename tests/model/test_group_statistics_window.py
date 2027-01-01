@@ -603,3 +603,56 @@ def test_an_hourly_reading_off_the_hour_counts_its_step_as_finer_data_does(monke
         (1, 1, 1),
         (2, 1, 1),
     ]
+
+
+@pytest.mark.parametrize(
+    ("hour", "start", "days"),
+    [
+        # midnight stamps: 1 June 00:00 lies before 06:00
+        (0, 6, [2, 3, 4, 5]),
+        # a day that begins at 06 UTC: its value of 1 June lies in a window from 05:00, not in one from 07:00
+        (6, 5, [1, 2, 3, 4, 5]),
+        (6, 7, [2, 3, 4, 5]),
+        # local midnight east of Greenwich
+        (22, 6, [1, 2, 3, 4, 5]),
+    ],
+)
+def test_daily_data_from_off_the_step_counts_from_the_first_step_in_the_window(
+    monkeypatch: pytest.MonkeyPatch, hour: int, start: int, days: list[int]
+) -> None:
+    """The series and its group count the days whose value the window can hold, so neither lacks one (GH-5445)."""
+    readings = {at(2024, 6, day).replace(hour=hour): 1.0 for day in range(1, 11)}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "mean",
+        parameter="daily/climate_summary/temperature_air_mean_2m",
+        start=at(2024, 6, 1).replace(hour=start),
+        end=at(2024, 6, 5).replace(hour=23),
+        window=None,
+    )
+    (series,) = result.series_dicts()
+    (row,) = series["groups"]
+    assert (series["searched"], series["expected"]) == (len(days), len(days))
+    assert (row["expected"], row["complete"], row["mean"]) == (len(days), True, 1.0)
+
+
+@pytest.mark.parametrize("by", [None, "year"])
+def test_whole_days_of_a_day_that_begins_at_06_utc_are_counted_as_before(
+    monkeypatch: pytest.MonkeyPatch, by: str | None
+) -> None:
+    """A `timestamp` of whole days begins on a step: each day of it is expected, also one without a value (GH-5445)."""
+    readings = {at(2024, 6, day).replace(hour=6): 1.0 for day in range(1, 11) if day != 1}
+    result = _stats(
+        monkeypatch,
+        readings,
+        "count",
+        parameter="daily/climate_summary/temperature_air_mean_2m",
+        start=at(2024, 6, 1),
+        end=at(2024, 6, 5).replace(hour=23),
+        window=None,
+        by=by,
+    )
+    (series,) = result.series_dicts()
+    assert series["expected"] == 5
+    assert [row["expected"] for row in _rows(result)] == [366 if by else 5]
