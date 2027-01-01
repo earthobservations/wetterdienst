@@ -8,11 +8,11 @@
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-light.webp" width="780" height="2258">
+<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-light.webp" width="780" height="2366">
 <img src="/shots/climate/result-wide-light.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="1018" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-dark.webp" width="780" height="2258">
+<source media="(max-width: 640px)" srcset="/shots/climate/result-narrow-dark.webp" width="780" height="2366">
 <img src="/shots/climate/result-wide-dark.webp" alt="The climate chart of Hamburg-Fuhlsbüttel, 1991 to 2020: the mean daily maximum, mean temperature and mean daily minimum of each month as lines over bars of the precipitation" width="1100" height="1018" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The climate of Hamburg, 1991 to 2020. Data: Deutscher Wetterdienst.</figcaption>
@@ -20,7 +20,7 @@
 
 ## What you can do
 
-Four steps take you from a place to its climate.
+Five steps take you from a place to its climate.
 
 ### 1. Choose a station
 
@@ -52,6 +52,22 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 <figcaption>The threshold days of Hamburg. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
 
+### 5. Look up the records
+
+**Records** lists the five warmest and coldest and wettest years and months of the station's measured and complete months, and how far each is from the average of the reference period. Under the lists the page says what is not ranked for missing days.
+
+<figure class="docs-figure">
+<picture class="docs-shot docs-shot-light">
+<source media="(max-width: 640px)" srcset="/shots/climate/records-narrow-light.webp" width="780" height="1560">
+<img src="/shots/climate/records-wide-light.webp" alt="The records of Hamburg-Fuhlsbüttel: tables of the warmest, coldest and wettest years and months, each with its value and its difference to the average of 1991 to 2020" width="1100" height="1230" loading="lazy" :zoom="false">
+</picture>
+<picture class="docs-shot docs-shot-dark">
+<source media="(max-width: 640px)" srcset="/shots/climate/records-narrow-dark.webp" width="780" height="1560">
+<img src="/shots/climate/records-wide-dark.webp" alt="The records of Hamburg-Fuhlsbüttel: tables of the warmest, coldest and wettest years and months, each with its value and its difference to the average of 1991 to 2020" width="1100" height="1230" loading="lazy" :zoom="false">
+</picture>
+<figcaption>The records of Hamburg. Data: Deutscher Wetterdienst.</figcaption>
+</figure>
+
 ## Example
 
 ```{include} ../../app/i18n/about/climate.en.md
@@ -77,7 +93,7 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 
 </summary>
 
-Two requests of [`statistics`](../usage/restapi.md) by year and month, and a third at a station of GHCN daily that has no month with both a maximum and a minimum; the browser averages the months over the period, so changing the period asks for nothing. A station of GHCN daily is listed while it still reports and has a long temperature record; one that stopped opens by a link with its id.
+Two requests of [`statistics`](../usage/restapi.md) by year and month, and a third at a station of GHCN daily that has no month with both a maximum and a minimum; the browser averages the months over the period, so changing the period asks for nothing. The records are made of the same answers. A station of GHCN daily is listed while it still reports and has a long temperature record; one that stopped opens by a link with its id.
 
 </details>
 
@@ -162,6 +178,20 @@ Two requests of [`statistics`](../usage/restapi.md) by year and month, and a thi
 
 ```{include} ../../app/i18n/about/climate.en.md
 :start-after: ### Why are some bars hollow?
+:end-before: ### What counts as a record?
+```
+
+</details>
+
+<details>
+<summary>
+
+### What counts as a record?
+
+</summary>
+
+```{include} ../../app/i18n/about/climate.en.md
+:start-after: ### What counts as a record?
 ```
 
 </details>

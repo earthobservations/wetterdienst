@@ -1,4 +1,4 @@
-Wykres klimatyczny stacji meteorologicznej pokazuje, jak wygląda tam rok: dla każdego miesiąca średnie maksimum dobowe, średnią temperaturę i średnie minimum dobowe jako linie oraz opady jako słupki. Wybierz stację Niemieckiej Służby Meteorologicznej (DWD) albo, w dowolnym miejscu na świecie, stację z GHCN daily amerykańskiej NOAA. Miesiące są uśredniane z lat 1991–2020, 1961–1990 lub z całej serii stacji, a tabela pod wykresem zawiera te same liczby. **Dni charakterystyczne** pokazują dla każdego roku, ile dni z mrozem i upałem miała stacja.
+Wykres klimatyczny stacji meteorologicznej pokazuje, jak wygląda tam rok: dla każdego miesiąca średnie maksimum dobowe, średnią temperaturę i średnie minimum dobowe jako linie oraz opady jako słupki. Wybierz stację Niemieckiej Służby Meteorologicznej (DWD) albo, w dowolnym miejscu na świecie, stację z GHCN daily amerykańskiej NOAA. Miesiące są uśredniane z lat 1991–2020, 1961–1990 lub z całej serii stacji, a tabela pod wykresem zawiera te same liczby. **Dni charakterystyczne** pokazują dla każdego roku, ile dni z mrozem i upałem miała stacja. **Rekordy** wymieniają najcieplejsze, najzimniejsze i najbardziej deszczowe lata i miesiące stacji.
 
 ## Przykład
 
@@ -29,3 +29,7 @@ To dni w roku przekraczające próg, liczone tak jak w niemieckiej służbie met
 ### Dlaczego niektóre słupki są puste?
 
 W roku brakuje dni, więc dni za progiem mogło być więcej, niż zmierzono: przy liczbie stoi „co najmniej”. Taki rok, także bieżący, nie wchodzi do żadnej średniej.
+
+### Co liczy się jako rekord?
+
+Najwyższa lub najniższa wartość wśród zmierzonych i pełnych miesięcy i lat tej stacji, nie miejscowości ani kraju: stacja, która zaczęła późno lub skończyła wcześnie, nie widziała wszystkich ekstremów. Rok liczy się z wszystkimi dwunastoma miesiącami, miesiąc tak jak przy średnich. Wartości zapisywane tak samo dzielą miejsce.

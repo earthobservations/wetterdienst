@@ -2706,10 +2706,29 @@
   },
   "climate": {
     "title": "Clima di un luogo",
-    "subtitle": "La temperatura e la precipitazione nel corso dei mesi, e i giorni di gelo e di caldo di ogni anno, in una stazione meteorologica in Germania o in qualsiasi altra parte del mondo.",
+    "subtitle": "Temperatura e precipitazioni nei mesi dell'anno, i giorni di gelo e di caldo di ogni anno e gli anni e i mesi più caldi, più freddi e più piovosi, in una stazione meteorologica in Germania o altrove nel mondo.",
     "aboutButton": "Informazioni sul clima di un luogo",
     "station": "Stazione",
     "since": "dal {year}",
+    "recordsTitle": "Record della stazione, dal {from} al {to}",
+    "recordsNote": "Un record vale qui per i mesi misurati e completi di questa stazione, non per il luogo o il paese. Un anno conta con tutti i dodici mesi; per la temperatura a un mese possono mancare 10 giorni, non più di 4 di fila, per le precipitazioni nessuno. Lo scarto è rispetto alla media {period}; per un mese, rispetto a quella dello stesso mese dell'anno.",
+    "rank": "N.",
+    "value": "Valore",
+    "difference": "Scarto",
+    "leftOut": "Non in classifica perché mancano giorni:",
+    "leftYears": "{count} anno ({years}) | {count} anni ({years})",
+    "leftMonths": "{count} mese | {count} mesi",
+    "temperatureName": "Temperatura",
+    "nothingLeftOut": "Nessun anno o mese concluso è escluso per giorni mancanti.",
+    "noDifference": "Nessuno scarto dove non c'è una media: servono {needed} anni completi del periodo {period}.",
+    "records": {
+      "warmestYears": "Anni più caldi",
+      "coldestYears": "Anni più freddi",
+      "wettestYears": "Anni più piovosi",
+      "warmestMonths": "Mesi più caldi",
+      "coldestMonths": "Mesi più freddi",
+      "wettestMonths": "Mesi più piovosi"
+    },
     "reference": "Periodo di riferimento",
     "wholeRecord": "tutta la serie",
     "chartTitle": "Climogramma, {period}",
@@ -2761,7 +2780,8 @@
     "noTemperature": "Questa stazione non ha massime o minime giornaliere di temperatura da contare.",
     "views": {
       "chart": "Diagramma climatico",
-      "days": "Giorni di soglia"
+      "days": "Giorni di soglia",
+      "records": "Record"
     },
     "thresholds": {
       "frost": {

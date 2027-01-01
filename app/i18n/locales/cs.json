@@ -2706,10 +2706,29 @@
   },
   "climate": {
     "title": "Klima místa",
-    "subtitle": "Teplota a srážky během měsíců roku a mrazové a horké dny každého roku na meteorologické stanici v Německu nebo kdekoli jinde na světě.",
+    "subtitle": "Teplota a srážky v jednotlivých měsících roku, mrazové a horké dny každého roku a nejteplejší, nejchladnější a nejdeštivější roky a měsíce na meteorologické stanici v Německu nebo kdekoli na světě.",
     "aboutButton": "O klimatu místa",
     "station": "Stanice",
     "since": "od roku {year}",
+    "recordsTitle": "Rekordy stanice, {from} až {to}",
+    "recordsNote": "Rekord tu platí pro změřené a úplné měsíce této stanice, ne pro obec ani zemi. Rok se počítá se všemi dvanácti měsíci; u teploty smí v měsíci chybět 10 dní, nejvýše 4 po sobě, u srážek žádný. Odchylka se vztahuje k průměru {period}; u měsíce k průměru téhož kalendářního měsíce.",
+    "rank": "Č.",
+    "value": "Hodnota",
+    "difference": "Odchylka",
+    "leftOut": "Mimo pořadí, protože chybí dny:",
+    "leftYears": "{count} rok ({years}) | {count} roky ({years}) | {count} let ({years})",
+    "leftMonths": "{count} měsíc | {count} měsíce | {count} měsíců",
+    "temperatureName": "Teplota",
+    "nothingLeftOut": "Žádný uplynulý rok ani měsíc nechybí kvůli chybějícím dnům.",
+    "noDifference": "Bez odchylky tam, kde není průměr: je potřeba úplných let z období {period} nejméně {needed}.",
+    "records": {
+      "warmestYears": "Nejteplejší roky",
+      "coldestYears": "Nejchladnější roky",
+      "wettestYears": "Nejdeštivější roky",
+      "warmestMonths": "Nejteplejší měsíce",
+      "coldestMonths": "Nejchladnější měsíce",
+      "wettestMonths": "Nejdeštivější měsíce"
+    },
     "reference": "Referenční období",
     "wholeRecord": "celá řada",
     "chartTitle": "Klimadiagram, {period}",
@@ -2761,7 +2780,8 @@
     "noTemperature": "Tato stanice nemá denní maxima ani minima teploty, která by šlo počítat.",
     "views": {
       "chart": "Klimadiagram",
-      "days": "Charakteristické dny"
+      "days": "Charakteristické dny",
+      "records": "Rekordy"
     },
     "thresholds": {
       "frost": {

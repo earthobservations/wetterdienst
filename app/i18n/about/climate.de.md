@@ -1,4 +1,4 @@
-Das Klimadiagramm einer Wetterstation zeigt, wie ihr Jahr verläuft: für jeden Monat das mittlere Tagesmaximum, die Mitteltemperatur und das mittlere Tagesminimum als Linien und den Niederschlag als Balken. Wähle eine Station des Deutschen Wetterdienstes (DWD) oder, überall auf der Welt, eine von NOAA GHCN daily. Gemittelt wird über 1991 bis 2020, über 1961 bis 1990 oder über die ganze Reihe der Station, und eine Tabelle unter dem Diagramm enthält dieselben Zahlen. **Kenntage** zeigt für jedes Jahr, wie viele Frost- und Hitzetage die Station hatte.
+Das Klimadiagramm einer Wetterstation zeigt, wie ihr Jahr verläuft: für jeden Monat das mittlere Tagesmaximum, die Mitteltemperatur und das mittlere Tagesminimum als Linien und den Niederschlag als Balken. Wähle eine Station des Deutschen Wetterdienstes (DWD) oder, überall auf der Welt, eine von NOAA GHCN daily. Gemittelt wird über 1991 bis 2020, über 1961 bis 1990 oder über die ganze Reihe der Station, und eine Tabelle unter dem Diagramm enthält dieselben Zahlen. **Kenntage** zeigt für jedes Jahr, wie viele Frost- und Hitzetage die Station hatte. **Rekorde** nennt die wärmsten, kältesten und nassesten Jahre und Monate der Station.
 
 ## Beispiel
 
@@ -29,3 +29,7 @@ Die Tage eines Jahres jenseits eines Schwellenwerts, gezählt wie beim Deutschen
 ### Warum sind manche Balken hohl?
 
 Dem Jahr fehlen Tage, es kann also mehr Tage jenseits des Schwellenwerts gegeben haben als gemessen wurden: Die Zahl heißt dann „mindestens“. Ein solches Jahr, auch das laufende, zählt in kein Mittel.
+
+### Was zählt als Rekord?
+
+Das Höchste oder Niedrigste unter den gemessenen und vollständigen Monaten und Jahren dieser Station, nicht des Ortes oder des Landes: Eine Station, die spät begann oder früh endete, hat nicht jedes Extrem erlebt. Ein Jahr zählt mit allen zwölf Monaten, ein Monat wie bei den Mittelwerten. Werte, die gleich geschrieben werden, teilen sich einen Rang.

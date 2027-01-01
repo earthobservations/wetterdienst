@@ -1,4 +1,4 @@
-Klimadiagram meteorologické stanice ukazuje, jak tam probíhá rok: pro každý měsíc průměrné denní maximum, průměrnou teplotu a průměrné denní minimum jako čáry a srážky jako sloupce. Vyber stanici Německé meteorologické služby (DWD) nebo kdekoli na světě stanici z GHCN daily americké NOAA. Měsíce se průměrují za roky 1991 až 2020, 1961 až 1990 nebo za celou řadu stanice a tabulka pod diagramem obsahuje stejná čísla. **Charakteristické dny** ukazují pro každý rok, kolik mrazových a horkých dní stanice zaznamenala.
+Klimadiagram meteorologické stanice ukazuje, jak tam probíhá rok: pro každý měsíc průměrné denní maximum, průměrnou teplotu a průměrné denní minimum jako čáry a srážky jako sloupce. Vyber stanici Německé meteorologické služby (DWD) nebo kdekoli na světě stanici z GHCN daily americké NOAA. Měsíce se průměrují za roky 1991 až 2020, 1961 až 1990 nebo za celou řadu stanice a tabulka pod diagramem obsahuje stejná čísla. **Charakteristické dny** ukazují pro každý rok, kolik mrazových a horkých dní stanice zaznamenala. **Rekordy** uvádějí nejteplejší, nejchladnější a nejdeštivější roky a měsíce stanice.
 
 ## Příklad
 
@@ -29,3 +29,7 @@ Dny v roce, které překročí prahovou hodnotu, počítané jako u německé me
 ### Proč jsou některé sloupce duté?
 
 Roku chybějí dny, takže dní za prahovou hodnotou mohlo být víc, než bylo změřeno: u počtu stojí „alespoň“. Takový rok, i ten probíhající, se do žádného průměru nepočítá.
+
+### Co se počítá jako rekord?
+
+Nejvyšší nebo nejnižší hodnota mezi změřenými a úplnými měsíci a roky této stanice, ne obce ani země: stanice, která začala pozdě nebo skončila brzy, nezažila všechny extrémy. Rok se počítá se všemi dvanácti měsíci, měsíc jako u průměrů. Hodnoty, které se zapisují stejně, sdílejí pořadí.

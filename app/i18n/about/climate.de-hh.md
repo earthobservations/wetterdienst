@@ -1,4 +1,4 @@
-Dat Klimadiagramm vun en Wedderstation wiest, woans ehr Johr verlöppt: för elkeen Maand dat middlere Dagsmaximum, de Middeltemperatur un dat middlere Dagsminimum as Lienen un den Nedderslag as Balken. Söök en Station vun'n Düütschen Wedderdeenst (DWD) oder, överall op de Welt, een vun NOAA GHCN daily ut. Middelt warrt över 1991 bet 2020, över 1961 bet 1990 oder över de hele Reeg vun de Station, un en Tabell ünner dat Diagramm hett desülvigen Tallen. **Kenndaag** wiest för elk Johr, wo veel Frost- un Hittdaag de Station harr.
+Dat Klimadiagramm vun en Wedderstation wiest, woans ehr Johr verlöppt: för elkeen Maand dat middlere Dagsmaximum, de Middeltemperatur un dat middlere Dagsminimum as Lienen un den Nedderslag as Balken. Söök en Station vun'n Düütschen Wedderdeenst (DWD) oder, överall op de Welt, een vun NOAA GHCN daily ut. Middelt warrt över 1991 bet 2020, över 1961 bet 1990 oder över de hele Reeg vun de Station, un en Tabell ünner dat Diagramm hett desülvigen Tallen. **Kenndaag** wiest för elk Johr, wo veel Frost- un Hittdaag de Station harr. **Rekorden** nöömt de wärmsten, köllsten un nattsten Johren un Maanden vun de Station.
 
 ## Bispill
 
@@ -29,3 +29,7 @@ De Daag vun en Johr över oder ünner en Swell, tellt as bi’n Düütschen Wedd
 ### Worüm sünd welke Balkens holl?
 
 In dat Johr fehlt Daag, dat kann also mehr Daag över oder ünner de Swell geven hebben as meten sünd: De Tall heet denn „tominnst“. So en Johr, ok dat lopen, tellt in keen Middelweert.
+
+### Wat tellt as Rekord?
+
+Dat Hööchste oder Siedste ünner de meten un kumpletten Maanden un Johren vun disse Station, nich vun den Oort oder dat Land: En Station, de laat anfungen oder fröh ophöört hett, hett nich jeedeen Extrem beleevt. En Johr tellt mit all twölf Maanden, en Maand as bi de Middelweerten. Weerten, de glieks schreven warrt, deelt sik en Rang.

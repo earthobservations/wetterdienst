@@ -2706,10 +2706,29 @@
   },
   "climate": {
     "title": "Klimaat van een plek",
-    "subtitle": "Temperatuur en neerslag door de maanden van het jaar, en de vorst- en hittedagen van elk jaar, bij een weerstation in Duitsland of ergens anders op de wereld.",
+    "subtitle": "Temperatuur en neerslag over de maanden van het jaar, de vorst- en hittedagen van elk jaar en de warmste, koudste en natste jaren en maanden, bij een weerstation in Duitsland of elders in de wereld.",
     "aboutButton": "Over het klimaat van een plek",
     "station": "Station",
     "since": "sinds {year}",
+    "recordsTitle": "Records van het station, {from} tot {to}",
+    "recordsNote": "Een record geldt hier voor de gemeten en volledige maanden van dit station, niet voor de plaats of het land. Een jaar telt met alle twaalf maanden; bij de temperatuur mogen in een maand 10 dagen ontbreken, niet meer dan 4 op rij, bij de neerslag geen. Het verschil is ten opzichte van het gemiddelde {period}; bij een maand ten opzichte van dat van dezelfde kalendermaand.",
+    "rank": "Nr.",
+    "value": "Waarde",
+    "difference": "Verschil",
+    "leftOut": "Niet gerangschikt omdat er dagen ontbreken:",
+    "leftYears": "{count} jaar ({years}) | {count} jaar ({years})",
+    "leftMonths": "{count} maand | {count} maanden",
+    "temperatureName": "Temperatuur",
+    "nothingLeftOut": "Geen afgelopen jaar of maand valt af door ontbrekende dagen.",
+    "noDifference": "Geen verschil waar geen gemiddelde is: er zijn {needed} volledige jaren uit {period} nodig.",
+    "records": {
+      "warmestYears": "Warmste jaren",
+      "coldestYears": "Koudste jaren",
+      "wettestYears": "Natste jaren",
+      "warmestMonths": "Warmste maanden",
+      "coldestMonths": "Koudste maanden",
+      "wettestMonths": "Natste maanden"
+    },
     "reference": "Referentieperiode",
     "wholeRecord": "de hele reeks",
     "chartTitle": "Klimaatdiagram, {period}",
@@ -2761,7 +2780,8 @@
     "noTemperature": "Dit station heeft geen dagelijkse maximum- of minimumtemperatuur om te tellen.",
     "views": {
       "chart": "Klimaatdiagram",
-      "days": "Drempeldagen"
+      "days": "Drempeldagen",
+      "records": "Records"
     },
     "thresholds": {
       "frost": {

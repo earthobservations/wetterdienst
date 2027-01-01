@@ -1,4 +1,4 @@
-El climograma de una estación meteorológica muestra cómo es su año: para cada mes, la máxima diaria media, la temperatura media y la mínima diaria media como líneas, y la precipitación como barras. Elige una estación del Servicio Meteorológico Alemán (DWD) o, en cualquier parte del mundo, una de GHCN daily de la NOAA. Los meses se promedian de 1991 a 2020, de 1961 a 1990 o sobre toda la serie de la estación, y una tabla bajo el gráfico contiene las mismas cifras. **Días por umbral** muestra para cada año cuántos días de helada y de calor tuvo la estación.
+El climograma de una estación meteorológica muestra cómo es su año: para cada mes, la máxima diaria media, la temperatura media y la mínima diaria media como líneas, y la precipitación como barras. Elige una estación del Servicio Meteorológico Alemán (DWD) o, en cualquier parte del mundo, una de GHCN daily de la NOAA. Los meses se promedian de 1991 a 2020, de 1961 a 1990 o sobre toda la serie de la estación, y una tabla bajo el gráfico contiene las mismas cifras. **Días por umbral** muestra para cada año cuántos días de helada y de calor tuvo la estación. **Récords** enumera los años y meses más cálidos, más fríos y más lluviosos de la estación.
 
 ## Ejemplo
 
@@ -29,3 +29,7 @@ Los días de un año que pasan un umbral, contados como lo hace el servicio mete
 ### ¿Por qué hay barras huecas?
 
 Al año le faltan días, así que pudo haber más días que pasaran el umbral de los que se midieron: la cifra se lee «al menos». Un año así, entre ellos el año en curso, no entra en ninguna media.
+
+### ¿Qué cuenta como récord?
+
+El valor más alto o más bajo entre los meses y años medidos y completos de esta estación, no del lugar ni del país: una estación que empezó tarde o cerró pronto no ha visto todos los extremos. Un año cuenta con sus doce meses, un mes como en las medias. Los valores que se escriben igual comparten puesto.

@@ -2706,10 +2706,29 @@
   },
   "climate": {
     "title": "Clima de un lugar",
-    "subtitle": "La temperatura y la precipitación a lo largo de los meses, y los días de helada y de calor de cada año, en una estación meteorológica de Alemania o de cualquier otra parte del mundo.",
+    "subtitle": "Temperatura y precipitación a lo largo de los meses del año, los días de helada y de calor de cada año y los años y meses más cálidos, más fríos y más lluviosos, en una estación meteorológica de Alemania o de cualquier otro lugar del mundo.",
     "aboutButton": "Acerca del clima de un lugar",
     "station": "Estación",
     "since": "desde {year}",
+    "recordsTitle": "Récords de la estación, de {from} a {to}",
+    "recordsNote": "Un récord vale aquí para los meses medidos y completos de esta estación, no para el lugar ni el país. Un año cuenta con sus doce meses; en la temperatura a un mes pueden faltarle 10 días, no más de 4 seguidos, y en la precipitación ninguno. La diferencia es respecto a la media de {period}; para un mes, respecto a la del mismo mes del año.",
+    "rank": "N.º",
+    "value": "Valor",
+    "difference": "Diferencia",
+    "leftOut": "No clasificados porque faltan días:",
+    "leftYears": "{count} año ({years}) | {count} años ({years})",
+    "leftMonths": "{count} mes | {count} meses",
+    "temperatureName": "Temperatura",
+    "nothingLeftOut": "Ningún año ni mes terminado queda fuera por falta de días.",
+    "noDifference": "No hay diferencia donde no hay media: se necesitan {needed} años completos de {period}.",
+    "records": {
+      "warmestYears": "Años más cálidos",
+      "coldestYears": "Años más fríos",
+      "wettestYears": "Años más lluviosos",
+      "warmestMonths": "Meses más cálidos",
+      "coldestMonths": "Meses más fríos",
+      "wettestMonths": "Meses más lluviosos"
+    },
     "reference": "Periodo de referencia",
     "wholeRecord": "toda la serie",
     "chartTitle": "Climograma, {period}",
@@ -2761,7 +2780,8 @@
     "noTemperature": "Esta estación no tiene máxima ni mínima diaria de temperatura que contar.",
     "views": {
       "chart": "Climograma",
-      "days": "Días por umbral"
+      "days": "Días por umbral",
+      "records": "Récords"
     },
     "thresholds": {
       "frost": {

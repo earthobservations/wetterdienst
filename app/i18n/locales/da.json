@@ -2706,10 +2706,29 @@
   },
   "climate": {
     "title": "Klimaet på et sted",
-    "subtitle": "Temperatur og nedbør gennem årets måneder og hvert års frost- og varmedage ved en vejrstation i Tyskland eller et andet sted i verden.",
+    "subtitle": "Temperatur og nedbør over årets måneder, frost- og varmedøgnene i hvert år og de varmeste, koldeste og vådeste år og måneder på en vejrstation i Tyskland eller et andet sted i verden.",
     "aboutButton": "Om klimaet på et sted",
     "station": "Station",
     "since": "siden {year}",
+    "recordsTitle": "Stationens rekorder, {from} til {to}",
+    "recordsNote": "En rekord gælder her for denne stations målte og komplette måneder, ikke for stedet eller landet. Et år tæller med alle tolv måneder; for temperaturen må en måned mangle 10 dage, højst 4 i træk, for nedbøren ingen. Afvigelsen er i forhold til gennemsnittet {period}; for en måned i forhold til samme kalendermåneds.",
+    "rank": "Nr.",
+    "value": "Værdi",
+    "difference": "Afvigelse",
+    "leftOut": "Ikke med i rækkefølgen, fordi der mangler dage:",
+    "leftYears": "{count} år ({years}) | {count} år ({years})",
+    "leftMonths": "{count} måned | {count} måneder",
+    "temperatureName": "Temperatur",
+    "nothingLeftOut": "Intet afsluttet år og ingen afsluttet måned er udeladt på grund af manglende dage.",
+    "noDifference": "Ingen afvigelse, hvor der ikke er et gennemsnit: der kræves {needed} komplette år i {period}.",
+    "records": {
+      "warmestYears": "Varmeste år",
+      "coldestYears": "Koldeste år",
+      "wettestYears": "Vådeste år",
+      "warmestMonths": "Varmeste måneder",
+      "coldestMonths": "Koldeste måneder",
+      "wettestMonths": "Vådeste måneder"
+    },
     "reference": "Referenceperiode",
     "wholeRecord": "hele serien",
     "chartTitle": "Klimadiagram, {period}",
@@ -2761,7 +2780,8 @@
     "noTemperature": "Denne station har ingen daglige maksimum- eller minimumtemperaturer at tælle.",
     "views": {
       "chart": "Klimadiagram",
-      "days": "Tærskeldage"
+      "days": "Tærskeldage",
+      "records": "Rekorder"
     },
     "thresholds": {
       "frost": {

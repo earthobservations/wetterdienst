@@ -2706,10 +2706,29 @@
   },
   "climate": {
     "title": "Klima vun en Oort",
-    "subtitle": "Temperatur un Nedderslag över dat Johr un de Frost- un Hittdaag vun elk Johr, an en Wedderstation in Düütschland oder annerswo op de Welt.",
+    "subtitle": "Temperatur un Nedderslag över de Maanden vun dat Johr, de Frost- un Hittendaag vun elk Johr un de wärmsten, köllsten un nattsten Johren un Maanden an en Wederstation in Düütschland oder annerswo op de Welt.",
     "aboutButton": "Över dat Klima vun en Oort",
     "station": "Station",
     "since": "siet {year}",
+    "recordsTitle": "Rekorden vun de Station, {from} bet {to}",
+    "recordsNote": "En Rekord gellt hier för de meten un kumpletten Maanden vun disse Station, nich för den Oort oder dat Land. En Johr tellt mit all twölf Maanden; bi de Temperatur dörvt en Maand 10 Daag fehlen, höchstens 4 achtereen, bi den Nedderslag keen een. De Afwieken betreckt sik op dat Middel {period}, bi en Maand op dat Middel vun densülvigen Kalennermaand.",
+    "rank": "Nr.",
+    "value": "Weert",
+    "difference": "Afwieken",
+    "leftOut": "Nich in de Reeg, wiel Daag fehlt:",
+    "leftYears": "{count} Johr ({years}) | {count} Johren ({years})",
+    "leftMonths": "{count} Maand | {count} Maanden",
+    "temperatureName": "Temperatur",
+    "nothingLeftOut": "Keen aflopen Johr un keen aflopen Maand fehlt, wiel Daag fehlt.",
+    "noDifference": "Keen Afwieken, wo dat keen Middel gifft: nödig sünd {needed} kumplette Johren ut {period}.",
+    "records": {
+      "warmestYears": "Wärmste Johren",
+      "coldestYears": "Köllste Johren",
+      "wettestYears": "Nattste Johren",
+      "warmestMonths": "Wärmste Maanden",
+      "coldestMonths": "Köllste Maanden",
+      "wettestMonths": "Nattste Maanden"
+    },
     "reference": "Vergliekstietruum",
     "wholeRecord": "de hele Reeg",
     "chartTitle": "Klimadiagramm, {period}",
@@ -2761,7 +2780,8 @@
     "noTemperature": "Disse Station hett keen Dageshööchst- oder -siedsttemperatur to'n Tellen.",
     "views": {
       "chart": "Klimadiagramm",
-      "days": "Kenndaag"
+      "days": "Kenndaag",
+      "records": "Rekorden"
     },
     "thresholds": {
       "frost": {

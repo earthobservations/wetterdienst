@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { annualValues, leftOut, rankRecords, shownDifference, shownValue } from '../../app/utils/climate-records'
+
+describe('the records of a station', () => {
+  it('rounds as a number is written, so that equal values have equal differences', () => {
+    expect(shownValue(-0.25, 1)).toBe(-0.3)
+    expect(shownValue(2.5, 0)).toBe(3)
+    // 10.04 and 9.96 both read 10.0, and 8.95 reads 9.0 (or 8.9): their differences to it are one
+    expect(shownDifference(10.04, 8.96, 1)).toBe(shownDifference(9.96, 8.96, 1))
+  })
+
+  it('shares a rank between values that read the same, and keeps all that read as the fifth', () => {
+    const items = [9, 8, 7, 6, 5.04, 4.96, 4].map((value, index) => ({ value, index }))
+    const ranked = rankRecords(items, -1, 1)
+    expect(ranked.map(one => one.rank)).toEqual([1, 2, 3, 4, 5, 5])
+    // the earlier of two that read the same comes first
+    expect(ranked.slice(4).map(one => one.item.index)).toEqual([4, 5])
+    expect(rankRecords([{ value: null }, { value: 1 }], 1, 1)).toHaveLength(1)
+  })
+
+  it('makes no year without all its months, and counts no month still to come as a gap', () => {
+    const months = Array.from({ length: 24 }, (_, index) => ({ year: 2025 + Math.floor(index / 12), month: index % 12 + 1, value: index < 12 ? 1 : index === 13 || index > 14 ? null : 2 }))
+    const years = annualValues(months, 'sum')
+    expect(years).toEqual([{ year: 2025, value: 12 }, { year: 2026, value: null }])
+    // in March 2026: February is a gap, March and later are not over
+    expect(leftOut(months, years, new Date(Date.UTC(2026, 2, 10)))).toEqual({ years: [], months: 1 })
+    expect(leftOut(months, years, new Date(Date.UTC(2027, 0, 1)))).toEqual({ years: [2026], months: 10 })
+  })
+})

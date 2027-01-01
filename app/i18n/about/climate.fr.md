@@ -1,4 +1,4 @@
-Le diagramme climatique d'une station météo montre comment se déroule son année : pour chaque mois, le maximum quotidien moyen, la température moyenne et le minimum quotidien moyen en courbes, et les précipitations en barres. Choisis une station du Service météorologique allemand (DWD) ou, partout dans le monde, une station de GHCN daily de la NOAA. Les mois sont moyennés sur 1991 à 2020, sur 1961 à 1990 ou sur toute la série de la station, et un tableau sous le diagramme donne les mêmes chiffres. **Jours à seuil** montre, pour chaque année, combien de jours de gel et de chaleur la station a connus.
+Le diagramme climatique d'une station météo montre comment se déroule son année : pour chaque mois, le maximum quotidien moyen, la température moyenne et le minimum quotidien moyen en courbes, et les précipitations en barres. Choisis une station du Service météorologique allemand (DWD) ou, partout dans le monde, une station de GHCN daily de la NOAA. Les mois sont moyennés sur 1991 à 2020, sur 1961 à 1990 ou sur toute la série de la station, et un tableau sous le diagramme donne les mêmes chiffres. **Jours à seuil** montre, pour chaque année, combien de jours de gel et de chaleur la station a connus. **Records** liste les années et les mois les plus chauds, les plus froids et les plus arrosés de la station.
 
 ## Exemple
 
@@ -29,3 +29,7 @@ Les jours d’une année qui passent un seuil, comptés comme le fait le service
 ### Pourquoi certaines barres sont-elles en creux ?
 
 Il manque des jours à l’année : il a pu y avoir plus de jours au-delà du seuil que ceux mesurés, et le nombre se lit « au moins ». Une telle année, dont l’année en cours, n’entre dans aucune moyenne.
+
+### Qu'est-ce qui compte comme record ?
+
+La valeur la plus haute ou la plus basse parmi les mois et les années mesurés et complets de cette station, pas du lieu ni du pays : une station ouverte tard ou fermée tôt n'a pas connu tous les extrêmes. Une année compte avec ses douze mois, un mois comme pour les moyennes. Les valeurs écrites de la même façon partagent un rang.
