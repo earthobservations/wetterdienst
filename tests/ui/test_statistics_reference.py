@@ -233,3 +233,22 @@ def test_a_server_that_keeps_nulls_counts_the_reference_years_of_every_station(
     response = client.get("/api/v1/statistics", params=params)
     assert response.status_code == 400, response.text
     assert "reference years" in response.text
+
+
+def test_a_station_that_opened_after_the_window_is_not_charged_where_nulls_are_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The walk does not open it, whatever is done with nulls."""
+    _serve_area(monkeypatch, "none", at(2026, 12, 31))
+    catalogue = DwdObservationRequest._all  # noqa: SLF001
+    start = pl.when(pl.col("station_id") == "00001").then(pl.lit(at(1990, 1, 1))).otherwise(pl.lit(at(2025, 1, 1)))
+    monkeypatch.setattr(
+        DwdObservationRequest,
+        "_all",
+        lambda self: catalogue(self).with_columns(start.cast(pl.Datetime("us", "UTC")).alias("start_timestamp")),
+    )
+    monkeypatch.setenv("WD_RESTAPI_MAX_STREAM_ROWS", "30000")
+    monkeypatch.setenv("WD_TS_DROP_NULLS", "false")
+    params = {**PARAMS, "stations": "00001,00002,00003", "by": "year,month", "timestamp": "2024-07"}
+    response = client.get("/api/v1/statistics", params=params)
+    assert response.status_code == 200, response.text

@@ -166,9 +166,10 @@ def cut_to_stations_read(also: StationsResult, stations: StationsResult) -> Stat
     """Give `also`, the same stations over a second window, with those alone whose second window may be read.
 
     The walk reads it for a station that returned rows in the request's own window, and the window of `also` says
-    nothing about that. Left out is a station the walk does not open, and one whose list ends or begins too far from
-    the window to have rows there, named or not, by the lag of `model.station_window`. Those kept may be more than are
-    read, which is what a limit may count, not fewer.
+    nothing about that. Left out is a station the walk does not open, one whose list begins after the window, and one
+    whose list ends too far before it to have rows there, named or not, by the lag of `model.station_window`; where
+    nulls are kept an end says nothing, as null rows are rows. Those kept may be more than are read, which is what a
+    limit may count, not fewer.
     """
     from wetterdienst.model.result import StationsFilter  # noqa: PLC0415
     from wetterdienst.model.station_window import can_have_data_in_window  # noqa: PLC0415
@@ -184,9 +185,10 @@ def cut_to_stations_read(also: StationsResult, stations: StationsResult) -> Stat
         # from `rank` stations at most: as many again are enough for those that turn out closed
         walked = walked.head(_station_ids_read(stations, df).len() + stations._rank)  # noqa: SLF001
     df = df.filter(df.get_column("station_id").is_in(walked.implode()))
-    # where nulls are kept, a station with none but null rows in the window is read for its reference years too
-    if stations.options.drop_nulls_effective and stations.end is not None and "start_timestamp" in df.columns:
-        df = df.filter(can_have_data_in_window(df, stations.start, stations.end))
+    if stations.end is not None and "start_timestamp" in df.columns:
+        # where nulls are kept, a station with none but null rows in the window is read for its reference years too
+        start = stations.start if stations.options.drop_nulls_effective else None
+        df = df.filter(can_have_data_in_window(df, start, stations.end))
     if ranked:
         # these are the stations: a rank over the second window would take others
         also = replace(also, _stations_filter=StationsFilter.ALL, _rank=None)
