@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
@@ -17,7 +16,6 @@ from starlette.testclient import TestClient
 from tests.model.statistics_stub import at, serve_custom
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui.cli import cli
-from wetterdienst.ui.limits import _count_second_files
 from wetterdienst.ui.restapi import app
 
 if TYPE_CHECKING:
@@ -203,23 +201,11 @@ def test_a_ranked_request_is_charged_the_reference_years_of_the_station_it_reads
     assert "reference years" in response.text
 
 
-@pytest.mark.parametrize(
-    ("window", "counted"),
-    [
-        ((1995, 2024), 4),
-        ((1981, 2030), 0),
-        ((2024, 2024), 30),
-        # the window ends at the start of its last day, so that year is counted again: too many, never too few
-        ((2000, 2010), 20),
-    ],
-)
-def test_the_files_of_the_years_both_windows_hold_are_counted_once(window: tuple[int, int], counted: int) -> None:
-    """A reader of one file a year asks a shared year once, whichever window it is in."""
-
-    class Values:
-        def _count_files(self, ids: list[str], start: dt.datetime, end: dt.datetime) -> int:
-            return len(ids) * (end.year - start.year + 1)
-
-    also = SimpleNamespace(df=pl.DataFrame({"station_id": [ID]}), start=at(1991, 1, 1), end=at(2020, 12, 31))
-    also.values = Values
-    assert _count_second_files(also, at(window[0], 1, 1), at(window[1], 12, 31)) == counted
+def test_a_named_station_whose_listed_end_lags_is_charged_the_reference_years(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The list ends some weeks before the window, the walk reads the named station all the same."""
+    _serve_area(monkeypatch, "00001", at(2024, 6, 1))
+    monkeypatch.setenv("WD_RESTAPI_MAX_STREAM_ROWS", "30000")
+    params = {**PARAMS, "stations": "00002,00003,00004", "by": "year,month", "timestamp": "2024-07"}
+    response = client.get("/api/v1/statistics", params=params)
+    assert response.status_code == 400, response.text
+    assert "reference years" in response.text
