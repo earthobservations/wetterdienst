@@ -460,7 +460,7 @@ class StatisticsPlan:
         """Give where the steps of a window begin, for the count of a series and of its groups alike.
 
         At its first step where the steps are finer than an hour, with a time zone for the hourly and 6-hourly ones
-        too; any other window begins where it says.
+        too; any other window is taken to begin where it says.
         """
         return _first_step(resolution, start) if self.zone or resolution in _STEP else start
 
@@ -1935,10 +1935,10 @@ def reduce_series(  # noqa: C901, PLR0915
                 .filter((pl.col("_cmin") <= now) & pl.col("_inside"))
                 .drop("_inside")
             )
-    # the groups that hold a reading are rows, also those `window` leaves without a value (GH-5436). A series coarser
-    # than its resolution has no window and no such groups
+    # where `expected` is known, the groups that hold a reading are rows, also those `window` leaves without a value
+    # (GH-5436); where it is not (a forecast), a group is made of values
     held = looked
-    if plan.window is not None and not _coarser(readings, series.resolution):
+    if plan.window is not None and expected is not None:
         held = keep(_keyed(readings, plan.year_start, calendar, plan.zone), plan.time_conditions)
         if not plan.by:
             held = held.with_columns(pl.lit(0).alias("_all"))

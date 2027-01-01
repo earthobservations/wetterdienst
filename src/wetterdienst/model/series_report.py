@@ -102,8 +102,8 @@ def searched_of(
       counted over the window too, so that it reads as all missing;
     - without one, from the first value to the last.
 
-    `first_step` moves the start of the window to the first step of a resolution at or after it, as the groups of
-    `statistics` with a time zone count it.
+    `first_step` moves the start of the window to the first step of a resolution at or after it, where the groups of
+    `statistics` count from there (`StatisticsPlan.first_step`).
 
     `gaps` is what the series lacks inside its own span, from its first value to its last, whatever the window says.
 

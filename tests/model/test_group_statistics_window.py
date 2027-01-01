@@ -549,3 +549,12 @@ def test_the_day_of_a_reading_is_listed_where_the_window_has_no_value(
         timezone=timezone,
     )
     assert [(row["day"], row["searched"]) for row in _rows(result)] == [(day, 0) for day in days]
+
+
+def test_a_forecast_lists_no_day_without_a_window_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A forecast expects nothing: its groups are made of values, so 1 June has none with 24-hour windows (GH-5436)."""
+    monkeypatch.setattr(DwdObservationRequest.metadata, "kind", "forecast")
+    readings = {at(2024, 6, 1) + dt.timedelta(hours=step): 1.0 for step in range(1, 48)}
+    result = _stats(monkeypatch, readings, "count", parameter=_HOURLY_RAIN, window="sum:24h", by="day")
+    assert [(row["day"], row["expected"]) for row in _rows(result)] == [(2, None)]
+    assert "incomplete-groups" not in [w["code"] for w in recorded_warnings()]
