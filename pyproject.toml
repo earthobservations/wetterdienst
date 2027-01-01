@@ -358,7 +358,9 @@ zizmor = { cmd = "zizmor .", executor = { type = "uv", no-sync = true } }
 # the pages of the documentation that the code makes (the API reference, the parameter glossary, the tables of the
 # extensions), as Markdown for the app, in .docs-generated/ (git-ignored). Needs no network (GH-3419)
 "docs:generate" = "uv run --group docs python docs/_gen/generate.py"
-"test:parallel" = "uv run pytest -vvv --numprocesses=auto -m 'not (explorer or cflake)'"
+# `--dist=worksteal`: a worker that has nothing left takes over tests of one that has. The slow tests of a provider are
+# next to each other, and with the default distribution one worker ran them alone for up to 40 minutes (GH-5458)
+"test:parallel" = "uv run pytest -vvv --numprocesses=auto --dist=worksteal -m 'not (explorer or cflake)'"
 "test:cflakes" = "uv run pytest -vvv -m cflake"
 # The offline selection, which `tests/conftest.py` holds to being offline by refusing non-local
 # names and addresses. Run on its own rather than as part of `test`, because the whole suite warms
@@ -382,9 +384,14 @@ zizmor = { cmd = "zizmor .", executor = { type = "uv", no-sync = true } }
 # exits non-zero at the end. A bare sequence stops at the first red task, and `cflake` tests then never
 # ran in the jobs that run `poe test` (GH-3829). Not `true`, which would turn a red run green
 test = { sequence = ["test:parallel", "test:cflakes"], ignore_fail = "return_non_zero" }
+# the tests that need the internet, and no other: what the pull request leg of the `remote` job runs, whose other tests
+# the `offline` job of the same OS and Python runs (GH-5458)
+"test:remote:parallel" = "uv run pytest -vvv --numprocesses=auto --dist=worksteal -m 'remote and not (explorer or cflake)'"
+"test:remote:cflakes" = "uv run pytest -vvv -m 'cflake and remote and not explorer'"
+"test:remote" = { sequence = ["test:remote:parallel", "test:remote:cflakes"], ignore_fail = "return_non_zero" }
 # For Windows CI
 test-slow = "uv run pytest"
-"coverage:parallel" = "uv run pytest --cov-report xml --cov wetterdienst tests/ --numprocesses=auto -m 'not (explorer or cflake)' --junitxml=junit-parallel.xml"
+"coverage:parallel" = "uv run pytest --cov-report xml --cov wetterdienst tests/ --numprocesses=auto --dist=worksteal -m 'not (explorer or cflake)' --junitxml=junit-parallel.xml"
 "coverage:cflakes" = "uv run pytest --cov-report xml --cov-append --cov wetterdienst tests/ -m cflake --junitxml=junit-cflakes.xml"
 coverage = [
     "coverage:parallel",
