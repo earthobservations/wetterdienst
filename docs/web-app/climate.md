@@ -42,12 +42,12 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
-<source media="(max-width: 640px)" srcset="/shots/climate/days-narrow-light.webp" width="780" height="1392">
-<img src="/shots/climate/days-wide-light.webp" alt="The threshold days of Hamburg-Fuhlsbüttel: one chart of bars for each of frost, ice, summer and hot days and tropical nights, a bar a year, with the average of 1991 to 2020 as a dashed line" width="1100" height="388" loading="lazy" :zoom="false">
+<source media="(max-width: 640px)" srcset="/shots/climate/days-narrow-light.webp" width="780" height="1512">
+<img src="/shots/climate/days-wide-light.webp" alt="The threshold days of Hamburg-Fuhlsbüttel: one chart of bars for each of frost, ice, summer and hot days and tropical nights, a bar a year, with the average of 1991 to 2020 as a dashed line" width="1100" height="408" loading="lazy" :zoom="false">
 </picture>
 <picture class="docs-shot docs-shot-dark">
-<source media="(max-width: 640px)" srcset="/shots/climate/days-narrow-dark.webp" width="780" height="1392">
-<img src="/shots/climate/days-wide-dark.webp" alt="The threshold days of Hamburg-Fuhlsbüttel: one chart of bars for each of frost, ice, summer and hot days and tropical nights, a bar a year, with the average of 1991 to 2020 as a dashed line" width="1100" height="388" loading="lazy" :zoom="false">
+<source media="(max-width: 640px)" srcset="/shots/climate/days-narrow-dark.webp" width="780" height="1512">
+<img src="/shots/climate/days-wide-dark.webp" alt="The threshold days of Hamburg-Fuhlsbüttel: one chart of bars for each of frost, ice, summer and hot days and tropical nights, a bar a year, with the average of 1991 to 2020 as a dashed line" width="1100" height="408" loading="lazy" :zoom="false">
 </picture>
 <figcaption>The threshold days of Hamburg. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
