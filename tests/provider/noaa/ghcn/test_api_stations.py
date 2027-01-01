@@ -24,6 +24,7 @@ from wetterdienst.exceptions import (
 )
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnMetadata, NoaaGhcnRequest
+from wetterdienst.provider.noaa.ghcn import api as ghcn_api
 from wetterdienst.provider.noaa.ghcn.api import LOST_LATITUDE_SIGN_STATIONS, LOST_LONGITUDE_SIGN_STATIONS
 from wetterdienst.util.network import File, download_file
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
@@ -956,7 +957,7 @@ def test_noaa_ghcn_daily_station_reporting_this_year_has_no_end(
     (`GM000010147  53.6350    9.9900 TMAX 1891 2026`). A station that stopped in an earlier year, last year
     included, ends on 31 December of that year, as it did.
     """
-    this_year = dt.datetime.now(dt.UTC).year
+    this_year = ghcn_api._utc_now().year  # noqa: SLF001
     contents = {
         "ghcnd-stations.txt": (
             "GM000010147  53.6350    9.9900   11.0    HAMBURG FUHLSBUETTEL           GSN     10147\n"
@@ -1706,3 +1707,26 @@ def test_noaa_ghcn_narrowed_daily_list_excuses_no_hourly_one(
 
     with pytest.raises(DownloadError, match="holds no station"):
         request.all()
+
+
+@pytest.mark.parametrize(
+    ("now", "open_since"),
+    [
+        (dt.datetime(2026, 12, 31, 23, 30, tzinfo=dt.UTC), 2026),
+        (dt.datetime(2027, 1, 1, 0, 30, tzinfo=dt.UTC), 2026),
+        (dt.datetime(2027, 2, 15, tzinfo=dt.UTC), 2026),
+        (dt.datetime(2027, 3, 31, 23, 59, tzinfo=dt.UTC), 2026),
+        (dt.datetime(2027, 4, 1, tzinfo=dt.UTC), 2027),
+    ],
+)
+def test_the_year_before_is_still_reporting_until_the_end_of_march(
+    monkeypatch: pytest.MonkeyPatch, now: dt.datetime, open_since: int
+) -> None:
+    """The inventory states years only, and on 1 January no station has reported in the new one (GH-5438)."""
+    monkeypatch.setattr(ghcn_api, "_utc_now", lambda: now)
+    years = pl.DataFrame({"first_year": [1900, 1900, 1900], "last_year": [2025, 2026, 2027]})
+
+    df = ghcn_api._years_to_timestamps(years, "first_year", "last_year")  # noqa: SLF001
+
+    ends = [end and (end.year, end.month, end.day) for end in df.get_column("end_timestamp")]
+    assert ends == [None if year >= open_since else (year, 12, 31) for year in (2025, 2026, 2027)]

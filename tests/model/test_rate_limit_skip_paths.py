@@ -13,6 +13,7 @@ meets is counted: what is held is "asked once", read off the server and not off 
 
 from __future__ import annotations
 
+import datetime as dt
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
@@ -448,7 +449,8 @@ def test_a_429_in_a_batch_of_meteofrance_resources_stops_the_retries_and_the_nex
     road.server.statuses["/climate/a.csv.gz"] = 503
     road.limit("/climate/b.csv.gz")
     road.server.contents["/climate/old.csv.gz"] = b"x"
-    recent = "previous 1950-2025"
+    # a bucket that ends in the running year is kept for minutes, whatever the year is (GH-5438)
+    recent = f"latest 1950-{dt.datetime.now(dt.UTC).year}"
     resources = [
         {"url": urls["a"], "title": recent},
         {"url": urls["b"], "title": recent},
