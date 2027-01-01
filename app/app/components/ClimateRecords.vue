@@ -64,10 +64,21 @@ const groups = computed(() => {
   return [yearly, monthly].map(lists => lists.filter(list => list.rows.length)).filter(lists => lists.length)
 })
 
-const span = computed(() => {
+const spanOf = (years: number[]) => years.length ? { from: Math.min(...years), to: Math.max(...years) } : null
+const spans = computed(() => {
   const today = new Date()
-  const years = Object.values(records.value).flatMap(one => finished(one.months, today).filter(month => month.value !== null).map(month => month.year))
-  return years.length ? { from: Math.min(...years), to: Math.max(...years) } : null
+  return (Object.keys(KINDS) as Quantity[]).map((quantity) => {
+    const years = finished(records.value[quantity].months, today).filter(month => month.value !== null).map(month => month.year)
+    return { quantity, span: spanOf(years) }
+  })
+})
+const span = computed(() => spanOf(spans.value.flatMap(one => one.span ? [one.span.from, one.span.to] : [])))
+// temperature and precipitation can start and end in different years, which the heading's alone would hide
+const differing = computed(() => {
+  const had = spans.value.filter(one => one.span)
+  if (new Set(had.map(one => `${one.span!.from}-${one.span!.to}`)).size < 2)
+    return ''
+  return had.map(one => `${t(one.quantity === 'temperature' ? 'climate.temperatureName' : 'climate.series.precipitation')}${t('common.colon')} ${one.span!.from}–${one.span!.to}`).join(' · ')
 })
 /** Whether a difference is a dash for want of an average */
 const undetermined = computed(() => groups.value.some(lists => lists.some(list => list.rows.some(row => row[3] === '–'))))
@@ -98,6 +109,9 @@ const left = computed(() => {
       <h2 class="text-lg font-bold">
         {{ t('climate.recordsTitle', span) }}
       </h2>
+      <p v-if="differing" class="text-sm" data-testid="climate-records-spans">
+        {{ differing }}
+      </p>
       <p class="text-sm text-muted">
         {{ reference === 'all' ? t('climate.recordsNoteAll') : t('climate.recordsNote', { period: referenceName }) }}
       </p>

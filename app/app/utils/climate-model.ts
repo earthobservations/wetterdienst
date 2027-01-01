@@ -90,13 +90,18 @@ export function readMonths(source: ClimateSource, temperature: StatisticsRespons
       return { year: group.year, month: group.month, value: group.complete && group.expected !== null && typeof value === 'number' ? value : null }
     })
   }
-  if (source === 'dwd' || meanOnly)
+  // of GHCN the TAVG is taken where it has a complete month, or where there is no maximum and minimum to make a midpoint of: else the midpoint's months stay,
+  // null as they are, so that what they lack can be told
+  if (source === 'dwd' || series.mean.some(month => month.value !== null) || (series.mean.length && !series.max.length && !series.min.length))
     return { series, method: 'daily' }
   const key = (one: Month) => one.year * 12 + one.month
   const minima = new Map(series.min.map(one => [key(one), one.value]))
-  series.mean = series.max.map((one) => {
-    const low = minima.get(key(one))
-    return { year: one.year, month: one.month, value: one.value === null || low === null || low === undefined ? null : (one.value + low) / 2 }
+  const maxima = new Map(series.max.map(one => [key(one), one.value]))
+  // every month either of the two has: a year of minima alone is one without a mean
+  series.mean = [...new Set([...series.max, ...series.min].map(key))].sort((a, b) => a - b).map((at) => {
+    const high = maxima.get(at)
+    const low = minima.get(at)
+    return { year: Math.floor((at - 1) / 12), month: (at - 1) % 12 + 1, value: high === null || high === undefined || low === null || low === undefined ? null : (high + low) / 2 }
   })
   return { series, method: 'midpoint' }
 }

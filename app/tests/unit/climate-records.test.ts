@@ -49,6 +49,14 @@ describe('the records of a station', () => {
     expect(leftOut(months, annualValues(months, 'sum'), new Date()).months).toBe(1)
   })
 
+  it('keeps the midpoint months of GHCN where TAVG has none, so that what they lack is told', () => {
+    const series = (parameter: string, years: number[]) => ({ parameter, groups: years.flatMap(year => Array.from({ length: 12 }, (_, index) => ({ year, month: index + 1, mean: 1, searched: 20, expected: 30, complete: false }))) })
+    const temperature = { series: [series('temperature_air_max_2m', [2001]), series('temperature_air_min_2m', [2000, 2001])] } as unknown as Parameters<typeof readMonths>[1]
+    const months = readMonths('ghcn', temperature, { series: [] } as unknown as Parameters<typeof readMonths>[1], { series: [] } as unknown as Parameters<typeof readMonths>[1])
+    expect(months.method).toBe('midpoint')
+    expect(leftOut(months.series.mean, annualValues(months.series.mean, 'mean'), new Date(Date.UTC(2027, 0, 1)))).toEqual({ years: [2000, 2001], months: 24 })
+  })
+
   afterEach(() => {
     vi.useRealTimers()
   })

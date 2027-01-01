@@ -361,4 +361,15 @@ describe('the climate of a place', () => {
     expect(wrapper.find('[data-testid="climate-records-wettestYears"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="climate-left-out"]').text()).toContain('Precipitation: 30 years')
   })
+
+  it('says the years of each quantity where they differ', async () => {
+    years = [1991, 2020]
+    change = (answer, query) => {
+      if (query.aggregate === 'mean')
+        answer.series!.forEach(series => Object.assign(series, { groups: (series.groups as unknown as Array<{ year: number }>).filter(group => group.year >= 2000) }))
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=records')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="climate-records-spans"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="climate-records-spans"]').text()).toBe('Temperature: 2000–2020 · Precipitation: 1991–2020')
+  })
 })
