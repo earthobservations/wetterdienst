@@ -103,7 +103,8 @@ export function readMonths(source: ClimateSource, temperature: StatisticsRespons
     const low = minima.get(at)
     return { year: Math.floor((at - 1) / 12), month: (at - 1) % 12 + 1, value: high === null || high === undefined || low === null || low === undefined ? null : (high + low) / 2 }
   })
-  return { series, method: 'midpoint' }
+  // (no month with a mean: nothing on the page is a midpoint, as at a station of rain alone)
+  return { series, method: series.mean.some(month => month.value !== null) ? 'midpoint' : 'daily' }
 }
 
 /** The normal of each calendar month, January first, of each series: none where the station has nothing of the series */
