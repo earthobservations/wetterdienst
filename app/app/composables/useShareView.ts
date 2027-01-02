@@ -24,12 +24,19 @@ export function useShareAddition() {
   return additionState()
 }
 
-/** Registers `addition` for as long as the calling tool lives */
+/**
+ * Registers `addition` for as long as the calling tool is on the page. A tool that is set aside is not gone (`KeepAlive`, while its tour shows a copy of it), and what it
+ * would add is of a view that is not shown: it adds nothing to a link made then, least of all the reader's position.
+ */
 export function provideShareAddition(addition: ShareAddition) {
   const state = additionState()
-  state.value = markRaw(addition)
-  onScopeDispose(() => {
-    if (state.value === addition)
+  const kept = markRaw(addition)
+  const take = () => {
+    if (state.value === kept)
       state.value = null
-  })
+  }
+  state.value = kept
+  onActivated(() => state.value = kept)
+  onDeactivated(take)
+  onScopeDispose(take)
 }

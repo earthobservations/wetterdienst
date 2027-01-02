@@ -650,14 +650,10 @@ function leaveDefaultPlace() {
   void nextTick(writeAddress)
 }
 
-// the tool is set aside, not gone, while the tour shows its copy (`KeepAlive`): it adds nothing to a link made then
-const aside = ref(false)
-onDeactivated(() => aside.value = true)
-onActivated(() => aside.value = false)
 if (!props.example) {
   provideShareAddition({
-    query: () => aside.value ? {} : linkOfDefault.value,
-    holdsPlace: () => !aside.value && !!defaultView.entry.value,
+    query: () => linkOfDefault.value,
+    holdsPlace: () => !!defaultView.entry.value,
   })
 }
 

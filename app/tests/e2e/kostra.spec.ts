@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { copiedText, stubClipboard } from './clipboard'
 import { gotoWaitsForHydration } from './hydration'
 
 // The Heavy-rainfall tool (GH-4500), by its main path in a browser: the point of the link, the table of 22 durations by 9 return periods,
@@ -153,6 +154,25 @@ test.describe('the heavy rainfall on a wide screen', () => {
     // a point chosen on the map is in the address, as it was
     await page.getByRole('application', { name: en.kostra.mapLabel }).click({ position: { x: 200, y: 120 } })
     await expect(page).toHaveURL(/\/kostra\?lat=[\d.]+&lon=[\d.]+$/)
+  })
+
+  test('puts nothing of the reader\'s position into a link made while the tour shows its example', async ({ page, context, baseURL }) => {
+    await context.grantPermissions(['geolocation'])
+    await context.setGeolocation({ latitude: 50.7313, longitude: 13.7516 })
+    await stubClipboard(page)
+    await open(page, baseURL!, '/kostra')
+    await page.getByTestId('use-my-location-button').click()
+    await expect(page.getByTestId('kostra-table')).toBeVisible()
+    await page.getByTestId('tour-start').first().click()
+    await expect(page.getByTestId('tour-hint')).toBeVisible()
+    // the button is behind the tour's shade for a pointer, and within reach of the keys
+    await page.getByTestId('share-button').press('Enter')
+    await expect.poll(async () => await copiedText(page)).toMatch(/\/kostra$/)
+    // after the tour the reader's point is theirs to share again
+    await page.getByTestId('tour-end').click()
+    await expect(page.getByTestId('kostra-point')).toContainText('Your position')
+    await page.getByTestId('share-button').press('Enter')
+    await expect.poll(async () => await copiedText(page)).toMatch(/\/kostra\?lat=50\.73\d*&lon=13\.75\d*$/)
   })
 
   test('says in words that a point outside the grid has no values: a note, no alert', async ({ page, baseURL }) => {
