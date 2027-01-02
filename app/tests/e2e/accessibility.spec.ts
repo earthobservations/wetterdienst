@@ -521,6 +521,15 @@ const STATES: State[] = [
     },
   },
   {
+    // and its records: six tables
+    page: 'climate',
+    state: 'records',
+    path: '/climate?station=00011&view=records',
+    reach: async (page) => {
+      await expect(page.getByTestId('climate-result').getByRole('table')).toHaveCount(6)
+    },
+  },
+  {
     // the comparison of two stations (GH-4826): the climate summary with its honesty block, the table and the twelve months of each measure
     page: 'compare',
     state: 'result',

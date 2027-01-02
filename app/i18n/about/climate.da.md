@@ -1,4 +1,4 @@
-Klimadiagrammet for en vejrstation viser, hvordan året forløber dér: for hver måned det gennemsnitlige dagsmaksimum, middeltemperaturen og det gennemsnitlige dagsminimum som linjer og nedbøren som søjler. Vælg en station fra den tyske vejrtjeneste (DWD) eller, hvor som helst i verden, en fra NOAA's GHCN daily. Månederne er gennemsnit over 1991 til 2020, over 1961 til 1990 eller over stationens hele serie, og en tabel under diagrammet har de samme tal. **Tærskeldage** viser for hvert år, hvor mange frost- og varmedage stationen havde.
+Klimadiagrammet for en vejrstation viser, hvordan året forløber dér: for hver måned det gennemsnitlige dagsmaksimum, middeltemperaturen og det gennemsnitlige dagsminimum som linjer og nedbøren som søjler. Vælg en station fra den tyske vejrtjeneste (DWD) eller, hvor som helst i verden, en fra NOAA's GHCN daily. Månederne er gennemsnit over 1991 til 2020, over 1961 til 1990 eller over stationens hele serie, og en tabel under diagrammet har de samme tal. **Tærskeldage** viser for hvert år, hvor mange frost- og varmedage stationen havde. **Rekorder** viser stationens varmeste, koldeste og vådeste år og måneder.
 
 ## Eksempel
 
@@ -26,6 +26,8 @@ NOAA angiver en døgnmiddeltemperatur for få stationer, så det viste gennemsni
 
 De dage i et år, der går ud over en tærskel, talt som hos den tyske vejrtjeneste: frostdøgn (minimum under 0 °C), isdøgn (maksimum under 0 °C), sommerdage (maksimum 25 °C eller mere), varme dage (maksimum 30 °C eller mere) og tropenætter (minimum 20 °C eller mere). Den stiplede linje er gennemsnittet for den valgte periode over de år, der ikke mangler nogen dag.
 
-### Hvorfor er nogle søjler hule?
-
 Året mangler dage, så der kan have været flere dage ud over tærsklen, end der blev målt: ved tallet står »mindst«. Et sådant år, også det igangværende, tæller ikke med i noget gennemsnit.
+
+### Hvad tæller som en rekord?
+
+Det højeste eller laveste blandt denne stations målte og komplette måneder og år, ikke stedets eller landets: en station, der begyndte sent eller stoppede tidligt, har ikke oplevet alle yderpunkter. Et år tæller med alle tolv måneder, en måned som ved gennemsnittene. Værdier, der skrives ens, deler en plads.

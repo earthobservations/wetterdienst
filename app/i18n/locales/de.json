@@ -2706,10 +2706,31 @@
   },
   "climate": {
     "title": "Klima eines Ortes",
-    "subtitle": "Temperatur und Niederschlag im Lauf des Jahres und die Frost- und Hitzetage jedes Jahres, an einer Wetterstation in Deutschland oder anderswo auf der Welt.",
+    "subtitle": "Temperatur und Niederschlag über die Monate des Jahres, die Frost- und Hitzetage jedes Jahres und die wärmsten, kältesten und nassesten Jahre und Monate an einer Wetterstation in Deutschland oder anderswo auf der Welt.",
     "aboutButton": "Über das Klima eines Ortes",
     "station": "Station",
     "since": "seit {year}",
+    "recordsTitle": "Rekorde der Station, {from} bis {to}",
+    "recordsNote": "Ein Rekord gilt hier für die gemessenen und vollständigen Monate dieser Station, nicht für den Ort oder das Land. Ein Jahr zählt mit allen zwölf Monaten; bei der Temperatur dürfen einem Monat 10 Tage fehlen, höchstens 4 in Folge, beim Niederschlag keiner. Der laufende Monat und das laufende Jahr werden nicht gereiht. Die Abweichung bezieht sich auf das Mittel {period}, bei einem Monat auf das Mittel desselben Kalendermonats.",
+    "recordsNoteAll": "Ein Rekord gilt hier für die gemessenen und vollständigen Monate dieser Station, nicht für den Ort oder das Land. Ein Jahr zählt mit allen zwölf Monaten; bei der Temperatur dürfen einem Monat 10 Tage fehlen, höchstens 4 in Folge, beim Niederschlag keiner. Der laufende Monat und das laufende Jahr werden nicht gereiht. Die Abweichung bezieht sich auf das Mittel der gesamten Reihe, bei einem Monat auf das Mittel desselben Kalendermonats.",
+    "rank": "Nr.",
+    "value": "Wert",
+    "difference": "Abweichung",
+    "leftOut": "Nicht gereiht, weil Tage fehlen:",
+    "leftYears": "{count} Jahr ({years}) | {count} Jahre ({years})",
+    "leftMonths": "{count} Monat | {count} Monate",
+    "temperatureName": "Temperatur",
+    "nothingLeftOut": "Kein abgelaufenes Jahr und kein abgelaufener Monat fehlt wegen fehlender Tage.",
+    "noDifference": "Keine Abweichung, wo es kein Mittel gibt: nötig sind {needed} vollständige Jahre aus {period}.",
+    "noDifferenceAll": "Keine Abweichung, wo es kein Mittel gibt: nötig sind {needed} vollständige Jahre.",
+    "records": {
+      "warmestYears": "Wärmste Jahre",
+      "coldestYears": "Kälteste Jahre",
+      "wettestYears": "Nasseste Jahre",
+      "warmestMonths": "Wärmste Monate",
+      "coldestMonths": "Kälteste Monate",
+      "wettestMonths": "Nasseste Monate"
+    },
     "reference": "Bezugszeitraum",
     "wholeRecord": "gesamte Reihe",
     "chartTitle": "Klimadiagramm, {period}",
@@ -2761,7 +2782,8 @@
     "noTemperature": "Diese Station hat keine Tageshöchst- oder -tiefsttemperatur zum Zählen.",
     "views": {
       "chart": "Klimadiagramm",
-      "days": "Kenntage"
+      "days": "Kenntage",
+      "records": "Rekorde"
     },
     "thresholds": {
       "frost": {

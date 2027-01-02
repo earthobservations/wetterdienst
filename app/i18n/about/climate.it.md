@@ -1,4 +1,4 @@
-Il climogramma di una stazione meteorologica mostra com'è il suo anno: per ogni mese la massima giornaliera media, la temperatura media e la minima giornaliera media come linee, e la precipitazione come barre. Scegli una stazione del Servizio meteorologico tedesco (DWD) o, in qualsiasi parte del mondo, una di GHCN daily della NOAA. I mesi sono mediati dal 1991 al 2020, dal 1961 al 1990 o su tutta la serie della stazione, e una tabella sotto il grafico riporta le stesse cifre. **Giorni di soglia** mostra per ogni anno quanti giorni di gelo e di caldo ha avuto la stazione.
+Il climogramma di una stazione meteorologica mostra com'è il suo anno: per ogni mese la massima giornaliera media, la temperatura media e la minima giornaliera media come linee, e la precipitazione come barre. Scegli una stazione del Servizio meteorologico tedesco (DWD) o, in qualsiasi parte del mondo, una di GHCN daily della NOAA. I mesi sono mediati dal 1991 al 2020, dal 1961 al 1990 o su tutta la serie della stazione, e una tabella sotto il grafico riporta le stesse cifre. **Giorni di soglia** mostra per ogni anno quanti giorni di gelo e di caldo ha avuto la stazione. **Record** elenca gli anni e i mesi più caldi, più freddi e più piovosi della stazione.
 
 ## Esempio
 
@@ -26,6 +26,8 @@ La NOAA fornisce la temperatura media giornaliera per poche stazioni, quindi la 
 
 I giorni di un anno che superano una soglia, contati come fa il servizio meteorologico tedesco: giorni di gelo (minima sotto 0 °C), giorni di ghiaccio (massima sotto 0 °C), giorni estivi (massima di 25 °C o più), giorni caldi (massima di 30 °C o più) e notti tropicali (minima di 20 °C o più). La linea tratteggiata è la media del periodo scelto, sugli anni a cui non manca alcun giorno.
 
-### Perché alcune barre sono vuote?
-
 All’anno mancano dei giorni, quindi i giorni oltre la soglia possono essere stati più di quelli misurati: il numero si legge «almeno». Un anno così, compreso quello in corso, non entra in nessuna media.
+
+### Che cosa conta come record?
+
+Il valore più alto o più basso tra i mesi e gli anni misurati e completi di questa stazione, non del luogo o del paese: una stazione avviata tardi o chiusa presto non ha visto tutti gli estremi. Un anno conta con tutti i dodici mesi, un mese come per le medie. I valori scritti allo stesso modo condividono la posizione.

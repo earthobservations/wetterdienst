@@ -92,4 +92,22 @@ test.describe('the climate of a place', () => {
     expect(backend.unanswered).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   })
+
+  test('lists the records from the months of the chart, without asking again, and fits 320 px', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    const backend = await mockBackend(page, baseURL!)
+    const requests: string[] = []
+    page.on('request', request => requests.push(request.url()))
+    await page.goto(LINK)
+    const result = page.getByTestId('climate-result')
+    await expect(result.getByRole('img')).toBeVisible()
+    await page.getByRole('radio', { name: 'Records' }).click()
+    await expect(page).toHaveURL(/view=records/)
+    await expect(result.getByRole('table')).toHaveCount(6)
+    await expect(result).toContainText('measured and complete months')
+    await backend.idle()
+    expect(backend.unanswered).toEqual([])
+    expect(statistics(requests)).toHaveLength(2)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  })
 })

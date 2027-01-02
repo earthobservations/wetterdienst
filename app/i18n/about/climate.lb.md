@@ -1,4 +1,4 @@
-D'Klimadiagramm vun enger Wiederstatioun weist, wéi hiert Joer verleeft: fir all Mount dat duerchschnëttlecht Dagesmaximum, d'Duerchschnëttstemperatur an dat duerchschnëttlecht Dagesminimum als Linnen an den Nidderschlag als Sailen. Wiel eng Statioun vum däitsche Wiederdéngscht (DWD) oder, iwwerall op der Welt, eng vun NOAA GHCN daily. D'Méint ginn iwwer 1991 bis 2020, iwwer 1961 bis 1990 oder iwwer déi ganz Serie vun der Statioun gemëttelt, an eng Tabell ënnert dem Diagramm huet déiselwecht Zuelen. **Schwellendeeg** weist fir all Joer, wéi vill Frascht- an Hëtzdeeg d’Statioun hat.
+D'Klimadiagramm vun enger Wiederstatioun weist, wéi hiert Joer verleeft: fir all Mount dat duerchschnëttlecht Dagesmaximum, d'Duerchschnëttstemperatur an dat duerchschnëttlecht Dagesminimum als Linnen an den Nidderschlag als Sailen. Wiel eng Statioun vum däitsche Wiederdéngscht (DWD) oder, iwwerall op der Welt, eng vun NOAA GHCN daily. D'Méint ginn iwwer 1991 bis 2020, iwwer 1961 bis 1990 oder iwwer déi ganz Serie vun der Statioun gemëttelt, an eng Tabell ënnert dem Diagramm huet déiselwecht Zuelen. **Schwellendeeg** weist fir all Joer, wéi vill Frascht- an Hëtzdeeg d’Statioun hat. **Rekorder** nennt déi wäermst, keelst an naassst Joren a Méint vun der Statioun.
 
 ## Beispill
 
@@ -26,6 +26,8 @@ D'NOAA gëtt just fir wéineg Statiounen eng Dagesduerchschnëttstemperatur, dof
 
 D’Deeg vun engem Joer iwwer oder ënner enger Schwell, gezielt wéi beim däitsche Wiederdéngscht: Fraschtdeeg (Minimum ënner 0 °C), Äisdeeg (Maximum ënner 0 °C), Summerdeeg (Maximum 25 °C oder méi), waarm Deeg (Maximum 30 °C oder méi) an Tropennuechten (Minimum 20 °C oder méi). Déi gestréchelt Linn ass den Duerchschnëtt vun der gewielter Period iwwer d’Joren, an deenen keen Dag feelt.
 
-### Firwat sinn e puer Sailen huel?
-
 Dem Joer feelen Deeg, et kënne also méi Deeg iwwer oder ënner der Schwell gewiescht sinn, wéi gemooss goufen: bei der Zuel steet „op d’mannst“. Esou e Joer, och dat lafend, zielt an keen Duerchschnëtt.
+
+### Wat zielt als Rekord?
+
+Dat Héchst oder Niddregst ënnert de gemoossenen a komplette Méint a Joren vun dëser Statioun, net vun der Plaz oder dem Land: eng Statioun, déi spéit ugefaang oder fréi opgehalen huet, huet net all Extrem erlieft. E Joer zielt mat all zwielef Méint, e Mount wéi bei de Moyennen. Wäerter, déi d'selwecht geschriwwe ginn, deelen eng Plaz.

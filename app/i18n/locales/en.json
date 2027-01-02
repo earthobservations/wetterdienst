@@ -2706,10 +2706,31 @@
   },
   "climate": {
     "title": "Climate of a place",
-    "subtitle": "Temperature and precipitation over the months of the year, and the days of frost and heat of each year, at a weather station in Germany or anywhere else in the world.",
+    "subtitle": "Temperature and precipitation over the months of the year, the days of frost and heat of each year, and the warmest, coldest and wettest years and months, at a weather station in Germany or anywhere else in the world.",
     "aboutButton": "About climate of a place",
     "station": "Station",
     "since": "since {year}",
+    "recordsTitle": "Records of the station, {from} to {to}",
+    "recordsNote": "A record here is of this station's measured and complete months, not of the place or the country. A year counts with all twelve months; a month's temperature may lack 10 days, no more than 4 in a row, its precipitation none. The month and the year still running are not ranked. The difference is to the average of {period}; for a month, to that of the same calendar month.",
+    "recordsNoteAll": "A record here is of this station's measured and complete months, not of the place or the country. A year counts with all twelve months; a month's temperature may lack 10 days, no more than 4 in a row, its precipitation none. The month and the year still running are not ranked. The difference is to the average of the whole record; for a month, to that of the same calendar month.",
+    "rank": "#",
+    "value": "Value",
+    "difference": "Difference",
+    "leftOut": "Not ranked, because days are missing:",
+    "leftYears": "{count} year ({years}) | {count} years ({years})",
+    "leftMonths": "{count} month | {count} months",
+    "temperatureName": "Temperature",
+    "nothingLeftOut": "No finished year or month is left out for missing days.",
+    "noDifference": "No difference where there is no average: {needed} complete years of {period} are needed.",
+    "noDifferenceAll": "No difference where there is no average: {needed} complete years are needed.",
+    "records": {
+      "warmestYears": "Warmest years",
+      "coldestYears": "Coldest years",
+      "wettestYears": "Wettest years",
+      "warmestMonths": "Warmest months",
+      "coldestMonths": "Coldest months",
+      "wettestMonths": "Wettest months"
+    },
     "reference": "Reference period",
     "wholeRecord": "whole record",
     "chartTitle": "Climate chart, {period}",
@@ -2761,7 +2782,8 @@
     "noTemperature": "This station has no daily maximum or minimum temperature to count.",
     "views": {
       "chart": "Climate chart",
-      "days": "Threshold days"
+      "days": "Threshold days",
+      "records": "Records"
     },
     "thresholds": {
       "frost": {

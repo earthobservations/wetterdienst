@@ -318,4 +318,58 @@ describe('the climate of a place', () => {
     expect(wrapper.text()).not.toContain('Tap a bar')
     expect(wrapper.text()).not.toContain('Years with missing days')
   })
+
+  it('ranks the records from the months of the chart, and says what is not ranked', async () => {
+    years = [1991, 2020]
+    change = (answer, query) => {
+      // one warm year, and a month of it that the station did not read in another
+      for (const series of answer.series!) {
+        for (const group of series.groups as unknown as Array<{ year: number, month: number, mean?: number, complete: boolean }>) {
+          if (query.aggregate === 'mean' && group.year === 2000)
+            group.mean = group.mean! + 2
+          if (query.aggregate === 'mean' && group.year === 1995 && group.month === 3)
+            group.complete = false
+        }
+      }
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=records')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="climate-records-warmestYears"]').exists()).toBe(true))
+    expect(asked).toHaveLength(2)
+    const text = wrapper.text()
+    expect(text).toContain('Records of the station, 1991 to 2020')
+    expect(text).toContain('measured and complete months')
+    const warmest = wrapper.find('[data-testid="climate-records-warmestYears"] tbody tr').findAll('td, th').map(cell => cell.text())
+    expect(warmest.slice(0, 2)).toEqual(['1', '2000'])
+    // 2 °C over every other year, of which the average is made with it: 30 years, one of them without a March
+    expect(warmest[3]).toBe('+1.9 °C')
+    // 29 years that read the same share a rank, and have one difference
+    const coldest = wrapper.findAll('[data-testid="climate-records-coldestYears"] tbody tr')
+    expect(new Set(coldest.map(row => row.findAll('td')[0]!.text()))).toEqual(new Set(['1']))
+    expect(new Set(coldest.map(row => row.findAll('td')[2]!.text())).size).toBe(1)
+    expect(wrapper.find('[data-testid="climate-left-out"]').text()).toContain('Temperature: 1 year (1995)')
+    expect(wrapper.find('[data-testid="climate-left-out"]').text()).toContain('Temperature: 1 month')
+  })
+
+  it('says of a series whose every month lacks days that it is not ranked', async () => {
+    years = [1991, 2020]
+    change = (answer, query) => {
+      if (query.aggregate === 'sum')
+        answer.series!.forEach(series => (series.groups as unknown as Array<{ complete: boolean }>).forEach(group => group.complete = false))
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=records')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="climate-left-out"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="climate-records-wettestYears"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="climate-left-out"]').text()).toContain('Precipitation: 30 years')
+  })
+
+  it('says the years of each quantity where they differ', async () => {
+    years = [1991, 2020]
+    change = (answer, query) => {
+      if (query.aggregate === 'mean')
+        answer.series!.forEach(series => Object.assign(series, { groups: (series.groups as unknown as Array<{ year: number }>).filter(group => group.year >= 2000) }))
+    }
+    const wrapper = await mountAt('/climate?station=01975&view=records')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="climate-records-spans"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="climate-records-spans"]').text()).toBe('Temperature: 2000–2020 · Precipitation: 1991–2020')
+  })
 })
