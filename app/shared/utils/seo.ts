@@ -87,6 +87,7 @@ export const SEO_ROUTES: readonly SeoRoute[] = [
 export const NOT_INDEXED: Readonly<Record<string, string>> = {
   '/widget': 'the forecast of /meteogram without the page around it, for other sites to frame; not a page to find',
   '/settings': 'the visitor\'s own settings, kept in their browser; nothing a search could show',
+  '/places': 'the visitor\'s own saved places, kept in their browser; nothing a search could show',
 }
 
 /**
@@ -97,6 +98,7 @@ export const NOT_INDEXED: Readonly<Record<string, string>> = {
 export const NOT_INDEXED_TITLES: Readonly<Record<string, string>> = {
   '/widget': 'nav.meteogram',
   '/settings': 'settings.title',
+  '/places': 'places.title',
 }
 
 /** The key of the title of the home page, which is not a page's name and is not followed by the app's name */

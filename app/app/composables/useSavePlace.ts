@@ -17,7 +17,7 @@ const NOTICE_MS = 5_000
 /**
  * Saving and removing a place with the notice every surface gives (GH-4793): a toast that says what was done, with Undo, which puts the list back as it was
  * (the place an entry had and whether it was the default included; `useSavedPlaces.restore`). One press of the Save control saves, the next removes; the
- * panel's remove button removes. A full list is told in words, with the way to manage it, and nothing is dropped.
+ * remove item of "My places" removes. A full list is told in words, with the way to the page of the list, and nothing is dropped.
  *
  * `focusBack` is where the focus goes when Undo is used from the keyboard: the control that was pressed (the toast and its button are then replaced by the
  * notice of the undo, and a focus on a button that is gone would be lost).
@@ -26,7 +26,7 @@ export function useSavePlace() {
   const { t } = useI18n()
   const toast = useToast()
   const saved = useSavedPlaces()
-  const manager = useSavedPlacesManager()
+  const localePath = useAppLocalePath()
 
   /**
    * Shows a notice in the one toast, new or in place of the one before. A toast that is merged into the one before keeps that one's close timer (the toaster
@@ -79,12 +79,12 @@ export function useSavePlace() {
       type: 'background',
       duration: UNDO_MS,
       actions: [{
-        label: t('savedPlaces.manageShort'),
+        label: t('places.title'),
         color: 'neutral',
         variant: 'outline',
         size: 'md',
         class: 'min-h-11 min-w-11',
-        onClick: () => { void manager.request() },
+        onClick: () => { void navigateTo(localePath('/places')) },
       }],
     })
   }

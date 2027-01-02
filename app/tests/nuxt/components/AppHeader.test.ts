@@ -121,7 +121,10 @@ describe('the tabs that do not fit', () => {
   const more = (wrapper: Header) => wrapper.find('[data-testid="nav-more-button"]')
   const inMore = async (wrapper: Header) => {
     await more(wrapper).trigger('click')
-    return wrapper.findAll('[data-testid="nav-more-panel"] li').map(item => item.attributes('data-tool'))
+    // "My places" has no tab and is at the end of the menu whatever fits (GH-4793): the tools are what is before it
+    const keys = wrapper.findAll('[data-testid="nav-more-panel"] li').map(item => item.attributes('data-tool'))
+    expect(keys.at(-1)).toBe('places')
+    return keys.slice(0, -1)
   }
 
   it('are measured in a copy of the row that is in the page only where the tabs are (from 64 rem): none of it, and nothing inert, below', async () => {
@@ -156,18 +159,35 @@ describe('the tabs that do not fit', () => {
     expect(wrapper.findAll('[inert]')).toHaveLength(0)
   })
 
-  it('are all in the row, with no More button, where the room holds them', async () => {
+  it('are all in the row where the room holds them and the More button, which then holds "My places" alone (GH-4793)', async () => {
     stubWidths()
-    room = 1150
+    room = 1210
     const wrapper = await mountHeader()
     expect(tabs(wrapper)).toEqual(DEFAULT)
-    expect(more(wrapper).exists()).toBe(false)
+    expect(await inMore(wrapper)).toEqual([])
+    expect(wrapper.find('[data-testid="nav-more-panel"] a').attributes('href')).toBe('/places')
+    // the button takes room of its own: a pixel short of it, the last tab goes into the menu
+    room = 1209
+    expect(tabs(await mountHeader())).toEqual(DEFAULT.slice(0, 9))
+  })
+
+  it('mark the More button on "My places", and its link in the menu; the header\'s star is for a phone (hidden from 64 rem)', async () => {
+    stubWidths()
+    room = 900
+    const wrapper = await mountHeader('/places')
+    expect(more(wrapper).attributes('aria-current')).toBe('true')
+    await more(wrapper).trigger('click')
+    expect(wrapper.find('[data-testid="nav-more-panel"] a[href="/places"]').attributes('aria-current')).toBe('page')
+    const star = wrapper.find('[data-testid="header-places"]')
+    expect(star.attributes('href')).toBe('/places')
+    expect(star.attributes('aria-current')).toBe('page')
+    expect(star.classes()).toContain('lg:hidden')
   })
 
   it('go from the end into the More menu, which is after the last tab that stays, and each is a link in it', async () => {
     stubWidths()
-    // ten tabs miss by a pixel: nine are left with the button, which is 60 px for the tab that goes
-    room = 1149
+    // ten tabs and the button miss by a pixel: nine are left with the button
+    room = 1209
     const wrapper = await mountHeader()
     expect(tabs(wrapper)).toEqual(DEFAULT.slice(0, 9))
     expect(more(wrapper).exists()).toBe(true)
@@ -175,7 +195,7 @@ describe('the tabs that do not fit', () => {
     const narrower = await mountHeader()
     expect(tabs(narrower)).toEqual(DEFAULT.slice(0, 6))
     expect(await inMore(narrower)).toEqual(['history', 'map', 'kostra', 'query'])
-    expect(narrower.findAll('[data-testid="nav-more-panel"] a').map(link => link.attributes('href'))).toEqual(['/history', '/map', '/kostra', '/query'])
+    expect(narrower.findAll('[data-testid="nav-more-panel"] a').map(link => link.attributes('href'))).toEqual(['/history', '/map', '/kostra', '/query', '/places'])
   })
 
   it('keep every tool one click away, whatever the room: the tabs and the menu are the ten, in the order the reader chose', async () => {
@@ -241,17 +261,15 @@ describe('the tabs that do not fit', () => {
       vi.unstubAllGlobals()
     })
 
-    it('goes to the tab that takes the place of the More button, where every tab fits after a resize', async () => {
+    it('stays on the More button, where every tab fits after a resize: the button stays for "My places"', async () => {
       stubWidths()
       room = 900
       const wrapper = await mountHeader()
       ;(more(wrapper).element as HTMLElement).focus()
       expect(document.activeElement).toBe(more(wrapper).element)
       resize(10_000)
-      await vi.waitFor(() => expect(more(wrapper).exists()).toBe(false))
-      // the first tool that was in the menu is the one the button gave its place to
-      await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.getAttribute('href')).toBe('/history'))
-      expect(wrapper.find('nav ul').element.contains(document.activeElement)).toBe(true)
+      await vi.waitFor(() => expect(wrapper.findAll('nav ul a.nav-tab')).toHaveLength(10))
+      expect(document.activeElement).toBe(more(wrapper).element)
     })
 
     it('goes to the tab of the item it was on, where that tool now fits', async () => {
@@ -266,7 +284,7 @@ describe('the tabs that do not fit', () => {
       // the item the focus was on is still in the menu: nothing is moved
       expect(more(wrapper).exists()).toBe(true)
       resize(10_000)
-      await vi.waitFor(() => expect(more(wrapper).exists()).toBe(false))
+      await vi.waitFor(() => expect(wrapper.findAll('nav ul a.nav-tab')).toHaveLength(10))
       await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.getAttribute('href')).toBe('/kostra'))
     })
 

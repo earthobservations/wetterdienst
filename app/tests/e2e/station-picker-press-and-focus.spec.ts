@@ -14,24 +14,6 @@ const COMPARE = '/compare?side=dwd/observation/03379&side=dwd/observation/01975'
 test.describe('the comparison on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test('keeps the focus on the page where a removal is undone in a folded side', async ({ page, baseURL }) => {
-    await mockBackend(page, baseURL!)
-    await page.addInitScript(() => {
-      const town = (id: string, name: string) => ({ id, kind: 'town', name, region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 })
-      localStorage.setItem('wd-places', JSON.stringify({ v: 1, default: null, places: [town('p1', 'Bad Tölz'), town('p2', 'Lenggries')] }))
-    })
-    await page.goto(COMPARE)
-    const side = page.getByTestId('compare-side-b')
-    await side.getByTestId('compare-change-b').click()
-    await side.getByTestId('saved-places-manage').click()
-    await side.getByTestId('saved-places-panel').locator('[data-saved-action="remove"]').first().click()
-    await side.getByTestId('compare-done-b').click()
-
-    await page.getByRole('button', { name: 'Undo', exact: true }).focus()
-    await page.keyboard.press('Enter')
-    await expect(side.getByTestId('compare-change-b')).toBeFocused()
-  })
-
   test('draws the remembered map of a side that was folded, once it is opened', async ({ page, baseURL }) => {
     await mockBackend(page, baseURL!)
     await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ compare: 'map' })))

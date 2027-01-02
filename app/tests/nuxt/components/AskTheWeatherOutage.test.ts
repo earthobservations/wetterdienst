@@ -391,7 +391,6 @@ describe('a saved town', () => {
   beforeEach(() => {
     clearNuxtState('saved-places')
     clearNuxtState('saved-places-kept')
-    clearNuxtState('saved-places-hosts')
     clearNuxtState('place')
     useToast().clear()
     usePlace().place.value = DEFAULT_PLACE

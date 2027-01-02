@@ -68,8 +68,8 @@ describe('the tab bar of the narrow layout', () => {
 
     it('has all ten tools, the Home page and the link to the chooser, with the default choice', async () => {
       const tools = links(await openSheet())
-      expect(tools.map(link => link.textContent!.replace(/, (in the bar|only in the Menu)$/, '').trim())).toEqual(['Home', 'Forecast', 'Explorer', 'Climate stripes', 'Radar', 'Climate', 'Compare', 'History', 'Map', 'Heavy rainfall', 'Query', 'Arrange tools'])
-      expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/climate', '/compare', '/history', '/map', '/kostra', '/query', '/settings#bar'])
+      expect(tools.map(link => link.textContent!.replace(/, (in the bar|only in the Menu)$/, '').trim())).toEqual(['Home', 'Forecast', 'Explorer', 'Climate stripes', 'Radar', 'Climate', 'Compare', 'History', 'Map', 'Heavy rainfall', 'Query', 'My places', 'Arrange tools'])
+      expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/climate', '/compare', '/history', '/map', '/kostra', '/query', '/places', '/settings#bar'])
     })
 
     it('has the documentation in the reference part, once, as a page of the app, and the code and the package as outside links in the project\'s (GH-3419, GH-4672)', async () => {

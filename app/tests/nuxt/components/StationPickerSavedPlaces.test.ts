@@ -58,7 +58,6 @@ const babelsberg = { kind: 'town' as const, name: 'Babelsberg', region: 'Branden
 
 beforeEach(() => {
   clearNuxtState('saved-places')
-  clearNuxtState('saved-places-hosts')
   requests.length = 0
   nearest = [potsdam]
   byId = {}

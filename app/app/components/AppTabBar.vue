@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EXTERNAL, inSection, PROJECT, REFERENCE_MENU } from '~/utils/sections'
+import { EXTERNAL, inSection, PLACES, PROJECT, REFERENCE_MENU } from '~/utils/sections'
 
 // The navigation of the narrow layout (GH-3518): four tools as tabs at the foot of the window, where a thumb
 // reaches them, and a fifth that opens the rest (the home page, the tools, the reference, the project,
@@ -67,7 +67,7 @@ const sheetTools = computed(() => [
 // and the settings. The home page and the legal pages are not among them.
 // (a section that is under Reference too is listed there and not again under the project: the sheet lists it once)
 const projectSections = PROJECT.filter(section => !section.alsoIn?.includes('reference'))
-const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJECT].some(section => isCurrent(section.to)))
+const inSheet = computed(() => [...menuTools.value, PLACES, ...REFERENCE_MENU, ...PROJECT].some(section => isCurrent(section.to)))
 </script>
 
 <template>
@@ -134,6 +134,12 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJEC
                 <span class="tool-mark" aria-hidden="true" />
                 <ToolTile :tile="tool.tile" :icon="tool.icon" size="2rem" />
                 {{ t(tool.label) }}<span class="sr-only">, {{ t(tool.group === 'bar' ? 'shell.toolInBar' : 'shell.toolMenuOnly') }}</span>
+              </NuxtLink>
+            </li>
+            <li>
+              <NuxtLink :to="localePath(PLACES.to)" class="sheet-link" :aria-current="isCurrent(PLACES.to) ? 'page' : undefined" @click="open = false">
+                <ToolTile :tile="PLACES.tile" :icon="PLACES.icon" size="2rem" />
+                {{ t(PLACES.label) }}
               </NuxtLink>
             </li>
             <li>

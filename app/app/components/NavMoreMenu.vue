@@ -5,11 +5,13 @@ import { inSection } from '~/utils/sections'
 // The tools of the wide header that do not fit in its row (GH-4500), at the end of the list of tabs: the header measures its tabs in the
 // reader's language at the width it has (`AppHeader.vue`, `utils/header-fit.ts`) and the tools that do not fit, from the end, are here, each
 // with its tile and the sentence that says what it is for, as the reference's panel has them. A disclosure of links, as the reference is
-// (`useNavDisclosure`). The button is marked as the tab of a page is where the page is one of these tools, so that the reader sees which
+// (`useNavDisclosure`). After the tools come the pages that have no tab (`pages`: "My places"), so the menu is always there. The button is marked as the tab of a page is where the page is one of these tools, so that the reader sees which
 // tool they are in when its tab is not in the row.
 const props = defineProps<{
   /** The tools that are in the menu, in the order of the header */
   tools: readonly Section[]
+  /** Pages that have no tab and are always in the menu, after the tools */
+  pages?: readonly Section[]
 }>()
 
 const { t } = useI18n()
@@ -19,7 +21,8 @@ const root = useTemplateRef<HTMLElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const { open, panelId, onFocusout } = useNavDisclosure(root, trigger)
 
-const current = computed(() => props.tools.some(tool => inSection(tool, pagePath.value)))
+const entries = computed(() => [...props.tools, ...props.pages ?? []])
+const current = computed(() => entries.value.some(entry => inSection(entry, pagePath.value)))
 </script>
 
 <template>
@@ -45,7 +48,7 @@ const current = computed(() => props.tools.some(tool => inSection(tool, pagePath
       data-testid="nav-more-panel"
     >
       <ul class="flex flex-col gap-0.5">
-        <li v-for="tool in tools" :key="tool.key" :data-tool="tool.key">
+        <li v-for="(tool, index) in entries" :key="tool.key" :data-tool="tool.key" :class="index === tools.length && index > 0 ? 'mt-1 border-t border-default pt-1' : ''">
           <NuxtLink
             :to="navTarget(tool.to)"
             class="flex items-start gap-3 rounded-lg p-3 hover:bg-elevated aria-[current=page]:bg-elevated"
