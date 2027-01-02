@@ -134,8 +134,9 @@ The extension of a file decides its format, and a database target is a connectio
 - **`--with-sources`** · true or false · default `false`
 
   List the files the values were read from in the `metadata` block of JSON output, with the SHA-256 of each: see
-  [the files an answer was read from](../restapi/values.md#the-files-an-answer-was-read-from). A `--target` file
-  needs `--with-metadata` beside it, where the command has it.
+  [the files an answer was read from](../restapi/values.md#the-files-an-answer-was-read-from). With `--target`, a
+  Parquet, NetCDF or Zarr file holds the list, and any other file needs `--with-metadata`, which writes it beside the
+  file. A database has no place for it: that, and a file without `--with-metadata`, is refused before any download.
 
   Commands: `values`, `interpolate`, `summarize`, `statistics`.
 

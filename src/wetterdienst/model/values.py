@@ -2335,14 +2335,23 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         Raises:
             ExportRefusedError: `if_exists` is none of the four words, told before any station is downloaded; or
-                `if_exists='fail'` and the target exists, told once the first station is read.
+                `if_exists='fail'` and the target exists, told once the first station is read; or
+                `Options.with_sources` is set and the target has no place for the list, told before any download.
 
         """
         # the sinks import the results, which import this module
         from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
-        from wetterdienst.io.sinks import TargetExistsError, refuse_unknown_if_exists  # noqa: PLC0415
+        from wetterdienst.io.sinks import (  # noqa: PLC0415
+            TargetExistsError,
+            refuse_sources_without_place,
+            refuse_unknown_if_exists,
+        )
 
         refuse_unknown_if_exists(if_exists)
+        # `is True`: a stand-in for the reader has no options
+        if getattr(getattr(self._sr, "options", None), "with_sources", None) is True:
+            # no `with_metadata` here: only a file that holds the block itself keeps the list
+            refuse_sources_without_place(target, ConnectionString(target), with_metadata=False)
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
         redacted = redact_password(target)
         # a target that is there is learnt by writing as `fail`, which every sink that can skip also does

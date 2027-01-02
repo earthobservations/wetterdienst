@@ -1691,11 +1691,6 @@ def _export_or_exit(result: Any, target: str, if_exists: str, *, with_metadata: 
     `--with-metadata` goes to `to_target` as it is: a file target gets `<file>.metadata.json` beside it, or the
     heavy parts in the block of a Parquet, NetCDF or Zarr file, and a database target is refused (GH-3704).
     """
-    # a Parquet, NetCDF or Zarr file holds the block by itself
-    name = target.split("?", maxsplit=1)[0].lower()
-    is_bare = target.startswith("file:") and not name.endswith((".parquet", ".nc", ".zarr"))
-    if is_bare and not with_metadata and getattr(result, "sources", None) is not None:
-        log.warning("`--with-sources` writes nothing to this target: add --with-metadata")
     try:
         result.to_target(target, if_exists=if_exists, with_metadata=with_metadata)
     except (ExportRefusedError, MissingDependencyError) as e:
@@ -1761,6 +1756,22 @@ def _target_path(target: str) -> str:
         return file_target_path(target)
     except ExportRefusedError as e:
         raise click.ClickException(str(e)) from e
+
+
+def _refuse_dropped_sources(target: str | None, *, with_sources: bool, with_metadata: bool) -> None:
+    """Refuse `--with-sources` with a `--target` that would drop the list, before the fetch (GH-4802)."""
+    if not (target and with_sources):
+        return
+    from wetterdienst.io.sinks import refuse_sources_without_place
+
+    try:
+        refuse_sources_without_place(target, ConnectionString(target), with_metadata=with_metadata)
+    except ValueError:
+        # a target `urlparse` cannot read: the export tells it
+        return
+    except ExportRefusedError as e:
+        log.error(str(e))  # noqa: TRY400
+        sys.exit(1)
 
 
 def _alerts_target(
@@ -3026,6 +3037,7 @@ def values(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_dropped_sources(target, with_sources=request.with_sources, with_metadata=request.with_metadata)
     _refuse_missing_directory(target)
     if request.format == "ndjson" and (refusal := ndjson_refusal(request)) is not None:
         raise click.UsageError(refusal)
@@ -3178,6 +3190,7 @@ def interpolate(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_dropped_sources(target, with_sources=request.with_sources, with_metadata=request.with_metadata)
     _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)
@@ -3327,6 +3340,7 @@ def summarize(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_dropped_sources(target, with_sources=request.with_sources, with_metadata=request.with_metadata)
     _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)

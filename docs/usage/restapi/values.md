@@ -536,10 +536,14 @@ Each entry has:
 | `from_cache` | whether the copy was served from the cache |
 | `sha256`, `bytes` | fingerprint and size of the body as read: an archive as it is, a `Content-Encoding` undone |
 
-In Python, set `Options(with_sources=True)` and read `result.sources`; `to_dict(with_metadata=True)` and the files that
-`to_target(..., with_metadata=True)` writes hold the list too. On the command line it is `--with-sources`, which writes
-to a `--target` file with `--with-metadata` (a Parquet, NetCDF or Zarr file holds it without). A result of
-`values().query()`, and of a `values` object that is used again, lists what its reader has read so far.
+In Python, set `Options(with_sources=True)` and read `result.sources`; `to_dict(with_metadata=True)` holds the list
+too. On the command line it is `--with-sources`. A result of `values().query()`, and of a `values` object that is used
+again, lists what its reader has read so far.
+
+A file written with the option holds the list where it has a place for it: a Parquet, NetCDF or Zarr file in itself,
+any other file in `<file>.metadata.json` with `to_target(..., with_metadata=True)` (`--with-metadata`). A database,
+and any other file without `with_metadata`, would drop it: `to_target` and `--target` refuse these, the command line
+before any download.
 
 To check a file later, download it again and compare the SHA-256 (`curl -sL --compressed <url> | sha256sum`).
 

@@ -16,14 +16,17 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from click.testing import CliRunner, Result
 from fastapi.testclient import TestClient
 
 import wetterdienst
 from wetterdienst import Settings
+from wetterdienst.exceptions import ExportRefusedError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.metadata import DatasetModel
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
+from wetterdienst.ui.cli import cli
 from wetterdienst.util import sources
 from wetterdienst.util.network import File, download_file, download_files
 from wetterdienst.util.sources import UrlPolicy, collecting, note_file, source_log
@@ -295,3 +298,119 @@ def test_no_tool_takes_with_sources() -> None:
             return result.content[0].text
 
     assert asyncio.run(call()).startswith("with_sources is not an argument of values")
+
+
+#: targets that have no place for the list
+_DROPPING = [
+    "file://{dir}/a.csv",
+    "file://{dir}/a.CSV",
+    "file://{dir}/a.xlsx",
+    "file://{dir}/a.json",
+    "file://{dir}/a.jsonl",
+    "file://{dir}/a.geojson",
+    "file://{dir}/a.feather",
+    "duckdb:///{dir}/a.duckdb?table=weather",
+    "sqlite:///{dir}/a.sqlite?table=weather",
+    "crate://localhost/?table=weather",
+    "influxdb://localhost/?database=dwd&table=weather",
+    "influxdb3://localhost/?database=dwd&table=weather",
+    "postgresql://localhost/dwd?table=weather",
+]
+
+
+def _block_of(path: Path) -> dict:
+    """Give the `metadata` block that a self-describing file holds."""
+    if path.suffix == ".parquet":
+        return json.loads(pl.read_parquet_metadata(path)["wetterdienst_metadata"])
+    import xarray as xr  # noqa: PLC0415
+
+    group = "climate_summary"
+    with xr.open_zarr(path, group=group) if path.suffix == ".zarr" else xr.open_dataset(path, group=group) as dataset:
+        return json.loads(dataset.attrs["wetterdienst_metadata"])
+
+
+@pytest.mark.parametrize("target", _DROPPING)
+@pytest.mark.usefixtures("served")
+def test_to_target_refuses_a_target_that_drops_the_list(target: str, tmp_path: Path) -> None:
+    """A result and the walk over the stations refuse it, and write nothing; the walk before any download."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    target = target.format(dir=tmp_path / "out")
+    (tmp_path / "out").mkdir()
+    values = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True))
+    result = values.all()
+    for write in (result.to_target, values.to_target):
+        with pytest.raises(ExportRefusedError, match="no place for the list"):
+            write(target)
+    assert not list((tmp_path / "out").iterdir())
+
+
+@pytest.mark.parametrize("name", ["a.parquet", "a.nc", "a.zarr"])
+def test_a_self_describing_file_holds_the_list(served: str, name: str, tmp_path: Path) -> None:
+    """Parquet, NetCDF and Zarr hold it without `with_metadata`, from a result and from the walk."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    values = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True))
+    for write, path in ((values.all().to_target, tmp_path / name), (values.to_target, tmp_path / f"walk-{name}")):
+        write(f"file://{path}")
+        assert [file["url"] for file in _block_of(path)["sources"]] == [served]
+
+
+@pytest.mark.parametrize("name", ["a.csv", "a.xlsx", "a.json", "a.feather"])
+def test_a_bare_file_holds_the_list_beside_it(served: str, name: str, tmp_path: Path) -> None:
+    """With `with_metadata` the sidecar holds it, so the target is taken."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    values = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True))
+    values.all().to_target(f"file://{tmp_path / name}", with_metadata=True)
+    block = json.loads((tmp_path / f"{name}.metadata.json").read_text(encoding="utf-8"))
+    assert [file["url"] for file in block["sources"]] == [served]
+
+
+def _cli(*args: str) -> Result:
+    return CliRunner().invoke(
+        cli,
+        [
+            "values",
+            "--provider=dwd",
+            "--network=observation",
+            "--parameters=daily/climate_summary/temperature_air_mean_2m",
+            "--stations=01048",
+            "--timestamp=2024-06-15",
+            *args,
+        ],
+    )
+
+
+@pytest.mark.usefixtures("served")
+@pytest.mark.parametrize("target", _DROPPING)
+def test_the_command_line_refuses_it_before_any_download(
+    target: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Exit 1 with the reason, no station read and nothing written."""
+
+    def collect(*_: object) -> pl.DataFrame:
+        msg = "a download was started"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_data", collect)
+    monkeypatch.setattr(DwdObservationRequest, "_all", collect)
+    (tmp_path / "out").mkdir()
+    result = _cli("--with-sources", f"--target={target.format(dir=tmp_path / 'out')}")
+    assert result.exit_code == 1, result.output
+    assert "no place for the list" in caplog.text
+    assert not list((tmp_path / "out").iterdir())
+
+
+@pytest.mark.parametrize(
+    ("name", "args"), [("a.parquet", ()), ("a.csv", ("--with-metadata",)), ("a.json", ("--with-metadata",))]
+)
+def test_the_command_line_writes_the_list(served: str, name: str, args: tuple[str, ...], tmp_path: Path) -> None:
+    """The file, or the one beside it, names the file read."""
+    result = _cli("--with-sources", f"--target=file://{tmp_path / name}", *args)
+    assert result.exit_code == 0, result.output
+    if args:
+        block = json.loads((tmp_path / f"{name}.metadata.json").read_text(encoding="utf-8"))
+    else:
+        block = _block_of(tmp_path / name)
+    assert [file["url"] for file in block["sources"]] == [served]
