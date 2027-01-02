@@ -464,3 +464,9 @@ def test_a_tool_lists_no_series_with_neither_group_nor_trend(monkeypatch: pytest
     assert result.series[0].trends == []
     cut, _, listed = _cut_statistics(result, 0)
     assert (listed, [s.station_id for s in cut.left_out]) == (0, [ID])
+
+
+def test_the_note_of_a_cut_says_of_which_series_the_groups_are(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With series left out, the groups shown are not the first of the whole answer."""
+    answer = _ask_tool(monkeypatch, 5, format="json", per="none", sort="-mean", first=200)
+    assert "the first of the series listed in the answer's order" in answer

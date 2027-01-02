@@ -1274,7 +1274,13 @@ def _statistics_note(
     if plan.trend:
         said = []
         if shown < in_base:
-            said.append(f"{head}the first {shown:,} of {total:,} groups are returned, in the answer's order.")
+            # with series left out (`per=none`: not the last ones) these are not the first groups of the whole answer
+            which = (
+                f"{shown:,} of {total:,} groups are returned, the first of the series listed in the answer's order"
+                if series < listed
+                else f"the first {shown:,} of {total:,} groups are returned, in the answer's order"
+            )
+            said.append(f"{head}{which}.")
         said.append("A series' `trends` are of all its groups.")
         if series < listed:
             said.append(
