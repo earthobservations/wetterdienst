@@ -129,3 +129,48 @@ def test_values_on_the_step_are_counted_as_before() -> None:
     stamps = pl.Series([at(2024, 6, 3)], dtype=pl.Datetime("us", "UTC"))
     steps = window_steps("daily", (at(2024, 6, 1, 6), at(2024, 6, 5, 23)), stamps)
     assert (steps.low, steps.high, steps.sure) == (at(2024, 6, 2), at(2024, 6, 5), True)
+
+
+@pytest.mark.parametrize("stamps_at", [[(0, 6)], [(0, 0), (1, 53)]], ids=["06 UTC", "places from 0"])
+def test_a_window_that_ends_after_the_last_step_counts_that_step(
+    monkeypatch: pytest.MonkeyPatch, stamps_at: list[tuple[int, int]]
+) -> None:
+    """The report's `expected` of a running or ended station is that of the group, not one fewer or unknown."""
+    if len(stamps_at) == 1:
+        parameters, stamps = DAILY, [at(2024, 6, day, 6) for day in range(1, 11)]
+    else:
+        parameters, stamps = HOURLY, [_hour(h, 53 * (h % 2)) for h in range(20)]
+    serve_custom(
+        monkeypatch,
+        {ID: dict.fromkeys(stamps, 1.0)},
+        resolution=parameters[0],
+        dataset=parameters[1],
+        parameter=parameters[2],
+    )
+    window = (stamps[0], at(2030, 1, 1))
+    result = _request(parameters, window).values().statistics("mean")
+    [group], [series] = result.df.to_dicts(), result.series_dicts()
+    assert group["expected"] is not None
+    assert (series["expected"], group["mean"]) == (group["expected"], None)
+
+
+def test_a_group_that_surely_lacks_values_is_incomplete_without_a_number(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One step the window may or may not hold does not make a group with a long gap complete."""
+    stamps = [_hour(1, 53), _hour(2, 56), _hour(9, 53)]
+    serve_custom(
+        monkeypatch, {ID: dict.fromkeys(stamps, 1.0)}, resolution=HOURLY[0], dataset=HOURLY[1], parameter=HOURLY[2]
+    )
+    result = _request(HOURLY, (_hour(0, 54), _hour(9, 55))).values().statistics("mean", max_missing=3)
+    [group] = result.df.to_dicts()
+    assert (group["expected"], group["complete"], group["mean"]) == (None, False, None)
+
+
+def test_readings_finer_than_the_steps_stay_unknown_beside_an_unsure_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unsure step on one day says nothing of the next, which has more readings than the series has steps."""
+    stamps = [at(2024, 6, 1, h).replace(minute=m) for h in range(3, 20) for m in (0, 20, 40)] + [at(2024, 6, 2, 5)]
+    serve_custom(
+        monkeypatch, {ID: dict.fromkeys(stamps, 1.0)}, resolution=HOURLY[0], dataset=HOURLY[1], parameter=HOURLY[2]
+    )
+    window = (at(2024, 6, 1, 1).replace(minute=10), at(2024, 6, 2, 8).replace(minute=45))
+    rows = _request(HOURLY, window).values().statistics("mean", by="day").df.to_dicts()
+    assert [row["expected"] for row in rows] == [None, None]

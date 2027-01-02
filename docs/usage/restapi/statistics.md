@@ -587,7 +587,8 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    by their stamp: a step counts where its value, at the place in the step the series' values sit at, lies in the
    window. Hourly at :53, a window from 00:05 to 03:06 holds 3 values (00:53 to 02:53), one from 00:30 to 05:53 holds
    6. Where that place varies (hourly at :53 and :56), a step without a value that the window holds for one place and
-   not for another makes `expected` of its group null. Without a value in the window, and with a `timezone`, the steps
+   not for another makes `expected` of its group null; the group is incomplete all the same where it lacks more than
+   `max_missing` of the steps it surely holds. Without a value in the window, and with a `timezone`, the steps
    are counted as they begin, and a first value counts the step it is in, also one that begins before the window.
 3. **The period of a group.** With `year` in `by`, the calendar year (or the season of `year_start`), **whole**: not cut
    by the window, nor by the start of the record, nor by today. A station that began in March has an incomplete first
@@ -606,7 +607,7 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    `max_missing_run` (rule 13; no limit by default). Where `expected` is null (a forecast, a resolution with
    no fixed step, a series whose step is coarser than its resolution, or
    the case of readings between the steps under [Local time](#local-time), a step the window may or may not hold
-   (rule 2)) completeness is not known: the group counts as
+   (rule 2)) completeness is not known (but for a group that surely lacks more than `max_missing`, rule 2): the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
    none. One group has a null `expected` and none: with `window`, the group a reading is stamped in, where none of its
    steps is counted (the reading lies between two steps, and its step in another group of the zone, or

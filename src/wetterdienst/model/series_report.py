@@ -134,26 +134,46 @@ def window_steps(
 ) -> WindowSteps | None:
     """Give the steps whose value a window holds, going by where in their steps the values of a series sit.
 
-    `stamps` are those of the values of the series found in the window. Values stamped off the step (00:53 in hourly
-    data, 06:00 UTC in daily data) are in a window by their stamp, not by where their step begins: a step is counted
-    where its value, at the place the series' values sit at, lies inside. Where that place varies (hourly at :53 and
-    :56), a step without a value that the window holds for one place and not for another is `unsure_low` or
-    `unsure_high`, and no number is the right one. `latest` is the last step that is over, which none is counted past.
-
-    None where the resolution has no fixed step or there is no stamp: nothing says where a value would sit.
+    `stamps` are those of the values of the series found in the window; see `steps_of_places`. None where the
+    resolution has no fixed step or there is no stamp: nothing says where a value would sit.
     """
     import polars as pl  # noqa: PLC0415
 
-    from wetterdienst.metadata.resolution import Resolution, reading_interval, reading_step  # noqa: PLC0415
+    from wetterdienst.metadata.resolution import Resolution, reading_interval  # noqa: PLC0415
 
-    resolution = Resolution(resolution)
-    step = reading_step(resolution)
-    if step is None or stamps.is_empty():
+    every = reading_interval(Resolution(resolution))
+    if every is None or stamps.is_empty() or Resolution(resolution) in (Resolution.MONTHLY, Resolution.ANNUAL):
         return None
-    every = cast("str", reading_interval(resolution))
-    places = pl.select((pl.lit(stamps) - pl.lit(stamps).dt.truncate(every)).alias("place")).to_series()
-    nearest, farthest = (cast("dt.timedelta", place) for place in (places.min(), places.max()))
-    first, last = (step_of(resolution, cast("dt.datetime", stamp)) for stamp in (stamps.min(), stamps.max()))
+    places = pl.select(pl.lit(stamps) - pl.lit(stamps).dt.truncate(every)).to_series()
+    first, last, nearest, farthest = stamps.min(), stamps.max(), places.min(), places.max()
+    return steps_of_places(
+        resolution,
+        window,
+        (cast("dt.datetime", first), cast("dt.datetime", last)),
+        (cast("dt.timedelta", nearest), cast("dt.timedelta", farthest)),
+        latest=latest,
+    )
+
+
+def steps_of_places(
+    resolution: Resolution | str,
+    window: tuple[dt.datetime | None, dt.datetime | None],
+    found: tuple[dt.datetime, dt.datetime],
+    places: tuple[dt.timedelta, dt.timedelta],
+    *,
+    latest: dt.datetime | None = None,
+) -> WindowSteps:
+    """Give the steps whose value a window holds, for a resolution with a fixed step.
+
+    `found` are the first and the last stamp of the values in the window, `places` the nearest and the farthest a
+    value sits from the start of its step. Values stamped off the step (00:53 in hourly data, 06:00 UTC in daily data)
+    are in a window by their stamp, not by where their step begins: a step is counted where its value, at the place the
+    series' values sit at, lies inside. Where that place varies (hourly at :53 and :56), a step without a value that
+    the window holds for one place and not for another is `unsure_low` or `unsure_high`, and no number is the right
+    one. `latest` is the last step that is over, which none is counted past.
+    """
+    first, last = (step_of(resolution, stamp) for stamp in found)
+    nearest, farthest = places
     start, end = window
 
     def moved(stamp: dt.datetime, place: dt.timedelta) -> dt.datetime:
@@ -200,18 +220,42 @@ def _counted_by_step(
     last step that is over, is given where the window has a past to be missing; the second count is None where the
     window may or may not hold a step (`window_steps`).
     """
-    import polars as pl  # noqa: PLC0415
-
-    from wetterdienst.metadata.resolution import count_readings  # noqa: PLC0415
+    from wetterdienst.metadata.resolution import count_readings, reading_step  # noqa: PLC0415
 
     span = count_readings(resolution, step_of(resolution, row["first"]), step_of(resolution, row["last"]))
     if latest is None:
         return span, span
     start, end = window
-    held = window_steps(resolution, (start, min(end or latest, latest)), pl.Series(row["stamps"]), latest=latest)
-    if held is None or not held.sure or held.low is None or held.high is None:
+    # without an end, every place of the last step that is over
+    until = end or latest + cast("dt.timedelta", reading_step(resolution))
+    places = (row["nearest"], row["farthest"])
+    held = steps_of_places(resolution, (start, until), (row["first"], row["last"]), places, latest=latest)
+    if not held.sure or held.low is None or held.high is None:
         return span, None
     return span, count_readings(resolution, held.low, held.high)
+
+
+def _place_in_step() -> pl.Expr:
+    """Give how far each stamp of a frame lies from the start of the step of its resolution, null without one."""
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.metadata.resolution import Resolution, reading_interval, reading_step  # noqa: PLC0415
+
+    stamp = pl.col("timestamp")
+    return pl.coalesce(
+        [
+            pl.when(pl.col("resolution") == resolution.value).then(
+                stamp - stamp.dt.truncate(cast("str", reading_interval(resolution)))
+            )
+            for resolution in Resolution
+            if reading_step(resolution) is not None
+        ]
+    )
+
+
+def _places_of(places: pl.Expr) -> tuple[pl.Expr, pl.Expr]:
+    """Aggregate the nearest and the farthest place in their steps of a series' values."""
+    return places.min().alias("nearest"), places.max().alias("farthest")
 
 
 def searched_of(  # noqa: C901
@@ -239,8 +283,9 @@ def searched_of(  # noqa: C901
       counted over the window too, so that it reads as all missing;
     - without one, from the first value to the last.
 
-    A window of daily or finer data begins at its first step (`first_step`), as the groups of `statistics` count it;
-    `zone` says that those are of a time zone.
+    A window of daily or finer data holds the steps whose value it holds (`steps_of_places`), as the groups of
+    `statistics` count it; `expected` is null where it may or may not hold one. `zone` says that those are of a time
+    zone, whose windows begin at their first step (`first_step`).
 
     `gaps` is what the series lacks inside its own span, from its first value to its last, whatever the window says.
 
@@ -256,6 +301,7 @@ def searched_of(  # noqa: C901
 
     now = now or dt.datetime.now(dt.UTC)
     keys = ["station_id", "resolution", "dataset", "parameter"]
+    frame = frame.with_columns(_place_in_step().alias("_place"))
     if "parameter" in frame.columns:
         valued = pl.col("value").is_not_null()
         grouped = frame.group_by(keys, maintain_order=True).agg(
@@ -263,7 +309,7 @@ def searched_of(  # noqa: C901
             pl.col("timestamp").filter(valued).min().alias("first"),
             pl.col("timestamp").filter(valued).max().alias("last"),
             pl.col("timestamp").filter(valued).sort().diff().quantile(0.05, interpolation="lower").alias("usual"),
-            pl.col("timestamp").filter(valued).alias("stamps"),
+            *_places_of(pl.col("_place").filter(valued)),
         )
     else:
         parts = [
@@ -278,13 +324,13 @@ def searched_of(  # noqa: C901
                 .diff()
                 .quantile(0.05, interpolation="lower")
                 .alias("usual"),
-                pl.col("timestamp").filter(pl.col(column).is_not_null()).alias("stamps"),
+                *_places_of(pl.col("_place").filter(pl.col(column).is_not_null())),
             )
             .with_columns(pl.lit(column).alias("parameter"))
-            for column in wide_value_columns(frame)
+            for column in wide_value_columns(frame.drop("_place"))
         ]
         grouped = (
-            pl.concat(parts).select([*keys, "searched", "first", "last", "usual", "stamps"])
+            pl.concat(parts).select([*keys, "searched", "first", "last", "usual", "nearest", "farthest"])
             if parts
             else pl.DataFrame(
                 schema={
@@ -293,7 +339,8 @@ def searched_of(  # noqa: C901
                     "first": pl.Datetime("us", "UTC"),
                     "last": pl.Datetime("us", "UTC"),
                     "usual": pl.Duration("us"),
-                    "stamps": pl.List(pl.Datetime("us", "UTC")),
+                    "nearest": pl.Duration("us"),
+                    "farthest": pl.Duration("us"),
                 }
             )
         )
