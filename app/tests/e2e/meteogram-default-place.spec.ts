@@ -259,6 +259,10 @@ test('takes the only match by Enter where the stations arrive after the text is 
   // drawn with the station it shows as the one match, and with the highlight on none
   await expect(option).toHaveAttribute('aria-selected', 'true')
   await expect(option).not.toHaveAttribute('data-highlighted')
+  // not with a modifier, as on a highlighted row
+  await page.keyboard.press('Control+Enter')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await expect(note(page)).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(note(page)).toHaveCount(0)
   await expect.poll(() => search(page)).toBe('?station=10384')
@@ -294,6 +298,47 @@ test('takes a step back while the answer for the view being left arrives', async
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __step?: () => void }).__step)).toBe(true)
   release()
   await expect(line(page)).toContainText('HAMBURG')
+  await page.evaluate(() => (window as unknown as { __step: () => void }).__step())
+  await expect(note(page)).toBeVisible()
+  await expect(line(page)).toContainText('BERLIN-TEMPELHOF')
+  expect(search(page)).toBe('')
+})
+
+test('takes a step back while the snow forecast of the view being left arrives', async ({ page, baseURL }) => {
+  const backend = await mockBackend(page, baseURL!)
+  const stations = backend.handlers.stations!
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let asked = false
+  // from the start: the list of the stations with a snow forecast is asked for once and shared by every station
+  backend.handlers.stations = async (url, route) => {
+    if (url.searchParams.get('parameters') === 'hourly/snow') {
+      asked = true
+      await held
+    }
+    return stations(url, route)
+  }
+  await saved(page, BERLIN)
+  await page.goto('/meteogram')
+  await expect(note(page)).toBeVisible({ timeout: 30_000 })
+  await push(page, '/meteogram?station=10147')
+  await expect(line(page)).toContainText('HAMBURG')
+  await expect.poll(() => asked).toBe(true)
+  await page.evaluate(() => {
+    const held = window as unknown as { useNuxtApp: () => { $router: { beforeResolve: (guard: () => Promise<void>) => () => void } }, __step?: () => void }
+    const remove = held.useNuxtApp().$router.beforeResolve(() => new Promise<void>((resolve) => {
+      held.__step = () => {
+        remove()
+        resolve()
+      }
+    }))
+  })
+  await page.evaluate(() => history.back())
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __step?: () => void }).__step)).toBe(true)
+  release()
+  await page.waitForTimeout(500)
   await page.evaluate(() => (window as unknown as { __step: () => void }).__step())
   await expect(note(page)).toBeVisible()
   await expect(line(page)).toContainText('BERLIN-TEMPELHOF')

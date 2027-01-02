@@ -104,7 +104,8 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
         // and leaves the highlight on none
         const rows = content()?.querySelectorAll('[role="option"]')
         const only = rows?.length === 1 ? rows[0] : null
-        if (only && isChoice(only) && !highlightedRow()) {
+        // (not with a modifier, which the menu's own Enter passes over too)
+        if (only && isChoice(only) && !highlightedRow() && !event.ctrlKey && !event.metaKey && !event.altKey) {
           event.preventDefault()
           event.stopPropagation()
           ;(only as HTMLElement).click()

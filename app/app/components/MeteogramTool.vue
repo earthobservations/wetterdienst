@@ -20,6 +20,7 @@ import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear, withinReach } from '~/utils/place-stations'
 import { clockSkew } from '~/utils/provider-credit'
 import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
+import { stepUnderWay } from '~/utils/router-moves'
 import { draftOfStation, draftOfTown, originOf } from '~/utils/saved-places'
 import { shareImage } from '~/utils/share'
 import { snowStationIds } from '~/utils/snow-stations'
@@ -58,9 +59,8 @@ const defaultView = useDefaultPlaceView(MOSMIX, !!props.example, () => takeAddre
 const query = computed<Record<string, any>>(() => props.example ?? (defaultView.query.value ? { ...route.query, ...defaultView.query.value } : route.query))
 // nothing is written while the default place is shown: the saved places are in no address. Nor while a step in the history is on its way (GH-5483): an answer that
 // arrives then would write the view being left over the entry arrived at
-const stepping = useHistoryStep()
 function replaceQuery(next: Record<string, any>) {
-  if (!props.example && !defaultView.entry.value && !stepping())
+  if (!props.example && !defaultView.entry.value && !stepUnderWay(router))
     void router.replace({ query: next }).catch(() => {})
 }
 

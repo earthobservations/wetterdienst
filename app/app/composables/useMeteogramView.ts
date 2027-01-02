@@ -1,6 +1,7 @@
 import type { MeteogramView } from '~/utils/meteogram'
 import type { PanelToggle } from '~/utils/meteogram-geometry'
 import { meteogramView, meteogramViewFromQuery } from '~/utils/meteogram'
+import { stepUnderWay } from '~/utils/router-moves'
 import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 
 export type PanelId = PanelToggle
@@ -126,7 +127,9 @@ export function useMeteogramView(options: { daysOnly?: boolean, widget?: boolean
     const write = (change: (query: Record<string, any>) => void) => {
       const query = { ...route.query } as Record<string, any>
       change(query)
-      void router.replace({ query }).catch(() => {})
+      // not over a step in the history that is on its way: an answer for the snow may arrive then (GH-5483)
+      if (!stepUnderWay(router))
+        void router.replace({ query }).catch(() => {})
     }
 
     watch(horizonHours, (h) => {
