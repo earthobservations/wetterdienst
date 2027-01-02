@@ -823,6 +823,8 @@ would do as much. How much warmer did Potsdam's years become from 1961 to 2025?
 - **Which years.** Those `over_groups` is made of: complete groups with a value, each at its own year, so that a missing
   year keeps its place. A year that is not over is incomplete and left out, unless `max_missing` lets it in
   (`gaps-allowed`). `timestamp` picks the period; `having`, `sort`, `first` and `max_rows` do not change the trend.
+  Where it is not known how many values a year should have (`completeness-unknown`), every year that has ended
+  counts, one with only part of its values too, and the running one does not.
 - **How many.** At least 10 years, and at least 80 % of the years from `first_year` to `last_year`. Otherwise
   `slope_per_decade`, `ci95`, `p_value` and `lag1` are null (`trend-unavailable`).
 - **`slope_per_decade`** is ten times the median of the slopes between all pairs of years (Theil-Sen), so one odd year
@@ -836,8 +838,10 @@ would do as much. How much warmer did Potsdam's years become from 1961 to 2025?
 - **`lag1`** is the correlation of one year with the next once the slope is taken off. The test takes the years to be
   independent (USGS, page 332) and **nothing is corrected**. In a simulation of our own (3,000 series of 30 years each
   of noise without a trend, called a trend at `p_value` below 0.05) chance was called a trend in about 5 of 100 series
-  where the years were independent, in about 10 where `lag1` was 0.2 and in about 14 where it was 0.3. Where `lag1` is
-  above 1.96 divided by the root of `n`, the warning is `trend-autocorrelated`.
+  where the years were independent, in about 10 where each year was made to follow the one before with a correlation
+  of 0.2 and in about 14 with 0.3. The `lag1` of so short a series comes out lower than what was put in, about 0.1
+  for 0.2, so a small `lag1` is no all-clear. Where `lag1` is above 1.96 divided by the root of `n`, the warning is
+  `trend-autocorrelated`.
 - **A slope of 0** is usual for a count that is mostly the same number, often 0 (tropical nights): the years may still
   differ in how often it happens, which the `p_value` can show (`trend-zero-slope`).
 - **A station is not the climate.** Stations are moved and re-equipped and their surroundings change, and nothing is
@@ -845,9 +849,10 @@ would do as much. How much warmer did Potsdam's years become from 1961 to 2025?
   network has it, lists the moves and instruments.
 
 `format=csv` has no place for a trend and is refused; `json`, `ndjson` (its `end` line) and `compact` (a table
-`trends`) carry it. The trends are computed after each station is read, within the [limits](limits.md) of a
-request (100 series): 100 stations with `by=year,month` are 1,200 trends for each aggregate, and 1,300 trends of 134
-years took 2.2 seconds to compute on a laptop. A tool's answer lists no more series than have 240 trends together.
+`trends`) carry it. The server computes at most 1,500 trends for one request (stations × parameters × aggregates, × 12
+with `month` in `by`), and refuses more before anything is read: 1,300 trends of 134 years took 2.2 seconds to compute
+on a laptop. Python and the command line have no such limit. A tool's answer lists no more series than have 240 trends
+together.
 
 ## Local time
 

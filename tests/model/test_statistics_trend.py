@@ -16,17 +16,22 @@ import json
 import math
 from typing import TYPE_CHECKING, Any
 
+import polars as pl
 import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
 from tests import compact_reader
 from tests.model.statistics_stub import DAILY, at, serve_custom
+from wetterdienst.model.group_statistics import _over, parse_statistics
 from wetterdienst.model.option_grammar import RowSelectionError
+from wetterdienst.model.row_selection import MAX_TRENDS
 from wetterdienst.model.trend import lag1_is_large, trend_of
 from wetterdienst.options import Options
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.ui.budget import _cut_statistics
 from wetterdienst.ui.cli import cli
+from wetterdienst.ui.limits import ProblemError, check_trend_count
 from wetterdienst.ui.restapi import app
 
 if TYPE_CHECKING:
@@ -347,3 +352,45 @@ def test_tool_answer_of_many_trends_keeps_within_the_budget(monkeypatch: pytest.
     assert 1 <= len(read["series"]) <= 4
     assert all(len(s["trends"]) == 60 for s in read["series"])
     assert "answer-truncated" in [code for code, _ in read["warnings"]]
+
+
+@pytest.mark.parametrize(
+    "option",
+    [{"first": 3, "sort": "year"}, {"max_rows": 3}, {"having": "mean<5"}],
+)
+def test_gaps_in_the_trends_are_said_whatever_rows_are_left(monkeypatch: pytest.MonkeyPatch, option: dict) -> None:
+    """A year that `max_missing` lets in is in the trend, so `gaps-allowed` says it without the row."""
+    _serve(monkeypatch, lambda d: None if d == dt.date(2015, 7, 1) else float(d.year - 2000))
+    result = _run(max_missing=1, **option)
+    assert result.series[0].trends[0]["last_year"] == 2015
+    [warning] = [w for w in result.warnings if w["code"] == "gaps-allowed"]
+    assert "1 group lacks 1 value and is in the trends because" in warning["message"]
+
+
+def test_a_running_year_of_unknown_completeness_is_no_year_of_the_trend() -> None:
+    """Without an expected count every group is complete, so a year has to have ended."""
+    now = dt.datetime(2027, 3, 1, tzinfo=dt.UTC)
+    plan = parse_statistics("mean", by="year", trend=True)
+    years = pl.DataFrame({"year": [2025, 2026, 2027]})
+    assert _over(plan, years, now).to_list() == [True, True, False]
+    winters = parse_statistics("mean", by="year", trend=True, year_start=12)
+    assert _over(winters, pl.DataFrame({"year": [2027, 2028]}), now).to_list() == [False, False]
+    months = parse_statistics("mean", by="year,month", trend=True)
+    frame = pl.DataFrame({"year": [2026, 2027, 2027, 2027], "month": [12, 1, 2, 3]})
+    assert _over(months, frame, now).to_list() == [True, True, True, False]
+
+
+def test_the_tool_gives_the_trend_of_every_station_it_can(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cut of the groups takes no trend with it, and `having` no group meets takes none either."""
+    _serve(monkeypatch, lambda d: float(d.year - 2000))
+    result = _run(by="year,month", having="mean>100000")
+    assert result.series[0].frame.height == 0
+    cut, _, listed = _cut_statistics(result, 0)
+    assert (listed, len(cut.series[0].trends)) == (1, 12)
+
+
+def test_more_trends_than_a_request_computes_are_refused() -> None:
+    """The limit names what to leave out."""
+    check_trend_count(MAX_TRENDS, MAX_TRENDS)
+    with pytest.raises(ProblemError, match="leave `month` out of `by`"):
+        check_trend_count(MAX_TRENDS + 1, MAX_TRENDS)

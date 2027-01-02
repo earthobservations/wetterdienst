@@ -14137,6 +14137,7 @@
               "stream_rows",
               "groups",
               "series",
+              "trends",
               "image_points"
             ],
             "description": "Of `limit-exceeded`: the limit the request passes."

@@ -354,6 +354,9 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
     0 ranks the full groups alone.
     """
     verb = "ranked" if plan.sort else "in the answer"
+    if plan.trend:
+        # the trends are of every complete group, also of those that are no rows
+        verb = "in the trends"
     one = groups == 1
     run = plan.max_missing_run
     statistics = _statistics_of(plan.aggregate)
@@ -1874,6 +1877,9 @@ class SeriesStatistics:
     without_normal: int = 0
     #: with `trend`, one entry for each aggregate that is a number, and each calendar month where `by` has it
     trends: list[dict[str, Any]] | None = None
+    #: with `trend`, how many values each group lacks that `max_missing` let in, of all groups: the trends are of
+    #: those `having`, `first` and `max_rows` leave out too
+    all_lacks: list[int] | None = None
 
 
 def _report_of(report: Mapping[str, Any] | None, series: _SeriesIn) -> dict[str, Any]:
@@ -2128,7 +2134,8 @@ def reduce_series(  # noqa: C901, PLR0915
             "max": _number(usable.max()),
             "mean": _number(usable.mean()),
         }
-    trends = _trends(plan, base, series.meta, units) if plan.trend else None
+    trends = _trends(plan, base, series.meta, units, now) if plan.trend else None
+    all_lacks = _lacks(base) if plan.trend else None
     base = base.drop("_matched", "_all", "_cmin", "_cmax", "_held", strict=False)
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", *_run_columns(plan), "complete"]
     selected.append("_incomplete")
@@ -2150,6 +2157,7 @@ def reduce_series(  # noqa: C901, PLR0915
         gaps=row["gaps"],
         over_groups=over,
         trends=trends,
+        all_lacks=all_lacks,
         frame=base,
         groups=total,
         not_listed=not_listed,
@@ -2165,8 +2173,45 @@ def reduce_series(  # noqa: C901, PLR0915
     )
 
 
+def _lacks(frame: pl.DataFrame) -> list[int]:
+    """Give how many values each group lacks that is complete only because `max_missing` allows it."""
+    import polars as pl  # noqa: PLC0415
+
+    if frame.is_empty() or "expected" not in frame.columns:
+        return []
+    return (
+        frame.filter(
+            pl.col("expected").is_not_null()
+            & ~pl.col("_incomplete")
+            & (pl.col("searched") > 0)
+            & (pl.col("expected") > pl.col("searched"))
+        )
+        .select((pl.col("expected") - pl.col("searched")).alias("lacks"))
+        .get_column("lacks")
+        .to_list()
+    )
+
+
+def _over(plan: StatisticsPlan, base: pl.DataFrame, now: dt.datetime) -> pl.Series:
+    """Tell for each group whether its year, or its month of the year, has passed."""
+    import polars as pl  # noqa: PLC0415
+
+    ends = []
+    for row in base.iter_rows(named=True):
+        if "month" in plan.by:
+            # the calendar year a month of a season is in: its first months lie in the year before the one named
+            year = row["year"] - (1 if plan.year_start > 1 and row["month"] >= plan.year_start else 0)
+            after = dt.datetime(min(year + (row["month"] == 12), 9999), row["month"] % 12 + 1, 1, tzinfo=dt.UTC)
+            if plan.zone is not None:
+                after = localize(after.replace(tzinfo=None), plan.zone)
+            ends.append(after <= now)
+        else:
+            ends.append(_season_bounds(row["year"], plan.year_start, plan.zone)[1] < now)
+    return pl.Series(ends, dtype=pl.Boolean)
+
+
 def _trends(
-    plan: StatisticsPlan, base: pl.DataFrame, meta: SeriesMeta, units: Mapping[str, Unit | None]
+    plan: StatisticsPlan, base: pl.DataFrame, meta: SeriesMeta, units: Mapping[str, Unit | None], now: dt.datetime
 ) -> list[dict[str, Any]]:
     """Make the trends of a series from its groups, those `over_groups` is made of: complete, with a value.
 
@@ -2175,6 +2220,9 @@ def _trends(
     import polars as pl  # noqa: PLC0415
 
     months = base.get_column("month").unique().sort().to_list() if "month" in plan.by else [None]
+    # where it is not known how many values a group should have, it counts as complete: a year that is not over would
+    # be a year of the trend with its January alone, so it is left out. Where it is known, completeness has decided
+    base = base.filter(pl.col("expected").is_not_null() | _over(plan, base, now))
     trends = []
     for name in plan.aggregate:
         if name in ("earliest", "latest"):
@@ -2691,23 +2739,9 @@ def gaps_allowed_of(series: Sequence[SeriesStatistics]) -> tuple[int, int, int]:
     Gives how many, the most values one lacks, and how many all lack: a running year is among them as it lacks the
     days to come. A group with no `expected` is not (nothing is known to lack), nor is one with every value.
     """
-    import polars as pl  # noqa: PLC0415
-
     groups = most = lacking = 0
     for s in series:
-        if s.frame.is_empty() or "expected" not in s.frame.columns:
-            continue
-        lacks = (
-            s.frame.filter(
-                pl.col("expected").is_not_null()
-                & ~pl.col("_incomplete")
-                & (pl.col("searched") > 0)
-                & (pl.col("expected") > pl.col("searched"))
-            )
-            .select((pl.col("expected") - pl.col("searched")).alias("lacks"))
-            .get_column("lacks")
-            .to_list()
-        )
+        lacks = _lacks(s.frame) if s.all_lacks is None else s.all_lacks
         if not lacks:
             continue
         groups += len(lacks)

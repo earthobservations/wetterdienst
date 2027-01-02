@@ -480,6 +480,18 @@ def check_series_count(series: int, maximum: int) -> None:
     raise error
 
 
+def check_trend_count(trends: int, maximum: int) -> None:
+    """Refuse a `statistics` request with `trend` that asks for more trends than the server computes in one request."""
+    if trends <= maximum:
+        return
+    message = (
+        f"This request asks for {trends:,} trends, more than the {maximum:,} computed in one: name fewer stations, "
+        "parameters or aggregates, leave `month` out of `by`, or ask in several requests."
+    )
+    error = _refuse("trends", maximum, trends, message)
+    raise error
+
+
 def check_point_rows(rows: int, limits: Limits) -> None:
     """Refuse an `interpolate` or `summarize` answer of more rows than `rows`, saying what to change.
 

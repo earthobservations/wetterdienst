@@ -51,6 +51,7 @@ import copy
 import datetime as dt
 import json
 import logging
+import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -1206,10 +1207,10 @@ def fit_station_ids(
 def _cut_statistics(result: StatisticsResult, groups: int) -> tuple[StatisticsResult, int, int]:
     """Keep the first `groups` groups of the answer (by rank under `per=none`), and the series that hold them.
 
-    A series left with no group is left out (the totals still count it). Gives the cut result, the groups it holds and
-    the series it lists.
+    A series left with no group is left out (the totals still count it), but with `trend`, whose trends are the answer
+    for a series whatever groups it keeps. Gives the cut result, the groups it holds and the series it lists.
     """
-    cut = result.head(groups, drop_empty=True)
+    cut = result.head(groups, drop_empty=not result.plan.trend)
     return cut, sum(s.frame.height for s in cut.series), len(cut.series)
 
 
@@ -1219,14 +1220,15 @@ def _first_series(result: StatisticsResult, count: int) -> list[SeriesStatistics
     Under `per=none` the series with the best groups, by rank over all parameters (the order `head` cuts groups in), so
     that the series of one parameter are not all taken before another parameter's best; otherwise the first.
     """
-    held = [series for series in result.series if series.frame.height]
+    held = [series for series in result.series if series.frame.height or series.trends]
     if result.plan.per_station:
         return held[:count]
     order = {key: n for n, key in enumerate(dict.fromkeys((s.resolution, s.dataset, s.parameter) for s in held))}
     ranked = sorted(
         enumerate(held),
         key=lambda item: (
-            item[1].frame.get_column("rank").min(),
+            # a series with trends and no group comes last
+            item[1].frame.get_column("rank").min() if item[1].frame.height else math.inf,
             order[(item[1].resolution, item[1].dataset, item[1].parameter)],
             item[0],
         ),
@@ -1262,10 +1264,26 @@ def _statistics_note(
     The totals are `metadata.search.totals` of the JSON and the `search_totals` line of the compact text (`fmt`).
     """
     totals = _TOTALS_IN_COMPACT if fmt == "compact" else _TOTALS_IN_JSON
+    if plan.trend and (shown < in_base or many):
+        left = (
+            f" The answer lists {series:,} of {listed:,} series: name fewer stations or parameters for the trends of "
+            "the others."
+            if many or series < listed
+            else ""
+        )
+        cut = (
+            f"{head}the first {shown:,} of {total:,} groups are returned, in the answer's order. "
+            if shown < in_base
+            else ""
+        )
+        return (
+            f"{cut}A series' `trends` are of all its groups; for fewer groups and every trend, add `sort=year` and "
+            f"`first=1`. {totals[0].upper()}{totals[1:]} covers all of them.{left}"
+        )
     if shown < in_base:
         return (
             f"{head}the first {shown:,} of {total:,} groups{where} are returned, in the answer's "
-            f"order; {totals} and `over_groups`{' and `trends`' if plan.trend else ''} cover all of them. "
+            f"order; {totals} and `over_groups` cover all of them. "
             "Narrow with `having`, `first` or `filter`."
         )
     if many and plan.per_station:
@@ -1377,7 +1395,7 @@ def fit_statistics(
     a cut result and the block it is given.
     """
     size = _size_in(content, fmt, metadata)
-    held = [series for series in result.series if series.frame.height]
+    held = [series for series in result.series if series.frame.height or series.trends]
     most = MAX_TOOL_SERIES
     if per_series := max((len(series.trends or []) for series in held), default=0):
         most = min(most, max(1, _MAX_TOOL_TRENDS // per_series))
