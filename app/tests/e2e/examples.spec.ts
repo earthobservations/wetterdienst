@@ -164,6 +164,20 @@ test.describe('an example on a phone', () => {
     await expect(page.getByRole('heading', { name: /Climate chart/ })).not.toBeFocused()
   })
 
+  test('once the result is at the top, a page that grows does not take the reader back to it', async ({ page, baseURL }) => {
+    await backend(page, baseURL!)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await press(page, 'forecast', en.toolExamples.forecast.berlin)
+    const heading = page.locator('h2[data-example-result]')
+    await expect.poll(async () => (await heading.boundingBox())!.y).toBeLessThan(80)
+    // as a tap on the status bar of a phone does, which is a scroll and nothing else
+    await page.evaluate(() => window.scrollTo(0, 0))
+    // and as a panel that loads late does
+    await page.evaluate(() => document.getElementById('content')!.append(Object.assign(document.createElement('div'), { style: 'height: 400px' })))
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
   test('fits 320 px without a sideways scroll', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 700 })
     await backend(page, baseURL!)
