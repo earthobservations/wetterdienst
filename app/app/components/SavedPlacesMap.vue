@@ -14,28 +14,41 @@ const emit = defineEmits<{ choose: [id: string] }>()
 const { t } = useI18n()
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const container = useTemplateRef<HTMLDivElement>('container')
-/** Half the width of the widest name (12rem and its padding), and the height a name above a marker takes, both in pixels */
-const NAME_HALF = 105
+/** From a marker's middle to the far side of its name's offset and arrow, and the height a marker that has the focus is kept from the edge, in pixels */
+const NAME_GAP = 16
 const NAME_HEIGHT = 56
 let map: L.Map | null = null
 let marks: L.LayerGroup | null = null
 /** The positions the view was last fitted to: a name or the order changing leaves the reader's view as it is */
 let fitted = ''
 
-/** The side of its marker on which a name has room: the map cuts off what reaches past its edge */
+/**
+ * Puts an open name where it has room, as it is measured, since the map cuts off what reaches past its edge: over its marker (under it at the top edge),
+ * else beside it, on the wider side, and shortened where that side does not hold it either
+ */
 function aim(marker: L.Marker) {
   const tooltip = marker.getTooltip()
-  if (!map || !tooltip)
+  const box = tooltip?.getElement()
+  const text = box?.querySelector<HTMLElement>('.saved-place-name-text')
+  if (!map || !tooltip || !box || !text)
     return
   const { x, y } = map.latLngToContainerPoint(marker.getLatLng())
   const width = map.getSize().x
-  const [direction, offset] = x < NAME_HALF
-    ? ['right', [10, 0]] as const
-    : x > width - NAME_HALF
-      ? ['left', [-10, 0]] as const
-      : y < NAME_HEIGHT ? ['bottom', [0, 10]] as const : ['top', [0, -10]] as const
+  text.style.maxWidth = ''
+  const half = box.offsetWidth / 2
+  let direction: 'top' | 'bottom' | 'left' | 'right'
+  if (x >= half && x + half <= width) {
+    direction = y >= box.offsetHeight + NAME_GAP ? 'top' : 'bottom'
+  }
+  else {
+    direction = x <= width / 2 ? 'right' : 'left'
+    const room = (direction === 'right' ? width - x : x) - NAME_GAP
+    if (box.offsetWidth > room)
+      text.style.maxWidth = `${room - (box.offsetWidth - text.offsetWidth)}px`
+  }
+  const offsets = { top: [0, -10], bottom: [0, 10], left: [-10, 0], right: [10, 0] } as const
   tooltip.options.direction = direction
-  tooltip.options.offset = L.point(offset[0], offset[1])
+  tooltip.options.offset = L.point(...offsets[direction])
   tooltip.update()
 }
 

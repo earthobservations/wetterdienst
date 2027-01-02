@@ -114,7 +114,6 @@ beforeEach(() => {
   held.length = 0
   clearNuxtState('saved-places')
   clearNuxtState('saved-places-kept')
-  clearNuxtState('saved-places-hosts')
   clearNuxtState('place')
   useToast().clear()
   usePlace().place.value = DEFAULT_PLACE

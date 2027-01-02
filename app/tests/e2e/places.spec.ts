@@ -220,7 +220,9 @@ test('shows a marker\'s name inside the map, also where the marker stands at its
   await page.setViewportSize({ width: 320, height: 700 })
   // no zoom animation, which a focus during it would measure against
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await withSaved(page, [hamburg, tuttlingen, passau])
+  // names longer than the map has room for on one side, the one in its middle too
+  const named = [hamburg, tuttlingen, passau].map(place => ({ ...place, name: `${place.name}, where grandma and grandpa live by the old church` }))
+  await withSaved(page, named)
   await mockBackend(page, baseURL!)
   await page.goto('/places')
   const map = page.getByTestId('places-map')
@@ -235,10 +237,15 @@ test('shows a marker\'s name inside the map, also where the marker stands at its
     expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width)
     expect(box.y + box.height).toBeLessThanOrEqual(outer.y + outer.height)
   }
+  for (const { name } of named) {
+    await map.getByRole('button', { name }).hover()
+    await inside(name)
+  }
   // zoomed in until the markers are out of view: Tab brings each back, with its name
   for (let step = 0; step < 3; step++)
     await map.getByRole('button', { name: 'Zoom in' }).click()
-  for (const name of [hamburg.name, tuttlingen.name, passau.name]) {
+  await page.mouse.move(0, 0)
+  for (const { name } of named) {
     await map.getByRole('button', { name }).focus()
     await inside(name)
   }
