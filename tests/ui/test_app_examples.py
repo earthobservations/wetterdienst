@@ -2,8 +2,9 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Hold the years in the app's climate stripes examples to DWD's records (GH-4789).
 
-A label says "Frankfurt since 1937" (`app/i18n/locales/*.json`, `toolExamples.stripes`); the stripes of its link
-(`app/app/utils/examples.ts`) must start in that year, with the annual mean temperature they are drawn from.
+A label says "Frankfurt since 1937" (`app/i18n/locales/en.json`, `toolExamples.stripes`; the app's tests hold the other
+languages to its years). The stripes of its link (`app/app/utils/examples.ts`) must start in that year, with the annual
+mean temperature they are drawn from.
 """
 
 from __future__ import annotations
@@ -28,14 +29,6 @@ EXAMPLES = dict(
 def _years(locale: Path) -> dict[str, int]:
     labels = json.loads(locale.read_text(encoding="utf-8"))["toolExamples"]["stripes"]
     return {key: int(re.search(r"\d{4}", label).group()) for key, label in labels.items()}
-
-
-def test_every_language_names_the_same_years() -> None:
-    """The years are written out in each language, and are the same in all of them."""
-    english = _years(APP / "i18n" / "locales" / "en.json")
-    assert set(english) == set(EXAMPLES)
-    for locale in (APP / "i18n" / "locales").glob("*.json"):
-        assert _years(locale) == english, locale.name
 
 
 @pytest.mark.remote

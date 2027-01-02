@@ -8,6 +8,9 @@ const PATIENCE_MS = GHCN_LIST_TIMEOUT_MS + 60_000
 /** What says the reader has taken over the scrolling */
 const READER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 
+/** Ends the arrival under way, of whichever tool: one at a time, as a row of examples is gone with its tool */
+let stop: (() => void) | undefined
+
 /**
  * Takes the reader to the result of a pressed example (GH-4789). The link is gone with the choice it made, so the focus goes to the page and then to the
  * result; on a phone, where the result is below the choice, the page scrolls to it as well. The page stops moving as soon as the reader does anything
@@ -16,7 +19,6 @@ const READER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 export function useExampleArrival() {
   const route = useRoute()
   const router = useRouter()
-  let stop: (() => void) | undefined
 
   return () => {
     const main = document.getElementById('content')
@@ -36,10 +38,16 @@ export function useExampleArrival() {
 
     const follow = () => {
       const result = main.querySelector<HTMLElement>(RESULT)
-      if (!result)
-        return
-      // a loading state that the result has taken the place of leaves the focus on the body
+      // a loading state that something has taken the place of leaves the focus on the body
       const lost = !focused.isConnected && document.activeElement === document.body
+      if (!result) {
+        // an answer with nothing to mark, as an empty one: the page has the focus, not the body
+        if (lost) {
+          main.focus({ preventScroll: true })
+          focused = main
+        }
+        return
+      }
       const ours = lost || document.activeElement === focused
       if (result !== focused && ours) {
         if (!result.hasAttribute('tabindex'))
@@ -67,6 +75,14 @@ export function useExampleArrival() {
         one()
       stop = undefined
     }
+    // the reader has gone elsewhere where what was focused is still there without the focus; asked a moment later, once a removal or our own move is done
+    const left = (event: FocusEvent) => {
+      const from = event.target
+      setTimeout(() => {
+        if (from === focused && focused.isConnected && document.activeElement !== focused)
+          end()
+      })
+    }
     const timer = setTimeout(end, PATIENCE_MS)
     undo.push(() => clearTimeout(timer), router.afterEach((to) => {
       if (to.path !== page)
@@ -76,6 +92,10 @@ export function useExampleArrival() {
       window.addEventListener(type, takenOver, true)
       undo.push(() => window.removeEventListener(type, takenOver, true))
     }
+    main.addEventListener('focusout', left)
+    // a step back or forward is the reader's own way to another page of the tool: nothing was pressed there
+    window.addEventListener('popstate', end)
+    undo.push(() => main.removeEventListener('focusout', left), () => window.removeEventListener('popstate', end))
     stop = end
   }
 }

@@ -134,6 +134,36 @@ test.describe('an example on a phone', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before)
   })
 
+  test('a click elsewhere while the result loads leaves the focus where the reader put it', async ({ page, baseURL }) => {
+    const mock = await backend(page, baseURL!)
+    const answer = mock.handlers.statistics!
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mock.handlers.statistics = async (url, route) => {
+      await held
+      return answer(url, route)
+    }
+    await press(page, 'climate', en.toolExamples.climate.hamburg)
+    await expect(page.locator('[data-example-result]')).toBeFocused()
+    await page.locator('h1').click()
+    release()
+    await expect(page.getByRole('heading', { name: /Climate chart/ })).toBeVisible()
+    await expect(page.locator('[data-example-result]').first()).not.toBeFocused()
+  })
+
+  test('a step back and forward is no press: the page is not moved to the result again', async ({ page, baseURL }) => {
+    await backend(page, baseURL!)
+    await press(page, 'climate', en.toolExamples.climate.hamburg)
+    await expect(page.getByRole('heading', { name: /Climate chart/ })).toBeFocused()
+    await page.goBack()
+    await expect(page.getByRole('link', { name: en.toolExamples.climate.hamburg })).toBeVisible()
+    await page.goForward()
+    await expect(page.getByRole('heading', { name: /Climate chart/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Climate chart/ })).not.toBeFocused()
+  })
+
   test('fits 320 px without a sideways scroll', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 700 })
     await backend(page, baseURL!)
