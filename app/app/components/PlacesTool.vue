@@ -244,7 +244,7 @@ function focusEntry(id: string) {
                 </div>
                 <div class="flex grow flex-wrap items-center justify-end gap-1.5">
                   <div class="me-auto flex flex-wrap gap-1.5">
-                    <UButton v-for="link in links(entry)" :key="link.key" :to="link.to" :label="link.label" color="neutral" variant="outline" class="min-h-11 px-2.5" />
+                    <UButton v-for="link in links(entry)" :key="link.key" :to="link.to" :label="link.label" color="neutral" variant="outline" class="min-h-11 px-2 sm:px-2.5" />
                   </div>
                   <UDropdownMenu :items="menuItems(entry, index)" :modal="false" :content="{ align: 'end', onCloseAutoFocus: afterMenu }">
                     <UButton type="button" color="neutral" variant="ghost" icon="i-ph-dots-three-vertical" class="min-h-11 min-w-11 justify-center" :aria-label="t('places.actions', { name: entry.name })" data-place-menu />

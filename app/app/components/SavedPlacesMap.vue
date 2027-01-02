@@ -93,6 +93,10 @@ onBeforeUnmount(() => map?.remove())
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the tiles are calmed at night, as the other maps' are */
+.dark .saved-places-map .leaflet-tile-pane {
+  filter: brightness(0.7) contrast(1.1) saturate(0.7);
+}
 @media (forced-colors: active) {
   .saved-places-map .saved-place-mark::after {
     border-color: CanvasText;
