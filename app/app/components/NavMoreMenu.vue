@@ -10,6 +10,8 @@ import { inSection } from '~/utils/sections'
 const props = defineProps<{
   /** The tools that are in the menu, in the order of the header */
   tools: readonly Section[]
+  /** Pages that have no tab and are always in the menu, after the tools */
+  pages?: readonly Section[]
 }>()
 
 const { t } = useI18n()
@@ -19,7 +21,8 @@ const root = useTemplateRef<HTMLElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const { open, panelId, onFocusout } = useNavDisclosure(root, trigger)
 
-const current = computed(() => props.tools.some(tool => inSection(tool, pagePath.value)))
+const entries = computed(() => [...props.tools, ...props.pages ?? []])
+const current = computed(() => entries.value.some(entry => inSection(entry, pagePath.value)))
 </script>
 
 <template>
@@ -45,7 +48,7 @@ const current = computed(() => props.tools.some(tool => inSection(tool, pagePath
       data-testid="nav-more-panel"
     >
       <ul class="flex flex-col gap-0.5">
-        <li v-for="tool in tools" :key="tool.key" :data-tool="tool.key">
+        <li v-for="(tool, index) in entries" :key="tool.key" :data-tool="tool.key" :class="index === tools.length && index > 0 ? 'mt-1 border-t border-default pt-1' : ''">
           <NuxtLink
             :to="navTarget(tool.to)"
             class="flex items-start gap-3 rounded-lg p-3 hover:bg-elevated aria-[current=page]:bg-elevated"

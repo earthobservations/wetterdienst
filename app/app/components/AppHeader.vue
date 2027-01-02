@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { visibleTabCount } from '~/utils/header-fit'
-import { inSection } from '~/utils/sections'
+import { inSection, PLACES } from '~/utils/sections'
 
 // The header of every page but the widget (GH-3518). In the frame of the pages, so the logo stands over the left
 // edge of each page's title. From 64 rem (1024 px at the default text size, wider when the reader has set a larger
@@ -62,12 +62,13 @@ function fit() {
     fixed: row.getBoundingClientRect().width - list.getBoundingClientRect().width,
     more: more.getBoundingClientRect().width,
     available: room.getBoundingClientRect().width,
+    alwaysMore: true,
   })
   if (inMore && moreTools.value.length < before.length) {
     // the item the focus was on, or the first that left the menu where it was on the menu's button
-    const target = before.find(tool => navTarget(tool.to) === focused && !moreTools.value.includes(tool)) ?? (focused === null ? before.find(tool => !moreTools.value.includes(tool)) : undefined)
-    // the button stays while some tabs are in the menu: only an item or a button that is gone loses the focus
-    if (target && (focused !== null || !moreTools.value.length))
+    const target = before.find(tool => navTarget(tool.to) === focused && !moreTools.value.includes(tool))
+    // the button stays: only an item that has left the menu loses the focus
+    if (target && focused !== null)
       void nextTick(() => room.querySelector<HTMLElement>(`ul a[href="${navTarget(target.to)}"]`)?.focus())
   }
 }
@@ -117,8 +118,8 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
               <span class="nav-label" :data-text="t(tool.label)">{{ t(tool.label) }}</span>
             </NuxtLink>
           </li>
-          <li v-if="moreTools.length" class="h-full flex items-center">
-            <NavMoreMenu :tools="moreTools" />
+          <li class="h-full flex items-center">
+            <NavMoreMenu :tools="moreTools" :pages="[PLACES]" />
           </li>
         </ul>
         <span class="mx-1 h-6 w-px bg-(--ui-border)" aria-hidden="true" />
@@ -167,7 +168,8 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
             icon="i-ph-star"
             color="neutral"
             variant="ghost"
-            class="max-sm:size-11 max-sm:justify-center"
+            class="lg:hidden max-sm:size-11 max-sm:justify-center"
+            :aria-current="inSection(PLACES, pagePath) ? 'page' : undefined"
             :aria-label="t('places.title')"
             data-testid="header-places"
           />

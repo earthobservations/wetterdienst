@@ -37,6 +37,12 @@ export const TOOLS: Section[] = [
   { key: 'query', to: '/query', group: 'tools', label: 'nav.query', description: 'queryPage.subtitle', icon: 'i-ph-terminal-window-fill', tile: 'rose' },
 ]
 
+/**
+ * The saved places (GH-4793): a page of the tools' group that is no tool. It has no tab and no tile on the home page: the header leads to it with a star on a
+ * phone, and the "More" menu on a wide screen.
+ */
+export const PLACES: Section = { key: 'places', to: '/places', group: 'tools', label: 'places.title', description: 'places.lede', icon: 'i-ph-star-fill', tile: 'navy' }
+
 /** The map, which the search opens on a station (`/map?station=`) */
 export const MAP_TOOL: Section = TOOLS.find(tool => tool.key === 'map')!
 
@@ -55,7 +61,6 @@ export const REFERENCE: Section[] = [
 export const PROJECT: Section[] = [
   { key: 'about', to: '/about', group: 'project', label: 'footer.about', description: 'about.subtitle', icon: 'i-ph-info' },
   { key: 'support', to: '/support', group: 'project', label: 'nav.support', description: 'shell.desc.support', icon: 'i-ph-heart' },
-  { key: 'places', to: '/places', group: 'project', label: 'places.title', description: 'places.lede', icon: 'i-ph-star' },
   { key: 'settings', to: '/settings', group: 'project', label: 'common.settings', description: 'settings.subtitle', icon: 'i-ph-gear-six' },
   // the documentation is a place of the app (`/docs`, GH-3419), so it is one of the sections and no longer an outside link
   // (it is under Reference as well, for whoever looks for how a quantity or an answer is worked out there: `REFERENCE_MENU`; the icon is its own, the book of the Glossary is another)
@@ -83,7 +88,7 @@ export const EXTERNAL = [
   { key: 'pypi', to: 'https://pypi.org/project/wetterdienst', label: 'header.pypi', description: 'shell.desc.pypi', icon: 'i-ph-package' },
 ] as const
 
-export const SECTIONS: Section[] = [...TOOLS, ...REFERENCE, ...PROJECT]
+export const SECTIONS: Section[] = [...TOOLS, PLACES, ...REFERENCE, ...PROJECT]
 
 /** Whether `path` is the section's page or one below it (`/providers/dwd` is in `/providers`) */
 export function inSection(section: Pick<Section, 'to'>, path: string): boolean {

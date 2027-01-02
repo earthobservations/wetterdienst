@@ -801,45 +801,22 @@ describe('the place dialog (GH-5325)', () => {
     expect(document.body.querySelector('[role="dialog"]')).not.toBeNull()
   })
 
-  it('lists nothing and offers no "Manage" where nothing is saved', async () => {
+  it('lists nothing and offers no link to "My places" where nothing is saved', async () => {
     const { wrapper } = await mountAsk()
     await wrapper.find('[data-testid="place-button"]').trigger('click')
     await vi.waitFor(() => expect(document.body.querySelector('[role="combobox"]')).not.toBeNull())
     expect(items()).toHaveLength(0)
-    expect(document.body.querySelector('[data-testid="palette-manage-saved"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="palette-places"]')).toBeNull()
   })
 
-  it('takes back what the panel said of the default when the dialog makes another the default', async () => {
-    const { wrapper, list } = await mountAsk('/', [toelzWithStation, hamburgEntry])
-    await openDialog(wrapper)
-    document.body.querySelector<HTMLElement>('[data-testid="palette-manage-saved"]')!.click()
-    const status = () => wrapper.find('[data-testid="saved-places-status"]').text()
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
-    await wrapper.findAll('[data-saved-action="default"]')[1]!.trigger('click')
-    expect(status()).toBe('Hamburg-Fuhlsbüttel is now the default.')
-    list.setDefault(list.places.value[0]!.id)
-    await flushPromises()
-    expect(status()).toBe('')
-  })
-
-  it('takes back what the panel said of an edit as the dialog is opened again (GH-5330)', async () => {
-    const { wrapper } = await mountAsk('/', [toelzWithStation, hamburgEntry])
-    await openDialog(wrapper)
-    document.body.querySelector<HTMLElement>('[data-testid="palette-manage-saved"]')!.click()
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
-    await wrapper.findAll('[data-saved-action="down"]')[0]!.trigger('click')
-    const status = () => wrapper.find('[data-testid="saved-places-status"]').text()
-    expect(status()).toContain('Bad Tölz')
-    await openDialog(wrapper)
-    expect(status()).toBe('')
-  })
-
-  it('opens the panel from "Manage", once the dialog is gone', async () => {
+  it('links to "My places", where the list is managed (GH-4793), and closes the dialog', async () => {
     const { wrapper } = await mountAsk('/', [toelzWithStation])
     await openDialog(wrapper)
-    expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(false)
-    document.body.querySelector<HTMLElement>('[data-testid="palette-manage-saved"]')!.click()
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
-    expect(items()).toHaveLength(0)
+    const link = document.body.querySelector<HTMLAnchorElement>('[data-testid="palette-places"]')!
+    expect(link.getAttribute('href')).toBe('/places')
+    expect(link.textContent!.trim()).toBe('My places')
+    link.click()
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/places'))
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull())
   })
 })

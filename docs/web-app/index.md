@@ -133,7 +133,7 @@ The address of a picture of the view, for a README, a wiki or a page, is not the
 
 </summary>
 
-The ten tools, Forecast, Explorer, Climate stripes, Radar, Climate, Compare, History, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
+The ten tools, Forecast, Explorer, Climate stripes, Radar, Climate, Compare, History, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**, where [My places](search-and-settings.md#my-places) is too); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
 
 </details>
 

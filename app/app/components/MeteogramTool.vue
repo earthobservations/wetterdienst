@@ -247,12 +247,6 @@ const lineNameId = useId()
 const pickerId = useId()
 const foldButton = useTemplateRef<{ $el: HTMLElement }>('foldButton')
 
-// "Manage" of a full list of saved places opens their panel, which is in the picker: it is open before the panel takes the focus
-watch(useSavedPlacesManager().requested, (wanted) => {
-  if (wanted)
-    expanded.value = true
-}, { flush: 'sync' })
-
 /** Opens the picker or folds it, and takes the keyboard focus along: into the search (or the map) it opens, and to the button that opens it again */
 async function setExpanded(open: boolean) {
   expanded.value = open

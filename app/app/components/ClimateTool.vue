@@ -157,11 +157,6 @@ function onPick(list: Station[]) {
   linkedFailure.value = null
   foldAfterPick(before)
 }
-// "Manage" of a full list of saved places opens their panel, which is in the picker: it is open before the panel takes the focus
-watch(useSavedPlacesManager().requested, (asked) => {
-  if (asked)
-    expanded.value = true
-}, { flush: 'sync' })
 // folded by something else than "Done" or a pick (a linked station that arrives late) with the focus in it: the focus goes to the line, not with what is folded away
 const pickerBox = useTemplateRef<HTMLElement>('pickerBox')
 watch(folded, (now) => {

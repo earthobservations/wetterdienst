@@ -1,63 +1,94 @@
 <script setup lang="ts">
 import type { SavedPlace } from '~/utils/saved-places'
 import * as L from 'leaflet'
-import { OSM_TILES } from '~/utils/map-tiles'
+import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
+import { nameZoomButtons } from '~/utils/map-zoom-names'
 import 'leaflet/dist/leaflet.css'
 
-// One marker for each saved place, named, fitted so that all are seen (GH-4793, local draft). The list beside it does all that the map does.
+// The map of "My places" (GH-4793): one marker for each saved place, fitted so that all are seen. A place's name shows while its marker has the pointer or
+// the focus, so that names do not lie over one another or over other markers; a marker chosen is told to the page (`choose`), whose list does everything
+// the map does. The tiles are OpenStreetMap's (`utils/map-tiles`), so the page tells in the privacy policy that they show roughly where the places are.
 const props = defineProps<{ places: SavedPlace[], label: string }>()
 const emit = defineEmits<{ choose: [id: string] }>()
 
+const { t } = useI18n()
 const container = useTemplateRef<HTMLDivElement>('container')
 let map: L.Map | null = null
 let marks: L.LayerGroup | null = null
 
 function draw() {
-  if (!map)
+  if (!map || !props.places.length)
     return
   marks?.remove()
   marks = L.layerGroup().addTo(map)
   for (const place of props.places) {
     const marker = L.marker([place.latitude, place.longitude], {
-      icon: L.divIcon({ className: 'saved-place-mark', iconSize: [16, 16], iconAnchor: [8, 8] }),
-      title: place.name,
-      alt: place.name,
+      // 24 px to press (WCAG 2.5.8), the dot within it
+      icon: L.divIcon({ className: 'saved-place-mark', iconSize: [24, 24], iconAnchor: [12, 12] }),
+      riseOnHover: true,
     })
-    const text = document.createElement('span')
-    text.textContent = place.name
-    marker.bindTooltip(text, { permanent: true, direction: 'right', offset: [8, 0], className: 'saved-place-name' })
-    marker.on('click keypress', () => emit('choose', place.id))
+    // as text: a name is the reader's and no markup
+    const name = document.createElement('span')
+    name.textContent = place.name
+    marker.bindTooltip(name, { direction: 'top', offset: [0, -10], className: 'saved-place-name' })
+    marker.on('click', () => emit('choose', place.id))
     marker.addTo(marks)
+    const element = marker.getElement()
+    element?.setAttribute('aria-label', place.name)
+    element?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ')
+        return
+      event.preventDefault()
+      emit('choose', place.id)
+    })
   }
-  map.fitBounds(L.latLngBounds(props.places.map(place => [place.latitude, place.longitude] as L.LatLngTuple)), { paddingTopLeft: [32, 32], paddingBottomRight: [144, 32], maxZoom: 9 })
+  map.fitBounds(L.latLngBounds(props.places.map(place => [place.latitude, place.longitude] as L.LatLngTuple)), { padding: [32, 32], maxZoom: 9, animate: false })
 }
 
 onMounted(() => {
   // the wheel scrolls the page until the map is clicked
-  map = L.map(container.value!, { scrollWheelZoom: false })
+  map = L.map(container.value!, { scrollWheelZoom: false, zoomControl: false, attributionControl: false })
   map.on('click', () => map?.scrollWheelZoom.enable())
-  L.tileLayer(OSM_TILES, { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map)
+  L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map)
+  L.control.zoom({ position: 'bottomright', zoomInTitle: t('mapTool.zoomIn'), zoomOutTitle: t('mapTool.zoomOut') }).addTo(map)
+  L.tileLayer(OSM_TILES, { attribution: OSM_ATTRIBUTION, maxZoom: 19, className: 'saved-places-tiles' }).addTo(map)
   draw()
 })
 watch(() => props.places, draw)
+watch(() => [t('mapTool.zoomIn'), t('mapTool.zoomOut')] as const, ([zoomIn, zoomOut]) => nameZoomButtons(container.value, zoomIn, zoomOut))
 onBeforeUnmount(() => map?.remove())
 </script>
 
 <template>
-  <div ref="container" role="region" :aria-label="label" class="z-0 overflow-hidden rounded-xl border border-default" />
+  <div ref="container" role="region" :aria-label="label" class="saved-places-map isolate overflow-hidden rounded-xl border border-default" data-testid="places-map" />
 </template>
 
 <style>
-.saved-place-mark {
+.saved-places-map .saved-places-tiles {
+  filter: saturate(0.35) brightness(1.03) contrast(0.92);
+}
+.saved-places-map .saved-place-mark {
+  display: grid;
+  place-items: center;
+}
+.saved-places-map .saved-place-mark::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  box-sizing: content-box;
   border-radius: 9999px;
   border: 3px solid #fff;
-  background: #0b1f3a;
-  box-shadow: 0 0 0 1px #0b1f3a;
+  background: var(--color-brand-700);
+  box-shadow: 0 0 0 1px var(--color-brand-700);
 }
-/* a long name does not run off a narrow map */
-.saved-place-name {
-  max-width: 8rem;
+.saved-places-map .saved-place-name {
+  max-width: 12rem;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  .saved-places-map .saved-place-mark::after {
+    border-color: CanvasText;
+  }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { SavedPlace } from '~/utils/saved-places'
 import PlaceField from '~/components/PlaceField.vue'
@@ -6,22 +7,32 @@ import { draftOfTown, originOf, SAVED_PLACE_NAME_MAX, SAVED_PLACES_MAX, savedPla
 import { savedPlaceLink } from '~/utils/station-hits'
 import { inWarningBox } from '~/utils/warnings'
 
-// "My places" (GH-4793, local draft): the saved places on one page, to add, rename, reorder, remove and see on a map
+// "My places" (GH-4793): the saved places (`useSavedPlaces`, at most ten, in the browser only) on one page, to add by name, rename, reorder, remove (with
+// Undo, `useSavePlace`) and open in the Forecast, the Map or its warnings, with a map of them. It is the one place where the list is managed: the pickers'
+// dropdown and the place dialog of "Ask the weather" only choose from it and link here. The map, and Leaflet with it, is loaded only where a place is
+// saved, and nothing it does is missing from the list.
 const SavedPlacesMap = defineAsyncComponent(() => import('~/components/SavedPlacesMap.vue'))
 
 const { t } = useI18n()
 const localePath = useAppLocalePath()
-const { places, full, defaultId, add, find, rename, move, setDefault } = useSavedPlaces()
+const { places, full, kept, defaultId, add, find, rename, move, setDefault } = useSavedPlaces()
 const { removeEntry } = useSavePlace()
 
+/** What the last change came to, said once: a removal is told by its notice (`useSavePlace`), which a screen reader hears */
 const status = ref('')
-const list = useTemplateRef<HTMLElement>('list')
+const root = useTemplateRef<HTMLElement>('root')
 
-function row(id: string, action: string) {
-  return list.value?.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"] [data-action="${action}"]`)
+function entryElement(id: string) {
+  return root.value?.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`)
+}
+function focusMenu(id: string) {
+  entryElement(id)?.querySelector<HTMLElement>('[data-place-menu]')?.focus()
+}
+function focusAdd() {
+  root.value?.querySelector<HTMLElement>('[data-testid="place-field"]')?.focus()
 }
 
-function onPick(place: PlaceMatch) {
+async function onPick(place: PlaceMatch) {
   const draft = draftOfTown(place)
   if (!draft)
     return
@@ -31,76 +42,142 @@ function onPick(place: PlaceMatch) {
     return
   }
   const { result, entry } = add(draft)
-  status.value = result === 'saved' ? t('savedPlaces.saved', { name: entry!.name }) : t('savedPlaces.full', { max: SAVED_PLACES_MAX })
+  if (!entry) {
+    status.value = result === 'full' ? t('savedPlaces.full', { max: SAVED_PLACES_MAX }) : ''
+    return
+  }
+  status.value = t('savedPlaces.saved', { name: entry.name })
+  // the tenth place takes the field away, and the focus with it
+  if (full.value) {
+    await nextTick()
+    focusMenu(entry.id)
+  }
 }
+
+// ---- rename ------------------------------------------------------------------------------------------------------
 
 const renaming = ref<string | null>(null)
 const draftName = ref('')
+
 async function startRename(entry: SavedPlace) {
   renaming.value = entry.id
   draftName.value = entry.name
   await nextTick()
-  list.value?.querySelector<HTMLInputElement>('input[data-rename]')?.select()
+  entryElement(entry.id)?.querySelector<HTMLInputElement>('input')?.select()
 }
 async function endRename(entry: SavedPlace, keep: boolean) {
-  if (keep && !rename(entry.id, draftName.value))
-    return
+  if (keep) {
+    // an empty name, or an entry another tab has taken out: the field stays, or goes with the entry
+    if (!rename(entry.id, draftName.value))
+      return
+    status.value = t('savedPlaces.renamed', { name: draftName.value.replace(/\s+/g, ' ').trim() })
+  }
   renaming.value = null
   await nextTick()
-  row(entry.id, 'rename')?.focus()
+  focusMenu(entry.id)
 }
+
+// ---- the menu of an entry ----------------------------------------------------------------------------------------
 
 async function moveEntry(entry: SavedPlace, step: -1 | 1) {
   move(entry.id, step)
-  status.value = t('savedPlaces.moved', { name: entry.name, position: places.value.findIndex(one => one.id === entry.id) + 1, total: places.value.length })
+  const index = places.value.findIndex(one => one.id === entry.id)
+  // taken out by another tab, unheard until now: there is nothing to say of its place
+  if (index < 0)
+    return
+  status.value = t('savedPlaces.moved', { name: entry.name, position: index + 1, total: places.value.length })
   await nextTick()
-  const pressed = row(entry.id, step === -1 ? 'up' : 'down') as HTMLButtonElement | null | undefined
-  if (pressed && !pressed.disabled)
-    pressed.focus()
-  else
-    row(entry.id, step === -1 ? 'down' : 'up')?.focus()
+  focusMenu(entry.id)
+}
+
+function makeDefault(entry: SavedPlace) {
+  setDefault(entry.id)
+  if (defaultId.value === entry.id)
+    status.value = t('savedPlaces.nowDefault', { name: entry.name })
+  void nextTick(() => focusMenu(entry.id))
 }
 
 async function remove(entry: SavedPlace) {
   const index = places.value.findIndex(one => one.id === entry.id)
+  status.value = ''
   // an Undo from the keyboard gives the focus to the entry that is back
-  removeEntry(entry, () => void nextTick(() => row(entry.id, 'remove')?.focus()))
+  removeEntry(entry, () => void nextTick(() => focusMenu(entry.id)))
   await nextTick()
   const next = places.value[Math.min(index, places.value.length - 1)]
   if (next)
-    row(next.id, 'remove')?.focus()
+    focusMenu(next.id)
   else
-    document.querySelector<HTMLInputElement>('[data-testid="places-add"] input')?.focus()
+    focusAdd()
+}
+
+/**
+ * What an item of a menu does, run once the menu has closed: the menu gives the focus back to its button as it goes, which would take it from where
+ * the action puts it (the name's field, the entry that has moved)
+ */
+let chosen: (() => void) | null = null
+function afterMenu(event: Event) {
+  const run = chosen
+  chosen = null
+  if (!run)
+    return
+  event.preventDefault()
+  run()
+}
+
+function menuItems(entry: SavedPlace, index: number): DropdownMenuItem[][] {
+  const item = (label: string, icon: string, run: () => void, more: DropdownMenuItem = {}): DropdownMenuItem => ({
+    label,
+    icon,
+    ...more,
+    onSelect: () => { chosen = run },
+  })
+  return [
+    [
+      item(t('places.moveUp'), 'i-ph-caret-up', () => void moveEntry(entry, -1), { disabled: index === 0 }),
+      item(t('places.moveDown'), 'i-ph-caret-down', () => void moveEntry(entry, 1), { disabled: index === places.value.length - 1 }),
+    ],
+    [
+      item(t('places.makeDefault'), entry.id === defaultId.value ? 'i-ph-check' : 'i-ph-house', () => makeDefault(entry), { disabled: entry.id === defaultId.value }),
+      item(t('places.rename'), 'i-ph-pencil-simple', () => void startRename(entry)),
+      item(t('places.remove'), 'i-ph-trash', () => void remove(entry)),
+    ],
+  ]
 }
 
 function links(entry: SavedPlace) {
+  // a forecast station is picked as it is; any other entry has its position used for the station nearest to it. The name the reader gave is in no address
   const forecast = entry.station?.network === 'mosmix'
     ? { path: '/meteogram', query: { station: entry.station.id } }
     : { path: '/meteogram', query: { lat: String(entry.latitude), lon: String(entry.longitude), placeName: originOf(entry), ...(entry.region ? { placeRegion: entry.region } : {}) } }
   const map = savedPlaceLink(entry)
   return [
-    { key: 'forecast', label: t('nav.meteogram'), icon: 'i-ph-sun', to: localePath(forecast) },
-    { key: 'map', label: t('nav.map'), icon: 'i-ph-map-trifold', to: localePath(map) },
+    { key: 'forecast', label: t('nav.meteogram'), to: localePath(forecast) },
+    { key: 'map', label: t('nav.map'), to: localePath(map) },
     // DWD warns for Germany alone
-    ...(inWarningBox(entry) ? [{ key: 'warnings', label: t('places.warnings'), icon: 'i-ph-warning', to: `${localePath(map)}&warnings=1` }] : []),
+    ...(inWarningBox(entry) ? [{ key: 'warnings', label: t('places.warnings'), to: `${localePath(map)}&warnings=1` }] : []),
   ]
 }
 
-async function focusEntry(id: string) {
-  row(id, 'rename')?.focus()
-  row(id, 'rename')?.scrollIntoView({ block: 'center' })
+/** A marker of the map was chosen: its entry comes into view and takes the focus */
+function focusEntry(id: string) {
+  const element = entryElement(id)?.querySelector<HTMLElement>('article')
+  element?.scrollIntoView({ block: 'center' })
+  element?.focus({ preventScroll: true })
 }
 </script>
 
 <template>
-  <div class="page-body flex flex-col gap-6">
+  <div ref="root" class="page-body flex flex-col gap-6">
     <UCard>
       <div class="flex flex-col gap-2" data-testid="places-add">
         <PlaceField v-if="!full" :label="t('places.add')" :help="t('places.addHint')" @pick="onPick" />
-        <p v-else class="text-sm">
+        <p v-else class="text-sm" data-testid="places-full">
           {{ t('savedPlaces.full', { max: SAVED_PLACES_MAX }) }}
         </p>
-        <p class="text-sm text-toned empty:sr-only" role="status" aria-live="polite">
+        <p v-if="!kept" class="text-sm text-error" data-testid="places-not-kept">
+          {{ t('places.notKept') }}
+        </p>
+        <p class="text-sm text-toned empty:sr-only" role="status" aria-live="polite" data-testid="places-status">
           {{ status }}
         </p>
       </div>
@@ -118,41 +195,34 @@ async function focusEntry(id: string) {
     </div>
 
     <div v-else class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-      <section class="flex min-w-0 flex-col gap-3" aria-labelledby="places-list-title">
+      <section class="flex min-w-0 flex-col gap-2" aria-labelledby="places-list-title">
         <h2 id="places-list-title" class="text-sm font-medium text-muted">
           {{ t('places.count', { count: places.length, max: SAVED_PLACES_MAX }) }}
         </h2>
-        <ul ref="list" class="flex flex-col gap-3">
+        <ul class="flex flex-col gap-2">
           <li v-for="(entry, index) in places" :key="entry.id" :data-place="entry.id">
-            <article class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4" :aria-label="entry.name">
-              <form v-if="renaming === entry.id" class="flex flex-wrap items-center gap-2" @submit.prevent="endRename(entry, true)" @keydown.esc="endRename(entry, false)">
-                <UInput v-model="draftName" data-rename class="min-w-0 flex-1" :maxlength="SAVED_PLACE_NAME_MAX" :aria-label="t('savedPlaces.renameField', { name: entry.name })" />
+            <article tabindex="-1" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-default bg-default px-3 py-2 focus:ring-2 focus:ring-primary" :aria-label="entry.name">
+              <form v-if="renaming === entry.id" class="flex w-full flex-wrap items-center gap-2 py-1" @submit.prevent="endRename(entry, true)" @keydown.esc.stop="endRename(entry, false)">
+                <UInput v-model="draftName" class="min-w-0 flex-1 basis-48" size="lg" :maxlength="SAVED_PLACE_NAME_MAX" :aria-label="t('savedPlaces.renameField', { name: entry.name })" />
                 <UButton type="submit" class="min-h-11" :label="t('savedPlaces.renameSave')" :disabled="!draftName.trim()" />
                 <UButton type="button" color="neutral" variant="outline" class="min-h-11" :label="t('savedPlaces.renameCancel')" @click="endRename(entry, false)" />
               </form>
               <template v-else>
-                <div class="flex items-start gap-2">
-                  <div class="min-w-0 flex-1">
-                    <h3 class="break-words text-lg font-bold">
-                      {{ entry.name }}
-                    </h3>
-                    <p class="break-words text-sm text-muted">
-                      {{ savedPlaceLine(entry, false, t) }}
-                    </p>
+                <div class="min-w-0 flex-[1_1_12rem]">
+                  <h3 class="break-words font-bold">
+                    {{ entry.name }}
+                  </h3>
+                  <p class="break-words text-sm text-muted">
+                    {{ savedPlaceLine(entry, entry.id === defaultId, t) }}
+                  </p>
+                </div>
+                <div class="flex grow flex-wrap items-center justify-end gap-1.5">
+                  <div class="me-auto flex flex-wrap gap-1.5">
+                    <UButton v-for="link in links(entry)" :key="link.key" :to="link.to" :label="link.label" color="neutral" variant="outline" class="min-h-11 px-2.5" />
                   </div>
-                  <UButton color="neutral" variant="ghost" class="min-h-11 min-w-11 justify-center" icon="i-ph-caret-up" :disabled="index === 0" :aria-label="t('savedPlaces.moveUp', { name: entry.name })" data-action="up" @click="moveEntry(entry, -1)" />
-                  <UButton color="neutral" variant="ghost" class="min-h-11 min-w-11 justify-center" icon="i-ph-caret-down" :disabled="index === places.length - 1" :aria-label="t('savedPlaces.moveDown', { name: entry.name })" data-action="down" @click="moveEntry(entry, 1)" />
-                </div>
-                <div class="flex flex-wrap gap-2">
-                  <UButton v-for="link in links(entry)" :key="link.key" :to="link.to" :icon="link.icon" :label="link.label" color="neutral" variant="outline" class="min-h-11" />
-                </div>
-                <div class="flex flex-wrap items-center gap-x-2 border-t border-default pt-2">
-                  <label class="me-auto flex min-h-11 items-center gap-2 text-sm">
-                    <input type="radio" name="places-default" class="size-4 accent-(--ui-primary)" :checked="entry.id === defaultId" @change="setDefault(entry.id)">
-                    {{ t('places.startHere') }}
-                  </label>
-                  <UButton color="neutral" variant="ghost" class="min-h-11" icon="i-ph-pencil-simple" :label="t('places.rename')" :aria-label="t('savedPlaces.rename', { name: entry.name })" data-action="rename" @click="startRename(entry)" />
-                  <UButton color="neutral" variant="ghost" class="min-h-11" icon="i-ph-trash" :label="t('places.remove')" :aria-label="t('savedPlaces.remove', { name: entry.name })" data-action="remove" @click="remove(entry)" />
+                  <UDropdownMenu :items="menuItems(entry, index)" :modal="false" :content="{ align: 'end', onCloseAutoFocus: afterMenu }">
+                    <UButton type="button" color="neutral" variant="ghost" icon="i-ph-dots-three-vertical" class="min-h-11 min-w-11 justify-center" :aria-label="t('places.actions', { name: entry.name })" data-place-menu />
+                  </UDropdownMenu>
                 </div>
               </template>
             </article>
@@ -160,7 +230,7 @@ async function focusEntry(id: string) {
         </ul>
       </section>
       <section class="min-w-0 lg:sticky lg:top-20" aria-labelledby="places-map-title">
-        <h2 id="places-map-title" class="mb-3 text-sm font-medium text-muted">
+        <h2 id="places-map-title" class="mb-2 text-sm font-medium text-muted">
           {{ t('places.map') }}
         </h2>
         <SavedPlacesMap :places="places" :label="t('places.map')" class="h-80 lg:h-[28rem]" @choose="focusEntry" />

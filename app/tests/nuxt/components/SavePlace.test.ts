@@ -15,7 +15,6 @@ const town = (index: number) => ({ kind: 'town' as const, name: `Town ${index}`,
 beforeEach(() => {
   clearNuxtState('saved-places')
   clearNuxtState('saved-places-kept')
-  clearNuxtState('saved-places-manage-requested')
   useToast().clear()
 })
 
@@ -182,23 +181,21 @@ describe('a press', () => {
     expect(document.activeElement).toBe(control(wrapper).element)
   })
 
-  it('says in words that the list is full, with a way to manage it, and keeps and drops nothing', async () => {
+  it('says in words that the list is full, with a way to the list\'s page, and keeps and drops nothing', async () => {
     const { wrapper, list } = await mountControl(toelz, Array.from({ length: SAVED_PLACES_MAX }, (_, index) => town(index)))
     const before = list.places.value.map(place => place.id)
     await control(wrapper).trigger('click')
     expect(list.places.value.map(place => place.id)).toEqual(before)
     expect(control(wrapper).text()).toBe('Save place')
     expect(toasts()[0]).toMatchObject({ title: `The list is full: ${SAVED_PLACES_MAX} places are saved. Remove one to save another.`, color: 'warning' })
-    expect((toasts()[0]!.actions as Array<{ label: string }>).map(action => action.label)).toEqual(['Manage'])
+    expect((toasts()[0]!.actions as Array<{ label: string }>).map(action => action.label)).toEqual(['My places'])
   })
 
-  it('asks for the panel of the list where Manage is pressed, and the list is in the page', async () => {
+  it('leads to "My places" where the notice\'s action is pressed', async () => {
     const { wrapper } = await mountControl(toelz, Array.from({ length: SAVED_PLACES_MAX }, (_, index) => town(index)))
-    const manager = useSavedPlacesManager()
-    manager.hosts.value = 1
     await control(wrapper).trigger('click')
     ;(toasts()[0]!.actions as Array<{ onClick: () => void }>)[0]!.onClick()
-    expect(manager.requested.value).toBe(true)
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.path).toBe('/places'))
   })
 
   it('tells where the browser keeps nothing, and works all the same', async () => {
