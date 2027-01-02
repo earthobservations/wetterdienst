@@ -908,6 +908,37 @@
     "stationAndPeriod": "Stanice a období",
     "placeAndPeriod": "Místo a období"
   },
+  "toolExamples": {
+    "label": "Vyzkoušej příklad:",
+    "forecast": {
+      "berlin": "Počasí v Berlíně",
+      "hamburg": "Počasí v Hamburku",
+      "zugspitze": "Počasí na Zugspitze"
+    },
+    "explorer": {
+      "temperature": "Otepluje se na Hohenpeißenbergu?",
+      "rain": "Měsíční srážky v Postupimi",
+      "sunshine": "Roční sluneční svit v Hamburku"
+    },
+    "stripes": {
+      "hohenpeissenberg": "Hohenpeißenberg od roku 1781",
+      "berlin": "Berlín od roku 1719",
+      "frankfurt": "Frankfurt od roku 1937"
+    },
+    "climate": {
+      "hamburg": "Klima Hamburku",
+      "zugspitze": "Na Zugspitze",
+      "newYork": "Klima New Yorku"
+    },
+    "compare": {
+      "hamburgMunich": "Hamburk, nebo Mnichov?",
+      "zugspitzeHamburg": "Zugspitze proti Hamburku"
+    },
+    "kostra": {
+      "cologne": "Přívalové deště v Kolíně nad Rýnem",
+      "munich": "Přívalové deště v Mnichově"
+    }
+  },
   "toolPlaceholder": {
     "forecast": "Vyhledej stanici nebo ji vyber na mapě a uvidíš její předpověď",
     "explorer": "Vyber parametry, pak stanici nebo bod, vyhledáním nebo na mapě, a kliknutím na „Zobrazit“ načti data",

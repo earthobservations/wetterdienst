@@ -5,6 +5,7 @@ import type { ClimateSource } from '~/utils/climate-model'
 import type { Reference } from '~/utils/climate-rules'
 import SavePlace from '~/components/SavePlace.vue'
 import TourStartButton from '~/components/TourStartButton.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { readThresholds, thresholdQueries } from '~/utils/climate-days'
@@ -257,6 +258,7 @@ defineExpose({
 
 <template>
   <div class="page-body flex flex-col gap-6">
+    <ToolExamples v-if="!example && !selected && !wanted" tool="climate" />
     <UCard data-tour="climate-station">
       <div class="flex flex-col gap-3">
         <div v-if="selected" class="flex flex-wrap items-center gap-2">

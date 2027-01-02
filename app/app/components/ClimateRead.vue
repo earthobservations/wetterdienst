@@ -123,10 +123,10 @@ useFocusAfterRetry(partial, partialNotice, resultBox)
 </script>
 
 <template>
-  <div v-if="loading && !retrying" role="status" class="flex h-64 items-center justify-center gap-2 text-muted">
+  <div v-if="loading && !retrying" role="status" data-example-result class="flex h-64 items-center justify-center gap-2 text-muted">
     <UIcon name="i-ph-circle-notch" class="animate-spin" />{{ t('common.loading') }}
   </div>
-  <div v-else-if="failure && !loaded" ref="readNotice" class="flex h-40 flex-col items-center justify-center gap-2 text-center">
+  <div v-else-if="failure && !loaded" ref="readNotice" data-example-result class="flex h-40 flex-col items-center justify-center gap-2 text-center">
     <div :key="failures" role="alert" class="flex flex-col gap-2">
       <span class="font-medium">{{ t('dataViewer.fetchError') }}</span>
       <span class="text-sm">{{ failure }}</span>
