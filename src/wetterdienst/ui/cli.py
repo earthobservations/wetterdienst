@@ -635,7 +635,8 @@ def _row_options_opts(func: Callable[..., Any]) -> Callable[..., Any]:
             callback=_given_once,
             help=(
                 "Keep only the rows that meet every condition, joined by commas: column, operator, number. Columns: "
-                "value, year, month, day, hour (UTC; a daily value's own date), or the name of a requested parameter "
+                "value, year, month, day, hour (UTC, or of --timezone; a daily value's own date), or the name of "
+                "a requested parameter "
                 "(in its unit; then a row is a timestamp: all conditions must hold at it, and every parameter's rows "
                 "at those timestamps come back). Operators: = != < <= > >=; a list a|b with = and !=. A missing value "
                 "never matches. A value condition needs parameters of one unit and no name. Example: "
@@ -674,6 +675,17 @@ def _row_options_opts(func: Callable[..., Any]) -> Callable[..., Any]:
             help=(
                 "The groups --first counts in: station_id (the default), year, month, day, hour, joined "
                 "by commas, or none for all stations together; a parameter is always its own group (needs --first)"
+            ),
+        ),
+        click.option(
+            "--timezone",
+            type=click.STRING,
+            multiple=True,
+            callback=_given_once,
+            help=(
+                "The time zone by whose clock year, month, day and hour of --filter, --sort and --by are read, by "
+                "name, such as Europe/Berlin. A --timestamp without an offset is read in it too. Timestamps of the "
+                "answer stay UTC. Only for values finer than daily. Default UTC"
             ),
         ),
         click.option(
@@ -2916,6 +2928,7 @@ def values(
     sort: str | None,
     first: int | None,
     by: str | None,
+    timezone: str | None,
     max_rows: int | None,
     pretty: bool,
     with_metadata: bool,
@@ -2987,6 +3000,7 @@ def values(
             "sort": sort,
             "first": first,
             "by": by,
+            "timezone": timezone,
             "max_rows": max_rows,
             "pretty": pretty,
             "with_metadata": with_metadata,

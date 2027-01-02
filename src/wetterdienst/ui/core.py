@@ -494,12 +494,13 @@ _DropNullsField = Annotated[
 _FilterField = Annotated[
     str | None,
     Field(
-        description="Keep the rows that meet every condition, joined by commas: column, operator, number. "
-        "Columns `value`, `year`, `month`, `day`, `hour` (UTC; a daily value's own date), or a requested parameter's "
-        "name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= "
-        "> >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two "
-        "parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: "
-        "`value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`.",
+        description="Keep the rows that meet every condition, joined by commas: column, operator, number. Columns "
+        "`value`, `year`, `month`, `day`, `hour` (UTC, or of `timezone`; a daily value's own date), or a "
+        "requested parameter's name (its unit; a row is then a timestamp where all hold, with every "
+        "parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never "
+        "matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one "
+        "unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, "
+        "`temperature_air_min_2m<0,wind_gust_max>=17.2`.",
     ),
 ]
 _SortField = Annotated[
@@ -528,6 +529,16 @@ _MaxRowsField = Annotated[
         "counted in `metadata.search`, and a `rows-capped` warning says how many of how many are returned.",
         ge=1,
         le=MAX_MAX_ROWS,
+    ),
+]
+_ValuesTimezoneField = Annotated[
+    str | None,
+    Field(
+        description="The time zone by whose clock `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` are "
+        "read, by name: `Europe/Berlin`. A `timestamp` without an offset is read in it too, so that "
+        "`2024-06-15` is the local day. Timestamps of the answer stay UTC. Only for values finer than "
+        "daily: a daily value's stamp names its day and cannot be moved, so a request with a daily or "
+        "coarser parameter is refused. Default UTC.",
     ),
 ]
 _ByField = Annotated[
@@ -1619,6 +1630,13 @@ class ValuesRequest(_RefusesRenamedParameters):
     first: _FirstField = None
     by: _ByField = None
     max_rows: _MaxRowsField = None
+    timezone: _ValuesTimezoneField = None
+
+    @field_validator("timezone", mode="before")
+    @classmethod
+    def strip_timezone(cls, v: object) -> object:
+        """Take the blanks off the name of a zone, which the reading of `timestamp` takes as it is; empty is none."""
+        return (v.strip() or None) if isinstance(v, str) else v
 
     @field_validator("unit_targets", "value_limits", mode="before")
     @classmethod
@@ -1653,7 +1671,12 @@ class ValuesRequest(_RefusesRenamedParameters):
         """Read the row options in full, and refuse one that cannot be read, located at the option it is in."""
         try:
             parse_row_selection(
-                filter=self.filter, sort=self.sort, first=self.first, by=self.by, max_rows=self.max_rows
+                filter=self.filter,
+                sort=self.sort,
+                first=self.first,
+                by=self.by,
+                max_rows=self.max_rows,
+                timezone=self.timezone,
             )
         except RowSelectionError as e:
             value = getattr(self, e.option)
@@ -3555,7 +3578,7 @@ def _get_stations_request(
 
     start_date, end_date = None, None
     if timestamp:
-        # `statistics` alone has a `timezone`, in which a bound without an offset is read
+        # `values` and `statistics` have a `timezone`, in which a bound without an offset is read
         start_date, end_date = parse_timestamp_window(timestamp, getattr(request, "timezone", None))
 
     parameters = parse_parameters(request.parameters, api.metadata)
@@ -3723,7 +3746,7 @@ def limit_stations_to_rank(stations: StationsResult) -> StationsResult:
 def row_options_of(request: ValuesRequest) -> RowOptions:
     """Give the row options a values request names, as the keywords of the reader: those given, none for none."""
     rows: RowOptions = {}
-    for name in ("filter", "sort", "first", "by", "max_rows"):
+    for name in ("filter", "sort", "first", "by", "max_rows", "timezone"):
         if (value := getattr(request, name, None)) is not None:
             rows[name] = value
     return rows

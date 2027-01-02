@@ -557,6 +557,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "UTC. Sub-daily only.",
     ),
     _ShortDescription(
+        "timezone",
+        ("values",),
+        "e5ae90bdcbee",
+        "Zone of `year`, `month`, `day`, `hour` in `filter`, `sort`, `by` and of a bare `timestamp`, e.g. "
+        "`Europe/Berlin`; stamps stay UTC. Sub-daily only.",
+    ),
+    _ShortDescription(
         "window",
         ("statistics",),
         "18049e383559",

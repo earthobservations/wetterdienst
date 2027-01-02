@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from contextlib import closing, contextmanager, nullcontext
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Literal, NamedTuple, cast
 
 import polars as pl
@@ -35,6 +35,7 @@ from wetterdienst.model.judge import (
     to_requested,
 )
 from wetterdienst.model.metadata import group_parameters_by_dataset
+from wetterdienst.model.option_grammar import _read_timezone
 from wetterdienst.model.parameter_rows import EstimateLeftOut, ParameterRows
 from wetterdienst.model.partial_answer import replaced_selection, warn_timeout_partial
 from wetterdienst.model.plausibility import REJECTED_TOKEN, leave_out_suspect
@@ -49,6 +50,7 @@ from wetterdienst.model.row_selection import (
     RowsOverLimitError,
     Searched,
     parse_row_selection,
+    refuse_zone_for,
     searched_of,
     station_names,
     wide_value_columns,
@@ -668,6 +670,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         stations one by one and cannot give it (`RowSelectionRefusedError`). `whole` is `all`, which can.
         """
         selection = parse_row_selection(**rows, parameters=self._row_names())
+        # with or without a choice of rows: a `timezone` is taken by sub-daily values alone
+        refuse_zone_for(rows.get("timezone"), self._sr.parameters)
         if selection is None:
             return None
         if not self._sr.options.tidy:
@@ -814,9 +818,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         `filter`, `sort`, `first` and `by` choose the rows of each station (`RowSelection`): the readings that meet the
         conditions, the first of each group in the order of `sort`. They are applied to a station after it is counted
         for a `rank` and for `min_coverage`, so that they change which rows come back and never which stations are read.
-        Each result carries what was searched of its station (`ValuesResult.search`). A `by` that spans stations needs
-        the whole answer, and is refused here: use `all`. `max_rows` caps the answer, which `query` has station by
-        station: each station's rows are cut to it, and the cap of the whole is the caller's (`all` does it).
+        Each result carries what was searched of its station (`ValuesResult.search`). `timezone` is the name of a time
+        zone by whose clock `year`, `month`, `day` and `hour` are read, in `filter`, `by` and `sort`, for sub-daily
+        values; the timestamps stay UTC, and `start` and `end` are the instants given (pass them with a time zone). A
+        `by` that spans stations needs the whole answer, and is refused here: use `all`. `max_rows` caps the answer,
+        which `query` has station by station: each station's rows are cut to it, and the cap of the whole is the
+        caller's (`all` does it).
 
         A request that the server holds to a timeout and that may answer in part (`util.cancellation.partial_answers`)
         has the walk end between two stations, once one is read, where the time to answer is here, with the warning
@@ -827,7 +834,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             RowSelectionRefusedError: a selection that cannot be applied to this request, at the same point.
 
         """
-        return self._walk(self._row_selection(rows, whole=self._finishing_rows))
+        selection = self._row_selection(rows, whole=self._finishing_rows)
+        walk = self._walk(selection)
+        if timezone := _read_timezone(rows.get("timezone")):
+            # each result names the zone, which the `metadata` block of it says
+            # a REST walk with progress yields `StationsWalked` between the results, which is no result
+            return (r if isinstance(r, StationsWalked) else replace(r, timezone=timezone) for r in walk)
+        return walk
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
         """Walk the stations of the request, each reduced by `selection` or fed to `statistics` where there is one.
@@ -1986,6 +1999,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         """
         selection = self._row_selection(rows, whole=True)
+        timezone = _read_timezone(rows.get("timezone"))
         data = []
         updated = []
         parts: list[pl.DataFrame] = []
@@ -2029,11 +2043,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             search = None
             if selection is not None:
                 search = Searched.nothing(selection, window, self._stations_read)
-            return ValuesResult(stations=self._sr, df=empty, search=search)
+            return ValuesResult(stations=self._sr, df=empty, search=search, timezone=timezone)
 
         if selection is None:
             df = pl.concat(data, how="diagonal")
-            return ValuesResult(stations=self._sr, df=df, data_updated_at=newest(updated))
+            return ValuesResult(stations=self._sr, df=df, data_updated_at=newest(updated), timezone=timezone)
         matching = selection.finish(data)
         search = Searched(
             series=pl.concat(parts),
@@ -2050,7 +2064,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         search = search.with_returned(df)
         search.warn_if_capped()
         warn_flagged_rows(df, selection, self._network())
-        return ValuesResult(stations=self._sr, df=df, data_updated_at=newest(updated), search=search)
+        updated_at = newest(updated)
+        return ValuesResult(stations=self._sr, df=df, data_updated_at=updated_at, search=search, timezone=timezone)
 
     @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
     def statistics(

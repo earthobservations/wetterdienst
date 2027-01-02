@@ -1495,12 +1495,13 @@ Options:
                                   replaces the one of WD_TS_VALUE_LIMITS
   --filter TEXT                   Keep only the rows that meet every condition, joined by commas:
                                   column, operator, number. Columns: value, year, month, day, hour
-                                  (UTC; a daily value's own date), or the name of a requested
-                                  parameter (in its unit; then a row is a timestamp: all conditions
-                                  must hold at it, and every parameter's rows at those timestamps
-                                  come back). Operators: = != < <= > >=; a list a|b with = and !=. A
-                                  missing value never matches. A value condition needs parameters of
-                                  one unit and no name. Example: value<=-20,month=12|1|2 or
+                                  (UTC, or of --timezone; a daily value's own date), or the name of
+                                  a requested parameter (in its unit; then a row is a timestamp: all
+                                  conditions must hold at it, and every parameter's rows at those
+                                  timestamps come back). Operators: = != < <= > >=; a list a|b with
+                                  = and !=. A missing value never matches. A value condition needs
+                                  parameters of one unit and no name. Example:
+                                  value<=-20,month=12|1|2 or
                                   temperature_air_min_2m<0,wind_gust_max>=17.2 (quote it: < and |
                                   are the shell's)
   --sort TEXT                     Order of the answer: columns joined by commas, - before one for
@@ -1515,6 +1516,11 @@ Options:
   --by TEXT                       The groups --first counts in: station_id (the default), year,
                                   month, day, hour, joined by commas, or none for all stations
                                   together; a parameter is always its own group (needs --first)
+  --timezone TEXT                 The time zone by whose clock year, month, day and hour of
+                                  --filter, --sort and --by are read, by name, such as
+                                  Europe/Berlin. A --timestamp without an offset is read in it too.
+                                  Timestamps of the answer stay UTC. Only for values finer than
+                                  daily. Default UTC
   --max-rows INTEGER              Return at most this many rows of the whole answer, the first of
                                   its order (after --filter, --sort and --first), over all stations
                                   and parameters: for a short answer where many rows tie. What

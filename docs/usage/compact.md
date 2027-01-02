@@ -173,7 +173,8 @@ A reader ignores a key of the header and a column of a table it does not know: a
 
 - `window`: the `start/end` of the window the request read in UTC (`..` for a side it has none), where it has one;
 
-- `time`: `UTC`, the zone of every timestamp of the answer; `retrieved`: when the answer was made, and where the source
+- `time`: `UTC`, the zone of every timestamp of the answer; `timezone`, where a `values` request gave one: the zone
+  whose clock its calendar and a bare `timestamp` were read by; `retrieved`: when the answer was made, and where the source
   states the date of its data, `(source updated ...)`; `producer`: this library, its version and its DOI;
 
 - `warnings: none`, or one line `warning <code>: <message>` for each warning of the answer, in the words of the code of

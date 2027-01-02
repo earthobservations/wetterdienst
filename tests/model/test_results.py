@@ -114,6 +114,7 @@ def test_the_values_of_a_result_do_not_hold_the_reader_that_produced_them() -> N
         "data_updated_at",
         "warnings",
         "search",
+        "timezone",
     ]
     stations = _stations()
     with pytest.raises(AttributeError, match=r"ValuesResult\.values is gone.*stations\.values\(\)"):
@@ -279,7 +280,7 @@ def test_the_fields_of_the_results_are_the_ones_the_library_promises() -> None:
             "_equal_matches",
             "warnings",
         ],
-        "ValuesResult": ["df", "stations", "data_updated_at", "warnings", "search"],
+        "ValuesResult": ["df", "stations", "data_updated_at", "warnings", "search", "timezone"],
         "InterpolatedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],
         "SummarizedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],
         "HistoryResult": ["stations", "history", "warnings"],
@@ -316,7 +317,7 @@ def test_the_public_methods_of_the_results_are_the_ones_the_library_promises() -
     # `search` and `selected_rows` are the row options of the values alone (GH-4411): an estimate has no rows to choose
     # `to_compact` is that of every result (GH-4445, GH-4513, GH-4622), `to_parquet` of the values alone (GH-4781)
     assert _public(ValuesResult) == sorted(
-        [*_VALUES_SURFACE, "search", "selected_rows", "statistics", "to_compact", "to_parquet"]
+        [*_VALUES_SURFACE, "search", "selected_rows", "statistics", "timezone", "to_compact", "to_parquet"]
     )
     assert _public(InterpolatedValuesResult) == sorted([*_VALUES_SURFACE, "elevation", "to_compact"])
     assert _public(SummarizedValuesResult) == sorted([*_VALUES_SURFACE, "elevation", "to_compact"])
@@ -341,7 +342,7 @@ def test_the_signatures_the_documentation_shows_are_the_ones_the_results_have() 
         "ValuesResult.filtered_by_sql": "(self, sql: 'str') -> 'Self'",
         "ValuesResult.selected_rows": (
             "(self, *, filter: 'str | None' = None, sort: 'str | None' = None, first: 'int | str | None' = None, "
-            "by: 'str | None' = None, max_rows: 'int | str | None' = None) -> 'Self'"
+            "by: 'str | None' = None, max_rows: 'int | str | None' = None, timezone: 'str | None' = None) -> 'Self'"
         ),
         "ValuesResult.to_dict": "(self, *, with_metadata: 'bool' = False, with_stations: 'bool' = False) -> '_DictT'",
         "ValuesResult.to_json": (

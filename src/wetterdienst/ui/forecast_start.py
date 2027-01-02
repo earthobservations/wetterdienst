@@ -46,7 +46,7 @@ import polars as pl
 
 from wetterdienst.exceptions import InvalidTimeIntervalError
 from wetterdienst.metadata.resolution import Resolution
-from wetterdienst.util.datetime import date_only, parse_timestamp_window
+from wetterdienst.util.datetime import date_only, localize, parse_timestamp_window, wall_clock
 from wetterdienst.util.response_warnings import FORECAST_FROM_NOW, record_response_warning
 
 if TYPE_CHECKING:
@@ -75,7 +75,7 @@ def _start_of(resolution: str, now: dt.datetime) -> tuple[str, dt.datetime]:
     return "hour", hour
 
 
-def _is_day_window_around(timestamp: str, now: dt.datetime) -> bool:
+def _is_day_window_around(timestamp: str, now: dt.datetime, zone: str | None = None) -> bool:
     """Tell whether a caller's `timestamp` is of whole days and contains now.
 
     Whole days is decided from the text, not from what it parses to: a day is a string that is a date and nothing
@@ -86,7 +86,7 @@ def _is_day_window_around(timestamp: str, now: dt.datetime) -> bool:
     if len(halves) > 2 or any(date_only(half) is None for half in halves):
         return False
     try:
-        start, end = parse_timestamp_window(timestamp)
+        start, end = parse_timestamp_window(timestamp, zone)
     except (InvalidTimeIntervalError, ValueError, OverflowError):
         return False
     return start <= now <= end
@@ -101,7 +101,7 @@ def applies(api: type[TimeseriesRequest], request: ValuesRequest) -> bool:
     issue = request.issue
     if api.metadata.kind != "forecast" or not (issue is None or not issue.strip() or issue.strip().lower() == "latest"):
         return False
-    return not request.timestamp or _is_day_window_around(request.timestamp, _now())
+    return not request.timestamp or _is_day_window_around(request.timestamp, _now(), request.timezone)
 
 
 def lower_bound(request: ValuesRequest) -> dt.datetime | None:
@@ -111,7 +111,11 @@ def lower_bound(request: ValuesRequest) -> dt.datetime | None:
     """
     if not request.timestamp:
         return None
-    return _now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if request.timezone is None:
+        return _now().replace(hour=0, minute=0, second=0, microsecond=0)
+    # the days of the request are those of its zone, and so is today
+    today = wall_clock(pl.Series([_now()], dtype=pl.Datetime("us", "UTC")), request.timezone)[0]
+    return localize(today.replace(hour=0, minute=0, second=0, microsecond=0), request.timezone)
 
 
 def _window(first: dt.datetime, last: dt.datetime) -> str:
