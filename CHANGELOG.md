@@ -174,9 +174,10 @@ Changes that are not released yet are one file each in
   finish when repeated. A correction FMI makes to such data can show up to a week late, and the
   cache holds more (about 55 MB for a year of all hourly parameters of one station). An error page
   FMI sends in place of data is now warned about instead of read as no data (GH-5387, GH-5406)
-- **Breaking:** `/api/v1/statistics` refuses a query parameter given twice, such as `aggregate`,
-  with a 422, where the last one won. Give it once; `parameters`, `stations`, `periods` and `region`
-  may repeat (GH-5392)
+- **Breaking:** `/api/v1/statistics` refuses every query parameter given twice but `parameters`,
+  `stations`, `periods` and `region` with a 422, such as `timestamp` or `format`, where the last one
+  won (`aggregate`, `by`, `filter` and the other options on the groups were refused already). Give
+  it once (GH-5392)
 - Listing a large directory takes less memory: resolving a station of DWD's historical 1-minute
   precipitation, whose directory holds 316,000 files, peaks at about 390 MB instead of 550 MB
   (GH-5410)
@@ -303,8 +304,11 @@ Changes that are not released yet are one file each in
   and `summarize`, among them `metoffice/observation`, `knmi/observation`, `aemet/observation` and
   `metno/frost`. Lists that `knmi/observation` or `metoffice/observation` could read only in part
   raise too (a single station whose end date KNMI refuses is listed without it, with a
-  `file-skipped` warning), and `metoffice/observation` without CEDA credentials raises
-  `CredentialMissingError` (GH-5312, GH-5313, GH-5360)
+  `file-skipped` warning). A station-year file of `metoffice/observation` that is none (an error
+  page, a file cut short) is a `DownloadError` too, where it read as a year without data (GH-5312,
+  GH-5313, GH-5360)
+- **Breaking**: `metoffice/observation` without CEDA credentials raises `CredentialMissingError`,
+  where it answered an empty result: set `WD_AUTH__CEDA`, or catch it (GH-5313)
 - A file from a provider that cannot be unpacked (a zip cut short, an empty body, an error page) now
   answers 502 `upstream-failed` instead of 500 `internal-error`, and in Python raises a
   `DownloadError` that is still a `BadZipFile`, `EOFError` or whatever it was before. When road
@@ -341,21 +345,16 @@ Changes that are not released yet are one file each in
 - `noaa/ghcn` daily listed every station as ended on 31 December once a new year began, because
   NOAA's inventory states years only. From January to March a station whose last year is the year
   before is listed without an end again (GH-5438)
-- `statistics` of hourly values stamped off the hour (00:53): the hour the first value lies in is
-  counted, as for finer data, whatever `timestamp` is. A series' `expected` and `gaps` can be one
-  higher, and an `expected` that was null can be given, with no `mean` where the group then lacks a
-  value. Where `timestamp` begins before the value's minute and that value is missing (00:53, from
-  00:30), it is not counted as missing (GH-5445)
 - Values stamped off their step (hourly at :53, daily at 06:00 UTC): `expected` of `statistics` and
   of the report of `values`, and the share `min_coverage` judges, are right at the edges of a
-  `timestamp`, so a station can now pass or fail `min_coverage` where it did not before. Where the
-  place of the stamps in their step varies and the window may or may not hold a step without a
-  value, `expected` is null (GH-5446)
+  `timestamp`, so a station can now pass or fail `min_coverage` where it did not before. The hour
+  the first value lies in is counted, as for finer data, so a series' `expected` and `gaps` can be
+  one higher, and an `expected` that was null can be given, with no `mean` where the group then
+  lacks a value. Where the place of the stamps in their step varies and the window may or may not
+  hold a step without a value, `expected` of `statistics` is null (GH-5445, GH-5446)
 - `min_coverage` now counts the readings of daily and finer data from the first step in the window:
   a `timestamp` that begins between two steps (daily from 06:00, hourly from 00:05) no longer leaves
-  out a station that lacks nothing. Whole days, months and years are judged as before. Of values
-  stamped off the step (00:53), a missing first one can now go unnoticed, and any missing one where
-  that offset varies (a clock change) (GH-5452)
+  out a station that lacks nothing. Whole days, months and years are judged as before. (GH-5452)
 - `statistics` now sets up and checks its walk over the stations as the values requests do. KNMI
   refuses one that takes more requests than the key has for an hour, and a DWD directory found empty
   is listed once, not at every station (GH-5454)
