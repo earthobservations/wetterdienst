@@ -1142,6 +1142,7 @@
     "back": "Indietro"
   },
   "stripes": {
+    "openClimate": "Clima di questa stazione",
     "title": "Strisce climatiche",
     "subtitle": "Visualizza le tendenze climatiche a lungo termine con strisce di riscaldamento/raffreddamento",
     "aboutButton": "Informazioni sulle strisce climatiche",
@@ -1537,6 +1538,7 @@
     "noStationNear": "Nessuna stazione entro {distance} da quel punto.",
     "openForecast": "Apri le previsioni",
     "openStripes": "Apri le strisce climatiche",
+    "openClimate": "Apri il clima della stazione",
     "openExplorer": "Apri le misurazioni nell'Esploratore",
     "openHistory": "Apri la cronologia della stazione",
     "since": "dal {year}",

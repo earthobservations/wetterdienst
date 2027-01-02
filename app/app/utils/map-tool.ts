@@ -441,6 +441,11 @@ export function stripesLink(stationId: string, ghcn = false): string {
   return `/stripes?${new URLSearchParams({ kind: STRIPES_KIND, ...(ghcn ? GHCN_NETWORK : {}), station: stationId })}`
 }
 
+/** Where the climate of a station with daily climate data is opened: DWD's `climate_summary`, or GHCN daily (`ghcn`) with its provider and network */
+export function climateLink(stationId: string, ghcn = false): string {
+  return `/climate?${new URLSearchParams({ ...(ghcn ? GHCN_NETWORK : {}), station: stationId })}`
+}
+
 /** Where the measurements of a station are opened: the explorer, on its source and with the station chosen (of DWD's observations, or of the network given) */
 export function measurementsLink(source: MeasuredSource, stationId: string, network: { provider: string, network: string } = MEASURED_NETWORK): string {
   return `/explorer?${new URLSearchParams({ ...network, ...source, mode: 'station', stations: stationId })}`

@@ -1142,6 +1142,7 @@
     "back": "Wstecz"
   },
   "stripes": {
+    "openClimate": "Klimat tej stacji",
     "title": "Paski klimatyczne",
     "subtitle": "Wizualizuj długoterminowe trendy klimatyczne za pomocą pasków ocieplenia/ochłodzenia",
     "aboutButton": "O paskach klimatycznych",
@@ -1537,6 +1538,7 @@
     "noStationNear": "Brak stacji w promieniu {distance} od tego punktu.",
     "openForecast": "Otwórz prognozę",
     "openStripes": "Otwórz paski klimatyczne",
+    "openClimate": "Otwórz klimat stacji",
     "openExplorer": "Otwórz pomiary w Eksploratorze",
     "openHistory": "Otwórz historię stacji",
     "since": "od {year}",

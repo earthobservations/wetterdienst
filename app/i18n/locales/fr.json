@@ -1142,6 +1142,7 @@
     "back": "Retour"
   },
   "stripes": {
+    "openClimate": "Climat de cette station",
     "title": "Bandes climatiques",
     "subtitle": "Visualise les tendances climatiques à long terme avec des bandes de réchauffement/refroidissement",
     "aboutButton": "À propos des bandes climatiques",
@@ -1537,6 +1538,7 @@
     "noStationNear": "Aucune station dans un rayon de {distance} autour de ce point.",
     "openForecast": "Ouvrir les prévisions",
     "openStripes": "Ouvrir les bandes climatiques",
+    "openClimate": "Ouvrir le climat de la station",
     "openExplorer": "Ouvrir les mesures dans l'Explorateur",
     "openHistory": "Ouvrir l'historique de la station",
     "since": "depuis {year}",

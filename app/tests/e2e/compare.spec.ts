@@ -177,6 +177,7 @@ test.describe('the comparison of two stations', () => {
     const link = page.getByTestId('stripes-open-compare')
     await expect(link).toBeVisible({ timeout: 30_000 })
     await expect(link).toHaveAttribute('href', '/compare?side=dwd/observation/00011')
+    await expect(page.getByTestId('stripes-open-climate')).toHaveAttribute('href', '/climate?station=00011')
   })
 
   test('is linked from the explorer for two to four stations of DWD, all of them being sides', async ({ page, baseURL }) => {

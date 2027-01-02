@@ -23,6 +23,8 @@ not shown them.
 
 ## What you can do
 
+The climate of a station also opens from its panel on the [map](map.md), where the measurements chosen are the daily climate data or the station is one of NOAA, and from its [climate stripes](climate-stripes.md) of the temperature, or of any kind for a station of NOAA.
+
 Five steps take you from a place to its climate.
 
 ### 1. Choose a station

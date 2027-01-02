@@ -1142,6 +1142,7 @@
     "back": "Volver"
   },
   "stripes": {
+    "openClimate": "Clima de esta estación",
     "title": "Franjas climáticas",
     "subtitle": "Visualiza tendencias climáticas a largo plazo con franjas de calentamiento/enfriamiento",
     "aboutButton": "Acerca de las franjas climáticas",
@@ -1537,6 +1538,7 @@
     "noStationNear": "Ninguna estación en {distance} a la redonda de ese punto.",
     "openForecast": "Abrir el pronóstico",
     "openStripes": "Abrir las franjas climáticas",
+    "openClimate": "Abrir el clima de la estación",
     "openExplorer": "Abrir las mediciones en el Explorador",
     "openHistory": "Abrir el historial de la estación",
     "since": "desde {year}",

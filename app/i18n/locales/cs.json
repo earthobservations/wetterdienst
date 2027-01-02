@@ -1142,6 +1142,7 @@
     "back": "Zpět"
   },
   "stripes": {
+    "openClimate": "Klima této stanice",
     "title": "Klimatické pruhy",
     "subtitle": "Vizualizuj dlouhodobé klimatické trendy pomocí pruhů oteplování/ochlazování",
     "aboutButton": "O klimatických pruzích",
@@ -1537,6 +1538,7 @@
     "noStationNear": "Žádná stanice do {distance} od tohoto bodu.",
     "openForecast": "Otevřít předpověď",
     "openStripes": "Otevřít klimatické pruhy",
+    "openClimate": "Otevřít klima stanice",
     "openExplorer": "Otevřít měření v Průzkumníku",
     "openHistory": "Otevřít historii stanice",
     "since": "od roku {year}",

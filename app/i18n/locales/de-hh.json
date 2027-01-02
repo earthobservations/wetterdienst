@@ -1142,6 +1142,7 @@
     "back": "Trüch"
   },
   "stripes": {
+    "openClimate": "Klima vun disse Station",
     "title": "Klimastrepen",
     "subtitle": "Langfristige Klimatrends as Wärm-/Köölstrepen wiesen",
     "aboutButton": "Över Klimastrepen",
@@ -1537,6 +1538,7 @@
     "noStationNear": "Keen Station binnen {distance} üm den Punkt.",
     "openForecast": "Utsicht opmaken",
     "openStripes": "Klimastrepen opmaken",
+    "openClimate": "Klima vun de Station opmaken",
     "openExplorer": "Meetweerten in den Explorer opmaken",
     "openHistory": "Stationschronik opmaken",
     "since": "sied {year}",

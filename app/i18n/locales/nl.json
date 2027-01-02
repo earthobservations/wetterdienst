@@ -1142,6 +1142,7 @@
     "back": "Terug"
   },
   "stripes": {
+    "openClimate": "Klimaat van dit station",
     "title": "Klimaatstrepen",
     "subtitle": "Visualiseer langetermijnklimaattrends met opwarmings-/afkoelingsstrepen",
     "aboutButton": "Over klimaatstrepen",
@@ -1537,6 +1538,7 @@
     "noStationNear": "Geen station binnen {distance} van dat punt.",
     "openForecast": "De verwachting openen",
     "openStripes": "De klimaatstrepen openen",
+    "openClimate": "Het klimaat van het station openen",
     "openExplorer": "De metingen openen in de Verkenner",
     "openHistory": "De stationsgeschiedenis openen",
     "since": "sinds {year}",
