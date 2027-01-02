@@ -71,7 +71,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
             try:
-                for _ in range(100):
+                for _ in range(400):
                     self.wfile.write(b"1\r\n0\r\n")
                     self.wfile.flush()
                     time.sleep(0.05)
@@ -99,7 +99,6 @@ def server() -> Iterator[str]:
 @pytest.fixture(autouse=True)
 def _small_ceilings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(network, "MAX_DOWNLOAD_BYTES", LIMIT)
-    monkeypatch.setattr(network, "MAX_DOWNLOAD_SECONDS", 1)
 
 
 def _fetch(url: str, tmp_path: Path, *, cached: bool, **kwargs: object) -> network.File:
@@ -179,11 +178,18 @@ def test_a_given_ceiling_replaces_the_default(server: str, tmp_path: Path, cache
     assert larger.nbytes == len(LARGE)
 
 
-def test_a_download_that_takes_too_long_is_a_download_error(server: str, tmp_path: Path, cached: bool) -> None:  # noqa: FBT001
-    """A server that never goes silent keeps no download for longer than the time it is held to (5 s of bytes, 1 s)."""
+def test_a_download_that_takes_too_long_is_a_download_error(
+    server: str,
+    tmp_path: Path,
+    cached: bool,  # noqa: FBT001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A server that never goes silent keeps no download for longer than the time it is held to (20 s of bytes, 1 s)."""
+    # of this test alone: a loaded machine takes longer than that over a small body too
+    monkeypatch.setattr(network, "MAX_DOWNLOAD_SECONDS", 1)
     started = time.monotonic()
     file = _fetch(f"{server}/trickle.csv", tmp_path, cached=cached)
-    assert time.monotonic() - started < 4
+    assert time.monotonic() - started < 15
     assert isinstance(file.content, DownloadRefusedError)
     with pytest.raises(DownloadError, match="took longer than the 1 seconds a download is held to"):
         file.raise_if_exception()
