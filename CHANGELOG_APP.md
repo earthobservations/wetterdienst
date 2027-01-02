@@ -19,6 +19,131 @@ Changes that are not released yet are one file each in
 
 ## [Unreleased]
 
+## [0.73.0] - 2027-01-02
+
+### Added
+
+- Climate of a place (`/climate`), a new tool: the monthly climate chart of a weather station of DWD
+  or, worldwide, of NOAA's GHCN daily, averaged over 1991–2020, 1961–1990 or the whole record, with
+  the station's warmest, coldest and wettest years and months. **Threshold days** shows frost, ice,
+  summer and hot days and tropical nights of each year, and **Show me how** is a guided tour. The
+  Map's station panel (for DWD with the daily climate summary chosen, as it is by default) and the
+  Climate stripes (for DWD those of temperature) link there (GH-4791)
+- Forecast, Explorer, Climate stripes, Climate, Compare and Heavy rainfall offer "Try an example"
+  links while nothing is chosen: one press fills the tool and shows the result. Readers with saved
+  places do not see them (GH-4789)
+- "My places" (`/places`) is a page for your saved places: add one by name, see them on a map, move,
+  rename, remove (with Undo) or make one the default, and open each in the Forecast, the Map or its
+  warnings. A star in the header leads to it on a phone, the "More" menu on a wide screen. Warnings
+  are offered for places in and around Germany. Its map loads tiles from OpenStreetMap, which the
+  privacy policy now says (GH-4793)
+- The Forecast opens on your default saved place where its address names none, with the line "Your
+  default place · My places". The address stays `/meteogram` until you pick something, Share and the
+  forecast's picture still carry the place, and no map is loaded until you ask for the station
+  picker (GH-4877)
+- Compare is a tool like the others: in the header between Climate and History, on the home page, in
+  the footer and in the phone's Menu, from where it can be moved into the tab bar. It has a
+  documentation page of its own (GH-5366, GH-5032)
+- Compare takes up to four stations or places (two before). Charts of totals use marks on stems with
+  three or four; where one side's short record leaves no figure, a button compares without it; on a
+  phone a chosen side folds to one line; and "Open in Compare" in the Explorer takes all chosen
+  stations (GH-4871)
+- Compare works worldwide: the switch "Germany (DWD) / Worldwide (NOAA)" puts stations of NOAA's
+  GHCN side by side, with months made from their daily values by the rules of WMO-No. 1203; the
+  Explorer and the Map lead there from GHCN stations (GH-5367)
+- Compare can take a place in Germany by an estimate for the place (interpolated from DWD's stations
+  up to 80 km around it) instead of by its closest station, which stays the default. The side is
+  marked as an estimate, lists the stations used and warns where their heights differ (GH-5424)
+- Explorer: in Interpolation and Summary, **Choose on a map** sets the point by a click (with no
+  height), and **Show the stations used on a map** shows, for a time of the answer, the stations
+  used with distance, height, reading and weight. The second asks the API once or twice for each
+  time looked at. Both maps load tiles from OpenStreetMap once opened, which the privacy policy now
+  says (GH-5204)
+- A load in the Explorer, the Climate stripes or Compare that takes more than a few seconds says how
+  long it has taken and can be cancelled. A slow load of several stations in the Explorer says how
+  many are read, as "3 of 12 stations" (GH-5211, GH-5219)
+- The API page's examples are questions, such as "How many frost days did each year have?". Each
+  shows its request for REST, Python, the command line and MCP, and runs it on a button, with the
+  answer as a table or chart, the raw JSON and the provider's credit. Its list of formats names
+  `parquet`, and the table of common parameters is gone, as each example explains its own (GH-5368,
+  GH-5398)
+- The glossary says for each parameter which networks have it, and links into the Explorer with the
+  parameter chosen (GH-4875)
+- A provider's page starts with links to the tools that show its data (GH-4878)
+- The documentation shows the charts that its code samples draw (GH-4873)
+
+### Changed
+
+- The app needs a backend of 0.212.0 or later (GH-4791, GH-5367)
+- Compare: a comparison of two shows B − A now, not A − B, so every difference has the opposite sign
+  to before, also behind links shared earlier. As with more sides, it is the difference from the
+  reference side, A unless the link says `ref=b`, in the table and in the CSV (GH-4871)
+- Saved places are managed on "My places" now: the "Manage" panel of the station searches and of Ask
+  the weather is gone, and a link to the page is in its place. The place dialog of "Ask the weather"
+  lists your saved places as it opens, the default one first, and it and the search of the header
+  find them by name; the "Saved places" button beside the place is gone (GH-4793, GH-5325)
+- On a phone the home page shows "Ask the weather" first, then the tools two per row with icon and
+  name, then the numbers of the data. The tile of the climate stripes has the navigation's name,
+  "Climate stripes", in every language (GH-4876)
+- The Forecast folds its choice of the station into one line with the name, **Change** and **Save
+  place** once a station is shown, so that on a phone the forecast is not a screen away. On a phone
+  Save is a star alone (GH-4877, GH-4791)
+- A day the Forecast reaches only part of says where it starts or ends ("from 05:00", "until 18:00",
+  in the station's time) in place of "partial, 19 h", in the Compact cards and the Map's day rows
+  (GH-4912)
+- From 1440 px the header's tool tabs are narrower, so that more of them fit before **More**
+  (GH-4791)
+- The date range the Explorer fills in is no longer than the server reads in one request, for
+  providers that publish many small files (such as hourly data of FMI and LHMT), and a range the
+  server refuses for its number of files is explained in your language (GH-5316)
+- The documentation pages of the tools show the app in pictures and numbered steps, with the details
+  folded away, and the links to the previous and next page name the network ("POI, hourly")
+  (GH-5032, GH-5029)
+
+### Removed
+
+- The river gauges are gone from the app with the backend's networks: the card "Water levels" on the
+  home page, the entry "Water level and discharge" of "How weather is measured" and the unit
+  settings for concentration, conductivity and flow rate. A link to one of the removed networks says
+  so and points to RivRetrieve (GH-5282)
+
+### Fixed
+
+- A position or a saved place that arrives late no longer replaces what you have chosen since, on
+  the Forecast, the Map, the start page, Heavy rainfall and Compare (GH-5200, GH-5202, GH-5229)
+- The forecast widget and the Forecast's UV and pollen panel give up a request after 90 seconds
+  instead of waiting for good; the widget offers a Retry (GH-5199, GH-5230)
+- Reset on the Climate stripes, and a change of selection there or on Compare, stop the request
+  still under way (GH-5213)
+- The Query page and the Explorer's SQL panel say that DuckDB could not be started where it cannot
+  be loaded, where Run kept loading. The Explorer's first visit no longer fetches its engine (5.6
+  MB) ahead of use (GH-4869, GH-5254)
+- The rows the Explorer and the Query tool estimate are no longer cut short by a station list that
+  lags the data, or by a local day of an `eccc/observation` or `nrcs/snotel` station; the Explorer's
+  suggested date range for a station that still reports ends today (GH-5149, GH-5259)
+- Guided tours: a press on a hint's button is no longer lost while the page scrolls, and on a phone
+  the hint stays at the foot of the window (GH-5306)
+- Search: a marked row stays marked when results arrive late, and for a typed station id (WMO,
+  WIGOS, or ICAO in capitals) the offer to search every network comes before a documentation page
+  that only mentions the id, so Enter no longer opens that page. While the mouse pointer is over the
+  list, new groups of results are listed below those already there (GH-5306, GH-5374)
+- Radar: the panel no longer jumps while a new list of frames loads (GH-5306)
+- A place saved, renamed or removed in another tab is no longer lost in a tab that had a page
+  without the saved places open meanwhile (GH-5330)
+- Compare: "Use my location" picks Germany's station by the same record length rule as a town, says
+  why a closer one is passed over, and says where no record is long enough (GH-5415)
+- The Climate stripes and the Map's card no longer offer a NOAA station whose record is one year
+  short of the ten the chart needs (GH-5439)
+- In the station picker, a marker near the edge of the map is picked by one press (GH-5443)
+- Documentation: a wide table can be reached with the Tab key and scrolled with the arrow keys, long
+  names and headings no longer break in odd places on narrow phones, and two "About" texts say where
+  things are (GH-5037, GH-5058, GH-5104, GH-4878, GH-5032)
+
+### Security
+
+- The Docker image runs Node 26.15.1 (it was 26.13.1), with the fixes of Node's security release of
+  December 2026 (GH-5334)
+
 ## [0.72.0] - 2026-12-28
 
 ### Added
@@ -3698,7 +3823,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.72.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.73.0...HEAD
+[0.73.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.72.0...app-v0.73.0
 [0.72.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.71.0...app-v0.72.0
 [0.71.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.70.0...app-v0.71.0
 [0.70.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.69.0...app-v0.70.0
