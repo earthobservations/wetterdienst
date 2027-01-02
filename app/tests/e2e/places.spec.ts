@@ -49,6 +49,8 @@ async function act(page: Page, name: string, item: string) {
 
 /** Types into the search of the page and takes the place of the mock's answer */
 async function pickBadToelz(page: Page) {
+  // the list of a pick before is gone: a press while it goes closes it for good
+  await expect(page.getByRole('listbox')).toHaveCount(0)
   await page.getByTestId('place-field').click()
   await expect(page.locator('input:focus')).toBeVisible()
   await page.keyboard.type('bad t', { delay: 20 })
@@ -174,7 +176,7 @@ test('brings the entry of a marker that is chosen into view with the focus, by p
   await expect(entry(page, 'Tuttlingen')).toBeInViewport()
 
   await marker('Passau').focus()
-  await expect(map.locator('.leaflet-tooltip')).toHaveText('Passau')
+  await expect(map.getByRole('tooltip', { name: 'Passau' })).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(entry(page, 'Passau')).toBeFocused()
   await expect(entry(page, 'Passau')).toBeInViewport()
