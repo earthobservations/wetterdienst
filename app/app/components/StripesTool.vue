@@ -847,18 +847,21 @@ defineExpose({
               :fallback="source === 'ghcn' ? t('stripes.plotSourceGhcn') : t('stripes.plotSource')"
               class="mt-3" data-testid="stripes-table-credit"
             />
-            <!-- the stations of the temperature stripes are those of the climate summary, most of which have monthly values to compare (GH-4826): the page says where one has none -->
-            <UButton
-              v-if="hasPlot && !plotFailed && source === 'dwd' && kind === 'temperature' && lastFetchedData"
-              :to="localePath(comparePath([lastFetchedData.series.station.station_id]))"
-              :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="mt-2 px-0" data-testid="stripes-open-compare"
-            />
-            <!-- the climate page reads daily data: every station of GHCN daily has them, and of DWD those of the temperature stripes (GH-4791), while a rain gauge of the precipitation stripes may not -->
-            <UButton
-              v-if="hasPlot && !plotFailed && (source === 'ghcn' || kind === 'temperature') && lastFetchedData"
-              :to="localePath(climateLink(lastFetchedData.series.station.station_id, source === 'ghcn'))"
-              :label="t('stripes.openClimate')" trailing-icon="i-ph-arrow-right" variant="link" class="mt-2 px-0" data-testid="stripes-open-climate"
-            />
+            <!-- the ways on from the station drawn, side by side where there is room -->
+            <div v-if="hasPlot && !plotFailed" class="mt-2 flex flex-wrap gap-x-6">
+              <!-- the stations of the temperature stripes are those of the climate summary, most of which have monthly values to compare (GH-4826): the page says where one has none -->
+              <UButton
+                v-if="hasPlot && !plotFailed && source === 'dwd' && kind === 'temperature' && lastFetchedData"
+                :to="localePath(comparePath([lastFetchedData.series.station.station_id]))"
+                :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="px-0" data-testid="stripes-open-compare"
+              />
+              <!-- the climate page reads daily data: every station of GHCN daily has them, and of DWD those of the temperature stripes (GH-4791), while a rain gauge of the precipitation stripes may not -->
+              <UButton
+                v-if="hasPlot && !plotFailed && (source === 'ghcn' || kind === 'temperature') && lastFetchedData"
+                :to="localePath(climateLink(lastFetchedData.series.station.station_id, source === 'ghcn'))"
+                :label="t('stripes.openClimate')" trailing-icon="i-ph-arrow-right" variant="link" class="px-0" data-testid="stripes-open-climate"
+              />
+            </div>
             <div v-if="hasPlot && !plotFailed" class="mt-4 flex flex-col gap-2">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its
              own trigger is still focusable in it -->

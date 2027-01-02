@@ -1890,11 +1890,18 @@ describe('the station picked for a place, by the clock of its own dataset', () =
   const headingOf = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="map-station-name"]')
   const measuredCard = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="map-card-measured"]')
 
-  it('links to the climate of the station only where the card\'s source has daily climate data', async () => {
-    const climate = (wrapper: Awaited<ReturnType<typeof mountMap>>) => measuredCard(wrapper).find('[data-testid="map-open-climate"]')
-    const hourly = await mountMap('/map?layer=measured&resolution=hourly&dataset=temperature_air&station=00044')
-    await vi.waitFor(() => expect(measuredCard(hourly).find('a').exists()).toBe(true))
-    expect(climate(hourly).exists()).toBe(false)
+  // monthly climate summaries are the same dataset, but not daily data
+  it.each([
+    ['resolution=hourly&dataset=temperature_air', '00044'],
+    ['resolution=monthly&dataset=climate_summary', '01975'],
+  ])('links to no climate of a station where the card\'s source has no daily climate data: %s', async (query, id) => {
+    const resolutions = { ...COVERAGE.resolutions, monthly: { description: null, datasets: { climate_summary: { description: null, parameters: [] } } } }
+    registerEndpoint('/api/coverage', () => ({ ...COVERAGE, resolutions }))
+    onTestFinished(() => void registerEndpoint('/api/coverage', () => coverageHangs ? new Promise(() => {}) : COVERAGE))
+    const wrapper = await mountMap(`/map?layer=measured&${query}&station=${id}`)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-card-measured"]').text()).toMatch(/Hourly|Monthly/), { timeout: 10_000 })
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="map-card-measured"] a').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="map-open-climate"]').exists()).toBe(false)
   })
 
   it('reads the stations of the solar radiation as running by the newest end of their list, which is 38 days old: Feldberg is picked over Freiburg, which is nearer and stopped in 2015', async () => {

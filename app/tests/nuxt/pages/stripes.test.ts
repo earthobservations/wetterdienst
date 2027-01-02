@@ -1967,6 +1967,16 @@ describe('stripes Page NOAA GHCN daily (GH-4078)', () => {
     expect(wrapper!.find('[data-testid="stripes-source"]').exists()).toBe(true)
   })
 
+  it('links the stripes of a GHCN station to its climate, of either kind, with the provider and network', async () => {
+    for (const kind of ['temperature', 'precipitation']) {
+      await show(`/stripes?kind=${kind}&provider=noaa&network=ghcn&station=GM000010147`)
+      expect(document.body.querySelector('[data-testid="stripes-open-climate"]')?.getAttribute('href')).toBe('/climate?provider=noaa&network=ghcn&station=GM000010147')
+      wrapper!.unmount()
+      wrapper = undefined
+      clearNuxtData()
+    }
+  })
+
   it('gives up the link\'s station that no answer comes to, says so without the browser\'s words and offers a Retry (GH-5137)', async () => {
     stationDelay = 10 * CATALOGUE_TIMEOUT_MS
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
