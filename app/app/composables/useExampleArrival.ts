@@ -56,6 +56,8 @@ export function useExampleArrival() {
     let scrolled = ''
     // what has been in place: it is not brought there again, as the reader may have left it in a way that says nothing but `scroll`
     let arrived: Element | null = null
+    // what a scroll of ours is on its way to: it is in place only at the top, as a smooth scroll passes the wider rule before it has ended
+    let aimed: Element | null = null
     let moved = false
     const takenOver = () => {
       moved = true
@@ -85,7 +87,7 @@ export function useExampleArrival() {
       const target = main.querySelector(VIEW) ?? result
       if (moved || arrived === target || document.activeElement !== result)
         return
-      if (inPlace(target, phone)) {
+      if (inPlace(target, phone || aimed === target)) {
         arrived = target
         return
       }
@@ -93,13 +95,14 @@ export function useExampleArrival() {
       const now = `${Math.round(target.getBoundingClientRect().top + window.scrollY)}/${document.documentElement.scrollHeight}`
       if (now !== scrolled) {
         scrolled = now
+        aimed = target
         target.scrollIntoView({ block: 'start', behavior })
       }
     }
 
     const reached = () => {
       const target = main.querySelector(VIEW) ?? main.querySelector(RESULT)
-      if (target && inPlace(target, phone))
+      if (target && inPlace(target, true))
         arrived = target
     }
 
