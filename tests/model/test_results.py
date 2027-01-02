@@ -11,6 +11,7 @@ import polars as pl
 import pytest
 
 from wetterdienst import Settings
+from wetterdienst.core.station_search import StationIdSearchResult
 from wetterdienst.model import result as result_module
 from wetterdienst.model.group_statistics import StatisticsResult
 from wetterdienst.model.history import TimeseriesHistory
@@ -616,7 +617,9 @@ def test_results_with_a_search_and_statistics_compare_by_what_they_hold(monkeypa
 
     def read(value: float) -> tuple[ValuesResult, StatisticsResult, StatisticsResult]:
         serve_custom(monkeypatch, {"01048": {day: value}})
-        request = DwdObservationRequest(parameters=[("daily", "climate_summary", "temperature_air_mean_2m")], start=day, end=day)
+        request = DwdObservationRequest(
+            parameters=[("daily", "climate_summary", "temperature_air_mean_2m")], start=day, end=day
+        )
         stations = request.filter_by_station_id("01048")
         rows = stations.values().all(sort="value", first=1)
         groups = stations.values().statistics("mean")
@@ -636,3 +639,16 @@ def test_results_with_a_search_and_statistics_compare_by_what_they_hold(monkeypa
     for unhashable in (rows.search, groups, groups.series[0]):
         with pytest.raises(TypeError, match="unhashable"):
             hash(unhashable)
+
+
+def test_station_id_searches_compare_by_what_they_hold() -> None:
+    """The answer of `find_stations_by_id` holds a frame too (GH-5471)."""
+
+    def search(station_id: str) -> StationIdSearchResult:
+        df = pl.DataFrame({"station_id": [station_id]})
+        return StationIdSearchResult(request={"wmo_id": ["1"]}, also_searched={}, df=df, searched=[])
+
+    assert search("1") == search("1")
+    assert search("1") != search("2")
+    with pytest.raises(TypeError, match="unhashable"):
+        hash(search("1"))
