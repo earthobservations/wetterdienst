@@ -1255,6 +1255,9 @@ def _decode_sentinels(df: pl.DataFrame, station_id: str | None = None) -> pl.Dat
 class MetnoFrostValues(TimeseriesValues):
     """Values class for MET Norway Frost API."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     _observations_url = (
         "https://frost.met.no/observations/v0.jsonld"
         "?sources={station_id}"

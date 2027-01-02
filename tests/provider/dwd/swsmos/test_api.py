@@ -368,6 +368,7 @@ def test_swsmos_run_does_not_outlive_the_query(monkeypatch: pytest.MonkeyPatch) 
         "stations",
         "data_updated_at",
         "warnings",
+        "sources",
         "search",
         "timezone",
     }

@@ -462,6 +462,8 @@ class Options(BaseSettings):
     # which parameter's share `min_coverage` is held against; without `min_coverage` it has no effect
     min_coverage_by: Literal["min", "mean", "max"] = "min"
     drop_nulls: bool = True
+    # whether a result names the files it was read from, each with its size and SHA-256 (`result.sources`, GH-4802)
+    with_sources: bool = False
     # how long after the end its catalogue publishes a station is still kept for a request window, in
     # days: the end a source publishes lags a station that is still reporting. None keeps the rule per
     # resolution (two days, 62 for monthly, 732 for annual: `wetterdienst.model.request.limit_to_window`),

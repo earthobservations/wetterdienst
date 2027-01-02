@@ -98,6 +98,7 @@ if TYPE_CHECKING:
 
     from wetterdienst.model.metadata import ParameterModel
     from wetterdienst.model.result import StationsResult
+    from wetterdienst.util.sources import Sources
 
 log = logging.getLogger(__name__)
 
@@ -2814,6 +2815,8 @@ class StatisticsResult:
     warnings_made: bool = field(default=False, repr=False)
     #: what the call that made this result said, those of its stations first, as `ValuesResult.warnings` (GH-4895)
     warnings: list[ResponseWarning] = field(default_factory=list, repr=False)
+    #: the files read, those of the reference years included, where `Options.with_sources` asked (GH-4802)
+    sources: Sources | None = field(default=None, repr=False, compare=False)
 
     def head(self, groups: int, *, drop_empty: bool = False) -> StatisticsResult:
         """Keep the first `groups` groups of the answer: by rank under `per=none`, else in the order of the answer.

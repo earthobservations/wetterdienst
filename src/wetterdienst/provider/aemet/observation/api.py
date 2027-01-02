@@ -481,6 +481,8 @@ _FIRST_YEAR = 1850
 class AemetObservationValues(TimeseriesValues):
     """Values class for AEMET OpenData observation data."""
 
+    _source_signed_paths = ("/opendata/sh/",)
+
     _endpoint_daily = (
         _BASE_URL + "/valores/climatologicos/diarios/datos/"
         "fechaini/{start_date}/fechafin/{end_date}/estacion/{station_id}"

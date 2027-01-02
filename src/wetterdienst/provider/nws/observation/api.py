@@ -332,6 +332,9 @@ def _one_report_per_hour(df: pl.DataFrame) -> pl.DataFrame:
 class NwsObservationValues(TimeseriesValues[DatasetModel]):
     """Values class for NWS observation."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     _endpoint = "https://api.weather.gov/stations/{station_id}/observations"
     # the API answers ISO 8601 instants and reads them back the same way
     _date_format = "%Y-%m-%dT%H:%M:%SZ"

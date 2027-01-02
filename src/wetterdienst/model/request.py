@@ -92,6 +92,7 @@ from wetterdienst.util.place_names import rank_place_names
 from wetterdienst.util.progress import progress_status
 from wetterdienst.util.python import to_list
 from wetterdienst.util.response_warnings import POSITIONS_UNAVAILABLE, records_warnings, warn_response
+from wetterdienst.util.sources import listing_sources
 
 if TYPE_CHECKING:
     from wetterdienst.core.util import StationPlacement
@@ -1972,6 +1973,7 @@ class TimeseriesRequest:
         """
         return self._interpolate(latlon, elevation)
 
+    @listing_sources(lambda request: request.options.with_sources)
     def _interpolate(
         self,
         latlon: tuple[float, float],
@@ -2123,6 +2125,7 @@ class TimeseriesRequest:
         """
         return self._summarize(latlon, elevation)
 
+    @listing_sources(lambda request: request.options.with_sources)
     def _summarize(
         self,
         latlon: tuple[float, float],

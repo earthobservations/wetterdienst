@@ -67,6 +67,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.unit import Unit
     from wetterdienst.model.values import TimeseriesValues
     from wetterdienst.options import Options
+    from wetterdienst.util.sources import Sources
 
 
 class StationsFilter(Enum):
@@ -973,6 +974,9 @@ class _ValuesResult(_EqualByFields, ExportMixin, Generic[_RowsT, _DictT]):
     #: what the call that made this result said, those of its stations first, as `StationsResult.warnings` (GH-4895).
     #: Empty for a result built by hand
     warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
+    #: the files the values were read from, where `Options.with_sources` asked for them; None where it did not
+    #: (`util.sources`, GH-4802)
+    sources: Sources | None = field(default=None, compare=False, repr=False)
     #: whether the values are calculated by wetterdienst from readings (interpolation, summary) and not read: the
     #: `processing_note` of the answer's `metadata` block then says so (GH-2567)
     _derived: ClassVar[bool] = False

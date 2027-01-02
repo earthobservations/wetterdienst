@@ -141,6 +141,9 @@ def _time_windows(
 class FmiObservationValues(TimeseriesValues):
     """Values class for FMI observation data."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     def _files_of(
         self,
         station_id: str,

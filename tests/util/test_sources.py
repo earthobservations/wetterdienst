@@ -1,0 +1,240 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""The files a request read, as `with_sources` lists them (GH-4802)."""
+
+import ast
+import datetime as dt
+import hashlib
+import json
+import re
+import threading
+from collections.abc import Generator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+from pathlib import Path
+
+import polars as pl
+import pytest
+from fastapi.testclient import TestClient
+
+import wetterdienst
+from wetterdienst import Settings
+from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.model.metadata import DatasetModel
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation.api import DwdObservationValues
+from wetterdienst.util import sources
+from wetterdienst.util.network import File, download_file, download_files
+from wetterdienst.util.sources import UrlPolicy, collecting, note_file, source_log
+
+DAY = dt.datetime(2024, 6, 15, tzinfo=dt.UTC)
+BODY = b"station;value\n01048;1.0\n"
+SECRET = "s3cr3t-value"  # noqa: S105
+
+
+@pytest.mark.parametrize(
+    ("url", "policy", "told"),
+    [
+        ("https://user:" + SECRET + "@host.org/a.zip", UrlPolicy(), "https://host.org/a.zip"),
+        (f"https://host.org/a?apikey={SECRET}", UrlPolicy(), "https://host.org/a?…"),
+        (f"https://host.org/a?api_key={SECRET}", UrlPolicy(public_query=True), "https://host.org/a?…"),
+        (f"https://host.org/a?access_token={SECRET}", UrlPolicy(public_query=True), "https://host.org/a?…"),
+        (f"https://s3.host.org/a?X-Amz-Signature={SECRET}", UrlPolicy(public_query=True), "https://s3.host.org/a?…"),
+        (f"https://host.org/a?sig={SECRET}&se=1", UrlPolicy(public_query=True), "https://host.org/a?…"),
+        (f"https://host.org/a#{SECRET}", UrlPolicy(), "https://host.org/a"),
+        (
+            f"https://opendata.aemet.es/opendata/sh/{SECRET}",
+            UrlPolicy(signed_paths=("/opendata/sh/",)),
+            "https://opendata.aemet.es/opendata/sh/…",
+        ),
+        ("https://host.org/a?stationId=1&datetime=2024", UrlPolicy(), "https://host.org/a?…"),
+        (
+            "https://host.org/a?stationId=1&datetime=2024",
+            UrlPolicy(public_query=True),
+            "https://host.org/a?stationId=1&datetime=2024",
+        ),
+        ("file:///Users/someone/data/a.zip", UrlPolicy(), None),
+        ("/Users/someone/data/a.zip", UrlPolicy(), None),
+    ],
+)
+def test_a_url_is_told_without_what_must_never_appear(url: str, policy: UrlPolicy, told: str | None) -> None:
+    """Credentials, tokens, signed links and host paths are cut."""
+    with source_log(wanted=True) as log, collecting(wanted=True, policy=policy):
+        note_file(File(url=url, content=BytesIO(BODY), status=200))
+    assert [file.url for file in log.sources().files] == ([] if told is None else [told])
+    assert log.sources().complete is (told is not None)
+    assert SECRET not in repr(log.sources())
+
+
+def test_no_provider_writes_a_credential_into_a_query() -> None:
+    """Every query parameter a provider's code writes: none is named like a credential."""
+    root = Path(wetterdienst.__file__).parent / "provider"
+    names: set[str] = set()
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and "\n" not in node.value:
+                names.update(re.findall(r"[?&]([A-Za-z_][\w$.-]*)=", node.value))
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "urlencode":
+                for argument in node.args:
+                    if isinstance(argument, ast.Dict):
+                        names.update(key.value for key in argument.keys if isinstance(key, ast.Constant))
+    assert {"stationId", "datetime", "limit"} <= names, "the sweep finds the parameters there are"
+    assert sorted(name for name in names if sources._SECRET_PARAMETER.search(name)) == []  # noqa: SLF001
+
+
+class _Handler(BaseHTTPRequestHandler):
+    """Serve one body, dated, at every path but `/gone.csv`."""
+
+    def do_GET(self) -> None:
+        """Answer a request."""
+        found = not self.path.startswith("/gone")
+        self.send_response(200 if found else 404)
+        self.send_header("Content-Length", str(len(BODY) if found else 0))
+        self.send_header("Last-Modified", "Mon, 03 Jun 2024 08:00:00 GMT")
+        self.end_headers()
+        if found:
+            self.wfile.write(BODY)
+
+    def log_message(self, *_args: object) -> None:
+        """Say nothing."""
+
+
+@pytest.fixture
+def server() -> Generator[str]:
+    """Give the address of a local server."""
+    served = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=served.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{served.server_port}"
+    served.shutdown()
+    served.server_close()
+
+
+def test_downloads_are_noted_only_where_they_are_asked_for(server: str, tmp_path: Path) -> None:
+    """A download, one from the cache, one of the pool's threads and a 404, and none outside a log."""
+    url, gone = f"{server}/a.csv", f"{server}/gone.csv"
+    download_file(url, tmp_path, ttl=CacheExpiry.METAINDEX)
+    with source_log(wanted=True) as log:
+        with collecting(wanted=True, policy=UrlPolicy()):
+            download_files([url, gone], tmp_path, ttl=CacheExpiry.METAINDEX)
+        download_file(url, tmp_path, ttl=CacheExpiry.METAINDEX)
+    gone_, read = sorted(log.sources().files, key=lambda file: file.status)
+    assert (gone_.url, gone_.status, gone_.sha256, gone_.bytes) == (gone, "not_found", None, None)
+    assert (read.url, read.status, read.from_cache) == (url, "read", True)
+    assert read.sha256 == hashlib.sha256(BODY).hexdigest()
+    assert read.bytes == len(BODY)
+    assert read.last_modified == dt.datetime(2024, 6, 3, 8, tzinfo=dt.UTC)
+    assert read.fetched_at is not None
+
+
+@pytest.fixture
+def served(server: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> str:
+    """Give the file of a local server that the values of a station are read from."""
+    url = f"{server}/01048.csv"
+
+    def collect(_self: DwdObservationValues, station_id: str, datasets: list[DatasetModel]) -> pl.DataFrame:
+        download_file(url, tmp_path).raise_if_exception()
+        return pl.DataFrame(
+            {
+                "station_id": [station_id],
+                "resolution": [datasets[0].resolution.name],
+                "dataset": [datasets[0].name],
+                "parameter": ["tmk"],
+                "timestamp": [DAY],
+                "value": [1.0],
+                "quality": [None],
+            },
+        )
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_data", collect)
+    stations = pl.DataFrame(
+        {
+            "resolution": ["daily"],
+            "dataset": ["climate_summary"],
+            "station_id": ["01048"],
+            "start_timestamp": [dt.datetime(1930, 1, 1, tzinfo=dt.UTC)],
+            "end_timestamp": [dt.datetime(2026, 1, 1, tzinfo=dt.UTC)],
+            "height": [100.0],
+            "latitude": [51.1],
+            "longitude": [13.7],
+            "name": ["Dresden"],
+            "state": ["Sachsen"],
+        },
+    )
+    monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: stations.lazy())
+    return url
+
+
+def _values(**settings: object) -> object:
+    request = DwdObservationRequest(
+        parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
+        start=DAY,
+        end=DAY,
+        **settings,
+    )
+    return request.filter_by_station_id("01048").values()
+
+
+def test_results_of_the_library_name_their_files(served: str) -> None:
+    """`values`, `query` and `statistics` name them where asked, and hold None where not."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    assert _values().all().sources is None
+    values = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True))
+    for result in (values.all(), *values.query(), values.statistics("mean")):
+        assert [file.url for file in result.sources.files] == [served]
+        assert result.sources.complete
+    assert values.all() == values.all()
+
+
+def test_the_rest_api_lists_the_sources(served: str) -> None:
+    """JSON lists them when asked; another format is refused; the host's environment adds none."""
+    from wetterdienst.ui.restapi import app  # noqa: PLC0415
+
+    client = TestClient(app)
+    params = {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": "daily/climate_summary/temperature_air_mean_2m",
+        "stations": "01048",
+        "timestamp": "2024-06-15",
+    }
+    for route, extra in (("values", {}), ("statistics", {"aggregate": "mean"})):
+        plain = client.get(f"/api/v1/{route}", params=params | extra).json()["metadata"]
+        assert "sources" not in plain
+        assert "sources_complete" not in plain
+        block = client.get(f"/api/v1/{route}", params=params | extra | {"with_sources": True}).json()["metadata"]
+        assert [file["url"] for file in block["sources"]] == [served]
+        assert block["sources_complete"] is True
+        for format_ in ("csv", "compact", "ndjson"):
+            response = client.get(f"/api/v1/{route}", params=params | extra | {"with_sources": True, "format": format_})
+            assert response.status_code in {400, 422}, format_
+            assert "with_sources" in json.dumps(response.json())
+
+
+def test_no_tool_takes_with_sources() -> None:
+    """The parameter is not in the input schema of any MCP tool."""
+    import asyncio  # noqa: PLC0415
+
+    from fastmcp import Client  # noqa: PLC0415
+
+    from wetterdienst.ui import restapi  # noqa: PLC0415
+    from wetterdienst.ui.mcp import build_mcp_server  # noqa: PLC0415
+
+    async def tools() -> list:
+        async with Client(build_mcp_server(restapi.app)) as client:
+            return await client.list_tools()
+
+    listed = asyncio.run(tools())
+    assert {"values", "statistics", "interpolate", "summarize"} <= {tool.name for tool in listed}
+    assert "with_sources" not in json.dumps([tool.input_schema for tool in listed])
+
+    async def call() -> str:
+        async with Client(build_mcp_server(restapi.app)) as client:
+            arguments = {"provider": "dwd", "network": "observation", "parameters": "daily/kl", "with_sources": True}
+            result = await client.call_tool("values", arguments, raise_on_error=False)
+            assert result.is_error
+            return result.content[0].text
+
+    assert asyncio.run(call()).startswith("with_sources is not an argument of values")

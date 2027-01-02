@@ -85,6 +85,7 @@ from wetterdienst.util.response_warnings import (
     warn_response,
 )
 from wetterdienst.util.row_claim import done_reading, start_reading
+from wetterdienst.util.sources import UrlPolicy, collecting, listing_sources
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
@@ -96,6 +97,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.model.unit import Unit
     from wetterdienst.util.progress import ProgressBar
+    from wetterdienst.util.sources import SourceLog
 
 log = logging.getLogger(__name__)
 
@@ -777,6 +779,17 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         last = min(end, ahead.replace(minute=0, second=0, microsecond=0))
         return (first, last) if first <= last else None
 
+    #: whether the query of this provider's URLs names what was asked and holds no credential, and so may be told in
+    #: `sources` (`Options.with_sources`, `util.sources`); elsewhere it is left out
+    _source_query_is_public: ClassVar[bool] = False
+    #: the starts of the paths behind which a pre-signed token follows, which `sources` leaves out
+    _source_signed_paths: ClassVar[tuple[str, ...]] = ()
+
+    def _collecting_sources(self) -> AbstractContextManager[SourceLog | None]:
+        """Note the files read in the block, where the request asks for its sources."""
+        policy = UrlPolicy(public_query=self._source_query_is_public, signed_paths=self._source_signed_paths)
+        return collecting(wanted=self._sr.options.with_sources, policy=policy)
+
     #: whether each parameter is in files of its own, so that fewer of them are fewer files
     _files_by_parameter: ClassVar[bool] = False
 
@@ -976,7 +989,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._window_rows.clear()
             self._advance_fetch_ahead(ahead, position, stations_collected)
             # Collect data for this station
-            with rows.collecting(station_id):
+            with rows.collecting(station_id), self._collecting_sources() as read:
                 df = self._filter_by_window(self._collect_station_data(station_id, available_datasets))
             # the values a hard check made null at this station, for an estimate to tell (`EstimateLeftOut`)
             rows.rejected(station_id, self._rejected_in_window, self._rejected_by_check)
@@ -1018,7 +1031,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if statistics is not None and searched is not None:
                 # a file of the reference years that is let go is told like one of the window; what a provider says
                 # of the window's dates is not
-                with rows.collecting(station_id, skips_only=True):
+                with rows.collecting(station_id, skips_only=True), self._collecting_sources():
                     reference = self._reference_frame(station_id, df_station_meta, available_datasets, df, hpm)
                 if reference is None:
                     statistics.add_station(df, searched)
@@ -1035,6 +1048,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 data_updated_at=newest(self._data_updated),
                 search=search,
                 warnings=list(self._sr.warnings),
+                sources=None if read is None else read.sources(),
             )
         else:
             done_reading()
@@ -1985,6 +1999,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return df_wide
 
     @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
+    @listing_sources(lambda values: values._sr.options.with_sources)  # noqa: SLF001
     def all(self, **rows: Unpack[RowOptions]) -> ValuesResult:
         """Collect all data for all stations and parameters and return a single DataFrame.
 
@@ -2068,6 +2083,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return ValuesResult(stations=self._sr, df=df, data_updated_at=updated_at, search=search, timezone=timezone)
 
     @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
+    @listing_sources(lambda values: values._sr.options.with_sources)  # noqa: SLF001
     def statistics(
         self,
         aggregate: str | Sequence[str],

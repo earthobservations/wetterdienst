@@ -145,6 +145,9 @@ _FIRST_YEAR = 1930
 class NrcsSnotelValues(TimeseriesValues):
     """Values class for the NRCS SNOTEL network."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     _station_offsets_cache: dict[str, float] | None = None
 
     def _offsets(self, settings: Settings) -> dict[str, float]:

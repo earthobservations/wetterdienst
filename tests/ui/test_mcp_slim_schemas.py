@@ -39,6 +39,7 @@ from wetterdienst.ui.mcp import (
     _CHART_FORMATS,
     _CHART_TOOLS,
     _DROPPED_OF_ONE_TOOL,
+    _NEVER_TOOL_ARGUMENTS,
     _REST_ONLY_ARGUMENTS,
     _TOOL_NAMES,
     _UNUSED_OPTIONS,
@@ -135,7 +136,9 @@ def test_the_tools_keep_every_other_option_of_their_route() -> None:
     """A tool is its route without the options above, and without the formats of a chart: nothing else is dropped."""
     for name, tool in _tools().items():
         route = _query_parameters(name)
-        assert set(tool.input_schema.get("properties", {})) == set(route) - _dropped_from(name), name
+        assert (
+            set(tool.input_schema.get("properties", {})) == set(route) - _dropped_from(name) - _NEVER_TOOL_ARGUMENTS
+        ), name
         if "format" in route:
             assert set(tool.input_schema["properties"]["format"]["enum"]) == set(
                 route["format"]["schema"]["enum"]

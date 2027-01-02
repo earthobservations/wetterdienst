@@ -10,6 +10,7 @@ import base64
 import contextlib
 import datetime as dt
 import errno
+import functools
 import gzip
 import hashlib
 import ipaddress
@@ -39,7 +40,7 @@ from http import HTTPStatus
 from io import BytesIO
 from pathlib import Path
 from types import MappingProxyType
-from typing import IO, TYPE_CHECKING, Any, ClassVar, Literal, TypeVar, cast
+from typing import IO, TYPE_CHECKING, Any, ClassVar, Literal, ParamSpec, TypeVar, cast
 from urllib.parse import urljoin, urlparse, urlsplit, urlunsplit
 
 import stamina
@@ -104,6 +105,8 @@ from wetterdienst.util.listing_cache import (
 from wetterdienst.util.provider_hosts import clean_host, hosts_of_provider, provider_of
 from wetterdienst.util.response_warnings import SkipCause
 from wetterdienst.util.row_claim import done_reading
+from wetterdienst.util.sources import carried, note_file, note_unreadable
+from wetterdienst.util.sources import current as noting_sources
 
 if TYPE_CHECKING:
     from types import SimpleNamespace
@@ -116,6 +119,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+_P = ParamSpec("_P")
 _E = TypeVar("_E", bound=BaseException)
 _C = TypeVar("_C", bound=ClientConnectorError)
 
@@ -4640,6 +4644,19 @@ def silence_timeout(seconds: float) -> ClientTimeout:
     return ClientTimeout(connect=seconds, sock_connect=seconds, sock_read=seconds)
 
 
+def _noting_sources(download: Callable[_P, File]) -> Callable[_P, File]:
+    """Note each downloaded file where a request asked for its sources (`util.sources`, GH-4802)."""
+
+    @functools.wraps(download)
+    def noted(*args: _P.args, **kwargs: _P.kwargs) -> File:
+        file = download(*args, **kwargs)
+        note_file(file)
+        return file
+
+    return noted
+
+
+@_noting_sources
 def download_file(
     url: str,
     cache_dir: Path,
@@ -5451,6 +5468,7 @@ def _drop_copy(copy: _Copy, error: Exception) -> bool:
 
     Tells whether the cooldown allowed the drop now.
     """
+    note_unreadable(copy.url)
     if not drop_cached_file(
         copy.url,
         copy.cache_dir,
@@ -5985,6 +6003,7 @@ def download_files(
     # here, as the pool's threads run in no copy of this context
     done_reading()
     limited: list[File] = []
+    noting = noting_sources()
     # the pool's threads run in no copy of this context: the cancellation is taken here, and a file that has not begun
     # when the answer of the request is gone is not begun
     cancellation = current_cancellation()
@@ -5996,7 +6015,7 @@ def download_files(
             return File(url=url, content=limited[0].content, status=limited[0].status, refusal=limited[0].refusal)
         # the download looks at the cancellation of the request itself, before it begins and before a retry: it is given
         # to this thread, which no copy of the context started
-        with cancellable(cancellation) if cancellation is not None else contextlib.nullcontext():
+        with cancellable(cancellation) if cancellation is not None else contextlib.nullcontext(), carried(noting):
             file = download_file(
                 url=url,
                 cache_dir=cache_dir,

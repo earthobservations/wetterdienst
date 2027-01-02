@@ -137,6 +137,9 @@ class _EdrRead:
 class KnmiObservationValues(TimeseriesValues):
     """Values class for KNMI observation data."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     def __post_init__(self) -> None:
         """Post-initialization of the KnmiObservationValues class."""
         super().__post_init__()

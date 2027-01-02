@@ -124,6 +124,9 @@ def _values_schema(parameters: Sequence[ParameterModel]) -> pl.Schema:
 class RmiObservationValues(TimeseriesValues):
     """Values class for RMI AWS observations."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     def _iter_value_pages(
         self,
         layer: str,
