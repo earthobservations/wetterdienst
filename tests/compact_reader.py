@@ -1056,6 +1056,7 @@ _STATISTICS_OPTION_KEYS = (
     "timezone",
     "reference",
     "normals",
+    "trend",
     "plausibility",
     "value_limits",
 )
@@ -1141,13 +1142,14 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
     options: dict[str, Any] = dict.fromkeys(_STATISTICS_OPTION_KEYS)
     options["by"] = []
     options["normals"] = False
+    options["trend"] = False
     options["plausibility"] = {check: default_mode(check) for check in CHECKS}
     for key, text in _statistics_words(parsed.get("search") or "").items():
         if key == "plausibility":
             options[key].update(word.split(":") for word in text.split(","))
         elif key in _STATISTICS_OPTION_LISTS:
             options[key] = text.split(",")
-        elif key == "normals":
+        elif key in ("normals", "trend"):
             options[key] = text == "true"
         elif key in _STATISTICS_OPTION_INTEGERS:
             options[key] = int(text)
@@ -1190,6 +1192,7 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
                     "expected": int(record["expected"]) if record.get("expected") is not None else None,
                     "gaps": int(record["gaps"]) if record.get("gaps") is not None else None,
                     "over_groups": {},
+                    **({"trends": []} if options["trend"] else {}),
                     "groups": [],
                 }
             )
@@ -1219,6 +1222,23 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901, PLR0915
                 key: _number(record[key]) if record.get(key) is not None else None
                 for key in ("groups", "usable", "min", "max", "mean")
             }
+    for table in [t for t in parsed.tables if t.heading == "trends"]:
+        lifted = dict(table.attributes)
+        for row in _records(table):
+            record = {**lifted, **{key: value for key, value in row.items() if value is not None}}
+            resolution, dataset, name = _parameter_triple(record["parameter"])
+            low, high = record.get("ci95_low"), record.get("ci95_high")
+            trend: dict[str, Any] = {"aggregate": record["aggregate"]}
+            if record.get("month") is not None:
+                trend["month"] = int(record["month"])
+            trend.update({key: record.get(key) for key in ("unit", "unit_symbol")})
+            for key in ("slope_per_decade", "ci95", "p_value", "n", "first_year", "last_year", "missing_years", "lag1"):
+                if key == "ci95":
+                    trend[key] = None if low is None else [_number(low), _number(str(high))]
+                else:
+                    text = record.get(key)
+                    trend[key] = None if text is None else _number(text)
+            index[(record["station_id"], resolution, dataset, name)]["trends"].append(trend)
     for table in parsed.tables:
         if not table.heading.startswith("groups "):
             continue

@@ -35,6 +35,11 @@ const NOT_MET = [
   'source-flags-unknown',
   // no page asks for a `reference`
   'reference-incomplete',
+  // no page asks for a `trend`
+  'trend-not-homogenised',
+  'trend-unavailable',
+  'trend-autocorrelated',
+  'trend-zero-slope',
   // other routes: `station-ids`, `providers`, `alerts`, `storm_cells`, the radar's frames
   'network-failed',
   'network-rate-limited',

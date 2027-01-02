@@ -221,6 +221,13 @@ normals alone, asked without `start` and `end` (a dataset that needs them takes 
 reader.statistics("mean", by="year,month", reference="1991/2020")
 ```
 
+`trend=True` gives each series its [trend over the years](../restapi/statistics.md#trend-over-the-years) in
+`series[].trends`:
+
+```python
+reader.statistics("mean", by="year", trend=True).series[0].trends
+```
+
 A held result has it too: `values.statistics("count", by="year")`; with a `reference` it must hold the reference
 years, which one read without `timestamp` does. The result has `df`, `series` and `to_dict()`,
 `to_json()`, `to_csv()`, `to_ndjson()` and `to_compact()`. The aggregates, the options and the completeness rules are

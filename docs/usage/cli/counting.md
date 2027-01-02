@@ -50,6 +50,11 @@ wetterdienst statistics --provider=dwd --network=observation \
   --parameters=daily/climate_summary/precipitation_amount --stations=01048 \
   --timestamp=2024-07 --aggregate=sum --by=year,month --reference=1991/2020
 
+# how much warmer did the years become per decade?
+wetterdienst statistics --provider=dwd --network=observation \
+  --parameters=daily/climate_summary/temperature_air_mean_2m --stations=03987 \
+  --timestamp=1961/2024 --aggregate=mean --by=year --trend
+
 # the wettest months, as CSV
 wetterdienst statistics --provider=dwd --network=observation \
   --parameters=daily/climate_summary/precipitation_amount --stations=03987 \
@@ -107,6 +112,11 @@ with `--rank` or `--distance`. Choose the time with
 - **`--normals`** · true or false · default `false`
 
   The normals of `--reference` alone, without years: `--by=month`, `month,day` or none, and no `--timestamp`.
+
+- **`--trend`** · true or false · default `false`
+
+  The [trend over the years](../restapi/statistics.md#trend-over-the-years) of each aggregate: the slope per decade,
+  its 95 % range and the Mann-Kendall p value. `--by=year` or `year,month`. Not with `--format=csv`.
 
 - **`--max-missing`** · whole number, 0 to 10000 · optional
 

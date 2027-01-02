@@ -59,8 +59,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: 25,642 with the median and the percentiles of `aggregate` and of `max_missing`, GH-4778.
 #: 25,807 with `timezone` of `statistics`, GH-4779.
 #: 26,004 with `reference` and `normals` of `statistics`, GH-4797.
+#: 26,066 with `trend` of `statistics`, GH-4796.
 #: Raise it only for a text a model needs
-CEILING = 26_004
+CEILING = 26_066
 
 
 def _rest_description(tool: str, option: str) -> str:

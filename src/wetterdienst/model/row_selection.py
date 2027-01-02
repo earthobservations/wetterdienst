@@ -94,6 +94,9 @@ if TYPE_CHECKING:
 
 #: the series a report names one by one (`Searched.to_dict`); the totals count all of them
 MAX_REPORTED_SERIES: Final = 100
+#: the most trends the server computes for one `statistics` request with `trend` (series x aggregates x 12 where `by`
+#: has `month`): 1,300 of 134 years are about 2 seconds of one thread
+MAX_TRENDS: Final = 1_500
 #: the same in the answer of an MCP tool, whose answer is held to a budget the report would otherwise take (100 stations
 #: are 28,000 characters of 40,000)
 MAX_TOOL_SERIES: Final = 20

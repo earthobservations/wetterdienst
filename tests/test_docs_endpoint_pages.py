@@ -259,6 +259,7 @@ _STATISTICS_BESIDE = {
     "per": {"sort": "count", "first": "1"},
     "reference": {"by": "year", "aggregate": "mean"},
     "normals": {"reference": "1991/2020", "by": "month", "aggregate": "mean"},
+    "trend": {"by": "year", "aggregate": "mean"},
 }
 
 

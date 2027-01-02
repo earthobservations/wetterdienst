@@ -4152,6 +4152,15 @@ def kostra(
         "Answer the normals of --reference alone, without years: --by=month, month,day or none. Not with --timestamp"
     ),
 )
+@_bool_opt(
+    "--trend",
+    default=False,
+    help=(
+        "Add the trend of each aggregate over the years: the Theil-Sen slope per decade, its 95 % range and the "
+        "Mann-Kendall p value, per series. Needs --by=year, or year,month for one per calendar month. Not corrected "
+        "for serial correlation; nothing is homogenised. Not with --format=csv"
+    ),
+)
 @click.option(
     "--having",
     type=click.STRING,
@@ -4233,6 +4242,7 @@ def statistics(
     timezone: str | None,
     reference: str | None,
     normals: bool,
+    trend: bool,
     having: str | None,
     sort: str | None,
     first: int | None,
@@ -4290,6 +4300,7 @@ def statistics(
             "timezone": timezone,
             "reference": reference,
             "normals": normals,
+            "trend": trend,
             "having": having,
             "sort": sort,
             "first": first,

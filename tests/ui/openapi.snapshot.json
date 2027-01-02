@@ -4184,6 +4184,18 @@
             "description": "Answer the normals of `reference` alone, without years: `by=month`, `month,day` or none. No `timestamp`."
           },
           {
+            "name": "trend",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Add `series[].trends`: the Theil-Sen slope of each aggregate per decade over the complete years, its 95 % range and the Mann-Kendall `p_value`. `by=year`, or `year,month` for one per calendar month. Not corrected for serial correlation; nothing is homogenised. Not with `format=csv`.",
+              "default": false,
+              "title": "Trend"
+            },
+            "description": "Add `series[].trends`: the Theil-Sen slope of each aggregate per decade over the complete years, its 95 % range and the Mann-Kendall `p_value`. `by=year`, or `year,month` for one per calendar month. Not corrected for serial correlation; nothing is homogenised. Not with `format=csv`."
+          },
+          {
             "name": "having",
             "in": "query",
             "required": false,
@@ -10681,6 +10693,11 @@
             "type": "boolean",
             "title": "Normals",
             "description": "Whether the groups are the normals of `reference` alone."
+          },
+          "trend": {
+            "type": "boolean",
+            "title": "Trend",
+            "description": "Whether each series has `trends`."
           }
         },
         "type": "object",
@@ -10701,7 +10718,8 @@
           "plausibility",
           "value_limits",
           "reference",
-          "normals"
+          "normals",
+          "trend"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."
@@ -13302,6 +13320,13 @@
           "reference": {
             "$ref": "#/components/schemas/_StatisticsReference"
           },
+          "trends": {
+            "items": {
+              "$ref": "#/components/schemas/_StatisticsTrend"
+            },
+            "type": "array",
+            "title": "Trends"
+          },
           "groups": {
             "items": {
               "additionalProperties": true,
@@ -13330,6 +13355,133 @@
         ],
         "title": "_StatisticsSeries",
         "description": "One station's series with its report, the statistics over its groups and its groups."
+      },
+      "_StatisticsTrend": {
+        "properties": {
+          "aggregate": {
+            "type": "string",
+            "title": "Aggregate"
+          },
+          "month": {
+            "type": "integer",
+            "title": "Month"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "unit_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Symbol"
+          },
+          "slope_per_decade": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slope Per Decade"
+          },
+          "ci95": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci95"
+          },
+          "p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Value"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "first_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Year"
+          },
+          "last_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Year"
+          },
+          "missing_years": {
+            "type": "integer",
+            "title": "Missing Years"
+          },
+          "lag1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aggregate",
+          "unit",
+          "unit_symbol",
+          "slope_per_decade",
+          "ci95",
+          "p_value",
+          "n",
+          "first_year",
+          "last_year",
+          "missing_years",
+          "lag1"
+        ],
+        "title": "_StatisticsTrend",
+        "description": "The trend of one aggregate of a series over its complete years, with `trend`."
       },
       "_StatisticsWithMetadataDict": {
         "properties": {
@@ -13985,6 +14137,7 @@
               "stream_rows",
               "groups",
               "series",
+              "trends",
               "image_points"
             ],
             "description": "Of `limit-exceeded`: the limit the request passes."
