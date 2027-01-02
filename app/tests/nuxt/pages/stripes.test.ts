@@ -1715,6 +1715,16 @@ describe('stripes Page text alternative', () => {
     expect(credit.querySelector('[data-testid="processing-note"]')).not.toBeNull()
   })
 
+  it('links to the climate page from the temperature stripes of DWD, not from the precipitation\'s, whose rain gauges may have no daily climate data', async () => {
+    const link = () => document.body.querySelector('[data-testid="stripes-open-climate"]')
+    await showStripes()
+    expect(link()?.getAttribute('href')).toMatch(/^\/climate\?station=\w+$/)
+    wrapper!.unmount()
+    document.body.innerHTML = ''
+    await showStripes('/stripes?kind=precipitation')
+    expect(link()).toBeNull()
+  })
+
   it('names the classes of a precipitation series by wet and dry', async () => {
     await showStripes('/stripes?kind=precipitation')
     await chooseTable()
