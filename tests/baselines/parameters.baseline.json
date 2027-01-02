@@ -13,13 +13,10 @@
     "dwd/road",
     "dwd/swsmos",
     "dwd/uvi",
-    "ea/hydrology",
-    "eaufrance/hubeau",
     "eccc/observation",
     "fmi/observation",
     "geosphere/observation",
     "hungaromet/observation",
-    "imgw/hydrology",
     "imgw/meteorology",
     "ipma/observation",
     "knmi/observation",
@@ -33,8 +30,7 @@
     "nrcs/snotel",
     "nws/observation",
     "rmi/observation",
-    "smhi/observation",
-    "wsv/pegel"
+    "smhi/observation"
   ],
   "parameters": {
     "aemet/observation": {
@@ -100,7 +96,12 @@
           "humidity_relative",
           "pressure_air_site",
           "temperature_air_2m",
-          "wind_speed"
+          "wind_direction",
+          "wind_direction_gust_max",
+          "wind_direction_mean",
+          "wind_gust_max",
+          "wind_speed",
+          "wind_speed_mean"
         ]
       },
       "hourly": {
@@ -121,6 +122,7 @@
           "temperature_air_max_2m",
           "temperature_air_mean_2m",
           "temperature_air_min_2m",
+          "wind_direction_gust_max",
           "wind_gust_max",
           "wind_speed_mean"
         ]
@@ -1743,56 +1745,6 @@
         ]
       }
     },
-    "ea/hydrology": {
-      "15_minutes": {
-        "data": [
-          "discharge",
-          "groundwater_level",
-          "stage"
-        ]
-      },
-      "daily": {
-        "data": [
-          "discharge_max",
-          "discharge_mean",
-          "discharge_min",
-          "stage_max",
-          "stage_min"
-        ]
-      }
-    },
-    "eaufrance/hubeau": {
-      "5_minutes": {
-        "data": [
-          "discharge",
-          "stage"
-        ]
-      },
-      "6_minutes": {
-        "data": [
-          "discharge",
-          "stage"
-        ]
-      },
-      "10_minutes": {
-        "data": [
-          "discharge",
-          "stage"
-        ]
-      },
-      "15_minutes": {
-        "data": [
-          "discharge",
-          "stage"
-        ]
-      },
-      "hourly": {
-        "data": [
-          "discharge",
-          "stage"
-        ]
-      }
-    },
     "eccc/observation": {
       "hourly": {
         "data": [
@@ -2035,6 +1987,7 @@
           "temperature_soil_1m",
           "temperature_water",
           "visibility",
+          "weather",
           "wind_direction",
           "wind_direction_gust_max",
           "wind_direction_mean_last_10min",
@@ -2045,6 +1998,7 @@
       },
       "daily": {
         "data": [
+          "evaporation_amount_potential",
           "humidity_relative_mean",
           "precipitation_amount",
           "pressure_air_sea_level_mean",
@@ -2066,11 +2020,14 @@
         ],
         "rain": [
           "precipitation_amount",
+          "precipitation_form_observer",
+          "precipitation_form_secondary_observer",
           "snow_depth"
         ]
       },
       "monthly": {
         "data": [
+          "evaporation_amount_potential",
           "humidity_relative_mean",
           "precipitation_amount",
           "pressure_air_sea_level_mean",
@@ -2089,28 +2046,6 @@
           "wind_direction_gust_max",
           "wind_gust_max",
           "wind_speed_mean"
-        ]
-      }
-    },
-    "imgw/hydrology": {
-      "daily": {
-        "hydrology": [
-          "discharge",
-          "stage",
-          "temperature_water"
-        ]
-      },
-      "monthly": {
-        "hydrology": [
-          "discharge_max",
-          "discharge_mean",
-          "discharge_min",
-          "stage_max",
-          "stage_mean",
-          "stage_min",
-          "temperature_water_max",
-          "temperature_water_mean",
-          "temperature_water_min"
         ]
       }
     },
@@ -3043,6 +2978,11 @@
           "wind_speed_mean"
         ]
       },
+      "15_minutes": {
+        "data": [
+          "precipitation_amount"
+        ]
+      },
       "hourly": {
         "data": [
           "cloud_cover_total",
@@ -3055,6 +2995,25 @@
           "wind_direction_mean_last_10min",
           "wind_gust_max",
           "wind_speed_mean_last_10min"
+        ],
+        "solar": [
+          "radiation_global_intensity_mean",
+          "radiation_sky_long_wave_intensity_mean",
+          "sunshine_duration"
+        ],
+        "cloudiness": [
+          "cloud_cover_layer1",
+          "cloud_cover_layer2",
+          "cloud_cover_layer3",
+          "cloud_cover_layer4",
+          "cloud_height_layer1",
+          "cloud_height_layer2",
+          "cloud_height_layer3",
+          "cloud_height_layer4"
+        ],
+        "temperature_extreme": [
+          "temperature_air_max_2m_last_12h",
+          "temperature_air_min_2m_last_12h"
         ]
       },
       "daily": {
@@ -3070,128 +3029,6 @@
         "data": [
           "precipitation_amount",
           "temperature_air_mean_2m"
-        ]
-      }
-    },
-    "wsv/pegel": {
-      "1_minute": {
-        "data": [
-          "clearance_height",
-          "discharge",
-          "electric_conductivity",
-          "flow_direction",
-          "flow_speed",
-          "groundwater_level",
-          "humidity_relative",
-          "oxygen_level",
-          "ph_value",
-          "stage",
-          "temperature_air",
-          "temperature_water",
-          "turbidity",
-          "visibility",
-          "volume_reservoir",
-          "wave_height_max",
-          "wave_height_significant",
-          "wave_period",
-          "wind_direction",
-          "wind_speed"
-        ]
-      },
-      "5_minutes": {
-        "data": [
-          "clearance_height",
-          "discharge",
-          "electric_conductivity",
-          "flow_direction",
-          "flow_speed",
-          "groundwater_level",
-          "humidity_relative",
-          "oxygen_level",
-          "ph_value",
-          "stage",
-          "temperature_air",
-          "temperature_water",
-          "turbidity",
-          "visibility",
-          "volume_reservoir",
-          "wave_height_max",
-          "wave_height_significant",
-          "wave_period",
-          "wind_direction",
-          "wind_speed"
-        ]
-      },
-      "10_minutes": {
-        "data": [
-          "clearance_height",
-          "discharge",
-          "electric_conductivity",
-          "flow_direction",
-          "flow_speed",
-          "groundwater_level",
-          "humidity_relative",
-          "oxygen_level",
-          "ph_value",
-          "stage",
-          "temperature_air",
-          "temperature_water",
-          "turbidity",
-          "visibility",
-          "volume_reservoir",
-          "wave_height_max",
-          "wave_height_significant",
-          "wave_period",
-          "wind_direction",
-          "wind_speed"
-        ]
-      },
-      "15_minutes": {
-        "data": [
-          "clearance_height",
-          "discharge",
-          "electric_conductivity",
-          "flow_direction",
-          "flow_speed",
-          "groundwater_level",
-          "humidity_relative",
-          "oxygen_level",
-          "ph_value",
-          "stage",
-          "temperature_air",
-          "temperature_water",
-          "turbidity",
-          "visibility",
-          "volume_reservoir",
-          "wave_height_max",
-          "wave_height_significant",
-          "wave_period",
-          "wind_direction",
-          "wind_speed"
-        ]
-      },
-      "hourly": {
-        "data": [
-          "clearance_height",
-          "discharge",
-          "electric_conductivity",
-          "flow_direction",
-          "flow_speed",
-          "groundwater_level",
-          "humidity_relative",
-          "oxygen_level",
-          "ph_value",
-          "stage",
-          "temperature_air",
-          "temperature_water",
-          "turbidity",
-          "visibility",
-          "volume_reservoir",
-          "wave_height_max",
-          "wave_height_significant",
-          "wave_period",
-          "wind_direction",
-          "wind_speed"
         ]
       }
     }
@@ -3316,7 +3153,6 @@
       "visibility_range_index": "visibility_index",
       "visibility_range_measurement_method": "visibility_measurement_method",
       "water_equivalent_snow_depth_excelled": "water_equivalent_snow_depth_sampled",
-      "wave_height_sign": "wave_height_significant",
       "weather_last_3h": "weather_past",
       "weather_secondary_last_3h": "weather_secondary_past",
       "wind_direction_last_10min": "wind_direction_mean_last_10min",
@@ -3506,12 +3342,6 @@
           "temperature_air_mean_2m": "temperature_air",
           "temperature_dew_point_2m": "temperature_dew_point",
           "temperature_dew_point_mean_2m": "temperature_dew_point"
-        }
-      },
-      "ea/hydrology": {
-        "daily/data": {
-          "groundwater_level_max": "stage_max",
-          "groundwater_level_min": "stage_min"
         }
       },
       "eccc/observation": {
@@ -3762,28 +3592,6 @@
           "wind_direction": "wind_direction_mean_last_10min",
           "wind_speed": "wind_speed_mean_last_10min"
         }
-      },
-      "wsv/pegel": {
-        "10_minutes/data": {
-          "temperature_air_2m": "temperature_air",
-          "temperature_air_mean_2m": "temperature_air"
-        },
-        "15_minutes/data": {
-          "temperature_air_2m": "temperature_air",
-          "temperature_air_mean_2m": "temperature_air"
-        },
-        "1_minute/data": {
-          "temperature_air_2m": "temperature_air",
-          "temperature_air_mean_2m": "temperature_air"
-        },
-        "5_minutes/data": {
-          "temperature_air_2m": "temperature_air",
-          "temperature_air_mean_2m": "temperature_air"
-        },
-        "hourly/data": {
-          "temperature_air_2m": "temperature_air",
-          "temperature_air_mean_2m": "temperature_air"
-        }
       }
     },
     "resolutions": {
@@ -3794,5 +3602,5 @@
     "parameters": {},
     "in_dataset": {}
   },
-  "x-release": "0.211.0"
+  "x-release": "0.212.0"
 }

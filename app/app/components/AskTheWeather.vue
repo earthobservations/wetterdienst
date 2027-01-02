@@ -5,7 +5,6 @@ import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
-import SavedPlaces from '~/components/SavedPlaces.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { DEFAULT_PLACE, draftOfPlace, PLACE_NETWORK, placeOf, placeOfEntry, townPlace, townTooFar } from '~/composables/usePlace'
@@ -21,7 +20,7 @@ import { withinDeadline } from '~/utils/within-deadline'
 // Ask the weather (GH-3518): the questions people bring to a weather service, as suggestions on the home page, each
 // answered here from live data (components/AnswerPanel.vue) and leading into the tool that holds that data, filled in.
 // All about one place, a DWD station, which the reader can change (the place button opens a search of stations, which lists the
-// places they saved (GH-4618, GH-5325) and leads to managing them in `SavedPlaces`; the default one is where the page starts, where the link names none).
+// places they saved (GH-4618, GH-5325) and links to "My places" (GH-4793), where they are managed; the default one is where the page starts, where the link names none).
 // Each question is one definition (utils/ask/chip.ts, the registry in utils/ask/registry.ts): nothing here is about one
 // of them.
 //
@@ -510,29 +509,6 @@ function onTown(match: PlaceMatch) {
 
 // ---- the saved places (GH-4618) ----------------------------------------------------------------------------------
 
-// "Manage" is in the place dialog, the panel on the page: it is asked for once the dialog is gone, which has given the focus back to the place button by then
-const manager = useSavedPlacesManager()
-let manageNext = false
-const savedPanel = useTemplateRef('savedPanel')
-// a dialog opened again before it had left has no "Manage" pending: its next close is that of its own choice
-watch(placeOpen, (open) => {
-  if (!open)
-    return
-  manageNext = false
-  savedPanel.value?.clearStatus()
-})
-function onManage() {
-  manageNext = true
-  placeOpen.value = false
-}
-function afterPlaceDialog() {
-  placeHold.afterLeave()
-  if (!manageNext)
-    return
-  manageNext = false
-  void manager.request()
-}
-
 /**
  * What of the place of the questions can be kept by the Save control (GH-4793): not the station of the reader's own position, which is no entry; not the app's own
  * default (Kiel-Holtenau), which is where the page starts and nobody chose (the very object, never a Kiel the reader searched for: that is a copy); and not a place
@@ -696,8 +672,6 @@ const stationLine = computed(() => {
       {{ townPending ? '' : stationLine }}
     </p>
 
-    <SavedPlaces ref="savedPanel" panel-only @closed="placeButton?.focus()" />
-
     <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @press="onLocate" @position="onLocated" />
 
     <ul class="mt-4 flex flex-wrap gap-2" :aria-label="t('ask.questionsLabel')" data-testid="questions">
@@ -737,10 +711,10 @@ const stationLine = computed(() => {
       :description="t('ask.placeHint')"
       :close="false"
       :ui="{ content: 'app-vv-dialog sm:max-w-2xl sm:top-[12vh] sm:translate-y-0 max-h-[min(36rem,calc(100dvh-2rem))] sm:max-h-[min(36rem,calc(100dvh-16vh))]', header: 'sr-only', body: 'p-0 sm:p-0 flex flex-col min-h-0' }"
-      @after:leave="afterPlaceDialog"
+      @after:leave="placeHold.afterLeave"
     >
       <template #body>
-        <AppCommandPalette mode="place" @place="onPlace" @town="onTown" @saved="onSavedChoose" @manage="onManage" @done="placeOpen = false" />
+        <AppCommandPalette mode="place" @place="onPlace" @town="onTown" @saved="onSavedChoose" @done="placeOpen = false" />
       </template>
     </UModal>
   </section>

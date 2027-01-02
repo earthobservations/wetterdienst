@@ -17,7 +17,7 @@ import { rankOfDocs } from '~/utils/docs-search'
 import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, keepOrder, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, scoreOfSaved, STATION_FLOOR } from '~/utils/palette'
 import { defaultFirst, draftOfTown, originOf, samePlace, savedPlaceLine } from '~/utils/saved-places'
 import { matchesQuery, wordCount } from '~/utils/search-index'
-import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
+import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PLACES, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, savedPlaceLink, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
 // The command palette of the search (GH-3518), inside the dialog of AppSearch.vue. One field that goes to every page
@@ -55,7 +55,7 @@ import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, savedPlac
 // is `GROUP_ORDER` of utils/palette.ts: a point, the stations, the rest.
 //
 // The reader's saved places (GH-5325) are a group of their own, marked with a star. In the place mode they are listed as the dialog opens, the default
-// one first, and "Manage" is below the list; in either mode those that match the text come before the towns and stations, which do not list them again.
+// one first, and the link to "My places" is below the list; in either mode those that match the text come before the towns and stations, which do not list them again.
 // Five are shown and the rest open in place.
 //
 // In its place mode (`mode="place"`, the home page's "Ask the weather") it is the same field and list for one thing
@@ -66,7 +66,7 @@ import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, savedPlac
 const props = withDefaults(defineProps<{
   mode?: 'search' | 'place'
 }>(), { mode: 'search' })
-const emit = defineEmits<{ done: [], place: [place: Place], town: [town: PlaceMatch], saved: [entry: SavedPlace], manage: [] }>()
+const emit = defineEmits<{ done: [], place: [place: Place], town: [town: PlaceMatch], saved: [entry: SavedPlace] }>()
 
 const { t, locale } = useI18n()
 const { pick: pickLanguage } = useLanguage()
@@ -304,6 +304,8 @@ watchDebounced(text, async (typed) => {
   }
 }, { debounce: 300 })
 
+const localePath = useAppLocalePath()
+
 function page(section: { key: string, to: string, label: string, icon: string, description?: string, tile?: string }, external = false): PaletteItem {
   return {
     id: section.key,
@@ -504,7 +506,7 @@ const questionItems = computed<PaletteItem[]>(() => {
 const pageGroups = computed<PaletteGroup[]>(() => {
   const searching = query.value.trim().length > 0
   return [
-    { id: 'tools', label: t('shell.tools'), items: TOOLS.map(section => page(section)) },
+    { id: 'tools', label: t('shell.tools'), items: [...TOOLS, PLACES].map(section => page(section)) },
     { id: 'questions', label: t('ask.title'), items: questionItems.value },
     { id: 'reference', label: t('shell.reference'), items: REFERENCE.map(section => page(section)) },
     {
@@ -1083,15 +1085,15 @@ function click(item: PaletteItem) {
 
     <div v-if="placeMode && savedPlaces.length" class="border-t border-default px-2 py-1">
       <UButton
-        type="button"
+        :to="localePath(PLACES.to)"
         color="neutral"
         variant="ghost"
         size="md"
-        icon="i-ph-sliders-horizontal"
-        :label="t('savedPlaces.manage')"
+        icon="i-ph-star"
+        :label="t(PLACES.label)"
         class="min-h-11"
-        data-testid="palette-manage-saved"
-        @click="emit('manage')"
+        data-testid="palette-places"
+        @click="emit('done')"
       />
     </div>
 

@@ -44,7 +44,7 @@ import { distanceKm, formatDistance } from '~/utils/map-tool'
 // search would be (added for several, in place of the one before for one), and its distance is told.
 //
 // Saved places (GH-4618): a dropdown of the reader's saved towns and stations (components/SavedPlaces.vue), in the picker
-// of every tool, to choose from and to manage; what is shown is kept with the page's own Save control (GH-4793), not here.
+// of every tool, to choose from, with the link to "My places"; what is shown is kept with the page's own Save control (GH-4793), not here.
 // With the picker's `network` an entry that is a station of it is picked as it is. Any other entry (a town, a station of
 // another network) has its position used: the page's own nearest station is picked, and the answer says which it took and
 // how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one (a list the picker holds: only a

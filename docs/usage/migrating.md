@@ -75,7 +75,8 @@ A few other providers moved single datasets too.
 - **`noaa/ghcn` and `nws` hourly give one reading per parameter and hour**, stamped with the full hour. A report of
   14:53 is now 15:00.
 - **`values` with a `name` reads the one best match** on the command line, REST and MCP, not five stations. Pass
-  `rank` for more.
+  `rank` for more. From 0.212.0, among equally good names it prefers a station whose record covers the window, and one
+  that still reports.
 - **Station names of MOSMIX, DMO and POI** are written properly (`München Stadt`). Compare the `station_id`.
 - **`values` and `statistics` for all stations or an area read only those with data in the window**, going by the
   station list's dates. Ask for a station by id to read it anyway.
@@ -106,6 +107,12 @@ An old `WD_TS_*` variable is **ignored**, with a warning in the log. The option 
 
 Also remove `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS`, `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` and `WD_RESTAPI_SQL`. KNMI
 needs a new key in `WD_AUTH__KNMI_EDR`.
+
+## River data
+
+The river gauge networks `wsv/pegel`, `ea/hydrology`, `eaufrance/hubeau` and `imgw/hydrology` are gone from 0.212.0, and
+their parameters with them. A request for one is refused. Use
+[RivRetrieve](https://github.com/RivRetrieve/RivRetrieve) for river data.
 
 ## Python API
 

@@ -276,7 +276,7 @@ export function scoreOfSaved(names: readonly string[], query: string): number | 
 export const GROUP_LIMITS: Record<string, number> = {
   // the stations of each network the search matches by name (GH-3790)
   stations: 3,
-  // the saved places (GH-5325): the rest of them open in place, as they have no page of their own
+  // the saved places (GH-5325): the rest of them open in place
   saved: 5,
   questions: 4,
   measurement: 3,

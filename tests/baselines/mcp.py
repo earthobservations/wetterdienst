@@ -35,12 +35,7 @@ BASELINE = DIRECTORY / "mcp.baseline.json"
 SHAPED_BY = ("fastapi", "pydantic", "fastmcp")
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {
-    'tool glossary: argument unit_type: enum members "concentration", "conductivity", '
-    '"turbidity", "volume", "volume_per_time" were removed': (
-        "only the river networks, removed in 0.212.0 (GH-5282), measured it"
-    ),
-}
+ACCEPTED_BREAKS: dict[str, str] = {}
 
 #: the keys of a schema that describe it for a reader and promise nothing
 _PROSE = frozenset({"description", "title", "examples", "example"})

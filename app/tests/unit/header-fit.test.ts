@@ -27,6 +27,12 @@ describe('visibleTabCount', () => {
     expect(visibleTabCount({ ...BASE, available: ALL + 300 })).toBe(7)
   })
 
+  it('keeps room for a More button that is always there, as its menu holds a page with no tab (GH-4793)', () => {
+    expect(visibleTabCount({ ...BASE, available: rowWidth(BASE, 7, true), alwaysMore: true })).toBe(7)
+    expect(visibleTabCount({ ...BASE, available: rowWidth(BASE, 7, true) - 1, alwaysMore: true })).toBe(6)
+    expect(visibleTabCount({ ...BASE, available: ALL, alwaysMore: true })).toBe(6)
+  })
+
   it('takes the last tab into the menu when it is one pixel short, and the button takes room of its own', () => {
     // seven tabs miss by a pixel: six are left with the button, which is 70 px and a gap in place of the 160 px tab and its gap
     expect(visibleTabCount({ ...BASE, available: ALL - 1 })).toBe(6)
