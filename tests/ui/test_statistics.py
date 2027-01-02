@@ -498,7 +498,7 @@ def test_a_cut_tool_answer_keeps_the_order_of_the_answer_and_says_how_many_group
     assert 0 < shown < total
     message = _warning(answer, "answer-truncated") or ""
     assert f"the first {shown:,} of {total:,} groups" in message
-    assert "`metadata.search.totals` and `over_groups` cover all" in message
+    assert "`metadata.search.totals` covers all of them, and the `over_groups` of a series listed" in message
     flat = [g for s in whole["series"] for g in s["groups"]]
     assert [g for s in answer["series"] for g in s["groups"]] == flat[:shown]
     assert answer["metadata"]["counts"]["rows"] == shown

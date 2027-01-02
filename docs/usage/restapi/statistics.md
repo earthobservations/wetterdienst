@@ -533,7 +533,7 @@ tool answers it where a call gives no `format`.
 
 **The MCP tool** is `statistics`. Its answer is cut to 40,000 characters as `values` is, by dropping groups from the
 end in the answer's order (by rank with `per=none`), and says so: "the first 279 of 1,607 groups are returned, in the
-answer's order; `metadata.search.totals` and `over_groups` cover all of them. Narrow with `having`, `first` or `filter`."
+answer's order; `metadata.search.totals` covers all of them, and the `over_groups` of a series listed all of its own. Narrow with `having`, `first` or `filter`."
 (in the compact text the note says "the `search_totals` line" for `metadata.search.totals`, and is the warning
 `answer-truncated` of its header)
 A tool lists at most 20 series that have a group (with [`trend`](#trend-over-the-years) fewer, with or without
@@ -582,11 +582,14 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    months and years for monthly and annual values) that lie in its period and pass the time conditions of `filter`.
    `expected` is the number of cells, counted by the calendar (a leap day, the length of a month). Steps finer than an
    hour count by the hour: a day of 10-minute values has 144 cells. The steps are those of the clock (a 10-minute
-   value is dated 00:10, 00:20), so a window from 00:05 begins at 00:10. The one exception is the step a series' first
-   value is in, which counts although it begins before: a first value of 23:57 counts the step from 23:50, and one at
-   00:07 the step from 00:00, also with a window from 00:05. Hourly, 6-hourly and daily steps are counted the same way
-   (a window from 06:00 of 1 June begins with the daily step of 2 June), and without a time zone a first value of 06:00
-   counts the day it is stamped in, also with a window from 05:00.
+   value is dated 00:10, 00:20), so a window from 00:05 begins at 00:10.
+   Hourly, 6-hourly, daily and finer values stamped off their step (hourly at 00:53, daily at 06:00 UTC) are in a window
+   by their stamp: a step counts where its value, at the place in the step the series' values sit at, lies in the
+   window. Hourly at :53, a window from 00:05 to 03:06 holds 3 values (00:53 to 02:53), one from 00:30 to 05:53 holds
+   6. Where that place varies (hourly at :53 and :56), a step without a value that the window holds for one place and
+   not for another makes `expected` of its group null; the group is incomplete all the same where it lacks more than
+   `max_missing` of the steps it surely holds. Without a value in the window, and with a `timezone`, the steps
+   are counted as they begin, and a first value counts the step it is in, also one that begins before the window.
 3. **The period of a group.** With `year` in `by`, the calendar year (or the season of `year_start`), **whole**: not cut
    by the window, nor by the start of the record, nor by today. A station that began in March has an incomplete first
    year, a year that is not over is incomplete until it is, and so is the first or the last year or season a `timestamp`
@@ -603,7 +606,8 @@ The aggregates follow these thirteen rules, each held by a test that works the c
    `expected - searched` is more than `max_missing` (default 0), or if the longest run of missing values is more than
    `max_missing_run` (rule 13; no limit by default). Where `expected` is null (a forecast, a resolution with
    no fixed step, a series whose step is coarser than its resolution, or
-   the case of readings between the steps under [Local time](#local-time)) completeness is not known: the group counts as
+   the case of readings between the steps under [Local time](#local-time), a step the window may or may not hold
+   (rule 2)) completeness is not known (but for a group that surely lacks more than `max_missing`, rule 2): the group counts as
    complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
    none. One group has a null `expected` and none: with `window`, the group a reading is stamped in, where none of its
    steps is counted (the reading lies between two steps, and its step in another group of the zone, or

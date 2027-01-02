@@ -1296,7 +1296,7 @@ def _statistics_note(
     if shown < in_base:
         return (
             f"{head}the first {shown:,} of {total:,} groups{where} are returned, in the answer's "
-            f"order; {totals} and `over_groups` cover all of them. "
+            f"order; {totals} covers all of them, and the `over_groups` of a series listed all of its own. "
             "Narrow with `having`, `first` or `filter`."
         )
     if many and plan.per_station:
