@@ -50,6 +50,7 @@ async function act(page: Page, name: string, item: string) {
 /** Types into the search of the page and takes the place of the mock's answer */
 async function pickBadToelz(page: Page) {
   await page.getByTestId('place-field').click()
+  await expect(page.locator('input:focus')).toBeVisible()
   await page.keyboard.type('bad t', { delay: 20 })
   await page.getByRole('option', { name: /Bad Tölz/ }).first().click()
 }
@@ -66,6 +67,8 @@ test('has no map and asks for no tile while nothing is saved; a place picked in 
   await expect(entry(page, 'Bad Tölz')).toBeVisible()
   await expect(status(page)).toHaveText('Saved: Bad Tölz.')
   expect(await kept(page)).toEqual(['Bad Tölz'])
+  // the field is empty again
+  await expect(page.getByTestId('place-field')).toHaveText('The name of a place …')
   await expect(page.getByTestId('places-map').locator('.saved-place-mark')).toHaveCount(1)
   await expect.poll(() => tiles.length).toBeGreaterThan(0)
 

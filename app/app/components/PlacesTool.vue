@@ -170,7 +170,7 @@ function focusEntry(id: string) {
   <div ref="root" class="page-body flex flex-col gap-6">
     <UCard>
       <div class="flex flex-col gap-2" data-testid="places-add">
-        <PlaceField v-if="!full" :label="t('places.add')" :help="t('places.addHint')" @pick="onPick" />
+        <PlaceField v-if="!full" :label="t('places.add')" :help="t('places.addHint')" empties @pick="onPick" />
         <p v-else class="text-sm" data-testid="places-full">
           {{ t('savedPlaces.full', { max: SAVED_PLACES_MAX }) }}
         </p>
@@ -229,12 +229,13 @@ function focusEntry(id: string) {
           </li>
         </ul>
       </section>
-      <section class="min-w-0 lg:sticky lg:top-20" aria-labelledby="places-map-title">
-        <h2 id="places-map-title" class="mb-2 text-sm font-medium text-muted">
+      <!-- the map is the region of this name; its heading is no second one -->
+      <div class="min-w-0 lg:sticky lg:top-20">
+        <h2 class="mb-2 text-sm font-medium text-muted">
           {{ t('places.map') }}
         </h2>
         <SavedPlacesMap :places="places" :label="t('places.map')" class="h-80 lg:h-[28rem]" @choose="focusEntry" />
-      </section>
+      </div>
     </div>
   </div>
 </template>
