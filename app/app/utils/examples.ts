@@ -10,8 +10,9 @@ export interface Example {
   since?: number
 }
 
+// `shape=long`, whatever the server's own default: a chart plots the rows of the long shape only
 function explorer(resolution: string, parameter: string, station: string) {
-  return `/explorer?provider=dwd&network=observation&resolution=${resolution}&dataset=climate_summary&parameters=${parameter}&mode=station&stations=${station}`
+  return `/explorer?provider=dwd&network=observation&resolution=${resolution}&dataset=climate_summary&parameters=${parameter}&mode=station&stations=${station}&shape=long`
 }
 
 export const EXAMPLES = {
