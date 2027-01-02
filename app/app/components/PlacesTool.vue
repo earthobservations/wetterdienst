@@ -66,6 +66,10 @@ async function onPick(place: PlaceMatch) {
   }
   const { result, entry } = add(draft)
   if (!entry) {
+    // another tab has saved it, not heard of here until the list was read for this
+    const other = result === 'exists' ? find(draft) : undefined
+    if (other)
+      say(t('places.already', { name: other.name }), () => !!held(other.id))
     if (result === 'full')
       say(t('savedPlaces.full', { max: SAVED_PLACES_MAX }), () => full.value)
     return

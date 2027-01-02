@@ -103,7 +103,7 @@ test.describe('the map tool on a wide screen', () => {
     const inMenu: string[] = []
     if (await more.count()) {
       await more.click()
-      inMenu.push(...(await nav.getByTestId('nav-more-panel').locator('a span.font-semibold').allInnerTexts()).map(name => name.trim()))
+      inMenu.push(...(await nav.getByTestId('nav-more-panel').locator('a:not([href$="/places"]) span.font-semibold').allInnerTexts()).map(name => name.trim()))
     }
     expect([...tabs, ...inMenu]).toEqual([en.nav.meteogram, en.nav.explorer, en.nav.stripes, en.nav.radar, en.nav.climate, en.compare.navLabel, en.nav.history, en.nav.map, en.nav.kostra, en.nav.query])
     // and it marks itself as the page one is on: its tab where it is in the row, else the More button and its item in the menu

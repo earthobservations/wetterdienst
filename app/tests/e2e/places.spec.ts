@@ -216,6 +216,34 @@ for (const input of ['mouse', 'touch'] as const) {
   })
 }
 
+test('shows a marker\'s name inside the map, also where the marker stands at its edge', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  // no zoom animation, which a focus during it would measure against
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await withSaved(page, [hamburg, tuttlingen, passau])
+  await mockBackend(page, baseURL!)
+  await page.goto('/places')
+  const map = page.getByTestId('places-map')
+  await map.evaluate(element => element.scrollIntoView({ block: 'center' }))
+  const inside = async (name: string) => {
+    const tip = map.getByRole('tooltip', { name })
+    await expect(tip).toBeVisible()
+    const outer = (await map.boundingBox())!
+    const box = (await tip.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(outer.x)
+    expect(box.y).toBeGreaterThanOrEqual(outer.y)
+    expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(outer.y + outer.height)
+  }
+  // zoomed in until the markers are out of view: Tab brings each back, with its name
+  for (let step = 0; step < 3; step++)
+    await map.getByRole('button', { name: 'Zoom in' }).click()
+  for (const name of [hamburg.name, tuttlingen.name, passau.name]) {
+    await map.getByRole('button', { name }).focus()
+    await inside(name)
+  }
+})
+
 for (const [lang, word] of [['en', 'My places'], ['de', 'Meine Orte'], ['lb', 'Meng Plazen']] as const) {
   test(`has the map below the list and no sideways scroll at 320 px, with 44 px targets (${lang})`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 700 })

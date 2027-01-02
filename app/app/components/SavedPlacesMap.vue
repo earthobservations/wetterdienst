@@ -14,10 +14,30 @@ const emit = defineEmits<{ choose: [id: string] }>()
 const { t } = useI18n()
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const container = useTemplateRef<HTMLDivElement>('container')
+/** Half the width of the widest name (12rem and its padding), and the height a name above a marker takes, both in pixels */
+const NAME_HALF = 105
+const NAME_HEIGHT = 56
 let map: L.Map | null = null
 let marks: L.LayerGroup | null = null
 /** The positions the view was last fitted to: a name or the order changing leaves the reader's view as it is */
 let fitted = ''
+
+/** The side of its marker on which a name has room: the map cuts off what reaches past its edge */
+function aim(marker: L.Marker) {
+  const tooltip = marker.getTooltip()
+  if (!map || !tooltip)
+    return
+  const { x, y } = map.latLngToContainerPoint(marker.getLatLng())
+  const width = map.getSize().x
+  const [direction, offset] = x < NAME_HALF
+    ? ['right', [10, 0]] as const
+    : x > width - NAME_HALF
+      ? ['left', [-10, 0]] as const
+      : y < NAME_HEIGHT ? ['bottom', [0, 10]] as const : ['top', [0, -10]] as const
+  tooltip.options.direction = direction
+  tooltip.options.offset = L.point(offset[0], offset[1])
+  tooltip.update()
+}
 
 function draw() {
   if (!map || !props.places.length)
@@ -35,15 +55,23 @@ function draw() {
       // 24 px to press (WCAG 2.5.8), the dot within it
       icon: L.divIcon({ className: 'saved-place-mark', iconSize: [24, 24], iconAnchor: [12, 12] }),
       riseOnHover: true,
+      // the map's own, below: at once, and far enough in for the name
+      autoPanOnFocus: false,
     })
     // as text: a name is the reader's and no markup
     const name = document.createElement('span')
     name.textContent = place.name
-    marker.bindTooltip(name, { direction: 'top', offset: [0, -10], className: 'saved-place-name' })
+    name.className = 'saved-place-name-text'
+    marker.bindTooltip(name, { className: 'saved-place-name' })
+    marker.on('tooltipopen', () => aim(marker))
     marker.on('click', () => emit('choose', place.id))
     marker.addTo(marks)
     const element = marker.getElement()
     element?.setAttribute('aria-label', place.name)
+    element?.addEventListener('focus', () => {
+      map?.panInside(marker.getLatLng(), { padding: [32, NAME_HEIGHT], animate: false })
+      aim(marker)
+    })
     element?.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ')
         return
@@ -70,6 +98,7 @@ onMounted(() => {
     zoomAnimation: !reducedMotion.value,
     fadeAnimation: !reducedMotion.value,
     markerZoomAnimation: !reducedMotion.value,
+    inertia: !reducedMotion.value,
   })
   map.on('click', () => map?.scrollWheelZoom.enable())
   L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map)
@@ -107,7 +136,8 @@ onBeforeUnmount(() => {
   background: var(--color-brand-700);
   box-shadow: 0 0 0 1px var(--color-brand-700);
 }
-.saved-places-map .saved-place-name {
+.saved-places-map .saved-place-name-text {
+  display: block;
   max-width: 12rem;
   overflow: hidden;
   text-overflow: ellipsis;
