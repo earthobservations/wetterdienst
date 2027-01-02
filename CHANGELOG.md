@@ -359,6 +359,9 @@ Changes that are not released yet are one file each in
 - `statistics` now sets up and checks its walk over the stations as the values requests do. KNMI
   refuses one that takes more requests than the key has for an hour, and a DWD directory found empty
   is listed once, not at every station (GH-5454)
+- `==` between two results that carry a `search`, two `statistics` results or two answers of
+  `find_stations_by_id` answers instead of raising `TypeError`; they compare by what they hold, not
+  by their warnings. (GH-5471)
 - DWD road: the documentation said no line is drawn at the warm end. An air temperature or dew point
   above 60 °C and a road surface temperature above 100 °C are null, as the table of ranges on the
   same page states (GH-5408)
