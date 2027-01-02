@@ -2737,10 +2737,31 @@
   },
   "climate": {
     "title": "Klima vun enger Plaz",
-    "subtitle": "Temperatur an Nidderschlag iwwer d'Méint vum Joer an d'Frascht- an Hëtzdeeg vun all Joer, bei enger Wiederstatioun an Däitschland oder soss iergendwou op der Welt.",
+    "subtitle": "Temperatur an Nidderschlag iwwer d'Méint vum Joer, d'Fraschtdeeg an déi waarm Deeg vun all Joer an déi wäermst, keelst an naassst Joren a Méint op enger Wiederstatioun an Däitschland oder soss iergendwou op der Welt.",
     "aboutButton": "Iwwer d'Klima vun enger Plaz",
     "station": "Statioun",
     "since": "zënter {year}",
+    "recordsTitle": "Rekorder vun der Statioun, {from} bis {to}",
+    "recordsNote": "E Rekord gëllt hei fir déi gemoossen a komplett Méint vun dëser Statioun, net fir d'Plaz oder d'Land. E Joer zielt mat all zwielef Méint; bei der Temperatur däerfen engem Mount 10 Deeg feelen, héchstens 4 hannerteneen, beim Nidderschlag keen. De lafende Mount an dat lafend Joer sinn net an der Reiefolleg. D'Ofwäichung bezitt sech op d'Moyenne {period}, bei engem Mount op déi vum selwechte Kalennermount.",
+    "recordsNoteAll": "E Rekord gëllt hei fir déi gemoossen a komplett Méint vun dëser Statioun, net fir d'Plaz oder d'Land. E Joer zielt mat all zwielef Méint; bei der Temperatur däerfen engem Mount 10 Deeg feelen, héchstens 4 hannerteneen, beim Nidderschlag keen. De lafende Mount an dat lafend Joer sinn net an der Reiefolleg. D'Ofwäichung bezitt sech op d'Moyenne vun der ganzer Serie, bei engem Mount op déi vum selwechte Kalennermount.",
+    "rank": "Nr.",
+    "value": "Wäert",
+    "difference": "Ofwäichung",
+    "leftOut": "Net an der Reiefolleg, well Deeg feelen:",
+    "leftYears": "{count} Joer ({years}) | {count} Joer ({years})",
+    "leftMonths": "{count} Mount | {count} Méint",
+    "temperatureName": "Temperatur",
+    "nothingLeftOut": "Keen ofgelafent Joer a keen ofgelafene Mount feelt wéinst feelenden Deeg.",
+    "noDifference": "Keng Ofwäichung, wou et keng Moyenne gëtt: et brauch {needed} komplett Joren aus {period}.",
+    "noDifferenceAll": "Keng Ofwäichung, wou et keng Moyenne gëtt: et brauch {needed} komplett Joren.",
+    "records": {
+      "warmestYears": "Wäermst Joren",
+      "coldestYears": "Keelst Joren",
+      "wettestYears": "Naassst Joren",
+      "warmestMonths": "Wäermst Méint",
+      "coldestMonths": "Keelst Méint",
+      "wettestMonths": "Naassst Méint"
+    },
     "reference": "Referenzperiod",
     "wholeRecord": "déi ganz Serie",
     "chartTitle": "Klimadiagramm, {period}",
@@ -2792,7 +2813,8 @@
     "noTemperature": "Dës Statioun huet keng deeglech Héchst- oder Déifsttemperatur fir ze zielen.",
     "views": {
       "chart": "Klimadiagramm",
-      "days": "Schwellendeeg"
+      "days": "Schwellendeeg",
+      "records": "Rekorder"
     },
     "thresholds": {
       "frost": {

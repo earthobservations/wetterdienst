@@ -26,14 +26,14 @@ import { draftOfStation } from '~/utils/saved-places'
 import { gaveUpWaiting, GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The climate of a place (GH-4791): a station of DWD or of NOAA's GHCN daily (the source is in the link as `provider` and `network`, as in the stripes), and
-// what of it is shown (`view`): the climate chart of the normals of its months, or the days a year past thresholds. Each view asks for what it needs when it is
-// first shown; the reference period is applied here, so that changing it asks for nothing.
+// what of it is shown (`view`): the climate chart of the normals of its months, the days a year past thresholds, or its records. A view asks for what it needs
+// when it is first shown, and the chart and the records need the same; the reference period is applied here, so that changing it asks for nothing.
 
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
-const VIEWS = ['chart', 'days'] as const
+const VIEWS = ['chart', 'days', 'records'] as const
 const view = ref<typeof VIEWS[number]>(VIEWS.find(one => one === route.query.view) ?? 'chart')
 const viewOptions = computed(() => VIEWS.map(value => ({ value, label: t(`climate.views.${value}`) })))
 const viewId = useId()
@@ -277,10 +277,12 @@ useFocusAfterRetry(listOutage, listNotice, () => pickerBox.value)
       </template>
 
       <div :id="viewId">
-        <div v-show="view === 'chart'">
-          <ClimateRead :station="selected" :source="source" :active="view === 'chart'" :read="readChart" :stripes="striped" testid="climate">
+        <!-- the chart and the records are made of the same months: one read of them -->
+        <div v-show="view !== 'days'">
+          <ClimateRead :station="selected" :source="source" :active="view !== 'days'" :read="readChart" :stripes="striped" testid="climate">
             <template #default="{ data, station, partial }">
-              <ClimateNormals :months="data" :name="station.name ?? ''" :reference="reference" :partial="partial" />
+              <ClimateRecords v-if="view === 'records'" :months="data" :reference="reference" :partial="partial" />
+              <ClimateNormals v-else :months="data" :name="station.name ?? ''" :reference="reference" :partial="partial" />
             </template>
           </ClimateRead>
         </div>

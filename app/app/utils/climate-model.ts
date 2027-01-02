@@ -53,8 +53,12 @@ export function monthlyPrecipitationQuery(source: ClimateSource, station: string
   return climateQuery(source, station, ['precipitation_amount'], { aggregate: 'sum', by: 'year,month' })
 }
 
-/** A group of the running year that has nothing yet is not a gap of the record */
-const isToCome = (group: Group) => group.year >= new Date().getUTCFullYear() && !group.searched
+/** A group of the running month or year, or a later one, that has nothing yet is not a gap of the record; a month of this year that is over is one */
+function isToCome(group: { year: number, month?: number, searched: number }): boolean {
+  const today = new Date()
+  const year = today.getUTCFullYear()
+  return !group.searched && (group.year > year || (group.year === year && (group.month === undefined || group.month >= today.getUTCMonth() + 1)))
+}
 
 interface Group { year: number, month: number, complete: boolean, searched: number, expected?: number | null, mean?: number | null, sum?: number | null }
 
@@ -86,15 +90,21 @@ export function readMonths(source: ClimateSource, temperature: StatisticsRespons
       return { year: group.year, month: group.month, value: group.complete && group.expected !== null && typeof value === 'number' ? value : null }
     })
   }
-  if (source === 'dwd' || meanOnly)
+  // of GHCN the TAVG is taken where it has a complete month, or where there is no maximum and minimum to make a midpoint of: else the midpoint's months stay,
+  // null as they are, so that what they lack can be told
+  if (source === 'dwd' || series.mean.some(month => month.value !== null) || (series.mean.length && !series.max.length && !series.min.length))
     return { series, method: 'daily' }
   const key = (one: Month) => one.year * 12 + one.month
   const minima = new Map(series.min.map(one => [key(one), one.value]))
-  series.mean = series.max.map((one) => {
-    const low = minima.get(key(one))
-    return { year: one.year, month: one.month, value: one.value === null || low === null || low === undefined ? null : (one.value + low) / 2 }
+  const maxima = new Map(series.max.map(one => [key(one), one.value]))
+  // every month either of the two has: a year of minima alone is one without a mean
+  series.mean = [...new Set([...series.max, ...series.min].map(key))].sort((a, b) => a - b).map((at) => {
+    const high = maxima.get(at)
+    const low = minima.get(at)
+    return { year: Math.floor((at - 1) / 12), month: (at - 1) % 12 + 1, value: high === null || high === undefined || low === null || low === undefined ? null : (high + low) / 2 }
   })
-  return { series, method: 'midpoint' }
+  // (no month with a mean: nothing on the page is a midpoint, as at a station of rain alone)
+  return { series, method: series.mean.some(month => month.value !== null) ? 'midpoint' : 'daily' }
 }
 
 /** The normal of each calendar month, January first, of each series: none where the station has nothing of the series */

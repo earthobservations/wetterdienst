@@ -1,4 +1,4 @@
-The climate chart of a weather station shows what its year is like: for each month the mean daily maximum, the mean temperature and the mean daily minimum as lines, and the precipitation as bars. Choose a station of the German Weather Service (DWD) or, anywhere in the world, one of NOAA's GHCN daily. The months are averaged over 1991 to 2020, over 1961 to 1990 or over the station's whole record, and a table under the chart holds the same figures. **Threshold days** shows for each year how many days of frost and heat the station had.
+The climate chart of a weather station shows what its year is like: for each month the mean daily maximum, the mean temperature and the mean daily minimum as lines, and the precipitation as bars. Choose a station of the German Weather Service (DWD) or, anywhere in the world, one of NOAA's GHCN daily. The months are averaged over 1991 to 2020, over 1961 to 1990 or over the station's whole record, and a table under the chart holds the same figures. **Threshold days** shows for each year how many days of frost and heat the station had. **Records** lists the warmest, coldest and wettest years and months of the station.
 
 ## Example
 
@@ -26,6 +26,8 @@ NOAA gives a daily mean temperature at few stations, so the mean shown is the mi
 
 The days of a year that pass a threshold, as the German Weather Service counts them: frost days (minimum below 0 °C), ice days (maximum below 0 °C), summer days (maximum 25 °C or more), hot days (maximum 30 °C or more) and tropical nights (minimum 20 °C or more). The dashed line is the average of the period chosen, over the years that have every day.
 
-### Why are some bars hollow?
-
 The year lacks days, so there may have been more days past the threshold than were measured: the number reads "at least". Such a year, the running one among them, is in no average.
+
+### What counts as a record?
+
+The highest or lowest of the station's own measured and complete months and years, not of the place or the country: a station that started late or stopped early has not seen every extreme. A year counts with all twelve months, a month as for the averages. Values that read the same share a rank.

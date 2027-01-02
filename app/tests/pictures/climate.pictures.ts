@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { recorded, RECORDED_AT, recordedBackend } from './recording'
 import { bottomOf, eachScreen, rendered, shot } from './shots'
 
-// The pictures of `docs/web-app/climate.md`: the climate chart and the threshold days of Hamburg-Fuhlsbüttel, 1991 to 2020. The data is recorded, and the page has no map
+// The pictures of `docs/web-app/climate.md`: the climate chart, the threshold days and the records of Hamburg-Fuhlsbüttel, 1991 to 2020. The data is recorded, and the page has no map
 
 const RECORDED = recorded('climate')
 
@@ -47,6 +47,23 @@ eachScreen(({ theme, screen, viewport }) => {
     const card = (await page.getByRole('radio', { name: 'Threshold days' }).boundingBox())!
     const end = await bottomOf(result.getByTestId('climate-year-readout').nth(1)) + 12
     await shot(page, 'climate', `days-${screen}-${theme}`, { x: 0, y: card.y - 16, width: viewport.width, height: end - card.y + 16 })
+    expect(backend.unanswered).toEqual([])
+  })
+
+  test('the records', async ({ page, baseURL }) => {
+    test.setTimeout(120_000)
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
+    await page.clock.setFixedTime(RECORDED_AT)
+    const backend = await recordedBackend(page, baseURL!, answers)
+    await page.setViewportSize({ width: viewport.width, height: 2400 })
+    await page.goto('/climate?station=01975&view=records')
+    const result = page.getByTestId('climate-result')
+    await expect(result.getByRole('table')).toHaveCount(6)
+    await rendered(page, backend)
+    // the views and the reference period with the lists: all of them on a desktop, the first two on a phone
+    const card = (await page.getByRole('radio', { name: 'Records' }).boundingBox())!
+    const end = await bottomOf(result.getByTestId(screen === 'wide' ? 'climate-left-out' : 'climate-records-coldestYears')) + 12
+    await shot(page, 'climate', `records-${screen}-${theme}`, { x: 0, y: card.y - 16, width: viewport.width, height: end - card.y + 16 })
     expect(backend.unanswered).toEqual([])
   })
 })
