@@ -2,6 +2,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { SavedPlace } from '~/utils/saved-places'
+import MapNotLoaded from '~/components/MapNotLoaded.vue'
 import PlaceField from '~/components/PlaceField.vue'
 import { draftOfTown, originOf, SAVED_PLACE_NAME_MAX, SAVED_PLACES_MAX, savedPlaceLine } from '~/utils/saved-places'
 import { savedPlaceLink } from '~/utils/station-hits'
@@ -11,22 +12,41 @@ import { inWarningBox } from '~/utils/warnings'
 // Undo, `useSavePlace`) and open in the Forecast, the Map or its warnings, with a map of them. It is the one place where the list is managed: the pickers'
 // dropdown and the place dialog of "Ask the weather" only choose from it and link here. The map, and Leaflet with it, is loaded only where a place is
 // saved, and nothing it does is missing from the list.
-const SavedPlacesMap = defineAsyncComponent(() => import('~/components/SavedPlacesMap.vue'))
+const SavedPlacesMap = defineAsyncComponent({
+  loader: () => import('~/components/SavedPlacesMap.vue'),
+  errorComponent: MapNotLoaded,
+})
 
 const { t } = useI18n()
 const localePath = useAppLocalePath()
 const { places, full, kept, defaultId, add, find, rename, move, setDefault } = useSavedPlaces()
 const { removeEntry } = useSavePlace()
 
-/** What the last change came to, said once: a removal is told by its notice (`useSavePlace`), which a screen reader hears */
-const status = ref('')
+/**
+ * What the last change came to, said once: a removal is told by its notice (`useSavePlace`), which a screen reader hears. Said only while it is still so:
+ * another tab, which this page hears of, may have made another default or taken the place out.
+ */
+const said = shallowRef<{ text: string, holds: () => boolean } | null>(null)
+const status = computed(() => said.value?.holds() ? said.value.text : '')
+function say(text: string, holds: () => boolean) {
+  said.value = { text, holds }
+}
+const held = (id: string) => places.value.find(one => one.id === id)
 const root = useTemplateRef<HTMLElement>('root')
 
 function entryElement(id: string) {
   return root.value?.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`)
 }
+/** The focus to the menu of an entry; to its name's field while it is renamed; and where the entry is not in the list, to another, or to the search */
 function focusMenu(id: string) {
-  entryElement(id)?.querySelector<HTMLElement>('[data-place-menu]')?.focus()
+  const entry = entryElement(id)
+  const target = entry?.querySelector<HTMLElement>('[data-place-menu]')
+    ?? entry?.querySelector<HTMLElement>('input')
+    ?? root.value?.querySelector<HTMLElement>('[data-place-menu]')
+  if (target)
+    target.focus()
+  else
+    focusAdd()
 }
 function focusAdd() {
   root.value?.querySelector<HTMLElement>('[data-testid="place-field"]')?.focus()
@@ -36,17 +56,21 @@ async function onPick(place: PlaceMatch) {
   const draft = draftOfTown(place)
   if (!draft)
     return
-  const held = find(draft)
-  if (held) {
-    status.value = t('places.already', { name: held.name })
+  const same = find(draft)
+  if (same) {
+    // emptied first, so that the same words for the same place picked again are told again
+    said.value = null
+    await nextTick()
+    say(t('places.already', { name: same.name }), () => !!held(same.id))
     return
   }
   const { result, entry } = add(draft)
   if (!entry) {
-    status.value = result === 'full' ? t('savedPlaces.full', { max: SAVED_PLACES_MAX }) : ''
+    if (result === 'full')
+      say(t('savedPlaces.full', { max: SAVED_PLACES_MAX }), () => full.value)
     return
   }
-  status.value = t('savedPlaces.saved', { name: entry.name })
+  say(t('savedPlaces.saved', { name: entry.name }), () => !!held(entry.id))
   // the tenth place takes the field away, and the focus with it
   if (full.value) {
     await nextTick()
@@ -70,7 +94,8 @@ async function endRename(entry: SavedPlace, keep: boolean) {
     // an empty name, or an entry another tab has taken out: the field stays, or goes with the entry
     if (!rename(entry.id, draftName.value))
       return
-    status.value = t('savedPlaces.renamed', { name: draftName.value.replace(/\s+/g, ' ').trim() })
+    const name = held(entry.id)!.name
+    say(t('savedPlaces.renamed', { name }), () => held(entry.id)?.name === name)
   }
   renaming.value = null
   await nextTick()
@@ -85,7 +110,8 @@ async function moveEntry(entry: SavedPlace, step: -1 | 1) {
   // taken out by another tab, unheard until now: there is nothing to say of its place
   if (index < 0)
     return
-  status.value = t('savedPlaces.moved', { name: entry.name, position: index + 1, total: places.value.length })
+  const total = places.value.length
+  say(t('savedPlaces.moved', { name: entry.name, position: index + 1, total }), () => places.value[index]?.id === entry.id && places.value.length === total)
   await nextTick()
   focusMenu(entry.id)
 }
@@ -93,13 +119,13 @@ async function moveEntry(entry: SavedPlace, step: -1 | 1) {
 function makeDefault(entry: SavedPlace) {
   setDefault(entry.id)
   if (defaultId.value === entry.id)
-    status.value = t('savedPlaces.nowDefault', { name: entry.name })
+    say(t('savedPlaces.nowDefault', { name: entry.name }), () => defaultId.value === entry.id)
   void nextTick(() => focusMenu(entry.id))
 }
 
 async function remove(entry: SavedPlace) {
   const index = places.value.findIndex(one => one.id === entry.id)
-  status.value = ''
+  said.value = null
   // an Undo from the keyboard gives the focus to the entry that is back
   removeEntry(entry, () => void nextTick(() => focusMenu(entry.id)))
   await nextTick()

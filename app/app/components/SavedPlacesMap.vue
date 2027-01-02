@@ -15,11 +15,19 @@ const { t } = useI18n()
 const container = useTemplateRef<HTMLDivElement>('container')
 let map: L.Map | null = null
 let marks: L.LayerGroup | null = null
+/** The positions the view was last fitted to: a name or the order changing leaves the reader's view as it is */
+let fitted = ''
 
 function draw() {
   if (!map || !props.places.length)
     return
   marks?.remove()
+  // before the markers: one added to a map with no view has no element yet, to be named and to hear the keyboard
+  const positions = props.places.map(place => `${place.latitude},${place.longitude}`).sort().join(';')
+  if (positions !== fitted) {
+    fitted = positions
+    map.fitBounds(L.latLngBounds(props.places.map(place => [place.latitude, place.longitude] as L.LatLngTuple)), { padding: [32, 32], maxZoom: 9, animate: false })
+  }
   marks = L.layerGroup().addTo(map)
   for (const place of props.places) {
     const marker = L.marker([place.latitude, place.longitude], {
@@ -42,7 +50,6 @@ function draw() {
       emit('choose', place.id)
     })
   }
-  map.fitBounds(L.latLngBounds(props.places.map(place => [place.latitude, place.longitude] as L.LatLngTuple)), { padding: [32, 32], maxZoom: 9, animate: false })
 }
 
 onMounted(() => {

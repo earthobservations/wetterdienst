@@ -1416,7 +1416,7 @@
     "add": "Ajouter un lieu",
     "addHint": "Une ville ou une région. Une station météo s'enregistre avec « Enregistrer le lieu » là où un outil l'affiche.",
     "already": "{name} est déjà dans ta liste.",
-    "count": "{count} lieux sur {max}",
+    "count": "{count} sur {max} lieux",
     "emptyTitle": "Aucun lieu pour l'instant",
     "empty": "Ajoutes-en un ci-dessus, ou appuie sur « Enregistrer le lieu » à côté du nom d'un lieu ou d'une station dans un outil.",
     "emptyForecast": "Ouvrir les prévisions",
@@ -1426,7 +1426,7 @@
     "makeDefault": "Définir par défaut",
     "rename": "Renommer",
     "remove": "Retirer",
-    "warnings": "Vigilances",
+    "warnings": "Avertissements",
     "map": "Carte de tes lieux",
     "notKept": "Ce navigateur n'a pas conservé la modification : elle disparaît quand tu quittes la page."
   },

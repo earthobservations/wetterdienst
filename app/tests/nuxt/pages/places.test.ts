@@ -198,4 +198,38 @@ describe('the list', () => {
     await flushPromises()
     expect(names(wrapper)).toEqual(['Potsdam'])
   })
+
+  const pressUndo = async () => {
+    ;(useToast().toasts.value[0]!.actions as Array<{ onClick: () => void }>)[0]!.onClick()
+    await flushPromises()
+  }
+
+  it('keeps the focus in the list where an Undo finds no room', async () => {
+    const towns = Array.from({ length: SAVED_PLACES_MAX }, (_, index) => ({ kind: 'town' as const, name: `Town ${index}`, region: null, latitude: 40 + index, longitude: 10 }))
+    const { wrapper, list } = await mountTool(towns)
+    await choose(wrapper, 3, 'Remove')
+    list.save(toelz)
+    await flushPromises()
+    ;(document.activeElement as HTMLElement).blur()
+    await pressUndo()
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuButton(wrapper, 0).element))
+  })
+
+  it('gives the focus to the name being changed where the removal leaves its entry next', async () => {
+    const { wrapper } = await mountTool([hamburg, toelz])
+    await choose(wrapper, 0, 'Rename')
+    await choose(wrapper, 0, 'Remove')
+    await vi.waitFor(() => expect(document.activeElement).toBe(wrapper.find('article input').element))
+  })
+
+  it('stops saying what another tab has undone', async () => {
+    const { wrapper } = await mountTool()
+    await choose(wrapper, 2, 'Make default')
+    expect(status(wrapper)).toBe('Potsdam is now the default.')
+    const stored = JSON.parse(localStorage.getItem(SAVED_PLACES_STORAGE_KEY)!)
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ ...stored, default: stored.places[0].id }))
+    window.dispatchEvent(new StorageEvent('storage', { key: SAVED_PLACES_STORAGE_KEY }))
+    await flushPromises()
+    expect(status(wrapper)).toBe('')
+  })
 })

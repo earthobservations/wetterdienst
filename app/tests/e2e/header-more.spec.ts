@@ -169,7 +169,7 @@ test.describe('the More menu', () => {
     expect(header.hasMore).toBe(true)
     await page.getByTestId('nav-more-button').click()
     const inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
-    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/climate', '/compare', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
+    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/climate', '/compare', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query', '/places'])
   })
 
   test('does not jump on load: the row is not seen until it is measured, and what is seen is never a row that changes', async ({ page, baseURL }) => {

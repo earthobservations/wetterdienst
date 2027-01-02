@@ -1416,7 +1416,7 @@
     "add": "Aggiungi un luogo",
     "addHint": "Una città o una regione. Una stazione meteo si salva con «Salva luogo» dove uno strumento la mostra.",
     "already": "{name} è già nel tuo elenco.",
-    "count": "{count} luoghi su {max}",
+    "count": "{count} di {max} luoghi",
     "emptyTitle": "Ancora nessun luogo",
     "empty": "Aggiungine uno qui sopra, oppure premi «Salva luogo» accanto al nome di un luogo o di una stazione in uno strumento.",
     "emptyForecast": "Apri le previsioni",
@@ -1426,7 +1426,7 @@
     "makeDefault": "Rendi predefinito",
     "rename": "Rinomina",
     "remove": "Rimuovi",
-    "warnings": "Allerte",
+    "warnings": "Avvisi",
     "map": "Mappa dei tuoi luoghi",
     "notKept": "Questo browser non ha conservato la modifica: sparisce quando lasci la pagina."
   },
