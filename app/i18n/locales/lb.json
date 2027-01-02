@@ -2618,6 +2618,28 @@
         "text": "±25 % ass d'Onsécherheet, déi den DWD uginn: amplaz 48,9 mm kéinten et gutt och ronn 37 oder 61 mm sinn. Et ass kee Sécherheetszouschlag."
       }
     },
+    "climate": {
+      "station": {
+        "title": "Eng Statioun wielen",
+        "text": "Sich eng Statioun nom Numm oder wiel se op der Kaart, an Däitschland oder iwwerall op der Welt. Hei ass et Hamburg-Fuhlsbüttel. „{change}“ mécht d'Sich nees op."
+      },
+      "chart": {
+        "title": "D'Diagramm liesen",
+        "text": "D'Linne sinn d'Temperatur, déi lénks ofgelies gëtt; d'Balke sinn den Nidderschlag, dee riets ofgelies gëtt. All Mount ass seng Moyenne iwwer d'Referenzperiod, déi s du iwwer dem Diagramm änners."
+      },
+      "days": {
+        "title": "Schwellendeeg",
+        "text": "All Diagramm zielt Joer fir Joer d'Deeg iwwer oder ënner enger Schwell, wéi Fraschtdeeg oder waarm Deeg. En eidele Balken ass e Joer, an deem Deeg feelen."
+      },
+      "records": {
+        "title": "Rekorder",
+        "text": "Déi wäermst, keelst an naassst Joren a Méint, déi dës Statioun gemooss huet, all mat der Ofwäichung vun der Moyenne."
+      },
+      "share": {
+        "title": "Deelen",
+        "text": "„{button}“ gëtt e Link op dës Säit mat denger Statioun, Usiicht a Referenzperiod."
+      }
+    },
     "stripes": {
       "station": {
         "title": "Wiel eng Statioun",

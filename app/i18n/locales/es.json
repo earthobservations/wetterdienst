@@ -2618,6 +2618,28 @@
         "text": "±25 % es la incertidumbre que indica el DWD: en lugar de 48,9 mm bien podrían ser unos 37 o 61 mm. No es un margen de seguridad."
       }
     },
+    "climate": {
+      "station": {
+        "title": "Elegir una estación",
+        "text": "Busca una estación por su nombre o elígela en el mapa, en Alemania o en cualquier lugar del mundo. Aquí es Hamburg-Fuhlsbüttel. «{change}» vuelve a abrir la búsqueda."
+      },
+      "chart": {
+        "title": "Leer el gráfico",
+        "text": "Las líneas son la temperatura, que se lee a la izquierda; las barras son la precipitación, que se lee a la derecha. Cada mes es su media en el periodo de referencia, que puedes cambiar encima del gráfico."
+      },
+      "days": {
+        "title": "Días por umbral",
+        "text": "Cada gráfico cuenta, año a año, los días que pasan un umbral, como los de helada o los calurosos. Una barra hueca es un año al que le faltan días."
+      },
+      "records": {
+        "title": "Récords",
+        "text": "Los años y meses más cálidos, más fríos y más lluviosos que esta estación midió, cada uno con su diferencia respecto a la media."
+      },
+      "share": {
+        "title": "Compartir",
+        "text": "«{button}» da un enlace a esta página con tu estación, la vista y el periodo de referencia."
+      }
+    },
     "stripes": {
       "station": {
         "title": "Elige una estación",

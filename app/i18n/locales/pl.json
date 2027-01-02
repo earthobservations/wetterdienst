@@ -2618,6 +2618,28 @@
         "text": "±25 % to niepewność podawana przez DWD: zamiast 48,9 mm równie dobrze może to być około 37 lub 61 mm. To nie jest zapas bezpieczeństwa."
       }
     },
+    "climate": {
+      "station": {
+        "title": "Wybierz stację",
+        "text": "Wyszukaj stację po nazwie lub wybierz ją na mapie, w Niemczech lub gdziekolwiek na świecie. Tutaj to Hamburg-Fuhlsbüttel. „{change}” otwiera wyszukiwanie ponownie."
+      },
+      "chart": {
+        "title": "Czytaj wykres",
+        "text": "Linie to temperatura, odczytywana po lewej, słupki to opady, odczytywane po prawej. Każdy miesiąc to jego średnia z okresu odniesienia, który można zmienić nad wykresem."
+      },
+      "days": {
+        "title": "Dni charakterystyczne",
+        "text": "Każdy wykres liczy rok po roku dni powyżej lub poniżej progu, na przykład dni przymrozkowe lub upalne. Pusty słupek to rok z brakującymi dniami."
+      },
+      "records": {
+        "title": "Rekordy",
+        "text": "Najcieplejsze, najzimniejsze i najbardziej deszczowe lata i miesiące, które ta stacja zmierzyła, każdy z odchyleniem od średniej."
+      },
+      "share": {
+        "title": "Udostępnij",
+        "text": "„{button}” daje link do tej strony z wybraną stacją, widokiem i okresem odniesienia."
+      }
+    },
     "stripes": {
       "station": {
         "title": "Wybierz stację",

@@ -79,7 +79,7 @@ const chartLabel = computed(() => t('climate.chartLabel', { name: props.name, pe
       {{ t(span ? 'climate.tooFew' : 'climate.tooFewAll', { needed: yearsNeeded(reference), years: normals.fewest }) }}
     </p>
     <ClimateDiagram
-      v-if="normals.drawn" :label="chartLabel" :months="monthsShort" :initials="monthsNarrow" :max="normals.max" :mean="normals.mean" :min="normals.min"
+      v-if="normals.drawn" data-tour="climate-chart" :label="chartLabel" :months="monthsShort" :initials="monthsNarrow" :max="normals.max" :mean="normals.mean" :min="normals.min"
       :precipitation="normals.precipitation" :mean-name="meanName" :scale="scale"
     />
     <div class="flex flex-col gap-1 text-sm text-muted">
