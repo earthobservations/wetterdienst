@@ -1,4 +1,5 @@
 import type { TourStep } from '../../app/composables/useGuidedTour'
+import type { ClimateTourTool } from '../../app/utils/climate-tour'
 import type { HistoryTourSection, HistoryTourTool } from '../../app/utils/history-tour'
 import type { KostraTourTool } from '../../app/utils/kostra-tour'
 import type { MapTourTool } from '../../app/utils/map-tour'
@@ -6,6 +7,7 @@ import type { QueryTourTool } from '../../app/utils/query-tour'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
+import { CLIMATE_TOUR_EXAMPLE, climateTourSteps } from '../../app/utils/climate-tour'
 import { HISTORY_TOUR_EXAMPLE, historyTourSteps } from '../../app/utils/history-tour'
 import { KOSTRA_TOUR_EXAMPLE, kostraTourSteps } from '../../app/utils/kostra-tour'
 import { MAP_TOUR_EXAMPLE, mapTourSteps } from '../../app/utils/map-tour'
@@ -21,6 +23,7 @@ const linkOf = (tool: string) => Object.fromEntries(new URLSearchParams(new RegE
 describe('the examples of the tours', () => {
   it('are those of the "About" of each tool', () => {
     expect(QUERY_TOUR_EXAMPLE.sql).toBe(/```sql\n([\s\S]*?)\n```/.exec(about('query'))![1])
+    expect(CLIMATE_TOUR_EXAMPLE).toEqual(linkOf('climate'))
     expect(MAP_TOUR_EXAMPLE).toEqual(linkOf('map'))
     expect(HISTORY_TOUR_EXAMPLE).toEqual(linkOf('history'))
     expect(KOSTRA_TOUR_EXAMPLE).toEqual(linkOf('kostra'))
@@ -146,5 +149,33 @@ describe('the Heavy rainfall\'s tour', () => {
 
   it('says what the tool says of a table it does not have', () => {
     expect(steps(tool({ ready: false, failure: 'kostra.outside' }))[0]!.failure!()).toBe('kostra.outside')
+  })
+})
+
+describe('the tour of the climate of a place', () => {
+  function tool(status: Partial<ClimateTourTool['tourStatus']> = {}) {
+    const read = { drawn: true, failure: null }
+    return { tourStatus: { stationReady: true, stationFailed: false, view: 'chart' as const, chart: read, days: read, ...status }, showView: vi.fn() }
+  }
+  const steps = (of: ClimateTourTool) => climateTourSteps(t, () => of)
+
+  it('shows the view a step speaks of, once there is a station', () => {
+    const there = tool()
+    steps(there)[1]!.prepare!()
+    expect(there.showView).not.toHaveBeenCalled()
+    steps(there)[2]!.prepare!()
+    steps(there)[3]!.prepare!()
+    expect(there.showView.mock.calls).toEqual([['days'], ['records']])
+    const none = tool({ stationReady: false })
+    steps(none)[2]!.prepare!()
+    expect(none.showView).not.toHaveBeenCalled()
+  })
+
+  it('waits for its own view to be drawn, and says what failed', () => {
+    expect(steps(tool())[2]!.ready!()).toBe(false)
+    expect(steps(tool({ view: 'days' }))[2]!.ready!()).toBe(true)
+    expect(steps(tool({ view: 'records', chart: { drawn: false, failure: null } }))[3]!.ready!()).toBe(false)
+    expect(steps(tool({ view: 'days', days: { drawn: false, failure: 'down' } }))[2]!.failure!()).toBe('down')
+    expect(steps(tool({ stationFailed: true }))[0]!.failure!()).toBe('stationSelection.loadFailed')
   })
 })

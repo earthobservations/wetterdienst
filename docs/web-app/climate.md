@@ -68,6 +68,8 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 <figcaption>The records of Hamburg. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
 
+**Show me how** leads you through the page in five steps with the climate of Hamburg-Fuhlsbüttel: the station, the chart, the threshold days, the records and the link to share.
+
 ## Example
 
 ```{include} ../../app/i18n/about/climate.en.md

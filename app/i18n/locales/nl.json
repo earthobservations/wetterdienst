@@ -2587,6 +2587,28 @@
         "text": "±25 % is de onzekerheid die de DWD opgeeft: in plaats van 48,9 mm kan het ook zomaar ongeveer 37 of 61 mm zijn. Het is geen veiligheidsmarge."
       }
     },
+    "climate": {
+      "station": {
+        "title": "Een station kiezen",
+        "text": "Zoek een station op naam of kies het op de kaart, in Duitsland of waar ook ter wereld. Hier is het Hamburg-Fuhlsbüttel."
+      },
+      "chart": {
+        "title": "De grafiek lezen",
+        "text": "De lijnen zijn de temperatuur, links af te lezen; de staven de neerslag, rechts af te lezen. Elke maand is het gemiddelde over de referentieperiode, die je boven de grafiek verandert."
+      },
+      "days": {
+        "title": "Drempeldagen",
+        "text": "Elke grafiek telt per jaar de dagen voorbij een drempel, zoals vorstdagen of tropische dagen. Een holle staaf is een jaar waarin dagen ontbreken."
+      },
+      "records": {
+        "title": "Records",
+        "text": "De warmste, koudste en natste jaren en maanden die dit station volledig heeft gemeten, elk met het verschil met het gemiddelde."
+      },
+      "share": {
+        "title": "Delen",
+        "text": "“{button}” geeft een link naar deze pagina met je station, weergave en referentieperiode."
+      }
+    },
     "stripes": {
       "station": {
         "title": "Kies een station",

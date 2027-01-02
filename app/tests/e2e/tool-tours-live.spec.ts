@@ -3,11 +3,12 @@ import type { Handlers } from './accessibility/mock-backend'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { climateStatisticsAnswer } from '../helpers/climate-answer'
 import { radarAnswer } from '../helpers/radar-answer'
 import { ApiFailure, defaultHandlers, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
-// The guided tours of the Climate stripes, the Forecast and the Radar (GH-5035), on a desktop's window and a phone's, with
+// The guided tours of the Climate stripes, the Forecast, the Radar (GH-5035) and the climate of a place (GH-4791), on a desktop's window and a phone's, with
 // the API answered by the mock backend. What the tours share is `explorer-tour.spec.ts`'s.
 
 gotoWaitsForHydration(test)
@@ -17,6 +18,7 @@ const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.
 const sizes = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 780 } }
 
 const HOHENPEISSENBERG = { station_id: '02290', name: 'Hohenpeißenberg', region: 'Bayern', latitude: 47.8009, longitude: 11.0108, elevation: 977, start_timestamp: '1781-01-01T00:00:00+00:00', end_timestamp: '2025-12-31T00:00:00+00:00' }
+const HAMBURG = { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, elevation: 11, start_timestamp: '1936-01-01T00:00:00+00:00', end_timestamp: '2026-12-31T00:00:00+00:00' }
 const FUHLSBUETTEL = { station_id: '10147', name: 'HAMBURG-FU.', region: null, latitude: 53.63, longitude: 10, elevation: 16, start_timestamp: null, end_timestamp: null }
 
 async function open(page: Page, baseURL: string, path: string, broken: { source: boolean } = { source: false }, extra: Handlers = {}) {
@@ -25,7 +27,13 @@ async function open(page: Page, baseURL: string, path: string, broken: { source:
   const defaults = defaultHandlers(now)
   const down = () => new ApiFailure(500, 'The source did not answer')
   const handlers: Handlers = {
-    'stations': (url, route) => url.searchParams.get('network') === 'mosmix' ? { stations: [FUHLSBUETTEL] } : defaults.stations!(url, route),
+    'stations': (url, route) => url.searchParams.get('network') === 'mosmix'
+      ? { stations: [FUHLSBUETTEL] }
+      // the station of the climate tour's example
+      : url.searchParams.get('stations') === '01975' || url.searchParams.get('parameters') === 'daily/climate_summary/temperature_air_mean_2m' ? { stations: [HAMBURG] } : defaults.stations!(url, route),
+    'statistics': url => broken.source
+      ? down()
+      : climateStatisticsAnswer({ stations: url.searchParams.get('stations'), parameters: url.searchParams.get('parameters'), aggregate: url.searchParams.get('aggregate') }),
     'values': async (url, route) => {
       if (url.searchParams.get('network') !== 'mosmix')
         return defaults.values!(url, route)
@@ -59,6 +67,7 @@ const TOURS = [
   { tool: 'stripes', path: '/stripes', failsAt: 2, steps: ['station', 'colours', 'years', 'take'] },
   { tool: 'forecast', path: '/meteogram', failsAt: 1, steps: ['place', 'curves', 'run'] },
   { tool: 'radar', path: '/radar', failsAt: 1, steps: ['play', 'forecast', 'legend', 'position'] },
+  { tool: 'climate', path: '/climate', failsAt: 2, steps: ['station', 'chart', 'days', 'records', 'share'] },
 ] as const
 
 /** What the reader finds in the marked area of the step, by its number */
@@ -81,6 +90,13 @@ const MARKED: Record<string, Record<number, (page: Page) => Promise<void>>> = {
       await expect(hint(page)).toContainText('This one was issued on')
       await expect(hint(page)).toContainText(en.tour.forecast.run.earlier)
     },
+  },
+  climate: {
+    1: async page => expect(page.locator('[data-tour="climate-station"]')).toContainText('Hamburg-Fuhlsbüttel'),
+    2: async page => expect(page.locator('[data-tour="climate-chart"]')).toBeInViewport(),
+    3: async page => expect(page.locator('[data-tour="climate-days"]')).toBeInViewport(),
+    4: async page => expect(page.getByTestId('climate-records-warmestYears')).toBeInViewport(),
+    5: async page => expect(page.getByTestId('share-button')).toBeInViewport(),
   },
   radar: {
     2: async (page) => {

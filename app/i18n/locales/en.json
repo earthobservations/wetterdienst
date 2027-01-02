@@ -2587,6 +2587,28 @@
         "text": "±25 % is how uncertain DWD says the value is: 48.9 mm could well be about 37 or 61 mm. It is not a safety margin."
       }
     },
+    "climate": {
+      "station": {
+        "title": "Choose a station",
+        "text": "Search a station by name or pick it on the map, in Germany or anywhere in the world. Here it is Hamburg-Fuhlsbüttel."
+      },
+      "chart": {
+        "title": "Read the chart",
+        "text": "Lines are temperature, read on the left; bars are precipitation, read on the right. Each month is its average over the reference period, which you can change above the chart."
+      },
+      "days": {
+        "title": "Threshold days",
+        "text": "Each chart counts, year by year, the days past a threshold, such as frost days or hot days. A hollow bar is a year with missing days."
+      },
+      "records": {
+        "title": "Records",
+        "text": "The warmest, coldest and wettest years and months that this station measured completely, each with its difference to the average."
+      },
+      "share": {
+        "title": "Share it",
+        "text": "“{button}” gives a link to this page with your station, view and reference period."
+      }
+    },
     "stripes": {
       "station": {
         "title": "Choose a station",

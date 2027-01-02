@@ -101,6 +101,17 @@ onBeforeUnmount(() => controller?.abort())
 /** The provider did not deliver a file, or the server did not read everything in time: what is missing is no fact about the station */
 const partial = computed(() => !!loaded.value?.warnings.some(warning => warning.code === 'file-skipped' || warning.code === 'timeout-partial'))
 
+// for the tour (GH-4791): whether the view is there or what failed, and the asking again in place
+defineExpose({
+  tourStatus: computed(() => ({ drawn: !!loaded.value, failure: failure.value })),
+  tourRetry: () => {
+    if (!loading.value && !failure.value)
+      return false
+    void load()
+    return true
+  },
+})
+
 // the notices with a Retry take themselves away where it works: the focus goes on to what it was for
 const resultBox = useTemplateRef<HTMLElement>('resultBox')
 const readNotice = useTemplateRef<HTMLElement>('readNotice')
