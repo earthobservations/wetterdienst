@@ -908,6 +908,37 @@
     "stationAndPeriod": "Estación y periodo",
     "placeAndPeriod": "Lugar y periodo"
   },
+  "toolExamples": {
+    "label": "Prueba un ejemplo:",
+    "forecast": {
+      "berlin": "El tiempo en Berlín",
+      "hamburg": "El tiempo en Hamburgo",
+      "zugspitze": "El tiempo en el Zugspitze"
+    },
+    "explorer": {
+      "temperature": "¿Hace cada vez más calor en Hohenpeißenberg?",
+      "rain": "Lluvia por mes en Potsdam",
+      "sunshine": "Sol por año en Hamburgo"
+    },
+    "stripes": {
+      "hohenpeissenberg": "Hohenpeißenberg desde 1781",
+      "berlin": "Berlín desde 1719",
+      "frankfurt": "Fráncfort desde 1937"
+    },
+    "climate": {
+      "hamburg": "Clima de Hamburgo",
+      "zugspitze": "En el Zugspitze",
+      "newYork": "Clima de Nueva York"
+    },
+    "compare": {
+      "hamburgMunich": "¿Hamburgo o Múnich?",
+      "zugspitzeHamburg": "El Zugspitze frente a Hamburgo"
+    },
+    "kostra": {
+      "cologne": "Lluvias intensas en Colonia",
+      "munich": "Lluvias intensas en Múnich"
+    }
+  },
   "toolPlaceholder": {
     "forecast": "Busca una estación o elige una en el mapa para ver su pronóstico",
     "explorer": "Selecciona parámetros, luego elige una estación o un punto, con la búsqueda o en el mapa, y haz clic en «Mostrar» para cargar los datos",

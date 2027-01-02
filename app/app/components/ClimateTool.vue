@@ -4,6 +4,7 @@ import type { ClimateStatistics } from '~/components/ClimateRead.vue'
 import type { ClimateSource } from '~/utils/climate-model'
 import type { Reference } from '~/utils/climate-rules'
 import SavePlace from '~/components/SavePlace.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { readThresholds, thresholdQueries } from '~/utils/climate-days'
@@ -215,6 +216,7 @@ useFocusAfterRetry(listOutage, listNotice, () => pickerBox.value)
 
 <template>
   <div class="page-body flex flex-col gap-6">
+    <ToolExamples v-if="!selected && !wanted" tool="climate" />
     <UCard>
       <div class="flex flex-col gap-3">
         <div v-if="selected" class="flex flex-wrap items-center gap-2">

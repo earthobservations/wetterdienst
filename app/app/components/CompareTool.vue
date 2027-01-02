@@ -10,6 +10,7 @@ import type { CompareFetch, CompareRecords } from '~/utils/compare-source'
 import type { Point } from '~/utils/map-tool'
 import type { PlaceInLink } from '~/utils/place-link'
 import LoadingProgress from '~/components/LoadingProgress.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
@@ -764,6 +765,7 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
 
 <template>
   <div class="page-body">
+    <ToolExamples v-if="sides.every(side => side.id === null && !side.place)" tool="compare" />
     <ToolWorkbench>
       <template #setup>
         <UCard>
@@ -877,7 +879,7 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
           <template #header>
             <div class="flex items-center gap-2">
               <UIcon name="i-ph-scales" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 :id="resultId" ref="resultHeading" tabindex="-1" class="text-lg font-bold">
+              <h2 :id="resultId" ref="resultHeading" tabindex="-1" class="text-lg font-bold" data-example-result>
                 {{ t('compare.resultTitle') }}
               </h2>
             </div>

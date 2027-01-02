@@ -908,6 +908,37 @@
     "stationAndPeriod": "Statioun a Period",
     "placeAndPeriod": "Plaz a Period"
   },
+  "toolExamples": {
+    "label": "Probéier e Beispill:",
+    "forecast": {
+      "berlin": "Wieder zu Berlin",
+      "hamburg": "Wieder zu Hamburg",
+      "zugspitze": "Wieder op der Zugspitze"
+    },
+    "explorer": {
+      "temperature": "Gëtt et um Hohenpeißenberg méi waarm?",
+      "rain": "Reen pro Mount zu Potsdam",
+      "sunshine": "Sonneschäin pro Joer zu Hamburg"
+    },
+    "stripes": {
+      "hohenpeissenberg": "Hohenpeißenberg zanter 1781",
+      "berlin": "Berlin zanter 1719",
+      "frankfurt": "Frankfurt zanter 1937"
+    },
+    "climate": {
+      "hamburg": "Klima zu Hamburg",
+      "zugspitze": "Op der Zugspitze",
+      "newYork": "Klima zu New York"
+    },
+    "compare": {
+      "hamburgMunich": "Hamburg oder München?",
+      "zugspitzeHamburg": "Zugspitze géint Hamburg"
+    },
+    "kostra": {
+      "cologne": "Staarkreen zu Köln",
+      "munich": "Staarkreen zu München"
+    }
+  },
   "toolPlaceholder": {
     "forecast": "Sich eng Statioun oder wiel eng op der Kaart, fir hir Prognos ze gesinn",
     "explorer": "Wiel Parameteren aus, wiel dann eng Statioun oder e Punkt, iwwer d'Sich oder op der Kaart, a klick op „Weisen“, fir d'Daten ze lueden",
