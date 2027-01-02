@@ -228,10 +228,76 @@ test('takes the pick of the station it shows as the reader\'s own', async ({ pag
   await page.getByTestId('station-picker').locator('button[aria-haspopup="listbox"]').first().click()
   await page.keyboard.type('BERLIN-TEMPELHOF')
   await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1)
-  // a press on it: Enter alone picks nothing where the one match is what is picked already, which has no highlight
-  await page.getByRole('listbox').getByRole('option').click()
+  await page.keyboard.press('Enter')
   await expect(note(page)).toHaveCount(0)
   await expect.poll(() => search(page)).toBe('?station=10384')
+})
+
+test('takes the only match by Enter where the stations arrive after the text is typed', async ({ page, baseURL }) => {
+  const backend = await mockBackend(page, baseURL!)
+  const stations = backend.handlers.stations!
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  backend.handlers.stations = async (url, route) => {
+    // the whole list of the picker, not the look-up of the one station
+    if (!url.searchParams.has('stations'))
+      await held
+    return stations(url, route)
+  }
+  await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'list' })))
+  await saved(page, BERLIN)
+  await page.goto('/meteogram')
+  await expect(note(page)).toBeVisible({ timeout: 30_000 })
+  await page.getByTestId('forecast-station-change').click()
+  await page.getByTestId('station-picker').locator('button[aria-haspopup="listbox"]').first().click()
+  await page.keyboard.type('BERLIN-TEMPELHOF')
+  release()
+  const option = page.getByRole('listbox').getByRole('option')
+  await expect(option).toHaveCount(1)
+  // drawn with the station it shows as the one match, and with the highlight on none
+  await expect(option).toHaveAttribute('aria-selected', 'true')
+  await expect(option).not.toHaveAttribute('data-highlighted')
+  await page.keyboard.press('Enter')
+  await expect(note(page)).toHaveCount(0)
+  await expect.poll(() => search(page)).toBe('?station=10384')
+})
+
+test('takes a step back while the answer for the view being left arrives', async ({ page, baseURL }) => {
+  const backend = await mockBackend(page, baseURL!)
+  const stations = backend.handlers.stations!
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  backend.handlers.stations = async (url, route) => {
+    if (url.searchParams.get('stations') === '10147')
+      await held
+    return stations(url, route)
+  }
+  await saved(page, BERLIN)
+  await page.goto('/meteogram')
+  await expect(note(page)).toBeVisible({ timeout: 30_000 })
+  await push(page, '/meteogram?station=10147')
+  // the router is held between the browser's step and the route's change, and the station of the view being left is answered in between
+  await page.evaluate(() => {
+    const held = window as unknown as { useNuxtApp: () => { $router: { beforeResolve: (guard: () => Promise<void>) => () => void } }, __step?: () => void }
+    const remove = held.useNuxtApp().$router.beforeResolve(() => new Promise<void>((resolve) => {
+      held.__step = () => {
+        remove()
+        resolve()
+      }
+    }))
+  })
+  await page.evaluate(() => history.back())
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __step?: () => void }).__step)).toBe(true)
+  release()
+  await expect(line(page)).toContainText('HAMBURG')
+  await page.evaluate(() => (window as unknown as { __step: () => void }).__step())
+  await expect(note(page)).toBeVisible()
+  await expect(line(page)).toContainText('BERLIN-TEMPELHOF')
+  expect(search(page)).toBe('')
 })
 
 test('lets the search be opened while the default place is looked up, and the reader\'s pick win', async ({ page, baseURL }) => {
