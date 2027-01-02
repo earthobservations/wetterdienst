@@ -48,7 +48,8 @@ function aim(marker: L.Marker) {
   }
   const offsets = { top: [0, -10], bottom: [0, 10], left: [-10, 0], right: [10, 0] } as const
   tooltip.options.direction = direction
-  tooltip.options.offset = L.point(...offsets[direction])
+  const [dx, dy] = offsets[direction]
+  tooltip.options.offset = L.point(dx, dy)
   tooltip.update()
 }
 
