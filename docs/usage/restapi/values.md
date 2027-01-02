@@ -297,6 +297,11 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
   place for them, and a `parquet` file holds the units and the flags, not the settings.
   Example: `with_metadata=true`
 
+- **`with_sources`** · true or false · default `false`
+
+  List the files the values were read from, with the SHA-256 of each: see
+  [the files an answer was read from](values.md#the-files-an-answer-was-read-from). Example: `with_sources=true`
+
 - **`with_progress`** · true or false · default `false`
 
   With `format=ndjson`, a line after each station that says how many are done: see

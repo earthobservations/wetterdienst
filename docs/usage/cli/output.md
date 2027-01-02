@@ -128,6 +128,20 @@ The extension of a file decides its format, and a database target is a connectio
 <!-- /parameters -->
 <!-- /options -->
 
+<!-- options: values interpolate summarize statistics -->
+<!-- parameters -->
+
+- **`--with-sources`** · true or false · default `false`
+
+  List the files the values were read from in the `metadata` block of JSON output, with the SHA-256 of each: see
+  [the files an answer was read from](../restapi/values.md#the-files-an-answer-was-read-from). A `--target` file
+  needs `--with-metadata` beside it, where the command has it.
+
+  Commands: `values`, `interpolate`, `summarize`, `statistics`.
+
+<!-- /parameters -->
+<!-- /options -->
+
 <!-- options: stations history values interpolate summarize alerts storm-cells station-ids kostra statistics -->
 <!-- parameters -->
 

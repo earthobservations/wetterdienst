@@ -131,6 +131,12 @@ In the environment, an option is `WD_TS_` and its name in capitals.
 
   Leave out empty values (`shape="long"` only).
 
+- **`with_sources`** · `WD_TS_WITH_SOURCES` · default `False`
+
+  Name the files a result was read from (`result.sources`), see
+  [the files an answer was read from](restapi/values.md#the-files-an-answer-was-read-from). The REST API takes it from
+  the request alone, not from the variable.
+
 ### Which stations count
 
 - **`min_coverage`** · `WD_TS_MIN_COVERAGE` · default `None`

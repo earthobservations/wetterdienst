@@ -227,6 +227,11 @@ A request needs `provider`, `network`, `parameters`, `timestamp` and a point: `l
   place for them.
   Example: `with_metadata=true`
 
+- **`with_sources`** · true or false · default `false`
+
+  List the files the values were read from, with the SHA-256 of each: see
+  [the files an answer was read from](values.md#the-files-an-answer-was-read-from). Example: `with_sources=true`
+
 <!-- /parameters -->
 
 <details>
