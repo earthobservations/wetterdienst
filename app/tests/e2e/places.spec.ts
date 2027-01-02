@@ -281,7 +281,8 @@ test('brings the tools\' examples back once the last place is removed, and hides
   await page.setViewportSize({ width: 390, height: 844 })
   const goTo = (path: string) => page.evaluate(to => (document.querySelector('#__nuxt') as any).__vue_app__.config.globalProperties.$router.push(to), path)
   await page.goto('/meteogram')
-  await expect(page.getByTestId('station-picker')).toBeVisible()
+  // the Forecast opens on the default place (GH-4877)
+  await expect(page.getByTestId('forecast-default-place')).toBeVisible()
   await expect(page.getByTestId('tool-examples')).toHaveCount(0)
 
   await page.getByTestId('header-places').click()
@@ -339,6 +340,8 @@ test('is reached on a wide screen from the More menu, where Compare keeps its ta
   await expect(page.getByTestId('nav-more-button')).toHaveAttribute('aria-current', 'true')
 
   await page.goto('/meteogram')
+  // the picker is folded on the default place (GH-4877)
+  await page.getByTestId('forecast-station-change').click()
   await page.getByTestId('saved-places-button').click()
   await page.getByRole('menuitem', { name: 'My places' }).click()
   await expect(page).toHaveURL(/\/places$/)

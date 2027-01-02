@@ -53,7 +53,7 @@ const route = useRoute()
 const router = useRouter()
 
 // opened on the reader's default place, where the address names nothing (GH-4877)
-const defaultView = useDefaultPlaceView(MOSMIX, !!props.example)
+const defaultView = useDefaultPlaceView(MOSMIX, !!props.example, () => takeAddress())
 // the address, or for the tour's copy a query of its own that holds the example and does not change, or what a link to the default place would say
 const query = computed<Record<string, any>>(() => props.example ?? (defaultView.query.value ? { ...route.query, ...defaultView.query.value } : route.query))
 // nothing is written while the default place is shown: the saved places are in no address
@@ -747,9 +747,6 @@ watch(() => query.value.station, (stationId) => {
     requestedFromUrl = undefined
     // a search back to the station that is shown, while one for another is still being looked up, is the later one
     cancelRestore()
-    // and a link that names it names no place: the place of before (the default one) is not the link's
-    if (place.value && !placeOfQuery(query.value))
-      void applyPlaceFromUrl()
   }
   if (stationId && stationId !== selectedStation.value?.station_id && stationId !== requestedFromUrl) {
     // a link from elsewhere (the header's search) names a station and no place: the place of before is not this station's
@@ -772,6 +769,21 @@ watch([() => query.value.station, () => query.value.issue?.toString() ?? ''], ([
     return
   selectedIssue.value = issue
 })
+/**
+ * The address took over from the default place (a step forward in the history, a link): the place of the page is the one it names, or none, also where it
+ * names the station that is shown or none at all
+ */
+function takeAddress() {
+  const named = placeOfQuery(query.value)
+  if (JSON.stringify(named) === JSON.stringify(place.value))
+    return
+  picker.value?.choseByHand()
+  expanded.value = false
+  void applyPlaceFromUrl()
+  // a place alone: the station still shown is not its own, and the closest one is picked where one is within reach
+  if (named && !query.value.station)
+    selectedStation.value = null
+}
 // whether the empty area, and the button in it, has made way for something else
 watch(() => !!selectedStation.value || opening.value || stationNoticeShown.value || pending.value || !!error.value, chosen => emit('selection', chosen), { immediate: true })
 

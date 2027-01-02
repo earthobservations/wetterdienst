@@ -20,8 +20,10 @@ const namesNothing = (query: LocationQuery) => !query.station && !query.lat && !
  * @param network.provider - Its provider
  * @param network.network - Its name
  * @param off - A copy of the tool that takes nothing of the reader's (the tour's)
+ * @param onAddress - Called after the default view has ended because the address came to name something (not by `end`): the tool, which was not made anew
+ * for it, has to take all that the address says, as it showed something the address never said
  */
-export function useDefaultPlaceView(network: { provider: string, network: string }, off: boolean) {
+export function useDefaultPlaceView(network: { provider: string, network: string }, off: boolean, onAddress: () => void) {
   const route = useRoute()
   const saved = useSavedPlaces()
 
@@ -41,8 +43,11 @@ export function useDefaultPlaceView(network: { provider: string, network: string
     held.value = null
   }
   watch(() => namesNothing(route.query), (nothing) => {
-    if (!nothing)
-      end()
+    if (nothing || !held.value)
+      return
+    end()
+    // after the tool's own watchers of the address, which look up a station it names
+    void nextTick(onAddress)
   }, { flush: 'sync' })
 
   const query = computed<Record<string, string> | null>(() => {

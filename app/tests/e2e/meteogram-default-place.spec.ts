@@ -154,6 +154,32 @@ test('comes back to the default place with Back, and from another tool', async (
   expect(search(page)).toBe('')
 })
 
+for (const [what, entry] of [['a station', BERLIN], ['a town', HOME]] as const) {
+  for (const [to, query, shown] of [
+    ['a station and a place', '?station=10147&lat=53.5500&lon=9.9900&placeName=Altona', 'Altona (HAMBURG'],
+    ['a place with no forecast station near', '?lat=-1.2800&lon=36.8200&placeName=Nairobi', 'Nairobi'],
+  ] as const) {
+    test(`takes ${to} over from ${what} as the default, on a step forward, and leaves its address`, async ({ page, baseURL }) => {
+      const backend = await mockBackend(page, baseURL!)
+      await saved(page, entry)
+      await page.goto('/meteogram')
+      await expect(note(page)).toBeVisible({ timeout: 30_000 })
+      await push(page, `/meteogram${query}`)
+      // once the page has what the address names, as a reader who steps back would
+      await expect(page.locator('[data-tour="forecast-station"]')).toContainText(shown)
+      await backend.idle()
+      await page.goBack()
+      await expect(note(page)).toBeVisible()
+      await page.goForward()
+      await expect(page.locator('[data-tour="forecast-station"]')).toContainText(shown)
+      await expect(note(page)).toHaveCount(0)
+      await backend.idle()
+      await expect(page.locator('[data-tour="forecast-station"]')).not.toContainText(entry === HOME ? 'Neukölln' : 'BERLIN-TEMPELHOF (')
+      expect(search(page)).toBe(query)
+    })
+  }
+}
+
 test('no longer calls a place the default once it is taken out of the list', async ({ page, baseURL }) => {
   await mockBackend(page, baseURL!)
   await saved(page, BERLIN)
