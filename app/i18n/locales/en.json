@@ -1379,6 +1379,23 @@
     "chosen": "Place chosen: {place}. The coordinates are filled in.",
     "linkStationNotFound": "The station {station} named in the link was not found."
   },
+  "places": {
+    "title": "My places",
+    "lede": "The places you keep, in one list. Kept in this browser only.",
+    "add": "Add a place",
+    "addHint": "A town or region. A weather station is kept with “Save place” where a tool shows it.",
+    "already": "{name} is in your list already.",
+    "count": "{count} of {max} places",
+    "emptyTitle": "No places yet",
+    "empty": "Add one above, or press “Save place” beside the name of a place or station in any tool.",
+    "emptyForecast": "Find it in the forecast",
+    "startHere": "Ask the weather starts here",
+    "rename": "Rename",
+    "remove": "Remove",
+    "warnings": "Warnings",
+    "map": "Map of your places",
+    "all": "All places"
+  },
   "savedPlaces": {
     "button": "Saved places ({count})",
     "manage": "Manage saved places",

@@ -55,6 +55,7 @@ export const REFERENCE: Section[] = [
 export const PROJECT: Section[] = [
   { key: 'about', to: '/about', group: 'project', label: 'footer.about', description: 'about.subtitle', icon: 'i-ph-info' },
   { key: 'support', to: '/support', group: 'project', label: 'nav.support', description: 'shell.desc.support', icon: 'i-ph-heart' },
+  { key: 'places', to: '/places', group: 'project', label: 'places.title', description: 'places.lede', icon: 'i-ph-star' },
   { key: 'settings', to: '/settings', group: 'project', label: 'common.settings', description: 'settings.subtitle', icon: 'i-ph-gear-six' },
   // the documentation is a place of the app (`/docs`, GH-3419), so it is one of the sections and no longer an outside link
   // (it is under Reference as well, for whoever looks for how a quantity or an answer is worked out there: `REFERENCE_MENU`; the icon is its own, the book of the Glossary is another)

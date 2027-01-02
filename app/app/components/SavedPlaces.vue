@@ -27,6 +27,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const { places, defaultId, rename, move, setDefault } = useSavedPlaces()
 const { removeEntry: removeWithUndo } = useSavePlace()
 const manager = useSavedPlacesManager()
@@ -59,6 +60,10 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
     },
   })),
   [{
+    label: t('places.all'),
+    icon: 'i-ph-star',
+    to: localePath('/places'),
+  }, {
     label: t('savedPlaces.manage'),
     icon: 'i-ph-pencil-simple',
     onSelect: () => {

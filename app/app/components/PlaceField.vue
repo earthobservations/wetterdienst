@@ -22,6 +22,8 @@ const props = defineProps<{
   label: string
   /** Whether DWD's precipitation stations are a group of the list */
   stations?: boolean
+  /** What the line under the field says, where the field fills in no coordinates */
+  help?: string
 }>()
 const emit = defineEmits<{ pick: [place: PlaceMatch], pickStation: [station: NamedStation] }>()
 
@@ -197,7 +199,7 @@ watch(choices, (now) => {
 </script>
 
 <template>
-  <UFormField :label="label" :help="t(stations ? 'place.fieldHelpStations' : 'place.fieldHelp')">
+  <UFormField :label="label" :help="help ?? t(stations ? 'place.fieldHelpStations' : 'place.fieldHelp')">
     <USelectMenu
       ref="menu"
       v-model="model"

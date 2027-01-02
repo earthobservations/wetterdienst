@@ -1379,6 +1379,23 @@
     "chosen": "Ort gewählt: {place}. Die Koordinaten sind ausgefüllt.",
     "linkStationNotFound": "Die im Link genannte Station {station} wurde nicht gefunden."
   },
+  "places": {
+    "title": "Meine Orte",
+    "lede": "Deine gespeicherten Orte in einer Liste. Nur in diesem Browser.",
+    "add": "Ort hinzufügen",
+    "addHint": "Eine Stadt oder Region. Eine Wetterstation speicherst du mit „Ort speichern“ dort, wo ein Werkzeug sie zeigt.",
+    "already": "{name} ist schon in deiner Liste.",
+    "count": "{count} von {max} Orten",
+    "emptyTitle": "Noch keine Orte",
+    "empty": "Füge oben einen hinzu, oder drücke in einem Werkzeug neben dem Namen eines Orts oder einer Station „Ort speichern“.",
+    "emptyForecast": "In der Vorhersage suchen",
+    "startHere": "„Frag das Wetter“ beginnt hier",
+    "rename": "Umbenennen",
+    "remove": "Entfernen",
+    "warnings": "Warnungen",
+    "map": "Karte deiner Orte",
+    "all": "Alle Orte"
+  },
   "savedPlaces": {
     "button": "Gespeicherte Orte ({count})",
     "manage": "Gespeicherte Orte verwalten",

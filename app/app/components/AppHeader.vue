@@ -161,6 +161,17 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
             :aria-label="t('nav.support')"
           />
         </UTooltip>
+        <UTooltip :text="t('places.title')">
+          <UButton
+            :to="localePath('/places')"
+            icon="i-ph-star"
+            color="neutral"
+            variant="ghost"
+            class="max-sm:size-11 max-sm:justify-center"
+            :aria-label="t('places.title')"
+            data-testid="header-places"
+          />
+        </UTooltip>
         <SettingsMenu />
       </div>
     </div>
