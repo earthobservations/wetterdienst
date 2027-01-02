@@ -47,9 +47,10 @@ export function useCopyAddress() {
       return
     }
     const position = what === 'link' && addition.value?.ownPosition?.()
+    const linkHint = position ? 'share.linkCopiedPosition' : addition.value?.holdsPlace?.() ? 'share.linkCopiedPlace' : 'share.linkCopiedHint'
     toast.add({
       title: t(what === 'link' ? 'share.linkCopied' : 'share.imageCopied'),
-      description: t(what === 'image' ? 'share.imageCopiedHint' : position ? 'share.linkCopiedPosition' : 'share.linkCopiedHint'),
+      description: t(what === 'image' ? 'share.imageCopiedHint' : linkHint),
       color: 'success',
     })
   }

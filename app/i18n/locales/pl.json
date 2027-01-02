@@ -951,6 +951,7 @@
   "meteogram": {
     "title": "Prognoza pogody",
     "subtitle": "Prognoza DWD MOSMIX — temperatura, opady i wiatr",
+    "defaultPlace": "Twoje domyślne miejsce",
     "aboutButton": "O prognozie",
     "warningsNote": "Ostrzeżenia pogodowe: tylko dla Niemiec, od DWD",
     "selectStation": "Wybierz stację",
@@ -2501,6 +2502,7 @@
     "copyWarningsImage": "Skopiuj adres obrazu ostrzeżeń",
     "linkCopied": "Skopiowano link",
     "linkCopiedHint": "Otwiera tę stronę z wyborami zapisanymi w adresie.",
+    "linkCopiedPlace": "Otwiera tę stronę z wyświetlanym miejscem i wyborami zapisanymi w adresie.",
     "linkCopiedPosition": "Otwiera tę stronę z wyborami zapisanymi w adresie i punktem twojej pozycji.",
     "sharingPosition": "Link zawiera twoją pozycję",
     "imageCopied": "Skopiowano adres obrazu",

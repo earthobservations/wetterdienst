@@ -89,6 +89,8 @@ const props = defineProps<{
   holdMapCenter?: boolean
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
+  /** Starts as the list whatever view is remembered, so that no map is made, and no tile asked for, until this is lifted or the reader picks the map */
+  holdMap?: boolean
   /** The heading of the stations beside the places: "Forecast stations" where the caller says nothing else (GH-4850) */
   stationsLabel?: string
   /** The query of the `stations` request the list is of (provider, network, parameters), to look up other names of a place with (GH-5108) */
@@ -117,7 +119,7 @@ defineSlots<{
 const { t, locale } = useI18n()
 const { MapStations, notLoaded: mapNotLoaded } = useMapStations()
 
-const mode = ref<StationPickerMode>(readStationPickerMode(props.tool))
+const mode = ref<StationPickerMode>(props.holdMap ? 'list' : readStationPickerMode(props.tool))
 watch(mode, value => emit('update:mode', value), { immediate: true })
 
 const lookupProblem = ref('')
@@ -158,6 +160,11 @@ const mapHint = computed(() => props.multiple ? t('stationSelection.mapHintMulti
 // search takes, or what a tap on the map does (not where the map's code could not be loaded, which says so itself).
 // Nothing until the first change.
 const changedByReader = ref(false)
+// a map that was held back is the remembered view again, unless the reader has chosen one since (GH-4877)
+watch(() => props.holdMap, (held) => {
+  if (!held && !changedByReader.value)
+    mode.value = readStationPickerMode(props.tool)
+})
 const announcement = computed(() => {
   if (!changedByReader.value)
     return ''

@@ -951,6 +951,7 @@
   "meteogram": {
     "title": "Předpověď počasí",
     "subtitle": "Předpověď DWD MOSMIX — teplota, srážky a vítr",
+    "defaultPlace": "Tvé výchozí místo",
     "aboutButton": "O předpovědi",
     "warningsNote": "Výstrahy před počasím: jen pro Německo, od DWD",
     "selectStation": "Vybrat stanici",
@@ -2501,6 +2502,7 @@
     "copyWarningsImage": "Zkopírovat adresu obrázku s výstrahami",
     "linkCopied": "Odkaz zkopírován",
     "linkCopiedHint": "Otevře tuto stránku s volbami, které obsahuje adresa.",
+    "linkCopiedPlace": "Otevře tuto stránku se zobrazeným místem a s volbami, které obsahuje adresa.",
     "linkCopiedPosition": "Otevře tuto stránku s volbami, které obsahuje adresa, a s bodem tvé polohy.",
     "sharingPosition": "Odkaz obsahuje tvou polohu",
     "imageCopied": "Adresa obrázku zkopírována",
