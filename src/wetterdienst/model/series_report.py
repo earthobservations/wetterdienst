@@ -212,24 +212,26 @@ def _counted_by_step(
     row: Mapping[str, Any],
     window: tuple[dt.datetime | None, dt.datetime | None],
     *,
-    latest: dt.datetime | None,
+    latest: dt.datetime,
 ) -> tuple[int | None, int | None]:
     """Count a series of a resolution with a fixed step: over its own span, and over the window where it has one.
 
-    The span is from the step of the first value to that of the last, wherever in them the values sit. `latest`, the
-    last step that is over, is given where the window has a past to be missing; the second count is None where the
-    window may or may not hold a step (`window_steps`).
+    The span is from the step of the first value to that of the last, wherever in them the values sit. A window that
+    begins after `latest`, the last step that is over, has no past to be missing. The second count is None where the
+    window may or may not hold a step (`steps_of_places`).
     """
     from wetterdienst.metadata.resolution import count_readings, reading_step  # noqa: PLC0415
 
     span = count_readings(resolution, step_of(resolution, row["first"]), step_of(resolution, row["last"]))
-    if latest is None:
-        return span, span
     start, end = window
+    if start is None:
+        return span, span
     # without an end, every place of the last step that is over
     until = end or latest + cast("dt.timedelta", reading_step(resolution))
     places = (row["nearest"], row["farthest"])
     held = steps_of_places(resolution, (start, until), (row["first"], row["last"]), places, latest=latest)
+    if (held.unsure_low or held.low or latest) > latest:
+        return span, span
     if not held.sure or held.low is None or held.high is None:
         return span, None
     return span, count_readings(resolution, held.low, held.high)
@@ -360,7 +362,7 @@ def searched_of(  # noqa: C901
             if coarser:
                 pass
             elif row["first"] is not None and reading_step(resolution) is not None and not zone:
-                span, covered = _counted_by_step(resolution, row, (start, end), latest=latest if has_window else None)
+                span, covered = _counted_by_step(resolution, row, (start, end), latest=cast("dt.datetime", latest))
             elif row["first"] is not None:
                 # for statistics a record begins with the step its first value is in, as its groups count it
                 # with a time zone an hourly value off the step counts from its own stamp, as its groups do not bring

@@ -174,3 +174,39 @@ def test_readings_finer_than_the_steps_stay_unknown_beside_an_unsure_step(monkey
     window = (at(2024, 6, 1, 1).replace(minute=10), at(2024, 6, 2, 8).replace(minute=45))
     rows = _request(HOURLY, window).values().statistics("mean", by="day").df.to_dicts()
     assert [row["expected"] for row in rows] == [None, None]
+
+
+def test_the_report_and_the_group_agree_where_the_window_begins_in_the_last_step_that_is_over() -> None:
+    """The step the window begins in holds the value of :53, so the window has a past to be missing."""
+    frame = pl.DataFrame(
+        {
+            "station_id": [ID],
+            "resolution": ["hourly"],
+            "dataset": [HOURLY[1]],
+            "parameter": [HOURLY[2]],
+            "timestamp": [at(2024, 1, 5, 12).replace(minute=53)],
+            "value": [1.0],
+        }
+    )
+    window = (at(2024, 1, 5, 11).replace(minute=10), at(2024, 1, 5, 23))
+    [report] = searched_of(frame, window, now=at(2024, 1, 5, 12).replace(minute=58)).to_dicts()
+    assert (report["expected"], report["gaps"]) == (2, 0)
+
+
+def test_gaps_allowed_counts_the_rows_of_the_answer_where_a_step_is_unsure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`first` leaves out groups with gaps: they are not said to be in the answer."""
+    start = dt.datetime(2024, 1, 1, tzinfo=dt.UTC)
+    stamps = [
+        start + dt.timedelta(hours=h, minutes=53 if h % 2 else 56)
+        for h in range(1, 96)
+        if h not in (5, 6, 7, 30, 31, 80)
+    ]
+    serve_custom(
+        monkeypatch, {ID: dict.fromkeys(stamps, 1.0)}, resolution=HOURLY[0], dataset=HOURLY[1], parameter=HOURLY[2]
+    )
+    window = (start.replace(minute=54), at(2024, 1, 4, 23).replace(minute=59))
+    result = _request(HOURLY, window).values().statistics("mean", by="day", max_missing=5, sort="-mean", first=1)
+    assert result.df.height == 1
+    [warning] = [w for w in result.warnings if w["code"] == "gaps-allowed"]
+    assert warning["message"].startswith("1 group lacks")
+    assert "_lacked" not in result.df.columns

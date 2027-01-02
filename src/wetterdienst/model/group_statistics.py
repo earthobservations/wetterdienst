@@ -308,7 +308,7 @@ def _unknown_message(plan: StatisticsPlan) -> str:
     message = COMPLETENESS_UNKNOWN_MESSAGE
     if "longest_run" in plan.aggregate:
         message += (
-            " `longest_run` is null in the groups whose `expected` is null: which values follow one another is not "
+            " `longest_run` is null where the steps of a group are not counted: which values follow one another is not "
             "known there."
         )
     if plan.window is not None:
@@ -413,8 +413,9 @@ NO_VALUES_IN_GROUPS_MESSAGE = (
 COMPLETENESS_UNKNOWN = "completeness-unknown"
 COMPLETENESS_UNKNOWN_MESSAGE = (
     "How many values a group should have is not known for {count} series{where} (a forecast, a resolution without a "
-    "fixed step, a series whose step is coarser than its resolution, or with `timezone` readings stamped between the "
-    "steps): their groups count as complete."
+    "fixed step, a series whose step is coarser than its resolution, with `timezone` readings stamped between the "
+    "steps, or a step at an edge of `timestamp` whose value it may or may not hold): their groups count as complete, "
+    "but for one that surely lacks more values than allowed."
 )
 TIES_NOT_SHOWN = "ties-not-shown"
 SOURCE_FLAGS_UNKNOWN = "source-flags-unknown"
@@ -2180,8 +2181,11 @@ def reduce_series(  # noqa: C901, PLR0915
     base = base.select(selected)
     largest_gap, gap_over_limit = _largest_gap(base)
     unsure_of = pl.col("_unsure").fill_null(value=False)
-    if unsure and all_lacks is None:
-        all_lacks = _lacks(base)
+    # what a group that is complete with a gap lacks is kept beside it, for `gaps-allowed` after `expected` is gone
+    gap = pl.col("expected") - pl.col("searched")
+    lacked = unsure_of & ~pl.col("_incomplete") & (pl.col("searched") > 0) & (gap > 0)
+    if unsure:
+        base = base.with_columns(pl.when(lacked).then(gap).alias("_lacked"))
     base = base.with_columns(
         pl.when(~unsure_of).then(pl.col(name)).alias(name) for name in ("expected", *_run_columns(plan))
     )
@@ -2228,17 +2232,11 @@ def _lacks(frame: pl.DataFrame) -> list[int]:
 
     if frame.is_empty() or "expected" not in frame.columns:
         return []
-    return (
-        frame.filter(
-            pl.col("expected").is_not_null()
-            & ~pl.col("_incomplete")
-            & (pl.col("searched") > 0)
-            & (pl.col("expected") > pl.col("searched"))
-        )
-        .select((pl.col("expected") - pl.col("searched")).alias("lacks"))
-        .get_column("lacks")
-        .to_list()
-    )
+    gap = pl.col("expected") - pl.col("searched")
+    known = pl.when(~pl.col("_incomplete") & (pl.col("searched") > 0) & (gap > 0)).then(gap)
+    # a group told without `expected` has what it lacks beside it (GH-5446)
+    lacks = pl.coalesce(known, pl.col("_lacked")) if "_lacked" in frame.columns else known
+    return frame.select(lacks.alias("lacks")).drop_nulls().get_column("lacks").to_list()
 
 
 def _over(plan: StatisticsPlan, base: pl.DataFrame, now: dt.datetime) -> pl.Series:
@@ -2898,7 +2896,10 @@ class StatisticsResult:
         """Give one row per group: the series, `rank` (`per=none`), the columns of `by`, the aggregates, the counts."""
         import polars as pl  # noqa: PLC0415
 
-        frames = [self._identified(s, s.frame.drop("_incomplete", *_hidden_columns(self.plan))) for s in self.series]
+        frames = [
+            self._identified(s, s.frame.drop("_incomplete", "_lacked", *_hidden_columns(self.plan), strict=False))
+            for s in self.series
+        ]
         if not frames:
             return pl.DataFrame(schema=_schema(self.plan))
         df = pl.concat(frames, how="diagonal_relaxed")
