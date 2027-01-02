@@ -122,7 +122,7 @@ The answer to the REST call, shortened to the report of the search and the one r
 
 ## Filter, sort and first
 
-Five options, in a fixed order: `filter`, then `sort` and `first` (in the groups of `by`), then `max_rows`.
+Five options, in a fixed order: `filter`, then `sort` and `first` (in the groups of `by`), then `max_rows`. `timezone` sets the clock they read and has no place in that order.
 
 <!-- parameters -->
 
