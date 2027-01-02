@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Emissione modello",
     "runLatest": "Ultima (auto)",
-    "stationLookupFailed": "Al momento non è stato possibile cercare la stazione del link."
+    "stationLookupFailed": "Al momento non è stato possibile cercare la stazione del link.",
+    "defaultLookupFailed": "Al momento non è stato possibile cercare la stazione del tuo luogo predefinito."
   },
   "uvPollen": {
     "title": "UV e polline",

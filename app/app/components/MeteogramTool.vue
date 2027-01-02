@@ -254,7 +254,7 @@ const pinnedOpen = computed(() => !!place.value && (!!stationMissing.value || ne
 // also between the answer of the stations near it and the pick that follows, which is a tick later
 const opening = computed(() => !!defaultView.entry.value && !selectedStation.value
   && (isRestoringFromUrl.value || (!!place.value && (nearState.value === 'loading' || (nearState.value === 'ready' && !!stationForPlace(stationsNearPlace.value))))))
-const folded = computed(() => opening.value || (!!selectedStation.value && !expanded.value && !pinnedOpen.value))
+const folded = computed(() => (opening.value || (!!selectedStation.value && !pinnedOpen.value)) && !expanded.value)
 /** What the line names: the station, after the place it stands for where there is one */
 const lineName = computed(() => {
   if (opening.value)
@@ -650,10 +650,14 @@ function leaveDefaultPlace() {
   void nextTick(writeAddress)
 }
 
+// the tool is set aside, not gone, while the tour shows its copy (`KeepAlive`): it adds nothing to a link made then
+const aside = ref(false)
+onDeactivated(() => aside.value = true)
+onActivated(() => aside.value = false)
 if (!props.example) {
   provideShareAddition({
-    query: () => linkOfDefault.value,
-    holdsPlace: () => !!defaultView.entry.value,
+    query: () => aside.value ? {} : linkOfDefault.value,
+    holdsPlace: () => !aside.value && !!defaultView.entry.value,
   })
 }
 
@@ -743,6 +747,9 @@ watch(() => query.value.station, (stationId) => {
     requestedFromUrl = undefined
     // a search back to the station that is shown, while one for another is still being looked up, is the later one
     cancelRestore()
+    // and a link that names it names no place: the place of before (the default one) is not the link's
+    if (place.value && !placeOfQuery(query.value))
+      void applyPlaceFromUrl()
   }
   if (stationId && stationId !== selectedStation.value?.station_id && stationId !== requestedFromUrl) {
     // a link from elsewhere (the header's search) names a station and no place: the place of before is not this station's
@@ -829,7 +836,7 @@ defineExpose({
                 {{ lineName }}
               </p>
               <UButton
-                v-if="selectedStation && !pinnedOpen"
+                v-if="(selectedStation || opening) && !pinnedOpen"
                 ref="foldButton"
                 :label="folded ? t('compare.change') : t('compare.done')"
                 size="md"
@@ -879,6 +886,7 @@ defineExpose({
                 :network="MOSMIX_NETWORK"
                 places
                 @update:selected="onPick"
+                @picked-again="leaveDefaultPlace"
                 @update:place="onPlace"
                 @update:open="onPickerWants"
                 @update:mode="onPickerWants($event === 'map')"
@@ -908,7 +916,7 @@ defineExpose({
           <div v-if="stationNoticeShown" ref="stationNotice" data-testid="forecast-station-outage" data-example-result>
             <UAlert color="error" variant="subtle" icon="i-ph-warning-circle">
               <template #title>
-                <span :key="stationOutages" role="alert" data-testid="forecast-station-outage-text">{{ t('meteogram.stationLookupFailed') }}</span>
+                <span :key="stationOutages" role="alert" data-testid="forecast-station-outage-text">{{ t(defaultView.entry.value ? 'meteogram.defaultLookupFailed' : 'meteogram.stationLookupFailed') }}</span>
               </template>
               <template #actions>
                 <RetryButton :busy="stationRetrying" data-testid="forecast-station-retry" @retry="retryStation" />

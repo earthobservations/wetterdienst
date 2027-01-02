@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Modelloop",
     "runLatest": "Aktuellste (auto)",
-    "stationLookupFailed": "De Station ut den Link leet sik jüst nich söken."
+    "stationLookupFailed": "De Station ut den Link leet sik jüst nich söken.",
+    "defaultLookupFailed": "De Station vun dien Standard-Oort leet sik jüst nich söken."
   },
   "uvPollen": {
     "title": "UV un Pollen",

@@ -26,8 +26,9 @@ export function useDefaultPlaceView(network: { provider: string, network: string
   const saved = useSavedPlaces()
 
   function defaultNow(): SavedPlace | null {
-    // what the browser holds, and not the state, which on a page that is being taken over from the server's may still be the server's empty list
-    const list = heldSavedPlaces()
+    // what the browser holds, and not the state, which on a page that is being taken over from the server's may still be the server's empty list; but where the
+    // browser has refused a write, the visit's list is the one that stands
+    const list = saved.kept.value ? heldSavedPlaces() : null
     if (!list)
       return saved.defaultPlace.value
     return list.places.find(entry => entry.id === list.defaultId) ?? list.places[0] ?? null

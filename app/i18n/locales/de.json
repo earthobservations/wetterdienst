@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Modellauf",
     "runLatest": "Aktuellste (auto)",
-    "stationLookupFailed": "Die Station aus dem Link konnte gerade nicht abgefragt werden."
+    "stationLookupFailed": "Die Station aus dem Link konnte gerade nicht abgefragt werden.",
+    "defaultLookupFailed": "Die Station deines Standardorts konnte gerade nicht abgefragt werden."
   },
   "uvPollen": {
     "title": "UV & Pollen",

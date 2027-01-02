@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Modelrun",
     "runLatest": "Nieuwste (auto)",
-    "stationLookupFailed": "Het station uit de link kon nu niet worden opgezocht."
+    "stationLookupFailed": "Het station uit de link kon nu niet worden opgezocht.",
+    "defaultLookupFailed": "Het station van je standaardplaats kon nu niet worden opgezocht."
   },
   "uvPollen": {
     "title": "UV en pollen",

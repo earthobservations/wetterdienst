@@ -172,13 +172,82 @@ test('keeps the address and asks again after a lookup that failed', async ({ pag
   backend.handlers.stations = (url, route) => down && url.searchParams.get('stations') === '10384' ? new ApiFailure(503, 'busy') : stations(url, route)
   await saved(page, BERLIN)
   await page.goto('/meteogram')
-  await expect(page.getByTestId('forecast-station-outage')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('forecast-station-outage-text')).toHaveText('The station of your default place could not be looked up just now.', { timeout: 30_000 })
   expect(search(page)).toBe('')
   down = false
   await page.getByTestId('forecast-station-retry').click()
   await expect(line(page)).toContainText('BERLIN-TEMPELHOF')
   await expect(note(page)).toBeVisible()
   expect(search(page)).toBe('')
+})
+
+test('takes the pick of the station it shows as the reader\'s own', async ({ page, baseURL }) => {
+  await mockBackend(page, baseURL!)
+  await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'list' })))
+  await saved(page, BERLIN)
+  await page.goto('/meteogram')
+  await expect(note(page)).toBeVisible({ timeout: 30_000 })
+  await page.getByTestId('forecast-station-change').click()
+  await page.getByTestId('station-picker').locator('button[aria-haspopup="listbox"]').first().click()
+  await page.keyboard.type('BERLIN-TEMPELHOF')
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(note(page)).toHaveCount(0)
+  await expect.poll(() => search(page)).toBe('?station=10384')
+})
+
+test('lets the search be opened while the default place is looked up, and the reader\'s pick win', async ({ page, baseURL }) => {
+  const backend = await mockBackend(page, baseURL!)
+  const stations = backend.handlers.stations!
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  backend.handlers.stations = async (url, route) => {
+    if (url.searchParams.get('stations') === '10384')
+      await held
+    return stations(url, route)
+  }
+  await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'list' })))
+  await saved(page, BERLIN)
+  await page.goto('/meteogram')
+  await expect(line(page)).toContainText('BERLIN-TEMPELHOF')
+  await page.getByTestId('forecast-station-change').click()
+  await page.getByTestId('station-picker').locator('button[aria-haspopup="listbox"]').first().click()
+  await page.keyboard.type('MUENCHEN')
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  release()
+  await backend.idle()
+  await expect(line(page)).toContainText('MUENCHEN-STADT')
+  await expect(note(page)).toHaveCount(0)
+})
+
+test('drops the default town for a link to the station it shows', async ({ page, baseURL }) => {
+  await mockBackend(page, baseURL!)
+  await saved(page, HOME)
+  await page.goto('/meteogram')
+  await expect(line(page)).toContainText('Neukölln (BERLIN', { timeout: 30_000 })
+  const id = (await page.getByTestId('meteogram-warnings-note').isVisible()) && (await page.locator('h2 + span').last().textContent())!.replace(/\D/g, '')
+  await push(page, `/meteogram?station=${id}`)
+  await expect(line(page)).not.toContainText('Neukölln')
+  await expect(note(page)).toHaveCount(0)
+})
+
+test('opens on the visit\'s default where the browser takes no more writes', async ({ page, baseURL }) => {
+  await mockBackend(page, baseURL!)
+  await saved(page, BERLIN, { ...HOME, id: 'h' })
+  await page.goto('/places')
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+  })
+  await page.getByRole('button', { name: 'Actions for Home' }).click()
+  await page.getByRole('menuitem', { name: 'Make default' }).click()
+  await push(page, '/meteogram')
+  await expect(line(page)).toContainText('Neukölln', { timeout: 30_000 })
+  await expect(note(page)).toBeVisible()
 })
 
 test.describe('with a mouse', () => {
@@ -200,6 +269,19 @@ test.describe('with a mouse', () => {
     await page.getByTestId('copy-image-address').click()
     await expect.poll(() => copiedText(page)).toContain(`/meteogram.svg?station=${link.searchParams.get('station')}`)
     expect(search(page)).toBe('')
+  })
+
+  test('hands out no saved place from the tour', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await stubClipboard(page)
+    await saved(page, HOME)
+    await page.goto('/meteogram')
+    await expect(note(page)).toBeVisible({ timeout: 30_000 })
+    await page.getByTestId('tour-start').click()
+    await expect(page.getByTestId('tour-hint')).toBeVisible()
+    // the button is behind the tour's hint for a mouse; a press of it all the same
+    await page.getByTestId('share-button').dispatchEvent('click')
+    await expect.poll(() => copiedText(page)).toMatch(/\/meteogram$/)
   })
 
   test('shows the tour its example, and the default place again after it', async ({ page, baseURL }) => {

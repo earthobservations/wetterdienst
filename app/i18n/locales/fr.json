@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Prévision émise",
     "runLatest": "Dernière (auto)",
-    "stationLookupFailed": "La station du lien n'a pas pu être recherchée pour le moment."
+    "stationLookupFailed": "La station du lien n'a pas pu être recherchée pour le moment.",
+    "defaultLookupFailed": "La station de ton lieu par défaut n'a pas pu être recherchée pour le moment."
   },
   "uvPollen": {
     "title": "UV et pollen",

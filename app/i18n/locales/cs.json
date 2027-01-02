@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Spuštění modelu",
     "runLatest": "Nejnovější (auto)",
-    "stationLookupFailed": "Stanici z odkazu se právě teď nepodařilo vyhledat."
+    "stationLookupFailed": "Stanici z odkazu se právě teď nepodařilo vyhledat.",
+    "defaultLookupFailed": "Stanici tvého výchozího místa se právě teď nepodařilo vyhledat."
   },
   "uvPollen": {
     "title": "UV a pyl",

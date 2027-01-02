@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Modelkørsel",
     "runLatest": "Seneste (auto)",
-    "stationLookupFailed": "Stationen i linket kunne ikke slås op lige nu."
+    "stationLookupFailed": "Stationen i linket kunne ikke slås op lige nu.",
+    "defaultLookupFailed": "Stationen for dit standardsted kunne ikke slås op lige nu."
   },
   "uvPollen": {
     "title": "UV og pollen",

@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Pasada del modelo",
     "runLatest": "Última (auto)",
-    "stationLookupFailed": "No se pudo buscar la estación del enlace en este momento."
+    "stationLookupFailed": "No se pudo buscar la estación del enlace en este momento.",
+    "defaultLookupFailed": "No se pudo buscar la estación de tu lugar predeterminado en este momento."
   },
   "uvPollen": {
     "title": "UV y polen",

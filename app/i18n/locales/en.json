@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Model run",
     "runLatest": "Latest (auto)",
-    "stationLookupFailed": "The station in the link could not be looked up just now."
+    "stationLookupFailed": "The station in the link could not be looked up just now.",
+    "defaultLookupFailed": "The station of your default place could not be looked up just now."
   },
   "uvPollen": {
     "title": "UV & pollen",

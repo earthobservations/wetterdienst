@@ -107,6 +107,8 @@ const emit = defineEmits<{
   'update:mode': [mode: StationPickerMode]
   /** A place was chosen in the search (with `places`): the caller finds the stations near it */
   'update:place': [place: PlaceMatch]
+  /** The reader picked what is picked already: no change of the selection, but a choice all the same */
+  'pickedAgain': []
   /** The Retry of the notice that the list could not be fetched is pressed: the caller asks for it again */
   'retry': []
 }>()
@@ -406,8 +408,10 @@ const selectedItems = computed({
 // The only way a pick reaches the caller, from the search, the map and the chips; an unchanged pick is not handed on
 function pick(stations: S[]) {
   const ids = (list: S[]) => list.map(station => station.station_id).join('\n')
-  if (ids(stations) === ids(props.selected))
+  if (ids(stations) === ids(props.selected)) {
+    emit('pickedAgain')
     return
+  }
   // what was told of a position that picked nothing is over with a pick, and what waits for the list is no longer wanted
   dropWaiting()
   lookupProblem.value = ''

@@ -1075,7 +1075,8 @@
     },
     "runLabel": "Uruchomienie modelu",
     "runLatest": "Najnowsza (auto)",
-    "stationLookupFailed": "Nie udało się teraz sprawdzić stacji z linku."
+    "stationLookupFailed": "Nie udało się teraz sprawdzić stacji z linku.",
+    "defaultLookupFailed": "Nie udało się teraz sprawdzić stacji twojego domyślnego miejsca."
   },
   "uvPollen": {
     "title": "UV i pyłki",
