@@ -20,7 +20,7 @@ const PAGES: Record<ExampleTool, string> = { forecast: '/meteogram', explorer: '
 /** What shows that the result is there */
 const RESULTS: Record<ExampleTool, (page: Page) => ReturnType<Page['locator']>> = {
   forecast: page => page.locator('h2[data-example-result]'),
-  explorer: page => page.getByRole('table').first(),
+  explorer: page => page.locator('.xc-canvas[data-drawn="true"] svg').first(),
   stripes: page => page.locator('.sc-canvas[data-drawn="true"] svg').first(),
   climate: page => page.getByTestId('climate-result').getByRole('img'),
   compare: page => page.getByTestId('compare-table'),

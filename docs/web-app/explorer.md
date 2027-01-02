@@ -6,8 +6,8 @@
 
 <p><a class="docs-open-tool" href="/explorer">Open the Explorer</a></p>
 
-Before anything is chosen, the page offers a few examples: press one to see its result. A browser with saved places is
-not shown them.
+Before anything is chosen, the page offers a few examples: press one to see its result as a chart. A browser with saved
+places is not shown them.
 
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">

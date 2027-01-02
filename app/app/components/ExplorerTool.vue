@@ -910,7 +910,9 @@ function fetchData() {
   dataViewerRef.value.fetchData()
 }
 
-// an example pressed is shown once its parameters and station are here (GH-4789)
+// an example pressed is shown once its parameters and station are here, as a chart: its question is about a course, which a table of some hundred rows
+// does not answer (GH-4789). The view is no part of the link, so a link that is opened keeps the table.
+const phone = usePhone()
 if (!props.example && useExampleRun().take('explorer')) {
   const stop = watch(canFetch, (ready) => {
     if (!ready)
@@ -919,8 +921,11 @@ if (!props.example && useExampleRun().take('explorer')) {
     // not where the reader has chosen otherwise while a list was slow or failed: "Show" is theirs to press then
     const { resolution, dataset, parameters } = parameterSelectionState.value.selection
     const stations = stationSelectionState.value.selection.stations.map(station => station.station_id)
-    if (resolution === initialQuery.resolution && dataset === initialQuery.dataset && parameters.join(',') === initialQuery.parameters && stations.join(',') === initialQuery.stations)
+    if (resolution === initialQuery.resolution && dataset === initialQuery.dataset && parameters.join(',') === initialQuery.parameters && stations.join(',') === initialQuery.stations) {
+      // on a phone with the chart's settings closed, so that the chart is in view
+      dataViewerRef.value?.showView('graph', { compact: phone.value })
       fetchData()
+    }
   })
 }
 
