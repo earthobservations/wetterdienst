@@ -226,7 +226,11 @@ def test_a_failure_behind_a_redirect_cuts_no_host_off(monkeypatch: pytest.Monkey
         server.shutdown()
         server.server_close()
     assert asked == ["/old", "/moved", "/old", "/moved"]
-    assert service_down.report() is None
+    # the summary names it all the same, and nothing is cut off
+    text, _, cut = service_down.report()
+    assert "localhost left 2 requests unanswered" in text
+    assert "127.0.0.1 left" not in text
+    assert not cut
 
 
 @contextmanager

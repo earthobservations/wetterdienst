@@ -260,9 +260,11 @@ def _host_of_error(error: BaseException) -> str | None:
 
 def _note_error(error: Exception, host: str, test: str, *, began: float) -> None:
     """Note what a request to `host` raised."""
-    if (_host_of_error(error) or host) != host:
+    if (failed := _host_of_error(error) or host) != host:
         # a redirect led elsewhere, so `host` answered
         _answered(host)
+        if _is_no_answer(error):
+            _unanswered(failed)
     elif _is_no_answer(error):
         _unanswered(host)
         _failed(host, test, began=began)
@@ -272,8 +274,10 @@ def _note_error(error: Exception, host: str, test: str, *, began: float) -> None
 
 def _note_response(response: aiohttp.ClientResponse, host: str, test: str, *, began: float) -> None:
     """Note the answer to a request to `host`, which is of another host where it was redirected."""
-    if response.status >= 500 and (response.url.host or host) == host:
-        _unanswered(host)
+    answered = response.url.host or host
+    if response.status >= 500:
+        _unanswered(answered)
+    if response.status >= 500 and answered == host:
         _failed(host, test, began=began)
     else:
         _answered(host)
