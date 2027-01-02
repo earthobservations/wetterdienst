@@ -916,7 +916,11 @@ if (!props.example && useExampleRun().take('explorer')) {
     if (!ready)
       return
     stop()
-    fetchData()
+    // not where the reader has chosen otherwise while a list was slow or failed: "Show" is theirs to press then
+    const { resolution, dataset, parameters } = parameterSelectionState.value.selection
+    const stations = stationSelectionState.value.selection.stations.map(station => station.station_id)
+    if (resolution === initialQuery.resolution && dataset === initialQuery.dataset && parameters.join(',') === initialQuery.parameters && stations.join(',') === initialQuery.stations)
+      fetchData()
   })
 }
 

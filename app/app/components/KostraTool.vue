@@ -176,8 +176,11 @@ watch(linked, (now, before) => {
   if (!now)
     return
   // a link that brings another point, which this page did not write, is a choice (GH-5200); one that keeps it (the version's) is none
-  if ([before, written].every(known => !known || now.latitude !== known.latitude || now.longitude !== known.longitude))
+  if ([before, written].every(known => !known || now.latitude !== known.latitude || now.longitude !== known.longitude)) {
     readerChoices++
+    // and the map goes to it, as it does for a link the page opens on (an example pressed is such a link, GH-4789)
+    moveTo(now)
+  }
   ownPoint.value = null
   if (source.value === 'position') {
     source.value = 'link'

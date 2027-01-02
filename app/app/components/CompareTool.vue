@@ -765,7 +765,7 @@ const sameEstimate = computed(() => sameIds.value.some(isEstimateId))
 
 <template>
   <div class="page-body">
-    <ToolExamples v-if="sides.every(side => side.id === null)" tool="compare" />
+    <ToolExamples v-if="sides.every(side => side.id === null && !side.place)" tool="compare" />
     <ToolWorkbench>
       <template #setup>
         <UCard>

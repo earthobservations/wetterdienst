@@ -76,6 +76,11 @@ test.describe('an example on a wide window', () => {
       await expect(page.getByTestId('tool-examples')).toHaveCount(0)
       // the link is gone: the focus is on the result, not on the body
       await expect(page.locator('[data-example-result]').first()).toBeFocused()
+      // only a phone goes to the result
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      // and the map of the heavy rainfall goes to the point, which is near enough to see its cell
+      if (tool === 'kostra')
+        await expect.poll(() => page.locator('.leaflet-tile').evaluateAll(tiles => Math.max(0, ...tiles.map(tile => Number(/\/(\d+)\/\d+\/\d+\.png/.exec((tile as HTMLImageElement).src)?.[1] ?? 0))))).toBeGreaterThanOrEqual(9)
     })
   }
 })
@@ -100,11 +105,33 @@ test.describe('an example on a phone', () => {
     })
   }
 
-  test('a wide window does not scroll, and a link that was not pressed neither', async ({ page, baseURL }) => {
+  test('a link that was not pressed does not move the page', async ({ page, baseURL }) => {
     await backend(page, baseURL!)
     await page.goto('/climate?station=01975')
     await expect(RESULTS.climate(page)).toBeVisible()
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('a key pressed while the result loads keeps the page where it is, and the focus still goes to the result', async ({ page, baseURL }) => {
+    const mock = await backend(page, baseURL!)
+    const answer = mock.handlers.statistics!
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mock.handlers.statistics = async (url, route) => {
+      await held
+      return answer(url, route)
+    }
+    // a smooth scroll already under way would still be moving when the position is read
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await press(page, 'climate', en.toolExamples.climate.hamburg)
+    await expect(page.locator('[data-example-result]')).toBeFocused()
+    await page.keyboard.press('Shift')
+    const before = await page.evaluate(() => window.scrollY)
+    release()
+    await expect(page.getByRole('heading', { name: /Climate chart/ })).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY)).toBe(before)
   })
 
   test('fits 320 px without a sideways scroll', async ({ page, baseURL }) => {

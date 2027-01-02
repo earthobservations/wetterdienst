@@ -1,15 +1,17 @@
 import { PHONE_QUERY } from '~/composables/usePhone'
+import { GHCN_LIST_TIMEOUT_MS } from '~/utils/within-deadline'
 
 /** What a tool marks its result with: the heading, or what stands for it while it loads or has failed */
 const RESULT = '[data-example-result]'
-/** How long a result is waited for: a forecast or a long record takes a few seconds */
-const PATIENCE_MS = 30_000
-/** What says the reader has taken over, and the page is left to them */
+/** How long a result is waited for: longer than the slowest read a tool waits for itself */
+const PATIENCE_MS = GHCN_LIST_TIMEOUT_MS + 60_000
+/** What says the reader has taken over the scrolling */
 const READER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 
 /**
  * Takes the reader to the result of a pressed example (GH-4789). The link is gone with the choice it made, so the focus goes to the page and then to the
- * result; on a phone, where the result is below the choice, the page scrolls to it as well. Both stop as soon as the reader does anything themselves.
+ * result; on a phone, where the result is below the choice, the page scrolls to it as well. The page stops moving as soon as the reader does anything
+ * themselves; the focus is handed on for as long as it is where this put it.
  */
 export function useExampleArrival() {
   const route = useRoute()
@@ -26,6 +28,10 @@ export function useExampleArrival() {
     const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     let focused: HTMLElement = main
     let scrolled = ''
+    let moved = false
+    const takenOver = () => {
+      moved = true
+    }
     main.focus({ preventScroll: true })
 
     const follow = () => {
@@ -34,13 +40,15 @@ export function useExampleArrival() {
         return
       // a loading state that the result has taken the place of leaves the focus on the body
       const lost = !focused.isConnected && document.activeElement === document.body
-      if (result !== focused && (lost || document.activeElement === focused)) {
+      const ours = lost || document.activeElement === focused
+      if (result !== focused && ours) {
         if (!result.hasAttribute('tabindex'))
           result.setAttribute('tabindex', '-1')
         result.focus({ preventScroll: true })
         focused = result
       }
-      if (!phone)
+      // a reader who has moved the focus elsewhere, by a screen reader too, is not pulled back
+      if (!phone || moved || document.activeElement !== result)
         return
       // again as the page grows: while loading it is too short to bring the heading to the top
       const now = `${Math.round(result.getBoundingClientRect().top + window.scrollY)}/${document.documentElement.scrollHeight}`
@@ -65,8 +73,8 @@ export function useExampleArrival() {
         end()
     }))
     for (const type of READER_MOVES) {
-      window.addEventListener(type, end, true)
-      undo.push(() => window.removeEventListener(type, end, true))
+      window.addEventListener(type, takenOver, true)
+      undo.push(() => window.removeEventListener(type, takenOver, true))
     }
     stop = end
   }
