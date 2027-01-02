@@ -1211,6 +1211,12 @@ def _cut_statistics(result: StatisticsResult, groups: int) -> tuple[StatisticsRe
     for a series whatever groups it keeps. Gives the cut result, the groups it holds and the series it lists.
     """
     cut = result.head(groups, drop_empty=not result.plan.trend)
+    if result.plan.trend:
+        # a series with no group and no trend (`month` in `by` gives a trend per month it has) says nothing
+        empty = [s for s in cut.series if s.frame.is_empty() and not s.trends]
+        if empty:
+            kept = [s for s in cut.series if not any(s is e for e in empty)]
+            cut = replace(cut, series=kept, left_out=[*cut.left_out, *empty])
     return cut, sum(s.frame.height for s in cut.series), len(cut.series)
 
 
@@ -1278,7 +1284,7 @@ def _statistics_note(
         elif shown < in_base and plan.per_station and plan.first is None:
             said.append("For fewer groups, add `first=1` with `sort=year`.")
         elif shown == in_base:
-            said.append("The answer is still long: name fewer stations, parameters or aggregates.")
+            said.append("The series with no group and no trend are left out.")
         said.append(f"{totals[0].upper()}{totals[1:]} covers all of them.")
         return " ".join(said)
     if shown < in_base:

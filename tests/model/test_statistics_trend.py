@@ -455,3 +455,12 @@ def test_one_value_fewer_cuts_no_year() -> None:
     plan = parse_statistics("mean", by="year", trend=True)
     frame = pl.DataFrame({"year": [2001, 2002, 2003], "searched": [2, 3, 3]})
     assert _whole_edges(plan, frame).to_list() == [True, True, True]
+
+
+def test_a_tool_lists_no_series_with_neither_group_nor_trend(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A trend per month is of the months a series has, so one with no group has none and takes no room."""
+    _serve(monkeypatch, lambda d: float(d.year - 2000))
+    result = _run(by="year,month", filter="month=2,day=30")
+    assert result.series[0].trends == []
+    cut, _, listed = _cut_statistics(result, 0)
+    assert (listed, [s.station_id for s in cut.left_out]) == (0, [ID])
