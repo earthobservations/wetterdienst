@@ -70,11 +70,11 @@ for (const language of LANGUAGES) {
 
         // every tool is one click away: the tabs of the row and the items of the menu are the ten, in the order of the header
         let inMenu: string[] = []
-        if (header.hasMore) {
-          await page.getByTestId('nav-more-button').click()
-          inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
-          await page.keyboard.press('Escape')
-        }
+        expect(header.hasMore, 'the menu is there at every width: "My places" has no tab').toBe(true)
+        await page.getByTestId('nav-more-button').click()
+        inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
+        await page.keyboard.press('Escape')
+        expect(inMenu.pop()).toBe('/places')
         expect([...header.tabs, ...inMenu], `${language} at ${width}px`).toEqual(ORDER)
 
         // nothing overflows: not the row, not the page, and the row ends before the buttons of the right
@@ -82,17 +82,12 @@ for (const language of LANGUAGES) {
         expect(header.pageOverflows, 'the page').toBeLessThanOrEqual(0)
         expect(header.contentRight, 'the row ends before the search').toBeLessThanOrEqual(header.actionsLeft + 0.5)
 
-        // the menu holds exactly what does not fit: the row as it is fits the room, and one tab more would not (the button is gone where all ten are in)
+        // the menu holds exactly what does not fit: the row as it is fits the room, and one tab more would not (the button takes room at every width)
         const shown = header.tabs.length
         const widths = { widths: header.natural, gap: header.gap, fixed: header.fixed, more: header.more }
-        expect(rowWidth(widths, shown, shown < 10), 'the row as it is fits the room').toBeLessThanOrEqual(header.room + 0.5)
-        if (shown < 10) {
-          expect(header.hasMore, 'tabs that go have a menu').toBe(true)
-          expect(rowWidth(widths, shown + 1, shown + 1 < 10), 'the next tab would not fit').toBeGreaterThan(header.room + 0.5)
-        }
-        else {
-          expect(header.hasMore, 'no menu where every tab fits').toBe(false)
-        }
+        expect(rowWidth(widths, shown, true), 'the row as it is fits the room').toBeLessThanOrEqual(header.room + 0.5)
+        if (shown < 10)
+          expect(rowWidth(widths, shown + 1, true), 'the next tab would not fit').toBeGreaterThan(header.room + 0.5)
       })
     }
   })
@@ -242,16 +237,15 @@ test.describe('the tabs where a font comes late', () => {
 test.describe('the More menu and the focus', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('goes to the tab that takes its place where a resize makes every tab fit while the focus is on the button', async ({ page, baseURL }) => {
+  test('stays on the button where a resize makes every tab fit: the button stays for "My places"', async ({ page, baseURL }) => {
     await open(page, baseURL!, 'en')
     const button = page.getByTestId('nav-more-button')
     await expect(button).toBeVisible()
     await button.focus()
     // the widest layout without the tools' tiles: there every tab fits
     await page.setViewportSize({ width: 1279, height: 800 })
-    await expect(button).toHaveCount(0)
-    const href = await page.evaluate(() => document.activeElement?.getAttribute('href') ?? null)
-    expect(href, 'the focus is on a tab of the row, not on the page').toBe('/history')
+    await expect(page.locator('nav.app-nav ul a.nav-tab')).toHaveCount(10)
+    await expect(button).toBeFocused()
   })
 })
 

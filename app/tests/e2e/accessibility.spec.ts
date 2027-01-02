@@ -99,6 +99,7 @@ const PAGES: Target[] = [
   { page: 'stripes', path: '/stripes' },
   // the comparison of two stations (GH-4826): its empty state, with the method under it
   { page: 'compare', path: '/compare' },
+  { page: 'places', path: '/places' },
   // the climate of a place (GH-4791): the picker and the placeholder
   { page: 'climate', path: '/climate' },
   { page: 'meteogram', path: '/meteogram' },
@@ -224,7 +225,42 @@ const STRIPES_NEAR_BERLIN: Handlers = {
   }),
 }
 
+/** "My places" (GH-4793) with three places kept: the list and the map */
+async function savedPlaces(page: Page) {
+  await page.evaluate(() => localStorage.setItem('wd-places', JSON.stringify({ v: 1, default: null, places: [
+    { id: 'p1', kind: 'station', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, station: { provider: 'dwd', network: 'observation', id: '01975' } },
+    { id: 'p2', kind: 'town', name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 },
+    { id: 'p3', kind: 'town', name: 'Boston', region: 'Massachusetts, United States', latitude: 42.36, longitude: -71.06 },
+  ] })))
+  await page.reload()
+  await expect(page.locator('.saved-place-mark')).toHaveCount(3)
+}
+
 const STATES: State[] = [
+  { page: 'places', state: 'list', path: '/places', reach: savedPlaces },
+  {
+    page: 'places',
+    state: 'menu',
+    path: '/places',
+    keepFocus: true,
+    reach: async (page) => {
+      await savedPlaces(page)
+      await page.locator('[data-place-menu]').nth(1).press('Enter')
+      await expect(page.getByRole('menu')).toBeVisible()
+    },
+  },
+  {
+    page: 'places',
+    state: 'rename',
+    path: '/places',
+    reach: async (page) => {
+      await savedPlaces(page)
+      await page.locator('[data-place-menu]').nth(1).click()
+      await page.getByRole('menuitem').nth(3).click()
+      await expect(page.locator('article input')).toBeFocused()
+    },
+  },
+  { page: 'places', state: 'list-phone', path: '/places', viewport: { width: 390, height: 844 }, reach: savedPlaces },
   // the API page with an example run (GH-5368): the chart, the table and the credit under it, the parts opened, and the same on a narrow phone
   ...[undefined, { width: 320, height: 844 }].map((viewport): State => ({
     page: 'api',
