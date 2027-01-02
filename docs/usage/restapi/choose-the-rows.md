@@ -2,8 +2,9 @@
 
 Have the server pick the rows you want out of a long series, such as the ten hottest days or every day of hard frost.
 
-`filter`, `sort`, `first`, `by` and `max_rows` are parameters of [`GET /api/v1/values`](values.md). They are the same
-in the MCP tool `values`, on the command line (`--filter`, `--sort`, `--first`, `--by`, `--max-rows`) and in Python
+`filter`, `sort`, `first`, `by`, `max_rows` and [`timezone`](#local-time) are parameters of
+[`GET /api/v1/values`](values.md). They are the same
+in the MCP tool `values`, on the command line (`--filter`, `--sort`, `--first`, `--by`, `--max-rows`, `--timezone`) and in Python
 ([`values().all(filter=...)`](../python-api/read.md#choose-the-rows)). The server reads the whole series, as the same request
 without them does, and sends the rows the options name, with a report of what it looked at.
 
@@ -113,6 +114,7 @@ The answer to the REST call, shortened to the report of the search and the one r
 | order the rows | `sort` | below |
 | keep the first of that order, per station or group | `first`, `by` | below |
 | cut the whole answer | `max_rows` | below |
+| read the calendar by a place's clock | `timezone` | [Local time](#local-time) |
 | have one column per parameter | `shape=wide` | [Shape and empty rows](#shape-and-empty-rows) |
 | keep rows without a value | `drop_nulls=false` | [Shape and empty rows](#shape-and-empty-rows) |
 | have implausible readings removed or flagged | `plausibility`, `value_limits` | [Quality checks](values.md#quality-checks) |
@@ -147,6 +149,11 @@ Five options, in a fixed order: `filter`, then `sort` and `first` (in the groups
 - **`max_rows`** · whole number, 1 to 10000 · optional
 
   The most rows of the whole answer, the first of its order, after everything else. Example: `max_rows=20`
+
+- **`timezone`** · text · optional
+
+  The clock by which `year`, `month`, `day` and `hour` are read, and a `timestamp` without an offset. Only for values
+  finer than daily. Example: `timezone=Europe/Berlin`
 
 <!-- /parameters -->
 
@@ -251,7 +258,7 @@ stations are chosen first, then the options choose among their rows.
 
 - A missing value meets no condition on it and has no place in a `sort` by it, so it is never among the `first` of
   that order.
-- `year`, `month`, `day` and `hour` are UTC.
+- `year`, `month`, `day` and `hour` are UTC, or those of [`timezone`](#local-time).
 - `first` counts apart for each parameter, at each station unless `by` says otherwise. With
   [parameters as columns](#parameters-as-columns) it counts timestamps.
 - Rows that tie with the last one are all kept.
@@ -268,9 +275,9 @@ before the options choose the rows.
 
 - **Missing values never match.** A null `value` meets no condition on `value`, `!=` and `value>=-1000` included, and has no
   place in the order of `first` by `value`: it is not counted and not kept there. A `sort` alone puts a null last, in either direction.
-- **The calendar is UTC.** `year`, `month`, `day` and `hour` are those of the timestamp as the answer gives it, which
+- **The calendar is UTC**, unless a [`timezone`](#local-time) is given. `year`, `month`, `day` and `hour` are those of the timestamp as the answer gives it, which
   is UTC for every provider. For data of a day or coarser the timestamp is a date and the parts are that date's (`hour` is
-  0). No time zone is applied: 23:00 of 31 December UTC is `year=2020`, `hour=23`, whatever the time on the clocks of the
+  0). Without `timezone`, 23:00 of 31 December UTC is `year=2020`, `hour=23`, whatever the time on the clocks of the
   station. A daily value of a source whose day does not start at 00:00 UTC is the date its timestamp gives.
 - **Groups.** `first` counts in groups. A group is one parameter of one dataset and resolution, always, and the columns
   of `by`, which is the station unless it says otherwise: `sort=value&first=1` is the lowest value of each parameter at
@@ -315,6 +322,48 @@ before the options choose the rows.
   among the rows the request reads, as the rows are.
 
 </details>
+
+## Local time
+
+`timezone=Europe/Berlin` reads `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by the clock in Berlin.
+The afternoons of June, by that clock:
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=hourly/temperature_air/temperature_air_2m" \
+  -d "stations=01975" \
+  -d "timestamp=2024" \
+  -d "filter=month=6,hour>=12,hour<18" \
+  -d "timezone=Europe/Berlin"
+```
+
+- **The name** is one of the IANA database, such as `Europe/Berlin` or `America/New_York`, or `UTC`. An offset such as
+  `+01:00` is not taken. One zone holds for all stations of a request.
+- **`timestamp`** without an offset is read in the zone, also where no other option is given:
+  `timestamp=2024-06-15&timezone=Europe/Berlin` is the 24 hours of that day in Berlin, from `2024-06-14T22:00` UTC. A
+  bound with an offset keeps its instant. In Python, give `start` and `end` with a time zone.
+- **Timestamps of the answer stay UTC**, in every format and in the order of the rows; `metadata.request.timezone`
+  names the zone. A row stamped `2024-05-31T22:00` can therefore meet `month=6`.
+- **A change of the clock** makes a day of 23 or 25 hours. `hour=2` has no row on the day the clock skips it and two on
+  the day it shows it twice.
+- **The stamp decides.** An hourly total stamped at the end of its hour counts for the hour it is stamped with.
+
+### Why daily values have no local time
+
+An hourly value is stamped with a moment, which every clock can show. A daily value is stamped with the name of its
+day, written as midnight UTC:
+
+| value | stamp (UTC) | by the clock in Berlin | by the clock in New York |
+| --- | --- | --- | --- |
+| hourly, the hour stamped at midnight | `2024-06-15T00:00Z` | 15 June, 02:00 | 14 June, 20:00 |
+| daily, 15 June | `2024-06-15T00:00Z` | still 15 June: it is no moment | still 15 June: it is no moment |
+
+Moved to New York, the daily value would be counted on 14 June. The source has also made it from its own 24 hours
+already, which no zone can shift. A request with `timezone` and a daily, monthly or annual parameter is therefore
+refused as a whole (`timezone=UTC` is accepted): ask for the hourly values with `timezone` and for the daily ones in a
+request of their own.
 
 ## Shape and empty rows
 

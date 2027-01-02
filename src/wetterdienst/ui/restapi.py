@@ -2682,7 +2682,8 @@ def _stream_values(  # noqa: C901
             ndjson_head(metadata, settings_),
             frames,
             lambda df: cast("list[dict[str, Any]]", ValuesResult._to_dict(df)),  # noqa: SLF001
-            lambda stations_, rows_: _stream_end(stations_, rows_, search_report if rows else None),
+            # a `timezone` alone chooses no row and has no search to report
+            lambda stations_, rows_: _stream_end(stations_, rows_, search_report if set(rows) - {"timezone"} else None),
             failure,
         )
         return _stream_response(chunks, NDJSON_MEDIA_TYPE, metadata, ndjson=True)
@@ -3235,7 +3236,7 @@ def statistics(
     return _answer(content, request.format, metadata, tool=is_tool_request(http_request.scope))
 
 
-_ROW_OPTIONS = ("filter", "sort", "first", "by", "max_rows")
+_ROW_OPTIONS = ("filter", "sort", "first", "by", "max_rows", "timezone")
 _JOINED_EXAMPLE = {"filter": "filter=value<=-20,month=12", "having": "having=count>=100,searched<360"}
 #: the query parameters of `statistics` that are lists, which may be repeated; every other one is given once
 _STATISTICS_LISTS = ("parameters", "periods", "stations", "region")

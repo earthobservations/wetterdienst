@@ -123,6 +123,12 @@ class ResolvedRequest(BaseModel):
     periods: list[str] = Field(description="The periods read, oldest first.")
     start: Timestamp | None = Field(description="Start of the window applied, in UTC; null for no window.")
     end: Timestamp | None = Field(description="End of the window applied, in UTC; null for no window.")
+    timezone: str | None = Field(
+        default=None,
+        description="The `timezone` of a `values` request: a `timestamp` without an offset was read in it, and "
+        "`year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by its clock. Timestamps stay UTC. Only there "
+        "where one was given.",
+    )
     stations: StationsSelected | None = Field(
         description="The stations the answer is about; null for one that is not about stations, the warnings of "
         "`dwd/alerts` and the cells of `dwd/storm_cells`.",
@@ -815,7 +821,7 @@ def response_metadata(
     """
     from wetterdienst.ui.core import StationsRequest  # noqa: PLC0415
 
-    return result_metadata(
+    block = result_metadata(
         result,
         provider=request.provider,
         network=request.network,
@@ -823,6 +829,10 @@ def response_metadata(
         rows=rows,
         matched=isinstance(request, StationsRequest),
     )
+    if timezone := getattr(request, "timezone", None):
+        # `statistics` has it in the options of its search
+        block.request.timezone = timezone
+    return block
 
 
 def _stations_matched(result: StationsResult | _ValuesResult[Any, Any], listed: int) -> int | None:
@@ -1336,6 +1346,8 @@ def metadata_to_dict(metadata: ResponseMetadata) -> dict[str, Any]:
     # only the answer of `stations` has it
     if metadata.counts.stations_matched is None:
         exclude["counts"] = {"stations_matched"}
+    if metadata.request.timezone is None:
+        exclude["request"] = {"timezone"}
     return metadata.model_dump(mode="json", exclude=exclude)
 
 

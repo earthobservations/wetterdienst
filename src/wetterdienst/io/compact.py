@@ -257,6 +257,8 @@ def header_of(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     if request.get("start") is not None or request.get("end") is not None:
         lines.append(("window", f"{_window_bound(request.get('start'))}/{_window_bound(request.get('end'))}"))
     lines.append(("time", "UTC"))
+    if timezone := request.get("timezone"):
+        lines.append(("timezone", text_value(f"{timezone} (calendar and bare `timestamp`; stamps stay UTC)")))
     lines.append(_retrieved_line(block))
     lines.append(_producer_line(block))
     lines += _warning_lines(block)

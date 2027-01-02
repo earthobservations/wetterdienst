@@ -376,6 +376,11 @@ reports about its search, is under [Choose the rows](choose-the-rows.md).
 
   The most rows of the whole answer. Example: `max_rows=20`
 
+- **`timezone`** · text · optional
+
+  The clock by which `year`, `month`, `day`, `hour` and a `timestamp` without an offset are read, for values finer
+  than daily: [Local time](choose-the-rows.md#local-time). Example: `timezone=Europe/Berlin`
+
 <!-- /parameters -->
 
 ### Quality checks

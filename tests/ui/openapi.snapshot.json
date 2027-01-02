@@ -3470,10 +3470,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`.",
+              "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC, or of `timezone`; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`.",
               "title": "Filter"
             },
-            "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`."
+            "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC, or of `timezone`; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`."
           },
           {
             "name": "sort",
@@ -3550,6 +3550,24 @@
               "title": "Max Rows"
             },
             "description": "Return at most this many rows of the whole answer, the first of its order (after `filter`, `sort` and `first`), over all stations and parameters: for a short answer where many rows tie. What matched is still counted in `metadata.search`, and a `rows-capped` warning says how many of how many are returned."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone by whose clock `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` are read, by name: `Europe/Berlin`. A `timestamp` without an offset is read in it too, so that `2024-06-15` is the local day. Timestamps of the answer stay UTC. Only for values finer than daily: a daily value's stamp names its day and cannot be moved, so a request with a daily or coarser parameter is refused. Default UTC.",
+              "title": "Timezone"
+            },
+            "description": "The time zone by whose clock `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` are read, by name: `Europe/Berlin`. A `timestamp` without an offset is read in it too, so that `2024-06-15` is the local day. Timestamps of the answer stay UTC. Only for values finer than daily: a daily value's stamp names its day and cannot be moved, so a request with a daily or coarser parameter is refused. Default UTC."
           },
           {
             "name": "with_progress",
@@ -7727,6 +7745,18 @@
             "title": "End",
             "description": "End of the window applied, in UTC; null for no window."
           },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The `timezone` of a `values` request: a `timestamp` without an offset was read in it, and `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by its clock. Timestamps stay UTC. Only there where one was given."
+          },
           "stations": {
             "anyOf": [
               {
@@ -8484,6 +8514,18 @@
             ],
             "title": "End",
             "description": "End of the window applied, in UTC; null for no window."
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The `timezone` of a `values` request: a `timestamp` without an offset was read in it, and `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by its clock. Timestamps stay UTC. Only there where one was given."
           },
           "stations": {
             "anyOf": [
@@ -9401,6 +9443,18 @@
             ],
             "title": "End",
             "description": "End of the window applied, in UTC; null for no window."
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The `timezone` of a `values` request: a `timestamp` without an offset was read in it, and `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by its clock. Timestamps stay UTC. Only there where one was given."
           },
           "stations": {
             "anyOf": [

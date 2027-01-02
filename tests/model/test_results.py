@@ -341,7 +341,7 @@ def test_the_signatures_the_documentation_shows_are_the_ones_the_results_have() 
         "ValuesResult.filtered_by_sql": "(self, sql: 'str') -> 'Self'",
         "ValuesResult.selected_rows": (
             "(self, *, filter: 'str | None' = None, sort: 'str | None' = None, first: 'int | str | None' = None, "
-            "by: 'str | None' = None, max_rows: 'int | str | None' = None) -> 'Self'"
+            "by: 'str | None' = None, max_rows: 'int | str | None' = None, timezone: 'str | None' = None) -> 'Self'"
         ),
         "ValuesResult.to_dict": "(self, *, with_metadata: 'bool' = False, with_stations: 'bool' = False) -> '_DictT'",
         "ValuesResult.to_json": (

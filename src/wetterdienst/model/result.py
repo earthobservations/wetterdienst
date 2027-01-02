@@ -1181,6 +1181,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         first: int | str | None = None,
         by: str | None = None,
         max_rows: int | str | None = None,
+        timezone: str | None = None,
     ) -> Self:
         """Choose the rows of this result as `filter`, `sort`, `first` and `by` say, and return a new result of them.
 
@@ -1188,7 +1189,8 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         function (`RowSelection`), so the two give the same rows; asked of the reader it is done station by station
         as the values arrive and holds only the rows chosen, asked of the result the rows are held already. This
         result is left as it is. `search` of the new result counts what this one holds: the values it was read with,
-        if it was read with options, are counted as that read did.
+        if it was read with options, are counted as that read did. `timezone` is the time zone by whose clock `year`,
+        `month`, `day` and `hour` are read, for sub-daily values.
 
         Raises:
             RowSelectionError: an option whose text cannot be read.
@@ -1203,6 +1205,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
             RowSelectionRefusedError,
             Searched,
             parse_row_selection,
+            refuse_zone_for,
             searched_of,
             station_names,
         )
@@ -1218,8 +1221,9 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
 
         names = ParameterNames.of(self.stations.parameters, humanize=options.humanize)
         selection = parse_row_selection(
-            filter=filter, sort=sort, first=first, by=by, max_rows=max_rows, parameters=names
+            filter=filter, sort=sort, first=first, by=by, max_rows=max_rows, timezone=timezone, parameters=names
         )
+        refuse_zone_for(timezone, self.stations.parameters)
         if selection is None:
             return self
         if "parameter" not in self.df.columns:

@@ -20,7 +20,9 @@ cost.
 
 from __future__ import annotations
 
+import difflib
 import math
+import zoneinfo
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
@@ -477,3 +479,42 @@ def parse_columns(
             raise scanner.fail(f"`{column}` is named twice", expected="each column once", hint=example, at=offset)
         keys.append(SortKey(column, descending))
     return tuple(keys)
+
+
+#: the names of UTC, whose calendar is the one without a `timezone`, so that a value of any resolution takes them
+_UTC_NAMES: Final = frozenset(
+    {"UTC", "Etc/UTC", "UCT", "Etc/UCT", "Universal", "Etc/Universal", "Zulu", "Etc/Zulu", "GMT", "Etc/GMT"}
+)
+#: names a system's zone database lists which are no time zone a caller can mean
+_NO_ZONE_NAMES: Final = frozenset({"Factory", "localtime", "posixrules"})
+
+
+def _zone_names() -> frozenset[str]:
+    """Name the time zones: those of the system's zone database, else those of the `tzdata` package."""
+    return frozenset(zoneinfo.available_timezones()) - _NO_ZONE_NAMES
+
+
+def _read_timezone(timezone: str | None) -> str | None:
+    """Read `timezone`, the name of a time zone in the case it is written in, None where none is given."""
+    if timezone is None or timezone == "":
+        return None
+    name = str(timezone).strip()
+    if name in _UTC_NAMES:
+        return name
+    names = _zone_names()
+    if name in names:
+        return name
+    close = next((known for known in sorted(names) if known.lower() == name.lower()), None)
+    if close is None:
+        close = next(iter(difflib.get_close_matches(name, sorted(names), n=1)), None)
+    hint = f"did you mean {close}? " if close else ""
+    if name[:1] in "+-" or name.upper().startswith(("UTC+", "UTC-", "GMT+", "GMT-")):
+        # `Etc/GMT-1` is UTC+1: the sign of these names is the other way round, so none is suggested
+        hint = "give the zone by the name of a place, which also follows its summer time. "
+    raise _refusal(
+        "timezone",
+        "not the name of a time zone",
+        found=repr(name[:40]),
+        expected="the name of a time zone of the IANA database, or UTC",
+        hint=f"{hint}Example: timezone=Europe/Berlin",
+    )

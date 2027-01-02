@@ -137,7 +137,8 @@ caveats are on [How each check judges](../../data/plausibility/judging.md).
 
 ## Choose the rows
 
-`values().all()` and `query()` take `filter`, `sort`, `first`, `by` and `max_rows`, the same words as the REST API.
+`values().all()` and `query()` take `filter`, `sort`, `first`, `by`, `max_rows` and
+[`timezone`](../restapi/choose-the-rows.md#local-time), the same words as the REST API.
 They choose rows as the stations are read, so only the chosen rows are held:
 
 ```{code-cell}

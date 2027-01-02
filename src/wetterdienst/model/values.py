@@ -49,6 +49,7 @@ from wetterdienst.model.row_selection import (
     RowsOverLimitError,
     Searched,
     parse_row_selection,
+    refuse_zone_for,
     searched_of,
     station_names,
     wide_value_columns,
@@ -668,6 +669,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         stations one by one and cannot give it (`RowSelectionRefusedError`). `whole` is `all`, which can.
         """
         selection = parse_row_selection(**rows, parameters=self._row_names())
+        # with or without a choice of rows: a `timezone` is taken by sub-daily values alone
+        refuse_zone_for(rows.get("timezone"), self._sr.parameters)
         if selection is None:
             return None
         if not self._sr.options.tidy:
@@ -814,9 +817,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         `filter`, `sort`, `first` and `by` choose the rows of each station (`RowSelection`): the readings that meet the
         conditions, the first of each group in the order of `sort`. They are applied to a station after it is counted
         for a `rank` and for `min_coverage`, so that they change which rows come back and never which stations are read.
-        Each result carries what was searched of its station (`ValuesResult.search`). A `by` that spans stations needs
-        the whole answer, and is refused here: use `all`. `max_rows` caps the answer, which `query` has station by
-        station: each station's rows are cut to it, and the cap of the whole is the caller's (`all` does it).
+        Each result carries what was searched of its station (`ValuesResult.search`). `timezone` is the name of a time
+        zone by whose clock `year`, `month`, `day` and `hour` are read, in `filter`, `by` and `sort`, for sub-daily
+        values; the timestamps stay UTC, and `start` and `end` are the instants given (pass them with a time zone). A
+        `by` that spans stations needs the whole answer, and is refused here: use `all`. `max_rows` caps the answer,
+        which `query` has station by station: each station's rows are cut to it, and the cap of the whole is the
+        caller's (`all` does it).
 
         A request that the server holds to a timeout and that may answer in part (`util.cancellation.partial_answers`)
         has the walk end between two stations, once one is read, where the time to answer is here, with the warning
