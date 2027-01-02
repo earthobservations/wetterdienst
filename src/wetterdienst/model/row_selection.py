@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import difflib
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Final, TypedDict
+from typing import TYPE_CHECKING, ClassVar, Final, TypedDict
 
 from wetterdienst.exceptions import RequestError
 
@@ -990,7 +990,7 @@ def _resolutions_refusal(names: ParameterNames) -> RowSelectionRefusedError:
     return RowSelectionRefusedError(msg)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Searched:
     """What a selection looked at: per station and series the values searched, those expected and the span searched.
 
@@ -1020,6 +1020,15 @@ class Searched:
     stations_read: int | None = None
     #: how many series `to_dict` lists: a tool lists fewer, so that the report does not take its budget
     listed: int = MAX_REPORTED_SERIES
+
+    #: it holds a frame, as the results do, and is as unhashable
+    __hash__: ClassVar[None] = None
+
+    def __eq__(self, other: object) -> bool:
+        """Compare with another report by its fields, the series by what their frame holds (GH-5471)."""
+        from wetterdienst.model.result import _equal_by_fields  # noqa: PLC0415
+
+        return _equal_by_fields(self, other)
 
     @property
     def matched_total(self) -> int:

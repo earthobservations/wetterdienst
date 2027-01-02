@@ -12,6 +12,7 @@ import pytest
 
 from wetterdienst import Settings
 from wetterdienst.model import result as result_module
+from wetterdienst.model.group_statistics import StatisticsResult
 from wetterdienst.model.history import TimeseriesHistory
 from wetterdienst.model.result import (
     HistoryResult,
@@ -605,3 +606,33 @@ def test_a_result_with_no_rows_left_is_of_no_file(cut: object, *, is_empty: bool
     assert cut_result.df.is_empty() is is_empty
     assert cut_result.data_updated_at == (None if is_empty else updated)
     assert result.data_updated_at == updated
+
+
+def test_results_with_a_search_and_statistics_compare_by_what_they_hold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The report of a search and the series of statistics hold frames too (GH-5471)."""
+    from tests.model.statistics_stub import serve_custom  # noqa: PLC0415
+
+    day = dt.datetime(2024, 6, 15, tzinfo=dt.UTC)
+
+    def read(value: float) -> tuple[ValuesResult, StatisticsResult, StatisticsResult]:
+        serve_custom(monkeypatch, {"01048": {day: value}})
+        request = DwdObservationRequest(parameters=[("daily", "climate_summary", "temperature_air_mean_2m")], start=day, end=day)
+        stations = request.filter_by_station_id("01048")
+        rows = stations.values().all(sort="value", first=1)
+        groups = stations.values().statistics("mean")
+        return rows, groups, stations.values().statistics("mean", by="year")
+
+    rows, groups, by_year = read(1.0)
+    again_rows, again_groups, _ = read(1.0)
+    other_rows, other_groups, _ = read(2.0)
+    assert rows == again_rows
+    assert rows.search == again_rows.search
+    assert groups == again_groups
+    assert rows != other_rows
+    assert rows.search == rows.search
+    assert groups != other_groups
+    assert groups != by_year
+    assert groups != rows
+    for unhashable in (rows.search, groups, groups.series[0]):
+        with pytest.raises(TypeError, match="unhashable"):
+            hash(unhashable)

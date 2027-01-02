@@ -444,6 +444,13 @@ def _same(left: object, right: object) -> bool:
     return bool(left == right)
 
 
+def _equal_by_fields(self: object, other: object) -> bool:
+    """Say whether two dataclasses of one class are equal in every compared field, frames by what they hold."""
+    if type(other) is not type(self):
+        return NotImplemented
+    return all(_same(getattr(self, f.name), getattr(other, f.name)) for f in fields(cast("Any", self)) if f.compare)
+
+
 class _EqualByFields:
     """Make the results compare by what they hold, and keep them unhashable.
 
@@ -462,9 +469,7 @@ class _EqualByFields:
 
     def __eq__(self, other: object) -> bool:
         """Compare with another result by its fields."""
-        if type(other) is not type(self):
-            return NotImplemented
-        return all(_same(getattr(self, f.name), getattr(other, f.name)) for f in fields(cast("Any", self)) if f.compare)
+        return _equal_by_fields(self, other)
 
 
 def _draw_chart(
