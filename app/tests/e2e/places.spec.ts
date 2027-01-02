@@ -34,10 +34,13 @@ const names = (page: Page) => page.locator('article h3')
 const entry = (page: Page, name: string) => page.getByRole('article', { name })
 const notice = (page: Page) => page.getByRole('region', { name: /Notifications/ }).locator('li[data-slot="base"]').first()
 const status = (page: Page) => page.getByTestId('places-status')
+/** The hosts the app's tiles come from (`{s}.tile.openstreetmap.org`, utils/map-tiles.ts) */
+const TILE_HOSTS = new Set(['a', 'b', 'c'].map(server => `${server}.tile.openstreetmap.org`))
+
 /** The map's tiles, which are asked of OpenStreetMap: the mock answers them, and no request leaves the machine */
 function tileRequests(page: Page) {
   const asked: string[] = []
-  page.on('request', request => new URL(request.url()).hostname.endsWith('tile.openstreetmap.org') && asked.push(request.url()))
+  page.on('request', request => TILE_HOSTS.has(new URL(request.url()).hostname) && asked.push(request.url()))
   return asked
 }
 
@@ -310,7 +313,8 @@ test('is reached by a star in the header on a phone', async ({ page, baseURL }) 
   await expect(page.getByTestId('header-places')).toHaveAttribute('aria-current', 'page')
 })
 
-test('leaves the header of a phone with large browser text no wider than the screen: the star goes, and the Menu has the page', async ({ page, baseURL }) => {
+test('leaves the header of a phone with large browser text no wider than the screen: the star goes, and the Menu has the page', async ({ page, baseURL, browserName }) => {
+  test.skip(browserName !== 'chromium', 'the browser\'s text size is set over CDP, which is Chromium\'s')
   await page.setViewportSize({ width: 360, height: 700 })
   // the browser's own text size, which the `rem` of a media query follows (a size set on the page's root would not)
   const session = await page.context().newCDPSession(page)
