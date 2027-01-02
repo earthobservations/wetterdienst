@@ -2590,14 +2590,14 @@
     "climate": {
       "station": {
         "title": "Vælg en station",
-        "text": "Søg en station på navn, eller vælg den på kortet, i Tyskland eller et andet sted i verden. Her er det Hamburg-Fuhlsbüttel."
+        "text": "Søg en station på navn, eller vælg den på kortet, i Tyskland eller et andet sted i verden. Her er det Hamburg-Fuhlsbüttel. “{change}” åbner søgningen igen."
       },
       "chart": {
         "title": "Læs diagrammet",
-        "text": "Linjerne er temperaturen, som aflæses til venstre; søjlerne er nedbøren, som aflæses til højre. Hver måned er dens gennemsnit over referenceperioden, som du kan ændre over diagrammet."
+        "text": "Linjerne er temperaturen, som aflæses til venstre; søjlerne er nedbøren, som aflæses til højre. Hver måned er sit gennemsnit over referenceperioden, som du kan ændre over diagrammet."
       },
       "days": {
-        "title": "Tærskeldøgn",
+        "title": "Tærskeldage",
         "text": "Hvert diagram tæller år for år døgnene ud over en tærskel, for eksempel frostdøgn eller varme dage. En hul søjle er et år, hvor der mangler dage."
       },
       "records": {

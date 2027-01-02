@@ -2590,7 +2590,7 @@
     "climate": {
       "station": {
         "title": "Elegir una estación",
-        "text": "Busca una estación por su nombre o elígela en el mapa, en Alemania o en cualquier lugar del mundo. Aquí es Hamburgo-Fuhlsbüttel."
+        "text": "Busca una estación por su nombre o elígela en el mapa, en Alemania o en cualquier lugar del mundo. Aquí es Hamburgo-Fuhlsbüttel. «{change}» vuelve a abrir la búsqueda."
       },
       "chart": {
         "title": "Leer el gráfico",

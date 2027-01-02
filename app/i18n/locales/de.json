@@ -2590,7 +2590,7 @@
     "climate": {
       "station": {
         "title": "Station wählen",
-        "text": "Suche eine Station nach Namen oder wähle sie auf der Karte, in Deutschland oder überall auf der Welt. Hier ist es Hamburg-Fuhlsbüttel."
+        "text": "Suche eine Station nach Namen oder wähle sie auf der Karte, in Deutschland oder überall auf der Welt. Hier ist es Hamburg-Fuhlsbüttel. „{change}“ öffnet die Suche wieder."
       },
       "chart": {
         "title": "Das Diagramm lesen",

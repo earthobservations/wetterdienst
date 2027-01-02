@@ -2590,14 +2590,14 @@
     "climate": {
       "station": {
         "title": "Wybierz stację",
-        "text": "Wyszukaj stację po nazwie lub wybierz ją na mapie, w Niemczech lub gdziekolwiek na świecie. Tutaj to Hamburg-Fuhlsbüttel."
+        "text": "Wyszukaj stację po nazwie lub wybierz ją na mapie, w Niemczech lub gdziekolwiek na świecie. Tutaj to Hamburg-Fuhlsbüttel. „{change}” otwiera wyszukiwanie ponownie."
       },
       "chart": {
         "title": "Czytaj wykres",
         "text": "Linie to temperatura, odczytywana po lewej, słupki to opady, odczytywane po prawej. Każdy miesiąc to jego średnia z okresu odniesienia, który można zmienić nad wykresem."
       },
       "days": {
-        "title": "Dni progowe",
+        "title": "Dni charakterystyczne",
         "text": "Każdy wykres liczy rok po roku dni powyżej lub poniżej progu, na przykład dni przymrozkowe lub upalne. Pusty słupek to rok z brakującymi dniami."
       },
       "records": {

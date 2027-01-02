@@ -2590,14 +2590,14 @@
     "climate": {
       "station": {
         "title": "Vyber stanici",
-        "text": "Vyhledej stanici podle názvu nebo ji vyber na mapě, v Německu nebo kdekoli na světě. Tady je to Hamburg-Fuhlsbüttel."
+        "text": "Vyhledej stanici podle názvu nebo ji vyber na mapě, v Německu nebo kdekoli na světě. Tady je to Hamburg-Fuhlsbüttel. Tlačítkem „{change}“ se hledání otevře znovu."
       },
       "chart": {
         "title": "Jak číst graf",
         "text": "Čáry jsou teplota, čte se vlevo; sloupce jsou srážky, čtou se vpravo. Každý měsíc je jeho průměr za referenční období, které lze změnit nad grafem."
       },
       "days": {
-        "title": "Prahové dny",
+        "title": "Charakteristické dny",
         "text": "Každý graf počítá rok po roce dny za prahovou hodnotou, například mrazové nebo tropické dny. Dutý sloupec je rok, kterému chybí dny."
       },
       "records": {

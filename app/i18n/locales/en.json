@@ -2590,7 +2590,7 @@
     "climate": {
       "station": {
         "title": "Choose a station",
-        "text": "Search a station by name or pick it on the map, in Germany or anywhere in the world. Here it is Hamburg-Fuhlsbüttel."
+        "text": "Search a station by name or pick it on the map, in Germany or anywhere in the world. Here it is Hamburg-Fuhlsbüttel. “{change}” opens the search again."
       },
       "chart": {
         "title": "Read the chart",

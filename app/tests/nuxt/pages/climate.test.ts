@@ -233,6 +233,17 @@ describe('the climate of a place', () => {
     expect(result(wrapper).find('svg[role="img"]').exists()).toBe(true)
   })
 
+  it('tells the tour of a partial answer as a failure, and asks again for it', async () => {
+    change = answer => Object.assign(answer.metadata!, { warnings: [{ code: 'file-skipped', message: 'A file was not delivered.' }] })
+    const wrapper = await mountAt('/climate?station=01975')
+    const status = () => (wrapper.vm as any).tourStatus
+    await vi.waitFor(() => expect(status().chart.failure).toContain('DWD'))
+    expect(status().chart.drawn).toBe(false)
+    change = () => {}
+    expect((wrapper.vm as any).tourRetry()).toBe(true)
+    await vi.waitFor(() => expect(status().chart).toEqual({ drawn: true, failure: null }))
+  })
+
   it('asks for the threshold days only when they are shown, and the chart once', async () => {
     const wrapper = await mountAt('/climate?station=01975&view=days')
     const days = () => wrapper.find('[data-testid="climate-days-result"]')

@@ -47,7 +47,7 @@ export function climateTourSteps(
     {
       target: '[data-tour="climate-station"]',
       title: () => t('tour.climate.station.title'),
-      text: () => t('tour.climate.station.text'),
+      text: () => t('tour.climate.station.text', { change: t('compare.change') }),
       ready: () => status()?.stationReady ?? false,
       failure: stationFailure,
     },

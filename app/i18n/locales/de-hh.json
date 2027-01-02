@@ -2590,11 +2590,11 @@
     "climate": {
       "station": {
         "title": "Station utsöken",
-        "text": "Söök en Station mit Naam oder söök ehr op de Koort ut, in Düütschland oder allerwegens op de Welt. Hier is dat Hamborg-Fuhlsbüttel."
+        "text": "Söök en Station mit Naam oder söök ehr op de Koort ut, in Düütschland oder allerwegens op de Welt. Hier is dat Hamborg-Fuhlsbüttel. „{change}“ maakt de Söök wedder apen."
       },
       "chart": {
         "title": "Dat Diagramm lesen",
-        "text": "De Lienen sünd de Temperatur, links aftolesen, de Balkens de Nedderslag, rechts aftolesen. Elk Maand is sien Middel över den Betogstietruum, den du baven dat Diagramm ännerst."
+        "text": "De Lienen sünd de Temperatur, links aftolesen, de Balkens de Nedderslag, rechts aftolesen. Elk Maand is sien Middel över den Vergliekstietruum, den du baven dat Diagramm ännerst."
       },
       "days": {
         "title": "Kenndaag",
@@ -2606,7 +2606,7 @@
       },
       "share": {
         "title": "Delen",
-        "text": "„{button}“ gifft di en Link op disse Siet mit dien Station, Ansicht un Betogstietruum."
+        "text": "„{button}“ gifft di en Link op disse Siet mit dien Station, Ansicht un Vergliekstietruum."
       }
     },
     "stripes": {

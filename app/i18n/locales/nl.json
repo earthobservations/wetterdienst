@@ -2590,7 +2590,7 @@
     "climate": {
       "station": {
         "title": "Een station kiezen",
-        "text": "Zoek een station op naam of kies het op de kaart, in Duitsland of waar ook ter wereld. Hier is het Hamburg-Fuhlsbüttel."
+        "text": "Zoek een station op naam of kies het op de kaart, in Duitsland of waar ook ter wereld. Hier is het Hamburg-Fuhlsbüttel. “{change}” opent het zoeken opnieuw."
       },
       "chart": {
         "title": "De grafiek lezen",
