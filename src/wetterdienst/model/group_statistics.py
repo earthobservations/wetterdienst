@@ -53,7 +53,7 @@ import logging
 import re
 import sys
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from wetterdienst.exceptions import RequestError
 from wetterdienst.model import reference as reference_period
@@ -1799,7 +1799,7 @@ def condition_expr(condition: Condition) -> pl.Expr:
 # ----------------------------------------------------------------------------------------------------------------
 
 
-@dataclass
+@dataclass(eq=False)
 class SeriesStatistics:
     """The statistics of one station's series: who it is, how much of it was searched, its groups and their statistics.
 
@@ -1845,6 +1845,15 @@ class SeriesStatistics:
     #: with `trend`, how many values each group lacks that `max_missing` let in, of all groups: the trends are of
     #: those `having`, `first` and `max_rows` leave out too
     all_lacks: list[int] | None = None
+
+    #: it holds a frame and is mutable: unhashable
+    __hash__: ClassVar[None] = None
+
+    def __eq__(self, other: object) -> bool:
+        """Compare with other statistics by their fields, the groups by what their frame holds (GH-5471)."""
+        from wetterdienst.model.result import _equal_by_fields  # noqa: PLC0415
+
+        return _equal_by_fields(self, other)
 
 
 def _report_of(report: Mapping[str, Any] | None, series: _SeriesIn) -> dict[str, Any]:
@@ -2789,7 +2798,7 @@ def _best_rank(series: SeriesStatistics) -> int:
     return int(best) if isinstance(best, int) else sys.maxsize
 
 
-@dataclass
+@dataclass(eq=False)
 class StatisticsResult:
     """What `statistics` answers: the series with their groups, the options, the window and the totals.
 
@@ -2811,9 +2820,18 @@ class StatisticsResult:
     tied: int = 0
     capped: tuple[int, int] | None = None
     data_updated_at: dt.datetime | None = None
-    warnings_made: bool = field(default=False, repr=False)
+    warnings_made: bool = field(default=False, repr=False, compare=False)
     #: what the call that made this result said, those of its stations first, as `ValuesResult.warnings` (GH-4895)
-    warnings: list[ResponseWarning] = field(default_factory=list, repr=False)
+    warnings: list[ResponseWarning] = field(default_factory=list, repr=False, compare=False)
+
+    #: it holds frames and is mutable: unhashable
+    __hash__: ClassVar[None] = None
+
+    def __eq__(self, other: object) -> bool:
+        """Compare with another result by what it holds, as the other results do: not by its warnings (GH-5471)."""
+        from wetterdienst.model.result import _equal_by_fields  # noqa: PLC0415
+
+        return _equal_by_fields(self, other)
 
     def head(self, groups: int, *, drop_empty: bool = False) -> StatisticsResult:
         """Keep the first `groups` groups of the answer: by rank under `per=none`, else in the order of the answer.
