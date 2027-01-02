@@ -9,6 +9,7 @@ import Meteogram from '~/components/Meteogram.vue'
 import PlaceStations from '~/components/PlaceStations.vue'
 import SavePlace from '~/components/SavePlace.vue'
 import StationPicker from '~/components/StationPicker.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import TourStartButton from '~/components/TourStartButton.vue'
 import UvPollenPanel from '~/components/UvPollenPanel.vue'
 import { fetchRetrying } from '~/utils/fetch-retry'
@@ -743,6 +744,7 @@ defineExpose({
 
 <template>
   <div class="page-body">
+    <ToolExamples v-if="!example && !selectedStation && !place && !query.station && !query.lat" tool="forecast" />
     <ToolWorkbench>
       <template #setup>
         <!-- Station search -->
@@ -840,7 +842,7 @@ defineExpose({
       <template #result>
         <div ref="resultRegion" tabindex="-1" class="outline-none">
           <!-- the station of the link could not be looked up (GH-4964): told as that, with the link as it is and no other station in its place; the notice stays while its Retry is under way -->
-          <div v-if="stationNoticeShown" ref="stationNotice" data-testid="forecast-station-outage">
+          <div v-if="stationNoticeShown" ref="stationNotice" data-testid="forecast-station-outage" data-example-result>
             <UAlert color="error" variant="subtle" icon="i-ph-warning-circle">
               <template #title>
                 <span :key="stationOutages" role="alert" data-testid="forecast-station-outage-text">{{ t('meteogram.stationLookupFailed') }}</span>
@@ -852,13 +854,13 @@ defineExpose({
           </div>
 
           <!-- Loading state -->
-          <div v-else-if="pending" class="flex items-center justify-center gap-3 py-12 text-gray-500 dark:text-gray-400">
+          <div v-else-if="pending" data-example-result class="flex items-center justify-center gap-3 py-12 text-gray-500 dark:text-gray-400">
             <UIcon name="i-ph-circle-notch" class="w-6 h-6 animate-spin text-primary-600 dark:text-primary-500" />
             <span>{{ t('meteogram.loading') }}</span>
           </div>
 
           <!-- Error state: the forecast's values could not be read; a Retry asks for them again (GH-4964) -->
-          <div v-else-if="error" ref="valuesNotice" data-testid="forecast-values-failed">
+          <div v-else-if="error" ref="valuesNotice" data-testid="forecast-values-failed" data-example-result>
             <UAlert color="error" variant="subtle" icon="i-ph-warning-circle">
               <template #title>
                 <span role="alert">{{ error }}</span>
@@ -874,7 +876,9 @@ defineExpose({
             <template #header>
               <div class="flex flex-wrap items-center gap-2">
                 <UIcon name="i-ph-cloud-sun" class="text-primary-600 dark:text-primary-500" />
-                <span class="min-w-0 break-words text-lg font-bold">{{ selectedStation.name }}</span>
+                <h2 class="min-w-0 break-words text-lg font-bold" data-example-result>
+                  {{ selectedStation.name }}
+                </h2>
                 <span class="text-gray-500 dark:text-gray-400 text-sm">({{ selectedStation.station_id }})</span>
                 <!-- one item of the row, so that the two wrap together -->
                 <div class="ml-auto flex items-center gap-2">
