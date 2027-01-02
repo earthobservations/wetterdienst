@@ -35,6 +35,8 @@ _GeosphereObservationMetadataSpec = {
                 {
                     "name": DATASET_NAME_DEFAULT,
                     "name_original": "klima-v2-10min",
+                    # "DOI: https://doi.org/10.60669/8fya-7x87", data.hub.geosphere.at/dataset/klima-v2-10min?lang=en
+                    "doi": "10.60669/8fya-7x87",
                     "grouped": True,
                     "parameters": [
                         {
@@ -166,6 +168,8 @@ _GeosphereObservationMetadataSpec = {
                 {
                     "name": DATASET_NAME_DEFAULT,
                     "name_original": "klima-v2-1h",
+                    # "DOI: https://doi.org/10.60669/9bdm-yq93", data.hub.geosphere.at/dataset/klima-v2-1h?lang=en
+                    "doi": "10.60669/9bdm-yq93",
                     "grouped": True,
                     "parameters": [
                         {
@@ -277,6 +281,8 @@ _GeosphereObservationMetadataSpec = {
                 {
                     "name": DATASET_NAME_DEFAULT,
                     "name_original": "klima-v2-1d",
+                    # "DOI: https://doi.org/10.60669/gs6w-jd70", data.hub.geosphere.at/dataset/klima-v2-1d?lang=en
+                    "doi": "10.60669/gs6w-jd70",
                     "grouped": True,
                     "parameters": [
                         {
@@ -380,6 +386,8 @@ _GeosphereObservationMetadataSpec = {
                 {
                     "name": DATASET_NAME_DEFAULT,
                     "name_original": "klima-v2-1m",
+                    # "DOI: https://doi.org/10.60669/923n-p390", data.hub.geosphere.at/dataset/klima-v2-1m?lang=en
+                    "doi": "10.60669/923n-p390",
                     "grouped": True,
                     "parameters": [
                         {

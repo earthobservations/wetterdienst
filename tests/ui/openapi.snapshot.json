@@ -11432,6 +11432,30 @@
         ],
         "title": "_AlertsWithMetadataOgcFeatureCollection"
       },
+      "_DatasetDoi": {
+        "properties": {
+          "resolution": {
+            "type": "string",
+            "title": "Resolution"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "doi": {
+            "type": "string",
+            "title": "Doi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resolution",
+          "dataset",
+          "doi"
+        ],
+        "title": "_DatasetDoi",
+        "description": "The DOI a provider states for citing one of the datasets asked for."
+      },
       "_EstimateStation": {
         "properties": {
           "resolution": {
@@ -12765,6 +12789,13 @@
               }
             ],
             "title": "Attribution"
+          },
+          "dataset_dois": {
+            "items": {
+              "$ref": "#/components/schemas/_DatasetDoi"
+            },
+            "type": "array",
+            "title": "Dataset Dois"
           }
         },
         "type": "object",

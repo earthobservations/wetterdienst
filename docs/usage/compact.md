@@ -168,7 +168,8 @@ A reader ignores a key of the header and a column of a table it does not know: a
 **The header** has these keys, in this order, each once but the warnings and `next`:
 
 - `provider`: the provider's English name and `(provider/network)`; `license`: the identifier of the licence and the
-  URL of its terms, or `not stated by the provider`; `attribution`: the credit line to cite, or `none stated`; `source`:
+  URL of its terms, or `not stated by the provider`; `attribution`: the credit line to cite, or `none stated`; `cite`,
+  only where the provider states a DOI for a dataset asked for: each as `doi:... (resolution/dataset)`; `source`:
   the provider's URL; `processing`: what wetterdienst did to the data (the same text for every provider);
 
 - `window`: the `start/end` of the window the request read in UTC (`..` for a side it has none), where it has one;

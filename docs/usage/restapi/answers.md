@@ -121,6 +121,9 @@ The answer, shortened:
 - `provider.attribution` is the credit line to give, in the provider's own words where it states one (DWD's
   "Source: Deutscher Wetterdienst"), else its name as the rights holder; `null` where the provider states or asks for
   none. **Cite `attribution`.** `copyright` is the rights holder's notice, for information.
+- `provider.dataset_dois` is there where the provider states a DOI for a dataset you asked for: a list of `resolution`,
+  `dataset` and `doi`. Compact text has it in a `cite:` line. Which datasets have one is on
+  [licences and credit lines](../../data/provider/licenses.md#datasets-with-a-doi).
 - All providers are listed with licence and credit line on
   [licences and credit lines](../../data/provider/licenses.md).
 
@@ -351,6 +354,7 @@ A format with no body for the block carries it in headers, and so does every JSO
 - A text with more than ASCII (such as "© Météo-France"), or a character a header cannot carry, is percent-encoded
   UTF-8; `urllib.parse.unquote` reads it back.
 - The CSV and image formats are otherwise the data alone.
+- `provider.dataset_dois` has no header: the DOI is in the block and in compact text only.
 - The command line prints the block in its JSON and GeoJSON as REST does, and nothing of it in CSV. The MCP tools return
   the REST answer, and so the block.
 - `X-Wetterdienst-Elevation` and `-Elevation-Corrected` are left out where the value is `null` or empty.
