@@ -56,9 +56,11 @@ const router = useRouter()
 const defaultView = useDefaultPlaceView(MOSMIX, !!props.example, () => takeAddress())
 // the address, or for the tour's copy a query of its own that holds the example and does not change, or what a link to the default place would say
 const query = computed<Record<string, any>>(() => props.example ?? (defaultView.query.value ? { ...route.query, ...defaultView.query.value } : route.query))
-// nothing is written while the default place is shown: the saved places are in no address
+// nothing is written while the default place is shown: the saved places are in no address. Nor while a step in the history is on its way (GH-5483): an answer that
+// arrives then would write the view being left over the entry arrived at
+const stepping = useHistoryStep()
 function replaceQuery(next: Record<string, any>) {
-  if (!props.example && !defaultView.entry.value)
+  if (!props.example && !defaultView.entry.value && !stepping())
     void router.replace({ query: next }).catch(() => {})
 }
 
