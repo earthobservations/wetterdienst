@@ -218,13 +218,20 @@ test.describe('Ask the weather', () => {
 
   test('the header search finds a saved place before the stations, and leads where the station found by name leads', async ({ page, baseURL }) => {
     await withSaved(page, [hamburgObservation])
-    await backend(page, baseURL!)
+    const mock = await backend(page, baseURL!)
+    // the map's list has the station: without it the map drops the station of the address once the list is in (GH-5473)
+    const stations = mock.handlers.stations!
+    mock.handlers.stations = (url, route) => url.searchParams.get('network') === 'observation' && !url.searchParams.has('stations')
+      ? { stations: [HAMBURG_CLIMATE] }
+      : stations(url, route)
     await page.goto('/glossary')
     await page.keyboard.press('Control+k')
     await page.getByRole('dialog').getByRole('combobox').fill('hamburg')
     const first = page.getByRole('dialog').getByRole('option').first()
     await expect(first).toContainText('Saved place, Hamburg-Fuhlsbüttel')
     await first.click()
+    // the station is picked once the map has its list, and the address keeps it
+    await expect(page.getByTestId('map-station-name')).toHaveText('Hamburg-Fuhlsbüttel')
     await expect(page).toHaveURL(/\/map\?layer=measured&station=01975/)
   })
 

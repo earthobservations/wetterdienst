@@ -17,6 +17,7 @@ export type HighlightMenu = { viewportRef?: HTMLElement | { $el: HTMLElement } |
  * - **Otherwise the first row that is a choice of the best group is highlighted** once there is one (`highlightFirst`: the key that does it, Home, which the search
  *   box of the menu answers by highlighting the first row that is not disabled, public behaviour of the menu), where Reka itself would leave it on a station or on none;
  *   also where the group that was awaited is gone with nothing to put in its place (the list is drawn again, and nothing is highlighted).
+ * - **Enter takes the only row of a list** where the menu has highlighted none (GH-5482).
  * - **Enter takes nothing while the group that ranks first is still awaited** (`awaiting`: its rows of the text before are listed, greyed) **unless the reader
  *   moved the highlight**: with the old places disabled, the menu moves the highlight to the first current station, and Enter would take it where the reader
  *   expected the first place. The reader presses it again once the places are there, as in the palette (GH-4775).
@@ -97,6 +98,17 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
           // before the menu's own handler, which would take the highlighted row
           event.preventDefault()
           event.stopPropagation()
+          return
+        }
+        // the only row of the list is what Enter takes, highlighted or not: where the rows are drawn after the text is typed, the menu finds its chosen row not yet drawn
+        // and leaves the highlight on none
+        const rows = content()?.querySelectorAll('[role="option"]')
+        const only = rows?.length === 1 ? rows[0] : null
+        // (not with a modifier, which the menu's own Enter passes over too)
+        if (only && isChoice(only) && !highlightedRow() && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          event.preventDefault()
+          event.stopPropagation()
+          ;(only as HTMLElement).click()
         }
         return
       }

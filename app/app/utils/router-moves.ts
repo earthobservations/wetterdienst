@@ -1,4 +1,5 @@
 import type { RouteLocationNormalized, Router } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 
 // The move of the router that is under way, as far as something that writes the address on its own needs to know it (`useWhenStill`, GH-5147).
 //
@@ -10,6 +11,8 @@ interface Moves {
   latest: RouteLocationNormalized | null
   ended: Promise<void> | null
   end: () => void
+  /** A step in the browser's history that the router has not finished with */
+  stepping: boolean
 }
 
 const byRouter = new WeakMap<Router, Moves>()
@@ -18,7 +21,7 @@ function movesOf(router: Router): Moves {
   const known = byRouter.get(router)
   if (known)
     return known
-  const moves: Moves = { latest: null, ended: null, end: () => {} }
+  const moves: Moves = { latest: null, ended: null, end: () => {}, stepping: false }
   byRouter.set(router, moves)
   const over = (to: RouteLocationNormalized) => {
     if (to !== moves.latest)
@@ -27,8 +30,20 @@ function movesOf(router: Router): Moves {
     moves.ended = null
     moves.end()
   }
-  router.afterEach(to => over(to))
-  router.onError((_, to) => over(to))
+  // before the router's own listener, which it adds once its first move is done
+  router.options.history.listen(() => {
+    moves.stepping = true
+  })
+  router.afterEach((to, _, failure) => {
+    // a cancelled move has a newer one, a second step or a link, which ends the step
+    if (!isNavigationFailure(failure, NavigationFailureType.cancelled))
+      moves.stepping = false
+    over(to)
+  })
+  router.onError((_, to) => {
+    moves.stepping = false
+    over(to)
+  })
   return moves
 }
 
@@ -48,4 +63,12 @@ export function noteMove(router: Router, to: RouteLocationNormalized) {
 export function moveElsewhere(router: Router): Promise<void> | null {
   const moves = movesOf(router)
   return moves.latest && moves.latest.path !== router.currentRoute.value.path ? moves.ended : null
+}
+
+/**
+ * Whether a step of the browser's history (Back, Forward) is on its way (GH-5483): the browser is at the entry arrived at, and the router's route is still the one
+ * being left. An address written then replaces the entry arrived at with the view being left, and the step is lost. Nothing is to be written while this says so.
+ */
+export function stepUnderWay(router: Router): boolean {
+  return movesOf(router).stepping
 }

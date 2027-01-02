@@ -20,6 +20,7 @@ import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear, withinReach } from '~/utils/place-stations'
 import { clockSkew } from '~/utils/provider-credit'
 import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
+import { stepUnderWay } from '~/utils/router-moves'
 import { draftOfStation, draftOfTown, originOf } from '~/utils/saved-places'
 import { shareImage } from '~/utils/share'
 import { snowStationIds } from '~/utils/snow-stations'
@@ -56,9 +57,10 @@ const router = useRouter()
 const defaultView = useDefaultPlaceView(MOSMIX, !!props.example, () => takeAddress())
 // the address, or for the tour's copy a query of its own that holds the example and does not change, or what a link to the default place would say
 const query = computed<Record<string, any>>(() => props.example ?? (defaultView.query.value ? { ...route.query, ...defaultView.query.value } : route.query))
-// nothing is written while the default place is shown: the saved places are in no address
+// nothing is written while the default place is shown: the saved places are in no address. Nor while a step in the history is on its way (GH-5483): an answer that
+// arrives then would write the view being left over the entry arrived at
 function replaceQuery(next: Record<string, any>) {
-  if (!props.example && !defaultView.entry.value)
+  if (!props.example && !defaultView.entry.value && !stepUnderWay(router))
     void router.replace({ query: next }).catch(() => {})
 }
 
@@ -650,14 +652,10 @@ function leaveDefaultPlace() {
   void nextTick(writeAddress)
 }
 
-// the tool is set aside, not gone, while the tour shows its copy (`KeepAlive`): it adds nothing to a link made then
-const aside = ref(false)
-onDeactivated(() => aside.value = true)
-onActivated(() => aside.value = false)
 if (!props.example) {
   provideShareAddition({
-    query: () => aside.value ? {} : linkOfDefault.value,
-    holdsPlace: () => !aside.value && !!defaultView.entry.value,
+    query: () => linkOfDefault.value,
+    holdsPlace: () => !!defaultView.entry.value,
   })
 }
 
