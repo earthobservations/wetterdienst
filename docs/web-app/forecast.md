@@ -6,6 +6,9 @@
 
 <p><a class="docs-open-tool" href="/meteogram">Open the Forecast</a></p>
 
+Before anything is chosen, the page offers a few examples: press one to see its result. A browser with saved places is
+not shown them.
+
 <figure class="docs-figure">
 <picture class="docs-shot docs-shot-light">
 <source media="(max-width: 640px)" srcset="/shots/forecast/result-narrow-light.webp" width="780" height="1408">

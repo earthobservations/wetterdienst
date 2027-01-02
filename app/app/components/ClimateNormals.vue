@@ -63,12 +63,12 @@ const chartLabel = computed(() => t('climate.chartLabel', { name: props.name, pe
 </script>
 
 <template>
-  <p v-if="normals.empty && !partial" role="status" class="text-sm">
+  <p v-if="normals.empty && !partial" role="status" data-example-result class="text-sm">
     {{ t('climate.nothing') }}
   </p>
   <template v-else-if="!normals.empty">
     <div>
-      <h2 class="text-lg font-bold">
+      <h2 class="text-lg font-bold" data-example-result>
         {{ t('climate.chartTitle', { period: referenceName }) }}
       </h2>
       <p class="text-sm text-muted">

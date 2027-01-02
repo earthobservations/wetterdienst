@@ -94,7 +94,7 @@ test.describe('the Forecast finds places', () => {
     await expect(rows.nth(2)).toContainText('KOCHEL AM SEE (M0816)')
     await expect(rows.nth(2)).toContainText('−54 m')
     // its forecast is the one shown, and the link carries the place without the name of any search
-    await expect(page.getByRole('heading', { name: /BAD TOELZ/ }).or(page.getByText('BAD TOELZ').first())).toBeVisible()
+    await expect(page.getByRole('heading', { name: /BAD TOELZ/ })).toBeVisible()
     await expect(page).toHaveURL(/station=M0814/)
     const url = new URL(page.url())
     expect(Object.fromEntries(url.searchParams)).toMatchObject({ station: 'M0814', lat: '47.7610', lon: '11.5596', placeName: 'Bad Tölz', placeRegion: 'Bayern, Germany' })
