@@ -354,6 +354,7 @@ A format with no body for the block carries it in headers, and so does every JSO
 - A text with more than ASCII (such as "© Météo-France"), or a character a header cannot carry, is percent-encoded
   UTF-8; `urllib.parse.unquote` reads it back.
 - The CSV and image formats are otherwise the data alone.
+- `provider.dataset_dois` has no header: the DOI is in the block and in compact text only.
 - The command line prints the block in its JSON and GeoJSON as REST does, and nothing of it in CSV. The MCP tools return
   the REST answer, and so the block.
 - `X-Wetterdienst-Elevation` and `-Elevation-Corrected` are left out where the value is `null` or empty.

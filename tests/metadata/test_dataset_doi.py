@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.provider import value_stubs
 from wetterdienst.api import Wetterdienst
 from wetterdienst.io.compact import header_of
+from wetterdienst.io.file_metadata import metadata_block
 from wetterdienst.model.result import describe_provider
+from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.geosphere.observation import GeosphereObservationRequest
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest
 
@@ -91,3 +94,19 @@ def test_compact_text_has_one_cite_line() -> None:
 
     assert [key for key, _ in lines].index("cite") == [key for key, _ in lines].index("attribution") + 1
     assert dict(lines)["cite"] == "doi:10.60669/gs6w-jd70 (daily/data), doi:10.60669/9bdm-yq93 (hourly/data)"
+
+
+def test_the_block_of_statistics_names_the_doi_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`statistics` builds its block itself, not through the values' one."""
+    held: list[TimeseriesValues] = []
+    read_all = TimeseriesValues.all
+
+    def hold(values: TimeseriesValues) -> object:
+        held.append(values)
+        return read_all(values)
+
+    monkeypatch.setattr(TimeseriesValues, "all", hold)
+    value_stubs._geosphere_daily(monkeypatch)  # noqa: SLF001
+    block = metadata_block(held[0].statistics(aggregate="mean"), heavy=False)
+
+    assert [entry["doi"] for entry in block["provider"]["dataset_dois"]] == ["10.60669/gs6w-jd70"]

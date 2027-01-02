@@ -998,6 +998,7 @@ def statistics_metadata(
             stations.request.metadata,
             result.data_updated_at,
             calculated=f"{STATISTICS_NOTE} {REFERENCE_NOTE}" if result.plan.reference else STATISTICS_NOTE,
+            datasets=[parameter.dataset for parameter in stations.parameters],
         ),
         request=ResolvedRequest(
             provider=provider.lower(),
