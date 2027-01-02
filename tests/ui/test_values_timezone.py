@@ -67,6 +67,7 @@ def get(**params: str) -> dict:
 def test_a_day_without_an_offset_is_the_local_day(
     monkeypatch: pytest.MonkeyPatch, date: str, first: str, rows: int
 ) -> None:
+    """A date is the day in the zone, of 23 or 25 hours where the clock changes."""
     serve(monkeypatch, hours(utc(3, 29), 24 * 230))
     answer = get(timestamp=date, timezone=BERLIN)
     assert len(answer["values"]) == rows
@@ -88,6 +89,7 @@ def test_other_zones(monkeypatch: pytest.MonkeyPatch, zone: str, first: str) -> 
 
 
 def test_a_bound_with_an_offset_keeps_its_instant(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a bound without an offset is read in the zone."""
     serve(monkeypatch, hours(utc(6, 13), 24 * 5))
     answer = get(timestamp="2024-06-15T00:00+00:00/2024-06-15T03:00", timezone=BERLIN)
     # 03:00 without an offset is 01:00 UTC
@@ -95,6 +97,7 @@ def test_a_bound_with_an_offset_keeps_its_instant(monkeypatch: pytest.MonkeyPatc
 
 
 def test_filter_and_hour_are_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The calendar parts of `filter` are the zone's; the hour skipped has no row, the one shown twice two."""
     serve(monkeypatch, hours(utc(3, 29), 24 * 230))
     answer = get(timestamp="2024-06-15", timezone=BERLIN, filter="day=15,hour>=12,hour<14")
     assert stamps(answer["values"]) == ["06-15T10:00", "06-15T11:00"]
@@ -106,12 +109,14 @@ def test_filter_and_hour_are_local(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_first_by_local_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The groups of `first` are the local days."""
     serve(monkeypatch, hours(utc(6, 13), 24 * 5))
     answer = get(timestamp="2024-06-15/2024-06-16", timezone=BERLIN, sort="-value", first="1", by="year,month,day")
     assert stamps(answer["values"]) == ["06-16T21:00", "06-15T21:00"]
 
 
 def test_the_stamps_stay_utc_in_every_format(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No format writes a local stamp; a streamed answer names the zone too."""
     serve(monkeypatch, hours(utc(6, 13), 24 * 5))
     query = {"provider": "dwd", "network": "observation", "parameters": "/".join(HOURLY), "stations": ID}
     query |= {"timestamp": "2024-06-15", "timezone": BERLIN}
@@ -135,6 +140,7 @@ def test_the_stamps_stay_utc_in_every_format(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_without_timezone_the_block_has_no_member_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The block of any other answer is as it was."""
     serve(monkeypatch, hours(utc(6, 13), 24 * 5))
     assert "timezone" not in get(timestamp="2024-06-15")["metadata"]["request"]
 
@@ -151,6 +157,7 @@ def test_without_timezone_the_block_has_no_member_for_it(monkeypatch: pytest.Mon
 def test_a_daily_or_coarser_parameter_refuses_the_whole_request(
     monkeypatch: pytest.MonkeyPatch, parameters: str, named: str, remedy: str
 ) -> None:
+    """One answer never holds two calendars."""
     serve(monkeypatch, hours(utc(6, 13), 24))
     query = {"provider": "dwd", "network": "observation", "parameters": parameters, "stations": ID}
     query |= {"timestamp": "2024-06-15", "timezone": "America/New_York"}
@@ -161,6 +168,7 @@ def test_a_daily_or_coarser_parameter_refuses_the_whole_request(
 
 
 def test_daily_values_take_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """UTC moves nothing."""
     serve_custom(monkeypatch, {ID: {utc(6, 15): 1.0}})
     query = {"provider": "dwd", "network": "observation", "stations": ID, "timestamp": "2024-06-15", "timezone": "UTC"}
     response = TestClient(restapi.app).get("/api/v1/values", params=query | {"parameters": "daily/climate_summary"})
@@ -168,6 +176,7 @@ def test_daily_values_take_utc(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_a_name_that_is_no_zone_is_located(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The refusal says at which parameter and which name was meant."""
     serve(monkeypatch, hours(utc(6, 13), 24))
     query = {"provider": "dwd", "network": "observation", "parameters": "/".join(HOURLY), "stations": ID}
     response = TestClient(restapi.app).get("/api/v1/values", params=query | {"timezone": "europe/berlin"})
@@ -183,6 +192,7 @@ def test_min_coverage_is_of_the_local_window(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_python_reader_and_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reader, `query` and a held result read the calendar alike."""
     serve(monkeypatch, hours(utc(6, 13), 24 * 5))
     request = DwdObservationRequest(parameters=[HOURLY], start=utc(6, 14, 22), end=utc(6, 15, 21))
     stations = request.filter_by_station_id(ID)
@@ -202,6 +212,7 @@ def test_python_reader_and_result(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--timezone` reads a bare `--timestamp` in the zone."""
     serve(monkeypatch, hours(utc(6, 13), 24 * 5))
     arguments = ["values", "--provider=dwd", "--network=observation", f"--parameters={'/'.join(HOURLY)}"]
     arguments += [f"--stations={ID}", "--timestamp=2024-06-15", f"--timezone={BERLIN}", "--format=json"]
