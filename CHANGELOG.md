@@ -19,6 +19,373 @@ Changes that are not released yet are one file each in
 
 ## [Unreleased]
 
+## [0.212.0] - 2027-01-02
+
+### Added
+
+- Added `aggregate=longest_run` to `statistics` (REST, CLI, Python, MCP): the most values in a row
+  that meet `filter` in each group, such as a dry or frost spell, with its first date in
+  `longest_run_at` (GH-4778)
+- `statistics` takes `median` and percentiles `p1` to `p99` as aggregates, linear between the two
+  nearest values, as WMO-No. 1203 recommends for quintile boundaries. Like `mean`, they are null
+  for a group that is not `complete`, and a direction or a code has none (GH-4778)
+- `statistics` takes `window` (`sum:3d`, `mean:7d`, `sum:6h`), a moving window the values are read
+  through before anything else, so `aggregate=max&by=year` of `window=sum:3d` is the wettest three
+  days of each year. A window belongs to its last step and has no value where one of its steps is
+  missing (GH-4778)
+- `statistics` takes `timezone` (`Europe/Berlin`): `filter`, `by` and `year_start` then follow the
+  calendar of that zone, and a `timestamp` without an offset is read in it. Timestamps of the answer
+  stay UTC. Daily and coarser values are refused with a zone other than UTC (GH-4779)
+- The warnings `answer-truncated` (a `values` answer of an MCP tool) and `timeout-partial` carry
+  `next`, the arguments (`timestamp`, `stations`) that give exactly what was left out, where one
+  request does; the compact text says them in a `# next:` line (GH-4780)
+- REST `values` takes `format=parquet`: the rows as one Parquet file, with the licence, the credit
+  line and the metadata block in its key-value metadata. Python has `to_parquet()` on the values
+  result. It is held to the `rows` limit, and MCP tools do not offer it. (GH-4781)
+- SMHI observations have more parameters, in new hourly datasets: `solar` (sunshine duration,
+  global and long-wave irradiance, from SMHI's radiation stations), `cloudiness` (amount and
+  height of up to four cloud layers) and `temperature_extreme` (12 hour minimum and maximum, at
+  06 and 18 UTC), and precipitation at a new `15_minutes` resolution. (GH-4783)
+- `statistics` takes `trend=true` (`--trend`): `series[].trends` has the Theil-Sen slope of each
+  aggregate per decade over the complete years, its 95 % range and the Mann-Kendall `p_value`, per
+  calendar month with `by=year,month`. It needs at least 10 complete years, and at least 80 % of the
+  years from the first to the last of them; serial correlation is warned about and not corrected,
+  and nothing is homogenised (GH-4796)
+- `statistics` takes `reference` (`1991/2020`): each group gets the `normal` of those years,
+  computed from the station's readings (WMO-No. 1203), its `anomaly` and, for a `sum`,
+  `percent_of_normal`; `normals=true` gives the normals alone. Also `--reference`/`--normals` and
+  the Python and MCP surfaces. The normals are not homogenised and are no provider's published
+  ones (GH-4797)
+- `glossary` says who has a parameter: the entry `parameter` names in full lists its `networks`
+  (provider, network, resolutions), on REST, command line, Python and MCP;
+  `parameter=snow_depth` says who measures snow depth. A `parameter` no name contains is
+  answered with the warning `unknown-parameter` and a hint (GH-4875)
+- HungaroMet reads more: the potential evaporation of daily and monthly data
+  (`evaporation_amount_potential`), the form of the precipitation at the rain stations
+  (`precipitation_form_observer`, `precipitation_form_secondary_observer`, in HungaroMet's codes,
+  not those of `precipitation_form`) and `hourly/data/weather`, HungaroMet's own code of the weather
+  picture, which only some stations fill. A request for a whole dataset returns them too (GH-4954)
+- `chmi/observation` reads the rest of CHMI's wind: at 10 minutes the gust (`wind_gust_max`), the
+  mean wind (`wind_speed_mean`) and the directions `wind_direction`, `wind_direction_mean` and
+  `wind_direction_gust_max`, and daily `wind_direction_gust_max`. A whole `10_minutes` or `daily`
+  dataset has these parameters now. The daily gust direction of a calm day is null (GH-4979)
+- 46 datasets of 15 networks have a description now, from the source's own documentation, in the
+  metadata a request returns and on the documentation pages (GH-5029)
+- A live progress bar on stderr for Python scripts and notebooks, off by default:
+  `Settings(progress=True)` or `WD_PROGRESS=true`. The REST API and the MCP server show none
+  (GH-5212)
+- REST API: `with_progress=true` has the `ndjson` answer of `values` say how many stations are done,
+  with rows or without. The answer then begins before the first station, and a failure or a timeout
+  on it is an `error` line instead of a status (GH-5219)
+- Added `max_missing_run` to `statistics` (REST, CLI, Python, MCP): the most values a group may lack
+  in a row and still be `complete`, beside `max_missing`, with `missing_run` in each group (GH-5367)
+- `statistics` takes `plausibility`, `plausibility_<check>` and `value_limits` over REST and on
+  the command line, as `values` does, and the tool `plausibility`. What a
+  `hard` check withholds is missing in its group. (GH-5379)
+- `statistics` warns `source-flags-unknown` where the plausibility check `source` is `hard` (as with
+  `plausibility="hard"`) on a dataset or parameter for which no verdict of the source is read, such
+  as DWD observations, so that the values are not taken as checked (GH-5391)
+- `statistics` says which `plausibility` modes and `value_limits` were set for what it read, in
+  `metadata.search.options`. The compact text has the modes off their default on the `search` line
+  and the limits on a `search_value_limits` line (GH-5392)
+- `values` takes `timezone` (`Europe/Berlin`): `year`, `month`, `day` and `hour` of `filter`, `sort`
+  and `by`, and a `timestamp` without an offset, are read by that clock; timestamps stay UTC and
+  `metadata.request.timezone` names the zone. A request with a daily or coarser parameter is
+  refused. (GH-5426)
+
+### Changed
+
+- SMHI: no data file is asked for at a station that the parameter's station list does not have, so a
+  request for many parameters makes fewer downloads. (GH-4783)
+- A search by `name` (`filter_by_name`, `--name`, `name=`) orders equally good matches by their
+  records in the station list: the one covering more of the window, then one that still reports,
+  then the longer record; for a window that reaches up to today, one that still reports comes
+  first. Before, the closer name and the station id decided, so `values` with
+  `name=Frankfurt` read a station that stopped in 1988. A request by name can now answer from
+  another station than before; name the station by id (`stations`) to keep it (GH-4874)
+- For a station chosen by name that has no values, the first `parameter-without-rows` or
+  `station-skipped` warning names up to five other equally good matches with the years of their
+  records (GH-4874)
+- REST API and MCP: a provider's host that twice refused or did not accept a connection (a second or
+  more apart), or that takes the connection and answers neither of two different addresses within
+  the client timeout, is not asked for 30 seconds. Requests that need it fail at once with a 503 or
+  504 that names it, instead of holding a place for up to a minute. `WD_RESTAPI_HOST_BREAKER=false`
+  switches this off (GH-4902)
+- Requests for one file at the same time share one download: the others wait for it and get the same
+  body or the same failure. Different headers, credentials or cache settings never share. A forecast
+  file read with the cache switched off is not shared (GH-4902)
+- REST API: an `ndjson` or `csv` stream of `values` writes a long station 2,000 rows at a time: its
+  first rows arrive sooner and the server holds less memory for it. The answer's bytes are the same
+  (GH-4940)
+- `noaa/ghcn` hourly values take much less memory and time: only the columns of the parameters that
+  are read and the months around the window are processed. Values and flags are the same but for
+  `suspect:step` after more than two days of readings that jump every time;
+  `metadata.search.series` lists the parameters in the order the dataset declares them (GH-4997)
+- `meteoswiss/observation` values take much less memory and time: only the columns of the
+  parameters that are read are parsed, and of 10 minute, hourly and daily files only the rows near
+  the window are processed. Values and flags are the same but for `suspect:step` after more than two
+  days of readings that jump every time (GH-4997)
+- `dwd/phenology` values take about half as much memory: of the file of a whole network only the
+  columns a value is made of and the rows of the stations asked for are kept while it is read
+  (GH-4997)
+- The REST API's rows budget now counts the files that NOAA GHCN, MeteoSwiss 10 minute, DWD
+  phenology, SWSMOS and derived, SMHI, CHMI, Météo-France and IMGW requests hold while they are
+  read, not while they are downloaded. Large requests of these can now wait for each other, and end
+  in a 503 `server-busy`, a 504 or a cut stream where the wait is too long; none is refused alone.
+  (GH-4997)
+- `interpolate` and `summarize` reserve what reading a station file holds from the rows budget, not
+  only the rows of their window, so several over long records no longer run all at once. (GH-4998)
+- The descriptions of 14 DWD observation datasets no longer say "details missing" or carry a link in
+  brackets; the list of parameter descriptions is linked on the documentation pages (GH-5029)
+- The Docker image has pyyaml 6.0.5 (was 6.0.3), installed from a wheel instead of compiled. It
+  limits how long a crafted number in YAML takes to read (CVE-2026-142207), which concerns no part
+  of wetterdienst: it loads no YAML of a caller or provider (GH-5172)
+- **Breaking**: command line: `-v` is now the verbosity of a command, so `wetterdienst -v` no
+  longer prints the version and is a usage error. Use `-V` or `--version` (GH-5212)
+- Command line: in a terminal a command shows one progress bar, warnings and errors instead of log
+  lines. `-v` (`--verbose`) writes the log lines, `-vv` is `--debug`, `-q` is `--quiet`. Where
+  stderr is a file or a pipe nothing changes (GH-5212)
+- The oldest `tqdm` accepted is 4.66.3, up from 4.64: older releases warn as they draw a bar, or do
+  not cut it to a narrow terminal (GH-5212)
+- `if_exists="skip"` (`--if-exists=skip`) on a target that is there now says that nothing was
+  written in a warning rather than an info line, so a terminal shows it without `-v` (GH-5212)
+- `meteofrance/observation` reads its department files a block at a time and keeps the rows of the
+  station asked for: a request now holds about 400 MB at its peak instead of up to 4.4 GB (GH-5297)
+- The REST API and MCP refuse a request that would ask a data provider for more than 1,000 files,
+  before the first is asked for (400 `limit-exceeded`, `limit` `files`, with `fits_days`, the
+  longest window that fits). That is, for one station, hourly `fmi` data over more than about 19
+  years or `lhmt` data over more than 1,000 days; the files of several stations add up.
+  `WD_RESTAPI_MAX_FILES` sets the limit, 0 switches it off; `GET /api/version` reports it. Python
+  and the command line have none. (GH-5316)
+- A 10 minute or hourly file that `chmi` does not have, and a file that `lhmt` or `metoffice` does
+  not have, is asked for once: these addresses are built without a listing, so a 404 is the answer.
+  A read of many such gaps takes half the requests and no longer waits before each retry. Other
+  failures are retried as before. (GH-5326)
+- Requests to `lhmt`, `fmi` and `geosphere` are held to the rate each states (180 a minute, 600 in 5
+  minutes, 5 a second) instead of running into a refusal: past it, a download waits (a warning is
+  logged for 2 seconds or more), so a year of one `lhmt` station that the cache does not hold takes
+  at least 2 minutes. Over REST and MCP an answer in one body that waits past the timeout is a 504.
+  Each process counts for itself. A REST or MCP request that runs out of time while it waits is told
+  so: the 504 names the provider and its limit and, for `lhmt` and `geosphere`, says that a repeat
+  usually gets further (GH-5342, GH-5383)
+- An expired cached file is no longer downloaded again where the source says it has not changed
+  (`ETag`, `Last-Modified`, answered with `304`), until the download is a day old (or twice the time
+  the file is kept, where longer). An expired copy now stays on disk a while longer (GH-5365)
+- `fmi/observation` keeps the answer for a window that ended over 30 days ago, where it holds
+  observations, in the cache for a week instead of 5 minutes, so a long REST or MCP request can
+  finish when repeated. A correction FMI makes to such data can show up to a week late, and the
+  cache holds more (about 55 MB for a year of all hourly parameters of one station). An error page
+  FMI sends in place of data is now warned about instead of read as no data (GH-5387, GH-5406)
+- **Breaking:** `/api/v1/statistics` refuses every query parameter given twice but `parameters`,
+  `stations`, `periods` and `region` with a 422, such as `timestamp` or `format`, where the last one
+  won (`aggregate`, `by`, `filter` and the other options on the groups were refused already). Give
+  it once (GH-5392)
+- Listing a large directory takes less memory: resolving a station of DWD's historical 1-minute
+  precipitation, whose directory holds 316,000 files, peaks at about 390 MB instead of 550 MB
+  (GH-5410)
+
+### Removed
+
+- **Breaking**: the four networks of river gauges are removed, as wetterdienst reads weather and
+  climate data: `wsv/pegel`, `ea/hydrology`, `eaufrance/hubeau` and `imgw/hydrology`, and with them
+  the providers `wsv`, `ea` and `eaufrance`. A request for one is refused as an unknown network is
+  (`ApiNotFoundError`, HTTP 404), saying where the data is now; importing one of their classes
+  fails. For river data use [RivRetrieve](https://github.com/RivRetrieve/RivRetrieve), providers
+  `de_pegelonline`, `uk_ea`, `fr_hubeau` and `pl_imgw`; it has no groundwater. Water temperatures of
+  the weather services and `imgw/meteorology` stay (GH-5282)
+- **Breaking**: the parameters only those networks had are removed (`discharge`, `stage`,
+  `groundwater_level`, `flow_speed`, `electric_conductivity`, `ph_value`, `turbidity`,
+  `wave_height_significant` and others), with the unit types `concentration`, `conductivity`,
+  `turbidity`, `volume` and `volume_per_time`, and the warning codes `position-unplaced` and
+  `step-without-resolution`. Drop them from your requests; one of those parameters named in
+  `estimate_radius` or `value_limits` is refused too. A `unit_targets` entry for one of those unit
+  types is ignored; a glossary request for such a unit type is refused, and one for a removed
+  parameter answers no entries, with the warning `unknown-parameter` (GH-5282)
+- REST: the server no longer has an HTML page at `/`. `/` answers a few lines of JSON with the name
+  and version, the addresses of the interactive reference, the OpenAPI document and the MCP
+  endpoint, and links to the documentation and the hosted app. The web app has what the page listed
+  (GH-5369)
+
+### Fixed
+
+- A cut `values` answer of an MCP tool whose stations were selected by `rank` or `name` (at Met
+  Norway's Frost also by `distance` or a box) now names the `stations` to ask with beside the next
+  `timestamp`: a shorter window could select other stations, whose rows were no part of the answer
+  (GH-4780)
+- REST API: the `title` of a 422 problem is `Unprocessable Content` on every Python; 3.11 and 3.12
+  answered `Unprocessable Entity`. The same holds for 413, 414 and 416. Branch on `type` and
+  `status`, not on `title` (GH-4861)
+- Docs: the daily pages say which hours a day covers (GH-4865). Corrected: nightly `--if-exists`
+  examples that appended `--periods=recent` again each run, the health check
+  port of the Docker image, and what road stations and SMHI's 1 minute values are (GH-4861). The
+  provider checklist names what the tests of a provider's terms ask (GH-4933)
+- The radar sites Flechtdorf and Eisberg are listed where DWD and their sweep files put them, about
+  130 m from the positions of OPERA's list used until now (GH-4911)
+- CLI: `fields` answers an empty or missing directory at DWD with one line and exit 1, not a
+  traceback. `describe_fields` refuses a language other than `en` or `de` before anything is
+  fetched (GH-4920)
+- With a cache limit, the copy of a file that is being fetched again is no longer removed while the
+  new one is slow to arrive, so it can still be served where the download fails (GH-4973)
+- A cached file that cannot be read is no longer served for the rest of its lifetime by radar
+  archives, MOSMIX and DMO runs, SWSMOS runs, the pollen and UV forecasts, GeoSphere, NOAA GHCN
+  hourly, IMGW station codes and refused archives. It is dropped, once in five minutes (GH-4995)
+- The MOSMIX page said that the codes of the optional significant weather run from -95 to 0. DWD
+  defines them as 0 to 95 (GH-5029)
+- Docs: the NWS page said a long window returns the latest 40 hours only; the provider follows
+  the further pages of the answer. (GH-5029)
+- Docs: the plausibility page said `source` is the only check but `stuck` that is soft by default;
+  `step` and `relations` are soft too (GH-5104)
+- The contribution pages state facts about the code correctly again, among them which contract
+  snapshots `poe contracts:snapshot` regenerates, the status codes a failed request answers with,
+  the order the core treats a station's values in and which row of a duplicate it keeps (GH-5104)
+- The compatibility page said three kinds of break are made in a minor release; there are four.
+  (GH-5104)
+- The page on time zones and reference times said that `knmi/observation` moves the start of a
+  request to the start of its period for monthly or annual data; it does so for daily data too
+  (GH-5104)
+- A few docs pages state the code's behaviour correctly: the road weather page's unit of the water
+  film and what its run rule looks at, the cron error for a missing directory, when the Docker
+  health check probes, and `history --target` with `--format=compact` (GH-5104)
+- Docs: the troubleshooting and errors pages of the REST API said that every 502, 503 and 504
+  carries a `Retry-After` of 30 seconds; a limit or quota of a provider says its own wait, else 60
+  seconds for a 429 and 10 minutes for a used-up quota (`upstream-quota-exhausted`) (GH-5104,
+  GH-5256)
+- The table of datasets and resolutions on the DWD observation page is now written from the code. It
+  claimed `climate_summary` at `subdaily`, which does not exist, and left out datasets and
+  resolutions that do, such as hourly precipitation (GH-5104)
+- The docs said the web app does not show the note that the data was processed by wetterdienst. It
+  does, under the provider's credit line. (GH-5104)
+- The row limit of the REST API no longer counts a station only up to the end date of its station
+  list, which lags the data: a date at most a week old (62 days monthly, 732 annual) counts to now,
+  and an end at midnight UTC to the end of its day. Estimates are higher, so a request near the
+  limit that was let through before can be a 400 `limit-exceeded` (GH-5149)
+- `summarize` with an `elevation` now tells (`elevation-unknown`, or the refusal where nothing is
+  answered) of a parameter no station in reach has a height for also where it had read enough
+  before reaching those stations, or they had no reading of it, instead of leaving it out without a
+  word or answering empty (GH-5179)
+- The OpenAPI schema names `distance` (km) on the stations of `values`, `stations` and `history`,
+  which a selection by a point has always answered; a generated client now knows it (GH-5180)
+- The hint given for the old `skip_threshold` without `skip_empty` said it had no effect. It had one
+  where `WD_TS_SKIP_EMPTY` was set, and the hint now says so. The warning for a leftover
+  `WD_TS_SKIP_THRESHOLD` names the calls that used it as their share (GH-5222)
+- ECCC: the licence address in the metadata and the `Link` header of every answer was a page that
+  no longer exists. It is now `https://eccc-msc.github.io/open-data/en/licence/`, and the licence is
+  named by its new title, "... Data Services End-use Licence". Its terms and the credit line are
+  unchanged (GH-5225)
+- The REST API's row estimate counts the last local day of a closed `eccc/observation` or
+  `nrcs/snotel` station whose list ends on a date of its standard time (GH-5231)
+- **Breaking**: `describe_fields` raises `RequestError`, not `KeyError`, for an unknown resolution
+  or dataset: catch that. `fields` answers it as a usage error. A period the dataset lacks is named
+  in one short line, and a listed description that is gone is a `MetaFileNotFoundError` (GH-5234)
+- A provider that goes on sending a body that cannot be used is asked for it again at most once in
+  five minutes, not by every request: `dwd/kostra`, storm cells, `nrcs/snotel`, `metno/frost`,
+  `hungaromet`, KNMI, OSCAR, AEMET data files and others (GH-5248)
+- A radar `.tar` that is cut short between two files is refused and dropped from the cache,
+  instead of being read as an archive with fewer files (GH-5248)
+- Docs: the window loop of "Getting more than the limit" saved a partial answer (`timeout-partial`,
+  `file-skipped`) as a whole window, which a later run skipped. It now stops and saves nothing of
+  that window: change a copy of the loop the same way (GH-5255)
+- The same request answers in the same order each time: `metadata.search.series` of `noaa/ghcn` and
+  `imgw` values, and the parameters named by the warnings `window-not-closed` and
+  `other-window-left-out`, came in another order from one request to the next (GH-5268)
+- `nrcs/snotel`: the `url` of the network is the page of the NRCS Snow Survey and Water Supply
+  Forecasting Program, no longer an address of the old NRCS portal (GH-5270)
+- Behind an HTTPS proxy that accepts a connection and never answers, GHCN-daily gives up on NCEI
+  after 10 seconds and asks the mirror, as it does without a proxy (GH-5279)
+- A time window near either end of the calendar (a `timestamp`, `start` or `end` such as
+  `0001-01-01` or `9999-12-30`) is answered instead of failing with an internal error. A bound
+  before the year 1000 or after 8999 is read as that, which `start` and `end` of a request show.
+  A span that reaches past 9999, such as `9999-12-31`, is refused as before. (GH-5298)
+- A time window that reaches far before a station's record or past now no longer sends a request to
+  the provider for every week, day, month or year of it (`aemet`, `chmi`, `dmi`, `eccc`, `fmi`,
+  `geosphere`, `lhmt`, `metoffice` and `nrcs/snotel`): what is asked for is cut to the record and to
+  now. `eccc` may ask one more request, for the first row of a station. (GH-5309)
+- A station list that could not be read, or holds no station, is a `DownloadError` (502 over REST)
+  that names the network, where it was an empty answer (a 500 where the list of `aemet/observation`
+  held no station), and its files are not kept in the cache. This concerns `stations`, every filter,
+  `values`, `interpolate` and `summarize`, among them `metoffice/observation`, `knmi/observation`,
+  `aemet/observation` and `metno/frost`. Lists that `knmi/observation` or `metoffice/observation`
+  could read only in part raise too (a single station whose end date KNMI refuses is listed without
+  it, with a `file-skipped` warning). A station-year file of `metoffice/observation` that is none
+  (an error page, a file cut short) is a `DownloadError` too, where it read as a year without data
+  (GH-5312, GH-5313, GH-5360)
+- **Breaking**: `metoffice/observation` without CEDA credentials raises `CredentialMissingError`,
+  where it answered an empty result: set `WD_AUTH__CEDA`, or catch it (GH-5313)
+- A file from a provider that cannot be unpacked (a zip cut short, an empty body, an error page) now
+  answers 502 `upstream-failed` instead of 500 `internal-error`, and in Python raises a
+  `DownloadError` that is still a `BadZipFile`, `EOFError` or whatever it was before. When road
+  weather values are read, a file that is no BUFR file is no longer taken for no data and kept for
+  12 hours, and a cut one no longer fails the request beside good ones: it is dropped and reported
+  as missing, and where no other file could be read the request fails with a 502. (GH-5315)
+- A data file of `dwd/observation`, `dwd/derived` or `dwd/phenology` that is none (empty, an error
+  page, cut within its header) raises a `DownloadError` that names the file (the REST API's 502),
+  and the copy in the cache is dropped. Many such files ended in an internal polars error, and an
+  empty or cut `dwd/phenology` file read as a plant without observations. A monthly degree-day or
+  correction-factor file of `dwd/derived` with a header and no rows is an empty answer, not an error
+  (GH-5363)
+- The page on what wetterdienst does with the data lists every cache lifetime that is not five
+  minutes or a catalogue's twelve hours, and no longer says that LHMT's past days are kept for good
+  right away or that the Met Office's data files are kept twelve hours (GH-5390)
+- LHMT: a day answered without observations is no
+  longer kept for good but for one day (where asking again fails, it stays without observations in
+  that answer), and a body
+  that is no day of observations (an HTML page sent with a 200) is now a download error and is not
+  kept, where it read as a day without data. SNOTEL's `[]` for a window that ended over three days
+  ago and KNMI's answer without any data for data older than six hours are no longer kept
+  (GH-5407)
+- `statistics` counts correctly at the edges of what it reads. Data finer than an hour: a group that
+  a `timestamp` or the record cuts inside the last hour of a year has its `expected` and is
+  incomplete (`expected` was null and the `mean` given), and the step of a first value stamped
+  between two steps (23:57 in 10-minute data) is counted, so a first group that lacks a later step
+  is incomplete without a `mean`. Where `timestamp` begins between two steps, `expected` of
+  `statistics` and of the series of `values` counts from the first step in the window (hourly from
+  00:05 to 03:06: 3, not 4; daily from 1 June 06:00 to 5 June, in the groups of `statistics`: 4, not
+  5): a group that lacks nothing else is now `complete` and has its `mean` and `sum`. With `year` in
+  `by`, a `timestamp` that begins after the last step of an hour or of a year has started (23:57 in
+  10-minute data, 31 December 06:00 in daily data) no longer lists or counts it (GH-5412, GH-5422,
+  GH-5429, GH-5433, GH-5445)
+- `noaa/ghcn` daily listed every station as ended on 31 December once a new year began, because
+  NOAA's inventory states years only. From January to March a station whose last year is the year
+  before is listed without an end again (GH-5438)
+- Values stamped off their step (hourly at :53, daily at 06:00 UTC): `expected` of `statistics` and
+  of the report of `values`, and the share `min_coverage` judges, are right at the edges of a
+  `timestamp`, so a station can now pass or fail `min_coverage` where it did not before. The hour
+  the first value lies in is counted, as for finer data, so a series' `expected` and `gaps` can be
+  one higher, and an `expected` that was null can be given, with no `mean` where the group then
+  lacks a value. Where the place of the stamps in their step varies and the window may or may not
+  hold a step without a value, `expected` of both is null, and a group of `statistics` that lacks
+  nothing else counts as `complete` (GH-5445, GH-5446)
+- `min_coverage` now counts the readings of daily and finer data from the first step in the window:
+  a `timestamp` that begins between two steps (daily from 06:00, hourly from 00:05) no longer leaves
+  out a station that lacks nothing. Whole days, months and years are judged as before. (GH-5452)
+- `statistics` now sets up and checks its walk over the stations as the values requests do. KNMI
+  refuses one that takes more requests than the key has for an hour, and a DWD directory found empty
+  is listed once, not at every station (GH-5454)
+- `==` between two results that carry a `search`, two `statistics` results or two answers of
+  `find_stations_by_id` answers instead of raising `TypeError`; they compare by what they hold, not
+  by their warnings. (GH-5471)
+- DWD road: the documentation said no line is drawn at the warm end. An air temperature or dew point
+  above 60 °C and a road surface temperature above 100 °C are null, as the table of ranges on the
+  same page states (GH-5408)
+- DWD alerts: the documentation said the languages of a `mul` warning differ in four texts only. A
+  translation can also have `parameters`, the whole list, where DWD writes a unit in the
+  language's script, such as `<2 [см]` for hail in Russian (GH-5428)
+
+### Security
+
+- The Docker image has python-dotenv 1.2.5, which fixes GHSA-3f4c-pq79-c39p: `dotenv list` could
+  print a crafted `.env` file so that a shell evaluating the output runs commands. wetterdienst does
+  not run that command. An installation with pip must upgrade it itself
+  (`pip install -U "python-dotenv>=1.2.5"`) (GH-5176)
+- A password, token or other secret given in the query of an export target
+  (`postgresql://host/db?user=me&password=...`) was printed in the log. Its value now reads `***`.
+  Change such a secret where those logs were kept or shared (GH-5220)
+- pyarrow 26.0.1 is the oldest allowed (it was 22.0.0): the wheels before it bundle a Brotli decoder
+  with a memory error (CVE-2026-111497). wetterdienst itself unpacks nothing with it (GH-5334)
+- The lock file, and so the Docker image, takes anyio 4.17.0, fastmcp 4.2.12 and httpx2 2.18.4 for
+  their advisories, none of which wetterdienst reaches as far as we know. The minimum versions are
+  unchanged, so upgrade these in your own environment too (GH-5476)
+
 ## [0.211.0] - 2026-12-28
 
 ### Deprecated
@@ -10037,7 +10404,8 @@ Changes that are not released yet are one file each in
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.211.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.212.0...HEAD
+[0.212.0]: https://github.com/earthobservations/wetterdienst/compare/v0.211.0...v0.212.0
 [0.211.0]: https://github.com/earthobservations/wetterdienst/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/earthobservations/wetterdienst/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/earthobservations/wetterdienst/compare/v0.208.0...v0.209.0

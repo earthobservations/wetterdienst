@@ -3,7 +3,7 @@
   "info": {
     "title": "Wetterdienst",
     "summary": "Open weather data for humans",
-    "description": "Weather, climate and hydrology data from national weather services (DWD, NOAA, ECCC and many more) through\none interface: find a station with `stations`, read its measurements with `values`, or estimate a point\nbetween stations with `interpolate` and `summarize`.\n\n**Version.** This document describes version 1 of the API, served under `/api/v1`;\n`/api` is an alias of the current version. `info.version` is the version of wetterdienst that serves it,\n`info.x-api-version` that of the API.\nThe `operationId` of an operation is stable: the name of its handler, then its path without the version and\nits method (`values_api_values_get`), and the MCP tools are found by it. A change to one is a break of the\nAPI version, as a removed path, parameter or member is.\n\n**Answers.** The JSON and GeoJSON of the data routes carry a `metadata` block next to the data: the\nprovider with its licence and the credit line to give, the request as resolved, counts and warnings.\n\n**Errors.** Every error is an `application/problem+json` document as RFC 9457 describes it (`Problem`),\nwhose `type` names the kind of error: read that, not the `detail`. A 502, 503 or 504 carries `Retry-After`.\n\n**Licence.** The code is MIT. The data is published under the terms of its provider, which the `metadata`\nof every answer and `providers` state.\n",
+    "description": "Weather and climate data from national weather services (DWD, NOAA, ECCC and many more) through\none interface: find a station with `stations`, read its measurements with `values`, or estimate a point\nbetween stations with `interpolate` and `summarize`.\n\n**Version.** This document describes version 1 of the API, served under `/api/v1`;\n`/api` is an alias of the current version. `info.version` is the version of wetterdienst that serves it,\n`info.x-api-version` that of the API.\nThe `operationId` of an operation is stable: the name of its handler, then its path without the version and\nits method (`values_api_values_get`), and the MCP tools are found by it. A change to one is a break of the\nAPI version, as a removed path, parameter or member is.\n\n**Answers.** The JSON and GeoJSON of the data routes carry a `metadata` block next to the data: the\nprovider with its licence and the credit line to give, the request as resolved, counts and warnings.\n\n**Errors.** Every error is an `application/problem+json` document as RFC 9457 describes it (`Problem`),\nwhose `type` names the kind of error: read that, not the `detail`. A 502, 503 or 504 carries `Retry-After`.\n\n**Licence.** The code is MIT. The data is published under the terms of its provider, which the `metadata`\nof every answer and `providers` state.\n",
     "contact": {
       "name": "wetterdienst",
       "url": "https://github.com/earthobservations/wetterdienst/issues"
@@ -12,7 +12,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.211.0",
+    "version": "0.212.0",
     "x-api-version": "1"
   },
   "servers": [
@@ -32,15 +32,15 @@
           "Server"
         ],
         "summary": "Index",
-        "description": "Provide index page.",
+        "description": "Say what this server is and where to go on: the reference, the OpenAPI document, MCP, the documentation.",
         "operationId": "index__get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/html": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/IndexAnswer"
                 }
               }
             }
@@ -259,10 +259,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
+              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
               "title": "Unit Targets"
             },
-            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
+            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
           },
           {
             "name": "shape",
@@ -1138,7 +1138,7 @@
           "Catalogue"
         ],
         "summary": "Glossary",
-        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request returns with unit conversion on (the\ndefault), under the server's `WD_TS_UNIT_TARGETS`. With conversion off (`convert_units=false`, or the server's\n`WD_TS_CONVERT_UNITS`) values are in the source's unit, which `coverage` gives as `unit_source`, or as `unit`\nwhere it has no `unit_source`.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and\ncuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:\na header line of the text, a warning of the `metadata` block of the JSON); this route is never cut.\n\nThe JSON is `{\"metadata\": ..., \"parameters\": [...]}`: the block says what was asked, how many entries there are and\nthe warnings of the request, such as `deprecated-parameter` for a name that was renamed.",
+        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThe entry whose name is the whole of `parameter` also lists its `networks` (provider, network and resolutions),\nwhich answers \"who has it\" (`parameter=snow_depth`); nothing is downloaded for it. A `parameter` that no name\nholds gives no entry and the warning `unknown-parameter` with a hint.\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request returns with unit conversion on (the\ndefault), under the server's `WD_TS_UNIT_TARGETS`. With conversion off (`convert_units=false`, or the server's\n`WD_TS_CONVERT_UNITS`) values are in the source's unit, which `coverage` gives as `unit_source`, or as `unit`\nwhere it has no `unit_source`.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out; `networks` are a second table. A tool answers compact when a\ncall gives no `format`, and cuts its answer to 40,000 characters after whole entries (in either format, with an\n`answer-truncated` warning: a header line of the text, a warning of the `metadata` block of the JSON); this route\nis never cut.\n\nThe JSON is `{\"metadata\": ..., \"parameters\": [...]}`: the block says what was asked, how many entries there are and\nthe warnings of the request, such as `deprecated-parameter` for a name that was renamed.",
         "operationId": "glossary_api_glossary_get",
         "parameters": [
           {
@@ -1168,8 +1168,6 @@
                 {
                   "enum": [
                     "angle",
-                    "concentration",
-                    "conductivity",
                     "degree_day",
                     "degree_hour",
                     "dimensionless",
@@ -1191,9 +1189,6 @@
                     "temperature",
                     "temperature_difference",
                     "time",
-                    "turbidity",
-                    "volume",
-                    "volume_per_time",
                     "wind_scale"
                   ],
                   "type": "string"
@@ -3021,6 +3016,7 @@
                 "csv",
                 "ndjson",
                 "compact",
+                "parquet",
                 "html",
                 "png",
                 "jpg",
@@ -3028,11 +3024,11 @@
                 "pdf"
               ],
               "type": "string",
-              "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit.",
+              "description": "Output format: data (json, geojson, csv, ndjson, compact, parquet) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit. `parquet` is a Parquet file of the rows, with the licence, the credit line and the metadata block in its key-value metadata; one body, capped at `rows` (REST API only).",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit."
+            "description": "Output format: data (json, geojson, csv, ndjson, compact, parquet) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit. `parquet` is a Parquet file of the rows, with the licence, the credit line and the metadata block in its key-value metadata; one body, capped at `rows` (REST API only)."
           },
           {
             "name": "pretty",
@@ -3177,10 +3173,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
+              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
               "title": "Unit Targets"
             },
-            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
+            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
           },
           {
             "name": "min_coverage",
@@ -3475,10 +3471,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`.",
+              "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC, or of `timezone`; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`.",
               "title": "Filter"
             },
-            "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`."
+            "description": "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, `year`, `month`, `day`, `hour` (UTC, or of `timezone`; a daily value's own date), or a requested parameter's name (its unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; a list `a|b` with = and !=. A missing value never matches. No arithmetic: a difference of two parameters can't be filtered. `value` needs one unit, shape=long and no name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`."
           },
           {
             "name": "sort",
@@ -3555,6 +3551,36 @@
               "title": "Max Rows"
             },
             "description": "Return at most this many rows of the whole answer, the first of its order (after `filter`, `sort` and `first`), over all stations and parameters: for a short answer where many rows tie. What matched is still counted in `metadata.search`, and a `rows-capped` warning says how many of how many are returned."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone by whose clock `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` are read, by name: `Europe/Berlin`. A `timestamp` without an offset is read in it too, so that `2024-06-15` is the local day. Timestamps of the answer stay UTC. Only for values finer than daily: a daily value's stamp names its day and cannot be moved, so a request with a daily or coarser parameter is refused. Default UTC.",
+              "title": "Timezone"
+            },
+            "description": "The time zone by whose clock `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` are read, by name: `Europe/Berlin`. A `timestamp` without an offset is read in it too, so that `2024-06-15` is the local day. Timestamps of the answer stay UTC. Only for values finer than daily: a daily value's stamp names its day and cannot be moved, so a request with a daily or coarser parameter is refused. Default UTC."
+          },
+          {
+            "name": "with_progress",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With format=ndjson: also write a line `{\"progress\": {\"stations_done\": 3, \"stations_total\": 12}}` before the first station is read and after each one, with rows or without. The answer then begins before the first station, and a failure on it is the `error` line instead of a status. Not with `sort` or `first`.",
+              "default": false,
+              "title": "With Progress"
+            },
+            "description": "With format=ndjson: also write a line `{\"progress\": {\"stations_done\": 3, \"stations_total\": 12}}` before the first station is read and after each one, with rows or without. The answer then begins before the first station, and a failure on it is the `error` line instead of a status. Not with `sort` or `first`."
           }
         ],
         "responses": {
@@ -3593,6 +3619,12 @@
                   "type": "string"
                 },
                 "example": "# wetterdienst-compact/1 values\n# provider: ...\n\n## values daily/kl station=01048\n..."
+              },
+              "application/vnd.apache.parquet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -3707,7 +3739,7 @@
           "Values"
         ],
         "summary": "Statistics",
-        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`; `by`: `year`, `month`, `day`, `hour` (UTC). `filter=value<0`\ncounts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is\n`complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless\n`max_missing` allows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the\nfive warmest years; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete\ngroups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out\nwith `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
+        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99`; `by`: `year`, `month`,\n`day`, `hour` (UTC, or of `timezone`). `reference=1991/2020` adds the `normal` and `anomaly`\nof those years. `filter=value<0` counts values below 0, and `longest_run` with it is\nthe most steps in a row below 0. A group says how many values it has (`searched`) and should have\n(`expected`) and is `complete` or not: a\ngap, a year the window cuts or that is not over leaves `mean`, `sum` and percentiles null unless `max_missing`\nallows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the five warmest\nyears; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete groups. For\nsingle readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out with `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
         "operationId": "statistics_api_statistics_get",
         "parameters": [
           {
@@ -4003,10 +4035,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`.",
+              "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99` (percentiles), comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean, percentile or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,p90`.",
               "title": "Aggregate"
             },
-            "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,max`."
+            "description": "What to compute per group: one to five of `count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`, `longest_run`, `median`, `p1` to `p99` (percentiles), comma-separated. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come with their date (`min_at`); `longest_run` is the most steps in a row whose value meets `filter`, which it needs, with its first date. A direction or a code has no mean, percentile or extreme; `sum` is for amounts and, daily or hourly, temperatures (degree days). Example: `count`, `mean,p90`."
           },
           {
             "name": "by",
@@ -4021,10 +4053,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`.",
+              "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC, or of `timezone`), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`.",
               "title": "By"
             },
-            "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`."
+            "description": "The groups besides the series (a station and a parameter, never merged): `year`, `month`, `day`, `hour` (UTC, or of `timezone`), comma-separated; none is one group per series. `month` puts every January together. Example: `year`, `year,month`."
           },
           {
             "name": "filter",
@@ -4039,10 +4071,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`.",
+              "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC, or of `timezone`) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`.",
               "title": "Filter"
             },
-            "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`."
+            "description": "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC, or of `timezone`) say which values are looked at, `value` (in its unit) which of them count; a group with values and no match has a `count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `value<0`, `month=12|1|2,value>=25`."
           },
           {
             "name": "year_start",
@@ -4079,10 +4111,108 @@
                   "type": "null"
                 }
               ],
-              "description": "How many values a group may lack and still be `complete`, with a `mean` and a `sum` (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in).",
+              "description": "How many values a group may lack and still be `complete`, with a `mean`, a `sum` and percentiles (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in).",
               "title": "Max Missing"
             },
-            "description": "How many values a group may lack and still be `complete`, with a `mean` and a `sum` (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in)."
+            "description": "How many values a group may lack and still be `complete`, with a `mean`, a `sum` and percentiles (default 0). Keep it 0 to rank; raise it only for a gap you accept (`gaps-allowed` counts what it lets in)."
+          },
+          {
+            "name": "max_missing_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`.",
+              "title": "Max Missing Run"
+            },
+            "description": "Most values a `complete` group may lack in a row; needs `max_missing`. Adds `missing_run`."
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A moving window the values are read through before anything else: `sum:3d` (totals of 3 days, for amounts such as precipitation), `mean:7d`, `sum:6h`. A window is dated as its last step and has a value only where each of its steps has a reading; `filter`, the aggregates and a group's `searched` are of windows. Not with `sum` or `longest_run`.",
+              "title": "Window"
+            },
+            "description": "A moving window the values are read through before anything else: `sum:3d` (totals of 3 days, for amounts such as precipitation), `mean:7d`, `sum:6h`. A window is dated as its last step and has a value only where each of its steps has a reading; `filter`, the aggregates and a group's `searched` are of windows. Not with `sum` or `longest_run`."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone whose calendar `year`, `month`, `day` and `hour` are read in, by name: `Europe/Berlin`. It applies to `filter`, `by`, `sort` and `year_start`, and a `timestamp` without an offset is read in it and not in UTC, so that `2024` is the local year. Timestamps of the answer stay UTC. Only for values finer than daily (the day of a daily value is the provider's own). Default UTC.",
+              "title": "Timezone"
+            },
+            "description": "The time zone whose calendar `year`, `month`, `day` and `hour` are read in, by name: `Europe/Berlin`. It applies to `filter`, `by`, `sort` and `year_start`, and a `timestamp` without an offset is read in it and not in UTC, so that `2024` is the local year. Timestamps of the answer stay UTC. Only for values finer than daily (the day of a daily value is the provider's own). Default UTC."
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A reference period of whole years, `1991/2020`: each group gets the `normal` of those years, computed from the station's readings (WMO-No. 1203), its `anomaly` (value less normal) and, for a `sum`, `percent_of_normal`. Takes one `aggregate` of `mean`, `sum`, `count`, and `year` in `by`. Daily, monthly and annual values only.",
+              "title": "Reference"
+            },
+            "description": "A reference period of whole years, `1991/2020`: each group gets the `normal` of those years, computed from the station's readings (WMO-No. 1203), its `anomaly` (value less normal) and, for a `sum`, `percent_of_normal`. Takes one `aggregate` of `mean`, `sum`, `count`, and `year` in `by`. Daily, monthly and annual values only."
+          },
+          {
+            "name": "normals",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Answer the normals of `reference` alone, without years: `by=month`, `month,day` or none. No `timestamp`.",
+              "default": false,
+              "title": "Normals"
+            },
+            "description": "Answer the normals of `reference` alone, without years: `by=month`, `month,day` or none. No `timestamp`."
+          },
+          {
+            "name": "trend",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Add `series[].trends`: the Theil-Sen slope of each aggregate per decade over the complete years, its 95 % range and the Mann-Kendall `p_value`. `by=year`, or `year,month` for one per calendar month. Not corrected for serial correlation; nothing is homogenised. Not with `format=csv`.",
+              "default": false,
+              "title": "Trend"
+            },
+            "description": "Add `series[].trends`: the Theil-Sen slope of each aggregate per decade over the complete years, its 95 % range and the Mann-Kendall `p_value`. `by=year`, or `year,month` for one per calendar month. Not corrected for serial correlation; nothing is homogenised. Not with `format=csv`."
           },
           {
             "name": "having",
@@ -4175,6 +4305,217 @@
               "title": "Max Rows"
             },
             "description": "Return at most this many groups of the whole answer, the first of its order, after `first`."
+          },
+          {
+            "name": "plausibility",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "soft",
+                    "hard"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it (`floor`: sets it to 0.0) and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check.",
+              "title": "Plausibility"
+            },
+            "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it (`floor`: sets it to 0.0) and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check."
+          },
+          {
+            "name": "plausibility_range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `range` does to a reading outside the physical range of its parameter: `hard` nulls the value and keeps the number as `rejected:range,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:range`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__RANGE if set, else hard.",
+              "default": "hard",
+              "title": "Plausibility Range"
+            },
+            "description": "What the check `range` does to a reading outside the physical range of its parameter: `hard` nulls the value and keeps the number as `rejected:range,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:range`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__RANGE if set, else hard."
+          },
+          {
+            "name": "plausibility_elevation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `elevation` does to a station pressure the barometric formula does not expect at the station's elevation: `hard` nulls the value and keeps the number as `rejected:elevation,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:elevation`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__ELEVATION if set, else hard.",
+              "default": "hard",
+              "title": "Plausibility Elevation"
+            },
+            "description": "What the check `elevation` does to a station pressure the barometric formula does not expect at the station's elevation: `hard` nulls the value and keeps the number as `rejected:elevation,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:elevation`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__ELEVATION if set, else hard."
+          },
+          {
+            "name": "plausibility_stuck",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `stuck` does to a sensor that held one value over a period it should not have (a verdict on a series, which depends on what was read): `hard` nulls the value and keeps the number as `rejected:stuck,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:stuck`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__STUCK if set, else soft.",
+              "default": "soft",
+              "title": "Plausibility Stuck"
+            },
+            "description": "What the check `stuck` does to a sensor that held one value over a period it should not have (a verdict on a series, which depends on what was read): `hard` nulls the value and keeps the number as `rejected:stuck,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:stuck`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__STUCK if set, else soft."
+          },
+          {
+            "name": "plausibility_consistency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `consistency` does to a reading that another parameter of the same file contradicts (never downloaded for the check): `hard` nulls the value and keeps the number as `rejected:consistency,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:consistency`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__CONSISTENCY if set, else hard.",
+              "default": "hard",
+              "title": "Plausibility Consistency"
+            },
+            "description": "What the check `consistency` does to a reading that another parameter of the same file contradicts (never downloaded for the check): `hard` nulls the value and keeps the number as `rejected:consistency,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:consistency`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__CONSISTENCY if set, else hard."
+          },
+          {
+            "name": "plausibility_floor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `floor` does to a model value a little below the floor of its quantity: `hard` sets the value to 0.0 and keeps the number as `rejected:floor,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:floor`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__FLOOR if set, else hard.",
+              "default": "hard",
+              "title": "Plausibility Floor"
+            },
+            "description": "What the check `floor` does to a model value a little below the floor of its quantity: `hard` sets the value to 0.0 and keeps the number as `rejected:floor,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:floor`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__FLOOR if set, else hard."
+          },
+          {
+            "name": "plausibility_limits",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `limits` does to a reading outside the bounds `value_limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard.",
+              "default": "hard",
+              "title": "Plausibility Limits"
+            },
+            "description": "What the check `limits` does to a reading outside the bounds `value_limits` sets for its parameter: `hard` nulls the value and keeps the number as `rejected:limits,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:limits`. A forecast network (`kind` `forecast`) keeps the mode as set for `floor` and `limits`, and judges the other checks soft. Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__LIMITS if set, else hard."
+          },
+          {
+            "name": "plausibility_source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `source` does to a value that the source itself marks as erroneous or doubtful in its own quality flag: `hard` nulls the value and keeps the number as `rejected:source,raw:<number>` in `quality_flags` (the suspect level of a source that has two, GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`, stays flagged `suspect:source`); `soft` keeps the value and flags it `suspect:source`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__SOURCE if set, else soft.",
+              "default": "soft",
+              "title": "Plausibility Source"
+            },
+            "description": "What the check `source` does to a value that the source itself marks as erroneous or doubtful in its own quality flag: `hard` nulls the value and keeps the number as `rejected:source,raw:<number>` in `quality_flags` (the suspect level of a source that has two, GHCNh `Suspect` and source 382 `R`, CHMI `Suspect`, MADIS `Questioned`, GHCNh `f`, stays flagged `suspect:source`); `soft` keeps the value and flags it `suspect:source`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__SOURCE if set, else soft."
+          },
+          {
+            "name": "plausibility_step",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `step` does to a change between two consecutive readings beyond what the weather does, or a reading that jumps away and back (a verdict on a series, which depends on what was read): `hard` nulls the value and keeps the number as `rejected:step,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:step`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__STEP if set, else soft.",
+              "default": "soft",
+              "title": "Plausibility Step"
+            },
+            "description": "What the check `step` does to a change between two consecutive readings beyond what the weather does, or a reading that jumps away and back (a verdict on a series, which depends on what was read): `hard` nulls the value and keeps the number as `rejected:step,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:step`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__STEP if set, else soft."
+          },
+          {
+            "name": "plausibility_relations",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soft",
+                "hard"
+              ],
+              "type": "string",
+              "description": "What the check `relations` does to two readings of one file that contradict each other (a maximum below the mean, a dew point above the air temperature, a gust below the mean wind) or a day of sunshine longer than the day; both readings of a pair are flagged: `hard` nulls the value and keeps the number as `rejected:relations,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:relations`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__RELATIONS if set, else soft.",
+              "default": "soft",
+              "title": "Plausibility Relations"
+            },
+            "description": "What the check `relations` does to two readings of one file that contradict each other (a maximum below the mean, a dew point above the air temperature, a gust below the mean wind) or a day of sunshine longer than the day; both readings of a pair are flagged: `hard` nulls the value and keeps the number as `rejected:relations,raw:<number>` in `quality_flags`; `soft` keeps the value and flags it `suspect:relations`. A forecast network (`kind` `forecast`) is judged soft whatever the mode (only `floor` and `limits` keep their mode). Interpolation and summary leave a suspect value out in any case. Default: the server's WD_TS_PLAUSIBILITY__RELATIONS if set, else soft."
+          },
+          {
+            "name": "value_limits",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (the server's `WD_TS_UNIT_TARGETS`, or the source's unit where it converts none), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_VALUE_LIMITS entry, if set.",
+              "title": "Value Limits"
+            },
+            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (the server's `WD_TS_UNIT_TARGETS`, or the source's unit where it converts none), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_VALUE_LIMITS entry, if set."
           },
           {
             "name": "format",
@@ -4571,10 +4912,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
+              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
               "title": "Unit Targets"
             },
-            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
+            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
           },
           {
             "name": "estimate_radius",
@@ -5137,10 +5478,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
+              "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity.",
               "title": "Unit Targets"
             },
-            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` a wave period or an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; concentration/mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; conductivity: microsiemens_per_centimeter, microsiemens_per_meter, siemens_per_centimeter, siemens_per_meter; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit; volume: cubic_meter, cubic_hectometer; volume_per_time: liter_per_second, cubic_meter_per_second. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
+            "description": "Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, precipitation), `time` an offset. A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. The units of each quantity that has a choice: angle: degree, radian, gradian; degree_day: degree_celsius_day, degree_kelvin_day, degree_fahrenheit_day; degree_hour: degree_celsius_hour, degree_kelvin_hour, degree_fahrenheit_hour; duration/time: second, minute, hour; energy_per_area: joule_per_square_centimeter, joule_per_square_meter, kilojoule_per_square_meter, megajoule_per_square_meter; fraction: decimal, percent, one_eighth; length_long/length_medium/length_short/length_tiny: millimeter, centimeter, meter, kilometer, mile, nautical_mile; mass_per_volume: milligram_per_liter, gram_per_liter, gram_per_cubic_meter, kilogram_per_cubic_meter; power_per_area: watt_per_square_centimeter, watt_per_square_meter, kilowatt_per_square_meter; precipitation: millimeter, liter_per_square_meter; precipitation_intensity: millimeter_per_hour, liter_per_square_meter_per_hour; pressure: pascal, hectopascal, kilopascal; speed: meter_per_second, kilometer_per_hour, knots, beaufort; temperature: degree_celsius, degree_kelvin, degree_fahrenheit. An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
           },
           {
             "name": "estimate_radius",
@@ -7008,8 +7349,6 @@
             "type": "string",
             "enum": [
               "angle",
-              "concentration",
-              "conductivity",
               "degree_day",
               "degree_hour",
               "dimensionless",
@@ -7031,9 +7370,6 @@
               "temperature",
               "temperature_difference",
               "time",
-              "turbidity",
-              "volume",
-              "volume_per_time",
               "wind_scale"
             ],
             "title": "Unit Type"
@@ -7410,6 +7746,18 @@
             "title": "End",
             "description": "End of the window applied, in UTC; null for no window."
           },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The `timezone` of a `values` request: a `timestamp` without an offset was read in it, and `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by its clock. Timestamps stay UTC. Only there where one was given."
+          },
           "stations": {
             "anyOf": [
               {
@@ -7562,8 +7910,6 @@
             "type": "string",
             "enum": [
               "angle",
-              "concentration",
-              "conductivity",
               "degree_day",
               "degree_hour",
               "dimensionless",
@@ -7585,9 +7931,6 @@
               "temperature",
               "temperature_difference",
               "time",
-              "turbidity",
-              "volume",
-              "volume_per_time",
               "wind_scale"
             ],
             "title": "Unit Type"
@@ -7635,6 +7978,14 @@
             ],
             "title": "Aggregation",
             "description": "What the name says the value is relative to its interval: `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code`, `at_max`, `quantile`, `median` or `std`. Null for a plain name, which states none. The canonical value: `coverage` has the one of each provider, which declares one for a plain name where its source states it (`instant`)."
+          },
+          "networks": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryNetwork"
+            },
+            "type": "array",
+            "title": "Networks",
+            "description": "The networks that have it, on the entry `parameter` names in full."
           }
         },
         "type": "object",
@@ -7695,6 +8046,33 @@
         ],
         "title": "GlossaryMetadata",
         "description": "The `metadata` block of the answer of `glossary` (`{\"metadata\": ..., \"parameters\": [...]}`, GH-4890).\n\nThe versions, the time, the producer, what was asked, how many entries there are and the warnings: a renamed\nparameter that was searched by its old name is told here (`deprecated-parameter`), which a bare list had no place\nfor."
+      },
+      "GlossaryNetwork": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "resolutions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Resolutions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "network",
+          "resolutions"
+        ],
+        "title": "GlossaryNetwork",
+        "description": "A network that has a parameter."
       },
       "GlossaryRequestResolved": {
         "properties": {
@@ -7764,6 +8142,63 @@
             "status": "OK"
           }
         ]
+      },
+      "IndexAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The version of wetterdienst this instance runs."
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "The interactive reference of this server's REST API."
+          },
+          "openapi": {
+            "type": "string",
+            "title": "Openapi",
+            "description": "The OpenAPI document of this server."
+          },
+          "mcp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp",
+            "description": "The MCP endpoint of this server; null without the `mcp` extra."
+          },
+          "documentation": {
+            "type": "string",
+            "title": "Documentation",
+            "description": "The documentation of wetterdienst."
+          },
+          "app": {
+            "type": "string",
+            "title": "App",
+            "description": "The hosted web app."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "reference",
+          "openapi",
+          "mcp",
+          "documentation",
+          "app"
+        ],
+        "title": "IndexAnswer",
+        "description": "What the root of the server answers: what it is, and where the way in is."
       },
       "InterpolationSettings": {
         "properties": {
@@ -8081,6 +8516,18 @@
             "title": "End",
             "description": "End of the window applied, in UTC; null for no window."
           },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The `timezone` of a `values` request: a `timestamp` without an offset was read in it, and `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by its clock. Timestamps stay UTC. Only there where one was given."
+          },
           "stations": {
             "anyOf": [
               {
@@ -8166,6 +8613,11 @@
             "title": "Max Stream Rows",
             "description": "The most rows (estimated) of an answer streamed as `ndjson` or `csv` by `stations` or `values`."
           },
+          "max_files": {
+            "type": "integer",
+            "title": "Max Files",
+            "description": "The most files one request may ask a data provider for, counted before the first is asked for, where the provider serves its data in many files (a week, a day or a year each); 0 for none."
+          },
           "max_groups": {
             "type": "integer",
             "title": "Max Groups",
@@ -8197,6 +8649,7 @@
           "max_stations",
           "max_rows",
           "max_stream_rows",
+          "max_files",
           "max_groups",
           "max_rows_in_flight",
           "timeout",
@@ -8205,6 +8658,24 @@
         ],
         "title": "Limits",
         "description": "The limits and the timeout this server holds requests to, 0 meaning none."
+      },
+      "NextRequest": {
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "stations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stations"
+          }
+        },
+        "type": "object",
+        "title": "NextRequest",
+        "description": "Arguments to replace in the request to get what was left out; `stations` replaces any station selection."
       },
       "ParameterInfo": {
         "properties": {
@@ -8974,6 +9445,18 @@
             "title": "End",
             "description": "End of the window applied, in UTC; null for no window."
           },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The `timezone` of a `values` request: a `timestamp` without an offset was read in it, and `year`, `month`, `day` and `hour` of `filter`, `sort` and `by` by its clock. Timestamps stay UTC. Only there where one was given."
+          },
           "stations": {
             "anyOf": [
               {
@@ -9132,6 +9615,9 @@
             },
             "type": "array",
             "title": "Stations"
+          },
+          "next": {
+            "$ref": "#/components/schemas/NextRequest"
           }
         },
         "type": "object",
@@ -10159,7 +10645,7 @@
           "max_missing": {
             "type": "integer",
             "title": "Max Missing",
-            "description": "How many values a group could lack and still get a `mean` and a `sum`."
+            "description": "How many values a group could lack and still get a `mean`, a `sum` and percentiles."
           },
           "max_rows": {
             "anyOf": [
@@ -10172,6 +10658,101 @@
             ],
             "title": "Max Rows",
             "description": "The most groups the answer was cut to, as the last step."
+          },
+          "max_missing_run": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Missing Run",
+            "description": "The most values a group could lack in a row; null: no limit."
+          },
+          "window": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window",
+            "description": "The moving window the values were read through, as read; null: none."
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "The time zone whose calendar the groups and the conditions follow; null: UTC."
+          },
+          "plausibility": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "hard",
+                "soft"
+              ]
+            },
+            "type": "object",
+            "title": "Plausibility",
+            "description": "The mode each plausibility check ran with. A `hard` one withholds a value; `floor` sets it to 0."
+          },
+          "value_limits": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Limits",
+            "description": "`value_limits` entries bounding a parameter of a requested dataset, `[low, high]`; or null."
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference",
+            "description": "The reference period of the normals, as `1991/2020`; null: none."
+          },
+          "normals": {
+            "type": "boolean",
+            "title": "Normals",
+            "description": "Whether the groups are the normals of `reference` alone."
+          },
+          "trend": {
+            "type": "boolean",
+            "title": "Trend",
+            "description": "Whether each series has `trends`."
           }
         },
         "type": "object",
@@ -10185,7 +10766,15 @@
           "first",
           "year_start",
           "max_missing",
-          "max_rows"
+          "max_rows",
+          "max_missing_run",
+          "window",
+          "timezone",
+          "plausibility",
+          "value_limits",
+          "reference",
+          "normals",
+          "trend"
         ],
         "title": "StatisticsOptions",
         "description": "The options of a `statistics` request as they were read, with their defaults."
@@ -12317,6 +12906,11 @@
               }
             ],
             "title": "Icao Id"
+          },
+          "distance": {
+            "type": "number",
+            "title": "Distance",
+            "description": "km from the point, there only where the stations were selected by `rank` or `distance`"
           }
         },
         "additionalProperties": true,
@@ -12626,6 +13220,50 @@
         "title": "_StatisticsOverGroups",
         "description": "The statistics over the complete groups of a series that have a value, of one aggregate."
       },
+      "_StatisticsReference": {
+        "properties": {
+          "start_year": {
+            "type": "integer",
+            "title": "Start Year"
+          },
+          "end_year": {
+            "type": "integer",
+            "title": "End Year"
+          },
+          "years_expected": {
+            "type": "integer",
+            "title": "Years Expected"
+          },
+          "years_needed": {
+            "type": "integer",
+            "title": "Years Needed"
+          },
+          "years_used_min": {
+            "type": "integer",
+            "title": "Years Used Min"
+          },
+          "years_used_max": {
+            "type": "integer",
+            "title": "Years Used Max"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_year",
+          "end_year",
+          "years_expected",
+          "years_needed",
+          "years_used_min",
+          "years_used_max",
+          "complete"
+        ],
+        "title": "_StatisticsReference",
+        "description": "How complete the reference period of a series is (`reference`)."
+      },
       "_StatisticsSeries": {
         "properties": {
           "station_id": {
@@ -12734,6 +13372,16 @@
             "type": "object",
             "title": "Over Groups"
           },
+          "reference": {
+            "$ref": "#/components/schemas/_StatisticsReference"
+          },
+          "trends": {
+            "items": {
+              "$ref": "#/components/schemas/_StatisticsTrend"
+            },
+            "type": "array",
+            "title": "Trends"
+          },
           "groups": {
             "items": {
               "additionalProperties": true,
@@ -12762,6 +13410,133 @@
         ],
         "title": "_StatisticsSeries",
         "description": "One station's series with its report, the statistics over its groups and its groups."
+      },
+      "_StatisticsTrend": {
+        "properties": {
+          "aggregate": {
+            "type": "string",
+            "title": "Aggregate"
+          },
+          "month": {
+            "type": "integer",
+            "title": "Month"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "unit_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Symbol"
+          },
+          "slope_per_decade": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slope Per Decade"
+          },
+          "ci95": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci95"
+          },
+          "p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Value"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "first_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Year"
+          },
+          "last_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Year"
+          },
+          "missing_years": {
+            "type": "integer",
+            "title": "Missing Years"
+          },
+          "lag1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aggregate",
+          "unit",
+          "unit_symbol",
+          "slope_per_decade",
+          "ci95",
+          "p_value",
+          "n",
+          "first_year",
+          "last_year",
+          "missing_years",
+          "lag1"
+        ],
+        "title": "_StatisticsTrend",
+        "description": "The trend of one aggregate of a series over its complete years, with `trend`."
       },
       "_StatisticsWithMetadataDict": {
         "properties": {
@@ -13417,6 +14192,7 @@
               "stream_rows",
               "groups",
               "series",
+              "trends",
               "image_points"
             ],
             "description": "Of `limit-exceeded`: the limit the request passes."
@@ -13464,7 +14240,7 @@
     },
     "responses": {
       "BadRequest": {
-        "description": "Bad Request. The body is a problem (`Problem`) of one of the kinds:\n\n- `request-refused`: The request is understood and cannot be served as phrased: a window that ends before it starts, a parameter the network does not have, a point out of range.\n- `limit-exceeded`: The request would return more than the server allows. `limit` names the limit (`stations`, `rows`, `stream_rows`, `groups`, `series` or `image_points`), `maximum` its value and `requested` what the request comes to; `detail` says how to narrow it.\n- `image-too-large`: A chart would be longer than 8192 px on a side.\n- `host-not-allowed`: The `Host` of the request is not one the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). Reach the server by a name it lists.\n- `origin-not-allowed`: The `Origin` of a request to the MCP endpoint is not a host the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). A page of another origin cannot use the endpoint.",
+        "description": "Bad Request. The body is a problem (`Problem`) of one of the kinds:\n\n- `request-refused`: The request is understood and cannot be served as phrased: a window that ends before it starts, a parameter the network does not have, a point out of range.\n- `limit-exceeded`: The request would return more than the server allows. `limit` names the limit (`stations`, `rows`, `stream_rows`, `files`, `groups`, `series` or `image_points`), `maximum` its value and `requested` what the request comes to; `detail` says how to narrow it. A refusal of `files` also has `fits_days`, the days of the longest window that would fit, where one does.\n- `image-too-large`: A chart would be longer than 8192 px on a side.\n- `host-not-allowed`: The `Host` of the request is not one the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). Reach the server by a name it lists.\n- `origin-not-allowed`: The `Origin` of a request to the MCP endpoint is not a host the server answers to (`WD_RESTAPI_ALLOWED_HOSTS`). A page of another origin cannot use the endpoint.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13603,5 +14379,5 @@
       "description": "This instance: its version and limits, its settings, and its health."
     }
   ],
-  "x-release": "0.211.0"
+  "x-release": "0.212.0"
 }
