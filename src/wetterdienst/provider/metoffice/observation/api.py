@@ -195,6 +195,9 @@ def _parse_file(parse: Callable[[bytes], pl.DataFrame], content: bytes, url: str
 class MetOfficeObservationValues(TimeseriesValues):
     """Values class for Met Office (MIDAS Open) observation data."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     def _token(self, settings: Settings) -> str:
         # get_ceda_token caches the minted token in-process until shortly before its own expiry, so
         # calling this once per station (as the values collection does) reuses one token rather than

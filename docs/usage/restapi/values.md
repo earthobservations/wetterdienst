@@ -297,6 +297,11 @@ Use exactly one of these ways: ids, a name, a point, a box, international ids, a
   place for them, and a `parquet` file holds the units and the flags, not the settings.
   Example: `with_metadata=true`
 
+- **`with_sources`** · true or false · default `false`
+
+  List the files the values were read from, with the SHA-256 of each: see
+  [the files an answer was read from](values.md#the-files-an-answer-was-read-from). Example: `with_sources=true`
+
 - **`with_progress`** · true or false · default `false`
 
   With `format=ndjson`, a line after each station that says how many are done: see
@@ -501,6 +506,65 @@ JSON has these parts:
 > **A station you named is missing?** Look in `metadata.warnings`: `station-without-rows` (no readings, told if another
 > named station has rows), `unknown-station`, `station-skipped` (with `min_coverage`) or `file-skipped`. A station whose
 > rows `filter`, `first` or `max_rows` left out is not named.
+
+## The files an answer was read from
+
+`with_sources=true` lists the files the values were read from in `metadata.sources`, so that you can tell later whether
+a provider has changed one. It is off by default and then costs nothing. `values`, `statistics`, `interpolate` and
+`summarize` take it with `format=json`; `values`, `interpolate` and `summarize` also with `geojson`, and `values` with
+`parquet`. A format without a `metadata` block is refused. The
+[MCP](../mcp.md) tools do not take it.
+
+```bash
+curl -G "https://wetterdienst.eobs.org/api/v1/values" \
+  -d "provider=dwd" \
+  -d "network=observation" \
+  -d "parameters=daily/kl" \
+  -d "stations=01048" \
+  -d "timestamp=2020" \
+  -d "with_sources=true"
+```
+
+Each entry has:
+
+| key | what it is |
+| --- | --- |
+| `url` | the address asked for |
+| `status` | `read`, `not_found` (the provider answered 404), `failed`, or `unreadable` (it arrived and could not be read) |
+| `last_modified` | the provider's `Last-Modified` of the file, `null` where it gives none |
+| `fetched_at` | when the copy read was downloaded, or last confirmed as unchanged; `null` where that is not known |
+| `from_cache` | whether the copy was served from the cache |
+| `sha256`, `bytes` | fingerprint and size of the body as read: an archive as it is, a `Content-Encoding` undone |
+
+In Python, set `Options(with_sources=True)` and read `result.sources`; `to_dict(with_metadata=True)` holds the list
+too. On the command line it is `--with-sources`. A result of `values().query()`, and of a `values` object that is used
+again, lists what its reader has read so far.
+
+A file written with the option holds the list where it has a place for it: a Parquet, NetCDF or Zarr file in itself,
+any other file in `<file>.metadata.json` with `to_target(..., with_metadata=True)` (`--with-metadata`). A database,
+and any other file without `with_metadata`, would drop it: `to_target` and `--target` refuse these, the command line
+before any download. `values().to_target(...)` takes no `with_metadata`: for a file of records,
+write `values().all()`.
+
+To check a file later, download it again and compare the SHA-256 (`curl -sL --compressed <url> | sha256sum`).
+
+What the list does and does not say:
+
+- It names files **read**, not those a row of the answer came from: a file of a period that your window left nothing of
+  is listed, and so is one of a station that gave no value.
+- What is read to select the stations is not listed, and neither is a directory listing. A station list or another
+  file that is downloaded while a station's values are collected is.
+- `unreadable` is told where the library notices it. A file that is skipped may still say `read`; the warning
+  `file-skipped` says that one was.
+- A provider overwrites its files in place. A file of current data changes daily, also where your rows did not, and an
+  old version cannot be fetched again: the list detects a change, it does not pin a version. Keep your own copy of what
+  you publish.
+- Where a provider has an API instead of files, `url` is one request and the fingerprint that of its answer, which may
+  differ between two calls although the data did not (a time of the request in the body).
+- No credential is ever listed: user information, fragments and the token of a pre-signed link are cut, and a query
+  (`…`) is, unless the provider's query only names what was asked (stations, time, parameters).
+- `metadata.sources_complete` is `false` where the list may miss a file, or holds only the first 10,000.
+- For DWD's MOSMIX and DMO forecasts `last_modified`, `fetched_at` and `from_cache` are `null`.
 
 ## Parquet
 

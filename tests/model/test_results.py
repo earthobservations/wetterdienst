@@ -115,6 +115,7 @@ def test_the_values_of_a_result_do_not_hold_the_reader_that_produced_them() -> N
         "stations",
         "data_updated_at",
         "warnings",
+        "sources",
         "search",
         "timezone",
     ]
@@ -262,6 +263,7 @@ _VALUES_SURFACE = [
     "df_stations",
     "filtered_by_date",
     "filtered_by_sql",
+    "sources",
     *_FORMATS,
     "to_plot",
     "to_target",
@@ -282,9 +284,9 @@ def test_the_fields_of_the_results_are_the_ones_the_library_promises() -> None:
             "_equal_matches",
             "warnings",
         ],
-        "ValuesResult": ["df", "stations", "data_updated_at", "warnings", "search", "timezone"],
-        "InterpolatedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],
-        "SummarizedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],
+        "ValuesResult": ["df", "stations", "data_updated_at", "warnings", "sources", "search", "timezone"],
+        "InterpolatedValuesResult": ["df", "stations", "data_updated_at", "warnings", "sources", "latlon", "elevation"],
+        "SummarizedValuesResult": ["df", "stations", "data_updated_at", "warnings", "sources", "latlon", "elevation"],
         "HistoryResult": ["stations", "history", "warnings"],
     }
 

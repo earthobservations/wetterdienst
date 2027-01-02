@@ -38,6 +38,7 @@ from wetterdienst.provider.fmi.observation.parser import (
 )
 from wetterdienst.util.network import download_file, drop_cached_file
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.sources import note_unreadable
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -140,6 +141,9 @@ def _time_windows(
 
 class FmiObservationValues(TimeseriesValues):
     """Values class for FMI observation data."""
+
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
 
     def _files_of(
         self,
@@ -260,6 +264,7 @@ class FmiObservationValues(TimeseriesValues):
             note_skipped_download(SkipCause.REFUSED if codes & _REQUEST_ERROR_CODES else SkipCause.MAINTENANCE)
             said = extract_exception_text(content) or "an answer that is no list of observations"
             log.warning(f"FMI returned an exception for station {station_id}: {said}")
+            note_unreadable(url)
             # the answer is in the cache as any other is, and is not to stay a week. Dropped as any body that cannot
             # be used, at most once in a cooldown, so that FMI is not asked for an error it goes on reporting by every
             # request: a second one within the cooldown stays until a later read, itself answered from it, drops it

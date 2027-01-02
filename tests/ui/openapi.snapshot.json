@@ -2993,6 +2993,18 @@
             "description": "Add the unit of every parameter, its `aggregation` and `timestamp_position`, and what `quality_flags` holds to the `metadata` block of the JSON or GeoJSON, which is always there, and a `settings` block with the settings the result was got with."
           },
           {
+            "name": "with_sources",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
+              "default": false,
+              "title": "With Sources"
+            },
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
+          },
+          {
             "name": "with_stations",
             "in": "query",
             "required": false,
@@ -4535,6 +4547,18 @@
             "description": "Output format: json (with the metadata block), csv (a row per group), ndjson (a line per group) or compact (a text with a header and a table of the groups for each parameter, a fraction of the JSON). A `csv` carries no unit."
           },
           {
+            "name": "with_sources",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
+              "default": false,
+              "title": "With Sources"
+            },
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
+          },
+          {
             "name": "pretty",
             "in": "query",
             "required": false,
@@ -5026,6 +5050,18 @@
               "title": "With Metadata"
             },
             "description": "Add the unit of every parameter, its `aggregation` and `timestamp_position`, and what `quality_flags` holds to the `metadata` block of the JSON or GeoJSON, which is always there, and a `settings` block with the settings the result was got with."
+          },
+          {
+            "name": "with_sources",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
+              "default": false,
+              "title": "With Sources"
+            },
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
           },
           {
             "name": "with_stations",
@@ -5579,6 +5615,18 @@
               "title": "With Metadata"
             },
             "description": "Add the unit of every parameter, its `aggregation` and `timestamp_position`, and what `quality_flags` holds to the `metadata` block of the JSON or GeoJSON, which is always there, and a `settings` block with the settings the result was got with."
+          },
+          {
+            "name": "with_sources",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
+              "default": false,
+              "title": "With Sources"
+            },
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
           },
           {
             "name": "with_stations",
@@ -7649,6 +7697,33 @@
             ],
             "description": "What `filter`, `sort`, `first`, `by` and `max_rows` searched, per station and parameter: present with one of them, also where no row matched. A streamed answer that chooses its rows station by station (a `filter` alone) has it in the `end` line of NDJSON and not in the first, which goes out before the search is done; one that chooses before it begins (`sort`, `first`) has it in the first line. A CSV has the totals of `searched`, `expected` and `matched` in headers where the rows were chosen before it began."
           },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
+          },
+          "sources_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Complete",
+            "description": "With `with_sources` only: false where `sources` may miss a file, or lists only the first 10,000."
+          },
           "parameters": {
             "anyOf": [
               {
@@ -8418,6 +8493,33 @@
               }
             ],
             "description": "What `filter`, `sort`, `first`, `by` and `max_rows` searched, per station and parameter: present with one of them, also where no row matched. A streamed answer that chooses its rows station by station (a `filter` alone) has it in the `end` line of NDJSON and not in the first, which goes out before the search is done; one that chooses before it begins (`sort`, `first`) has it in the first line. A CSV has the totals of `searched`, `expected` and `matched` in headers where the rows were chosen before it began."
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
+          },
+          "sources_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Complete",
+            "description": "With `with_sources` only: false where `sources` may miss a file, or lists only the first 10,000."
           },
           "parameters": {
             "anyOf": [
@@ -9550,6 +9652,33 @@
             ],
             "description": "What `filter`, `sort`, `first`, `by` and `max_rows` searched, per station and parameter: present with one of them, also where no row matched. A streamed answer that chooses its rows station by station (a `filter` alone) has it in the `end` line of NDJSON and not in the first, which goes out before the search is done; one that chooses before it begins (`sort`, `first`) has it in the first line. A CSV has the totals of `searched`, `expected` and `matched` in headers where the rows were chosen before it began."
           },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
+          },
+          "sources_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Complete",
+            "description": "With `with_sources` only: false where `sources` may miss a file, or lists only the first 10,000."
+          },
           "parameters": {
             "anyOf": [
               {
@@ -9988,6 +10117,100 @@
         ],
         "title": "ServerSettings",
         "description": "What each endpoint takes for a setting a request leaves out."
+      },
+      "SourceInfo": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "The address asked for, without user information and, unless the provider's query only names what was asked, without the query (`…`)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "read",
+              "not_found",
+              "failed",
+              "unreadable"
+            ],
+            "title": "Status",
+            "description": "`read`, `not_found` (the provider answered 404), `failed` or `unreadable` (it arrived and could not be read)."
+          },
+          "last_modified": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Modified",
+            "description": "What the provider's `Last-Modified` header said of the file; null where it said none that can be a file's."
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At",
+            "description": "When the copy read was downloaded, or last confirmed as unchanged by the provider; null where that is not known."
+          },
+          "from_cache": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Cache",
+            "description": "Whether the copy was served from the cache."
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256",
+            "description": "SHA-256 of the body as read (an archive as it is, `Content-Encoding` undone)."
+          },
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes",
+            "description": "The size of that body."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "status",
+          "last_modified",
+          "fetched_at",
+          "from_cache",
+          "sha256",
+          "bytes"
+        ],
+        "title": "SourceInfo",
+        "description": "One file the values were read from."
       },
       "SourceQualityFlag": {
         "properties": {
@@ -10520,6 +10743,33 @@
               }
             ],
             "description": "What the options looked at and made: the options as read (with their defaults), the window, and the totals of the values searched and the groups made, found and returned. The series themselves, with what was searched of each and the statistics over their groups, are the `series` of the answer."
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
+          },
+          "sources_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources Complete",
+            "description": "With `with_sources` only: false where `sources` may miss a file, or lists only the first 10,000."
           },
           "parameters": {
             "anyOf": [

@@ -234,6 +234,9 @@ def _asked_window(window: tuple[dt.datetime, dt.datetime], resolution: Resolutio
 class DmiObservationValues(TimeseriesValues):
     """Values class for DMI climate data observations."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     _resolution_to_time_resolution: ClassVar[dict[Resolution, str]] = {
         Resolution.HOURLY: "hour",
         Resolution.DAILY: "day",

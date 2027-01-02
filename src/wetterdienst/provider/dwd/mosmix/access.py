@@ -38,6 +38,7 @@ from wetterdienst.util.network import (
     drop_unreadable_cached_file,
 )
 from wetterdienst.util.progress import progress_bar
+from wetterdienst.util.sources import note_body
 from wetterdienst.util.xml import iterparse_xml
 
 if TYPE_CHECKING:
@@ -279,6 +280,7 @@ class KMLReader:
         # raised outside the `except`, so that the aiohttp error, which holds a proxy's key, is no `__context__`
         if failed is not None:
             failed.raise_if_exception()
+        note_body(url, buffer)
         return buffer
 
     @staticmethod

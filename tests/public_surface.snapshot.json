@@ -74,7 +74,8 @@
     "shape",
     "station_end_tolerance_days",
     "unit_targets",
-    "value_limits"
+    "value_limits",
+    "with_sources"
   ],
   "Wetterdienst": {
     "discover": "()",

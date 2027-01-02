@@ -85,6 +85,7 @@ from wetterdienst.util.response_warnings import (
     warn_response,
 )
 from wetterdienst.util.row_claim import done_reading, start_reading
+from wetterdienst.util.sources import SourceLog, UrlPolicy, collected_for_the_request, collecting, listing_sources
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
@@ -96,6 +97,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.model.unit import Unit
     from wetterdienst.util.progress import ProgressBar
+    from wetterdienst.util.sources import Sources
 
 log = logging.getLogger(__name__)
 
@@ -502,6 +504,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     )
     #: the stations the walk in hand read, those without a value included (`Searched.stations_read`)
     _stations_read: int = field(default=0, init=False, repr=False, compare=False)
+    #: the files this reader has read, where the request asks for them (`_collecting_sources`)
+    _sources_read: SourceLog | None = field(default=None, init=False, repr=False, compare=False)
     #: the ids of the stations the walk in hand reads where the window cuts its selection, None where it cuts none
     #: (`wetterdienst.model.station_window`, GH-4426): the stations the size limit counted
     _read_ids: frozenset[str] | None = field(default=None, init=False, repr=False, compare=False)
@@ -777,6 +781,33 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         last = min(end, ahead.replace(minute=0, second=0, microsecond=0))
         return (first, last) if first <= last else None
 
+    #: whether the query of this provider's URLs names what was asked and holds no credential, and so may be told in
+    #: `sources` (`Options.with_sources`, `util.sources`); elsewhere it is left out
+    _source_query_is_public: ClassVar[bool] = False
+    #: the starts of the only paths of this provider's URLs that `sources` tells, where others hold a pre-signed token
+    _source_public_paths: ClassVar[tuple[str, ...]] = ()
+
+    def _collecting_sources(self) -> AbstractContextManager[SourceLog | None]:
+        """Note the files read in the block, where the request asks for its sources.
+
+        The log is the reader's and is not forgotten between walks: what a provider holds in memory, a file of several
+        stations or one of an earlier walk, is read once, and every later answer made from it has to name it too. A
+        result therefore lists what its reader has read so far, which may be more than its own rows came from.
+        """
+        if self._sr.options.with_sources and self._sources_read is None:
+            self._sources_read = SourceLog()
+        policy = UrlPolicy(public_query=self._source_query_is_public, public_paths=self._source_public_paths)
+        return collecting(wanted=self._sr.options.with_sources, policy=policy, into=self._sources_read)
+
+    def _sources_of_station(self, df: pl.DataFrame) -> Sources | None:
+        """Give the `sources` of a station's result, None inside a call that lists them itself."""
+        if self._sources_read is None or collected_for_the_request():
+            return None
+        sources = self._sources_read.sources()
+        if not sources.files and not df.is_empty():
+            sources = replace(sources, complete=False)
+        return sources
+
     #: whether each parameter is in files of its own, so that fewer of them are fewer files
     _files_by_parameter: ClassVar[bool] = False
 
@@ -976,7 +1007,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._window_rows.clear()
             self._advance_fetch_ahead(ahead, position, stations_collected)
             # Collect data for this station
-            with rows.collecting(station_id):
+            with rows.collecting(station_id), self._collecting_sources():
                 df = self._filter_by_window(self._collect_station_data(station_id, available_datasets))
             # the values a hard check made null at this station, for an estimate to tell (`EstimateLeftOut`)
             rows.rejected(station_id, self._rejected_in_window, self._rejected_by_check)
@@ -1018,7 +1049,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if statistics is not None and searched is not None:
                 # a file of the reference years that is let go is told like one of the window; what a provider says
                 # of the window's dates is not
-                with rows.collecting(station_id, skips_only=True):
+                with rows.collecting(station_id, skips_only=True), self._collecting_sources():
                     reference = self._reference_frame(station_id, df_station_meta, available_datasets, df, hpm)
                 if reference is None:
                     statistics.add_station(df, searched)
@@ -1035,6 +1066,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 data_updated_at=newest(self._data_updated),
                 search=search,
                 warnings=list(self._sr.warnings),
+                sources=self._sources_of_station(df),
             )
         else:
             done_reading()
@@ -1985,6 +2017,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return df_wide
 
     @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
+    @listing_sources(lambda values: values._sr.options.with_sources)  # noqa: SLF001
     def all(self, **rows: Unpack[RowOptions]) -> ValuesResult:
         """Collect all data for all stations and parameters and return a single DataFrame.
 
@@ -2068,6 +2101,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         return ValuesResult(stations=self._sr, df=df, data_updated_at=updated_at, search=search, timezone=timezone)
 
     @records_warnings(lambda values: values._sr.warnings)  # noqa: SLF001
+    @listing_sources(lambda values: values._sr.options.with_sources)  # noqa: SLF001
     def statistics(
         self,
         aggregate: str | Sequence[str],
@@ -2301,14 +2335,28 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         Raises:
             ExportRefusedError: `if_exists` is none of the four words, told before any station is downloaded; or
-                `if_exists='fail'` and the target exists, told once the first station is read.
+                `if_exists='fail'` and the target exists, told once the first station is read; or
+                `Options.with_sources` is set and the target has no place for the list, told before any download.
 
         """
         # the sinks import the results, which import this module
         from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
-        from wetterdienst.io.sinks import TargetExistsError, refuse_unknown_if_exists  # noqa: PLC0415
+        from wetterdienst.io.sinks import (  # noqa: PLC0415
+            TargetExistsError,
+            refuse_sources_without_place,
+            refuse_unknown_if_exists,
+        )
 
         refuse_unknown_if_exists(if_exists)
+        # `is True`: a stand-in for the reader has no options
+        if getattr(getattr(self._sr, "options", None), "with_sources", None) is True:
+            # no `with_metadata` here: only a file that holds the block itself keeps the list
+            refuse_sources_without_place(
+                target,
+                ConnectionString(target),
+                with_metadata=False,
+                advice="call values().all().to_target(..., with_metadata=True)",
+            )
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
         redacted = redact_password(target)
         # a target that is there is learnt by writing as `fail`, which every sink that can skip also does

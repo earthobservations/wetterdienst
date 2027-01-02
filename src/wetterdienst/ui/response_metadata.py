@@ -75,6 +75,7 @@ if TYPE_CHECKING:
         SummaryRequest,
         ValuesRequest,
     )
+    from wetterdienst.util.sources import Sources
 
 #: the version of the REST API contract, reported by `/api/version` and by every answer as `api_version`
 API_VERSION = "1"
@@ -709,6 +710,57 @@ class StatisticsSearch(BaseModel):
     totals: StatisticsTotals
 
 
+#: how many files a `metadata` block lists: about 4 MB of JSON
+MAX_LISTED_SOURCES = 10_000
+
+
+class SourceInfo(BaseModel):
+    """One file the values were read from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(
+        description="The address asked for, without user information and, unless the provider's query only names what "
+        "was asked, without the query (`…`).",
+    )
+    status: Literal["read", "not_found", "failed", "unreadable"] = Field(
+        description="`read`, `not_found` (the provider answered 404), `failed` or `unreadable` (it arrived and could "
+        "not be read).",
+    )
+    last_modified: Timestamp | None = Field(
+        description="What the provider's `Last-Modified` header said of the file; null where it said none that can "
+        "be a file's.",
+    )
+    fetched_at: Timestamp | None = Field(
+        description="When the copy read was downloaded, or last confirmed as unchanged by the provider; null where "
+        "that is not known.",
+    )
+    from_cache: bool | None = Field(description="Whether the copy was served from the cache.")
+    sha256: str | None = Field(
+        description="SHA-256 of the body as read (an archive as it is, `Content-Encoding` undone)."
+    )
+    bytes: int | None = Field(description="The size of that body.")
+
+
+def _sources_of(sources: Sources | None) -> dict[str, Any]:
+    """Give the `sources` fields of a block, none where the request did not ask."""
+    if sources is None:
+        return {}
+    files = [
+        SourceInfo(
+            url=file.url,
+            status=file.status,
+            last_modified=None if file.last_modified is None else format_timestamp(file.last_modified),
+            fetched_at=None if file.fetched_at is None else format_timestamp(file.fetched_at),
+            from_cache=file.from_cache,
+            sha256=file.sha256,
+            bytes=file.bytes,
+        )
+        for file in sources.files[:MAX_LISTED_SOURCES]
+    ]
+    return {"sources": files, "sources_complete": sources.complete and len(sources.files) <= MAX_LISTED_SOURCES}
+
+
 class ResponseMetadata(BaseModel):
     """The `metadata` block of an answer."""
 
@@ -754,6 +806,17 @@ class ResponseMetadata(BaseModel):
         "(a `filter` alone) has it in the `end` line of NDJSON and not in the first, which goes out before the "
         "search is done; one that chooses before it begins (`sort`, `first`) has it in the first line. A CSV has the "
         "totals of `searched`, `expected` and `matched` in headers where the rows were chosen before it began.",
+    )
+    sources: list[SourceInfo] | None = Field(
+        default=None,
+        description="With `with_sources` only: the files the values were read from, sorted by URL. Files read, not "
+        "those a row came from: a file read for a station that gave no row is listed, and so is one of a period the "
+        "window left nothing of, or a station list that was read while the values were collected.",
+    )
+    sources_complete: bool | None = Field(
+        default=None,
+        description="With `with_sources` only: false where `sources` may miss a file, or lists only the first "
+        f"{MAX_LISTED_SOURCES:,}.",
     )
     parameters: list[ParameterInfo] | None = Field(default=None, description="With `with_metadata` only.")
     quality: Quality | None = Field(default=None, description="With `with_metadata` only.")
@@ -920,6 +983,7 @@ def result_metadata(
         ),
         crs=Crs(),
         warnings=recorded_warnings() if warnings is None else list(warnings),
+        **_sources_of(getattr(result, "sources", None)),
     )
     if isinstance(result, InterpolatedValuesResult | SummarizedValuesResult):
         block = _with_elevation(block, result)
@@ -1012,6 +1076,7 @@ def statistics_metadata(
                 ids=searched if len(searched) <= MAX_LISTED_STATION_IDS else None,
             ),
         ),
+        **_sources_of(result.sources),
         counts=Counts(stations=len(ids), rows=search.totals.groups_returned),
         crs=Crs(),
         warnings=recorded_warnings() if warnings is None else list(warnings),
@@ -1344,7 +1409,9 @@ def station_ids_headers(metadata: StationIdsMetadata) -> Mapping[str, str]:
 
 def metadata_to_dict(metadata: ResponseMetadata) -> dict[str, Any]:
     """Write the block as the JSON of an answer has it: the heavy parts only where they were asked for."""
-    exclude: dict[str, Any] = {name: True for name in (*_HEAVY, "search") if getattr(metadata, name) is None}
+    exclude: dict[str, Any] = {
+        name: True for name in (*_HEAVY, "search", "sources", "sources_complete") if getattr(metadata, name) is None
+    }
     # only the answer of `stations` has it
     if metadata.counts.stations_matched is None:
         exclude["counts"] = {"stations_matched"}

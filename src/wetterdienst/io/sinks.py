@@ -29,7 +29,13 @@ import polars as pl
 import polars.selectors as cs
 
 from wetterdienst.exceptions import ExportRefusedError, MissingDependencyError
-from wetterdienst.io.file_metadata import block_attributes, metadata_block, require_block, write_sidecar
+from wetterdienst.io.file_metadata import (
+    SIDECAR_SUFFIX,
+    block_attributes,
+    metadata_block,
+    require_block,
+    write_sidecar,
+)
 from wetterdienst.util.extras import as_missing_dependency, import_optional, missing_dependency_message
 from wetterdienst.util.json_util import dumps_json
 from wetterdienst.util.url import ConnectionString, redact_password
@@ -347,6 +353,13 @@ def _write_with_metadata(
         block = require_block(result, heavy=True, beside=filepath)
     elif extension in SELF_DESCRIBING:
         block = metadata_block(result, heavy=False)
+        # no block for a request class the registry does not name: the list of the files read would be dropped
+        if block is None and getattr(result, "sources", None) is not None:
+            msg = (
+                f"Invalid `with_sources`: {type(result).__name__} has no provider to describe, so '{filepath}' has "
+                "no place for the list; leave with_sources out."
+            )
+            raise ExportRefusedError(msg)
     else:
         block = None
     if extension in SELF_DESCRIBING:
@@ -1153,6 +1166,9 @@ def write_to_target(
 
     """
     refuse_unknown_if_exists(if_exists)
+    # a result has `sources` where `Options.with_sources` asked for the files it was read from
+    if getattr(result, "sources", None) is not None:
+        refuse_sources_without_place(target, connspec, with_metadata=with_metadata)
     sink = find_sink(target, connspec.protocol)
     if sink is _write_file:
         _write_file(result, target, connspec, if_exists, with_metadata=with_metadata)
@@ -1293,6 +1309,36 @@ def refuse_metadata_without_file(target: str, connspec: ConnectionString) -> Non
             f"a {connspec.protocol or 'database'} target has no file to write it beside"
         )
         raise ExportRefusedError(msg)
+
+
+def refuse_sources_without_place(
+    target: str, connspec: ConnectionString, *, with_metadata: bool, advice: str = "add with_metadata"
+) -> None:
+    """Refuse `with_sources` for a target that would drop the list of the files read (GH-4802).
+
+    The list is part of the `metadata` block, which a Parquet, NetCDF or Zarr file holds by itself and any other file
+    gets beside it under `with_metadata`. A database holds the records only. A file of a type nothing here writes is
+    left to the writer to refuse. It depends on the target and the flag alone, so it is asked before a download.
+    `advice` says how to keep the list beside a bare file, which differs for the walk over the stations.
+
+    Raises:
+        ExportRefusedError: The target has no place for the list.
+
+    """
+    if find_sink(target, connspec.protocol) is not _write_file:
+        msg = (
+            f"Invalid `with_sources`: a {connspec.protocol or 'database'} target has no place for the list; "
+            f"write a .parquet, .nc or .zarr file, or, for a file of records, {advice}; or leave with_sources out."
+        )
+        raise ExportRefusedError(msg)
+    extension = next((ext for ext in FILE_WRITERS if connspec.path.lower().endswith(ext)), None)
+    if extension is None or extension in SELF_DESCRIBING or with_metadata:
+        return
+    msg = (
+        f"Invalid `with_sources`: a {extension} file has no place for the list; {advice}, which writes it "
+        f"to <file>{SIDECAR_SUFFIX}, or write a .parquet, .nc or .zarr file."
+    )
+    raise ExportRefusedError(msg)
 
 
 def find_sink(target: str, protocol: str) -> Sink:

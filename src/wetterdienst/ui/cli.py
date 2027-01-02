@@ -853,6 +853,14 @@ with_metadata_opt = _bool_opt(
         "which is always there. Default: false"
     ),
 )
+with_sources_opt = _bool_opt(
+    "--with-sources",
+    default=False,
+    help=(
+        "List the files the values were read from in the metadata block (`sources`), each with URL, dates, size and "
+        "SHA-256. Default: false"
+    ),
+)
 # for the commands that write a result to a `--target`: it reaches the file as `to_target(..., with_metadata=True)`
 with_metadata_target_opt = _bool_opt(
     "--with-metadata",
@@ -1748,6 +1756,22 @@ def _target_path(target: str) -> str:
         return file_target_path(target)
     except ExportRefusedError as e:
         raise click.ClickException(str(e)) from e
+
+
+def _refuse_dropped_sources(target: str | None, *, with_sources: bool, with_metadata: bool) -> None:
+    """Refuse `--with-sources` with a `--target` that would drop the list, before the fetch (GH-4802)."""
+    if not (target and with_sources):
+        return
+    from wetterdienst.io.sinks import refuse_sources_without_place
+
+    try:
+        refuse_sources_without_place(target, ConnectionString(target), with_metadata=with_metadata)
+    except ValueError:
+        # a target `urlparse` cannot read: the export tells it
+        return
+    except ExportRefusedError as e:
+        log.error(str(e))  # noqa: TRY400
+        sys.exit(1)
 
 
 def _alerts_target(
@@ -2869,6 +2893,7 @@ def history(
 @pretty_opt
 @with_metadata_target_opt
 @with_stations_opt
+@with_sources_opt
 @debug_opt
 def values(
     *,
@@ -2933,6 +2958,7 @@ def values(
     pretty: bool,
     with_metadata: bool,
     with_stations: bool,
+    with_sources: bool,
     debug: bool,
 ) -> None:
     """Acquire data.
@@ -3002,6 +3028,7 @@ def values(
             "by": by,
             "timezone": timezone,
             "max_rows": max_rows,
+            "with_sources": with_sources,
             "pretty": pretty,
             "with_metadata": with_metadata,
             "with_stations": with_stations,
@@ -3021,6 +3048,7 @@ def values(
     # a unit target given for a quantity the unit converter does not know is a usage error
     options = _build_options(
         {
+            "with_sources": ("with_sources", request.with_sources),
             "humanize": ("humanize", request.humanize),
             "shape": ("shape", request.shape),
             "convert_units": ("convert_units", request.convert_units),
@@ -3034,6 +3062,8 @@ def values(
             "value_limits": ("value_limits", request.value_limits or {}),
         }
     )
+
+    _refuse_dropped_sources(target, with_sources=options.with_sources, with_metadata=request.with_metadata)
 
     values_ = _collect_or_exit(
         get_values, api=api, request=request, settings=settings, options=options, what="data acquisition"
@@ -3076,6 +3106,7 @@ def values(
 @pretty_opt
 @with_metadata_target_opt
 @with_estimate_stations_opt
+@with_sources_opt
 @debug_opt
 def interpolate(
     *,
@@ -3109,6 +3140,7 @@ def interpolate(
     pretty: bool,
     with_metadata: bool,
     with_stations: bool,
+    with_sources: bool,
     debug: bool,
 ) -> None:
     """Interpolate data for a point from the stations around it.
@@ -3151,6 +3183,7 @@ def interpolate(
             "humanize": humanize,
             "with_metadata": with_metadata,
             "with_stations": with_stations,
+            "with_sources": with_sources,
             "pretty": pretty,
         },
     )
@@ -3168,6 +3201,7 @@ def interpolate(
     # target for a quantity the unit converter does not know is a usage error
     options = _build_options(
         {
+            "with_sources": ("with_sources", request.with_sources),
             "humanize": ("humanize", request.humanize),
             "convert_units": ("convert_units", request.convert_units),
             "unit_targets": ("unit_targets", request.unit_targets or {}),
@@ -3183,6 +3217,8 @@ def interpolate(
             "estimate_nearby_radius": ("estimate_nearby_radius", request.estimate_nearby_radius),
         }
     )
+
+    _refuse_dropped_sources(target, with_sources=options.with_sources, with_metadata=request.with_metadata)
 
     values_ = _collect_or_exit(
         get_interpolate, api=api, request=request, settings=settings, options=options, what="interpolation"
@@ -3224,6 +3260,7 @@ def interpolate(
 @pretty_opt
 @with_metadata_target_opt
 @with_estimate_stations_opt
+@with_sources_opt
 @debug_opt
 def summarize(
     *,
@@ -3256,6 +3293,7 @@ def summarize(
     pretty: bool,
     with_metadata: bool,
     with_stations: bool,
+    with_sources: bool,
     debug: bool,
 ) -> None:
     """Summarize data for a point: the nearest station's value.
@@ -3297,6 +3335,7 @@ def summarize(
             "humanize": humanize,
             "with_metadata": with_metadata,
             "with_stations": with_stations,
+            "with_sources": with_sources,
             "pretty": pretty,
         },
     )
@@ -3313,6 +3352,7 @@ def summarize(
     # target for a quantity the unit converter does not know is a usage error
     options = _build_options(
         {
+            "with_sources": ("with_sources", request.with_sources),
             "humanize": ("humanize", request.humanize),
             "convert_units": ("convert_units", request.convert_units),
             "unit_targets": ("unit_targets", request.unit_targets or {}),
@@ -3327,6 +3367,8 @@ def summarize(
             ),
         }
     )
+
+    _refuse_dropped_sources(target, with_sources=options.with_sources, with_metadata=request.with_metadata)
 
     values_ = _collect_or_exit(
         get_summarize, api=api, request=request, settings=settings, options=options, what="summarize"
@@ -4230,6 +4272,7 @@ def kostra(
     ),
 )
 @pretty_opt
+@with_sources_opt
 @debug_opt
 def statistics(
     *,
@@ -4275,6 +4318,7 @@ def statistics(
     value_limits: dict[str, Any] | None,
     fmt: str,
     pretty: bool,
+    with_sources: bool,
     debug: bool,
 ) -> None:
     """Count, average, add up or take the extremes of each station's values per year, month, day or hour.
@@ -4332,6 +4376,7 @@ def statistics(
             "plausibility_relations": plausibility_relations,
             "value_limits": value_limits,
             "format": fmt.lower(),
+            "with_sources": with_sources,
             "pretty": pretty,
         },
     )
@@ -4345,6 +4390,7 @@ def statistics(
     # the shape is always long
     options = _build_options(
         {
+            "with_sources": ("with_sources", request.with_sources),
             "shape": ("shape", "long"),
             "plausibility": ("plausibility", request.plausibility),
             **{name: (name, getattr(request, name)) for name in PLAUSIBILITY_OPTIONS},

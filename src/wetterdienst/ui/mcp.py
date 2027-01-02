@@ -454,6 +454,11 @@ _REST_ONLY_ARGUMENTS = frozenset(
     }
 )
 
+#: the query parameters of the REST routes that no tool has and none ever had, so that a call that sends one is refused
+#: as an argument the tool does not take: a list of hundreds of files is past a tool's budget, and no assistant
+#: reproduces an answer from it (GH-4802)
+_NEVER_TOOL_ARGUMENTS = frozenset({"with_sources"})
+
 #: what the three size options of a chart image are, to say what a refused one was
 _IMAGE_OPTIONS = {
     "width": "the width in pixels",
@@ -1162,7 +1167,7 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
             kept = []
             for parameter in operation["parameters"]:
                 if parameter.get("in") == "query" and (
-                    parameter.get("name") in _REST_ONLY_ARGUMENTS
+                    parameter.get("name") in _REST_ONLY_ARGUMENTS | _NEVER_TOOL_ARGUMENTS
                     or (tool, parameter.get("name")) in _DROPPED_OF_ONE_TOOL
                 ):
                     continue

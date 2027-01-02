@@ -186,6 +186,9 @@ _FIRST_YEAR = 1840
 class EcccObservationValues(TimeseriesValues):
     """Values class for Environment and Climate Change Canada (ECCC) observation data."""
 
+    # the query of its URLs names stations, time and parameters; its credential, if any, is a header
+    _source_query_is_public = True
+
     _endpoint = "https://api.weather.gc.ca"
 
     _resolution_to_dataset_mapping: ClassVar[dict[Resolution, str]] = {

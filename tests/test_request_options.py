@@ -277,6 +277,8 @@ ESTIMATE_CASES = {
         ("interpolate", "summarize"),
     ),
     "estimate_nearby_radius": ({"estimate_nearby_radius": 4.05}, {}, ("interpolate",)),
+    # it adds to the result and changes no frame
+    "with_sources": ({"with_sources": True}, {}, ()),
 }
 
 
@@ -347,6 +349,7 @@ CARRIED = {
     "min_coverage": 0.5,
     "min_coverage_by": "max",
     "drop_nulls": False,
+    "with_sources": True,
     "estimate_radius_smooth": 50.0,
     "estimate_radius_patchy": 25.0,
     "estimate_radius": {"temperature_air_mean_2m": 60.0},
@@ -372,6 +375,8 @@ SELECTION_OPTIONS = {"station_end_tolerance_days"}
 #: the options the providers' readers read, which the stubbed station here has nothing to judge for, held in
 #: `tests/model/test_plausibility.py` and `tests/provider/test_value_stubs.py`
 READER_OPTIONS = {"plausibility", "value_limits"}
+#: the options that add to a result and change no frame, held in `tests/util/test_sources.py`
+RESULT_OPTIONS = {"with_sources"}
 
 
 def _request(**given: Any) -> DwdObservationRequest:  # noqa: ANN401
@@ -381,7 +386,7 @@ def _request(**given: Any) -> DwdObservationRequest:  # noqa: ANN401
 
 def test_the_cases_name_every_option() -> None:
     """The values these tests carry are one for every option, so that a new option is not left untested."""
-    unread = SELECTION_OPTIONS | READER_OPTIONS
+    unread = SELECTION_OPTIONS | READER_OPTIONS | RESULT_OPTIONS
     assert (
         set(CARRIED) - unread
         == set(Options.model_fields) - unread

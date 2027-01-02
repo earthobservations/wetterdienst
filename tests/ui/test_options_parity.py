@@ -124,6 +124,15 @@ CASES = [
         {"values": {"drop_nulls": "false"}},
         {"values": ["--drop-nulls=false"]},
     ),
+    # the host's variable does not reach REST, where `sources` are a request's own (GH-4802)
+    Case(
+        "with_sources",
+        True,  # noqa: FBT003
+        "true",
+        (),
+        {name: {"with_sources": "true"} for name in ("values", "interpolate", "summarize")},
+        {name: ["--with-sources=true"] for name in ("values", "interpolate", "summarize")},
+    ),
     Case(
         "estimate_radius_smooth",
         60.0,
@@ -358,6 +367,7 @@ _NOT_MCP_ARGUMENTS = frozenset(
     | {(f"plausibility_{check}", "values") for check in _UNUSED_CHECKS}
     | {("station_end_tolerance_days", "stations")}
     | {("estimate_nearby_radius", "interpolate")}
+    | {("with_sources", name) for name in ("values", "interpolate", "summarize")}
 )
 
 

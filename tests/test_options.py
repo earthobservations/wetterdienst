@@ -71,6 +71,7 @@ CASES = [
     Case("min_coverage", None, "0.5", 0.5, [-0.5, 1.01], "5"),
     Case("min_coverage_by", "min", "max", "max", ["median"], "median"),
     Case("drop_nulls", default=True, env="false", parsed=False, bad=["maybe"], bad_env="maybe"),
+    Case("with_sources", default=False, env="true", parsed=True, bad=["maybe"], bad_env="maybe"),
     Case("estimate_radius_smooth", 40.0, "50", 50.0, [-1], "-1"),
     Case("estimate_radius_patchy", 20.0, "30", 30.0, [-1], "-1"),
     Case(

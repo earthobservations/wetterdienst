@@ -3305,6 +3305,10 @@ def _request_options(
     every = getattr(request, "plausibility", None)
     if every is not None and "plausibility" in given:
         passed["plausibility"] = ("plausibility", every)
+    # `sources` are a request's own: the host's `WD_TS_WITH_SOURCES` lists none in an answer that did not ask, and a
+    # tool, which has no parameter for them, never lists any
+    if "with_sources" in type(request).model_fields:
+        passed["with_sources"] = ("with_sources", getattr(request, "with_sources", False))
     try:
         return overlay_options(server, {option: value for option, (_, value) in passed.items()})
     except ValidationError as e:

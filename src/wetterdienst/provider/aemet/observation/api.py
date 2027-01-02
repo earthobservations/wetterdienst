@@ -47,6 +47,7 @@ from wetterdienst.util.network import (
     skip_cause_of_failure,
 )
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.sources import note_unreadable
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -383,15 +384,19 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         no_report = isinstance(envelope, _AemetBodyError) or (
             isinstance(envelope, _AemetEnvelopeError) and envelope.status is None
         )
+        if no_report:
+            note_unreadable(file.url)
         _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=no_report)
         return _as_outage(envelope, file.url, file.status)
     if not isinstance(envelope.get("datos"), str):
+        note_unreadable(file.url)
         _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
         return _AemetBodyError("AEMET answered with an envelope without a link to the data")
     try:
         # the link is the envelope's to name, and is fetched only on AEMET's own host (GH-3339)
         datos_url = fetchable_link(envelope["datos"], _BASE_URL)
     except DownloadError as refused:
+        note_unreadable(file.url)
         _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=True)
         return refused
     datos_file = _download_with_rate_limit_retry(datos_url, settings, ttl)
@@ -408,6 +413,7 @@ def _fetch_datos(url: str, settings: Settings, ttl: CacheExpiry) -> bytes | Exce
         # a maintenance page or another body that is no array, answered with a 200: the body and the link that led to it
         # are both dropped, once in the cooldown; where it is AEMET's report of a failure (an `estado`), every time
         no_report = not _is_estado_report(payload)
+        note_unreadable(datos_file.url)
         _drop_cached_body(datos_file, settings, ttl, settings.fsspec_client_kwargs, cooldown=no_report)
         _drop_cached_body(file, settings, ttl, client_kwargs, cooldown=no_report)
         return _AemetBodyError("AEMET answered with something other than a JSON array as the data")
@@ -480,6 +486,8 @@ _FIRST_YEAR = 1850
 
 class AemetObservationValues(TimeseriesValues):
     """Values class for AEMET OpenData observation data."""
+
+    _source_public_paths = ("/opendata/api/",)
 
     _endpoint_daily = (
         _BASE_URL + "/valores/climatologicos/diarios/datos/"
