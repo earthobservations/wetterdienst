@@ -2998,11 +2998,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some.",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
               "default": false,
               "title": "With Sources"
             },
-            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some."
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
           },
           {
             "name": "with_stations",
@@ -4552,11 +4552,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some.",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
               "default": false,
               "title": "With Sources"
             },
-            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some."
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
           },
           {
             "name": "pretty",
@@ -5057,11 +5057,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some.",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
               "default": false,
               "title": "With Sources"
             },
-            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some."
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
           },
           {
             "name": "with_stations",
@@ -5622,11 +5622,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some.",
+              "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
               "default": false,
               "title": "With Sources"
             },
-            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, `geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some."
+            "description": "List in `metadata.sources` the files the values were read from, each with its URL, the date the provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format without a `metadata` block. `metadata.sources_complete` is false where the list may miss some."
           },
           {
             "name": "with_stations",
@@ -7710,7 +7710,7 @@
               }
             ],
             "title": "Sources",
-            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of. Station lists and directory listings are not listed."
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
           },
           "sources_complete": {
             "anyOf": [
@@ -8507,7 +8507,7 @@
               }
             ],
             "title": "Sources",
-            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of. Station lists and directory listings are not listed."
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
           },
           "sources_complete": {
             "anyOf": [
@@ -9665,7 +9665,7 @@
               }
             ],
             "title": "Sources",
-            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of. Station lists and directory listings are not listed."
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
           },
           "sources_complete": {
             "anyOf": [
@@ -10757,7 +10757,7 @@
               }
             ],
             "title": "Sources",
-            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of. Station lists and directory listings are not listed."
+            "description": "With `with_sources` only: the files the values were read from, sorted by URL. Files read, not those a row came from: a file read for a station that gave no row is listed, and so is one of a period the window left nothing of, or a station list that was read while the values were collected."
           },
           "sources_complete": {
             "anyOf": [

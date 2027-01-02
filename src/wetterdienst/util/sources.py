@@ -6,12 +6,14 @@ A request that asks for its sources opens a log (`source_log`), and while the va
 log is the one `download_file` writes to (`collecting`). Nothing is noted outside such a block, and without the option
 no block is entered, so that a download costs one look at a context variable.
 
-The list says which files were *read*, not which of them a row of the answer came from. A file a provider reads into
-memory once for several stations is noted once. Station lists and directory listings are no values and are not noted.
+The list says which files were *read*, not which of them a row of the answer came from: a reader's log is kept as long
+as the reader, so that a file it holds in memory is named by every answer made from it. What is read to select the
+stations is not noted; a station list or a listing that a reader fetches while it collects a station's values is.
 
 What must never appear is cut from a URL here (`_public_url`): user information, the fragment, the query (unless the
-provider says that its query names what was asked, `TimeseriesValues._source_query_is_public`), the token in the path of
-a pre-signed link, and any address that is not `http(s)`, so that no path of the host is told.
+provider says that its query names what was asked, `TimeseriesValues._source_query_is_public`), the path where it is
+none the provider says may be told (a pre-signed link), and any address that is not `http(s)`, so that no path of the
+host is told.
 """
 
 from __future__ import annotations
@@ -79,10 +81,13 @@ class Sources:
 
 @dataclass(frozen=True)
 class UrlPolicy:
-    """What a provider says of its URLs: whether the query may be told, and where a path holds a signed token."""
+    """What a provider says of its URLs: whether the query may be told, and whether only some paths may.
+
+    `public_paths`, where given, are the starts of the paths that may be told: any other may hold a signed token.
+    """
 
     public_query: bool = False
-    signed_paths: tuple[str, ...] = ()
+    public_paths: tuple[str, ...] = ()
 
 
 def _public_url(url: str, policy: UrlPolicy) -> str | None:
@@ -95,9 +100,8 @@ def _public_url(url: str, policy: UrlPolicy) -> str | None:
     if parts.scheme.lower() not in ("http", "https") or not host:
         return None
     path = parts.path
-    for prefix in policy.signed_paths:
-        if path.startswith(prefix):
-            path = prefix + LEFT_OUT
+    if policy.public_paths and not path.startswith(policy.public_paths):
+        path = "/" + LEFT_OUT
     query = parts.query
     if query:
         names = (pair.partition("=")[0] for pair in query.split("&"))
@@ -112,19 +116,24 @@ class SourceLog:
     def __init__(self) -> None:
         """Begin with nothing read."""
         self._lock = threading.Lock()
-        self._files: dict[str, SourceFile] = {}
+        # by URL and fingerprint: a file that changed between two reads of it is two entries
+        self._files: dict[tuple[str, str | None], SourceFile] = {}
         self.complete = True
 
     def add(self, url: str, entry: SourceFile) -> None:
-        """Note a file by the URL it was asked for by, a later read of it over an earlier one."""
+        """Note a file by the URL it was asked for by, a later read of the same body over an earlier one."""
         with self._lock:
-            self._files[url] = entry
+            before = self._files.get((url, entry.sha256))
+            if before is not None and before.status == "unreadable":
+                entry = replace(entry, status="unreadable")
+            self._files[(url, entry.sha256)] = entry
 
     def mark_unreadable(self, url: str) -> None:
         """Say that a file that was noted could not be read."""
         with self._lock:
-            if entry := self._files.get(url):
-                self._files[url] = replace(entry, status="unreadable")
+            for key, entry in self._files.items():
+                if key[0] == url and entry.status == "read":
+                    self._files[key] = replace(entry, status="unreadable")
 
     def merge(self, other: SourceLog) -> None:
         """Take over what another log has noted."""
@@ -191,16 +200,21 @@ def listing_sources(
     return decorate
 
 
+def collected_for_the_request() -> bool:
+    """Tell whether a request's log is held, which takes over what is collected."""
+    return _REQUEST.get() is not None
+
+
 @contextlib.contextmanager
-def collecting(*, wanted: bool, policy: UrlPolicy) -> Generator[SourceLog | None]:
-    """Note the downloads of the block, in a log of their own which the request's log takes over at the end.
+def collecting(*, wanted: bool, policy: UrlPolicy, into: SourceLog | None = None) -> Generator[SourceLog | None]:
+    """Note the downloads of the block `into` a reader's log, which the request's log takes over at the end.
 
     No `yield` of a generator may be inside the block: a context variable set there would stay set in its caller.
     """
     if not wanted:
         yield None
         return
-    log = SourceLog()
+    log = SourceLog() if into is None else into
     token = _COLLECTING.set((log, policy))
     try:
         yield log

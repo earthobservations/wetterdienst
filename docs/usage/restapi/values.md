@@ -506,7 +506,8 @@ JSON has these parts:
 
 `with_sources=true` lists the files the values were read from in `metadata.sources`, so that you can tell later whether
 a provider has changed one. It is off by default and then costs nothing. `values`, `statistics`, `interpolate` and
-`summarize` take it, with `format=json`, `geojson` or `parquet`; any other format is refused. The
+`summarize` take it with `format=json`; `values`, `interpolate` and `summarize` also with `geojson`, and `values` with
+`parquet`. A format without a `metadata` block is refused. The
 [MCP](../mcp.md) tools do not take it.
 
 ```bash
@@ -531,7 +532,9 @@ Each entry has:
 | `sha256`, `bytes` | fingerprint and size of the body as read: an archive as it is, a `Content-Encoding` undone |
 
 In Python, set `Options(with_sources=True)` and read `result.sources`; `to_dict(with_metadata=True)` and the files that
-`to_target(..., with_metadata=True)` writes hold the list too. On the command line it is `--with-sources`.
+`to_target(..., with_metadata=True)` writes hold the list too. On the command line it is `--with-sources`, which writes
+to a `--target` file with `--with-metadata` (a Parquet, NetCDF or Zarr file holds it without). A result of
+`values().query()` lists what its reader has read so far.
 
 To check a file later, download it again and compare the SHA-256 (`curl -sL --compressed <url> | sha256sum`).
 
@@ -539,7 +542,10 @@ What the list does and does not say:
 
 - It names files **read**, not those a row of the answer came from: a file of a period that your window left nothing of
   is listed, and so is one of a station that gave no value.
-- Station lists and directory listings are not listed.
+- What is read to select the stations is not listed. A station list or a listing that is read while a station's values
+  are collected is.
+- `unreadable` is told where the library notices it. A file that is skipped may still say `read`; the warning
+  `file-skipped` says that one was.
 - A provider overwrites its files in place. A file of current data changes daily, also where your rows did not, and an
   old version cannot be fetched again: the list detects a change, it does not pin a version. Keep your own copy of what
   you publish.

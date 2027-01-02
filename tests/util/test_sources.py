@@ -44,8 +44,13 @@ SECRET = "s3cr3t-value"  # noqa: S105
         (f"https://host.org/a#{SECRET}", UrlPolicy(), "https://host.org/a"),
         (
             f"https://opendata.aemet.es/opendata/sh/{SECRET}",
-            UrlPolicy(signed_paths=("/opendata/sh/",)),
-            "https://opendata.aemet.es/opendata/sh/…",
+            UrlPolicy(public_paths=("/opendata/api/",)),
+            "https://opendata.aemet.es/…",
+        ),
+        (
+            f"https://opendata.aemet.es//opendata/SH/{SECRET}",
+            UrlPolicy(public_paths=("/opendata/api/",)),
+            "https://opendata.aemet.es/…",
         ),
         ("https://host.org/a?stationId=1&datetime=2024", UrlPolicy(), "https://host.org/a?…"),
         (
@@ -186,6 +191,43 @@ def test_results_of_the_library_name_their_files(served: str) -> None:
         assert [file.url for file in result.sources.files] == [served]
         assert result.sources.complete
     assert values.all() == values.all()
+
+
+def test_a_file_held_in_memory_is_named_by_every_answer_made_from_it(
+    served: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reader that reads a file once names it in a second walk too; a reader that names none is not complete."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    collect = DwdObservationValues._collect_station_data  # noqa: SLF001
+    held: dict[str, pl.DataFrame] = {}
+
+    def memoized(self: DwdObservationValues, station_id: str, datasets: list[DatasetModel]) -> pl.DataFrame:
+        if station_id not in held:
+            held[station_id] = collect(self, station_id, datasets)
+        return held[station_id]
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_data", memoized)
+    values = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True))
+    for result in (values.all(), values.all(), *values.query()):
+        assert [file.url for file in result.sources.files] == [served]
+        assert result.sources.complete
+    # a reader that never read it, as the memo outlives this one
+    other = _values(options=Options(with_sources=True))
+    for result in (other.all(), *other.query()):
+        assert result.sources.files == ()
+        assert not result.sources.complete
+
+
+def test_a_file_found_unreadable_stays_so_and_a_changed_one_is_listed_twice() -> None:
+    """A second read of the same body does not undo the finding; another body under the URL is another entry."""
+    with source_log(wanted=True) as log, collecting(wanted=True, policy=UrlPolicy()):
+        url = "https://host.org/a"
+        note_file(File(url=url, content=BytesIO(BODY), status=200))
+        sources.note_unreadable(url)
+        note_file(File(url=url, content=BytesIO(BODY), status=200))
+        note_file(File(url=url, content=BytesIO(b"other"), status=200))
+    assert sorted(file.status for file in log.sources().files) == ["read", "unreadable"]
 
 
 def test_the_rest_api_lists_the_sources(served: str) -> None:

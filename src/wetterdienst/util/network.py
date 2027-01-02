@@ -5454,6 +5454,8 @@ def dropping_unreadable_downloads() -> Generator[None]:
     try:
         yield
     except Exception as error:
+        if read.url is not None and _is_failure_of_the_files(error) and not _may_be_lazy(read, error):
+            note_unreadable(read.url)
         if read.last is not None and _is_failure_of_the_files(error) and not _may_be_lazy(read, error):
             _drop_copy(read.last, error)
         if unreadable := _unreadable_body_error(error, read.url):
@@ -5544,6 +5546,8 @@ def drop_unreadable_download(error: Exception, *, file: File | None = None) -> N
         copy = read.last if read is not None and _is_failure_of_the_files(error) else None
     else:
         copy = file.content.copy if isinstance(file.content, _ServedBody) else None
+        # also where the cache holds no copy of it
+        note_unreadable(file.url)
     if copy is not None:
         _drop_copy(copy, error)
 

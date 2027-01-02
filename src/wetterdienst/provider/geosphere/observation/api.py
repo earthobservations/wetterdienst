@@ -88,6 +88,9 @@ def _time_windows(start: dt.datetime, end: dt.datetime, span: timedelta) -> Iter
 class GeosphereObservationValues(TimeseriesValues[DatasetModel]):
     """Values class for geosphere observation data."""
 
+    # the query of its URLs names stations, time and parameters; the API takes no key
+    _source_query_is_public = True
+
     _endpoint = (
         "https://dataset.api.hub.geosphere.at/v1/station/historical/{dataset}?"
         "parameters={parameter}&"

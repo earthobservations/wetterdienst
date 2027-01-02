@@ -85,7 +85,7 @@ from wetterdienst.util.response_warnings import (
     warn_response,
 )
 from wetterdienst.util.row_claim import done_reading, start_reading
-from wetterdienst.util.sources import UrlPolicy, collecting, listing_sources
+from wetterdienst.util.sources import SourceLog, UrlPolicy, collected_for_the_request, collecting, listing_sources
 from wetterdienst.util.url import ConnectionString, redact_password
 
 if TYPE_CHECKING:
@@ -97,7 +97,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.row_selection import RowOptions
     from wetterdienst.model.unit import Unit
     from wetterdienst.util.progress import ProgressBar
-    from wetterdienst.util.sources import SourceLog
+    from wetterdienst.util.sources import Sources
 
 log = logging.getLogger(__name__)
 
@@ -504,6 +504,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     )
     #: the stations the walk in hand read, those without a value included (`Searched.stations_read`)
     _stations_read: int = field(default=0, init=False, repr=False, compare=False)
+    #: the files this reader has read, where the request asks for them (`_collecting_sources`)
+    _sources_read: SourceLog | None = field(default=None, init=False, repr=False, compare=False)
     #: the ids of the stations the walk in hand reads where the window cuts its selection, None where it cuts none
     #: (`wetterdienst.model.station_window`, GH-4426): the stations the size limit counted
     _read_ids: frozenset[str] | None = field(default=None, init=False, repr=False, compare=False)
@@ -782,13 +784,29 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: whether the query of this provider's URLs names what was asked and holds no credential, and so may be told in
     #: `sources` (`Options.with_sources`, `util.sources`); elsewhere it is left out
     _source_query_is_public: ClassVar[bool] = False
-    #: the starts of the paths behind which a pre-signed token follows, which `sources` leaves out
-    _source_signed_paths: ClassVar[tuple[str, ...]] = ()
+    #: the starts of the only paths of this provider's URLs that `sources` tells, where others hold a pre-signed token
+    _source_public_paths: ClassVar[tuple[str, ...]] = ()
 
     def _collecting_sources(self) -> AbstractContextManager[SourceLog | None]:
-        """Note the files read in the block, where the request asks for its sources."""
-        policy = UrlPolicy(public_query=self._source_query_is_public, signed_paths=self._source_signed_paths)
-        return collecting(wanted=self._sr.options.with_sources, policy=policy)
+        """Note the files read in the block, where the request asks for its sources.
+
+        The log is the reader's and is not forgotten between walks: what a provider holds in memory, a file of several
+        stations or one of an earlier walk, is read once, and every later answer made from it has to name it too. A
+        result therefore lists what its reader has read so far, which may be more than its own rows came from.
+        """
+        if self._sr.options.with_sources and self._sources_read is None:
+            self._sources_read = SourceLog()
+        policy = UrlPolicy(public_query=self._source_query_is_public, public_paths=self._source_public_paths)
+        return collecting(wanted=self._sr.options.with_sources, policy=policy, into=self._sources_read)
+
+    def _sources_of_station(self, df: pl.DataFrame) -> Sources | None:
+        """Give the `sources` of a station's result, None inside a call that lists them itself."""
+        if self._sources_read is None or collected_for_the_request():
+            return None
+        sources = self._sources_read.sources()
+        if not sources.files and not df.is_empty():
+            sources = replace(sources, complete=False)
+        return sources
 
     #: whether each parameter is in files of its own, so that fewer of them are fewer files
     _files_by_parameter: ClassVar[bool] = False
@@ -989,7 +1007,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._window_rows.clear()
             self._advance_fetch_ahead(ahead, position, stations_collected)
             # Collect data for this station
-            with rows.collecting(station_id), self._collecting_sources() as read:
+            with rows.collecting(station_id), self._collecting_sources():
                 df = self._filter_by_window(self._collect_station_data(station_id, available_datasets))
             # the values a hard check made null at this station, for an estimate to tell (`EstimateLeftOut`)
             rows.rejected(station_id, self._rejected_in_window, self._rejected_by_check)
@@ -1048,7 +1066,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 data_updated_at=newest(self._data_updated),
                 search=search,
                 warnings=list(self._sr.warnings),
-                sources=None if read is None else read.sources(),
+                sources=self._sources_of_station(df),
             )
         else:
             done_reading()

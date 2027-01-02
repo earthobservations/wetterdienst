@@ -286,16 +286,16 @@ _WithSourcesField = Annotated[
     bool,
     Field(
         description="List in `metadata.sources` the files the values were read from, each with its URL, the date the "
-        "provider gives it, when it was downloaded, and the size and SHA-256 of its body. For `format=json`, "
-        "`geojson` and `parquet` only. `metadata.sources_complete` is false where the list may miss some.",
+        "provider gives it, when it was downloaded, and the size and SHA-256 of its body. Refused for a format "
+        "without a `metadata` block. `metadata.sources_complete` is false where the list may miss some.",
     ),
 ]
 
 
-def _refuse_sources_of(format_: str, *, with_sources: bool) -> None:
-    """Refuse `with_sources` for a format that has no place for the list."""
+def _refuse_sources_of(format_: str, *, with_sources: bool, formats: str) -> None:
+    """Refuse `with_sources` for a format that has no place for the list; `formats` names those of the route."""
     if with_sources and format_ not in ("json", "geojson", "parquet"):
-        msg = f"Invalid `with_sources`: format `{format_}` has no place for the list; use json, geojson or parquet."
+        msg = f"Invalid `with_sources`: format `{format_}` has no place for the list; use {formats}."
         raise ValueError(msg)
 
 
@@ -1518,7 +1518,7 @@ class ValuesRequest(_RefusesRenamedParameters):
     @model_validator(mode="after")
     def check_sources_format(self) -> Self:
         """Refuse `with_sources` for a format without a `metadata` block."""
-        _refuse_sources_of(self.format, with_sources=self.with_sources)
+        _refuse_sources_of(self.format, with_sources=self.with_sources, formats="json, geojson or parquet")
         return self
 
     @field_validator("parameters", mode="before")
@@ -1889,7 +1889,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
     @model_validator(mode="after")
     def check_sources_format(self) -> Self:
         """Refuse `with_sources` for a format without a `metadata` block."""
-        _refuse_sources_of(self.format, with_sources=self.with_sources)
+        _refuse_sources_of(self.format, with_sources=self.with_sources, formats="json")
         return self
 
     @field_validator("parameters", mode="before")
@@ -2077,7 +2077,7 @@ class InterpolationRequest(_RefusesRenamedParameters):
     @model_validator(mode="after")
     def check_sources_format(self) -> Self:
         """Refuse `with_sources` for a format without a `metadata` block."""
-        _refuse_sources_of(self.format, with_sources=self.with_sources)
+        _refuse_sources_of(self.format, with_sources=self.with_sources, formats="json or geojson")
         return self
 
     @field_validator("parameters", mode="before")
@@ -2188,7 +2188,7 @@ class SummaryRequest(_RefusesRenamedParameters):
     @model_validator(mode="after")
     def check_sources_format(self) -> Self:
         """Refuse `with_sources` for a format without a `metadata` block."""
-        _refuse_sources_of(self.format, with_sources=self.with_sources)
+        _refuse_sources_of(self.format, with_sources=self.with_sources, formats="json or geojson")
         return self
 
     @field_validator("parameters", mode="before")

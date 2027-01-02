@@ -811,7 +811,7 @@ class ResponseMetadata(BaseModel):
         default=None,
         description="With `with_sources` only: the files the values were read from, sorted by URL. Files read, not "
         "those a row came from: a file read for a station that gave no row is listed, and so is one of a period the "
-        "window left nothing of. Station lists and directory listings are not listed.",
+        "window left nothing of, or a station list that was read while the values were collected.",
     )
     sources_complete: bool | None = Field(
         default=None,

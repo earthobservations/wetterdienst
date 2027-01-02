@@ -1691,6 +1691,10 @@ def _export_or_exit(result: Any, target: str, if_exists: str, *, with_metadata: 
     `--with-metadata` goes to `to_target` as it is: a file target gets `<file>.metadata.json` beside it, or the
     heavy parts in the block of a Parquet, NetCDF or Zarr file, and a database target is refused (GH-3704).
     """
+    # a Parquet, NetCDF or Zarr file holds the block by itself
+    alone = not with_metadata and not target.split("?", maxsplit=1)[0].endswith((".parquet", ".nc", ".zarr"))
+    if alone and getattr(result, "sources", None) is not None:
+        log.warning("`--with-sources` writes nothing to this target: add --with-metadata")
     try:
         result.to_target(target, if_exists=if_exists, with_metadata=with_metadata)
     except (ExportRefusedError, MissingDependencyError) as e:

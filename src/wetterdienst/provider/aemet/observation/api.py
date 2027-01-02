@@ -47,6 +47,7 @@ from wetterdienst.util.network import (
     skip_cause_of_failure,
 )
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
+from wetterdienst.util.sources import note_unreadable
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -333,6 +334,7 @@ def _drop_cached_body(
     """
     if isinstance(file.content, Exception):
         return
+    note_unreadable(file.url)
     drop_cached_file(
         file.url,
         settings.cache_dir,
@@ -481,7 +483,7 @@ _FIRST_YEAR = 1850
 class AemetObservationValues(TimeseriesValues):
     """Values class for AEMET OpenData observation data."""
 
-    _source_signed_paths = ("/opendata/sh/",)
+    _source_public_paths = ("/opendata/api/",)
 
     _endpoint_daily = (
         _BASE_URL + "/valores/climatologicos/diarios/datos/"
