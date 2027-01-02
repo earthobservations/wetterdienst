@@ -905,6 +905,8 @@ def result_metadata(
             periods=[period.value for period in sorted(stations.request._periods_read())],  # noqa: SLF001
             start=format_timestamp(stations.start) if stations.start else None,
             end=format_timestamp(stations.end) if stations.end else None,
+            # a values result names the zone it was read with, whoever asks for the block (a file, the library)
+            timezone=getattr(result, "timezone", None),
             stations=StationsSelected(
                 filter=stations._stations_filter.value,  # noqa: SLF001
                 count=len(ids),

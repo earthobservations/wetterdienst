@@ -1162,12 +1162,14 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
     """Result class for values.
 
     `search` is what the options `filter`, `sort`, `first` and `by` looked at, per station and series, where the
-    values were read with them or `selected_rows` chose the rows; None where no row option was given.
+    values were read with them or `selected_rows` chose the rows; None where no row option was given. `timezone` is the
+    `timezone` they were read or chosen with, which the `metadata` block of the answer names; None without one.
     """
 
     stations: StationsResult
     df: pl.DataFrame
     search: Searched | None = None
+    timezone: str | None = None
 
     #: renders every format, the compact one included (GH-4445)
     _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
@@ -1200,6 +1202,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         """
         from wetterdienst.api import Wetterdienst  # noqa: PLC0415
         from wetterdienst.model.extreme_flags import warn_flagged_rows  # noqa: PLC0415
+        from wetterdienst.model.option_grammar import _read_timezone  # noqa: PLC0415
         from wetterdienst.model.row_selection import (  # noqa: PLC0415
             ParameterNames,
             RowSelectionRefusedError,
@@ -1225,7 +1228,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         )
         refuse_zone_for(timezone, self.stations.parameters)
         if selection is None:
-            return self
+            return replace(self, timezone=_read_timezone(timezone)) if timezone else self
         if "parameter" not in self.df.columns:
             selection.refuse_wide()
         if self.df.is_empty() and "station_id" not in self.df.columns:
@@ -1247,7 +1250,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         report = report.with_matched(matching).with_returned(df)
         report.warn_if_capped()
         warn_flagged_rows(df, selection, Wetterdienst._network_of(type(self.stations.request)))  # noqa: SLF001
-        return replace(self, df=df, search=report)
+        return replace(self, df=df, search=report, timezone=_read_timezone(timezone))
 
     @records_warnings(lambda result: result.warnings)
     def statistics(

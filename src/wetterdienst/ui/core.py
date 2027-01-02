@@ -3578,7 +3578,7 @@ def _get_stations_request(
 
     start_date, end_date = None, None
     if timestamp:
-        # `statistics` alone has a `timezone`, in which a bound without an offset is read
+        # `values` and `statistics` have a `timezone`, in which a bound without an offset is read
         start_date, end_date = parse_timestamp_window(timestamp, getattr(request, "timezone", None))
 
     parameters = parse_parameters(request.parameters, api.metadata)

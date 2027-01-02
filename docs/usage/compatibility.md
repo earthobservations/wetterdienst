@@ -427,7 +427,7 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
   OpenAPI document and of the MCP tools are open (no `additionalProperties: false`), because a member is added in a
   minor release; the server still refuses an unknown member of a request;
 
-- the **row options** of `values` (`filter`, `sort`, `first`, `by`, `max_rows`; [Choose the
+- the **row options** of `values` (`filter`, `sort`, `first`, `by`, `max_rows`, `timezone`; [Choose the
   rows](restapi/choose-the-rows.md)): their names, the grammar of their text, the columns each takes, what a group, a
   tie and a missing value are, the order of the answer, and `metadata.search` with its members.
 
@@ -436,8 +436,8 @@ document](restapi/versioning.md#the-openapi-document)); and the defaults of the 
   warning codes.
 
   `window`, `year_start`, `timezone`, `aggregate`, `having`, `per`, `max_missing`, `max_missing_run`, `missing_run`,
-  `earliest`, `latest`, `complete` and `rank` are reserved for later options: no option, column or parameter is given
-  them for another meaning.
+  `earliest`, `latest`, `complete` and `rank` are reserved for options that read rows or groups (`timezone` is one of
+  `values` and `statistics`): no option, column or parameter is given them for another meaning.
 
   A parameter's name is a column of `filter` and `sort` ([Parameters as
   columns](restapi/choose-the-rows.md#parameters-as-columns)), so no parameter of any provider is given the name of a

@@ -21,6 +21,7 @@ from wetterdienst.ui.cli import cli
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from pathlib import Path
 
 ID = "01048"
 HOURLY = ("hourly", "precipitation", "precipitation_amount")
@@ -252,3 +253,27 @@ def test_a_forecast_of_a_tool_starts_with_the_local_day() -> None:
         local = ValuesRequest.model_validate(query | {"timestamp": "2024-06-16", "timezone": BERLIN})
         assert forecast_start.lower_bound(local) == utc(6, 15, 22)
         assert forecast_start.lower_bound(local.model_copy(update={"timezone": None})) == utc(6, 15)
+
+
+def test_the_library_and_a_written_file_name_the_zone(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The result keeps the zone, so that a block made without the request has it too."""
+    serve(monkeypatch, hours(utc(6, 13), 24 * 5))
+    request = DwdObservationRequest(parameters=[HOURLY], start=utc(6, 14, 22), end=utc(6, 15, 21))
+    stations = request.filter_by_station_id(ID)
+    for result in (
+        stations.values().all(timezone=BERLIN),
+        stations.values().all(filter="hour=0", timezone=BERLIN),
+        stations.values().all().selected_rows(filter="hour=0", timezone=BERLIN),
+        stations.values().all().selected_rows(timezone=BERLIN),
+        next(stations.values().query(timezone=BERLIN)),
+    ):
+        assert result.to_dict(with_metadata=True)["metadata"]["request"]["timezone"] == BERLIN
+        assert f"# timezone: {BERLIN}" in result.to_compact(with_metadata=True)
+    assert "timezone" not in stations.values().all().to_dict(with_metadata=True)["metadata"]["request"]
+    target = tmp_path / "values.csv"
+    arguments = ["values", "--provider=dwd", "--network=observation", f"--parameters={'/'.join(HOURLY)}"]
+    arguments += [f"--stations={ID}", "--timestamp=2024-06-15", f"--timezone={BERLIN}", "--with-metadata"]
+    result = CliRunner().invoke(cli, [*arguments, f"--target=file://{target}"])
+    assert result.exit_code == 0, result.output
+    block = json.loads((tmp_path / "values.csv.metadata.json").read_text(encoding="utf-8"))
+    assert block["request"]["timezone"] == BERLIN
