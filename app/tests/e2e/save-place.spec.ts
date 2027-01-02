@@ -8,7 +8,7 @@ import { expectAtLeastPx } from './target-size'
 
 // The Save control (GH-4793) through the running app, with the backend answered in the browser (the accessibility spec's mock): a star with a word beside the
 // name of what a tool shows, one press saves and the next removes, each with a notice that has Undo, which puts the list back exactly; where the list is full
-// it says so and leads to Manage; a station that stands for a saved place says "Saved"; it works by keyboard, at 320 px, and where the browser stores nothing.
+// it says so and leads to "My places"; a station that stands for a saved place says "Saved"; it works by keyboard, at 320 px, and where the browser stores nothing.
 
 gotoWaitsForHydration(test)
 
@@ -75,24 +75,6 @@ test.describe('on the forecast', () => {
     expect(await keptNames(page)).toEqual(['Hamburg-Fuhlsbüttel', 'Tuttlingen', 'Bad Tölz', 'BERLIN-TEMPELHOF'])
   })
 
-  test('puts a removed entry back where it was, the default with it, from the list\'s panel', async ({ page, baseURL }) => {
-    await withSaved(page, [hamburg, tuttlingen, badToelz], 'p2')
-    await backend(page, baseURL!)
-    await page.goto('/meteogram')
-    await page.getByTestId('saved-places-manage').click()
-    const panel = page.getByTestId('saved-places-panel')
-    // the default is the second: remove it, and put it back
-    await panel.getByRole('button', { name: 'Remove Tuttlingen' }).click()
-    await expect(notice(page)).toContainText('Removed: Tuttlingen.')
-    expect(await keptNames(page)).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz'])
-    expect((await kept(page)).default).toBeNull()
-    await notice(page).getByRole('button', { name: 'Undo' }).click()
-    await expect(notice(page)).toContainText('Put back: Tuttlingen.')
-    expect(await keptNames(page)).toEqual(['Hamburg-Fuhlsbüttel', 'Tuttlingen', 'Bad Tölz'])
-    expect((await kept(page)).default).toBe('p2')
-    await expect(panel.getByRole('button', { name: 'Tuttlingen is the default' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
   test('is saved, and says so, for a station that is the same site as a saved station of another network', async ({ page, baseURL }) => {
     // the forecast's point of Hamburg-Fuhlsbüttel (10147) is within a kilometre of DWD's station of the entry
     await withSaved(page, [{ ...hamburg, latitude: 53.6333, longitude: 9.99 }])
@@ -126,7 +108,7 @@ test.describe('on the forecast', () => {
     await expect(star(page)).toBeFocused()
   })
 
-  test('says that the list is full, keeps nothing, and leads to Manage, which opens the panel', async ({ page, baseURL }) => {
+  test('says that the list is full, keeps nothing, and leads to "My places"', async ({ page, baseURL }) => {
     await withSaved(page, Array.from({ length: 10 }, (_, index) => town(index)))
     await backend(page, baseURL!)
     await page.goto('/meteogram?station=10384')
@@ -134,9 +116,9 @@ test.describe('on the forecast', () => {
     await expect(notice(page)).toContainText('The list is full: 10 places are saved. Remove one to save another.')
     expect(await keptNames(page)).toHaveLength(10)
     await expect(star(page)).toHaveText('Save place')
-    await notice(page).getByRole('button', { name: 'Manage' }).click()
-    await expect(page.getByTestId('saved-places-panel')).toBeVisible()
-    await expect(page.getByTestId('saved-places-panel')).toBeFocused()
+    await notice(page).getByRole('button', { name: 'My places' }).click()
+    await expect(page).toHaveURL(/\/places$/)
+    await expect(page.getByTestId('places-full')).toBeVisible()
   })
 
   test('works where the browser keeps nothing: it saves for the visit, and says it is not kept', async ({ page, baseURL }) => {
@@ -184,7 +166,7 @@ test.describe('in the other tools', () => {
     await expect(page.getByTestId('place-button')).toContainText('Kiel-Holtenau')
     await expect(star(page)).toHaveCount(0)
     await page.getByTestId('place-button').click()
-    await expect(page.getByTestId('palette-manage-saved')).toHaveCount(0)
+    await expect(page.getByTestId('palette-places')).toHaveCount(0)
     await page.keyboard.press('Escape')
 
     // a place of a link is a place somebody chose
@@ -223,14 +205,14 @@ test.describe('in the other tools', () => {
     expect((await keptNames(page))).toHaveLength(1)
   })
 
-  test('the full list leads from a tool that has no list to the home page, with the panel open', async ({ page, baseURL }) => {
+  test('the full list leads from a tool that has no list to "My places"', async ({ page, baseURL }) => {
     await withSaved(page, Array.from({ length: 10 }, (_, index) => town(index)))
     await backend(page, baseURL!)
     await page.goto('/map?station=10147')
     await star(page).click()
     await expect(notice(page)).toContainText('The list is full')
-    await notice(page).getByRole('button', { name: 'Manage' }).click()
-    await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByTestId('saved-places-panel')).toBeVisible()
+    await notice(page).getByRole('button', { name: 'My places' }).click()
+    await expect(page).toHaveURL(/\/places$/)
+    await expect(page.getByTestId('places-full')).toBeVisible()
   })
 })

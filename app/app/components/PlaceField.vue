@@ -22,6 +22,10 @@ const props = defineProps<{
   label: string
   /** Whether DWD's precipitation stations are a group of the list */
   stations?: boolean
+  /** What the line under the field says, where the field fills in no coordinates */
+  help?: string
+  /** Whether the field shows its placeholder again after a pick, where the tool shows what was picked elsewhere and may remove it */
+  empties?: boolean
 }>()
 const emit = defineEmits<{ pick: [place: PlaceMatch], pickStation: [station: NamedStation] }>()
 
@@ -115,7 +119,8 @@ const items = computed(() => !props.stations
 // the field shows nothing chosen: the place chosen is shown by the tool, under it. A pick is judged by the answers of the text it was made in, so the text is cleared
 // here, once the pick is read, and not by the menu (`reset-search-term-on-select` is off): Nuxt UI 4.13 clears it before it hands the pick on
 const model = computed({
-  get: () => undefined as typeof placeItems.value[number] | undefined,
+  // `null` is a value of the field's own, which holds it empty; with `undefined` the menu keeps what was picked
+  get: () => (props.empties ? null : undefined) as typeof placeItems.value[number] | undefined,
   set: (item: typeof placeItems.value[number] | undefined) => {
     if (item?.value.startsWith(STATION_PREFIX)) {
       const station = stationsCurrent.value ? stationsFound.value.find(found => `${STATION_PREFIX}${found.station_id}` === item.value) : undefined
@@ -197,7 +202,7 @@ watch(choices, (now) => {
 </script>
 
 <template>
-  <UFormField :label="label" :help="t(stations ? 'place.fieldHelpStations' : 'place.fieldHelp')">
+  <UFormField :label="label" :help="help ?? t(stations ? 'place.fieldHelpStations' : 'place.fieldHelp')">
     <USelectMenu
       ref="menu"
       v-model="model"

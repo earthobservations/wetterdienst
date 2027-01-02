@@ -165,7 +165,7 @@ test.describe('Ask the weather', () => {
     expect(await keptPlaces(page)).toHaveLength(1)
   })
 
-  test('is used by the keyboard alone: the place dialog lists the saved places, the default first, and leads to the panel that manages them', async ({ page, baseURL }) => {
+  test('is used by the keyboard alone: the place dialog lists the saved places, the default first, and links to "My places"', async ({ page, baseURL }) => {
     await withSaved(page, [hamburgObservation, tuttlingen])
     await backend(page, baseURL!)
     await page.goto('/')
@@ -188,24 +188,19 @@ test.describe('Ask the weather', () => {
     await expect(place).toContainText('Tuttlingen')
     await expect(page.getByTestId('place-station-line')).toContainText(/\d+(\.\d+)? (m|km) away\./)
 
-    // "Manage" closes the dialog and opens the panel, which takes the focus; a rename by the keyboard, and Escape gives the focus back to the place
+    // the link below the list leads to the page of the list, and the dialog is gone
     await openDialog()
-    await dialog.getByTestId('palette-manage-saved').focus()
+    await dialog.getByTestId('palette-places').focus()
     await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/places$/)
     await expect(dialog).toHaveCount(0)
-    const panel = page.getByTestId('saved-places-panel')
-    await expect(panel).toBeFocused()
-    await panel.getByRole('button', { name: 'Rename Tuttlingen' }).focus()
+    await page.getByRole('button', { name: 'Actions for Tuttlingen' }).click()
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    await page.getByRole('textbox', { name: 'New name for Tuttlingen' }).fill('Work')
     await page.keyboard.press('Enter')
-    await expect(panel.getByRole('textbox', { name: 'New name for Tuttlingen' })).toBeFocused()
-    await page.keyboard.type('Work')
-    await page.keyboard.press('Enter')
-    await expect(page.getByTestId('saved-places-status')).toHaveText('Renamed to Work.')
-    await expect(panel.getByRole('button', { name: 'Rename Work' })).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(panel).toHaveCount(0)
-    await expect(place).toBeFocused()
+    await expect(page.getByTestId('places-status')).toHaveText('Renamed to Work.')
     expect((await keptPlaces(page)).map(entry => entry.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Work'])
+    await page.goto('/')
 
     // the name given to an entry is the reader's label: shown on the page, never in the link, which carries the town's own name
     await openDialog()

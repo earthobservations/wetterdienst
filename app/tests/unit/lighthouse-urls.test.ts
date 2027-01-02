@@ -14,8 +14,8 @@ describe('the pages Lighthouse is run on', () => {
     expect(URLS.filter(url => !url.includes('?'))).toEqual(expect.arrayContaining(paths))
   })
 
-  it('are 25: those and the explorer with a station chosen', () => {
-    expect(URLS).toHaveLength(25)
+  it('are 26: those and the explorer with a station chosen', () => {
+    expect(URLS).toHaveLength(26)
     expect(URLS.filter(url => url.includes('stations=00011'))).toHaveLength(1)
   })
 })

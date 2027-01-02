@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { visibleTabCount } from '~/utils/header-fit'
-import { inSection } from '~/utils/sections'
+import { inSection, PLACES } from '~/utils/sections'
 
 // The header of every page but the widget (GH-3518). In the frame of the pages, so the logo stands over the left
 // edge of each page's title. From 64 rem (1024 px at the default text size, wider when the reader has set a larger
@@ -52,7 +52,7 @@ function fit() {
     return
   const widths = [...layer.querySelectorAll<HTMLElement>('[data-measure="tab"]')].map(tab => tab.getBoundingClientRect().width)
   const before = moreTools.value
-  // where the focus is in the More menu, and the menu or its item is about to go (every tab fits now, or this one does), the focus goes to the tab that takes its place
+  // where the focus is on an item of the More menu, which is about to go (its tab fits now), the focus goes to that tab; the button itself always stays
   const active = document.activeElement
   const inMore = active instanceof HTMLElement && Boolean(room.querySelector('[data-testid="nav-more"]')?.contains(active))
   const focused = inMore ? active.closest('a')?.getAttribute('href') ?? null : null
@@ -62,12 +62,13 @@ function fit() {
     fixed: row.getBoundingClientRect().width - list.getBoundingClientRect().width,
     more: more.getBoundingClientRect().width,
     available: room.getBoundingClientRect().width,
+    alwaysMore: true,
   })
   if (inMore && moreTools.value.length < before.length) {
-    // the item the focus was on, or the first that left the menu where it was on the menu's button
-    const target = before.find(tool => navTarget(tool.to) === focused && !moreTools.value.includes(tool)) ?? (focused === null ? before.find(tool => !moreTools.value.includes(tool)) : undefined)
-    // the button stays while some tabs are in the menu: only an item or a button that is gone loses the focus
-    if (target && (focused !== null || !moreTools.value.length))
+    // the tab of the item the focus was on
+    const target = before.find(tool => navTarget(tool.to) === focused && !moreTools.value.includes(tool))
+    // the button stays: only an item that has left the menu loses the focus
+    if (target && focused !== null)
       void nextTick(() => room.querySelector<HTMLElement>(`ul a[href="${navTarget(target.to)}"]`)?.focus())
   }
 }
@@ -117,8 +118,8 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
               <span class="nav-label" :data-text="t(tool.label)">{{ t(tool.label) }}</span>
             </NuxtLink>
           </li>
-          <li v-if="moreTools.length" class="h-full flex items-center">
-            <NavMoreMenu :tools="moreTools" />
+          <li class="h-full flex items-center">
+            <NavMoreMenu :tools="moreTools" :pages="[PLACES]" />
           </li>
         </ul>
         <span class="mx-1 h-6 w-px bg-(--ui-border)" aria-hidden="true" />
@@ -159,6 +160,19 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
             variant="ghost"
             class="max-[90rem]:hidden"
             :aria-label="t('nav.support')"
+          />
+        </UTooltip>
+        <!-- gone where the row has no room for a third button: under 19rem, which is a phone with its browser's text set large; the Menu has the page too -->
+        <UTooltip :text="t('places.title')">
+          <UButton
+            :to="localePath('/places')"
+            icon="i-ph-star"
+            color="neutral"
+            variant="ghost"
+            class="lg:hidden max-[19rem]:hidden max-sm:size-11 max-sm:justify-center"
+            :aria-current="inSection(PLACES, pagePath) ? 'page' : undefined"
+            :aria-label="t('places.title')"
+            data-testid="header-places"
           />
         </UTooltip>
         <SettingsMenu />

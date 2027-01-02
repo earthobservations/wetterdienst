@@ -584,7 +584,8 @@ test.describe('the wide header', () => {
     const more = headerNav(page).getByTestId('nav-more-button')
     if (await more.count()) {
       await more.click()
-      names.push(...await headerNav(page).getByTestId('nav-more-panel').locator('a span.font-semibold').allInnerTexts())
+      // the menu's other entry, "My places", is no tool
+      names.push(...await headerNav(page).getByTestId('nav-more-panel').locator('a:not([href$="/places"]) span.font-semibold').allInnerTexts())
       await page.keyboard.press('Escape')
     }
     return names.map(name => name.trim())
