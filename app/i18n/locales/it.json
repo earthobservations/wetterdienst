@@ -2590,7 +2590,7 @@
     "climate": {
       "station": {
         "title": "Scegliere una stazione",
-        "text": "Cerca una stazione per nome o sceglila sulla mappa, in Germania o in qualsiasi parte del mondo. Qui è Amburgo-Fuhlsbüttel. «{change}» riapre la ricerca."
+        "text": "Cerca una stazione per nome o sceglila sulla mappa, in Germania o in qualsiasi parte del mondo. Qui è Hamburg-Fuhlsbüttel. «{change}» riapre la ricerca."
       },
       "chart": {
         "title": "Leggere il grafico",

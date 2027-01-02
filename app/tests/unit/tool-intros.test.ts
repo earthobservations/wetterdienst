@@ -116,7 +116,7 @@ describe('each intro', () => {
     // and the page does read each, by its name
     const source = files.map(file => readFileSync(join(import.meta.dirname, '..', '..', file), 'utf8')).join('\n')
     for (const key of keys)
-      expect(source, `${tool}: ${key}`).toMatch(new RegExp(`(?:query|q)\\.${key}\\b|query\\['${key}'\\]`))
+      expect(source, `${tool}: ${key}`).toMatch(new RegExp(`(?:[qQ]uery|q)\\.${key}\\b|query\\['${key}'\\]`))
   })
 })
 

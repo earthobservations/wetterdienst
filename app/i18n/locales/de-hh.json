@@ -2590,7 +2590,7 @@
     "climate": {
       "station": {
         "title": "Station utsöken",
-        "text": "Söök en Station mit Naam oder söök ehr op de Koort ut, in Düütschland oder allerwegens op de Welt. Hier is dat Hamborg-Fuhlsbüttel. „{change}“ maakt de Söök wedder apen."
+        "text": "Söök en Station mit Naam oder söök ehr op de Koort ut, in Düütschland oder allerwegens op de Welt. Hier is dat Hamburg-Fuhlsbüttel. „{change}“ maakt de Söök wedder apen."
       },
       "chart": {
         "title": "Dat Diagramm lesen",
@@ -2598,7 +2598,7 @@
       },
       "days": {
         "title": "Kenndaag",
-        "text": "Elk Diagramm tellt Johr för Johr de Daag över en Grenzweert weg, as Frostdaag oder hitte Daag. En hollen Balken is en Johr, in dat Daag fehlt."
+        "text": "Elk Diagramm tellt Johr för Johr de Daag över oder ünner en Swell, as Frostdaag oder hitte Daag. En hollen Balken is en Johr, in dat Daag fehlt."
       },
       "records": {
         "title": "Rekorden",
