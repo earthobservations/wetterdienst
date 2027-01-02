@@ -951,6 +951,7 @@
   "meteogram": {
     "title": "Pronóstico del tiempo",
     "subtitle": "Pronóstico DWD MOSMIX — temperatura, precipitación y viento",
+    "defaultPlace": "Tu lugar predeterminado",
     "aboutButton": "Acerca del pronóstico",
     "warningsNote": "Avisos meteorológicos: solo para Alemania, del DWD",
     "selectStation": "Seleccionar estación",
@@ -1074,7 +1075,8 @@
     },
     "runLabel": "Pasada del modelo",
     "runLatest": "Última (auto)",
-    "stationLookupFailed": "No se pudo buscar la estación del enlace en este momento."
+    "stationLookupFailed": "No se pudo buscar la estación del enlace en este momento.",
+    "defaultLookupFailed": "No se pudo buscar la estación de tu lugar predeterminado en este momento."
   },
   "uvPollen": {
     "title": "UV y polen",
@@ -2501,6 +2503,7 @@
     "copyWarningsImage": "Copiar la dirección de la imagen de avisos",
     "linkCopied": "Enlace copiado",
     "linkCopiedHint": "Abre esta página con las opciones que contiene la dirección.",
+    "linkCopiedPlace": "Abre esta página con el lugar mostrado y las opciones que contiene la dirección.",
     "linkCopiedPosition": "Abre esta página con las opciones que contiene la dirección y el punto de tu posición.",
     "sharingPosition": "El enlace contiene tu posición",
     "imageCopied": "Dirección de la imagen copiada",

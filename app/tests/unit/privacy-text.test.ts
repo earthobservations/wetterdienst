@@ -60,6 +60,13 @@ describe('privacy policy texts', () => {
       : `is not sent anywhere; only the map on "My places" shows OpenStreetMap roughly which area the places are in (see "${heading}").`)
   })
 
+  it.each(Object.keys(texts))('say that the forecast asks for the default place by itself, in %s (GH-4877)', (code) => {
+    const policy = texts[code as keyof typeof texts]
+    expect(policy.sections.find(s => s.id === 'browser')!.items!.join(' ')).toContain(code === 'de'
+      ? 'Die Wettervorhersage öffnet sich mit Ihrem Standardort, wenn ihre Adresse keinen Ort nennt, mit denselben Anfragen.'
+      : 'The weather forecast opens on your default place where its address names none, with the same requests.')
+  })
+
   it.each(Object.keys(texts))('name every third party that the map and the About page load images from in %s', (code) => {
     const text = allText(texts[code as keyof typeof texts])
     for (const host of ['tile.openstreetmap.org', 'avatars.githubusercontent.com'])

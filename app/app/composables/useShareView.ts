@@ -9,6 +9,8 @@ export interface ShareAddition {
   query?: () => Record<string, string>
   /** Whether what it adds is the reader's own position, which the control says on the press, so that nobody sends it without knowing */
   ownPosition?: () => boolean
+  /** Whether what it adds is a place the tool shows of its own accord, which the address does not hold: the notice of the copy says the link has it */
+  holdsPlace?: () => boolean
 }
 
 // the addition is kept as the object it is: Nuxt's state wraps what it holds in a proxy, which is never the object that was put in, and the tool

@@ -20,7 +20,7 @@ import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear, withinReach } from '~/utils/place-stations'
 import { clockSkew } from '~/utils/provider-credit'
 import { backendFailure, describeRequestError, failureOfFetch, isOutage } from '~/utils/request-error'
-import { draftOfStation, draftOfTown } from '~/utils/saved-places'
+import { draftOfStation, draftOfTown, originOf } from '~/utils/saved-places'
 import { shareImage } from '~/utils/share'
 import { snowStationIds } from '~/utils/snow-stations'
 import { zoneOfPosition } from '~/utils/station-zone'
@@ -47,14 +47,18 @@ provide(TOUR_FETCH_SCOPE, props.fetchScope)
 const MOSMIX = MOSMIX_METEOGRAM
 
 const { t, locale, localeProperties } = useI18n()
+const localePath = useAppLocalePath()
 
 const route = useRoute()
 const router = useRouter()
 
-// the address, or for the tour's copy a query of its own that holds the example and does not change
-const query = computed<Record<string, any>>(() => props.example ?? route.query)
+// opened on the reader's default place, where the address names nothing (GH-4877)
+const defaultView = useDefaultPlaceView(MOSMIX, !!props.example, () => takeAddress())
+// the address, or for the tour's copy a query of its own that holds the example and does not change, or what a link to the default place would say
+const query = computed<Record<string, any>>(() => props.example ?? (defaultView.query.value ? { ...route.query, ...defaultView.query.value } : route.query))
+// nothing is written while the default place is shown: the saved places are in no address
 function replaceQuery(next: Record<string, any>) {
-  if (!props.example)
+  if (!props.example && !defaultView.entry.value)
     void router.replace({ query: next }).catch(() => {})
 }
 
@@ -99,12 +103,19 @@ const unitsAsked = computed(() => meteogramUnitsKey(unitSettings.value))
 const pending = ref(false)
 // why the request failed, as data: the message is written at render, in the language of the moment
 const failure = ref<RequestError | null>(null)
+// What a link to what is on the screen says: the address, and beside it the default place, which the address leaves out
+const linkOfDefault = computed<Record<string, string>>(() => {
+  if (!defaultView.query.value)
+    return {}
+  return selectedStation.value ? { ...(place.value ? queryOfPlace(place.value) : {}), station: selectedStation.value.station_id } : defaultView.query.value
+})
+const linkQuery = computed(() => ({ ...route.query, ...linkOfDefault.value }))
 // The address of the forecast's picture (`/meteogram.svg`, GH-4786), offered beside the widget once the forecast is on the screen: for a station whose forecast is
 // not there (or failed) it would answer an error picture. The forecast on the screen is the address's: a link to another station (the header's search) is not shown
 // until that station's forecast is. The tour's copy has none: the address is the reader's
 const image = computed(() => {
-  const shown = !props.example && Boolean(selectedStation.value) && route.query.station === selectedStation.value?.station_id && values.value.length > 0 && !pending.value && !failure.value
-  return shown ? shareImage('forecast', route.query, locale.value) : null
+  const shown = !props.example && Boolean(selectedStation.value) && linkQuery.value.station === selectedStation.value?.station_id && values.value.length > 0 && !pending.value && !failure.value
+  return shown ? shareImage('forecast', linkQuery.value, locale.value) : null
 })
 const copyAddress = useCopyAddress()
 function copyImageAddress() {
@@ -226,6 +237,9 @@ const picker = useTemplateRef<{ choseByHand: () => void, told: () => string, foc
 
 /** The reader opened the picker, or has something to do or read in it */
 const expanded = ref(false)
+// a page that opened by itself loads no map tiles, which would tell where the reader's place is: the picker starts as the list, and takes the view
+// remembered for it when the reader asks for the picker
+const mapHeld = ref(!!defaultView.entry.value)
 /** How far the station shown is from the place, in kilometres; null without a place or positions */
 const placeDistance = computed(() => {
   const here = place.value
@@ -236,9 +250,15 @@ const placeDistance = computed(() => {
 })
 /** What must not be folded away: a link's station that was not found, stations near the place that could not be read, a station out of the place's reach */
 const pinnedOpen = computed(() => !!place.value && (!!stationMissing.value || nearState.value === 'failed' || (placeDistance.value !== null && !withinReach(placeDistance.value))))
-const folded = computed(() => !!selectedStation.value && !expanded.value && !pinnedOpen.value)
+/** The default place is being looked up: its line stands where the station's will, so that the page does not first show itself empty */
+// also between the answer of the stations near it and the pick that follows, which is a tick later
+const opening = computed(() => !!defaultView.entry.value && !selectedStation.value
+  && (isRestoringFromUrl.value || (!!place.value && (nearState.value === 'loading' || (nearState.value === 'ready' && !!stationForPlace(stationsNearPlace.value))))))
+const folded = computed(() => (opening.value || (!!selectedStation.value && !pinnedOpen.value)) && !expanded.value)
 /** What the line names: the station, after the place it stands for where there is one */
 const lineName = computed(() => {
+  if (opening.value)
+    return originOf(defaultView.entry.value!)
   const name = selectedStation.value ? selectedStation.value.name ?? selectedStation.value.station_id : ''
   if (!place.value)
     return name
@@ -251,6 +271,8 @@ const foldButton = useTemplateRef<{ $el: HTMLElement }>('foldButton')
 /** Opens the picker or folds it, and takes the keyboard focus along: into the search (or the map) it opens, and to the button that opens it again */
 async function setExpanded(open: boolean) {
   expanded.value = open
+  if (open)
+    mapHeld.value = false
   await nextTick()
   if (open)
     picker.value?.focusContent()
@@ -280,6 +302,7 @@ function foldAfterPick(before: string | undefined) {
 // Single-station picker: the picker hands over the one station picked; a pick replaces the one before, and none is
 // only handed over by code (the picker has no way to clear a single station)
 function onPick(picked: Station[]) {
+  leaveDefaultPlace()
   if (picked.length)
     foldAfterPick(picker.value?.told())
   stationMissing.value = ''
@@ -323,6 +346,7 @@ async function loadNear(): Promise<void> {
 
 /** A place chosen in the search: its closest forecast station is picked, or none where none is within reach (the one before is not the place's) */
 async function onPlace(match: PlaceMatch) {
+  leaveDefaultPlace()
   cancelRestore()
   stationMissing.value = ''
   // the stations near the place are chosen from under it
@@ -340,6 +364,7 @@ async function onPlace(match: PlaceMatch) {
 
 /** A station of the list under the place, chosen by the reader: the place stays, as the weather shown is still the one near it */
 function onPickNear(station: Station) {
+  leaveDefaultPlace()
   // chosen outside the picker: its lookups that are out are dropped all the same (GH-5200)
   picker.value?.choseByHand()
   expanded.value = true
@@ -523,6 +548,12 @@ function leaveStationOutage(picked: Station | undefined) {
  * place's closest station as a link without a station would, and says that the station of the link was not found. Without a place there is nothing to fall back to.
  */
 async function fallBackToPlace(stationId: string, ticket: number) {
+  // a saved station the forecast no longer has is read at its position, as a town is
+  if (defaultView.entry.value) {
+    defaultView.asPosition()
+    await applyPlaceFromUrl()
+    return
+  }
   if (!placeOfQuery(query.value))
     return
   await placeLookup
@@ -579,17 +610,24 @@ watch([selectedStation, selectedIssue, unitsAsked], ([station]) => {
 
 // Sync station + issue to URL (fires once when both change together)
 watch([selectedStation, selectedIssue, place], ([station, issue, here], [before, run, was]) => {
+  // not while the link's station is being looked up either: the station still shown is the one before, and writing it would take the link's away (the header's search
+  // from a place view to another station: the place goes at once, the new station is still on its way)
+  // (the reader's own change of the station or the run while it is looked up is written all the same: it ends the lookup, as the route watcher below sees)
+  if (station && isRestoringFromUrl.value && station === before && issue === run && here !== was)
+    return
+  writeAddress()
+})
+
+/** The station, the run and the place shown, as the address says them */
+function writeAddress() {
+  const station = selectedStation.value
+  const issue = selectedIssue.value
   if (!station) {
     // a place with no station within reach is in the link all the same; but not while the link's own station is being looked up (see above)
     if (place.value && !isRestoringFromUrl.value)
       replaceQuery(placeQuery())
     return
   }
-  // not while the link's station is being looked up either: the station still shown is the one before, and writing it would take the link's away (the header's search
-  // from a place view to another station: the place goes at once, the new station is still on its way)
-  // (the reader's own change of the station or the run while it is looked up is written all the same: it ends the lookup, as the route watcher below sees)
-  if (isRestoringFromUrl.value && station === before && issue === run && here !== was)
-    return
   const q: Record<string, string> = { station: station.station_id, ...placeQuery() }
   if (issue)
     q.issue = issue
@@ -602,7 +640,26 @@ watch([selectedStation, selectedIssue, place], ([station, issue, here], [before,
   // A rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
   replaceQuery(q)
-})
+}
+
+/** The reader picks something: what is shown is theirs from here, and the address says it, also where it is what was shown already */
+function leaveDefaultPlace() {
+  if (!defaultView.entry.value)
+    return
+  defaultView.end()
+  void nextTick(writeAddress)
+}
+
+// the tool is set aside, not gone, while the tour shows its copy (`KeepAlive`): it adds nothing to a link made then
+const aside = ref(false)
+onDeactivated(() => aside.value = true)
+onActivated(() => aside.value = false)
+if (!props.example) {
+  provideShareAddition({
+    query: () => aside.value ? {} : linkOfDefault.value,
+    holdsPlace: () => !aside.value && !!defaultView.entry.value,
+  })
+}
 
 // Restore selected station and issue from URL query params on page load, and when the URL names another station
 // while the page is shown (the search of the header goes to `/meteogram?station=…`, GH-3518)
@@ -712,8 +769,29 @@ watch([() => query.value.station, () => query.value.issue?.toString() ?? ''], ([
     return
   selectedIssue.value = issue
 })
+/**
+ * The address took over from the default place (a step forward in the history, a link): the place of the page is the one it names, or none, also where it
+ * names the station that is shown or none at all
+ */
+// counted up to have the chart made anew, which reads the hours, panels and view of the address once, as it is made
+const chartReads = ref(0)
+function takeAddress() {
+  chartReads.value++
+  // the default's station was not looked up: the link to it is asked for on its own
+  if (stationOutage.value && query.value.station)
+    void restoreFromUrl()
+  const named = placeOfQuery(query.value)
+  if (JSON.stringify(named) === JSON.stringify(place.value))
+    return
+  picker.value?.choseByHand()
+  expanded.value = false
+  void applyPlaceFromUrl()
+  // a place alone: the station still shown is not its own, and the closest one is picked where one is within reach
+  if (named && !query.value.station)
+    selectedStation.value = null
+}
 // whether the empty area, and the button in it, has made way for something else
-watch(() => !!selectedStation.value || stationNoticeShown.value || pending.value || !!error.value, chosen => emit('selection', chosen), { immediate: true })
+watch(() => !!selectedStation.value || opening.value || stationNoticeShown.value || pending.value || !!error.value, chosen => emit('selection', chosen), { immediate: true })
 
 // what the tour waits for, step by step, and what it does (GH-5035)
 defineExpose({
@@ -761,6 +839,7 @@ defineExpose({
                   id="meteogram-run"
                   v-model="selectedIssue"
                   class="text-xs rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-primary-400 w-48"
+                  @change="leaveDefaultPlace"
                 >
                   <option v-for="item in runItems" :key="item.value" :value="item.value">
                     {{ item.label }}
@@ -770,12 +849,12 @@ defineExpose({
             </div>
           </template>
           <div class="flex flex-col gap-3">
-            <div v-if="selectedStation" class="flex flex-wrap items-center gap-2" data-testid="forecast-station-line">
+            <div v-if="selectedStation || opening" class="flex flex-wrap items-center gap-2" data-testid="forecast-station-line">
               <p :id="lineNameId" class="min-w-0 flex-1 basis-28 break-words font-medium">
                 {{ lineName }}
               </p>
               <UButton
-                v-if="!pinnedOpen"
+                v-if="(selectedStation || opening) && !pinnedOpen"
                 ref="foldButton"
                 :label="folded ? t('compare.change') : t('compare.done')"
                 size="md"
@@ -790,8 +869,16 @@ defineExpose({
                 @click="setExpanded(folded)"
               />
               <!-- the place is what is kept where there is one, the station is how it is read -->
-              <SavePlace :draft="place ? placeDraft : stationDraft" icon-on-phone />
+              <SavePlace v-if="selectedStation" :draft="place ? placeDraft : stationDraft" icon-on-phone />
             </div>
+            <!-- why a place is shown that the reader did not pick in this visit (GH-4877) -->
+            <p v-if="defaultView.isDefault.value" class="-mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted" data-testid="forecast-default-place">
+              <span>{{ t('meteogram.defaultPlace') }}</span>
+              <span aria-hidden="true">·</span>
+              <NuxtLink :to="localePath('/places')" class="inline-flex min-h-6 items-center underline">
+                {{ t('places.title') }}
+              </NuxtLink>
+            </p>
             <!-- folded away by height and visibility, not `display`: a map made while it is folded is laid out at its size, and nothing in it takes the focus -->
             <!-- a reader who has gone into it (the focus, or a click, which a scroll does not make) keeps it open: a station that arrives by itself does not fold it from under
                  them. The click is captured, so that it comes before the pick it may make, which folds -->
@@ -807,6 +894,7 @@ defineExpose({
               <StationPicker
                 ref="picker"
                 tool="forecast"
+                :hold-map="mapHeld"
                 :stations="stations"
                 :selected="selectedStationsArray"
                 :loading="stationsLoading"
@@ -816,6 +904,7 @@ defineExpose({
                 :network="MOSMIX_NETWORK"
                 places
                 @update:selected="onPick"
+                @picked-again="leaveDefaultPlace"
                 @update:place="onPlace"
                 @update:open="onPickerWants"
                 @update:mode="onPickerWants($event === 'map')"
@@ -845,7 +934,7 @@ defineExpose({
           <div v-if="stationNoticeShown" ref="stationNotice" data-testid="forecast-station-outage" data-example-result>
             <UAlert color="error" variant="subtle" icon="i-ph-warning-circle">
               <template #title>
-                <span :key="stationOutages" role="alert" data-testid="forecast-station-outage-text">{{ t('meteogram.stationLookupFailed') }}</span>
+                <span :key="stationOutages" role="alert" data-testid="forecast-station-outage-text">{{ t(defaultView.entry.value ? 'meteogram.defaultLookupFailed' : 'meteogram.stationLookupFailed') }}</span>
               </template>
               <template #actions>
                 <RetryButton :busy="stationRetrying" data-testid="forecast-station-retry" @retry="retryStation" />
@@ -854,7 +943,7 @@ defineExpose({
           </div>
 
           <!-- Loading state -->
-          <div v-else-if="pending" data-example-result class="flex items-center justify-center gap-3 py-12 text-gray-500 dark:text-gray-400">
+          <div v-else-if="pending || opening" data-example-result class="flex items-center justify-center gap-3 py-12 text-gray-500 dark:text-gray-400">
             <UIcon name="i-ph-circle-notch" class="w-6 h-6 animate-spin text-primary-600 dark:text-primary-500" />
             <span>{{ t('meteogram.loading') }}</span>
           </div>
@@ -915,6 +1004,7 @@ defineExpose({
               class="mb-4"
             />
             <Meteogram
+              :key="chartReads"
               :values="values"
               :snow-values="snowValues"
               :station-name="selectedStation.name"

@@ -31,6 +31,10 @@ Under **Station**, search by the name or number of a station, or by the name of 
 
 Once a station is shown, the choice folds into one line with its name and **Save place**, so that the forecast comes next. **Change** opens it again, and **Done** folds it. It stays open where there is more to do or to read in it: after you pick a town, after **Use my location** or a saved place, and where the station shown is far from the town.
 
+#### Your default place
+
+With a [saved place](search-and-settings.md#saved-places), the Forecast opens on your default place, with the line "Your default place · My places" under its name. It does so where the address names no station and no place, and the address stays `/meteogram` until you pick a station, a place or a model run. **Share** and the address of the forecast image still carry the place, so a link you send shows it to whoever opens it. No map is loaded by this, also where you last used **Map**: it comes back with **Change**.
+
 **Tip:** you get the newest forecast. **Model run** shows an earlier one.
 
 <picture class="docs-shot docs-shot-light">

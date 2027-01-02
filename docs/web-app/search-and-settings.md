@@ -28,7 +28,7 @@ Press **Search** in the header, or Ctrl+K or ⌘K, and type the name or number o
 
 ### 2. Save a place
 
-**Save place**, the star beside the name of what a tool shows (see [which tools have it](#saved-places)), keeps it in your browser. [Ask the weather](ask-the-weather.md) starts at your default place.
+**Save place**, the star beside the name of what a tool shows (see [which tools have it](#saved-places)), keeps it in your browser. [Ask the weather](ask-the-weather.md) starts at your default place, and the [Forecast](forecast.md#your-default-place) opens on it.
 
 ### 3. Choose language, theme and units
 
@@ -147,7 +147,7 @@ The station lists of the tools (Forecast, Map, Climate stripes, Comparison, Expl
 
 </summary>
 
-Up to ten places are kept in the browser (`localStorage` `wd-places`: in no link, and sent nowhere), as a town found by its name or a station, in the order you give them; the first, or the one you make the default, is where [Ask the weather](ask-the-weather.md) starts. A list that the browser will not keep (a private window blocks its storage) is the visit's, and the notice says so.
+Up to ten places are kept in the browser (`localStorage` `wd-places`: in no link, and sent nowhere), as a town found by its name or a station, in the order you give them; the first, or the one you make the default, is where [Ask the weather](ask-the-weather.md) starts and what the [Forecast opens on](forecast.md#your-default-place). A list that the browser will not keep (a private window blocks its storage) is the visit's, and the notice says so.
 
 A place is kept with the **Save place** button, a star with a word (on a phone the star alone on the Forecast and Climate of a place), which stands beside the name of what a tool shows: Ask the weather's place, the Forecast's place or station, the station of the climate stripes and of Climate of a place, each side of the Comparison, the station panel of the Map, and the place or DWD station that Heavy rainfall's point was searched by. A station that need not have the daily climate summary that Ask the weather reads (a precipitation station of Heavy rainfall or of the precipitation stripes, a station of another dataset on the Map) is kept as a place by its position, so that the tools that read it find the nearest station of their own. One press keeps it ("Saved") and the next takes it out; each says so in a notice with **Undo**, which puts the list back as it was, the order and the default too (the Undo of a removal is also offered where an entry is removed on [My places](#my-places)). A press on a full list keeps nothing and leads to **My places**.
 

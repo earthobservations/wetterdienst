@@ -951,6 +951,7 @@
   "meteogram": {
     "title": "Weather forecast",
     "subtitle": "DWD MOSMIX forecast — temperature, precipitation and wind",
+    "defaultPlace": "Your default place",
     "aboutButton": "About the forecast",
     "warningsNote": "Weather warnings: Germany only, from DWD",
     "selectStation": "Select station",
@@ -1074,7 +1075,8 @@
     },
     "runLabel": "Model run",
     "runLatest": "Latest (auto)",
-    "stationLookupFailed": "The station in the link could not be looked up just now."
+    "stationLookupFailed": "The station in the link could not be looked up just now.",
+    "defaultLookupFailed": "The station of your default place could not be looked up just now."
   },
   "uvPollen": {
     "title": "UV & pollen",
@@ -2501,6 +2503,7 @@
     "copyWarningsImage": "Copy address of the warnings image",
     "linkCopied": "Link copied",
     "linkCopiedHint": "It opens this page with the choices the address holds.",
+    "linkCopiedPlace": "It opens this page with the place shown and the choices the address holds.",
     "linkCopiedPosition": "It opens this page with the choices the address holds and the point of your position.",
     "sharingPosition": "The link holds your position",
     "imageCopied": "Image address copied",

@@ -110,6 +110,8 @@ test.describe('the forecast', () => {
     await withSaved(page, [hamburgObservation, kiel])
     await backend(page, baseURL!)
     await page.goto('/meteogram')
+    // the Forecast opens on the default place, with the picker folded (GH-4877)
+    await page.getByTestId('forecast-station-change').click()
     await openMenu(page)
     await page.getByRole('menuitem', { name: /^Hamburg-Fuhlsbüttel/ }).click()
     const summary = page.getByTestId('place-summary')

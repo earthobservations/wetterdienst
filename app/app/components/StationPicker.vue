@@ -89,6 +89,8 @@ const props = defineProps<{
   holdMapCenter?: boolean
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
+  /** Starts as the list whatever view is remembered, so that no map is made, and no tile asked for, until this is lifted or the reader picks the map */
+  holdMap?: boolean
   /** The heading of the stations beside the places: "Forecast stations" where the caller says nothing else (GH-4850) */
   stationsLabel?: string
   /** The query of the `stations` request the list is of (provider, network, parameters), to look up other names of a place with (GH-5108) */
@@ -105,6 +107,8 @@ const emit = defineEmits<{
   'update:mode': [mode: StationPickerMode]
   /** A place was chosen in the search (with `places`): the caller finds the stations near it */
   'update:place': [place: PlaceMatch]
+  /** The reader picked what is picked already: no change of the selection, but a choice all the same */
+  'pickedAgain': []
   /** The Retry of the notice that the list could not be fetched is pressed: the caller asks for it again */
   'retry': []
 }>()
@@ -117,7 +121,7 @@ defineSlots<{
 const { t, locale } = useI18n()
 const { MapStations, notLoaded: mapNotLoaded } = useMapStations()
 
-const mode = ref<StationPickerMode>(readStationPickerMode(props.tool))
+const mode = ref<StationPickerMode>(props.holdMap ? 'list' : readStationPickerMode(props.tool))
 watch(mode, value => emit('update:mode', value), { immediate: true })
 
 const lookupProblem = ref('')
@@ -158,6 +162,11 @@ const mapHint = computed(() => props.multiple ? t('stationSelection.mapHintMulti
 // search takes, or what a tap on the map does (not where the map's code could not be loaded, which says so itself).
 // Nothing until the first change.
 const changedByReader = ref(false)
+// a map that was held back is the remembered view again, unless the reader has chosen one since (GH-4877)
+watch(() => props.holdMap, (held) => {
+  if (!held && !changedByReader.value)
+    mode.value = readStationPickerMode(props.tool)
+})
 const announcement = computed(() => {
   if (!changedByReader.value)
     return ''
@@ -399,8 +408,10 @@ const selectedItems = computed({
 // The only way a pick reaches the caller, from the search, the map and the chips; an unchanged pick is not handed on
 function pick(stations: S[]) {
   const ids = (list: S[]) => list.map(station => station.station_id).join('\n')
-  if (ids(stations) === ids(props.selected))
+  if (ids(stations) === ids(props.selected)) {
+    emit('pickedAgain')
     return
+  }
   // what was told of a position that picked nothing is over with a pick, and what waits for the list is no longer wanted
   dropWaiting()
   lookupProblem.value = ''

@@ -951,6 +951,7 @@
   "meteogram": {
     "title": "Wettervorhersage",
     "subtitle": "DWD-MOSMIX-Vorhersage – Temperatur, Niederschlag und Wind",
+    "defaultPlace": "Dein Standardort",
     "aboutButton": "Über die Vorhersage",
     "warningsNote": "Wetterwarnungen: nur für Deutschland, vom DWD",
     "selectStation": "Station auswählen",
@@ -1074,7 +1075,8 @@
     },
     "runLabel": "Modellauf",
     "runLatest": "Aktuellste (auto)",
-    "stationLookupFailed": "Die Station aus dem Link konnte gerade nicht abgefragt werden."
+    "stationLookupFailed": "Die Station aus dem Link konnte gerade nicht abgefragt werden.",
+    "defaultLookupFailed": "Die Station deines Standardorts konnte gerade nicht abgefragt werden."
   },
   "uvPollen": {
     "title": "UV & Pollen",
@@ -2501,6 +2503,7 @@
     "copyWarningsImage": "Adresse des Warnungsbildes kopieren",
     "linkCopied": "Link kopiert",
     "linkCopiedHint": "Er öffnet diese Seite mit der Auswahl, die in der Adresse steht.",
+    "linkCopiedPlace": "Er öffnet diese Seite mit dem angezeigten Ort und der Auswahl, die in der Adresse steht.",
     "linkCopiedPosition": "Er öffnet diese Seite mit der Auswahl, die in der Adresse steht, und dem Punkt deiner Position.",
     "sharingPosition": "Der Link enthält deine Position",
     "imageCopied": "Bildadresse kopiert",

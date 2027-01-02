@@ -951,6 +951,7 @@
   "meteogram": {
     "title": "Vejrudsigt",
     "subtitle": "DWD MOSMIX-udsigt — temperatur, nedbør og vind",
+    "defaultPlace": "Dit standardsted",
     "aboutButton": "Om udsigten",
     "warningsNote": "Vejrvarsler: kun for Tyskland, fra DWD",
     "selectStation": "Vælg station",
@@ -1074,7 +1075,8 @@
     },
     "runLabel": "Modelkørsel",
     "runLatest": "Seneste (auto)",
-    "stationLookupFailed": "Stationen i linket kunne ikke slås op lige nu."
+    "stationLookupFailed": "Stationen i linket kunne ikke slås op lige nu.",
+    "defaultLookupFailed": "Stationen for dit standardsted kunne ikke slås op lige nu."
   },
   "uvPollen": {
     "title": "UV og pollen",
@@ -2501,6 +2503,7 @@
     "copyWarningsImage": "Kopiér adressen på varselbilledet",
     "linkCopied": "Link kopieret",
     "linkCopiedHint": "Det åbner denne side med de valg, adressen indeholder.",
+    "linkCopiedPlace": "Det åbner denne side med det viste sted og de valg, adressen indeholder.",
     "linkCopiedPosition": "Det åbner denne side med de valg, adressen indeholder, og punktet for din position.",
     "sharingPosition": "Linket indeholder din position",
     "imageCopied": "Billedadresse kopieret",
