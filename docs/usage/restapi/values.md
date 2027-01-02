@@ -376,6 +376,11 @@ reports about its search, is under [Choose the rows](choose-the-rows.md).
 
   The most rows of the whole answer. Example: `max_rows=20`
 
+- **`timezone`** · text · optional
+
+  The clock by which `year`, `month`, `day`, `hour` and a `timestamp` without an offset are read, for values finer
+  than daily: [Local time](choose-the-rows.md#local-time). Example: `timezone=Europe/Berlin`
+
 <!-- /parameters -->
 
 ### Quality checks
@@ -535,7 +540,8 @@ too.
 | `2020-08-01T12` | that one instant |
 | `2020-08/2020-09` | August and September: the start of the first to the end of the second |
 
-A time is UTC unless it carries an offset. In an address write the `+` of an offset as `%2B`.
+A time is UTC unless it carries an offset, or is read in [`timezone`](choose-the-rows.md#local-time) where one is
+given. In an address write the `+` of an offset as `%2B`.
 
 <details>
 <summary>The same window in Python, the command line and MCP</summary>

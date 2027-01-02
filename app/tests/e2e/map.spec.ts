@@ -168,6 +168,7 @@ test.describe('the map tool on a wide screen', () => {
     const explorer = measured.getByRole('link', { name: en.mapTool.openExplorer })
     await expect(explorer).toHaveAttribute('href', /stations=00131/)
     await expect(measured.getByRole('link', { name: en.mapTool.openHistory })).toHaveAttribute('href', /stations=00131/)
+    await expect(measured.getByRole('link', { name: en.mapTool.openClimate })).toHaveAttribute('href', '/climate?station=00131')
 
     // the explorer opens with the station chosen
     await explorer.click()
@@ -1317,6 +1318,7 @@ test.describe('the map tool: NOAA GHCN daily (GH-4078, GH-4267)', () => {
     await expect(measured.getByRole('link', { name: en.mapTool.openExplorer })).toHaveAttribute('href', /provider=noaa&network=ghcn&resolution=daily&dataset=data&mode=station&stations=GM000010147/)
     // the station history is DWD's alone
     await expect(measured.getByRole('link', { name: en.mapTool.openHistory })).toHaveCount(0)
+    await expect(measured.getByRole('link', { name: en.mapTool.openClimate })).toHaveAttribute('href', '/climate?provider=noaa&network=ghcn&station=GM000010147')
 
     // the stripes page of the station says it too
     await stripes.getByRole('link', { name: en.mapTool.openStripes }).click()

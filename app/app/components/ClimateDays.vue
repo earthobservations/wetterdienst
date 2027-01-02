@@ -79,7 +79,7 @@ const rows = computed(() => {
       </p>
     </div>
     <div class="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-2">
-      <section v-for="panel in panels" :key="panel.id" :aria-labelledby="`climate-${panel.id}`" class="min-w-0">
+      <section v-for="(panel, at) in panels" :key="panel.id" :data-tour="at === 0 ? 'climate-days' : undefined" :aria-labelledby="`climate-${panel.id}`" class="min-w-0">
         <h3 :id="`climate-${panel.id}`" class="font-semibold">
           {{ t(`climate.thresholds.${panel.id}.title`) }} <span class="text-sm font-normal text-muted">{{ t(`climate.thresholds.${panel.id}.rule`) }}</span>
         </h3>

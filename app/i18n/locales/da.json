@@ -1142,6 +1142,7 @@
     "back": "Tilbage"
   },
   "stripes": {
+    "openClimate": "Klimaet for denne station",
     "title": "Klimastriber",
     "subtitle": "Visualisér langsigtede klimatendenser med opvarmnings-/afkølingsstriber",
     "aboutButton": "Om klimastriber",
@@ -1545,6 +1546,7 @@
     "noStationNear": "Ingen station inden for {distance} fra det punkt.",
     "openForecast": "Åbn udsigten",
     "openStripes": "Åbn klimastriberne",
+    "openClimate": "Åbn stationens klima",
     "openExplorer": "Åbn målingerne i Udforskeren",
     "openHistory": "Åbn stationens historik",
     "since": "siden {year}",
@@ -2624,6 +2626,28 @@
       "tolerance": {
         "title": "Hvad tolerancen betyder",
         "text": "±25 % er den usikkerhed, DWD angiver: 48,9 mm kunne lige så godt være omkring 37 eller 61 mm. Det er ikke en sikkerhedsmargen."
+      }
+    },
+    "climate": {
+      "station": {
+        "title": "Vælg en station",
+        "text": "Søg en station på navn, eller vælg den på kortet, i Tyskland eller et andet sted i verden. Her er det Hamburg-Fuhlsbüttel. “{change}” åbner søgningen igen."
+      },
+      "chart": {
+        "title": "Læs diagrammet",
+        "text": "Linjerne er temperaturen, som aflæses til venstre; søjlerne er nedbøren, som aflæses til højre. Hver måned er sit gennemsnit over referenceperioden, som du kan ændre over diagrammet."
+      },
+      "days": {
+        "title": "Tærskeldage",
+        "text": "Hvert diagram tæller år for år døgnene ud over en tærskel, for eksempel frostdøgn eller varme dage. En hul søjle er et år, hvor der mangler dage."
+      },
+      "records": {
+        "title": "Rekorder",
+        "text": "De varmeste, koldeste og vådeste år og måneder, som denne station har målt, hver med afvigelsen fra gennemsnittet."
+      },
+      "share": {
+        "title": "Del",
+        "text": "“{button}” giver et link til denne side med din station, visning og referenceperiode."
       }
     },
     "stripes": {

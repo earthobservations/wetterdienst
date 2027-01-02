@@ -23,6 +23,8 @@ not shown them.
 
 ## What you can do
 
+The climate of a station also opens from its panel on the [map](map.md), where the measurements chosen are the daily climate data or the station is one of NOAA, and from its [climate stripes](climate-stripes.md) of the temperature, or of any kind for a station of NOAA.
+
 Five steps take you from a place to its climate.
 
 ### 1. Choose a station
@@ -70,6 +72,8 @@ Temperatures are lines and are read on the left, in °C; precipitation is the ba
 </picture>
 <figcaption>The records of Hamburg. Data: Deutscher Wetterdienst.</figcaption>
 </figure>
+
+**Show me how** leads you through the page in five steps with the climate of Hamburg-Fuhlsbüttel: the station, the chart, the threshold days, the records and the link to share.
 
 ## Example
 

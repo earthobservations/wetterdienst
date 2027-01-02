@@ -1142,6 +1142,7 @@
     "back": "Zpět"
   },
   "stripes": {
+    "openClimate": "Klima této stanice",
     "title": "Klimatické pruhy",
     "subtitle": "Vizualizuj dlouhodobé klimatické trendy pomocí pruhů oteplování/ochlazování",
     "aboutButton": "O klimatických pruzích",
@@ -1545,6 +1546,7 @@
     "noStationNear": "Žádná stanice do {distance} od tohoto bodu.",
     "openForecast": "Otevřít předpověď",
     "openStripes": "Otevřít klimatické pruhy",
+    "openClimate": "Otevřít klima stanice",
     "openExplorer": "Otevřít měření v Průzkumníku",
     "openHistory": "Otevřít historii stanice",
     "since": "od roku {year}",
@@ -2624,6 +2626,28 @@
       "tolerance": {
         "title": "Co znamená tolerance",
         "text": "±25 % je nejistota, kterou DWD uvádí: místo 48,9 mm to klidně může být asi 37 nebo 61 mm. Není to bezpečnostní přirážka."
+      }
+    },
+    "climate": {
+      "station": {
+        "title": "Vyber stanici",
+        "text": "Vyhledej stanici podle názvu nebo ji vyber na mapě, v Německu nebo kdekoli na světě. Tady je to Hamburg-Fuhlsbüttel. Tlačítkem „{change}“ se hledání otevře znovu."
+      },
+      "chart": {
+        "title": "Jak číst graf",
+        "text": "Čáry jsou teplota, čte se vlevo; sloupce jsou srážky, čtou se vpravo. Každý měsíc je jeho průměr za referenční období, které lze změnit nad grafem."
+      },
+      "days": {
+        "title": "Charakteristické dny",
+        "text": "Každý graf počítá rok po roce dny za prahovou hodnotou, například mrazové nebo tropické dny. Dutý sloupec je rok, kterému chybí dny."
+      },
+      "records": {
+        "title": "Rekordy",
+        "text": "Nejteplejší, nejchladnější a nejdeštivější roky a měsíce, které tato stanice změřila, každý s odchylkou od průměru."
+      },
+      "share": {
+        "title": "Sdílení",
+        "text": "„{button}“ dá odkaz na tuto stránku s tvou stanicí, zobrazením a referenčním obdobím."
       }
     },
     "stripes": {

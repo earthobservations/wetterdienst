@@ -17,6 +17,7 @@ import { formatNumber } from '~/utils/format'
 import { GHCN_STATIONS_ROUTE, stationsOfColumns } from '~/utils/ghcn-stations'
 import { GROUPING_COMPULSORY_ABOVE, groupingFor, isGroupedAt } from '~/utils/map-cluster'
 import {
+  climateLink,
   closerStoppedStation,
   DEFAULT_MEASURED,
   distanceKm,
@@ -1401,6 +1402,7 @@ defineExpose({
                 </p>
                 <div class="flex flex-col items-start">
                   <UButton :to="localePath(measurementsLink(GHCN_SOURCE, selected.station_id, GHCN_NETWORK))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton :to="localePath(climateLink(selected.station_id, true))" :label="t('mapTool.openClimate')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-climate" />
                   <UButton :to="localePath(comparePath([selected.station_id], 'ghcn'))" :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-compare" />
                 </div>
               </template>
@@ -1436,6 +1438,7 @@ defineExpose({
                 <div class="flex flex-col items-start">
                   <UButton :to="localePath(measurementsLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
                   <UButton :to="localePath(historyLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openHistory')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton v-if="source.resolution === 'daily' && source.dataset === 'climate_summary'" :to="localePath(climateLink(measuredPoint.station.station_id))" :label="t('mapTool.openClimate')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-climate" />
                   <UButton v-if="source.dataset === 'climate_summary'" :to="localePath(comparePath([measuredPoint.station.station_id]))" :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-compare" />
                 </div>
               </template>

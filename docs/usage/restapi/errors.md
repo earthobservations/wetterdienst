@@ -151,12 +151,12 @@ stderr. A code is never reused; a new one is an addition.
 | `no-stations-with-elevation` | `request-refused` | no station in reach reports an elevation |
 | `parameter-not-carried` | `request-refused` | a forecast run never carries the parameter |
 | `unknown-format` | `request-refused` | an output format nothing renders |
-| `row-selection-refused` | `request-refused` | a `filter`, `sort`, `first` or `by` this request cannot apply |
+| `row-selection-refused` | `request-refused` | a `filter`, `sort`, `first`, `by` or `timezone` this request cannot apply |
 | `date-out-of-range` | `request-refused` | a date at the edge of what a datetime holds |
 | `network-required` | `request-refused` | `coverage` without `provider` and `network` |
 | `invalid-option` | `request-refused` | a refused value of `unit_targets`, `value_limits`, `plausibility`, ... |
 | `ndjson-refused` | `request-refused` | `format=ndjson` with `with_stations` |
-| `invalid-row-selection` | `invalid-parameters` | a `filter`, `sort`, `first` or `by` the parameters refuse |
+| `invalid-row-selection` | `invalid-parameters` | a `filter`, `sort`, `first`, `by` or `timezone` the parameters refuse |
 | `no-station-positions` | `invalid-parameters` | a map of stations without positions |
 | `not-found` | `not-found` | does not exist, no finer kind |
 | `provider-not-found` | `not-found` | a provider not in the list (no route raises it today) |

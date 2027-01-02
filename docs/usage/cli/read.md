@@ -144,6 +144,12 @@ The whole time window is read first, then the rows you ask for are kept, as in t
   What `--first` counts per: `station_id` (default), `year`, `month`, `day`, `hour`, combined with commas, or `none`
   for all stations together. Each parameter is counted apart. It needs `--first`.
 
+- **`--timezone`** · text · optional
+
+  The time zone by whose clock `--filter`, `--sort` and `--by` read `year`, `month`, `day` and `hour`, and a
+  `--timestamp` without an offset is read: `Europe/Berlin`. Only for values finer than daily
+  ([Local time](../restapi/choose-the-rows.md#local-time)). Timestamps stay UTC.
+
 - **`--max-rows`** · whole number · optional
 
   At most this many rows in total (up to 10000), even if that splits equal values. A `rows-capped` warning says if rows were cut.

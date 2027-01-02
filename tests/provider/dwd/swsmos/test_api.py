@@ -369,6 +369,7 @@ def test_swsmos_run_does_not_outlive_the_query(monkeypatch: pytest.MonkeyPatch) 
         "data_updated_at",
         "warnings",
         "search",
+        "timezone",
     }
     assert values._run_frame_cache is None, "the run should be released with the walk that parsed it"  # noqa: SLF001
 

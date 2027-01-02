@@ -1142,6 +1142,7 @@
     "back": "Indietro"
   },
   "stripes": {
+    "openClimate": "Clima di questa stazione",
     "title": "Strisce climatiche",
     "subtitle": "Visualizza le tendenze climatiche a lungo termine con strisce di riscaldamento/raffreddamento",
     "aboutButton": "Informazioni sulle strisce climatiche",
@@ -1545,6 +1546,7 @@
     "noStationNear": "Nessuna stazione entro {distance} da quel punto.",
     "openForecast": "Apri le previsioni",
     "openStripes": "Apri le strisce climatiche",
+    "openClimate": "Apri il clima della stazione",
     "openExplorer": "Apri le misurazioni nell'Esploratore",
     "openHistory": "Apri la cronologia della stazione",
     "since": "dal {year}",
@@ -2624,6 +2626,28 @@
       "tolerance": {
         "title": "Che cosa significa la tolleranza",
         "text": "±25 % è l'incertezza indicata dal DWD: invece di 48,9 mm potrebbero benissimo essere circa 37 o 61 mm. Non è un margine di sicurezza."
+      }
+    },
+    "climate": {
+      "station": {
+        "title": "Scegliere una stazione",
+        "text": "Cerca una stazione per nome o sceglila sulla mappa, in Germania o in qualsiasi parte del mondo. Qui è Hamburg-Fuhlsbüttel. «{change}» riapre la ricerca."
+      },
+      "chart": {
+        "title": "Leggere il grafico",
+        "text": "Le linee sono la temperatura, da leggere a sinistra; le barre le precipitazioni, da leggere a destra. Ogni mese è la sua media nel periodo di riferimento, che puoi cambiare sopra il grafico."
+      },
+      "days": {
+        "title": "Giorni di soglia",
+        "text": "Ogni grafico conta, anno per anno, i giorni oltre una soglia, come i giorni di gelo o quelli caldi. Una barra vuota è un anno a cui mancano giorni."
+      },
+      "records": {
+        "title": "Record",
+        "text": "Gli anni e i mesi più caldi, più freddi e più piovosi che questa stazione ha misurato, ciascuno con lo scarto dalla media."
+      },
+      "share": {
+        "title": "Condividere",
+        "text": "«{button}» dà un link a questa pagina con la tua stazione, la vista e il periodo di riferimento."
       }
     },
     "stripes": {

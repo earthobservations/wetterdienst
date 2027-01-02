@@ -101,6 +101,19 @@ onBeforeUnmount(() => controller?.abort())
 /** The provider did not deliver a file, or the server did not read everything in time: what is missing is no fact about the station */
 const partial = computed(() => !!loaded.value?.warnings.some(warning => warning.code === 'file-skipped' || warning.code === 'timeout-partial'))
 
+// for the tour (GH-4791): whether the view is there or what failed, and the asking again in place. A partial answer may
+// lack what a step marks, so it is a failure to the tour
+const outage = computed(() => t(loaded.value?.source === 'ghcn' ? 'compare.ghcn.outage' : 'compare.honesty.outage'))
+defineExpose({
+  tourStatus: computed(() => ({ drawn: !!loaded.value && !partial.value, failure: failure.value ?? (partial.value ? outage.value : null) })),
+  tourRetry: () => {
+    if (!loading.value && !failure.value && !partial.value)
+      return false
+    void load()
+    return true
+  },
+})
+
 // the notices with a Retry take themselves away where it works: the focus goes on to what it was for
 const resultBox = useTemplateRef<HTMLElement>('resultBox')
 const readNotice = useTemplateRef<HTMLElement>('readNotice')
@@ -124,7 +137,7 @@ useFocusAfterRetry(partial, partialNotice, resultBox)
     <ResponseWarnings v-if="loaded.warnings.length" :warnings="loaded.warnings" />
     <div v-if="partial" ref="partialNotice" class="flex flex-col items-start gap-2" :data-testid="`${testid}-partial`">
       <p class="text-sm">
-        {{ t(loaded.source === 'dwd' ? 'compare.honesty.outage' : 'compare.ghcn.outage') }}
+        {{ outage }}
       </p>
       <p v-if="failure" :key="failures" role="alert" class="text-sm text-error">
         {{ t('dataViewer.fetchError') }}{{ t('common.colon') }} {{ failure }}

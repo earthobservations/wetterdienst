@@ -431,7 +431,8 @@ def test_actual_percentage_counts_readings_that_miss_the_grid() -> None:
 
     Completion joined onto the grid exactly, so a gauge reporting at seven minutes past matched no
     row and came back as a column of nulls -- a good third of one provider's hourly stations scored zero
-    and were skipped for it. The count no longer asks where in the hour a reading fell.
+    and were skipped for it. The window to 02:00 holds the readings of 00:07 and 01:07 alone, that of 02:07 lies after
+    it (GH-5446).
     """
     start_date = dt.datetime(2026, 1, 1, 0, tzinfo=ZoneInfo("UTC"))
     end_date = dt.datetime(2026, 1, 1, 2, tzinfo=ZoneInfo("UTC"))
@@ -442,7 +443,8 @@ def test_actual_percentage_counts_readings_that_miss_the_grid() -> None:
         ],
     )
 
-    assert _percentage(_hourly_values(start_date, end_date), df) == pytest.approx(2 / 3)
+    assert _percentage(_hourly_values(start_date, end_date), df) == 1.0
+    assert _percentage(_hourly_values(start_date, end_date.replace(minute=7)), df) == pytest.approx(2 / 3)
 
 
 def test_actual_percentage_caps_a_station_reporting_more_often_than_its_resolution() -> None:

@@ -1142,6 +1142,7 @@
     "back": "Zurück"
   },
   "stripes": {
+    "openClimate": "Klima dieser Station",
     "title": "Klimastreifen",
     "subtitle": "Langfristige Klimatrends als Wärme-/Kältestreifen darstellen",
     "aboutButton": "Über Klimastreifen",
@@ -1545,6 +1546,7 @@
     "noStationNear": "Keine Station im Umkreis von {distance} um diesen Punkt.",
     "openForecast": "Vorhersage öffnen",
     "openStripes": "Klimastreifen öffnen",
+    "openClimate": "Klima der Station öffnen",
     "openExplorer": "Messwerte im Explorer öffnen",
     "openHistory": "Stationsverlauf öffnen",
     "since": "seit {year}",
@@ -2624,6 +2626,28 @@
       "tolerance": {
         "title": "Was die Toleranz bedeutet",
         "text": "±25 % ist die Unsicherheit, die der DWD angibt: Aus 48,9 mm könnten gut auch etwa 37 oder 61 mm werden. Ein Sicherheitszuschlag ist das nicht."
+      }
+    },
+    "climate": {
+      "station": {
+        "title": "Station wählen",
+        "text": "Suche eine Station nach Namen oder wähle sie auf der Karte, in Deutschland oder überall auf der Welt. Hier ist es Hamburg-Fuhlsbüttel. „{change}“ öffnet die Suche wieder."
+      },
+      "chart": {
+        "title": "Das Diagramm lesen",
+        "text": "Die Linien sind die Temperatur, links abzulesen, die Balken der Niederschlag, rechts abzulesen. Jeder Monat ist sein Mittel über den Bezugszeitraum, den du über dem Diagramm änderst."
+      },
+      "days": {
+        "title": "Kenntage",
+        "text": "Jedes Diagramm zählt Jahr für Jahr die Tage jenseits eines Schwellenwerts, etwa Frosttage oder heiße Tage. Ein hohler Balken ist ein Jahr mit fehlenden Tagen."
+      },
+      "records": {
+        "title": "Rekorde",
+        "text": "Die wärmsten, kältesten und nassesten Jahre und Monate, die diese Station gemessen hat, jeweils mit der Abweichung vom Mittel."
+      },
+      "share": {
+        "title": "Teilen",
+        "text": "„{button}“ gibt dir einen Link auf diese Seite mit deiner Station, Ansicht und deinem Bezugszeitraum."
       }
     },
     "stripes": {

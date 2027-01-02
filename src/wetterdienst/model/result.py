@@ -1110,7 +1110,8 @@ class _ValuesResult(_EqualByFields, ExportMixin, Generic[_RowsT, _DictT]):
         This result is left as it is.
 
         The date is read as the span it names, so ``"2020-05-01"`` keeps that whole day -- all 24
-        readings of it for hourly data -- ``"2020-05"`` the month and ``"2020"`` the year. An
+        readings of it for hourly data -- ``"2020-05"`` the month and ``"2020"`` the year. It is
+        read in UTC, also on a result that was read with a `timezone`. An
         interval such as ``"2017-01/2019-12"`` runs from the start of the first span to the end of
         the second, and a date carrying a time (``"2020-05-01T12"``) names one instant and is
         matched exactly. See :func:`wetterdienst.model.util.filter_by_date`.
@@ -1162,12 +1163,14 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
     """Result class for values.
 
     `search` is what the options `filter`, `sort`, `first` and `by` looked at, per station and series, where the
-    values were read with them or `selected_rows` chose the rows; None where no row option was given.
+    values were read with them or `selected_rows` chose the rows; None where no row option was given. `timezone` is the
+    `timezone` they were read or chosen with, which the `metadata` block of the answer names; None without one.
     """
 
     stations: StationsResult
     df: pl.DataFrame
     search: Searched | None = None
+    timezone: str | None = None
 
     #: renders every format, the compact one included (GH-4445)
     _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
@@ -1181,6 +1184,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         first: int | str | None = None,
         by: str | None = None,
         max_rows: int | str | None = None,
+        timezone: str | None = None,
     ) -> Self:
         """Choose the rows of this result as `filter`, `sort`, `first` and `by` say, and return a new result of them.
 
@@ -1188,7 +1192,8 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         function (`RowSelection`), so the two give the same rows; asked of the reader it is done station by station
         as the values arrive and holds only the rows chosen, asked of the result the rows are held already. This
         result is left as it is. `search` of the new result counts what this one holds: the values it was read with,
-        if it was read with options, are counted as that read did.
+        if it was read with options, are counted as that read did. `timezone` is the time zone by whose clock `year`,
+        `month`, `day` and `hour` are read, for sub-daily values.
 
         Raises:
             RowSelectionError: an option whose text cannot be read.
@@ -1198,11 +1203,13 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         """
         from wetterdienst.api import Wetterdienst  # noqa: PLC0415
         from wetterdienst.model.extreme_flags import warn_flagged_rows  # noqa: PLC0415
+        from wetterdienst.model.option_grammar import _read_timezone  # noqa: PLC0415
         from wetterdienst.model.row_selection import (  # noqa: PLC0415
             ParameterNames,
             RowSelectionRefusedError,
             Searched,
             parse_row_selection,
+            refuse_zone_for,
             searched_of,
             station_names,
         )
@@ -1218,10 +1225,11 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
 
         names = ParameterNames.of(self.stations.parameters, humanize=options.humanize)
         selection = parse_row_selection(
-            filter=filter, sort=sort, first=first, by=by, max_rows=max_rows, parameters=names
+            filter=filter, sort=sort, first=first, by=by, max_rows=max_rows, timezone=timezone, parameters=names
         )
+        refuse_zone_for(timezone, self.stations.parameters)
         if selection is None:
-            return self
+            return replace(self, timezone=_read_timezone(timezone)) if timezone else self
         if "parameter" not in self.df.columns:
             selection.refuse_wide()
         if self.df.is_empty() and "station_id" not in self.df.columns:
@@ -1243,7 +1251,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         report = report.with_matched(matching).with_returned(df)
         report.warn_if_capped()
         warn_flagged_rows(df, selection, Wetterdienst._network_of(type(self.stations.request)))  # noqa: SLF001
-        return replace(self, df=df, search=report)
+        return replace(self, df=df, search=report, timezone=_read_timezone(timezone))
 
     @records_warnings(lambda result: result.warnings)
     def statistics(

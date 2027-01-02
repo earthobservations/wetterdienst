@@ -5,6 +5,7 @@ import type { ClimateSource } from '~/utils/climate-model'
 import type { Reference } from '~/utils/climate-rules'
 import SavePlace from '~/components/SavePlace.vue'
 import ToolExamples from '~/components/ToolExamples.vue'
+import TourStartButton from '~/components/TourStartButton.vue'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { readThresholds, thresholdQueries } from '~/utils/climate-days'
@@ -23,25 +24,43 @@ import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_STATIONS_QUERY } from '~/utils/map-tool'
 import { isOutage } from '~/utils/request-error'
 import { draftOfStation } from '~/utils/saved-places'
+import { TOUR_FETCH_SCOPE } from '~/utils/tour-scope'
 import { gaveUpWaiting, GHCN_LIST_TIMEOUT_MS, withinDeadline } from '~/utils/within-deadline'
 
 // The climate of a place (GH-4791): a station of DWD or of NOAA's GHCN daily (the source is in the link as `provider` and `network`, as in the stripes), and
 // what of it is shown (`view`): the climate chart of the normals of its months, the days a year past thresholds, or its records. A view asks for what it needs
 // when it is first shown, and the chart and the records need the same; the reference period is applied here, so that changing it asks for nothing.
 
+// The tour's own copy of the tool: it starts from the example in place of the address, writes no address, and asks for its list under a key of its own
+const props = defineProps<{
+  /** The query of the example the tour shows, as a shared link has it */
+  example?: Record<string, string>
+  /** What the copy's requests are shared under */
+  fetchScope?: string
+}>()
+const emit = defineEmits<{
+  /** Whether a station is chosen, for the page's button of the tour */
+  selection: [chosen: boolean]
+  /** The button of the empty area is pressed */
+  tour: []
+}>()
+provide(TOUR_FETCH_SCOPE, props.fetchScope)
+
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
+// the address, or for the tour's copy the example, which is read once
+const initialQuery: Record<string, any> = props.example ?? route.query
 
 const VIEWS = ['chart', 'days', 'records'] as const
-const view = ref<typeof VIEWS[number]>(VIEWS.find(one => one === route.query.view) ?? 'chart')
+const view = ref<typeof VIEWS[number]>(VIEWS.find(one => one === initialQuery.view) ?? 'chart')
 const viewOptions = computed(() => VIEWS.map(value => ({ value, label: t(`climate.views.${value}`) })))
 const viewId = useId()
-const reference = ref<Reference>(REFERENCES.find(one => one === route.query.reference) ?? '1991-2020')
+const reference = ref<Reference>(REFERENCES.find(one => one === initialQuery.reference) ?? '1991-2020')
 const referenceItems = computed(() => REFERENCES.map(value => ({ value, label: value === 'all' ? t('climate.wholeRecord') : value.replace('-', '–') })))
 
 // -- the station ------------------------------------------------------------------------------------------------------------
-const source = ref<ClimateSource>(route.query.provider === 'noaa' && route.query.network === 'ghcn' ? 'ghcn' : 'dwd')
+const source = ref<ClimateSource>(initialQuery.provider === 'noaa' && initialQuery.network === 'ghcn' ? 'ghcn' : 'dwd')
 const sourceItems = computed(() => [
   { value: 'dwd' as const, label: t('compare.ghcn.sourceDwd'), icon: 'i-ph-map-pin' },
   { value: 'ghcn' as const, label: t('compare.ghcn.sourceGhcn'), icon: 'i-ph-globe-hemisphere-west' },
@@ -50,7 +69,7 @@ async function read_<T>(url: string, options?: { query?: Record<string, string>,
   return await $fetch<never>(url, { ...options, ...API_FETCH }) as T
 }
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData(
-  computed(() => `climate-stations-${source.value}`),
+  computed(() => `climate-stations-${source.value}${props.fetchScope ? `-${props.fetchScope}` : ''}`),
   () => withinDeadline(signal => fetchClimateStations((url, options) => read_(url, { ...options, signal }), source.value), source.value === 'ghcn' ? GHCN_LIST_TIMEOUT_MS : undefined),
 )
 const stationsOutage = computed(() => !!stationsError.value && isOutage(stationsError.value))
@@ -64,7 +83,7 @@ const stations = computed(() => {
 })
 const selected = shallowRef<Station | null>(null)
 const picked = computed(() => selected.value ? [selected.value] : [])
-const wanted = ref(route.query.station?.toString() ?? null)
+const wanted = ref(initialQuery.station?.toString() ?? null)
 /** The station of the link that could not be asked for (an outage, with its Retry), or that there is none of (no message) */
 const linkedFailure = shallowRef<{ id: string, message: string | null, missing: boolean } | null>(null)
 const linking = ref(false)
@@ -178,6 +197,8 @@ function changeSource(value: ClimateSource) {
 // the address is written when a link's station arrives too: never over a move of the reader's that is under way (GH-5147)
 const whenStill = useWhenStill()
 watch([source, () => selected.value?.station_id, view, reference], () => {
+  if (props.example)
+    return
   void whenStill(() => {
     router.replace({ query: { ...(source.value === 'ghcn' ? NETWORKS.ghcn : {}), ...(wanted.value ? { station: wanted.value } : {}), ...(view.value === 'chart' ? {} : { view: view.value }), reference: reference.value } }).catch(() => {})
   })
@@ -207,12 +228,33 @@ useFocusAfterRetry(() => !!linkedFailure.value && !linkedFailure.value.missing, 
 const listNotice = useTemplateRef<HTMLElement>('listNotice')
 const listOutage = computed(() => !!stationsData.value?.outage)
 useFocusAfterRetry(listOutage, listNotice, () => pickerBox.value)
+
+watch(() => !!selected.value, chosen => emit('selection', chosen), { immediate: true })
+
+// what the tour waits for, step by step, and what it does
+const chartRead = useTemplateRef<{ tourStatus: { drawn: boolean, failure: string | null }, tourRetry: () => boolean }>('chartRead')
+const daysRead = useTemplateRef<{ tourStatus: { drawn: boolean, failure: string | null }, tourRetry: () => boolean }>('daysRead')
+const notYet = { drawn: false, failure: null }
+defineExpose({
+  tourStatus: computed(() => ({
+    stationReady: !!selected.value,
+    stationFailed: !selected.value && (!!stationsError.value || !!linkedFailure.value),
+    view: view.value,
+    chart: chartRead.value?.tourStatus ?? notYet,
+    days: daysRead.value?.tourStatus ?? notYet,
+  })),
+  showView: (to: typeof VIEWS[number]) => {
+    view.value = to
+  },
+  // the list, or the station of the example, is asked for by a new copy
+  tourRetry: () => (view.value === 'days' ? daysRead : chartRead).value?.tourRetry() ?? false,
+})
 </script>
 
 <template>
   <div class="page-body flex flex-col gap-6">
-    <ToolExamples v-if="!selected && !wanted" tool="climate" />
-    <UCard>
+    <ToolExamples v-if="!example && !selected && !wanted" tool="climate" />
+    <UCard data-tour="climate-station">
       <div class="flex flex-col gap-3">
         <div v-if="selected" class="flex flex-wrap items-center gap-2">
           <p class="min-w-0 flex-1 basis-28 break-words font-medium">
@@ -259,7 +301,9 @@ useFocusAfterRetry(listOutage, listNotice, () => pickerBox.value)
     <div v-if="!selected && linking" role="status" class="flex h-40 items-center justify-center gap-2 text-muted">
       <UIcon name="i-ph-circle-notch" class="animate-spin" />{{ t('common.loading') }}
     </div>
-    <ToolPlaceholder v-else-if="!selected" tool="climate" />
+    <ToolPlaceholder v-else-if="!selected" tool="climate">
+      <TourStartButton v-if="!example" place="empty" @press="emit('tour')" />
+    </ToolPlaceholder>
     <UCard v-else>
       <template #header>
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -274,7 +318,7 @@ useFocusAfterRetry(listOutage, listNotice, () => pickerBox.value)
       <div :id="viewId">
         <!-- the chart and the records are made of the same months: one read of them -->
         <div v-show="view !== 'days'">
-          <ClimateRead :station="selected" :source="source" :active="view !== 'days'" :read="readChart" :stripes="striped" testid="climate">
+          <ClimateRead ref="chartRead" :station="selected" :source="source" :active="view !== 'days'" :read="readChart" :stripes="striped" testid="climate">
             <template #default="{ data, station, partial }">
               <ClimateRecords v-if="view === 'records'" :months="data" :reference="reference" :partial="partial" />
               <ClimateNormals v-else :months="data" :name="station.name ?? ''" :reference="reference" :partial="partial" />
@@ -282,7 +326,7 @@ useFocusAfterRetry(listOutage, listNotice, () => pickerBox.value)
           </ClimateRead>
         </div>
         <div v-show="view === 'days'">
-          <ClimateRead :station="selected" :source="source" :active="view === 'days'" :read="readDays" :stripes="striped" testid="climate-days">
+          <ClimateRead ref="daysRead" :station="selected" :source="source" :active="view === 'days'" :read="readDays" :stripes="striped" testid="climate-days">
             <template #default="{ data, station, partial }">
               <ClimateDays :years="data" :reference="reference" :latitude="station.latitude ?? 0" :partial="partial" />
             </template>

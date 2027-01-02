@@ -587,7 +587,7 @@ def test_hourly_data_from_off_the_hour_counts_from_the_first_step_in_the_window(
 
 
 def test_an_hourly_reading_off_the_hour_counts_its_step_as_finer_data_does(monkeypatch: pytest.MonkeyPatch) -> None:
-    """00:53 from 00:05 is in the step from 00:00, which the series and the group both count (GH-5445)."""
+    """00:53 from 00:05 is in the step from 00:00; 03:53 is after 03:06, so 3 values are all there can be (GH-5446)."""
     readings = {at(2024, 6, 1).replace(minute=53) + dt.timedelta(hours=step): 1.0 for step in range(3)}
     result = _stats(
         monkeypatch,
@@ -600,7 +600,7 @@ def test_an_hourly_reading_off_the_hour_counts_its_step_as_finer_data_does(monke
         by="hour",
     )
     (series,) = result.series_dicts()
-    assert series["expected"] == 4
+    assert series["expected"] == 3
     assert [(row["hour"], row["searched"], row["expected"]) for row in series["groups"]] == [
         (0, 1, 1),
         (1, 1, 1),

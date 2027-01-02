@@ -53,6 +53,7 @@ from wetterdienst.exceptions import RequestError
 from wetterdienst.model.option_grammar import (  # noqa: F401
     _CALENDAR_RANGE,
     _OPERATOR_HINTS,
+    _UTC_NAMES,
     _WORD,
     MAX_CONDITIONS,
     MAX_FILTER_LENGTH,
@@ -70,6 +71,7 @@ from wetterdienst.model.option_grammar import (  # noqa: F401
     _read_count,
     _read_number,
     _read_operator,
+    _read_timezone,
     _refusal,
     _Scanner,
     _show,
@@ -101,7 +103,8 @@ MAX_TRENDS: Final = 1_500
 #: are 28,000 characters of 40,000)
 MAX_TOOL_SERIES: Final = 20
 
-#: the columns a condition of `filter` may name; the calendar parts are those of the `timestamp` in UTC
+#: the columns a condition of `filter` may name; the calendar parts are those of the `timestamp` in UTC, or by the
+#: clock of `timezone`
 FILTER_COLUMNS: Final = ("value", "year", "month", "day", "hour")
 #: the columns `sort` may name
 SORT_COLUMNS: Final = ("value", "timestamp", "year", "month", "day", "hour", "station_id")
@@ -125,6 +128,56 @@ class RowOptions(TypedDict, total=False):
     first: int | str | None
     by: str | None
     max_rows: int | str | None
+    timezone: str | None
+
+
+#: what a stamp of a value this coarse names, and what it would be taken for if it were moved west of UTC
+_NAMED_BY_STAMP: Final = {
+    "daily": ("day", "2024-06-15T00:00Z would be 14 June in New York", "its own 24 hours"),
+    "monthly": ("month", "2024-06-01T00:00Z would be May in New York", "its own days of the month"),
+    "annual": ("year", "2024-01-01T00:00Z would be 2023 in New York", "its own days of the year"),
+}
+
+
+def read_zone(timezone: str | None) -> str | None:
+    """Read `timezone` into the zone whose clock the calendar follows: None where none is given or it is UTC."""
+    name = _read_timezone(timezone)
+    return None if name in _UTC_NAMES else name
+
+
+def refuse_zone_for(timezone: str | None, parameters: Sequence[ParameterModel]) -> None:
+    """Refuse `timezone` over a request with a daily, monthly or annual parameter: such a value cannot be moved.
+
+    The whole request is refused, so that one answer never holds two calendars. UTC moves nothing and is accepted.
+
+    Raises:
+        RowSelectionError: a name that is no time zone.
+        RowSelectionRefusedError: a zone with a parameter that is daily or coarser.
+
+    """
+    zone = read_zone(timezone)
+    if zone is None:
+        return
+    coarse = [p for p in parameters if p.dataset.resolution.name in _NAMED_BY_STAMP]
+    if not coarse:
+        return
+    resolution = coarse[0].dataset.resolution.name
+    named = f"`{resolution}/{coarse[0].dataset.name}/{coarse[0].name}`"
+    if len(coarse) > 1:
+        named += f" (and {len(coarse) - 1} more)"
+    part, moved, source = _NAMED_BY_STAMP[resolution]
+    article = "an" if resolution == "annual" else "a"
+    remedy = (
+        "Leave `timezone` out, or ask for hourly or finer values."
+        if len(coarse) == len(parameters)
+        else "Make two requests: the hourly and finer values with `timezone`, the daily and coarser ones without it."
+    )
+    msg = (
+        f"Invalid `timezone`: {named} is {article} {resolution} value, which cannot be moved to {zone}. Its timestamp "
+        f"names its {part} and is no moment ({moved}), and the source has already made the value from {source}. "
+        f"{remedy}"
+    )
+    raise RowSelectionRefusedError(msg)
 
 
 _FILTER_EXAMPLE = "Example: filter=value<=-20,month=12|1|2 or temperature_air_min_2m<0"
@@ -528,6 +581,8 @@ class RowSelection:
     #: the parameters the conditions and the keys name, each by the name it is written as in them (the name as the
     #: answer writes it) and the parameter it stands for, in the order they are first written: empty where none is
     names: tuple[tuple[str, ParameterColumn], ...] = ()
+    #: the time zone by whose clock `year`, `month`, `day` and `hour` are read; None: UTC
+    timezone: str | None = None
 
     @property
     def by_names(self) -> bool:
@@ -601,6 +656,10 @@ class RowSelection:
         if not names:
             return frame, {}
         stamp = pl.col("timestamp")
+        if self.timezone is not None:
+            from wetterdienst.util.datetime import wall_clock  # noqa: PLC0415
+
+            stamp = pl.lit(wall_clock(frame.get_column("timestamp"), self.timezone))
         parts = {"year": stamp.dt.year(), "month": stamp.dt.month(), "day": stamp.dt.day(), "hour": stamp.dt.hour()}
         return frame.with_columns(parts[name].alias(alias) for name, alias in names.items()), names
 
@@ -901,6 +960,7 @@ def parse_row_selection(
     first: int | str | None = None,
     by: str | None = None,
     max_rows: int | str | None = None,
+    timezone: str | None = None,
     parameters: ParameterNames | None = None,
 ) -> RowSelection | None:
     """Read the four options of a request into a `RowSelection`, None where none is given.
@@ -908,6 +968,9 @@ def parse_row_selection(
     An empty string is no option, as a query parameter left empty is. Besides the errors of the four texts, which
     `RowSelectionError` carries, two rules cross them: `first` needs `sort` (the first rows of what order?) and `by`
     needs `first` (a group of what?), both told with the option to add or leave out.
+
+    `timezone` says by whose clock the calendar columns are read. It chooses no row on its own: its name is read in
+    any case, and with none of the options above there is no selection. `refuse_zone_for` says which values take it.
 
     `parameters` are the names of the request's parameters (`ParameterNames.of`). Given, a word of `filter` and `sort`
     that is no column must be one of them, and the selection that comes back is bound to them: it can be applied to the
@@ -919,6 +982,7 @@ def parse_row_selection(
         RowSelectionRefusedError: a name together with `value`, or names with a request of several resolutions.
 
     """
+    zone = read_zone(timezone)
     texts = {name: value for name, value in (("filter", filter), ("sort", sort), ("by", by)) if value not in (None, "")}
     if not texts and first in (None, "") and max_rows in (None, ""):
         return None
@@ -944,7 +1008,9 @@ def parse_row_selection(
     used = _used_names(conditions, keys, parameters)
     if used:
         _check_names(conditions, keys, parameters)
-    return RowSelection(conditions=conditions, sort=keys, first=count, by=columns, max_rows=cap, names=used)
+    return RowSelection(
+        conditions=conditions, sort=keys, first=count, by=columns, max_rows=cap, names=used, timezone=zone
+    )
 
 
 def _used_names(

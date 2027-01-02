@@ -48,12 +48,10 @@ usage error without its cost.
 from __future__ import annotations
 
 import datetime as dt
-import difflib
 import json
 import logging
 import re
 import sys
-import zoneinfo
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -61,6 +59,7 @@ from wetterdienst.exceptions import RequestError
 from wetterdienst.model import reference as reference_period
 from wetterdienst.model import trend as trend_method
 from wetterdienst.model.option_grammar import (
+    _UTC_NAMES,
     MAX_FILTER_LENGTH,
     MAX_FIRST,
     MAX_MAX_ROWS,
@@ -68,6 +67,7 @@ from wetterdienst.model.option_grammar import (
     RowSelectionError,
     RowSelectionRefusedError,
     SortKey,
+    _read_timezone,
     _refusal,
     _Scanner,
     parse_columns,
@@ -77,7 +77,7 @@ from wetterdienst.model.option_grammar import (
     _read_count as read_count,
 )
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
-from wetterdienst.model.series_report import first_step, latest_complete
+from wetterdienst.model.series_report import first_step, latest_complete, window_steps
 from wetterdienst.model.unit import Unit
 from wetterdienst.util.datetime import localize, wall_clock
 from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
@@ -125,12 +125,6 @@ MAX_CELLS: Final = 1_500_000
 COMPACT_GROUPS: Final = 50_000
 #: the words of the options that are kept for a later version, so that no column or aggregate takes their names
 RESERVED_BY: Final = ("decade", "season", "week", "quarter")
-#: the names of UTC, whose calendar is the one without a `timezone`, so that a value of any resolution takes them
-_UTC_NAMES: Final = frozenset(
-    {"UTC", "Etc/UTC", "UCT", "Etc/UCT", "Universal", "Etc/Universal", "Zulu", "Etc/Zulu", "GMT", "Etc/GMT"}
-)
-#: names a system's zone database lists which are no time zone a caller can mean
-_NO_ZONE_NAMES: Final = frozenset({"Factory", "localtime", "posixrules"})
 RESERVED_AGGREGATES: Final = ("window", "std", "var")
 #: `window`: a function, a length and its unit, `sum:3d`; the longest is a leap year
 _WINDOW: Final = re.compile(r"(sum|mean):([0-9]{1,5})(d|h)")
@@ -308,7 +302,7 @@ def _unknown_message(plan: StatisticsPlan) -> str:
     message = COMPLETENESS_UNKNOWN_MESSAGE
     if "longest_run" in plan.aggregate:
         message += (
-            " `longest_run` is null in the groups whose `expected` is null: which values follow one another is not "
+            " `longest_run` is null where the steps of a group are not counted: which values follow one another is not "
             "known there."
         )
     if plan.window is not None:
@@ -413,8 +407,9 @@ NO_VALUES_IN_GROUPS_MESSAGE = (
 COMPLETENESS_UNKNOWN = "completeness-unknown"
 COMPLETENESS_UNKNOWN_MESSAGE = (
     "How many values a group should have is not known for {count} series{where} (a forecast, a resolution without a "
-    "fixed step, a series whose step is coarser than its resolution, or with `timezone` readings stamped between the "
-    "steps): their groups count as complete."
+    "fixed step, a series whose step is coarser than its resolution, with `timezone` readings stamped between the "
+    "steps, or a step at an edge of `timestamp` whose value it may or may not hold): their groups count as complete, "
+    "but for one that surely lacks more values than allowed."
 )
 TIES_NOT_SHOWN = "ties-not-shown"
 SOURCE_FLAGS_UNKNOWN = "source-flags-unknown"
@@ -924,37 +919,6 @@ def _check_trend(plan: StatisticsPlan) -> None:
             "`earliest` and `latest` are dates, which have no slope",
             hint="add an aggregate that is a number, e.g. aggregate=count",
         )
-
-
-def _zone_names() -> frozenset[str]:
-    """Name the time zones: those of the system's zone database, else those of the `tzdata` package."""
-    return frozenset(zoneinfo.available_timezones()) - _NO_ZONE_NAMES
-
-
-def _read_timezone(timezone: str | None) -> str | None:
-    """Read `timezone`, the name of a time zone in the case it is written in, None where none is given."""
-    if timezone is None or timezone == "":
-        return None
-    name = str(timezone).strip()
-    if name in _UTC_NAMES:
-        return name
-    names = _zone_names()
-    if name in names:
-        return name
-    close = next((known for known in sorted(names) if known.lower() == name.lower()), None)
-    if close is None:
-        close = next(iter(difflib.get_close_matches(name, sorted(names), n=1)), None)
-    hint = f"did you mean {close}? " if close else ""
-    if name[:1] in "+-" or name.upper().startswith(("UTC+", "UTC-", "GMT+", "GMT-")):
-        # `Etc/GMT-1` is UTC+1: the sign of these names is the other way round, so none is suggested
-        hint = "give the zone by the name of a place, which also follows its summer time. "
-    raise _refusal(
-        "timezone",
-        "not the name of a time zone",
-        found=repr(name[:40]),
-        expected="the name of a time zone of the IANA database, or UTC",
-        hint=f"{hint}Example: timezone=Europe/Berlin",
-    )
 
 
 def _read_window(window: str | None, aggregates: Sequence[str]) -> Window | None:
@@ -1930,6 +1894,8 @@ def reduce_series(  # noqa: C901, PLR0915
     """
     import polars as pl  # noqa: PLC0415
 
+    from wetterdienst.metadata.resolution import Resolution  # noqa: PLC0415
+
     units = refuse_for(plan, series.meta, series.resolution)
     row = _report_of(report, series)
     w0, w1 = window
@@ -1952,7 +1918,23 @@ def reduce_series(  # noqa: C901, PLR0915
     # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
     # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
     # are missing rather than counted as complete; a coarser series has no window and stays unknown
-    if w0 is not None:
+    # values stamped off their step (00:53 in hourly data, 06:00 UTC in daily data) are in a window by their stamp: the
+    # window is that of the steps whose value it holds (GH-5446). Not with a time zone, whose groups bring in no step
+    held_steps = None
+    if plan.zone is None and (w0 is not None or w1 is not None):
+        held_steps = window_steps(series.resolution, (w0, w1), readings.get_column("timestamp"))
+    unsure: list[dt.datetime] = []
+    if held_steps is not None:
+        # a step that is not over yet is none that may be missing
+        latest = latest_complete(Resolution(series.resolution), now)
+        unsure = [
+            step
+            for step in (held_steps.unsure_low, held_steps.unsure_high)
+            if step is not None and latest is not None and step <= latest
+        ]
+        w0 = None if w0 is None else held_steps.low
+        w1 = None if w1 is None else held_steps.high
+    elif w0 is not None:
         # a window, like a zone's day, need not begin on a step: its steps are those from the first one in it, and the
         # step the first value is in where that begins before it (GH-5422)
         begins = first_step(series.resolution, w0)
@@ -1966,8 +1948,11 @@ def reduce_series(  # noqa: C901, PLR0915
             if step is not None:
                 begins = min(begins, step)
         w0 = begins
+    # the series has no `expected` where a step is unsure, though its groups without such a step do (GH-5446): its
+    # `gaps` then still say that it has no more readings than steps and is not coarser
     known = not _split_from_steps(frame, plan, series.resolution, w0) and (
         row["expected"] is not None
+        or (bool(unsure) and row["gaps"] is not None)
         or (plan.window is not None and not series.forecast and not _coarser(readings, series.resolution))
     )
     expected = cells = None
@@ -2044,6 +2029,17 @@ def reduce_series(  # noqa: C901, PLR0915
     base = base.with_columns(
         pl.when(pl.col("searched") > pl.col("expected")).then(None).otherwise(pl.col("expected")).alias("expected")
     )
+    # a group with a step the window may or may not hold the value of: it is judged by the steps it surely holds, and
+    # told without `expected`
+    if unsure and expected is not None and "year" not in plan.by:
+        steps = pl.DataFrame({"timestamp": unsure}, schema={"timestamp": pl.Datetime("us", "UTC")})
+        steps = keep(_keyed(steps, plan.year_start, calendar, plan.zone), plan.time_conditions)
+        if not plan.by:
+            steps = steps.with_columns(pl.lit(0).alias("_all"))
+        of_unsure = steps.select(keys).unique().with_columns(pl.lit(value=True).alias("_unsure"))
+        base = base.join(of_unsure, on=keys, how="left", maintain_order="left")
+    else:
+        base = base.with_columns(pl.lit(None, pl.Boolean).alias("_unsure"))
 
     # ---- the runs, only where asked for ----------------------------------------------------------------------------
     limit = plan.max_missing_run
@@ -2143,10 +2139,25 @@ def reduce_series(  # noqa: C901, PLR0915
         all_lacks = _lacks(base.filter(pl.any_horizontal(pl.col(name).is_not_null() for name in numbers)))
     base = base.drop("_matched", "_all", "_cmin", "_cmax", "_held", strict=False)
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", *_run_columns(plan), "complete"]
-    selected.append("_incomplete")
+    selected += ["_incomplete", "_unsure"]
     selected += _hidden_columns(plan)
     base = base.select(selected)
     largest_gap, gap_over_limit = _largest_gap(base)
+    unsure_of = pl.col("_unsure").fill_null(value=False)
+    # what a group that is complete with a gap lacks is kept beside it, for `gaps-allowed` after `expected` is gone
+    gap = pl.col("expected") - pl.col("searched")
+    lacked = unsure_of & ~pl.col("_incomplete") & (pl.col("searched") > 0) & (gap > 0)
+    if unsure:
+        base = base.with_columns(pl.when(lacked).then(gap).alias("_lacked"))
+    base = base.with_columns(
+        pl.when(~unsure_of).then(pl.col(name)).alias(name) for name in ("expected", *_run_columns(plan))
+    )
+    # a group of unknown completeness counts as complete; one that lacks more than `max_missing` of the steps it surely
+    # holds is not unknown, only its number is
+    unknown = base.filter(
+        pl.col("expected").is_null() & (pl.col("searched") > 0) & ~(unsure_of & pl.col("_incomplete"))
+    )
+    base = base.drop("_unsure")
     return SeriesStatistics(
         station_id=series.station_id,
         name=row["name"],
@@ -2173,7 +2184,7 @@ def reduce_series(  # noqa: C901, PLR0915
         matched=base.height,
         # a series with values of which no window is complete has no group to say so: without it the answer of a source
         # coarser than its resolution would be empty without a word
-        unknown_completeness=bool(base.filter(pl.col("expected").is_null() & (pl.col("searched") > 0)).height)
+        unknown_completeness=bool(unknown.height)
         or (plan.window is not None and not known and first_ts is not None and frame.is_empty()),
     )
 
@@ -2184,17 +2195,11 @@ def _lacks(frame: pl.DataFrame) -> list[int]:
 
     if frame.is_empty() or "expected" not in frame.columns:
         return []
-    return (
-        frame.filter(
-            pl.col("expected").is_not_null()
-            & ~pl.col("_incomplete")
-            & (pl.col("searched") > 0)
-            & (pl.col("expected") > pl.col("searched"))
-        )
-        .select((pl.col("expected") - pl.col("searched")).alias("lacks"))
-        .get_column("lacks")
-        .to_list()
-    )
+    gap = pl.col("expected") - pl.col("searched")
+    known = pl.when(~pl.col("_incomplete") & (pl.col("searched") > 0) & (gap > 0)).then(gap)
+    # a group told without `expected` has what it lacks beside it (GH-5446)
+    lacks = pl.coalesce(known, pl.col("_lacked")) if "_lacked" in frame.columns else known
+    return frame.select(lacks.alias("lacks")).drop_nulls().get_column("lacks").to_list()
 
 
 def _over(plan: StatisticsPlan, base: pl.DataFrame, now: dt.datetime) -> pl.Series:
@@ -2854,7 +2859,10 @@ class StatisticsResult:
         """Give one row per group: the series, `rank` (`per=none`), the columns of `by`, the aggregates, the counts."""
         import polars as pl  # noqa: PLC0415
 
-        frames = [self._identified(s, s.frame.drop("_incomplete", *_hidden_columns(self.plan))) for s in self.series]
+        frames = [
+            self._identified(s, s.frame.drop("_incomplete", "_lacked", *_hidden_columns(self.plan), strict=False))
+            for s in self.series
+        ]
         if not frames:
             return pl.DataFrame(schema=_schema(self.plan))
         df = pl.concat(frames, how="diagonal_relaxed")

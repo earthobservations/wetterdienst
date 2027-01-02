@@ -1911,11 +1911,15 @@ test.describe('chart controls by keyboard', () => {
     await expect(reset).toBeDisabled()
     await expect(stripesChart(page)).toBeVisible()
 
-    // Tab goes from the toolbar to the chart, which is one stop, and on to the download of the image below it (the table is a view of
-    // the switch above, GH-4233)
+    // Tab goes from the toolbar to the chart, which is one stop, and on to the station's links and the download of the image below it
+    // (the table is a view of the switch above, GH-4233)
     await named(message('en', 'stripes.chart.savePng')).focus()
     await page.keyboard.press('Tab')
     await expect(page.locator('.sc-stage')).toBeFocused()
+    for (const link of ['stripes-open-compare', 'stripes-open-climate']) {
+      await page.keyboard.press('Tab')
+      await expect(page.getByTestId(link)).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: message('en', 'stripes.downloadImage'), exact: true })).toBeFocused()
   })

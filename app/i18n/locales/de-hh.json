@@ -1142,6 +1142,7 @@
     "back": "Trüch"
   },
   "stripes": {
+    "openClimate": "Klima vun disse Station",
     "title": "Klimastrepen",
     "subtitle": "Langfristige Klimatrends as Wärm-/Köölstrepen wiesen",
     "aboutButton": "Över Klimastrepen",
@@ -1545,6 +1546,7 @@
     "noStationNear": "Keen Station binnen {distance} üm den Punkt.",
     "openForecast": "Utsicht opmaken",
     "openStripes": "Klimastrepen opmaken",
+    "openClimate": "Klima vun de Station opmaken",
     "openExplorer": "Meetweerten in den Explorer opmaken",
     "openHistory": "Stationschronik opmaken",
     "since": "sied {year}",
@@ -2624,6 +2626,28 @@
       "tolerance": {
         "title": "Wat de Toleranz heet",
         "text": "±25 % is de Unsekerheit, de de DWD angifft: ut 48,9 mm kunnen ok goot üm un bi 37 oder 61 mm warrn. En Tosla för de Sekerheit is dat nich."
+      }
+    },
+    "climate": {
+      "station": {
+        "title": "Station utsöken",
+        "text": "Söök en Station mit Naam oder söök ehr op de Koort ut, in Düütschland oder allerwegens op de Welt. Hier is dat Hamburg-Fuhlsbüttel. „{change}“ maakt de Söök wedder apen."
+      },
+      "chart": {
+        "title": "Dat Diagramm lesen",
+        "text": "De Lienen sünd de Temperatur, links aftolesen, de Balkens de Nedderslag, rechts aftolesen. Elk Maand is sien Middel över den Vergliekstietruum, den du baven dat Diagramm ännerst."
+      },
+      "days": {
+        "title": "Kenndaag",
+        "text": "Elk Diagramm tellt Johr för Johr de Daag över oder ünner en Swell, as Frostdaag oder hitte Daag. En hollen Balken is en Johr, in dat Daag fehlt."
+      },
+      "records": {
+        "title": "Rekorden",
+        "text": "De wärmsten, köllsten un nattsten Johren un Maanden, de disse Station meten hett, elk mit de Afwieken vun dat Middel."
+      },
+      "share": {
+        "title": "Delen",
+        "text": "„{button}“ gifft di en Link op disse Siet mit dien Station, Ansicht un Vergliekstietruum."
       }
     },
     "stripes": {

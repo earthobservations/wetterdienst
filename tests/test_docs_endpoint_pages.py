@@ -123,6 +123,7 @@ OWN_WORDS: dict[str, set[str]] = {
     "/api/v1/summarize": {"timestamp", "latitude", "format", "with_stations", "with_metadata"},
     "/api/v1/statistics": {
         "timestamp",
+        "timezone",
         "filter",
         "sort",
         "first",

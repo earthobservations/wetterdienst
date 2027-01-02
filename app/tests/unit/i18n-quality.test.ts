@@ -361,6 +361,7 @@ const UI_SAME: Record<string, Same> = {
   'climate.rank': { de: ['da', 'nl'], why: COGNATE },
   'climate.temperatureName': { de: ['da'], why: COGNATE },
   'climate.views.records': { en: ['fr', 'nl'], why: COGNATE },
+  'tour.climate.records.title': { en: ['fr', 'nl'], why: COGNATE },
   'climate.thresholds.frost.short': { en: ['da', 'de', 'de-hh'], why: COGNATE },
   'climate.thresholds.summer.short': { en: ['lb'], de: ['da'], why: COGNATE },
   'compare.table.station': { en: ['da', 'de', 'de-hh', 'fr', 'nl'], why: COGNATE },

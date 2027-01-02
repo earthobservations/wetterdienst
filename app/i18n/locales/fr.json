@@ -1142,6 +1142,7 @@
     "back": "Retour"
   },
   "stripes": {
+    "openClimate": "Climat de cette station",
     "title": "Bandes climatiques",
     "subtitle": "Visualise les tendances climatiques à long terme avec des bandes de réchauffement/refroidissement",
     "aboutButton": "À propos des bandes climatiques",
@@ -1545,6 +1546,7 @@
     "noStationNear": "Aucune station dans un rayon de {distance} autour de ce point.",
     "openForecast": "Ouvrir les prévisions",
     "openStripes": "Ouvrir les bandes climatiques",
+    "openClimate": "Ouvrir le climat de la station",
     "openExplorer": "Ouvrir les mesures dans l'Explorateur",
     "openHistory": "Ouvrir l'historique de la station",
     "since": "depuis {year}",
@@ -2624,6 +2626,28 @@
       "tolerance": {
         "title": "Ce que veut dire la tolérance",
         "text": "±25 % est l'incertitude qu'indique le DWD : au lieu de 48,9 mm, ce pourrait très bien être environ 37 ou 61 mm. Ce n'est pas une marge de sécurité."
+      }
+    },
+    "climate": {
+      "station": {
+        "title": "Choisir une station",
+        "text": "Cherche une station par son nom ou choisis-la sur la carte, en Allemagne ou partout dans le monde. Ici, c'est Hamburg-Fuhlsbüttel. « {change} » rouvre la recherche."
+      },
+      "chart": {
+        "title": "Lire le graphique",
+        "text": "Les courbes sont la température, à lire à gauche ; les barres les précipitations, à lire à droite. Chaque mois est sa moyenne sur la période de référence, à changer au-dessus du graphique."
+      },
+      "days": {
+        "title": "Jours à seuil",
+        "text": "Chaque graphique compte, année par année, les jours au-delà d'un seuil, comme les jours de gel ou de forte chaleur. Une barre vide est une année où des jours manquent."
+      },
+      "records": {
+        "title": "Records",
+        "text": "Les années et les mois les plus chauds, les plus froids et les plus arrosés que cette station a mesurés, chacun avec son écart à la moyenne."
+      },
+      "share": {
+        "title": "Partager",
+        "text": "« {button} » donne un lien vers cette page avec ta station, la vue et la période de référence."
       }
     },
     "stripes": {

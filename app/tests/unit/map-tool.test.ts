@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   clickReach,
+  climateLink,
   closerStoppedStation,
   DEFAULT_MEASURED,
   distanceKm,
@@ -267,6 +268,11 @@ describe('a position', () => {
 describe('where a station is opened', () => {
   it('has its forecast on the forecast page', () => {
     expect(forecastLink('10147')).toBe('/meteogram?station=10147')
+  })
+
+  it('has its climate on the climate page, DWD\'s or GHCN daily\'s', () => {
+    expect(climateLink('00011')).toBe('/climate?station=00011')
+    expect(climateLink('GM000010147', true)).toBe('/climate?provider=noaa&network=ghcn&station=GM000010147')
   })
 
   it('has its stripes on the stripes page, for the temperature', () => {
