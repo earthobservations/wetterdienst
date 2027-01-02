@@ -1692,8 +1692,9 @@ def _export_or_exit(result: Any, target: str, if_exists: str, *, with_metadata: 
     heavy parts in the block of a Parquet, NetCDF or Zarr file, and a database target is refused (GH-3704).
     """
     # a Parquet, NetCDF or Zarr file holds the block by itself
-    alone = not with_metadata and not target.split("?", maxsplit=1)[0].endswith((".parquet", ".nc", ".zarr"))
-    if alone and getattr(result, "sources", None) is not None:
+    name = target.split("?", maxsplit=1)[0].lower()
+    is_bare = target.startswith("file:") and not name.endswith((".parquet", ".nc", ".zarr"))
+    if is_bare and not with_metadata and getattr(result, "sources", None) is not None:
         log.warning("`--with-sources` writes nothing to this target: add --with-metadata")
     try:
         result.to_target(target, if_exists=if_exists, with_metadata=with_metadata)

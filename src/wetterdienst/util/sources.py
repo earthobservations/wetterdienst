@@ -8,7 +8,8 @@ no block is entered, so that a download costs one look at a context variable.
 
 The list says which files were *read*, not which of them a row of the answer came from: a reader's log is kept as long
 as the reader, so that a file it holds in memory is named by every answer made from it. What is read to select the
-stations is not noted; a station list or a listing that a reader fetches while it collects a station's values is.
+stations is not noted, and neither is a directory listing; a station list or another file that a reader downloads
+while it collects a station's values is.
 
 What must never appear is cut from a URL here (`_public_url`): user information, the fragment, the query (unless the
 provider says that its query names what was asked, `TimeseriesValues._source_query_is_public`), the path where it is
@@ -118,7 +119,19 @@ class SourceLog:
         self._lock = threading.Lock()
         # by URL and fingerprint: a file that changed between two reads of it is two entries
         self._files: dict[tuple[str, str | None], SourceFile] = {}
+        #: the logs of the readers of a request, whose files are its files
+        self._followed: dict[int, SourceLog] = {}
         self.complete = True
+
+    def __getstate__(self) -> dict[str, object]:
+        """Give what a copy or a pickle takes: everything but the lock."""
+        with self._lock:
+            return {key: value for key, value in self.__dict__.items() if key != "_lock"}
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        """Take over the state of a copy, with a lock of its own."""
+        self.__dict__.update(state)
+        self._lock = threading.Lock()
 
     def add(self, url: str, entry: SourceFile) -> None:
         """Note a file by the URL it was asked for by, a later read of the same body over an earlier one."""
@@ -126,6 +139,9 @@ class SourceLog:
             before = self._files.get((url, entry.sha256))
             if before is not None and before.status == "unreadable":
                 entry = replace(entry, status="unreadable")
+            if entry.sha256 is not None:
+                # a download that failed and then arrived leaves no gap
+                self._files.pop((url, None), None)
             self._files[(url, entry.sha256)] = entry
 
     def mark_unreadable(self, url: str) -> None:
@@ -135,19 +151,25 @@ class SourceLog:
                 if key[0] == url and entry.status == "read":
                     self._files[key] = replace(entry, status="unreadable")
 
-    def merge(self, other: SourceLog) -> None:
-        """Take over what another log has noted."""
-        with other._lock:
-            files, complete = dict(other._files), other.complete
+    def follow(self, reader: SourceLog) -> None:
+        """Take a reader's files as the request's, those it notes later included; at no cost for each station."""
         with self._lock:
-            self._files.update(files)
-            self.complete = self.complete and complete
+            self._followed[id(reader)] = reader
+
+    def _collected(self) -> tuple[dict[tuple[str, str | None], SourceFile], bool]:
+        with self._lock:
+            files, complete, followed = dict(self._files), self.complete, list(self._followed.values())
+        for reader in followed:
+            others, whole = reader._collected()  # noqa: SLF001
+            files.update(others)
+            complete = complete and whole
+        return files, complete
 
     def sources(self) -> Sources:
         """Give what was noted."""
-        with self._lock:
-            files = sorted(self._files.values(), key=lambda file: (file.url, file.sha256 or ""))
-            return Sources(tuple(files), self.complete)
+        files, complete = self._collected()
+        ordered = sorted(files.values(), key=lambda file: (file.url, file.sha256 or ""))
+        return Sources(tuple(ordered), complete)
 
 
 #: the log of the request that asked for its sources, and that of the station being collected
@@ -221,7 +243,7 @@ def collecting(*, wanted: bool, policy: UrlPolicy, into: SourceLog | None = None
     finally:
         _COLLECTING.reset(token)
         if (request := _REQUEST.get()) is not None:
-            request.merge(log)
+            request.follow(log)
 
 
 def current() -> tuple[SourceLog, UrlPolicy] | None:

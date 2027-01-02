@@ -534,7 +534,7 @@ Each entry has:
 In Python, set `Options(with_sources=True)` and read `result.sources`; `to_dict(with_metadata=True)` and the files that
 `to_target(..., with_metadata=True)` writes hold the list too. On the command line it is `--with-sources`, which writes
 to a `--target` file with `--with-metadata` (a Parquet, NetCDF or Zarr file holds it without). A result of
-`values().query()` lists what its reader has read so far.
+`values().query()`, and of a `values` object that is used again, lists what its reader has read so far.
 
 To check a file later, download it again and compare the SHA-256 (`curl -sL --compressed <url> | sha256sum`).
 
@@ -542,8 +542,8 @@ What the list does and does not say:
 
 - It names files **read**, not those a row of the answer came from: a file of a period that your window left nothing of
   is listed, and so is one of a station that gave no value.
-- What is read to select the stations is not listed. A station list or a listing that is read while a station's values
-  are collected is.
+- What is read to select the stations is not listed, and neither is a directory listing. A station list or another
+  file that is downloaded while a station's values are collected is.
 - `unreadable` is told where the library notices it. A file that is skipped may still say `read`; the warning
   `file-skipped` says that one was.
 - A provider overwrites its files in place. A file of current data changes daily, also where your rows did not, and an

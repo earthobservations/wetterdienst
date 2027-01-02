@@ -3,6 +3,7 @@
 """The files a request read, as `with_sources` lists them (GH-4802)."""
 
 import ast
+import copy
 import datetime as dt
 import hashlib
 import json
@@ -228,6 +229,19 @@ def test_a_file_found_unreadable_stays_so_and_a_changed_one_is_listed_twice() ->
         note_file(File(url=url, content=BytesIO(BODY), status=200))
         note_file(File(url=url, content=BytesIO(b"other"), status=200))
     assert sorted(file.status for file in log.sources().files) == ["read", "unreadable"]
+
+
+def test_a_retry_that_succeeds_leaves_no_gap_and_a_reader_can_still_be_copied(served: str) -> None:
+    """A failed download gives way to the body that arrived; the log does not keep a reader from being copied."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    with source_log(wanted=True) as log, collecting(wanted=True, policy=UrlPolicy()):
+        note_file(File(url=served, content=ValueError("429"), status=429))
+        note_file(File(url=served, content=BytesIO(BODY), status=200))
+    assert [file.status for file in log.sources().files] == ["read"]
+    values = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True))
+    values.all()
+    assert [file.url for file in copy.deepcopy(values).all().sources.files] == [served]
 
 
 def test_the_rest_api_lists_the_sources(served: str) -> None:
