@@ -437,3 +437,21 @@ def test_tool_answer_with_trends_keeps_within_the_budget_in_every_format(
     answer = _ask_tool(monkeypatch, stations, format=fmt, having="mean>100000")
     assert len(answer) <= ANSWER_BUDGET
     assert "No group of the series left out" not in answer
+
+
+@pytest.mark.parametrize("fmt", ["json", "ndjson"])
+def test_tool_answer_of_many_series_with_trends_is_brought_within_the_budget(
+    monkeypatch: pytest.MonkeyPatch, fmt: str
+) -> None:
+    """What heads a series is as long as its trends, so fewer series are listed where their cap is not enough."""
+    text = _ask_tool(monkeypatch, 20, format=fmt, by="year", first=1, sort="year", aggregate="mean,median,min,max,p90")
+    assert len(text) <= ANSWER_BUDGET
+    # ndjson is carried as a string, its quotes escaped, and does not fit with the 20 series JSON fits with
+    assert fmt == "json" or "name fewer stations" in text
+
+
+def test_one_value_fewer_cuts_no_year() -> None:
+    """Of three readings in a February, two is no cut year."""
+    plan = parse_statistics("mean", by="year", trend=True)
+    frame = pl.DataFrame({"year": [2001, 2002, 2003], "searched": [2, 3, 3]})
+    assert _whole_edges(plan, frame).to_list() == [True, True, True]

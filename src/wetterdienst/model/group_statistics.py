@@ -2216,7 +2216,7 @@ def _over(plan: StatisticsPlan, base: pl.DataFrame, now: dt.datetime) -> pl.Seri
 
 
 def _whole_edges(plan: StatisticsPlan, base: pl.DataFrame) -> pl.Series:
-    """Tell which groups are no cut first or last year: those have fewer than 9 in 10 of the usual number of values.
+    """Tell which groups are no cut first or last year: those lack over 1 in 10 of the usual number of values.
 
     For each calendar month with `month` in `by`. The number of values is compared, not the dates, so that a `filter`,
     a winter or a source coarser than its resolution need no rule of their own. A year with a gap between the first
@@ -2227,7 +2227,9 @@ def _whole_edges(plan: StatisticsPlan, base: pl.DataFrame) -> pl.Series:
     of = [pl.col("month")] if "month" in plan.by else [pl.lit(0)]
     place = pl.int_range(pl.len()).over(*of)
     edge = (place == 0) | (place == pl.len().over(*of) - 1)
-    few = pl.col("searched") < 0.9 * pl.col("searched").median().over(*of)
+    usual = pl.col("searched").median().over(*of)
+    # more than one value too: of 3 readings in a February, one fewer is no cut year
+    few = (pl.col("searched") < 0.9 * usual) & (usual - pl.col("searched") > 1)
     # the groups without a value are neither edges nor part of what is usual
     held = base.with_row_index("_row").filter(pl.col("searched") > 0)
     cut = set(held.filter(edge & few).get_column("_row").to_list())
@@ -2746,7 +2748,7 @@ class StatisticsRun:
         """Put the series of `per=none` in the order of their best group, and leave out those that kept none.
 
         One parameter at a time, in the order the parameters were read: the series whose best group ranks first comes
-        first. A series that kept no group is not listed (the totals still count it).
+        first. A series that kept no group is not listed (the totals still count it); with `trend` it is, last.
         """
         listed: list[SeriesStatistics] = []
         left_out: list[SeriesStatistics] = []
@@ -2788,7 +2790,8 @@ class StatisticsResult:
 
     `series` is in the order the stations were read, and with `per=none` in the order of the rank of their best group
     (`rank` is the place of each group over the stations of a parameter), those that kept no group left out
-    (`left_out`, which the totals count). The groups of a series are in the order of `sort`, or by the columns of `by`.
+    (`left_out`, which the totals count; with `trend` they are listed last). The groups of a series are in the order of
+    `sort`, or by the columns of `by`.
     `df` is one row per group with the identity of its series in front of it. `to_dict`, `to_json`, `to_csv`,
     `to_ndjson` and `to_compact` write the answer, `search` the report of what was searched that the `metadata` block
     of a REST answer carries.

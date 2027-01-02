@@ -1375,12 +1375,14 @@ def _statistics_have_room(
     return _size_in(body, fmt, block) + _ROOM_FOR_DIGITS <= ANSWER_BUDGET
 
 
-def fit_statistics(
+def fit_statistics(  # noqa: C901
     result: StatisticsResult,
     fmt: str,
     content: str | bytes,
     metadata: StatisticsMetadata,
     render: Callable[[StatisticsResult, StatisticsMetadata], tuple[str | bytes, StatisticsMetadata]],
+    *,
+    most_series: int | None = None,
 ) -> tuple[str | bytes, StatisticsMetadata]:
     """Cut the answer of a `statistics` tool call to the budget, keeping the first groups in the order of the answer.
 
@@ -1393,13 +1395,16 @@ def fit_statistics(
     series' `over_groups` say covers all the groups: the totals of `metadata.search` (with `groups_returned`, the
     groups shown) and the statistics over the groups are not cut, only the rows. Where not even one group fits beside
     them the first is kept and the note says that the answer is still over the budget. `render` writes the answer for
-    a cut result and the block it is given.
+    a cut result and the block it is given. With `trend`, whose rows are not cut, an answer still over the budget with
+    one group is tried again with fewer series (`most_series`).
     """
     size = _size_in(content, fmt, metadata)
     held = [series for series in result.series if series.frame.height or series.trends]
     most = MAX_TOOL_SERIES
     if per_series := max((len(series.trends or []) for series in held), default=0):
         most = min(most, max(1, _MAX_TOOL_TRENDS.get(fmt, _MAX_TOOL_TRENDS["json"]) // per_series))
+    if most_series is not None:
+        most = min(most, most_series)
     many = len(held) > most
     if (
         size <= ANSWER_BUDGET
@@ -1461,7 +1466,11 @@ def fit_statistics(
     if best is None:
         attempt(1, honest=True)
         best = 1
-    body, block, _ = tried[best]
+    body, block, over = tried[best]
+    listed = min(len(held), most)
+    if result.plan.trend and over > ANSWER_BUDGET and listed > 1:
+        # the trends and what heads a series are not cut with the groups: list fewer series
+        return fit_statistics(result, fmt, content, metadata, render, most_series=listed * 2 // 3 or 1)
     log.info(f"Cut a statistics answer of {total} groups to {best} to stay within the budget.")
     return body, block
 

@@ -967,7 +967,7 @@ are said once as an attribute `# column: value` under the heading, which is that
 filter; an aggregate or `searched` is never lifted.
 
 With `per=none` the table is in the order of the rank, over the stations of the parameter, and `rank` is a column; the
-series are in the order of their best group, as in the JSON. A parameter whose series have no group has no table.
+series are in the order of their best group, as in the JSON (with `trend` those with no group come last). A parameter whose series have no group has no table.
 
 **`series`** has a row for each series (the same station can be in it for several parameters): `station_id`, `name`,
 `parameter` (`<resolution>/<dataset>/<name>`), `unit` (the unit's name), `unit_symbol`, `units` and `unit_symbols` (an
@@ -1017,7 +1017,8 @@ in the JSON.)
 
 A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) after whole groups as the JSON is, measured on the
 text: the first groups that fit in the order of the answer, the series that keep none left out of the tables (the totals
-count them), up to 20 series (the first 20 with a group; `per=none` the 20 with the best groups).
+count them), up to 20 series (the first 20 with a group; `per=none` the 20 with the best groups). With `trend` a
+series with no group is listed too, and fewer series are.
 
 The note is the warning `answer-truncated` of the header, which says how many of how many groups are shown and that the
 `search_totals` line and the `over_groups` table cover all of them; the answer is whole only if it would also fit with

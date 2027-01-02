@@ -422,7 +422,8 @@ how many more tie with the last group shown. In `values` the ties of the last ro
 **Ranking over the stations.** With `per=none` the groups of one parameter compete across the stations, and each
 group has its `rank` (1 is the best, in front of the columns of `by`; groups that tie have distinct ranks, in the order
 of `by` and then of the station, so the rank is a place in the list and not a competition rank). The series are listed in
-the order of their best group; a series that kept no group is not listed (`metadata.search.totals.series` counts all of them), and `max_rows` and
+the order of their best group; a series that kept no group is not listed (with `trend` it is, after the others;
+`metadata.search.totals.series` counts all of them), and `max_rows` and
 the cut of a tool keep the groups of the first ranks.
 
 </details>
@@ -535,7 +536,8 @@ end in the answer's order (by rank with `per=none`), and says so: "the first 279
 answer's order; `metadata.search.totals` and `over_groups` cover all of them. Narrow with `having`, `first` or `filter`."
 (in the compact text the note says "the `search_totals` line" for `metadata.search.totals`, and is the warning
 `answer-truncated` of its header)
-A tool lists at most 20 series that have a group, and says so in its own note, which is no cut to the budget: the first 20
+A tool lists at most 20 series that have a group (with [`trend`](#trend-over-the-years) fewer, with or without
+groups), and says so in its own note, which is no cut to the budget: the first 20
 in the order the stations were read, or with `per=none` those with the best groups over all parameters. The totals count
 all, with `groups_returned` the groups shown, and the warning `incomplete-groups` says how many of its groups are in the
 answer. REST, the command line and Python are never cut.
@@ -853,7 +855,8 @@ would do as much. How much warmer did Potsdam's years become from 1961 to 2025?
 `trends`) carry it. The server computes at most 1,500 trends for one request (stations × parameters × aggregates, × 12
 with `month` in `by`), and refuses more before anything is read: 1,300 trends of 134 years took 2.2 seconds to compute
 on a laptop. Python and the command line have no such limit. A tool's answer lists no more series than have 240 trends
-together, 120 as JSON.
+together, 120 as JSON, and fewer
+where the answer would still be too long.
 
 ## Local time
 
