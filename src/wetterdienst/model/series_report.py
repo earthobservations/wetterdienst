@@ -11,7 +11,8 @@ differently. The module imports no polars until a frame is counted.
 from __future__ import annotations
 
 import datetime as dt
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -95,6 +96,83 @@ def first_step(resolution: Resolution | str, stamp: dt.datetime) -> dt.datetime:
     return floor + step
 
 
+def step_of(resolution: Resolution | str, stamp: dt.datetime) -> dt.datetime:
+    """Give the start of the step a stamp lies in, of the clock, of the UTC day for daily data."""
+    from wetterdienst.metadata.resolution import Resolution, reading_step  # noqa: PLC0415
+
+    step = reading_step(Resolution(resolution))
+    if step is None:
+        return stamp
+    return stamp - (stamp - stamp.replace(hour=0, minute=0, second=0, microsecond=0)) % step
+
+
+@dataclass(frozen=True)
+class WindowSteps:
+    """The steps whose value a window holds (`window_steps`): from `low` to `high`, each the start of a step.
+
+    `unsure_low` and `unsure_high` name a step beyond them that the window may or may not hold the value of, where the
+    values of the series sit at different places in their steps and that step has none: None where there is none.
+    """
+
+    low: dt.datetime | None
+    high: dt.datetime | None
+    unsure_low: dt.datetime | None = None
+    unsure_high: dt.datetime | None = None
+
+    @property
+    def sure(self) -> bool:
+        """Tell whether the window holds a known number of values."""
+        return self.unsure_low is None and self.unsure_high is None
+
+
+def window_steps(
+    resolution: Resolution | str,
+    window: tuple[dt.datetime | None, dt.datetime | None],
+    stamps: pl.Series,
+    *,
+    latest: dt.datetime | None = None,
+) -> WindowSteps | None:
+    """Give the steps whose value a window holds, going by where in their steps the values of a series sit.
+
+    `stamps` are those of the values of the series found in the window. Values stamped off the step (00:53 in hourly
+    data, 06:00 UTC in daily data) are in a window by their stamp, not by where their step begins: a step is counted
+    where its value, at the place the series' values sit at, lies inside. Where that place varies (hourly at :53 and
+    :56), a step without a value that the window holds for one place and not for another is `unsure_low` or
+    `unsure_high`, and no number is the right one. `latest` is the last step that is over, which none is counted past.
+
+    None where the resolution has no fixed step or there is no stamp: nothing says where a value would sit.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.metadata.resolution import Resolution, reading_interval, reading_step  # noqa: PLC0415
+
+    resolution = Resolution(resolution)
+    step = reading_step(resolution)
+    if step is None or stamps.is_empty():
+        return None
+    every = cast("str", reading_interval(resolution))
+    places = pl.select((pl.lit(stamps) - pl.lit(stamps).dt.truncate(every)).alias("place")).to_series()
+    nearest, farthest = (cast("dt.timedelta", place) for place in (places.min(), places.max()))
+    first, last = (step_of(resolution, cast("dt.datetime", stamp)) for stamp in (stamps.min(), stamps.max()))
+    start, end = window
+
+    def moved(stamp: dt.datetime, place: dt.timedelta) -> dt.datetime:
+        return max(stamp, dt.datetime.min.replace(tzinfo=stamp.tzinfo) + place) - place
+
+    low = high = unsure_low = unsure_high = None
+    if start is not None:
+        low = min(first_step(resolution, moved(start, nearest)), first)
+        maybe = first_step(resolution, moved(start, farthest))
+        unsure_low = maybe if maybe < low else None
+    if end is not None:
+        high, maybe = (step_of(resolution, moved(end, place)) for place in (farthest, nearest))
+        if latest is not None:
+            high, maybe = min(high, latest), min(maybe, latest)
+        high = max(high, last)
+        unsure_high = maybe if maybe > high else None
+    return WindowSteps(low, high, unsure_low, unsure_high)
+
+
 def counted_from(resolution: Resolution | str, start: dt.datetime, first: dt.datetime | None) -> dt.datetime:
     """Give where the readings of a window that begins at `start` are counted from.
 
@@ -109,7 +187,34 @@ def counted_from(resolution: Resolution | str, start: dt.datetime, first: dt.dat
     return since if first is None else min(first, since)
 
 
-def searched_of(
+def _counted_by_step(
+    resolution: Resolution,
+    row: Mapping[str, Any],
+    window: tuple[dt.datetime | None, dt.datetime | None],
+    *,
+    latest: dt.datetime | None,
+) -> tuple[int | None, int | None]:
+    """Count a series of a resolution with a fixed step: over its own span, and over the window where it has one.
+
+    The span is from the step of the first value to that of the last, wherever in them the values sit. `latest`, the
+    last step that is over, is given where the window has a past to be missing; the second count is None where the
+    window may or may not hold a step (`window_steps`).
+    """
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.metadata.resolution import count_readings  # noqa: PLC0415
+
+    span = count_readings(resolution, step_of(resolution, row["first"]), step_of(resolution, row["last"]))
+    if latest is None:
+        return span, span
+    start, end = window
+    held = window_steps(resolution, (start, min(end or latest, latest)), pl.Series(row["stamps"]), latest=latest)
+    if held is None or not held.sure or held.low is None or held.high is None:
+        return span, None
+    return span, count_readings(resolution, held.low, held.high)
+
+
+def searched_of(  # noqa: C901
     frame: pl.DataFrame,
     window: tuple[dt.datetime | None, dt.datetime | None] = (None, None),
     now: dt.datetime | None = None,
@@ -147,7 +252,7 @@ def searched_of(
     """
     import polars as pl  # noqa: PLC0415
 
-    from wetterdienst.metadata.resolution import Resolution, count_readings  # noqa: PLC0415
+    from wetterdienst.metadata.resolution import Resolution, count_readings, reading_step  # noqa: PLC0415
 
     now = now or dt.datetime.now(dt.UTC)
     keys = ["station_id", "resolution", "dataset", "parameter"]
@@ -158,6 +263,7 @@ def searched_of(
             pl.col("timestamp").filter(valued).min().alias("first"),
             pl.col("timestamp").filter(valued).max().alias("last"),
             pl.col("timestamp").filter(valued).sort().diff().quantile(0.05, interpolation="lower").alias("usual"),
+            pl.col("timestamp").filter(valued).alias("stamps"),
         )
     else:
         parts = [
@@ -172,12 +278,13 @@ def searched_of(
                 .diff()
                 .quantile(0.05, interpolation="lower")
                 .alias("usual"),
+                pl.col("timestamp").filter(pl.col(column).is_not_null()).alias("stamps"),
             )
             .with_columns(pl.lit(column).alias("parameter"))
             for column in wide_value_columns(frame)
         ]
         grouped = (
-            pl.concat(parts).select([*keys, "searched", "first", "last", "usual"])
+            pl.concat(parts).select([*keys, "searched", "first", "last", "usual", "stamps"])
             if parts
             else pl.DataFrame(
                 schema={
@@ -186,6 +293,7 @@ def searched_of(
                     "first": pl.Datetime("us", "UTC"),
                     "last": pl.Datetime("us", "UTC"),
                     "usual": pl.Duration("us"),
+                    "stamps": pl.List(pl.Datetime("us", "UTC")),
                 }
             )
         )
@@ -204,6 +312,8 @@ def searched_of(
             has_window = since is not None and latest is not None and since <= latest
             if coarser:
                 pass
+            elif row["first"] is not None and reading_step(resolution) is not None and not zone:
+                span, covered = _counted_by_step(resolution, row, (start, end), latest=latest if has_window else None)
             elif row["first"] is not None:
                 # for statistics a record begins with the step its first value is in, as its groups count it
                 # with a time zone an hourly value off the step counts from its own stamp, as its groups do not bring

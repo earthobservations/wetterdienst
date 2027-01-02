@@ -1,0 +1,131 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""`expected` of values stamped off the step: by where in their steps the values sit (GH-5446)."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import polars as pl
+import pytest
+
+from tests.model.statistics_stub import at, serve_custom
+from wetterdienst.model.series_report import searched_of, window_steps
+from wetterdienst.options import Options
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+
+HOURLY = ("hourly", "air_temperature", "temperature_air_2m")
+DAILY = ("daily", "climate_summary", "temperature_air_mean_2m")
+ID = "01048"
+
+
+def _hour(hour: int, minute: int) -> dt.datetime:
+    return at(2024, 1, 1, hour).replace(minute=minute)
+
+
+def _june(day: int) -> dt.datetime:
+    return at(2024, 6, day, 6)
+
+
+#: values of the series, the window, how many it can hold (None: not known)
+CASES = {
+    "the step the window ends in": (
+        HOURLY,
+        [_hour(h, 53) for h in range(5)],
+        (_hour(0, 5), _hour(3, 6)),
+        3,
+    ),
+    "the step the window begins in, missing": (
+        HOURLY,
+        [_hour(h, 53) for h in range(1, 6)],
+        (_hour(0, 30), _hour(5, 53)),
+        6,
+    ),
+    "a day of 06 UTC after the end": (
+        DAILY,
+        [_june(d) for d in range(1, 8)],
+        (at(2024, 6, 1), _june(5) - dt.timedelta(hours=1)),
+        4,
+    ),
+    "a day of 06 UTC missing at the start": (
+        DAILY,
+        [_june(d) for d in range(2, 8)],
+        (_june(1) - dt.timedelta(hours=1), at(2024, 6, 5, 23)),
+        5,
+    ),
+    "a missing day at a clock change, Berlin midnight": (
+        DAILY,
+        [at(2024, 3, 28, 23), at(2024, 3, 29, 23), at(2024, 3, 31, 22), at(2024, 4, 1, 22), at(2024, 4, 2, 22)],
+        (at(2024, 3, 29, 20), at(2024, 4, 2, 22)),
+        5,
+    ),
+    "a missing hour among minutes that vary": (
+        HOURLY,
+        [_hour(0, 56), _hour(1, 53), _hour(3, 53)],
+        (_hour(0, 50), _hour(3, 55)),
+        4,
+    ),
+    "a missing hour the window may or may not hold": (
+        HOURLY,
+        [_hour(1, 53), _hour(2, 56), _hour(3, 53)],
+        (_hour(0, 54), _hour(3, 55)),
+        None,
+    ),
+}
+
+
+@pytest.fixture(params=list(CASES), ids=list(CASES))
+def case(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> tuple:
+    """Serve the values of a case, and give what is asked of them."""
+    (resolution, dataset, parameter), stamps, window, expected = CASES[request.param]
+    serve_custom(
+        monkeypatch, {ID: dict.fromkeys(stamps, 1.0)}, resolution=resolution, dataset=dataset, parameter=parameter
+    )
+    return (resolution, dataset, parameter), window, expected
+
+
+def _request(parameters: tuple, window: tuple, **options: float) -> DwdObservationRequest:
+    return DwdObservationRequest(
+        parameters=parameters, start=window[0], end=window[1], options=Options(**options)
+    ).filter_by_station_id(ID)
+
+
+def test_statistics_and_the_report_expect_what_the_window_can_hold(case: tuple) -> None:
+    """A group and its series count the same; where no number is the right one, `expected` is null."""
+    parameters, window, expected = case
+    [group] = _request(parameters, window).values().statistics("mean").df.to_dicts()
+    assert group["expected"] == expected
+    assert group["mean"] == (1.0 if group["searched"] == expected else None) or expected is None
+    frame = _request(parameters, window).values().all().df
+    [report] = searched_of(frame, window).to_dicts()
+    assert report["expected"] == expected
+
+
+def test_min_coverage_of_1_keeps_a_station_only_where_nothing_can_be_missing(case: tuple) -> None:
+    """A step that may or may not lie in the window counts as expected: the share is not told as complete."""
+    parameters, window, expected = case
+    held = _request(parameters, window, min_coverage=1.0).values().all().df
+    values = _request(parameters, window).values().all().df.height
+    assert (not held.is_empty()) == (values == expected)
+
+
+@pytest.mark.parametrize(("by", "counted"), [("month", [None, 3]), ("day", [3, None])])
+def test_only_the_groups_with_an_unsure_step_are_unknown(
+    monkeypatch: pytest.MonkeyPatch, by: str, counted: list[int | None]
+) -> None:
+    """The other groups keep their number."""
+    stamps = [at(2024, 1, 31, 23).replace(minute=53), at(2024, 2, 1, 0).replace(minute=56)]
+    stamps += [at(2024, 2, 1, h).replace(minute=53) for h in (1, 2)]
+    serve_custom(
+        monkeypatch, {ID: dict.fromkeys(stamps, 1.0)}, resolution="hourly", dataset=HOURLY[1], parameter=HOURLY[2]
+    )
+    window = (at(2024, 1, 31, 22).replace(minute=54), at(2024, 2, 1, 2).replace(minute=55))
+    rows = _request(HOURLY, window).values().statistics("count", by=by).df.to_dicts()
+    assert [row["expected"] for row in rows] == counted
+
+
+def test_values_on_the_step_are_counted_as_before() -> None:
+    """The first step at or after the start, the last at or before the end."""
+    stamps = pl.Series([at(2024, 6, 3)], dtype=pl.Datetime("us", "UTC"))
+    steps = window_steps("daily", (at(2024, 6, 1, 6), at(2024, 6, 5, 23)), stamps)
+    assert (steps.low, steps.high, steps.sure) == (at(2024, 6, 2), at(2024, 6, 5), True)

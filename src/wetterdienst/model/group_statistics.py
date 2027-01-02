@@ -77,7 +77,7 @@ from wetterdienst.model.option_grammar import (
     _read_count as read_count,
 )
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
-from wetterdienst.model.series_report import first_step, latest_complete
+from wetterdienst.model.series_report import first_step, latest_complete, window_steps
 from wetterdienst.model.unit import Unit
 from wetterdienst.util.datetime import localize, wall_clock
 from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
@@ -1952,7 +1952,17 @@ def reduce_series(  # noqa: C901, PLR0915
     # `expected` is unknown where a series has more readings than steps, or fewer than one in two. With `window` a
     # step with two readings is left out, so of the first what is expected is known again and the windows that reach it
     # are missing rather than counted as complete; a coarser series has no window and stays unknown
-    if w0 is not None:
+    # values stamped off their step (00:53 in hourly data, 06:00 UTC in daily data) are in a window by their stamp: the
+    # window is that of the steps whose value it holds (GH-5446). Not with a time zone, whose groups bring in no step
+    held_steps = None
+    if plan.zone is None and (w0 is not None or w1 is not None):
+        held_steps = window_steps(series.resolution, (w0, w1), readings.get_column("timestamp"))
+    unsure: list[dt.datetime] = []
+    if held_steps is not None:
+        unsure = [step for step in (held_steps.unsure_low, held_steps.unsure_high) if step is not None]
+        w0 = None if w0 is None else held_steps.unsure_low or held_steps.low
+        w1 = None if w1 is None else held_steps.unsure_high or held_steps.high
+    elif w0 is not None:
         # a window, like a zone's day, need not begin on a step: its steps are those from the first one in it, and the
         # step the first value is in where that begins before it (GH-5422)
         begins = first_step(series.resolution, w0)
@@ -1966,9 +1976,10 @@ def reduce_series(  # noqa: C901, PLR0915
             if step is not None:
                 begins = min(begins, step)
         w0 = begins
+    # the series has no `expected` where a step is unsure, though its groups without such a step do (GH-5446)
+    counted = plan.window is not None or bool(unsure)
     known = not _split_from_steps(frame, plan, series.resolution, w0) and (
-        row["expected"] is not None
-        or (plan.window is not None and not series.forecast and not _coarser(readings, series.resolution))
+        row["expected"] is not None or (counted and not series.forecast and not _coarser(readings, series.resolution))
     )
     expected = cells = None
     if known and (first_ts is not None or w0 is not None):
@@ -2040,6 +2051,17 @@ def reduce_series(  # noqa: C901, PLR0915
     else:
         base = searched_by.with_columns(pl.lit(None, pl.Int64).alias("expected"))
     base = base.with_columns(pl.col("searched").fill_null(0).cast(pl.Int64), pl.col("expected").cast(pl.Int64))
+    # a group with a step the window may or may not hold the value of: how many it should have is not known
+    if unsure and expected is not None and "year" not in plan.by:
+        steps = pl.DataFrame({"timestamp": unsure}, schema={"timestamp": pl.Datetime("us", "UTC")})
+        steps = keep(_keyed(steps, plan.year_start, calendar, plan.zone), plan.time_conditions)
+        if not plan.by:
+            steps = steps.with_columns(pl.lit(0).alias("_all"))
+        of_unsure = steps.select(keys).unique().with_columns(pl.lit(value=True).alias("_unsure"))
+        base = base.join(of_unsure, on=keys, how="left", maintain_order="left").with_columns(
+            pl.when(pl.col("_unsure").is_null()).then(pl.col("expected")).alias("expected")
+        )
+        base = base.drop("_unsure")
     # a group with more values than steps (a source finer than its resolution): how many it should have is not known
     base = base.with_columns(
         pl.when(pl.col("searched") > pl.col("expected")).then(None).otherwise(pl.col("expected")).alias("expected")

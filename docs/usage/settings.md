@@ -137,8 +137,9 @@ In the environment, an option is `WD_TS_` and its name in capitals.
 
   Leave out a station with less than this share of the readings of the window (0 to 1). `None` and `0` leave out none,
   and a `0` given with a request turns off a `WD_TS_MIN_COVERAGE` of the server. The readings of a window of daily or
-  finer data are counted from its first step at or after the start (from 06:00, daily values from the next day), or from
-  the first value found where that is earlier.
+  finer data are those its steps hold at the place in the step the station's values sit at: daily values stamped at
+  06:00 UTC, in a window from 05:00 of 1 June to 05:00 of 5 June, are the four of 1 to 4 June. Where that place varies,
+  a step the window may or may not hold counts as expected.
 
 - **`min_coverage_by`** · `WD_TS_MIN_COVERAGE_BY` · default `"min"`
 
