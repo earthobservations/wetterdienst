@@ -773,7 +773,13 @@ watch([() => query.value.station, () => query.value.issue?.toString() ?? ''], ([
  * The address took over from the default place (a step forward in the history, a link): the place of the page is the one it names, or none, also where it
  * names the station that is shown or none at all
  */
+// counted up to have the chart made anew, which reads the hours, panels and view of the address once, as it is made
+const chartReads = ref(0)
 function takeAddress() {
+  chartReads.value++
+  // the default's station was not looked up: the link to it is asked for on its own
+  if (stationOutage.value && query.value.station)
+    void restoreFromUrl()
   const named = placeOfQuery(query.value)
   if (JSON.stringify(named) === JSON.stringify(place.value))
     return
@@ -998,6 +1004,7 @@ defineExpose({
               class="mb-4"
             />
             <Meteogram
+              :key="chartReads"
               :values="values"
               :snow-values="snowValues"
               :station-name="selectedStation.name"

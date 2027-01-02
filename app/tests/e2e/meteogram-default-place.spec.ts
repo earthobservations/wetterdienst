@@ -180,6 +180,17 @@ for (const [what, entry] of [['a station', BERLIN], ['a town', HOME]] as const) 
   }
 }
 
+test('takes the view of a link to the station it shows from the default', async ({ page, baseURL }) => {
+  await mockBackend(page, baseURL!)
+  await saved(page, BERLIN)
+  await page.goto('/meteogram')
+  await expect(note(page)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('radio', { name: 'Compact' })).toBeChecked()
+  await push(page, '/meteogram?station=10384&view=table')
+  await expect(page.getByRole('radio', { name: 'Table' })).toBeChecked()
+  await expect(note(page)).toHaveCount(0)
+})
+
 test('no longer calls a place the default once it is taken out of the list', async ({ page, baseURL }) => {
   await mockBackend(page, baseURL!)
   await saved(page, BERLIN)
@@ -217,7 +228,8 @@ test('takes the pick of the station it shows as the reader\'s own', async ({ pag
   await page.getByTestId('station-picker').locator('button[aria-haspopup="listbox"]').first().click()
   await page.keyboard.type('BERLIN-TEMPELHOF')
   await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(1)
-  await page.keyboard.press('Enter')
+  // a press on it: Enter alone picks nothing where the one match is what is picked already, which has no highlight
+  await page.getByRole('listbox').getByRole('option').click()
   await expect(note(page)).toHaveCount(0)
   await expect.poll(() => search(page)).toBe('?station=10384')
 })
