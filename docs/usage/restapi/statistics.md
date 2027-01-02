@@ -824,7 +824,8 @@ would do as much. How much warmer did Potsdam's years become from 1961 to 2025?
   year keeps its place. A year that is not over is incomplete and left out, unless `max_missing` lets it in
   (`gaps-allowed`). `timestamp` picks the period; `having`, `sort`, `first` and `max_rows` do not change the trend.
   Where it is not known how many values a year should have (`completeness-unknown`), every year that has ended
-  counts, one with only part of its values too, and the running one does not.
+  counts, one with gaps too; the first and the last do not where they have fewer than 9 in 10 of the usual number of
+  values, as a record or a `timestamp` that starts or ends within a year leaves them.
 - **How many.** At least 10 years, and at least 80 % of the years from `first_year` to `last_year`. Otherwise
   `slope_per_decade`, `ci95`, `p_value` and `lag1` are null (`trend-unavailable`).
 - **`slope_per_decade`** is ten times the median of the slopes between all pairs of years (Theil-Sen), so one odd year
@@ -852,7 +853,7 @@ would do as much. How much warmer did Potsdam's years become from 1961 to 2025?
 `trends`) carry it. The server computes at most 1,500 trends for one request (stations × parameters × aggregates, × 12
 with `month` in `by`), and refuses more before anything is read: 1,300 trends of 134 years took 2.2 seconds to compute
 on a laptop. Python and the command line have no such limit. A tool's answer lists no more series than have 240 trends
-together.
+together, 120 as JSON.
 
 ## Local time
 

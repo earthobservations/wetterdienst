@@ -52,6 +52,7 @@ import difflib
 import json
 import logging
 import re
+import sys
 import zoneinfo
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
@@ -356,7 +357,7 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
     verb = "ranked" if plan.sort else "in the answer"
     if plan.trend:
         # the trends are of every complete group, also of those that are no rows
-        verb = "in the trends"
+        verb = "taken as complete"
     one = groups == 1
     run = plan.max_missing_run
     statistics = _statistics_of(plan.aggregate)
@@ -388,7 +389,7 @@ def gaps_allowed_message(groups: int, most: int, lacking: int, plan: StatisticsP
     return (
         f"{head} and {'is' if one else 'are'} {verb} because {limits}: {leading}"
         f"`complete` is true, which says {allowed} (`searched` and `expected` {says} say how "
-        f"many). {advice}"
+        f"many). {advice.replace('to rank only', 'to take only') if plan.trend else advice}"
     )
 
 
@@ -2135,7 +2136,11 @@ def reduce_series(  # noqa: C901, PLR0915
             "mean": _number(usable.mean()),
         }
     trends = _trends(plan, base, series.meta, units, now) if plan.trend else None
-    all_lacks = _lacks(base) if plan.trend else None
+    all_lacks = None
+    if plan.trend:
+        # only a group with a number to its name takes part in a trend
+        numbers = [name for name in plan.aggregate if name not in ("earliest", "latest")]
+        all_lacks = _lacks(base.filter(pl.any_horizontal(pl.col(name).is_not_null() for name in numbers)))
     base = base.drop("_matched", "_all", "_cmin", "_cmax", "_held", strict=False)
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", *_run_columns(plan), "complete"]
     selected.append("_incomplete")
@@ -2210,6 +2215,25 @@ def _over(plan: StatisticsPlan, base: pl.DataFrame, now: dt.datetime) -> pl.Seri
     return pl.Series(ends, dtype=pl.Boolean)
 
 
+def _whole_edges(plan: StatisticsPlan, base: pl.DataFrame) -> pl.Series:
+    """Tell which groups are no cut first or last year: those have fewer than 9 in 10 of the usual number of values.
+
+    For each calendar month with `month` in `by`. The number of values is compared, not the dates, so that a `filter`,
+    a winter or a source coarser than its resolution need no rule of their own. A year with a gap between the first
+    and the last stays.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    of = [pl.col("month")] if "month" in plan.by else [pl.lit(0)]
+    place = pl.int_range(pl.len()).over(*of)
+    edge = (place == 0) | (place == pl.len().over(*of) - 1)
+    few = pl.col("searched") < 0.9 * pl.col("searched").median().over(*of)
+    # the groups without a value are neither edges nor part of what is usual
+    held = base.with_row_index("_row").filter(pl.col("searched") > 0)
+    cut = set(held.filter(edge & few).get_column("_row").to_list())
+    return pl.Series([row not in cut for row in range(base.height)], dtype=pl.Boolean)
+
+
 def _trends(
     plan: StatisticsPlan, base: pl.DataFrame, meta: SeriesMeta, units: Mapping[str, Unit | None], now: dt.datetime
 ) -> list[dict[str, Any]]:
@@ -2220,9 +2244,10 @@ def _trends(
     import polars as pl  # noqa: PLC0415
 
     months = base.get_column("month").unique().sort().to_list() if "month" in plan.by else [None]
-    # where it is not known how many values a group should have, it counts as complete: a year that is not over would
-    # be a year of the trend with its January alone, so it is left out. Where it is known, completeness has decided
-    base = base.filter(pl.col("expected").is_not_null() | _over(plan, base, now))
+    # where it is not known how many values a group should have, it counts as complete: a year that is not over, or one
+    # the window or the record cuts short, would be a year of the trend with its January alone, so it is left out.
+    # Where it is known, completeness has decided
+    base = base.filter(pl.col("expected").is_not_null() | (_over(plan, base, now) & _whole_edges(plan, base)))
     trends = []
     for name in plan.aggregate:
         if name in ("earliest", "latest"):
@@ -2712,7 +2737,7 @@ class StatisticsRun:
         cap = self.plan.max_rows
         total = sum(s.frame.height for s in series)
         if cap is not None and total > cap:
-            result = result.head(cap, drop_empty=not self.plan.per_station)
+            result = result.head(cap, drop_empty=not (self.plan.per_station or self.plan.trend))
             result.capped = (cap, total)
         result.warn()
         return result
@@ -2726,8 +2751,9 @@ class StatisticsRun:
         listed: list[SeriesStatistics] = []
         left_out: list[SeriesStatistics] = []
         for members in self._by_parameter().values():
-            kept = [m for m in members if not m.frame.is_empty()]
-            left_out.extend(m for m in members if m.frame.is_empty())
+            # with `trend` the trends are the answer for a series, whatever groups it keeps
+            kept = [m for m in members if not m.frame.is_empty() or m.trends]
+            left_out.extend(m for m in members if m.frame.is_empty() and not m.trends)
             kept.sort(key=_best_rank)
             listed.extend(kept)
         return listed, left_out
@@ -2751,9 +2777,9 @@ def gaps_allowed_of(series: Sequence[SeriesStatistics]) -> tuple[int, int, int]:
 
 
 def _best_rank(series: SeriesStatistics) -> int:
-    """Give the rank of the best group a series kept, which a series of `per=none` that is listed has."""
-    best = series.frame.get_column("rank").min()
-    return int(best) if isinstance(best, int) else 0
+    """Give the rank of the best group a series kept; one listed for its trends alone comes last."""
+    best = series.frame.get_column("rank").min() if series.frame.height else None
+    return int(best) if isinstance(best, int) else sys.maxsize
 
 
 @dataclass

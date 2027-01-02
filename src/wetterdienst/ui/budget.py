@@ -1237,8 +1237,9 @@ def _first_series(result: StatisticsResult, count: int) -> list[SeriesStatistics
     return [series for n, series in enumerate(held) if n in chosen]
 
 
-#: the most rows of `trends` a tool's answer lists: they are not cut as groups are, so the series are
-_MAX_TOOL_TRENDS = 240
+#: the most trends a tool's answer lists, by format: they are not cut as groups are, so the series are. A trend is some
+#: 90 characters of the compact text and some 200 of JSON
+_MAX_TOOL_TRENDS = {"compact": 240, "json": 120}
 
 
 #: where the totals of a cut answer are, in the JSON and in the compact text (a line of its header)
@@ -1264,22 +1265,22 @@ def _statistics_note(
     The totals are `metadata.search.totals` of the JSON and the `search_totals` line of the compact text (`fmt`).
     """
     totals = _TOTALS_IN_COMPACT if fmt == "compact" else _TOTALS_IN_JSON
-    if plan.trend and (shown < in_base or many):
-        left = (
-            f" The answer lists {series:,} of {listed:,} series: name fewer stations or parameters for the trends of "
-            "the others."
-            if many or series < listed
-            else ""
-        )
-        cut = (
-            f"{head}the first {shown:,} of {total:,} groups are returned, in the answer's order. "
-            if shown < in_base
-            else ""
-        )
-        return (
-            f"{cut}A series' `trends` are of all its groups; for fewer groups and every trend, add `sort=year` and "
-            f"`first=1`. {totals[0].upper()}{totals[1:]} covers all of them.{left}"
-        )
+    if plan.trend:
+        said = []
+        if shown < in_base:
+            said.append(f"{head}the first {shown:,} of {total:,} groups are returned, in the answer's order.")
+        said.append("A series' `trends` are of all its groups.")
+        if series < listed:
+            said.append(
+                f"The answer lists {series:,} of {listed:,} series: name fewer stations, parameters or aggregates for "
+                "the trends of the others."
+            )
+        elif shown < in_base and plan.per_station and plan.first is None:
+            said.append("For fewer groups, add `first=1` with `sort=year`.")
+        elif shown == in_base:
+            said.append("The answer is still long: name fewer stations, parameters or aggregates.")
+        said.append(f"{totals[0].upper()}{totals[1:]} covers all of them.")
+        return " ".join(said)
     if shown < in_base:
         return (
             f"{head}the first {shown:,} of {total:,} groups{where} are returned, in the answer's "
@@ -1398,7 +1399,7 @@ def fit_statistics(
     held = [series for series in result.series if series.frame.height or series.trends]
     most = MAX_TOOL_SERIES
     if per_series := max((len(series.trends or []) for series in held), default=0):
-        most = min(most, max(1, _MAX_TOOL_TRENDS // per_series))
+        most = min(most, max(1, _MAX_TOOL_TRENDS.get(fmt, _MAX_TOOL_TRENDS["json"]) // per_series))
     many = len(held) > most
     if (
         size <= ANSWER_BUDGET

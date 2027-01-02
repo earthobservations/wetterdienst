@@ -23,13 +23,14 @@ from fastapi.testclient import TestClient
 
 from tests import compact_reader
 from tests.model.statistics_stub import DAILY, at, serve_custom
-from wetterdienst.model.group_statistics import _over, parse_statistics
+from wetterdienst.model.group_statistics import _over, _whole_edges, parse_statistics
 from wetterdienst.model.option_grammar import RowSelectionError
+from wetterdienst.model.reference import reference_plan
 from wetterdienst.model.row_selection import MAX_TRENDS
 from wetterdienst.model.trend import lag1_is_large, trend_of
 from wetterdienst.options import Options
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
-from wetterdienst.ui.budget import _cut_statistics
+from wetterdienst.ui.budget import ANSWER_BUDGET, _cut_statistics
 from wetterdienst.ui.cli import cli
 from wetterdienst.ui.limits import ProblemError, check_trend_count
 from wetterdienst.ui.restapi import app
@@ -322,17 +323,17 @@ def test_cli_has_a_trend_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     assert json.loads(result.stdout)["series"][0]["trends"][0]["slope_per_decade"] == 1.5
 
 
-def test_tool_answer_of_many_trends_keeps_within_the_budget(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Trends are not cut as groups are, so a tool lists no more series than have 240 of them."""
+def _ask_tool(monkeypatch: pytest.MonkeyPatch, stations: int, **arguments: Any) -> str:  # noqa: ANN401
+    """Call the MCP tool for the trends of five aggregates by month of `stations` stations."""
     pytest.importorskip("fastmcp")
     from fastmcp import Client  # noqa: PLC0415
 
     from wetterdienst.ui.mcp import build_mcp_server  # noqa: PLC0415
 
-    ids = [f"{n:05d}" for n in range(1, 13)]
+    ids = [f"{n:05d}" for n in range(1, stations + 1)]
     one = {at(year, month, 1): float(year - 2000 + month) for year in range(2001, 2016) for month in range(1, 13)}
     serve_custom(monkeypatch, dict.fromkeys(ids, one), parameter="precipitation_amount")
-    arguments = {
+    call_arguments = {
         **_QUERY,
         "stations": ",".join(ids),
         "aggregate": "mean,max,min,count,sum",
@@ -340,14 +341,20 @@ def test_tool_answer_of_many_trends_keeps_within_the_budget(monkeypatch: pytest.
         "trend": True,
         "max_missing": 31,
         "parameters": "daily/climate_summary/precipitation_amount",
+        **arguments,
     }
 
     async def call() -> Any:  # noqa: ANN401
         async with Client(build_mcp_server(app)) as client:
-            return await client.call_tool("statistics", arguments)
+            return await client.call_tool("statistics", call_arguments)
 
-    text = asyncio.run(call()).content[0].text
-    assert len(text) <= 40_000
+    return asyncio.run(call()).content[0].text
+
+
+def test_tool_answer_of_many_trends_keeps_within_the_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Trends are not cut as groups are, so a tool lists no more series than have 240 of them."""
+    text = _ask_tool(monkeypatch, 12)
+    assert len(text) <= ANSWER_BUDGET
     read = compact_reader.statistics(compact_reader.parse(text))
     assert 1 <= len(read["series"]) <= 4
     assert all(len(s["trends"]) == 60 for s in read["series"])
@@ -364,7 +371,7 @@ def test_gaps_in_the_trends_are_said_whatever_rows_are_left(monkeypatch: pytest.
     result = _run(max_missing=1, **option)
     assert result.series[0].trends[0]["last_year"] == 2015
     [warning] = [w for w in result.warnings if w["code"] == "gaps-allowed"]
-    assert "1 group lacks 1 value and is in the trends because" in warning["message"]
+    assert "1 group lacks 1 value and is taken as complete because" in warning["message"]
 
 
 def test_a_running_year_of_unknown_completeness_is_no_year_of_the_trend() -> None:
@@ -394,3 +401,39 @@ def test_more_trends_than_a_request_computes_are_refused() -> None:
     check_trend_count(MAX_TRENDS, MAX_TRENDS)
     with pytest.raises(ProblemError, match="leave `month` out of `by`"):
         check_trend_count(MAX_TRENDS + 1, MAX_TRENDS)
+
+
+@pytest.mark.parametrize("option", [{}, {"having": "mean>100000"}])
+def test_per_none_keeps_the_trends_of_every_station(monkeypatch: pytest.MonkeyPatch, option: dict) -> None:
+    """`first` and `having` rank or choose groups across stations; no trend goes with them."""
+    one = {at(year, month, 1): float(year - 2000 + month) for year in range(2001, 2016) for month in range(1, 13)}
+    serve_custom(monkeypatch, {"01048": one, "04411": one})
+    request = DwdObservationRequest(parameters=DAILY).filter_by_station_id(("01048", "04411"))
+    result = request.values().statistics(
+        "mean", by="year", per="none", first=1, sort="year", trend=True, max_missing=366, **option
+    )
+    assert [len(series.trends) for series in result.series] == [1, 1]
+
+
+def test_a_year_cut_short_is_no_year_of_unknown_completeness() -> None:
+    """The first and the last year are left out where they hold far fewer values than the others."""
+    plan = parse_statistics("mean", by="year", trend=True)
+    frame = pl.DataFrame({"year": list(range(2001, 2008)), "searched": [19, 120, 40, 0, 122, 121, 15]})
+    assert _whole_edges(plan, frame).to_list() == [False, True, True, True, True, True, False]
+
+
+def test_the_reference_years_make_no_trends() -> None:
+    """They are not answered, and the limit does not count them."""
+    plan = parse_statistics("mean", by="year", trend=True, reference="1991/2020")
+    assert not reference_plan(plan, "daily").trend
+
+
+@pytest.mark.parametrize("fmt", ["json", "ndjson", "compact"])
+@pytest.mark.parametrize("stations", [3, 12])
+def test_tool_answer_with_trends_keeps_within_the_budget_in_every_format(
+    monkeypatch: pytest.MonkeyPatch, fmt: str, stations: int
+) -> None:
+    """A trend takes twice the room in JSON, so fewer series are listed there."""
+    answer = _ask_tool(monkeypatch, stations, format=fmt, having="mean>100000")
+    assert len(answer) <= ANSWER_BUDGET
+    assert "No group of the series left out" not in answer
