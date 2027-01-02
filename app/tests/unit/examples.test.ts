@@ -36,11 +36,12 @@ describe('the examples', () => {
     expect(Object.values(en.toolExamples.forecast).filter(label => /cold|warm|hot|snow|summer|winter/i.test(label as string))).toEqual([])
   })
 
-  // the years are written out in each language; tests/ui/test_app_examples.py holds the English ones to DWD's records
-  it('name the same years for the stripes in every language', () => {
-    const years = (locale: string) => Object.values(JSON.parse(readFileSync(`i18n/locales/${locale}`, 'utf8')).toolExamples.stripes).map(label => /\d{4}/.exec(label as string)?.[0])
-    const english = years('en.json')
-    for (const locale of readdirSync('i18n/locales'))
-      expect(years(locale), locale).toEqual(english)
+  // the years are written out in each language; tests/ui/test_app_examples.py holds those of the examples to DWD's records
+  it('name the year of the record in every language', () => {
+    for (const locale of readdirSync('i18n/locales')) {
+      const words = JSON.parse(readFileSync(`i18n/locales/${locale}`, 'utf8')).toolExamples.stripes
+      for (const { key, since } of EXAMPLES.stripes)
+        expect(/\d{4}/.exec(words[key])?.[0], `${locale}: ${key}`).toBe(String(since))
+    }
   })
 })

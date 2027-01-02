@@ -20,8 +20,8 @@ name: Tests
 # tests/core/test_interpolate_leave_one_out.py reads the two utils and the fixture of the live example's comparison, and
 # tests/test_app_height_correction.py reads the app's copy of the backend's height correction, and
 # tests/ui/test_app_provider_tools.py the networks the app's provider pages link a tool for, and
-# tests/ui/test_app_examples.py the example links and the English words of them. Those
-# entries are the whole of the app it reads - a test that starts reading more has to widen them. All the translation catalogs under app/i18n and the home page were read here too,
+# tests/ui/test_app_examples.py the example links and the years they name. Those
+# entries are the whole of the app it reads - a test that starts reading more has to widen them. The translation catalogs under app/i18n and the home page were read here too,
 # until app/tests/e2e/i18n-coverage.spec.ts began asking a running backend the same questions.
 on:
   pull_request:
@@ -46,7 +46,6 @@ on:
       - 'app/app/utils/provider-tools.ts'
       # tests/ui/test_app_examples.py holds the years in the climate stripes examples to DWD's records
       - 'app/app/utils/examples.ts'
-      - 'app/i18n/locales/en.json'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'README.md'
@@ -89,7 +88,6 @@ on:
       - 'app/app/utils/provider-tools.ts'
       # tests/ui/test_app_examples.py holds the years in the climate stripes examples to DWD's records
       - 'app/app/utils/examples.ts'
-      - 'app/i18n/locales/en.json'
       - 'pyproject.toml'
       - 'uv.lock'
       - 'README.md'

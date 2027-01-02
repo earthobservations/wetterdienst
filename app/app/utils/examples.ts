@@ -6,6 +6,8 @@ export interface Example {
   /** The words are `toolExamples.<tool>.<key>` */
   key: string
   to: string
+  /** The year the words name: the first of the record shown (tests/ui/test_app_examples.py holds it to DWD's) */
+  since?: number
 }
 
 function explorer(resolution: string, parameter: string, station: string) {
@@ -24,9 +26,9 @@ export const EXAMPLES = {
     { key: 'sunshine', to: explorer('annual', 'sunshine_duration', '01975') },
   ],
   stripes: [
-    { key: 'hohenpeissenberg', to: '/stripes?station=02290' },
-    { key: 'berlin', to: '/stripes?station=00403' },
-    { key: 'frankfurt', to: '/stripes?station=01420' },
+    { key: 'hohenpeissenberg', to: '/stripes?station=02290', since: 1781 },
+    { key: 'berlin', to: '/stripes?station=00403', since: 1719 },
+    { key: 'frankfurt', to: '/stripes?station=01420', since: 1937 },
   ],
   climate: [
     { key: 'hamburg', to: '/climate?station=01975' },

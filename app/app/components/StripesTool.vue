@@ -508,6 +508,14 @@ if (initialQuery.show_source !== undefined && initialQuery.show_source !== null)
 startYear.value = stripesYearFromQuery(initialQuery.start_year)
 endYear.value = stripesYearFromQuery(initialQuery.end_year)
 
+// not where the reader has chosen otherwise while the list was slow or failed: "Show" is theirs to press then
+if (drawExample) {
+  const stop = watch([kind, source, startYear, endYear], () => {
+    drawExample = false
+    stop()
+  })
+}
+
 // a fetch under way is for the station chosen before: it is stopped, and its answer shows nothing
 watch(() => selectedStation.value?.station_id, () => {
   if (isLoading.value)

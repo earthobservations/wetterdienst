@@ -25,7 +25,9 @@ export function useExampleArrival() {
     if (!main)
       return
     stop?.()
-    const page = route.path
+    // an address with a slash at its end is the same page as the example's link without it
+    const trimmed = (path: string) => path.replace(/(?<=.)\/+$/, '')
+    const page = trimmed(route.path)
     const phone = window.matchMedia(PHONE_QUERY).matches
     const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     let focused: HTMLElement = main
@@ -85,7 +87,7 @@ export function useExampleArrival() {
     }
     const timer = setTimeout(end, PATIENCE_MS)
     undo.push(() => clearTimeout(timer), router.afterEach((to) => {
-      if (to.path !== page)
+      if (trimmed(to.path) !== page)
         end()
     }))
     for (const type of READER_MOVES) {

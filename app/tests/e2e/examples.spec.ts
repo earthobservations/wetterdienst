@@ -175,6 +175,32 @@ test.describe('an example on a phone', () => {
   })
 })
 
+test('a year typed while the list of the stripes loads leaves the example to Show', async ({ page, baseURL }) => {
+  const mock = await backend(page, baseURL!)
+  const answer = mock.handlers['stripes/stations']!
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  mock.handlers['stripes/stations'] = async (url, route) => {
+    await held
+    return answer(url, route)
+  }
+  await press(page, 'stripes', en.toolExamples.stripes.hohenpeissenberg)
+  await expect(page).toHaveURL(/station=02290/)
+  await page.getByLabel(en.stripes.startYear).fill('1950')
+  release()
+  await expect(page.getByRole('button', { name: 'Show', exact: true })).toBeEnabled()
+  await expect(page.getByTestId('tool-placeholder')).toBeVisible()
+})
+
+test('an address with a slash at its end still arrives at the result', async ({ page, baseURL }) => {
+  await backend(page, baseURL!)
+  await page.goto('/climate/')
+  await page.getByTestId('tool-examples').getByRole('link', { name: en.toolExamples.climate.hamburg, exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Climate chart/ })).toBeFocused()
+})
+
 test('a link that is opened rather than pressed fills the tool and waits for Show', async ({ page, baseURL }) => {
   await backend(page, baseURL!)
   await page.goto(EXAMPLES.stripes[0]!.to)
