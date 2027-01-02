@@ -211,6 +211,7 @@ def test_the_block_says_what_was_calculated() -> None:
         "value_limits": None,
         "reference": None,
         "normals": False,
+        "trend": False,
     }
     assert metadata["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
     assert metadata["request"]["stations"] == {"filter": "all", "count": 3, "ids": list(STATIONS)}
@@ -535,8 +536,8 @@ def test_the_tool_definition_is_short() -> None:
     # which is 164 more (GH-4319); 8,284 with the compact text as the default of the tool: the sentence of the
     # description and the `format` option, 351 more (GH-4513); 8,300 measured with the clause on `mean(°C)`;
     # 8,167 at the reference after GH-4622, 7,742 without titles (GH-4318); more with `plausibility`, as `values`
-    # takes it (GH-5379); 8,410 with `reference` and `normals` (GH-4797)
-    assert size < 8450, size
+    # takes it (GH-5379); 8,410 with `reference` and `normals` (GH-4797); 8,532 with `trend` (GH-4796)
+    assert size < 8550, size
     assert tool["title"] == "Count, average or add up values per year, month, day or hour"
     properties = tool["input_schema"]["properties"]
     assert "aggregate" in tool["input_schema"]["required"]

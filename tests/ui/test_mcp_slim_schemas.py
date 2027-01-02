@@ -1347,10 +1347,10 @@ def test_the_rest_document_keeps_the_title_of_every_option() -> None:
     assert _query_parameters("stations")["latitude"]["schema"]["title"] == "Latitude"
     assert _query_parameters("stations")["wmo_id"]["schema"]["title"] == "Wmo Id"
     # the document is the one the tools are made from, and making them did not touch it: the query parameters
-    # of the 15 tools' routes hold the 190 titles the tools lost
+    # of the 15 tools' routes hold the 191 titles the tools lost
     assert _tools()
     held = sum(len(_titles(_query_parameters(name))) for name in _tools())
-    assert held >= 190, held
+    assert held >= 191, held
 
 
 def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
@@ -1370,7 +1370,7 @@ def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
         with_titles = asyncio.run(listed())
 
     # the stand-in for the old behaviour does hold the titles, so the comparison means something
-    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 190
+    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 191
     assert {name: _stripped(schema) for name, schema in with_titles.items()} == {
         name: tool.input_schema for name, tool in _tools().items()
     }
@@ -1413,14 +1413,14 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
     gauges (GH-5282), 39,787 with `max_missing_run` of `statistics`
     (GH-5367), 39,881 with its `longest_run` (GH-4778), 40,197 with its `plausibility`
     (GH-5379), 40,397 with its median and percentiles (GH-4778), 40,608 with its `timezone` (GH-4779), 40,914 with
-    its `reference` and `normals` (GH-4797).
+    its `reference` and `normals` (GH-4797), 41,036 with its `trend` (GH-4796).
     """
     sizes = {
         name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 40_914, sizes
+    assert sum(sizes.values()) == 41_036, sizes
 
 
 @pytest.mark.parametrize("tool", ["interpolate", "summarize"])

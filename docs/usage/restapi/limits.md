@@ -17,6 +17,7 @@ curl -G "https://wetterdienst.eobs.org/api/v1/version"
 | `files` | 1,000 | files one request asks a data provider for, see below | `WD_RESTAPI_MAX_FILES` |
 | `groups` | 50,000 | groups of a [`statistics`](statistics.md) answer | `WD_RESTAPI_MAX_GROUPS` |
 | `series` | 100 | series (stations × parameters) of a `statistics` request | none |
+| `trends` | 1,500 | trends of a `statistics` request with [`trend`](statistics.md#trend-over-the-years) | none |
 | `image_points` | 100,000 | points of a [chart](charts.md#image-size) | none |
 
 | Setting | Default | What it does |

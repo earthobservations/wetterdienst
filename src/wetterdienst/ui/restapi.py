@@ -57,7 +57,7 @@ from wetterdienst.io.formats import COMPACT_MEDIA_TYPE, FORMATS, PARQUET_MEDIA_T
 from wetterdienst.metadata.aliases import DEPRECATED_PARAMETER
 from wetterdienst.metadata.renamed import removed_network
 from wetterdienst.metadata.resolution import Resolution
-from wetterdienst.model.group_statistics import GroupsOverLimitError
+from wetterdienst.model.group_statistics import GroupsOverLimitError, parse_statistics
 from wetterdienst.model.metadata import CoverageParameter, Extent  # noqa: TC001, needed at runtime by pydantic
 from wetterdienst.model.reference import covers_window, parse_reference, stations_of_window
 from wetterdienst.model.request import TimeseriesRequest
@@ -79,6 +79,7 @@ from wetterdienst.model.result import (
 from wetterdienst.model.row_selection import (
     MAX_REPORTED_SERIES,
     MAX_TOOL_SERIES,
+    MAX_TRENDS,
     RowSelectionError,
     RowsOverLimitError,
     Searched,
@@ -158,6 +159,7 @@ from wetterdienst.ui.core import (
     resolve_network,
     row_options_of,
     set_logging_level,
+    statistics_options_of,
 )
 from wetterdienst.ui.limits import (
     Limits,
@@ -169,6 +171,7 @@ from wetterdienst.ui.limits import (
     check_series_count,
     check_station_count,
     check_stations_in_reach,
+    check_trend_count,
     cut_to_stations_read,
     estimate_largest_station_rows,
     estimate_largest_station_rows_read,
@@ -930,6 +933,26 @@ class _StatisticsOverGroups(TypedDict):
     mean: float | None
 
 
+class _StatisticsTrend(TypedDict):
+    """The trend of one aggregate of a series over its complete years, with `trend`."""
+
+    aggregate: str
+    # only with `month` in `by`
+    month: NotRequired[int]
+    # the unit of the values of the aggregate, null for `count` and `longest_run`
+    unit: str | None
+    unit_symbol: str | None
+    # null where the years are too few or too far apart (`n`, `missing_years`)
+    slope_per_decade: float | None
+    ci95: list[float] | None
+    p_value: float | None
+    n: int
+    first_year: int | None
+    last_year: int | None
+    missing_years: int
+    lag1: float | None
+
+
 class _StatisticsReference(TypedDict):
     """How complete the reference period of a series is (`reference`)."""
 
@@ -968,6 +991,8 @@ class _StatisticsSeries(TypedDict):
     over_groups: dict[str, _StatisticsOverGroups]
     # with `reference`: how complete the reference of the series' groups is
     reference: NotRequired[_StatisticsReference]
+    # with `trend`
+    trends: NotRequired[list[_StatisticsTrend]]
     # `rank` (`per=none`), the columns of `by`, each aggregate (and `<aggregate>_at` for `min`, `max`, `earliest`,
     # `latest`, `longest_run`), then with `reference` `normal`, `anomaly`, `percent_of_normal` (of a `sum`) and
     # `reference_years`, then `searched`, `expected`, `missing_run` (only with `max_missing_run`) and `complete`.
@@ -1514,7 +1539,7 @@ def _declare_problem_schema(schema: dict[str, Any]) -> None:
             },
             "limit": {
                 "type": "string",
-                "enum": ["stations", "rows", "stream_rows", "groups", "series", "image_points"],
+                "enum": ["stations", "rows", "stream_rows", "groups", "series", "trends", "image_points"],
                 "description": "Of `limit-exceeded`: the limit the request passes.",
             },
             "maximum": {"type": "integer", "description": "Of `limit-exceeded`: the value of that limit."},
@@ -3089,7 +3114,12 @@ def _check_statistics_limits(
         if not covers_window(stations, window):
             also = cut_to_stations_read(stations_of_window(stations, *window), stations)
     _check_values_limits(stations, limits, streamed=False, chooses=True, hold=False, also=also)
-    check_series_count(selected_station_count(stations) * len(stations.parameters), MAX_REPORTED_SERIES)
+    series = selected_station_count(stations) * len(stations.parameters)
+    check_series_count(series, MAX_REPORTED_SERIES)
+    if request is not None and request.trend:
+        plan = parse_statistics(request.aggregate, **statistics_options_of(request))
+        numbers = sum(name not in ("earliest", "latest") for name in plan.aggregate)
+        check_trend_count(series * numbers * (12 if "month" in plan.by else 1), MAX_TRENDS)
     if limits.max_rows_in_flight:
         _hold_station_rows(stations, limits, one_body=False, chooses=True, first=None, max_rows=None, also=also)
 

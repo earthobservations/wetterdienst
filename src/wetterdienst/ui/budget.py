@@ -51,6 +51,7 @@ import copy
 import datetime as dt
 import json
 import logging
+import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -1206,10 +1207,16 @@ def fit_station_ids(
 def _cut_statistics(result: StatisticsResult, groups: int) -> tuple[StatisticsResult, int, int]:
     """Keep the first `groups` groups of the answer (by rank under `per=none`), and the series that hold them.
 
-    A series left with no group is left out (the totals still count it). Gives the cut result, the groups it holds and
-    the series it lists.
+    A series left with no group is left out (the totals still count it), but with `trend`, whose trends are the answer
+    for a series whatever groups it keeps. Gives the cut result, the groups it holds and the series it lists.
     """
-    cut = result.head(groups, drop_empty=True)
+    cut = result.head(groups, drop_empty=not result.plan.trend)
+    if result.plan.trend:
+        # a series with no group and no trend (`month` in `by` gives a trend per month it has) says nothing
+        empty = [s for s in cut.series if s.frame.is_empty() and not s.trends]
+        if empty:
+            kept = [s for s in cut.series if not any(s is e for e in empty)]
+            cut = replace(cut, series=kept, left_out=[*cut.left_out, *empty])
     return cut, sum(s.frame.height for s in cut.series), len(cut.series)
 
 
@@ -1219,20 +1226,26 @@ def _first_series(result: StatisticsResult, count: int) -> list[SeriesStatistics
     Under `per=none` the series with the best groups, by rank over all parameters (the order `head` cuts groups in), so
     that the series of one parameter are not all taken before another parameter's best; otherwise the first.
     """
-    held = [series for series in result.series if series.frame.height]
+    held = [series for series in result.series if series.frame.height or series.trends]
     if result.plan.per_station:
         return held[:count]
     order = {key: n for n, key in enumerate(dict.fromkeys((s.resolution, s.dataset, s.parameter) for s in held))}
     ranked = sorted(
         enumerate(held),
         key=lambda item: (
-            item[1].frame.get_column("rank").min(),
+            # a series with trends and no group comes last
+            item[1].frame.get_column("rank").min() if item[1].frame.height else math.inf,
             order[(item[1].resolution, item[1].dataset, item[1].parameter)],
             item[0],
         ),
     )
     chosen = {n for n, _ in ranked[:count]}
     return [series for n, series in enumerate(held) if n in chosen]
+
+
+#: the most trends a tool's answer lists, by format: they are not cut as groups are, so the series are. A trend is some
+#: 90 characters of the compact text and some 200 of JSON
+_MAX_TOOL_TRENDS = {"compact": 240, "json": 120}
 
 
 #: where the totals of a cut answer are, in the JSON and in the compact text (a line of its header)
@@ -1258,6 +1271,28 @@ def _statistics_note(
     The totals are `metadata.search.totals` of the JSON and the `search_totals` line of the compact text (`fmt`).
     """
     totals = _TOTALS_IN_COMPACT if fmt == "compact" else _TOTALS_IN_JSON
+    if plan.trend:
+        said = []
+        if shown < in_base:
+            # with series left out (`per=none`: not the last ones) these are not the first groups of the whole answer
+            which = (
+                f"{shown:,} of {total:,} groups are returned, the first of the series listed in the answer's order"
+                if series < listed
+                else f"the first {shown:,} of {total:,} groups are returned, in the answer's order"
+            )
+            said.append(f"{head}{which}.")
+        said.append("A series' `trends` are of all its groups.")
+        if series < listed:
+            said.append(
+                f"The answer lists {series:,} of {listed:,} series: name fewer stations, parameters or aggregates for "
+                "the trends of the others."
+            )
+        elif shown < in_base and plan.per_station and plan.first is None:
+            said.append("For fewer groups, add `first=1` with `sort=year`.")
+        elif shown == in_base:
+            said.append("The series with no group and no trend are left out.")
+        said.append(f"{totals[0].upper()}{totals[1:]} covers all of them.")
+        return " ".join(said)
     if shown < in_base:
         return (
             f"{head}the first {shown:,} of {total:,} groups{where} are returned, in the answer's "
@@ -1352,28 +1387,37 @@ def _statistics_have_room(
     return _size_in(body, fmt, block) + _ROOM_FOR_DIGITS <= ANSWER_BUDGET
 
 
-def fit_statistics(
+def fit_statistics(  # noqa: C901
     result: StatisticsResult,
     fmt: str,
     content: str | bytes,
     metadata: StatisticsMetadata,
     render: Callable[[StatisticsResult, StatisticsMetadata], tuple[str | bytes, StatisticsMetadata]],
+    *,
+    most_series: int | None = None,
 ) -> tuple[str | bytes, StatisticsMetadata]:
     """Cut the answer of a `statistics` tool call to the budget, keeping the first groups in the order of the answer.
 
     An answer lists at most `MAX_TOOL_SERIES` series that have a group, each with a header of its own (under `per=none`
-    those with the best groups over all parameters); one of more says so, and is not a cut to the budget. Where it fits
+    those with the best groups over all parameters), and with `trend` no more than have `_MAX_TOOL_TRENDS` trends
+    together; one of more says so, and is not a cut to the budget. Where it fits
     it is otherwise unchanged. Otherwise the first groups that fit are kept, in the order the answer has them (the order
     of `sort`, or the columns of `by`, series by series; by rank under `per=none`), and the `answer-truncated` warning
     of its block says how many of how many are shown (a whole answer has room for it, GH-4525). What the block and each
     series' `over_groups` say covers all the groups: the totals of `metadata.search` (with `groups_returned`, the
     groups shown) and the statistics over the groups are not cut, only the rows. Where not even one group fits beside
     them the first is kept and the note says that the answer is still over the budget. `render` writes the answer for
-    a cut result and the block it is given.
+    a cut result and the block it is given. With `trend`, whose rows are not cut, an answer still over the budget with
+    one group is tried again with fewer series (`most_series`).
     """
     size = _size_in(content, fmt, metadata)
-    held = [series for series in result.series if series.frame.height]
-    many = len(held) > MAX_TOOL_SERIES
+    held = [series for series in result.series if series.frame.height or series.trends]
+    most = MAX_TOOL_SERIES
+    if per_series := max((len(series.trends or []) for series in held), default=0):
+        most = min(most, max(1, _MAX_TOOL_TRENDS.get(fmt, _MAX_TOOL_TRENDS["json"]) // per_series))
+    if most_series is not None:
+        most = min(most, most_series)
+    many = len(held) > most
     if (
         size <= ANSWER_BUDGET
         and not many
@@ -1381,7 +1425,7 @@ def fit_statistics(
     ):
         return content, metadata
     if many:
-        chosen = _first_series(result, MAX_TOOL_SERIES)
+        chosen = _first_series(result, most)
         base = replace(
             result,
             series=chosen,
@@ -1434,7 +1478,11 @@ def fit_statistics(
     if best is None:
         attempt(1, honest=True)
         best = 1
-    body, block, _ = tried[best]
+    body, block, over = tried[best]
+    listed = min(len(held), most)
+    if result.plan.trend and over > ANSWER_BUDGET and listed > 1:
+        # the trends and what heads a series are not cut with the groups: list fewer series
+        return fit_statistics(result, fmt, content, metadata, render, most_series=listed * 2 // 3 or 1)
     log.info(f"Cut a statistics answer of {total} groups to {best} to stay within the budget.")
     return body, block
 

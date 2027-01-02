@@ -1767,6 +1767,14 @@ _NormalsField = Annotated[
         "No `timestamp`.",
     ),
 ]
+_TrendField = Annotated[
+    bool,
+    Field(
+        description="Add `series[].trends`: the Theil-Sen slope of each aggregate per decade over the complete years, "
+        "its 95 % range and the Mann-Kendall `p_value`. `by=year`, or `year,month` for one per calendar month. Not "
+        "corrected for serial correlation; nothing is homogenised. Not with `format=csv`.",
+    ),
+]
 _HavingField = Annotated[
     str | None,
     Field(
@@ -1901,6 +1909,7 @@ class StatisticsRequest(_RefusesRenamedParameters):
     timezone: _TimezoneField = None
     reference: _ReferenceField = None
     normals: _NormalsField = False
+    trend: _TrendField = False
     having: _HavingField = None
     sort: _StatisticsSortField = None
     first: _StatisticsFirstField = None
@@ -1979,7 +1988,11 @@ class StatisticsRequest(_RefusesRenamedParameters):
                 max_rows=self.max_rows,
                 reference=self.reference,
                 normals=self.normals,
+                trend=self.trend,
             )
+            if self.trend and self.format == "csv":
+                message = "CSV holds the groups alone and no trend: ask for format=json, compact or ndjson"
+                _raise_rule_errors(self, [_rule_error("row_selection", message, ("trend",), self.trend)])
             if self.normals and self.timestamp:
                 message = "the normals are those of the reference period: leave `timestamp` out"
                 _raise_rule_errors(self, [_rule_error("row_selection", message, ("timestamp",), self.timestamp)])
@@ -3783,6 +3796,7 @@ def statistics_options_of(request: StatisticsRequest) -> dict[str, Any]:
         "max_rows": request.max_rows,
         "reference": request.reference,
         "normals": request.normals,
+        "trend": request.trend,
     }
 
 

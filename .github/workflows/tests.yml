@@ -3,8 +3,8 @@ name: Tests
 # What runs where (GH-4214). The offline selection is the check that blocks, so it runs on every pull
 # request and every push to main. The remote suite is a network-bound matrix of ten jobs that cannot
 # block (upstream outages turn it red whatever a change does) and costs about 465 runner-minutes, so
-# a pull request runs one leg of it (Ubuntu, the newest Python, the leg that has the KNMI EDR key)
-# and the whole matrix runs nightly on main and on request. The path filters below belong to the
+# a pull request runs one leg of it (Ubuntu, the newest Python, the leg that has the KNMI EDR key),
+# with the `remote` tests alone, and the whole matrix runs the whole suite nightly on main and on request. The path filters below belong to the
 # pull request and push events; a schedule and a dispatch run everything.
 #
 # The matrix is ten jobs of a network-bound suite, so it is worth being precise about what can
@@ -260,10 +260,16 @@ jobs:
           WD_AUTH__AEMET: ${{ secrets.WD_AUTH__AEMET }}
           WD_AUTH__KNMI_EDR: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && secrets.WD_AUTH__KNMI_EDR || '' }}
           WD_AUTH__CEDA: ${{ secrets.WD_AUTH__CEDA }}
-        # pytest stops five minutes before the job's limit (`timeout-minutes` above) and says what has failed (GH-5285)
+        # pytest stops five minutes before the job's limit (`timeout-minutes` above) and says what has failed and what
+        # did not run (GH-5285, GH-5458). A pull request runs the `remote` tests alone: its other tests are what the
+        # `offline` job below runs on the same OS and Python. The nightly and manual runs run everything, on every leg
         run: |
           export WD_TEST_DEADLINE=$((JOB_STARTED + (JOB_MINUTES - 5) * 60))
-          uv run poe test
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            uv run poe "test:remote"
+          else
+            uv run poe test
+          fi
 
   # Resolve every *direct* dependency to the lowest version its specifier allows and run the
   # suite against that. This is what catches calls to arguments/symbols that only exist in

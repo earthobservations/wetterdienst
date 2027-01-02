@@ -820,6 +820,12 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "The `reference` normals alone: `by=month`, no `timestamp`.",
     ),
     _short(
+        "trend",
+        "statistics",
+        "9dd5257821d9",
+        "Adds `trends`: slope per decade and `p_value`; `year` in `by`.",
+    ),
+    _short(
         "language",
         "alerts",
         "1a8f06a4073c",

@@ -655,6 +655,7 @@ class StatisticsOptions(BaseModel):
     )
     reference: str | None = Field(description="The reference period of the normals, as `1991/2020`; null: none.")
     normals: bool = Field(description="Whether the groups are the normals of `reference` alone.")
+    trend: bool = Field(description="Whether each series has `trends`.")
 
 
 class StatisticsTotals(BaseModel):

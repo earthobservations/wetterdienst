@@ -2071,6 +2071,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         max_rows: int | str | None = None,
         reference: str | None = None,
         normals: bool = False,
+        trend: bool = False,
     ) -> StatisticsResult:
         """Count, average, add up or take the extremes of each station's values per year, month, day or hour.
 
@@ -2091,6 +2092,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         `sum`, `percent_of_normal`; `by` needs a `year` and `aggregate` is one of `mean`, `sum` and `count`. With
         `normals` the answer is the normals alone (`by=month`, `month,day` or none), and the request names no window.
         The reference years are read whatever window and periods the stations were asked with (`model/reference.py`).
+
+        With `trend` each series of `series` has `trends`: the Theil-Sen slope of each aggregate over the years and the
+        Mann-Kendall `p_value`, with `month` in `by` one for each calendar month; `by` needs a `year`
+        (`model/trend.py`).
 
         Each station is reduced to its groups as it is read and its rows let go, so that what is held is the groups
         and not the readings. A group that is not over yet is incomplete: its `mean`, `sum` and percentiles are null
@@ -2120,6 +2125,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             max_rows=max_rows,
             reference=reference,
             normals=normals,
+            trend=trend,
         )
         if plan.normals:
             assert plan.reference is not None  # noqa: S101
@@ -2154,6 +2160,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                     max_rows=max_rows,
                     reference=reference,
                     normals=normals,
+                    trend=trend,
                 )
         run = StatisticsRun.for_stations(self._sr, plan, unit_of=self._unit_of, held_groups_limit=self._held_rows_limit)
         self._reference = None

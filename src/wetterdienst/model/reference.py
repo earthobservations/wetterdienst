@@ -212,6 +212,7 @@ def reference_plan(plan: StatisticsPlan, resolution: str) -> StatisticsPlan:
         plan,
         reference=None,
         normals=False,
+        trend=False,
         by=by,
         conditions=tuple(c for c in plan.conditions if c.column != "year"),
         having=(),

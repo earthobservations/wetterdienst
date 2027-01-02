@@ -917,18 +917,14 @@ def test_the_listing_of_stations_is_what_the_command_line_writes(
 # --- the timeout -------------------------------------------------------------------------------------------------
 
 
-def test_a_request_over_the_timeout_is_a_504_problem(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_request_over_the_timeout_is_a_504_problem(monkeypatch: pytest.MonkeyPatch) -> None:
     """The answer is a 504 of the kind `request-timeout` with `Retry-After`, sent when the timeout is over."""
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
     # the handler waits for the end of the test, so that an answer in hand proves the 504 did not wait for it
     release, _begun, ended = _blocking_values(monkeypatch)
 
     started = time.monotonic()
-    try:
-        response = client.get("/api/v1/values", params=_VALUES, headers={"X-Request-ID": "slow-1"})
-        still_running = list(ended)
-    finally:
-        release.set()
+    response, still_running = _answer_before(release, lambda: list(ended), headers={"X-Request-ID": "slow-1"})
 
     assert still_running == []
     # not before the timeout is over (a bound that holds on any runner, a slow one answers later, not earlier)
@@ -960,9 +956,7 @@ def test_the_timeout_leaves_the_rest_alone(client: TestClient, monkeypatch: pyte
     assert client.get("/api/v1/values", params=_VALUES).status_code == 400
 
 
-def test_a_stream_is_held_to_the_timeout_between_its_chunks(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_stream_is_held_to_the_timeout_between_its_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
     """A stream may outlast the timeout; a chunk that takes longer ends it with a `request-timeout` error.
 
     The one gap that may not exceed the timeout is a pause of a quarter of it, so a runner that is slow by a
@@ -973,49 +967,48 @@ def test_a_stream_is_held_to_the_timeout_between_its_chunks(
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "2")
     result = _values_result_of_shape("long")
     _stub_stream(monkeypatch, [])
-    never = threading.Event()
+    never, ended = threading.Event(), []
 
     def query(_reader: object) -> Iterator[ValuesResult]:
         yield _chunk_of(result, "01048")
         time.sleep(0.5)
         yield _chunk_of(result, "01049")
-        never.wait(30)
+        never.wait(_HANG)
+        ended.append("done")
         yield _chunk_of(result, "01050")
 
     monkeypatch.setattr(type(result.stations.request)._values, "query", query)  # noqa: SLF001
 
-    try:
-        lines = _lines(client.get("/api/v1/values", params={**_VALUES, "format": "ndjson"}))
-    finally:
-        never.set()
+    response, late = _answer_before(never, lambda: list(ended), format="ndjson")
+    lines = _lines(response)
 
+    assert late == []
     ids = [line.get("station_id") for line in lines[1:-1]]
     assert set(ids) == {"01048", "01049"}
     assert lines[-1]["error"]["type"] == "urn:wetterdienst:problem:request-timeout"
     assert lines[-1]["error"]["status"] == 504
 
 
-def test_a_csv_stream_that_is_too_slow_is_cut(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_csv_stream_that_is_too_slow_is_cut(monkeypatch: pytest.MonkeyPatch) -> None:
     """CSV has no place to say the timeout: the stream stops, and the connection is cut."""
     # the first chunk must come within the timeout, the second never does: it waits for the end of the test, which
     # is as late as any timeout can make it (see the stream above)
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "2")
     result = _values_result_of_shape("long")
     _stub_stream(monkeypatch, [])
-    never = threading.Event()
+    never, ended = threading.Event(), []
 
     def query(_reader: object) -> Iterator[ValuesResult]:
         yield _chunk_of(result, "01048")
-        never.wait(30)
+        never.wait(_HANG)
+        ended.append("done")
         yield _chunk_of(result, "01049")
 
     monkeypatch.setattr(type(result.stations.request)._values, "query", query)  # noqa: SLF001
 
-    try:
-        response = client.get("/api/v1/values", params={**_VALUES, "format": "csv"})
-    finally:
-        never.set()
+    response, late = _answer_before(never, lambda: list(ended), format="csv")
 
+    assert late == []
     # the status was sent with the first chunk; the second never comes
     assert response.status_code == 200
     assert "01049" not in response.text
@@ -1114,6 +1107,26 @@ def _async_client() -> Any:  # noqa: ANN401
     return httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=restapi.app, raise_app_exceptions=False), base_url="http://testserver"
     )
+
+
+def _answer_before(
+    release: threading.Event, look: Callable[[], list[str]], *, headers: dict[str, str] | None = None, **params: str
+) -> tuple[Any, list[str]]:
+    """Ask for values, and give the answer with what `look` saw when it was there; only then let the handler go.
+
+    Not with the `TestClient`: it ends its event loop with the request, and from anyio 4.17 on that waits for the
+    threads the request has left behind. A server's loop goes on, as the one here does.
+    """
+
+    async def ask() -> tuple[Any, list[str]]:
+        try:
+            async with _async_client() as client:
+                response = await client.get("/api/v1/values", params={**_VALUES, **params}, headers=headers)
+                return response, look()
+        finally:
+            release.set()
+
+    return asyncio.run(ask())
 
 
 def _blocking_values(monkeypatch: pytest.MonkeyPatch) -> tuple[threading.Event, list[str], list[str]]:

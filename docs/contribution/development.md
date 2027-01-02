@@ -68,6 +68,7 @@ The group exists because uv locks `eccodes` without the library, so `--extra buf
 | --- | --- |
 | `uv run poe "test:offline"` | everything that needs no internet, as CI does on a pull request |
 | `uv run poe test` | the whole suite, the tests that need the internet included |
+| `uv run poe "test:remote"` | the tests that need the internet alone, as CI's live leg does on a pull request |
 | `uv run pytest -k test_cli` | tests by module or function name |
 | `uv run pytest -m "not (remote or slow)"` | tests by marker |
 
