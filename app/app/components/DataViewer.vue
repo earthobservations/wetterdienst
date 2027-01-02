@@ -1353,7 +1353,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
       />
 
       <!-- Content -->
-      <UCard ref="card" data-tour="result" tabindex="-1" role="group" :aria-labelledby="dataTitleId" :aria-describedby="!valuesPending && answerWarnings.length ? warningsId : undefined" class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-ring)" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">
+      <UCard ref="card" data-tour="result" :data-example-view="viewMode === 'graph' && !valuesPending && allValues.length ? '' : undefined" tabindex="-1" role="group" :aria-labelledby="dataTitleId" :aria-describedby="!valuesPending && answerWarnings.length ? warningsId : undefined" class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--app-focus-ring)" :ui="{ body: valuesPending ? 'flex items-center justify-center min-h-40' : '' }">
         <div v-if="valuesPending" class="flex items-center justify-center py-12">
           <UIcon name="i-ph-circle-notch" class="w-8 h-8 animate-spin text-primary-600 dark:text-primary-500" />
         </div>

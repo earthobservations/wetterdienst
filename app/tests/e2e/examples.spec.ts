@@ -60,6 +60,14 @@ async function backend(page: Page, baseURL: string) {
 
 const all = (Object.keys(EXAMPLES) as ExampleTool[]).flatMap(tool => EXAMPLES[tool].map(example => ({ tool, ...example, label: en.toolExamples[tool][example.key] as string })))
 
+/** Whether the top of what an example shows is on the screen, below the header, with more than a sliver under it; for the Explorer, of its chart */
+function seen(page: Page, tool: ExampleTool) {
+  return page.locator(tool === 'explorer' ? '[data-example-view]' : '[data-example-result]').first().evaluate((element) => {
+    const { top } = element.getBoundingClientRect()
+    return top > 55 && window.innerHeight - top > window.innerHeight / 4
+  })
+}
+
 async function press(page: Page, tool: ExampleTool, label: string) {
   await page.goto(PAGES[tool])
   await page.getByTestId('tool-examples').getByRole('link', { name: label, exact: true }).click()
@@ -76,14 +84,41 @@ test.describe('an example on a wide window', () => {
       await expect(page.getByTestId('tool-examples')).toHaveCount(0)
       // the link is gone: the focus is on the result, not on the body
       await expect(page.locator('[data-example-result]').first()).toBeFocused()
-      // only a phone goes to the result
-      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      // in sight, whether it was there already or the page went to it
+      await expect.poll(() => seen(page, tool)).toBe(true)
+      // a result that is in view as the page stands does not move it
+      if (tool === 'forecast' || tool === 'stripes' || tool === 'climate' || tool === 'compare')
+        expect(await page.evaluate(() => window.scrollY)).toBe(0)
       // and the map of the heavy rainfall goes to the point, which is near enough to see its cell
       if (tool === 'kostra')
         await expect.poll(() => page.locator('.leaflet-tile').evaluateAll(tiles => Math.max(0, ...tiles.map(tile => Number(/\/(\d+)\/\d+\/\d+\.png/.exec((tile as HTMLImageElement).src)?.[1] ?? 0))))).toBeGreaterThanOrEqual(9)
     })
   }
 })
+
+// both cases of the rule: a window that holds every result, and one too short for those that stand below the choice
+for (const { height, moves, tools } of [
+  { height: 2600, moves: false, tools: Object.keys(EXAMPLES) as ExampleTool[] },
+  { height: 420, moves: true, tools: ['explorer', 'climate', 'kostra'] as ExampleTool[] },
+]) {
+  test.describe(`an example on a wide window of ${height} pixels`, () => {
+    test.use({ viewport: { width: 1280, height } })
+
+    for (const tool of tools) {
+      test(`${tool}: ${moves ? 'the page goes to the result' : 'the page stays, the result being in sight'}`, async ({ page, baseURL }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await backend(page, baseURL!)
+        await press(page, tool, en.toolExamples[tool][EXAMPLES[tool][0]!.key])
+        await expect(RESULTS[tool](page)).toBeVisible()
+        await expect(page.locator('[data-example-result]').first()).toBeFocused()
+        if (moves)
+          await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        else
+          expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      })
+    }
+  })
+}
 
 test.describe('an example on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
@@ -97,7 +132,8 @@ test.describe('an example on a phone', () => {
       const result = page.locator('[data-example-result]').first()
       await expect(result).toBeFocused()
       // below the sticky header, or as far as the page goes
-      await expect.poll(() => result.evaluate((element) => {
+      // for the Explorer, its chart
+      await expect.poll(() => (tool === 'explorer' ? page.locator('[data-example-view]') : result).evaluate((element) => {
         const top = element.getBoundingClientRect().top
         const atEnd = window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2
         return window.scrollY > 0 && top >= 0 && (top < 200 || atEnd)
