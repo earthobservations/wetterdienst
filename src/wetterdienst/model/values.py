@@ -61,7 +61,7 @@ from wetterdienst.model.schema import (
     WIDE_VALUE_DTYPE,
     wide_schema,
 )
-from wetterdienst.model.series_report import counted_from
+from wetterdienst.model.series_report import counted_from, step_of, window_steps
 from wetterdienst.model.station_order import describe_other_matches
 from wetterdienst.model.station_window import NAMED_BY_ID, station_ids_read, warn_left_out, warn_no_station_read
 from wetterdienst.model.unit import UnitConverter
@@ -2460,7 +2460,15 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         if start_date is None or end_date is None:
             return None
         if self._sr.start is not None and self._sr.end is not None:
-            start_date = counted_from(resolution, start_date, cast("dt.datetime | None", stamps.min()))
+            held = window_steps(resolution, window, stamps)
+            if held is not None:
+                # a step the window may or may not hold counts: a share that is not known is not told as complete
+                low, high = held.unsure_low or held.low, held.unsure_high or held.high
+                return count_readings(resolution, cast("dt.datetime", low), cast("dt.datetime", high))
+            start_date = counted_from(resolution, start_date, None)
+        elif not stamps.is_empty():
+            # the span of the series: from the step of its first value to that of its last
+            start_date, end_date = step_of(resolution, start_date), step_of(resolution, end_date)
         return count_readings(resolution, start_date, end_date)
 
     def _get_actual_percentage(

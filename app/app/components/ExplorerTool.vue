@@ -11,6 +11,7 @@ import InterpolationSummarySelection from '~/components/InterpolationSummarySele
 import LoadingProgress from '~/components/LoadingProgress.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
+import ToolExamples from '~/components/ToolExamples.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
 import { comparePath, MAX_SIDES, MIN_SIDES } from '~/utils/compare-link'
 import { addressSettings, selectedRadii, settingsAddress } from '~/utils/explorer-address'
@@ -909,6 +910,25 @@ function fetchData() {
   dataViewerRef.value.fetchData()
 }
 
+// an example pressed is shown once its parameters and station are here, as a chart: its question is about a course, which a table of some hundred rows
+// does not answer (GH-4789). The view is no part of the link, so a link that is opened keeps the table.
+const phone = usePhone()
+if (!props.example && useExampleRun().take('explorer')) {
+  const stop = watch(canFetch, (ready) => {
+    if (!ready)
+      return
+    stop()
+    // not where the reader has chosen otherwise while a list was slow or failed: "Show" is theirs to press then
+    const { resolution, dataset, parameters } = parameterSelectionState.value.selection
+    const stations = stationSelectionState.value.selection.stations.map(station => station.station_id)
+    if (resolution === initialQuery.resolution && dataset === initialQuery.dataset && parameters.join(',') === initialQuery.parameters && stations.join(',') === initialQuery.stations) {
+      // on a phone with the chart's settings closed, so that the chart is in view
+      dataViewerRef.value?.showView('graph', { compact: phone.value })
+      fetchData()
+    }
+  })
+}
+
 // A required date that is missing is said once Show is pressed, not before (GH-4868): the button takes the press for that
 const missingDates = computed(() => {
   const { startDate, endDate } = stationSelectionState.value.dateRange
@@ -1025,6 +1045,7 @@ function removeParameterDistance(id: string, paramName: string) {
 
 <template>
   <div class="page-body">
+    <ToolExamples v-if="!example && !parameterSelectionState.selection.resolution && !stationSelectionState.selection.stations.length && !initialStationIds.length" tool="explorer" />
     <ToolWorkbench>
       <template #setup>
         <ParameterSelection ref="parameterSelectionRef" v-model="parameterSelectionState.selection" :lead-time="selectedLeadTime" auto-select-single data-tour="data" />

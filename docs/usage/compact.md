@@ -1022,7 +1022,7 @@ count them), up to 20 series (the first 20 with a group; `per=none` the 20 with 
 series with no group is listed too, and fewer series are.
 
 The note is the warning `answer-truncated` of the header, which says how many of how many groups are shown and that the
-`search_totals` line and the `over_groups` table cover all of them; the answer is whole only if it would also fit with
+`search_totals` line covers all of them, and the `over_groups` table all groups of the series listed; the answer is whole only if it would also fit with
 the note of a cut of it (GH-4525), so a larger request never returns fewer groups than a smaller one that was whole.
 
 </details>

@@ -908,6 +908,37 @@
     "stationAndPeriod": "Station og periode",
     "placeAndPeriod": "Sted og periode"
   },
+  "toolExamples": {
+    "label": "Prøv et eksempel:",
+    "forecast": {
+      "berlin": "Vejret i Berlin",
+      "hamburg": "Vejret i Hamborg",
+      "zugspitze": "Vejret på Zugspitze"
+    },
+    "explorer": {
+      "temperature": "Bliver det varmere på Hohenpeißenberg?",
+      "rain": "Regn pr. måned i Potsdam",
+      "sunshine": "Solskin pr. år i Hamborg"
+    },
+    "stripes": {
+      "hohenpeissenberg": "Hohenpeißenberg siden 1781",
+      "berlin": "Berlin siden 1719",
+      "frankfurt": "Frankfurt siden 1937"
+    },
+    "climate": {
+      "hamburg": "Klimaet i Hamborg",
+      "zugspitze": "På Zugspitze",
+      "newYork": "Klimaet i New York"
+    },
+    "compare": {
+      "hamburgMunich": "Hamborg eller München?",
+      "zugspitzeHamburg": "Zugspitze mod Hamborg"
+    },
+    "kostra": {
+      "cologne": "Skybrud i Köln",
+      "munich": "Skybrud i München"
+    }
+  },
   "toolPlaceholder": {
     "forecast": "Søg efter en station eller vælg en på kortet for at se dens udsigt",
     "explorer": "Vælg parametre, vælg derefter en station eller et punkt, via søgning eller på kortet, og klik på “Vis” for at indlæse data",
