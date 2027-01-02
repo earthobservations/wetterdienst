@@ -254,6 +254,9 @@ def header_of(block: Mapping[str, Any]) -> list[tuple[str, str]]:
         ("source", text_value(provider["url"])),
         ("processing", text_value(block["processing_note"])),
     ]
+    if dois := provider.get("dataset_dois"):
+        cited = ", ".join(f"doi:{entry['doi']} ({entry['resolution']}/{entry['dataset']})" for entry in dois)
+        lines.insert(3, ("cite", text_value(cited)))
     if request.get("start") is not None or request.get("end") is not None:
         lines.append(("window", f"{_window_bound(request.get('start'))}/{_window_bound(request.get('end'))}"))
     lines.append(("time", "UTC"))

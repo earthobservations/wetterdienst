@@ -61,7 +61,7 @@ if TYPE_CHECKING:
     from wetterdienst import Settings
     from wetterdienst.model.group_statistics import StatisticsResult
     from wetterdienst.model.history import History, TimeseriesHistory
-    from wetterdienst.model.metadata import LicenseModel, ParameterModel, ProviderTerms
+    from wetterdienst.model.metadata import DatasetModel, LicenseModel, ParameterModel, ProviderTerms
     from wetterdienst.model.request import TimeseriesRequest
     from wetterdienst.model.row_selection import Searched
     from wetterdienst.model.unit import Unit
@@ -103,6 +103,14 @@ class _License(TypedDict):
     url: str
 
 
+class _DatasetDoi(TypedDict):
+    """The DOI a provider states for citing one of the datasets asked for."""
+
+    resolution: str
+    dataset: str
+    doi: str
+
+
 class _Provider(TypedDict):
     """Type definition for provider metadata."""
 
@@ -114,6 +122,8 @@ class _Provider(TypedDict):
     # null where the provider states no terms, or asks for no credit
     license: _License | None
     attribution: str | None
+    # only where a dataset asked for has one
+    dataset_dois: NotRequired[list[_DatasetDoi]]
 
 
 class _Producer(TypedDict):
@@ -300,15 +310,17 @@ def describe_provider(
     derived: bool = False,
     calculated: str | None = None,
     image_note: str | None = None,
+    datasets: Iterable[DatasetModel] = (),
 ) -> _Metadata:
     """Give the `provider` and `producer` blocks of an answer: who published the data, under which terms, and us.
 
     And `data_updated_at`, the date the source states for the data, where the answer has one, and the
     `processing_note` that says what wetterdienst did to it, with `derived` for values that were selected or calculated
     (GH-2567); `calculated` adds the sentence of numbers calculated from them besides, and `image_note` what the note
-    says of an image drawn from them.
+    says of an image drawn from them. `datasets` are the ones asked for: `provider.dataset_dois` names those that the
+    provider states a DOI for.
     """
-    return {
+    block: _Metadata = {
         "provider": {
             "name_local": terms.name_local,
             "name_english": terms.name_english,
@@ -322,6 +334,12 @@ def describe_provider(
         "data_updated_at": None if data_updated_at is None else format_timestamp(data_updated_at),
         "processing_note": processing_note(derived=derived, calculated=calculated, image_note=image_note),
     }
+    dois: dict[tuple[str, str], str] = {(d.resolution.name, d.name): d.doi for d in datasets if d.doi}
+    if dois:
+        block["provider"]["dataset_dois"] = [
+            {"resolution": resolution, "dataset": dataset, "doi": doi} for (resolution, dataset), doi in dois.items()
+        ]
+    return block
 
 
 class _CalledMethod:
@@ -401,7 +419,12 @@ def _metadata_of(
     A caller who wants the provider's metadata as an object reads ``stations.request.metadata``. ``derived`` is for
     the values of an interpolation or a summary, which the block's ``processing_note`` then says are calculated.
     """
-    return describe_provider(stations.request.metadata, data_updated_at, derived=derived)
+    return describe_provider(
+        stations.request.metadata,
+        data_updated_at,
+        derived=derived,
+        datasets=[parameter.dataset for parameter in cast("list[ParameterModel]", stations.request.parameters)],
+    )
 
 
 def _result_block(result: object) -> _ResultMetadata:

@@ -39,6 +39,9 @@ _NoaaGhcnMetadataSpec = {
                 {
                     "name": DATASET_NAME_DEFAULT,
                     "name_original": DATASET_NAME_DEFAULT,
+                    # NCEI's "Cite as" of GHCNh:
+                    # ncei.noaa.gov/metadata/geoportal/rest/metadata/item/gov.noaa.ncdc:C01688/html
+                    "doi": "10.25921/jp3d-3v19",
                     "grouped": True,
                     "parameters": [
                         # Relative humidity is calculated from air (dry bulb) temperature and dewpoint temperature
@@ -205,6 +208,9 @@ _NoaaGhcnMetadataSpec = {
                 {
                     "name": DATASET_NAME_DEFAULT,
                     "name_original": DATASET_NAME_DEFAULT,
+                    # NCEI's "Cite as" of GHCN-Daily:
+                    # ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ncdc:C00861
+                    "doi": "10.7289/V5D21VHZ",
                     "grouped": True,
                     "parameters": [
                         # core parameters

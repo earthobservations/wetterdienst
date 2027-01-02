@@ -18,6 +18,25 @@ What the project does with the data (how it asks the providers, what it caches, 
 the providers that need a key say about sharing it, and what the repository's own test files hold) is on
 [what wetterdienst does with the data](data-use.md).
 
+## Datasets with a DOI
+
+Some providers state a DOI for citing a dataset. An answer names it in `metadata.provider.dataset_dois`, beside the
+credit line, which it does not replace. A dataset that is not listed has none here: either the provider states none, or
+it has one per version of the data, which an answer could not tell.
+
+<!-- dataset-dois -->
+
+| Dataset | DOI |
+| --- | --- |
+| `geosphere/observation` `10_minutes/data` | [10.60669/8fya-7x87](https://doi.org/10.60669/8fya-7x87) |
+| `geosphere/observation` `hourly/data` | [10.60669/9bdm-yq93](https://doi.org/10.60669/9bdm-yq93) |
+| `geosphere/observation` `daily/data` | [10.60669/gs6w-jd70](https://doi.org/10.60669/gs6w-jd70) |
+| `geosphere/observation` `monthly/data` | [10.60669/923n-p390](https://doi.org/10.60669/923n-p390) |
+| `noaa/ghcn` `hourly/data` | [10.25921/jp3d-3v19](https://doi.org/10.25921/jp3d-3v19) |
+| `noaa/ghcn` `daily/data` | [10.7289/V5D21VHZ](https://doi.org/10.7289/V5D21VHZ) |
+
+<!-- /dataset-dois -->
+
 ## What wetterdienst does to the data
 
 (The rest, the cache and the hosted instance, is on [what wetterdienst does with the data](data-use.md).)

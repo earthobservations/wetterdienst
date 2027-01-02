@@ -121,6 +121,9 @@ The answer, shortened:
 - `provider.attribution` is the credit line to give, in the provider's own words where it states one (DWD's
   "Source: Deutscher Wetterdienst"), else its name as the rights holder; `null` where the provider states or asks for
   none. **Cite `attribution`.** `copyright` is the rights holder's notice, for information.
+- `provider.dataset_dois` is there where the provider states a DOI for a dataset you asked for: a list of `resolution`,
+  `dataset` and `doi`. Compact text has it in a `cite:` line. Which datasets have one is on
+  [licences and credit lines](../../data/provider/licenses.md#datasets-with-a-doi).
 - All providers are listed with licence and credit line on
   [licences and credit lines](../../data/provider/licenses.md).
 

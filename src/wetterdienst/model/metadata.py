@@ -1237,6 +1237,8 @@ class DatasetModel(BaseModel):  # noqa: PLW1641
     #: where the stations of the dataset are where that is less than the network's (`dwd/dmo` is global, its `icon_eu`
     #: dataset is Europe): null for a dataset that has the extent of its network (GH-3456)
     extent: Extent | SkipJsonSchema[None] = None
+    #: the DOI the provider states for citing this dataset, without a resolver in front; null where it states none
+    doi: str | None = Field(default=None, pattern=r"^10\.\d{4,9}/\S+$")
     # the back-reference its resolution sets once it holds this dataset (see `ParameterModel.dataset`)
     resolution: SkipValidation[ResolutionModel] = Field(default=None, exclude=True, repr=False)  # ty: ignore[invalid-assignment]
 
@@ -1257,6 +1259,7 @@ class DatasetModel(BaseModel):  # noqa: PLW1641
             and self.periods == other.periods
             and self.description == other.description
             and self.timestamp_position == other.timestamp_position
+            and self.doi == other.doi
             and self.parameters == other.parameters
             # don't compare the resolution object itself because it'd be circular
             and self.resolution.name == other.resolution.name
