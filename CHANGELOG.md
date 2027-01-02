@@ -48,8 +48,9 @@ Changes that are not released yet are one file each in
   06 and 18 UTC), and precipitation at a new `15_minutes` resolution. (GH-4783)
 - `statistics` takes `trend=true` (`--trend`): `series[].trends` has the Theil-Sen slope of each
   aggregate per decade over the complete years, its 95 % range and the Mann-Kendall `p_value`, per
-  calendar month with `by=year,month`. It needs 10 years and 80 % of them; serial correlation is
-  warned about and not corrected, and nothing is homogenised (GH-4796)
+  calendar month with `by=year,month`. It needs at least 10 complete years, and at least 80 % of the
+  years from the first to the last of them; serial correlation is warned about and not corrected,
+  and nothing is homogenised (GH-4796)
 - `statistics` takes `reference` (`1991/2020`): each group gets the `normal` of those years,
   computed from the station's readings (WMO-No. 1203), its `anomaly` and, for a `sum`,
   `percent_of_normal`; `normals=true` gives the normals alone. Also `--reference`/`--normals` and
@@ -150,11 +151,12 @@ Changes that are not released yet are one file each in
   written in a warning rather than an info line, so a terminal shows it without `-v` (GH-5212)
 - `meteofrance/observation` reads its department files a block at a time and keeps the rows of the
   station asked for: a request now holds about 400 MB at its peak instead of up to 4.4 GB (GH-5297)
-- The REST API and MCP refuse a request that would ask a data provider for more than 1,000
-  files, before the first is asked for (400 `limit-exceeded`, `limit` `files`, with `fits_days`,
-  the longest window that fits). That is hourly `fmi` data over more than about 19 years.
-  `WD_RESTAPI_MAX_FILES` sets the limit, 0 switches it off; `GET /api/version` reports it.
-  Python and the command line have none. (GH-5316)
+- The REST API and MCP refuse a request that would ask a data provider for more than 1,000 files,
+  before the first is asked for (400 `limit-exceeded`, `limit` `files`, with `fits_days`, the
+  longest window that fits). That is, for one station, hourly `fmi` data over more than about 19
+  years or `lhmt` data over more than 1,000 days; the files of several stations add up.
+  `WD_RESTAPI_MAX_FILES` sets the limit, 0 switches it off; `GET /api/version` reports it. Python
+  and the command line have none. (GH-5316)
 - A 10 minute or hourly file that `chmi` does not have, and a file that `lhmt` or `metoffice` does
   not have, is asked for once: these addresses are built without a listing, so a 404 is the answer.
   A read of many such gaps takes half the requests and no longer waits before each retry. Other
@@ -299,14 +301,14 @@ Changes that are not released yet are one file each in
   `geosphere`, `lhmt`, `metoffice` and `nrcs/snotel`): what is asked for is cut to the record and to
   now. `eccc` may ask one more request, for the first row of a station. (GH-5309)
 - A station list that could not be read, or holds no station, is a `DownloadError` (502 over REST)
-  that names the network, where it was an empty answer (a 500 for `aemet/observation`), and its
-  files are not kept in the cache. This concerns `stations`, every filter, `values`, `interpolate`
-  and `summarize`, among them `metoffice/observation`, `knmi/observation`, `aemet/observation` and
-  `metno/frost`. Lists that `knmi/observation` or `metoffice/observation` could read only in part
-  raise too (a single station whose end date KNMI refuses is listed without it, with a
-  `file-skipped` warning). A station-year file of `metoffice/observation` that is none (an error
-  page, a file cut short) is a `DownloadError` too, where it read as a year without data (GH-5312,
-  GH-5313, GH-5360)
+  that names the network, where it was an empty answer (a 500 where the list of `aemet/observation`
+  held no station), and its files are not kept in the cache. This concerns `stations`, every filter,
+  `values`, `interpolate` and `summarize`, among them `metoffice/observation`, `knmi/observation`,
+  `aemet/observation` and `metno/frost`. Lists that `knmi/observation` or `metoffice/observation`
+  could read only in part raise too (a single station whose end date KNMI refuses is listed without
+  it, with a `file-skipped` warning). A station-year file of `metoffice/observation` that is none
+  (an error page, a file cut short) is a `DownloadError` too, where it read as a year without data
+  (GH-5312, GH-5313, GH-5360)
 - **Breaking**: `metoffice/observation` without CEDA credentials raises `CredentialMissingError`,
   where it answered an empty result: set `WD_AUTH__CEDA`, or catch it (GH-5313)
 - A file from a provider that cannot be unpacked (a zip cut short, an empty body, an error page) now
@@ -337,11 +339,11 @@ Changes that are not released yet are one file each in
   between two steps (23:57 in 10-minute data) is counted, so a first group that lacks a later step
   is incomplete without a `mean`. Where `timestamp` begins between two steps, `expected` of
   `statistics` and of the series of `values` counts from the first step in the window (hourly from
-  00:05 to 03:06: 3, not 4; daily from 1 June 06:00 to 5 June: 4, not 5): a group that lacks nothing
-  else is now `complete` and has its `mean` and `sum`. With `year` in `by`, a `timestamp` that
-  begins after the last step of an hour or of a year has started (23:57 in 10-minute data, 31
-  December 06:00 in daily data) no longer lists or counts it (GH-5412, GH-5422, GH-5429, GH-5433,
-  GH-5445)
+  00:05 to 03:06: 3, not 4; daily from 1 June 06:00 to 5 June, in the groups of `statistics`: 4, not
+  5): a group that lacks nothing else is now `complete` and has its `mean` and `sum`. With `year` in
+  `by`, a `timestamp` that begins after the last step of an hour or of a year has started (23:57 in
+  10-minute data, 31 December 06:00 in daily data) no longer lists or counts it (GH-5412, GH-5422,
+  GH-5429, GH-5433, GH-5445)
 - `noaa/ghcn` daily listed every station as ended on 31 December once a new year began, because
   NOAA's inventory states years only. From January to March a station whose last year is the year
   before is listed without an end again (GH-5438)
@@ -351,7 +353,8 @@ Changes that are not released yet are one file each in
   the first value lies in is counted, as for finer data, so a series' `expected` and `gaps` can be
   one higher, and an `expected` that was null can be given, with no `mean` where the group then
   lacks a value. Where the place of the stamps in their step varies and the window may or may not
-  hold a step without a value, `expected` of `statistics` is null (GH-5445, GH-5446)
+  hold a step without a value, `expected` of both is null, and a group of `statistics` that lacks
+  nothing else counts as `complete` (GH-5445, GH-5446)
 - `min_coverage` now counts the readings of daily and finer data from the first step in the window:
   a `timestamp` that begins between two steps (daily from 06:00, hourly from 00:05) no longer leaves
   out a station that lacks nothing. Whole days, months and years are judged as before. (GH-5452)
