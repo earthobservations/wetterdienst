@@ -51,7 +51,7 @@ import contextvars
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, ParamSpec, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, ParamSpec, TypeVar, cast
 
 import polars as pl
 
@@ -153,7 +153,7 @@ class SearchedNetwork:
     message: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class StationIdSearchResult:
     """The answer of `find_stations_by_id`: the stations, and what was asked and how it went.
 
@@ -168,13 +168,22 @@ class StationIdSearchResult:
     also_searched: dict[str, list[str]]
     df: pl.DataFrame
     searched: list[SearchedNetwork]
-    warnings: list[ResponseWarning] = field(default_factory=list)
+    warnings: list[ResponseWarning] = field(default_factory=list, compare=False)
     #: how many stations were found where `df` holds fewer because a tool's answer was cut to its budget; None
     #: where nothing was cut, so that the rows of `df` are the count (`counts.stations_matched`, GH-4472)
     matched: int | None = None
     #: the filters the search was given (`provider`, `network`), lower case, None where not given (GH-4319)
     provider: str | None = None
     network: str | None = None
+
+    #: it holds a frame and is mutable: unhashable
+    __hash__: ClassVar[None] = None
+
+    def __eq__(self, other: object) -> bool:
+        """Compare with another search by what it holds, as the results do: not by its warnings (GH-5471)."""
+        from wetterdienst.model.result import _equal_by_fields  # noqa: PLC0415
+
+        return _equal_by_fields(self, other)
 
     def to_dict(self) -> list[dict[str, object]]:
         """Give the stations as a list of dictionaries, one for each row of `df`."""
