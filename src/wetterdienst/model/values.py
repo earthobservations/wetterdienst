@@ -2351,7 +2351,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # `is True`: a stand-in for the reader has no options
         if getattr(getattr(self._sr, "options", None), "with_sources", None) is True:
             # no `with_metadata` here: only a file that holds the block itself keeps the list
-            refuse_sources_without_place(target, ConnectionString(target), with_metadata=False)
+            refuse_sources_without_place(
+                target,
+                ConnectionString(target),
+                with_metadata=False,
+                advice="call values().all().to_target(..., with_metadata=True)",
+            )
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
         redacted = redact_password(target)
         # a target that is there is learnt by writing as `fail`, which every sink that can skip also does

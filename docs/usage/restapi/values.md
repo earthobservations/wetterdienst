@@ -543,7 +543,8 @@ again, lists what its reader has read so far.
 A file written with the option holds the list where it has a place for it: a Parquet, NetCDF or Zarr file in itself,
 any other file in `<file>.metadata.json` with `to_target(..., with_metadata=True)` (`--with-metadata`). A database,
 and any other file without `with_metadata`, would drop it: `to_target` and `--target` refuse these, the command line
-before any download.
+before any download. `values().to_target(...)` takes no `with_metadata`: for a file of records,
+write `values().all()`.
 
 To check a file later, download it again and compare the SHA-256 (`curl -sL --compressed <url> | sha256sum`).
 

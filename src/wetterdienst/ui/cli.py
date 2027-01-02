@@ -3037,7 +3037,6 @@ def values(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
-    _refuse_dropped_sources(target, with_sources=request.with_sources, with_metadata=request.with_metadata)
     _refuse_missing_directory(target)
     if request.format == "ndjson" and (refusal := ndjson_refusal(request)) is not None:
         raise click.UsageError(refusal)
@@ -3063,6 +3062,8 @@ def values(
             "value_limits": ("value_limits", request.value_limits or {}),
         }
     )
+
+    _refuse_dropped_sources(target, with_sources=options.with_sources, with_metadata=request.with_metadata)
 
     values_ = _collect_or_exit(
         get_values, api=api, request=request, settings=settings, options=options, what="data acquisition"
@@ -3190,7 +3191,6 @@ def interpolate(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
-    _refuse_dropped_sources(target, with_sources=request.with_sources, with_metadata=request.with_metadata)
     _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)
@@ -3217,6 +3217,8 @@ def interpolate(
             "estimate_nearby_radius": ("estimate_nearby_radius", request.estimate_nearby_radius),
         }
     )
+
+    _refuse_dropped_sources(target, with_sources=options.with_sources, with_metadata=request.with_metadata)
 
     values_ = _collect_or_exit(
         get_interpolate, api=api, request=request, settings=settings, options=options, what="interpolation"
@@ -3340,7 +3342,6 @@ def summarize(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
-    _refuse_dropped_sources(target, with_sources=request.with_sources, with_metadata=request.with_metadata)
     _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)
@@ -3366,6 +3367,8 @@ def summarize(
             ),
         }
     )
+
+    _refuse_dropped_sources(target, with_sources=options.with_sources, with_metadata=request.with_metadata)
 
     values_ = _collect_or_exit(
         get_summarize, api=api, request=request, settings=settings, options=options, what="summarize"

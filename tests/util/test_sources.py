@@ -414,3 +414,58 @@ def test_the_command_line_writes_the_list(served: str, name: str, args: tuple[st
     else:
         block = _block_of(tmp_path / name)
     assert [file["url"] for file in block["sources"]] == [served]
+
+
+@pytest.mark.parametrize("command", ["values", "interpolate", "summarize"])
+def test_the_variable_is_refused_before_any_download_too(
+    command: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """`WD_TS_WITH_SOURCES` asks for the list as the option does."""
+
+    def collect(*_: object, **__: object) -> None:
+        msg = "a download was started"
+        raise AssertionError(msg)
+
+    monkeypatch.setenv("WD_TS_WITH_SOURCES", "true")
+    monkeypatch.setattr(DwdObservationRequest, "_all", collect)
+    where = ["--stations=01048"] if command == "values" else ["--station=01048"]
+    result = CliRunner().invoke(
+        cli,
+        [
+            command,
+            "--provider=dwd",
+            "--network=observation",
+            "--parameters=daily/climate_summary/temperature_air_mean_2m",
+            *where,
+            "--timestamp=2024-06-15",
+            f"--target=file://{tmp_path / 'a.csv'}",
+        ],
+    )
+    assert result.exit_code == 1, result.output
+    assert "no place for the list" in caplog.text
+    assert not (tmp_path / "a.csv").exists()
+
+
+@pytest.mark.usefixtures("served")
+@pytest.mark.parametrize("name", ["a.parquet", "a.nc"])
+def test_a_result_with_no_provider_to_describe_is_refused(
+    name: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A request class of one's own has no block, so a self-describing file would drop the list."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    result = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True)).all()
+    monkeypatch.setattr(wetterdienst.Wetterdienst, "_network_of", classmethod(lambda *_: ""))
+    with pytest.raises(ExportRefusedError, match="no place for the list"):
+        result.to_target(f"file://{tmp_path / name}")
+    assert not (tmp_path / name).exists()
+
+
+@pytest.mark.usefixtures("served")
+def test_the_walk_says_how_to_keep_the_list(tmp_path: Path) -> None:
+    """It takes no `with_metadata`, so it names the call that does."""
+    from wetterdienst.options import Options  # noqa: PLC0415
+
+    values = _values(options=Options(with_sources=True), settings=Settings(cache_disable=True))
+    with pytest.raises(ExportRefusedError, match=re.escape("values().all().to_target(..., with_metadata=True)")):
+        values.to_target(f"file://{tmp_path / 'a.csv'}")
