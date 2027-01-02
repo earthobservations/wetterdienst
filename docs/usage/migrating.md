@@ -107,6 +107,12 @@ An old `WD_TS_*` variable is **ignored**, with a warning in the log. The option 
 Also remove `WD_TS_GEO_MIN_GAIN_OF_VALUE_PAIRS`, `WD_TS_GEO_NUM_ADDITIONAL_STATIONS` and `WD_RESTAPI_SQL`. KNMI
 needs a new key in `WD_AUTH__KNMI_EDR`.
 
+## River data
+
+The river gauge networks `wsv/pegel`, `ea/hydrology`, `eaufrance/hubeau` and `imgw/hydrology` are gone from 0.212.0, and
+their parameters with them. A request for one is refused. Use
+[RivRetrieve](https://github.com/RivRetrieve/RivRetrieve) for river data.
+
 ## Python API
 
 - Write `Wetterdienst.resolve(provider, network)`, not `Wetterdienst(provider, network)`.

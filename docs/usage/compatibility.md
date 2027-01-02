@@ -54,7 +54,7 @@ changelog entry; an entry that no break is behind any more fails as stale.
 A baseline is written only in a release commit, with `uv run poe contracts:baseline` (which writes the OpenAPI one too),
 and each says which release it is of (`x-release`), which a test holds to `pyproject.toml`; see [Release
 strategy](https://github.com/earthobservations/wetterdienst/blob/main/.github/RELEASE_STRATEGY.md). The baselines are
-those of 0.211.0 until the next release.
+those of 0.212.0 until the next release.
 
 </details>
 

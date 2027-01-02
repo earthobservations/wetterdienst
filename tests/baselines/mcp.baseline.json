@@ -111,8 +111,6 @@
           "type": "string",
           "enum": [
             "angle",
-            "concentration",
-            "conductivity",
             "degree_day",
             "degree_hour",
             "dimensionless",
@@ -134,9 +132,6 @@
             "temperature",
             "temperature_difference",
             "time",
-            "turbidity",
-            "volume",
-            "volume_per_time",
             "wind_scale"
           ]
         },
@@ -760,6 +755,28 @@
           "maximum": 10000.0,
           "minimum": 0.0
         },
+        "max_missing_run": {
+          "type": "integer",
+          "maximum": 10000.0,
+          "minimum": 0.0
+        },
+        "window": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "normals": {
+          "type": "boolean",
+          "default": false
+        },
+        "trend": {
+          "type": "boolean",
+          "default": false
+        },
         "having": {
           "type": "string"
         },
@@ -783,6 +800,13 @@
           "type": "integer",
           "maximum": 10000.0,
           "minimum": 1.0
+        },
+        "plausibility": {
+          "type": "string",
+          "enum": [
+            "soft",
+            "hard"
+          ]
         },
         "format": {
           "type": "string",
@@ -1195,6 +1219,9 @@
           "type": "integer",
           "maximum": 10000.0,
           "minimum": 1.0
+        },
+        "timezone": {
+          "type": "string"
         }
       },
       "required": [
@@ -1204,5 +1231,5 @@
       ]
     }
   },
-  "x-release": "0.211.0"
+  "x-release": "0.212.0"
 }

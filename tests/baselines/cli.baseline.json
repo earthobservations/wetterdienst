@@ -25,6 +25,25 @@
           "required": false,
           "default": false
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--version": {
           "param_type_name": "option",
           "nargs": 1,
@@ -39,12 +58,12 @@
           "max": null,
           "spellings": [
             "--version",
-            "-v"
+            "-V"
           ],
           "required": false,
           "default": false
         },
-        "-v": {
+        "-V": {
           "param_type_name": "option",
           "nargs": 1,
           "multiple": false,
@@ -58,10 +77,29 @@
           "max": null,
           "spellings": [
             "--version",
-            "-v"
+            "-V"
           ],
           "required": false,
           "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -297,7 +335,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -338,6 +377,25 @@
           "required": false,
           "default": null
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--with-metadata": {
           "param_type_name": "option",
           "nargs": 1,
@@ -355,6 +413,44 @@
           ],
           "required": false,
           "default": false
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -445,10 +541,68 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -600,7 +754,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -622,6 +777,63 @@
           ],
           "required": false,
           "default": null
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -769,7 +981,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -791,6 +1004,63 @@
           ],
           "required": true,
           "default": null
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -902,7 +1172,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -918,8 +1189,6 @@
           "type": "choice",
           "choices": [
             "angle",
-            "concentration",
-            "conductivity",
             "degree_day",
             "degree_hour",
             "dimensionless",
@@ -941,9 +1210,6 @@
             "temperature",
             "temperature_difference",
             "time",
-            "turbidity",
-            "volume",
-            "volume_per_time",
             "wind_scale"
           ],
           "min": null,
@@ -953,6 +1219,63 @@
           ],
           "required": false,
           "default": null
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -1118,7 +1441,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -1177,6 +1501,25 @@
           "required": false,
           "default": null
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--with-metadata": {
           "param_type_name": "option",
           "nargs": 1,
@@ -1212,6 +1555,44 @@
           ],
           "required": false,
           "default": false
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -1738,7 +2119,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -1887,6 +2269,25 @@
           "required": false,
           "default": null
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--width": {
           "param_type_name": "option",
           "nargs": 1,
@@ -1940,6 +2341,44 @@
           ],
           "required": false,
           "default": false
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -2096,7 +2535,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -2118,6 +2558,63 @@
           ],
           "required": true,
           "default": null
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -2266,7 +2763,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -2289,6 +2787,25 @@
           "required": false,
           "default": null
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--version": {
           "param_type_name": "option",
           "nargs": 1,
@@ -2309,6 +2826,44 @@
           ],
           "required": false,
           "default": "2020"
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -2402,10 +2957,68 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -2612,6 +3225,44 @@
           ],
           "required": false,
           "default": false
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -2760,10 +3411,30 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         },
         "--wigos-id": {
           "param_type_name": "option",
@@ -2800,6 +3471,44 @@
           ],
           "required": false,
           "default": null
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -3194,7 +3903,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -3397,6 +4107,25 @@
           "required": false,
           "default": null
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--width": {
           "param_type_name": "option",
           "nargs": 1,
@@ -3468,6 +4197,44 @@
           ],
           "required": false,
           "default": null
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -3712,6 +4479,24 @@
           "required": false,
           "default": null
         },
+        "--max-missing-run": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": 10000,
+          "spellings": [
+            "--max-missing-run"
+          ],
+          "required": false,
+          "default": null
+        },
         "--max-rows": {
           "param_type_name": "option",
           "nargs": 1,
@@ -3765,6 +4550,24 @@
           ],
           "required": true,
           "default": null
+        },
+        "--normals": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--normals"
+          ],
+          "required": false,
+          "default": false
         },
         "--parameters": {
           "param_type_name": "option",
@@ -3823,6 +4626,216 @@
           "required": false,
           "default": null
         },
+        "--plausibility": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--plausibility-consistency": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-consistency"
+          ],
+          "required": false,
+          "default": "hard"
+        },
+        "--plausibility-elevation": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-elevation"
+          ],
+          "required": false,
+          "default": "hard"
+        },
+        "--plausibility-floor": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-floor"
+          ],
+          "required": false,
+          "default": "hard"
+        },
+        "--plausibility-limits": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-limits"
+          ],
+          "required": false,
+          "default": "hard"
+        },
+        "--plausibility-range": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-range"
+          ],
+          "required": false,
+          "default": "hard"
+        },
+        "--plausibility-relations": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-relations"
+          ],
+          "required": false,
+          "default": "soft"
+        },
+        "--plausibility-source": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-source"
+          ],
+          "required": false,
+          "default": "soft"
+        },
+        "--plausibility-step": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-step"
+          ],
+          "required": false,
+          "default": "soft"
+        },
+        "--plausibility-stuck": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "hard",
+            "soft"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--plausibility-stuck"
+          ],
+          "required": false,
+          "default": "soft"
+        },
         "--pretty": {
           "param_type_name": "option",
           "nargs": 1,
@@ -3872,7 +4885,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -3891,6 +4905,24 @@
           "max": null,
           "spellings": [
             "--rank"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--reference": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--reference"
           ],
           "required": false,
           "default": null
@@ -3967,6 +4999,97 @@
           "required": false,
           "default": null
         },
+        "--timezone": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--timezone"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--trend": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--trend"
+          ],
+          "required": false,
+          "default": false
+        },
+        "--value-limits": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": true,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--value-limits"
+          ],
+          "required": false,
+          "default": null
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
+        "--window": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--window"
+          ],
+          "required": false,
+          "default": null
+        },
         "--year-start": {
           "param_type_name": "option",
           "nargs": 1,
@@ -3984,6 +5107,44 @@
           ],
           "required": false,
           "default": null
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -4231,7 +5392,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -4326,6 +5488,25 @@
           "required": false,
           "default": true
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--with-metadata": {
           "param_type_name": "option",
           "nargs": 1,
@@ -4343,6 +5524,44 @@
           ],
           "required": false,
           "default": false
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -4829,7 +6048,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -4978,6 +6198,25 @@
           "required": false,
           "default": null
         },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
+        },
         "--width": {
           "param_type_name": "option",
           "nargs": 1,
@@ -5031,6 +6270,44 @@
           ],
           "required": false,
           "default": false
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     },
@@ -5912,7 +7189,8 @@
           "min": null,
           "max": null,
           "spellings": [
-            "--quiet"
+            "--quiet",
+            "-q"
           ],
           "required": false,
           "default": false
@@ -6172,6 +7450,24 @@
           "required": false,
           "default": null
         },
+        "--timezone": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": true,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--timezone"
+          ],
+          "required": false,
+          "default": null
+        },
         "--top": {
           "param_type_name": "option",
           "nargs": 1,
@@ -6225,6 +7521,25 @@
           ],
           "required": false,
           "default": null
+        },
+        "--verbose": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         },
         "--width": {
           "param_type_name": "option",
@@ -6315,9 +7630,47 @@
           ],
           "required": false,
           "default": null
+        },
+        "-q": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": "true",
+          "type": "boolean",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--quiet",
+            "-q"
+          ],
+          "required": false,
+          "default": false
+        },
+        "-v": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": true,
+          "envvar": null,
+          "flag_value": null,
+          "type": "integer range",
+          "choices": null,
+          "min": 0,
+          "max": null,
+          "spellings": [
+            "--verbose",
+            "-v"
+          ],
+          "required": false,
+          "default": 0
         }
       }
     }
   },
-  "x-release": "0.211.0"
+  "x-release": "0.212.0"
 }
