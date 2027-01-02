@@ -1109,7 +1109,7 @@ class _ValuesResult(_EqualByFields, ExportMixin, Generic[_RowsT, _DictT]):
 
         This result is left as it is.
 
-        The date is read as the span it names, so ``"2020-05-01"`` keeps that whole day -- all 24
+        The date is read in UTC, also on a result that was read with a `timezone`. It is read as the span it names, so ``"2020-05-01"`` keeps that whole day -- all 24
         readings of it for hourly data -- ``"2020-05"`` the month and ``"2020"`` the year. An
         interval such as ``"2017-01/2019-12"`` runs from the start of the first span to the end of
         the second, and a date carrying a time (``"2020-05-01T12"``) names one instant and is

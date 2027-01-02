@@ -277,3 +277,15 @@ def test_the_library_and_a_written_file_name_the_zone(monkeypatch: pytest.Monkey
     assert result.exit_code == 0, result.output
     block = json.loads((tmp_path / "values.csv.metadata.json").read_text(encoding="utf-8"))
     assert block["request"]["timezone"] == BERLIN
+
+
+def test_a_stream_with_progress_takes_a_timezone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The walk tells the stations read between the results, which are not results."""
+    serve(monkeypatch, hours(utc(6, 13), 24 * 5))
+    query = {"provider": "dwd", "network": "observation", "parameters": "/".join(HOURLY), "stations": ID}
+    query |= {"timestamp": "2024-06-15", "format": "ndjson", "with_progress": "true"}
+    for extra in ({"timezone": BERLIN}, {"timezone": "UTC"}, {"timezone": BERLIN, "filter": "hour=0"}):
+        response = TestClient(restapi.app).get("/api/v1/values", params=query | extra)
+        assert response.status_code == 200, response.text
+        assert '"progress"' in response.text
+        assert '"error"' not in response.text

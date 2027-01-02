@@ -838,7 +838,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         walk = self._walk(selection)
         if timezone := _read_timezone(rows.get("timezone")):
             # each result names the zone, which the `metadata` block of it says
-            return (replace(result, timezone=timezone) for result in walk)
+            # a REST walk with progress yields `StationsWalked` between the results, which is no result
+            return (r if isinstance(r, StationsWalked) else replace(r, timezone=timezone) for r in walk)
         return walk
 
     def _walk(self, selection: RowSelection | None, statistics: StatisticsRun | None = None) -> Iterator[ValuesResult]:
