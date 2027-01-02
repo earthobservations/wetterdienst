@@ -1111,6 +1111,7 @@
     "back": "Go back"
   },
   "stripes": {
+    "openClimate": "Climate of this station",
     "title": "Climate stripes",
     "subtitle": "Visualize long-term climate trends with warming/cooling stripes",
     "aboutButton": "About climate stripes",
@@ -1506,6 +1507,7 @@
     "noStationNear": "No station within {distance} of that point.",
     "openForecast": "Open the forecast",
     "openStripes": "Open the climate stripes",
+    "openClimate": "Open the climate of the station",
     "openExplorer": "Open the measurements in the Explorer",
     "openHistory": "Open the station history",
     "since": "since {year}",

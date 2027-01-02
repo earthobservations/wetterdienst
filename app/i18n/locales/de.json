@@ -1111,6 +1111,7 @@
     "back": "Zurück"
   },
   "stripes": {
+    "openClimate": "Klima dieser Station",
     "title": "Klimastreifen",
     "subtitle": "Langfristige Klimatrends als Wärme-/Kältestreifen darstellen",
     "aboutButton": "Über Klimastreifen",
@@ -1506,6 +1507,7 @@
     "noStationNear": "Keine Station im Umkreis von {distance} um diesen Punkt.",
     "openForecast": "Vorhersage öffnen",
     "openStripes": "Klimastreifen öffnen",
+    "openClimate": "Klima der Station öffnen",
     "openExplorer": "Messwerte im Explorer öffnen",
     "openHistory": "Stationsverlauf öffnen",
     "since": "seit {year}",

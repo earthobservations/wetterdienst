@@ -646,12 +646,13 @@ describe('a station picked', () => {
     await listed(wrapper)
     stage.emit('pick', NEAR_HAMBURG)
     const card = () => wrapper.find('[data-testid="map-card-measured"]')
-    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(3))
+    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(4))
     expect(card().find('h3').text()).toBe('Measurements')
     expect(card().text()).toContain('Climate summary, Daily')
     expect(card().text()).toContain('since 1891')
     expect(card().text()).toMatch(/Hamburg-Fuhlsbüttel, \d+ km away/)
-    const [explorer, history, compare] = card().findAll('a')
+    const [explorer, history, climate, compare] = card().findAll('a')
+    expect(climate!.attributes('href')).toBe('/climate?station=01975')
     // the comparison takes the station as its first side (GH-4826)
     expect(compare!.attributes('href')).toBe('/compare?side=dwd/observation/01975')
     const explorerLink = new URL(explorer!.attributes('href')!, 'http://x')
@@ -910,7 +911,7 @@ describe('the answers that fail', () => {
     expect(card().find('[role="alert"]').text()).toBe('The stations could not be loaded')
     registerEndpoint('/api/stations', stationsOf)
     await card().find('button').trigger('click')
-    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(3))
+    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(4))
   })
 })
 
@@ -943,7 +944,7 @@ describe('the map when the connection returns', () => {
     await vi.waitFor(() => expect(card().find('[role="alert"]').exists()).toBe(true))
     registerEndpoint('/api/stations', stationsOf)
     window.dispatchEvent(new Event('online'))
-    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(3))
+    await vi.waitFor(() => expect(card().findAll('a')).toHaveLength(4))
   })
 })
 
@@ -1888,6 +1889,13 @@ describe('the coverage of the dataset choices', () => {
 describe('the station picked for a place, by the clock of its own dataset', () => {
   const headingOf = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="map-station-name"]')
   const measuredCard = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="map-card-measured"]')
+
+  it('links to the climate of the station only where the card\'s source has daily climate data', async () => {
+    const climate = (wrapper: Awaited<ReturnType<typeof mountMap>>) => measuredCard(wrapper).find('[data-testid="map-open-climate"]')
+    const hourly = await mountMap('/map?layer=measured&resolution=hourly&dataset=temperature_air&station=00044')
+    await vi.waitFor(() => expect(measuredCard(hourly).find('a').exists()).toBe(true))
+    expect(climate(hourly).exists()).toBe(false)
+  })
 
   it('reads the stations of the solar radiation as running by the newest end of their list, which is 38 days old: Feldberg is picked over Freiburg, which is nearer and stopped in 2015', async () => {
     const wrapper = await mountMap('/map?layer=measured&resolution=daily&dataset=solar')
@@ -3148,8 +3156,9 @@ describe('the GHCN daily layer (GH-4078, GH-4267)', () => {
     const measured = wrapper.find('[data-testid="map-card-measured"]')
     expect(measured.find('[data-testid="map-card-ghcn-source"]').text()).toBe('NOAA GHCN, daily · since 1891')
     const links = measured.findAll('a')
-    expect(links).toHaveLength(2)
-    expect(links[1]!.attributes('href')).toBe('/compare?side=noaa/ghcn/GM000010147')
+    expect(links).toHaveLength(3)
+    expect(links[1]!.attributes('href')).toBe('/climate?provider=noaa&network=ghcn&station=GM000010147')
+    expect(links[2]!.attributes('href')).toBe('/compare?side=noaa/ghcn/GM000010147')
     expect(Object.fromEntries(new URL(links[0]!.attributes('href')!, 'http://x').searchParams)).toEqual({
       provider: 'noaa',
       network: 'ghcn',

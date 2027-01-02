@@ -1111,6 +1111,7 @@
     "back": "Zréck"
   },
   "stripes": {
+    "openClimate": "Klima vun dëser Statioun",
     "title": "Klimasträifen",
     "subtitle": "Visualiséier laangfristeg Klimatrends mat Erwiermungs-/Ofkillungssträifen",
     "aboutButton": "Iwwer Klimasträifen",
@@ -1506,6 +1507,7 @@
     "noStationNear": "Keng Statioun bannent {distance} ëm dee Punkt.",
     "openForecast": "D'Prognos opmaachen",
     "openStripes": "D'Klimasträifen opmaachen",
+    "openClimate": "D'Klima vun der Statioun opmaachen",
     "openExplorer": "D'Miessungen am Explorer opmaachen",
     "openHistory": "De Statiounen-Historique opmaachen",
     "since": "zënter {year}",

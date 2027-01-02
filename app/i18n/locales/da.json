@@ -1111,6 +1111,7 @@
     "back": "Tilbage"
   },
   "stripes": {
+    "openClimate": "Klimaet for denne station",
     "title": "Klimastriber",
     "subtitle": "Visualisér langsigtede klimatendenser med opvarmnings-/afkølingsstriber",
     "aboutButton": "Om klimastriber",
@@ -1506,6 +1507,7 @@
     "noStationNear": "Ingen station inden for {distance} fra det punkt.",
     "openForecast": "Åbn udsigten",
     "openStripes": "Åbn klimastriberne",
+    "openClimate": "Åbn stationens klima",
     "openExplorer": "Åbn målingerne i Udforskeren",
     "openHistory": "Åbn stationens historik",
     "since": "siden {year}",
