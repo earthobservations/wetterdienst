@@ -5,7 +5,7 @@ import { inSection } from '~/utils/sections'
 // The tools of the wide header that do not fit in its row (GH-4500), at the end of the list of tabs: the header measures its tabs in the
 // reader's language at the width it has (`AppHeader.vue`, `utils/header-fit.ts`) and the tools that do not fit, from the end, are here, each
 // with its tile and the sentence that says what it is for, as the reference's panel has them. A disclosure of links, as the reference is
-// (`useNavDisclosure`). The button is marked as the tab of a page is where the page is one of these tools, so that the reader sees which
+// (`useNavDisclosure`). After the tools come the pages that have no tab (`pages`: "My places"), so the menu is always there. The button is marked as the tab of a page is where the page is one of these tools, so that the reader sees which
 // tool they are in when its tab is not in the row.
 const props = defineProps<{
   /** The tools that are in the menu, in the order of the header */

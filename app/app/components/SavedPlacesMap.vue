@@ -12,6 +12,7 @@ const props = defineProps<{ places: SavedPlace[], label: string }>()
 const emit = defineEmits<{ choose: [id: string] }>()
 
 const { t } = useI18n()
+const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const container = useTemplateRef<HTMLDivElement>('container')
 let map: L.Map | null = null
 let marks: L.LayerGroup | null = null
@@ -52,9 +53,24 @@ function draw() {
   }
 }
 
+// A press on a marker does not focus it: a focused marker is panned into view by Leaflet, from under the pointer before it is let go where it stands near
+// the edge, and no click comes of it (as on the station map, GH-5443). Tab focuses a marker as before
+function pressWithoutFocus(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest('.leaflet-marker-icon'))
+    event.preventDefault()
+}
+
 onMounted(() => {
+  container.value!.addEventListener('mousedown', pressWithoutFocus, true)
   // the wheel scrolls the page until the map is clicked
-  map = L.map(container.value!, { scrollWheelZoom: false, zoomControl: false, attributionControl: false })
+  map = L.map(container.value!, {
+    scrollWheelZoom: false,
+    zoomControl: false,
+    attributionControl: false,
+    zoomAnimation: !reducedMotion.value,
+    fadeAnimation: !reducedMotion.value,
+    markerZoomAnimation: !reducedMotion.value,
+  })
   map.on('click', () => map?.scrollWheelZoom.enable())
   L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map)
   L.control.zoom({ position: 'bottomright', zoomInTitle: t('mapTool.zoomIn'), zoomOutTitle: t('mapTool.zoomOut') }).addTo(map)
@@ -63,7 +79,10 @@ onMounted(() => {
 })
 watch(() => props.places, draw)
 watch(() => [t('mapTool.zoomIn'), t('mapTool.zoomOut')] as const, ([zoomIn, zoomOut]) => nameZoomButtons(container.value, zoomIn, zoomOut))
-onBeforeUnmount(() => map?.remove())
+onBeforeUnmount(() => {
+  container.value?.removeEventListener('mousedown', pressWithoutFocus, true)
+  map?.remove()
+})
 </script>
 
 <template>

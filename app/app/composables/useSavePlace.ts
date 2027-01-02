@@ -17,7 +17,7 @@ const NOTICE_MS = 5_000
 /**
  * Saving and removing a place with the notice every surface gives (GH-4793): a toast that says what was done, with Undo, which puts the list back as it was
  * (the place an entry had and whether it was the default included; `useSavedPlaces.restore`). One press of the Save control saves, the next removes; the
- * panel's remove button removes. A full list is told in words, with the way to the page of the list, and nothing is dropped.
+ * remove item of "My places" removes. A full list is told in words, with the way to the page of the list, and nothing is dropped.
  *
  * `focusBack` is where the focus goes when Undo is used from the keyboard: the control that was pressed (the toast and its button are then replaced by the
  * notice of the undo, and a focus on a button that is gone would be lost).

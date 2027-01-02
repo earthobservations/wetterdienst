@@ -182,6 +182,40 @@ test('brings the entry of a marker that is chosen into view with the focus, by p
   await expect(entry(page, 'Passau')).toBeInViewport()
 })
 
+for (const input of ['mouse', 'touch'] as const) {
+  test.describe(`a marker at the edge of the map, by ${input}`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: input === 'touch' })
+
+    test('is chosen by one press', async ({ page, baseURL }) => {
+      await withSaved(page, [hamburg, tuttlingen, passau])
+      await mockBackend(page, baseURL!)
+      await page.goto('/places')
+      const map = page.getByTestId('places-map')
+      const marker = map.getByRole('button', { name: 'Tuttlingen' })
+      await map.evaluate(element => element.scrollIntoView({ block: 'center' }))
+      // dragged until the marker stands at the map's left edge
+      const box = (await map.boundingBox())!
+      const from = (await marker.boundingBox())!
+      const x = box.x + box.width / 2
+      const y = box.y + 40
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x - (from.x - box.x) + 2, y, { steps: 12 })
+      // held still before the release, so that the map is not thrown on
+      await page.waitForTimeout(200)
+      await page.mouse.up()
+      const at = (await marker.boundingBox())!
+      expect(at.x - box.x).toBeLessThan(8)
+      const point = { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+      if (input === 'touch')
+        await page.touchscreen.tap(point.x, point.y)
+      else
+        await page.mouse.click(point.x, point.y)
+      await expect(entry(page, 'Tuttlingen')).toBeFocused()
+    })
+  })
+}
+
 for (const [lang, word] of [['en', 'My places'], ['de', 'Meine Orte'], ['lb', 'Meng Plazen']] as const) {
   test(`has the map below the list and no sideways scroll at 320 px, with 44 px targets (${lang})`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 320, height: 700 })
@@ -239,6 +273,18 @@ test('is reached by a star in the header on a phone', async ({ page, baseURL }) 
   await page.getByTestId('header-places').click()
   await expect(page).toHaveURL(/\/places$/)
   await expect(page.getByTestId('header-places')).toHaveAttribute('aria-current', 'page')
+})
+
+test('leaves the header of a phone with large browser text no wider than the screen: the star goes, and the Menu has the page', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 700 })
+  // the browser's own text size, which the `rem` of a media query follows (a size set on the page's root would not)
+  const session = await page.context().newCDPSession(page)
+  await session.send('Page.setFontSizes', { fontSizes: { standard: 20 } })
+  await mockBackend(page, baseURL!)
+  await page.goto('/settings')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('20px')
+  await expect(page.getByTestId('header-places')).toBeHidden()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 })
 
 test('is reached on a wide screen from the More menu, where Compare keeps its tab, and from the picker; the header has no star', async ({ page, baseURL }) => {

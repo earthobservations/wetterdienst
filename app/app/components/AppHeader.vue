@@ -52,7 +52,7 @@ function fit() {
     return
   const widths = [...layer.querySelectorAll<HTMLElement>('[data-measure="tab"]')].map(tab => tab.getBoundingClientRect().width)
   const before = moreTools.value
-  // where the focus is in the More menu, and the menu or its item is about to go (every tab fits now, or this one does), the focus goes to the tab that takes its place
+  // where the focus is on an item of the More menu, which is about to go (its tab fits now), the focus goes to that tab; the button itself always stays
   const active = document.activeElement
   const inMore = active instanceof HTMLElement && Boolean(room.querySelector('[data-testid="nav-more"]')?.contains(active))
   const focused = inMore ? active.closest('a')?.getAttribute('href') ?? null : null
@@ -65,7 +65,7 @@ function fit() {
     alwaysMore: true,
   })
   if (inMore && moreTools.value.length < before.length) {
-    // the item the focus was on, or the first that left the menu where it was on the menu's button
+    // the tab of the item the focus was on
     const target = before.find(tool => navTarget(tool.to) === focused && !moreTools.value.includes(tool))
     // the button stays: only an item that has left the menu loses the focus
     if (target && focused !== null)
@@ -162,13 +162,14 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
             :aria-label="t('nav.support')"
           />
         </UTooltip>
+        <!-- gone where the row has no room for a third button: under 19rem, which is a phone with its browser's text set large; the Menu has the page too -->
         <UTooltip :text="t('places.title')">
           <UButton
             :to="localePath('/places')"
             icon="i-ph-star"
             color="neutral"
             variant="ghost"
-            class="lg:hidden max-sm:size-11 max-sm:justify-center"
+            class="lg:hidden max-[19rem]:hidden max-sm:size-11 max-sm:justify-center"
             :aria-current="inSection(PLACES, pagePath) ? 'page' : undefined"
             :aria-label="t('places.title')"
             data-testid="header-places"
