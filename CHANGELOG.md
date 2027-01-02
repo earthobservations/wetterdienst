@@ -382,6 +382,9 @@ Changes that are not released yet are one file each in
   Change such a secret where those logs were kept or shared (GH-5220)
 - pyarrow 26.0.1 is the oldest allowed (it was 22.0.0): the wheels before it bundle a Brotli decoder
   with a memory error (CVE-2026-111497). wetterdienst itself unpacks nothing with it (GH-5334)
+- The lock file, and so the Docker image, takes anyio 4.17.0, fastmcp 4.2.12 and httpx2 2.18.4 for
+  their advisories, none of which wetterdienst reaches as far as we know. The minimum versions are
+  unchanged, so upgrade these in your own environment too (GH-5476)
 
 ## [0.211.0] - 2026-12-28
 
