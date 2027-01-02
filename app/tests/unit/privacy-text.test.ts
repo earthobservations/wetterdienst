@@ -52,6 +52,14 @@ describe('privacy policy texts', () => {
       expect(text).not.toContain(value)
   })
 
+  it.each(Object.keys(texts))('point from the saved places, which are sent nowhere, to the section on the map tiles that show their rough area, by its heading, in %s (GH-4793)', (code) => {
+    const policy = texts[code as keyof typeof texts]
+    const heading = policy.sections.find(s => s.id === 'third-parties')!.title
+    expect(policy.sections.find(s => s.id === 'browser')!.items!.join(' ')).toContain(code === 'de'
+      ? `wird nirgendwohin gesendet; nur die Karte auf „Meine Orte“ verrät OpenStreetMap ungefähr, in welcher Gegend die Orte liegen (siehe „${heading}“).`
+      : `is not sent anywhere; only the map on "My places" shows OpenStreetMap roughly which area the places are in (see "${heading}").`)
+  })
+
   it.each(Object.keys(texts))('name every third party that the map and the About page load images from in %s', (code) => {
     const text = allText(texts[code as keyof typeof texts])
     for (const host of ['tile.openstreetmap.org', 'avatars.githubusercontent.com'])
