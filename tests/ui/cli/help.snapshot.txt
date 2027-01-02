@@ -435,8 +435,7 @@ Options:
                                   compact always lists the stations, and has them in basis. GeoJSON
                                   always lists them. Default: false
   --with-sources BOOLEAN          List the files the values were read from in the metadata block
-                                  (`sources`), each with URL, dates, size and SHA-256. JSON and
-                                  GeoJSON output; with a --target, beside --with-metadata. Default:
+                                  (`sources`), each with URL, dates, size and SHA-256. Default:
                                   false
   --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
   -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
@@ -1074,8 +1073,7 @@ Options:
   --pretty BOOLEAN                Pretty-print JSON with 4-space indentation, as REST's pretty=true.
                                   Default: false
   --with-sources BOOLEAN          List the files the values were read from in the metadata block
-                                  (`sources`), each with URL, dates, size and SHA-256. JSON and
-                                  GeoJSON output; with a --target, beside --with-metadata. Default:
+                                  (`sources`), each with URL, dates, size and SHA-256. Default:
                                   false
   --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
   -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
@@ -1294,8 +1292,7 @@ Options:
                                   compact always lists the stations, and has them in basis. GeoJSON
                                   always lists them. Default: false
   --with-sources BOOLEAN          List the files the values were read from in the metadata block
-                                  (`sources`), each with URL, dates, size and SHA-256. JSON and
-                                  GeoJSON output; with a --target, beside --with-metadata. Default:
+                                  (`sources`), each with URL, dates, size and SHA-256. Default:
                                   false
   --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
   -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not
@@ -1567,8 +1564,7 @@ Options:
                                   one entry per dataset. GeoJSON and compact always list them.
                                   Default: false
   --with-sources BOOLEAN          List the files the values were read from in the metadata block
-                                  (`sources`), each with URL, dates, size and SHA-256. JSON and
-                                  GeoJSON output; with a --target, beside --with-metadata. Default:
+                                  (`sources`), each with URL, dates, size and SHA-256. Default:
                                   false
   --debug BOOLEAN                 Log at debug level, as -vv does. Default: false
   -q, --quiet BOOLEAN             Only errors and warnings about the answer. -q takes no value. Not

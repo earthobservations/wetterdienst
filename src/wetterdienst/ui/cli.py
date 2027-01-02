@@ -858,7 +858,7 @@ with_sources_opt = _bool_opt(
     default=False,
     help=(
         "List the files the values were read from in the metadata block (`sources`), each with URL, dates, size and "
-        "SHA-256. JSON and GeoJSON output; with a --target, beside --with-metadata. Default: false"
+        "SHA-256. Default: false"
     ),
 )
 # for the commands that write a result to a `--target`: it reaches the file as `to_target(..., with_metadata=True)`

@@ -191,6 +191,7 @@ def test_results_of_the_library_name_their_files(served: str) -> None:
     for result in (values.all(), *values.query(), values.statistics("mean")):
         assert [file.url for file in result.sources.files] == [served]
         assert result.sources.complete
+    assert [file.url for file in values.all().statistics("mean").sources.files] == [served]
     assert values.all() == values.all()
 
 

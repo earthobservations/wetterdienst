@@ -1334,7 +1334,8 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
                 return converter.targets[parameter.unit_type]
             return converter.get_unit(parameter.unit, parameter.unit_type)
 
-        return statistics_of_frame(self.stations, self.df, plan, unit_of=unit_of)
+        # of the files these rows were read from, which the statistics are of too
+        return replace(statistics_of_frame(self.stations, self.df, plan, unit_of=unit_of), sources=self.sources)
 
     def filtered_by_date(self, date: str) -> Self:
         """Filter values by date or date interval as `_ValuesResult.filtered_by_date` does, without the report.
