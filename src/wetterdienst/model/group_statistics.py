@@ -2909,21 +2909,18 @@ class StatisticsResult:
         warn_response(log, TREND_NOT_HOMOGENISED, TREND_NOT_HOMOGENISED_MESSAGE, level=logging.INFO)
         for s in self.series:
             trends = s.trends or []
-            counts = (
-                (
-                    TREND_UNAVAILABLE,
-                    TREND_UNAVAILABLE_MESSAGE,
-                    sum(t["slope_per_decade"] is None for t in trends),
-                ),
-                (
-                    TREND_AUTOCORRELATED,
-                    TREND_AUTOCORRELATED_MESSAGE,
-                    sum(trend_method.lag1_is_large(t["lag1"], t["n"]) for t in trends),
-                ),
-                (TREND_ZERO_SLOPE, TREND_ZERO_SLOPE_MESSAGE, sum(t["slope_per_decade"] == 0 for t in trends)),
+            unavailable = sum(t["slope_per_decade"] is None for t in trends)
+            count_response_warning(
+                TREND_UNAVAILABLE, unavailable, TREND_UNAVAILABLE_MESSAGE, station=s.station_id, station_name=s.name
             )
-            for code, message, count in counts:
-                count_response_warning(code, count, message, station=s.station_id, station_name=s.name)
+            together = sum(trend_method.lag1_is_large(t["lag1"], t["n"]) for t in trends)
+            count_response_warning(
+                TREND_AUTOCORRELATED, together, TREND_AUTOCORRELATED_MESSAGE, station=s.station_id, station_name=s.name
+            )
+            zero = sum(t["slope_per_decade"] == 0 for t in trends)
+            count_response_warning(
+                TREND_ZERO_SLOPE, zero, TREND_ZERO_SLOPE_MESSAGE, station=s.station_id, station_name=s.name
+            )
 
     def _warn_source_flags_unknown(self) -> None:
         """Say where the check `source` is hard and no flag of the source can be read (GH-5391).

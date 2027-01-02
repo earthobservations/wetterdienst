@@ -53,7 +53,7 @@ wetterdienst statistics --provider=dwd --network=observation \
 # how much warmer did the years become per decade?
 wetterdienst statistics --provider=dwd --network=observation \
   --parameters=daily/climate_summary/temperature_air_mean_2m --stations=03987 \
-  --timestamp=1961/2025 --aggregate=mean --by=year --trend
+  --timestamp=1961/2024 --aggregate=mean --by=year --trend
 
 # the wettest months, as CSV
 wetterdienst statistics --provider=dwd --network=observation \
